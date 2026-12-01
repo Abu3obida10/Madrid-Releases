@@ -1,0 +1,12 @@
+name: state-check
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: state.json matches the published files
+        run: python3 scripts/make_state.py --check

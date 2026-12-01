@@ -19,6 +19,10 @@ class Stop(Exception):
     pass
 
 
+class Skip(Exception):
+    pass
+
+
 def iso(t):
     return t.strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -48,7 +52,9 @@ def get(u):
     except urllib.error.HTTPError as e:
         if e.code in (403, 429):
             raise Stop('%s %s' % (e.code, u))
-        raise
+        raise Skip('%s %s' % (e.code, u))
+    except (urllib.error.URLError, OSError) as e:
+        raise Skip('%s %s' % (type(e).__name__, u))
 
 
 def list_page(h):
@@ -136,6 +142,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep):
         rows[base['ys_match_id']] = base
     stopped = None
     fetched = 0
+    skipped = []
     if not offline and win:
         order = sorted(win, key=lambda m: priority(m, rows[str(m['ys_match_id'])], now))
         targets = order[:max_pages]
@@ -147,7 +154,10 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep):
                 if not first:
                     sleep(pause)
                 first = False
-                urls.update(list_page(fetch('https://www.ysscores.com/ar/matches/' + d)))
+                try:
+                    urls.update(list_page(fetch('https://www.ysscores.com/ar/matches/' + d)))
+                except Skip as e:
+                    skipped.append(str(e))
             budget = max_pages - len(dates)
             for m in targets:
                 if fetched >= budget:
@@ -157,7 +167,12 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep):
                 if not url:
                     continue   # the list page did not print it: no guessed URL
                 sleep(pause)
-                h = fetch(url)
+                try:
+                    h = fetch(url)
+                except Skip as e:
+                    skipped.append(str(e))
+                    fetched += 1
+                    continue
                 fetched += 1
                 p = parse(h, mid)
                 start = parse_iso(p.get('start_utc')) or parse_iso(m.get('kickoff_utc'))
@@ -196,7 +211,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep):
         if 'generated_at' in cards:
             cards['generated_at'] = iso(now)
         dump(cards_p, cards)
-    return dict(window=len(win), fetched=fetched, stopped=stopped, cards_changed=changed)
+    return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped, cards_changed=changed)
 
 
 if __name__ == '__main__':

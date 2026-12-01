@@ -42,7 +42,7 @@ class Run(unittest.TestCase):
     def test_fetch_fills_live_and_cards_and_respects_window(self):
         calls = []
         def fetch(u):
-            calls.append(u); return LIST if '/matches/' in u else PAGE
+            calls.append(u); return LIST if '/fixtures' in u else PAGE
         r = L.run(NOW, 40, 0, False, fetch=fetch, sleep=lambda s: None)
         self.assertEqual(r['window'], 1); self.assertEqual(r['fetched'], 1)
         self.assertEqual(len(calls), 2)   # one list page + one match page; the Dec 5 match is outside 24 h
@@ -57,7 +57,7 @@ class Run(unittest.TestCase):
 
     def test_stops_on_429_and_keeps_partial(self):
         def fetch(u):
-            if '/matches/' in u: return LIST
+            if '/fixtures' in u: return LIST
             raise L.Stop('429 ' + u)
         r = L.run(NOW, 40, 0, False, fetch=fetch, sleep=lambda s: None)
         self.assertTrue(r['stopped'].startswith('429')); self.assertEqual(r['fetched'], 0)
@@ -68,7 +68,7 @@ class Run(unittest.TestCase):
         feed['matches'].append(dict(feed['matches'][0], ys_match_id='79', match_key='k3'))
         json.dump(feed, open(os.path.join(self.d, 'match_channels.json'), 'w'))
         calls = []
-        L.run(NOW, 2, 0, False, fetch=lambda u: (calls.append(u), LIST if '/matches/' in u else PAGE)[1], sleep=lambda s: None)
+        L.run(NOW, 2, 0, False, fetch=lambda u: (calls.append(u), LIST if '/fixtures' in u else PAGE)[1], sleep=lambda s: None)
         self.assertLessEqual(len(calls), 2)
 
 

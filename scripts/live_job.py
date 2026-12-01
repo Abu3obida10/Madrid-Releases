@@ -9,6 +9,7 @@ Usage: live_job.py [--max-pages N] [--pause SECONDS] [--now ISO] [--offline]   (
 import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIST_URL = 'https://www.ysscores.com/ar/fixtures'
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 T = lambda s: html.unescape(re.sub(r'\s+', ' ', re.sub('<[^>]+>', '', s))).strip()
 FINISHED = ('انتهت', 'نهاية المباراة', 'انتهى', 'ركلات الترجيح', 'بعد التمديد')
@@ -146,16 +147,15 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep):
     if not offline and win:
         order = sorted(win, key=lambda m: priority(m, rows[str(m['ys_match_id'])], now))
         targets = order[:max_pages]
-        urls = {}
-        dates = sorted({parse_iso(m['kickoff_utc']).strftime('%Y-%m-%d') for m in targets})
-        first = True
+        urls = {str(r['ys_match_id']): r['source_url'] for r in rows.values() if r.get('source_url')}
+        # published urls first; the fixtures page (today's list) is read once, only when a target has no url yet
+        need_list = any(str(m['ys_match_id']) not in urls for m in targets)
+        dates = ['fixtures'] if need_list else []
         try:
-            for d in dates:
-                if not first:
-                    sleep(pause)
-                first = False
+            if need_list:
                 try:
-                    urls.update(list_page(fetch('https://www.ysscores.com/ar/matches/' + d)))
+                    for k, v in list_page(fetch(LIST_URL)).items():
+                        urls.setdefault(k, v)
                 except Skip as e:
                     skipped.append(str(e))
             budget = max_pages - len(dates)

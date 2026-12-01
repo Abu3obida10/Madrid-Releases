@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""sat_feeds.json refresh from https://live-feed.net/tv-guide (the page the owner gave). One GET, honest UA.
+Values exactly as the page states them. Page times are Saudi time (UTC+3), stored as UTC.
+Every channel of a match is kept (all countries, the page's country label stored as `country`), per satellite group.
+Merges into the existing file: a match is replaced by key (kickoff, home_en, away_en); matches older than 3 days are dropped.
+Usage: sat_feeds.py [--html FILE] [--now ISO]"""
+import html, json, re, sys, datetime as dt, urllib.request, os
+
+URL = "https://live-feed.net/tv-guide"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def fetch():
+    req = urllib.request.Request(URL, headers={"User-Agent": "MadridTV-data/1.0 (+https://github.com/Abu3obida10/Madrid-Releases)"})
+    return urllib.request.urlopen(req, timeout=30).read().decode("utf8")
+
+def tp(s):
+    m = re.match(r"\s*(\d+)\s*([HVLRhvlr])?\s*(\d+)?", s or "")
+    if not m: return None, "", None
+    return int(m.group(1)), (m.group(2) or "").upper(), int(m.group(3)) if m.group(3) else None
+
+def sat_split(name):
+    m = re.match(r"^(.*?)\s+(\d+(?:\.\d+)?\s*[EW])$", name.strip())
+    if not m:
+        m = re.match(r"^(.*?)\s+(\d+(?:\.\d+)?[EW])$", name.strip())
+    return (m.group(1).strip(), m.group(2).replace(" ", "")) if m else (name.strip(), "")
+
+def rows(h, group=None):
+    out = []
+    for m in re.finditer(r'<div class="sch-ch-row">(.*?)</div></div></div>(?=<div class="sch-ch-row">|</div></section>|<section|$)', h, re.S):
+        out.append(m.group(1))
+    return out
+
+def parse_channels(h):
+    """h: the full-channels html. Returns [channel dict]; the same channel in several groups is merged."""
+    chans = {}
+    order = []
+    # top-level rows (before the first satellite group) carry their own satellite names; group rows use the group label
+    parts = re.split(r'(<section class="sch-sat-block[^>]*>)', h)
+    segs = [(None, parts[0])]
+    for i in range(1, len(parts), 2):
+        body = parts[i + 1]
+        lab = re.search(r'sch-sat-group-label">([^<]*)<', body)
+        segs.append((html.unescape(lab.group(1)) if lab else "", body))
+    for grp, seg in segs:
+        for rm in re.finditer(r'<div class="sch-ch-row"><div class="sch-ch-left">(.*?)<div class="sch-ch-right">(.*?)</div></div></div>(?=<div class="sch-ch-row">|</div></section>|<section|$)', seg, re.S):
+            left, right = rm.group(1), rm.group(2)
+            nm = re.search(r'sch-ch-name"><strong>([^<]*)</strong>', left)
+            if not nm: continue
+            name = html.unescape(nm.group(1)).strip()
+            cm = re.search(r'sch-ch-commentator">(?:[^\w\u0600-\u06FF]*)([^<]*)<', left)
+            com = html.unescape(cm.group(1)).strip() if cm else None
+            ct = re.search(r'sch-row-icon-country"><img[^>]*title="([^"]*)"', left)
+            country = html.unescape(ct.group(1)) if ct else None
+            key = (name, country)
+            if key not in chans:
+                chans[key] = {"channel": name, "commentator": com or None, "satellites": []}
+                if country: chans[key]["country"] = country
+                order.append(key)
+            c = chans[key]
+            if com and not c["commentator"]: c["commentator"] = com
+            if 'sch-online-badge' in right or grp == "Online":
+                c["online_or_no_satellite_stated"] = True
+                continue
+            covs = re.split(r'<div class="sch-ch-coverage">', right)[1:]
+            for cv in covs:
+                sn = re.search(r'sch-ch-sat-name">([^<]*)<', cv)
+                satname, pos = sat_split(html.unescape(sn.group(1)) if sn else (grp or ""))
+                t = re.search(r'sch-ch-tp">([^<]*)<', cv)
+                f, pol, sr = tp(html.unescape(t.group(1)) if t else "")
+                if not f: continue
+                s = {"satellite": satname, "position": pos, "frequency_mhz": f, "polarity": pol, "symbol_rate": sr}
+                if "sch-beam-flag" in cv: s["narrow_beam"] = True
+                if s not in c["satellites"]: c["satellites"].append(s)
+    return [chans[k] for k in order]
+
+def parse_page(t):
+    arts = [m.start() for m in re.finditer(r'<article class="sch-match"', t)]
+    res = []
+    for n, a in enumerate(arts):
+        end = arts[n + 1] if n + 1 < len(arts) else len(t)
+        blk = t[a:end]
+        tag = blk[:blk.find('>') + 1]
+        fc = re.search(r'data-full-channels="([^"]*)"', tag)
+        if not fc: continue
+        h = json.loads(html.unescape(fc.group(1)))
+        d = re.search(r'data-server-date="([^"]*)"', tag).group(1); tm = re.search(r'data-server-time="([^"]*)"', tag).group(1)
+        ko = (dt.datetime.strptime(d + " " + tm, "%Y-%m-%d %H:%M") - dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        names = re.findall(r'data-i18n-en="([^"]*)" data-i18n-ar="([^"]*)"', blk)
+        if len(names) < 2: continue
+        lg = re.search(r'data-league-title="([^"]*)"', tag)
+        res.append({"kickoff_utc": ko, "competition": html.unescape(lg.group(1)) if lg else "",
+                    "home_en": html.unescape(names[0][0]), "away_en": html.unescape(names[1][0]),
+                    "home_ar": html.unescape(names[0][1]), "away_ar": html.unescape(names[1][1]),
+                    "match_key": None, "home_slug": None, "away_slug": None, "channels": parse_channels(h)})
+    return res
+
+def fold(s): return re.sub(r"[^a-z0-9\u0600-\u06FF]", "", (s or "").lower())
+
+def join_keys(matches):
+    p = os.path.join(ROOT, "match_channels.json")
+    if not os.path.exists(p): return
+    rows = json.load(open(p, encoding="utf8"))["matches"]
+    for m in matches:
+        c = []
+        for r in rows:
+            if r.get("kickoff_utc") != m["kickoff_utc"]: continue
+            hn = {fold(x) for x in (r.get("home_aliases") or []) + [r.get("home"), r.get("home_en")] if x}
+            an = {fold(x) for x in (r.get("away_aliases") or []) + [r.get("away"), r.get("away_en")] if x}
+            def hit(names, en, ar): return fold(en) in names or fold(ar) in names
+            if hit(hn, m["home_en"], m["home_ar"]) and hit(an, m["away_en"], m["away_ar"]): c.append(r)
+        if len(c) == 1 and c[0].get("match_key"):
+            m["match_key"] = c[0]["match_key"]; m["home_slug"] = c[0].get("home_slug"); m["away_slug"] = c[0].get("away_slug")
+
+def main():
+    args = sys.argv[1:]
+    t = open(args[args.index("--html") + 1], encoding="utf8").read() if "--html" in args else fetch()
+    now = dt.datetime.strptime(args[args.index("--now") + 1], "%Y-%m-%dT%H:%M:%SZ") if "--now" in args else dt.datetime.utcnow()
+    new = parse_page(t)
+    if not new: sys.exit("no matches parsed: page layout changed, file left unchanged")
+    join_keys(new)
+    p = os.path.join(ROOT, "sat_feeds.json")
+    d = json.load(open(p, encoding="utf8"))
+    k = lambda m: (m["kickoff_utc"], m["home_en"], m["away_en"])
+    keep = {k(m): m for m in d["matches"] if dt.datetime.strptime(m["kickoff_utc"], "%Y-%m-%dT%H:%M:%SZ") > now - dt.timedelta(days=3)}
+    for m in new: keep[k(m)] = m
+    d["matches"] = sorted(keep.values(), key=lambda m: m["kickoff_utc"])
+    d["read_at_utc"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    d["fields"]["channels[]"] = "channel, commentator|null, country (as labelled by the page), satellites[], online_or_no_satellite_stated?"
+    d["fields"]["satellites[]"] = "satellite, position (e.g. 26.0E, 7.0W), frequency_mhz, polarity (H/V), symbol_rate, narrow_beam?"
+    json.dump(d, open(p, "w", encoding="utf8"), ensure_ascii=False, indent=1)
+    print("matches parsed:", len(new), "total:", len(d["matches"]), "channels:", sum(len(m["channels"]) for m in new))
+
+if __name__ == "__main__": main()

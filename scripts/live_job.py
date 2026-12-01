@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Hourly refresh of match_live.json and the stadium/referee fields of ys_cards.json for matches near kickoff.
+
+Politeness (fixed by the data owners): honest UA, ONE GET per page, 62 s between GETs, static HTML only, no ysscores
+live endpoints, stop at once on 403/429. At most MAX_PAGES GETs per run (the run is hourly, so the ceiling is ~55/h).
+Nothing is guessed: a field that the page does not print stays null. Parsing follows the schedule owner's ys_extract.py.
+Usage: live_job.py [--max-pages N] [--pause SECONDS] [--now ISO] [--offline]   (offline = no GETs, rebuild from files only)
+"""
+import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
+T = lambda s: html.unescape(re.sub(r'\s+', ' ', re.sub('<[^>]+>', '', s))).strip()
+FINISHED = ('انتهت', 'نهاية المباراة', 'انتهى', 'ركلات الترجيح', 'بعد التمديد')
+LIVE = ('الشوط', 'استراحة', 'التمديد', 'ركلات')
+
+
+class Stop(Exception):
+    pass
+
+
+def iso(t):
+    return t.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def load(path):
+    with open(path, encoding='utf8') as f:
+        return json.load(f)
+
+
+def dump(path, obj):
+    with open(path, 'w', encoding='utf8') as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+
+
+def parse_iso(s):
+    if not s:
+        return None
+    try:
+        return dt.datetime.fromisoformat(s.replace('Z', '+00:00')).astimezone(dt.timezone.utc)
+    except ValueError:
+        return None
+
+
+def get(u):
+    try:
+        return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': UA}), timeout=20).read().decode('utf8')
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 429):
+            raise Stop('%s %s' % (e.code, u))
+        raise
+
+
+def list_page(h):
+    out = {}
+    for m in re.finditer(r'<a\s+href="(https://www.ysscores.com/ar/match/(\d+)/[^"]+)"[^>]*?home_name="([^"]*)"\s+away_name="([^"]*)"', h, re.S):
+        out.setdefault(m.group(2), m.group(1))
+    return out
+
+
+def parse(h, mid):
+    g = lambda p, f=re.S: (re.search(p, h, f) or [None, None])[1]
+    r = {}
+    r['start_utc'] = g(r'"startDate":"([^"]+)"')
+    r['score_home'] = g(r'id="home-score-%s"[^>]*>(\d+)<' % mid)
+    r['score_away'] = g(r'id="away-score-%s"[^>]*>(\d+)<' % mid)
+    r['status_text'] = T(g(r'id="between-time-%s"[^>]*>(.*?)</span>' % mid) or g(r'id="match-detail-status-end-%s"[^>]*>(.*?)</span>' % mid) or '')
+    r['stadium_ar'] = T(g(r'<div class="title">ملعب المباراة</div>\s*<div class="content"><a[^>]*>(.*?)</a>') or '') or None
+    r['referee_ar'] = T(g(r'class="match-info-referees__name"[^>]*>(.*?)</a>') or '') or None
+    r['league_ar'] = T(g(r'<div class="title">البطولة</div>\s*<div class="content"><a[^>]*>(.*?)</a>') or '') or None
+    r['round_ar'] = T(g(r'<div class="title">الجولة</div>\s*<div class="content">(.*?)</div>') or '') or None
+    return r
+
+
+def status_of(p, start, now):
+    """not_started | live | finished from what the page prints; null scores while before kickoff = not_started."""
+    txt = p.get('status_text') or ''
+    sh = p.get('score_home')
+    if any(w in txt for w in FINISHED):
+        return 'finished'
+    if any(w in txt for w in LIVE):
+        return 'live'
+    if sh is None or (start and now < start):
+        return 'not_started'
+    # a score with no recognised text: live inside the usual match length, finished after it
+    return 'live' if (start and now < start + dt.timedelta(minutes=165)) else 'finished'
+
+
+def to_int(v):
+    return int(v) if v not in (None, '') else None
+
+
+def row_from_feed(m):
+    pair = (m.get('pairs') or [{}])[0]
+    return {
+        'match_key': m.get('match_key'), 'ys_match_id': str(m.get('ys_match_id')), 'date': m.get('date'),
+        'kickoff_utc': m.get('kickoff_utc'), 'home_ar': m.get('home_name_ar') or m.get('home'),
+        'away_ar': m.get('away_name_ar') or m.get('away'), 'competition_ar': m.get('competition'),
+        'status': 'not_started', 'minute': None, 'score_home': None, 'score_away': None,
+        'stadium_ar': None, 'referee_ar': None, 'channel_ar': pair.get('channel'), 'commentator_ar': pair.get('commentator'),
+        'state': 'feed_only', 'source_url': None, 'read_at_utc': None,
+    }
+
+
+def priority(m, row, now):
+    """Lower runs first: live now, then next 24h with a hole (stadium/referee/never read), then the stalest."""
+    ko = parse_iso(m.get('kickoff_utc'))
+    read = parse_iso(row.get('read_at_utc'))
+    if ko <= now <= ko + dt.timedelta(minutes=165):
+        return (0, ko)
+    hole = not row.get('stadium_ar') or not row.get('referee_ar') or read is None
+    stale = read is None or now - read > dt.timedelta(hours=6)
+    if hole or stale:
+        return (1, ko)
+    return (2, read)
+
+
+def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep):
+    feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
+    lp = os.path.join(ROOT, 'match_live.json')
+    old = {r['ys_match_id']: r for r in load(lp).get('rows', [])} if os.path.exists(lp) else {}
+    cards_p = os.path.join(ROOT, 'ys_cards.json')
+    cards = load(cards_p)
+    win = []
+    for m in feed:
+        ko = parse_iso(m.get('kickoff_utc'))
+        if m.get('ys_match_id') and ko and now - dt.timedelta(hours=3) <= ko <= now + dt.timedelta(hours=24):
+            win.append(m)
+    rows = {}
+    for m in win:
+        base = row_from_feed(m)
+        prev = old.get(base['ys_match_id'])
+        if prev:
+            for k in ('status', 'minute', 'score_home', 'score_away', 'stadium_ar', 'referee_ar', 'state', 'source_url', 'read_at_utc'):
+                base[k] = prev.get(k)
+        rows[base['ys_match_id']] = base
+    stopped = None
+    fetched = 0
+    if not offline and win:
+        order = sorted(win, key=lambda m: priority(m, rows[str(m['ys_match_id'])], now))
+        targets = order[:max_pages]
+        urls = {}
+        dates = sorted({parse_iso(m['kickoff_utc']).strftime('%Y-%m-%d') for m in targets})
+        first = True
+        try:
+            for d in dates:
+                if not first:
+                    sleep(pause)
+                first = False
+                urls.update(list_page(fetch('https://www.ysscores.com/ar/matches/' + d)))
+            budget = max_pages - len(dates)
+            for m in targets:
+                if fetched >= budget:
+                    break
+                mid = str(m['ys_match_id'])
+                url = urls.get(mid)
+                if not url:
+                    continue   # the list page did not print it: no guessed URL
+                sleep(pause)
+                h = fetch(url)
+                fetched += 1
+                p = parse(h, mid)
+                start = parse_iso(p.get('start_utc')) or parse_iso(m.get('kickoff_utc'))
+                r = rows[mid]
+                st = status_of(p, start, now)
+                r.update(status=st, minute=(p['status_text'] or None) if st == 'live' else None,
+                         score_home=to_int(p['score_home']), score_away=to_int(p['score_away']),
+                         stadium_ar=p['stadium_ar'] or r.get('stadium_ar'), referee_ar=p['referee_ar'] or r.get('referee_ar'),
+                         state='single_source_ys', source_url=url, read_at_utc=iso(dt.datetime.now(dt.timezone.utc)))
+        except Stop as e:
+            stopped = str(e)
+    out = dict(
+        block='match_live', schema='match_live v1: keyed by match_key and ys_match_id; status not_started|live|finished; minute is the source text as printed',
+        source='ysscores match pages (one GET per page, 62 s apart, stop on 403/429) joined to match_channels.json',
+        rate_limits='one GET per page; at most %d GETs per hourly run; stop on 403/429' % max_pages,
+        updated_at=iso(now), stopped=stopped,
+        rows=sorted(rows.values(), key=lambda r: (r['kickoff_utc'] or '', r['ys_match_id'])))
+    dump(lp, out)
+    # ys_cards.json: fill stadium/referee only where a page printed them; create the row when it is missing. Other rows untouched.
+    by_id = {str(r.get('id')): r for r in cards['rows']}
+    changed = 0
+    for mid, r in rows.items():
+        if not r.get('read_at_utc'):
+            continue
+        c = by_id.get(mid)
+        if c is None:
+            m = next(x for x in win if str(x['ys_match_id']) == mid)
+            c = {'id': mid, 'source': 'YSscores', 'kickoff_utc': r['kickoff_utc'], 'home': r['home_ar'], 'away': r['away_ar'],
+                 'channels': [{'channel': p.get('channel'), 'commentator': p.get('commentator')} for p in (m.get('pairs') or []) if p.get('channel')],
+                 'fetched_at': r['read_at_utc'], 'referee': None, 'stadium': None}
+            cards['rows'].append(c); by_id[mid] = c; changed += 1
+        for src, dst in (('referee_ar', 'referee'), ('stadium_ar', 'stadium')):
+            if r.get(src) and c.get(dst) != r[src]:
+                c[dst] = r[src]; c['fetched_at'] = r['read_at_utc']; changed += 1
+    if changed:
+        if 'generated_at' in cards:
+            cards['generated_at'] = iso(now)
+        dump(cards_p, cards)
+    return dict(window=len(win), fetched=fetched, stopped=stopped, cards_changed=changed)
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--max-pages', type=int, default=40)
+    ap.add_argument('--pause', type=float, default=62.0)
+    ap.add_argument('--now')
+    ap.add_argument('--offline', action='store_true')
+    a = ap.parse_args()
+    now = parse_iso(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
+    print(json.dumps(run(now, a.max_pages, a.pause, a.offline), ensure_ascii=False))

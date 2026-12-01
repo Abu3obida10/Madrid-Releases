@@ -9,7 +9,7 @@ import hashlib, json, os, sys, glob
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = {  # file -> (path of the collection, kind)
     "ds_cards.json": "matches", "ds_history.json": "days", "ds_tables.json": "matches", "frequencies.json": "rows",
-    "leagues.json": "leagues", "match_channels.json": "matches", "match_scorers.json": "rows", "sat_feeds.json": "matches",
+    "leagues.json": "leagues", "match_channels.json": "matches", "match_live.json": "rows", "match_scorers.json": "rows", "sat_feeds.json": "matches",
     "ys_cards.json": "rows", "ys_lineups.json": "rows", "ys_names.json": "teams",
 }
 STAMPS = ("updated", "generated_at", "read_at_utc")

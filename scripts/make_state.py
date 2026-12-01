@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Regenerates state.json from the real bytes of every published *.json (except state.json).
+Usage: make_state.py            rewrite state.json
+       make_state.py --check    exit 1 if state.json does not match the files on disk
+Row count = length of the file's main collection (see MAIN). A file with no known collection is an error,
+so a new data file cannot be published without being counted."""
+import hashlib, json, os, sys, glob
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAIN = {  # file -> (path of the collection, kind)
+    "ds_cards.json": "matches", "ds_history.json": "days", "ds_tables.json": "matches", "frequencies.json": "rows",
+    "leagues.json": "leagues", "match_channels.json": "matches", "match_scorers.json": "rows", "sat_feeds.json": "matches",
+    "ys_cards.json": "rows", "ys_lineups.json": "rows", "ys_names.json": "teams",
+}
+STAMPS = ("updated", "generated_at", "read_at_utc")
+
+def entry(name, prev):
+    p = os.path.join(ROOT, name)
+    raw = open(p, "rb").read()
+    d = json.loads(raw)
+    key = MAIN.get(name)
+    if key is None or key not in d:
+        sys.exit("no row collection known for %s: add it to MAIN" % name)
+    rows = len(d[key])
+    stamp = next((d[k] for k in STAMPS if isinstance(d.get(k), str)), None)
+    old = prev.get(name, {})
+    if stamp is None:
+        # no stamp inside the file: keep the old time while the bytes are unchanged, else now
+        stamp = old.get("updated_at") if old.get("sha256") == hashlib.sha256(raw).hexdigest() else None
+    if stamp is None:
+        import datetime
+        stamp = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": stamp, "rows": rows}
+
+def build():
+    sp = os.path.join(ROOT, "state.json")
+    old = json.load(open(sp)) if os.path.exists(sp) else {}
+    prev = old.get("files", {})
+    names = sorted(os.path.basename(f) for f in glob.glob(os.path.join(ROOT, "*.json")) if os.path.basename(f) != "state.json")
+    files = {n: entry(n, prev) for n in names}
+    return {"schema": 1, "version": 1, "generated_at": old.get("generated_at"), "conflicts": old.get("conflicts", []), "files": files}
+
+if __name__ == "__main__":
+    new = build()
+    sp = os.path.join(ROOT, "state.json")
+    old = json.load(open(sp)) if os.path.exists(sp) else {}
+    if "--check" in sys.argv:
+        bad = [n for n in sorted(set(new["files"]) | set(old.get("files", {})))
+               if new["files"].get(n, {}).get("sha256") != old.get("files", {}).get(n, {}).get("sha256")
+               or new["files"].get(n, {}).get("rows") != old.get("files", {}).get(n, {}).get("rows")]
+        if bad:
+            print("state.json does not match the files: " + ", ".join(bad)); sys.exit(1)
+        print("state.json matches %d files" % len(new["files"])); sys.exit(0)
+    import datetime
+    changed = new["files"] != old.get("files") or old.get("version") != 1
+    if changed:
+        new["generated_at"] = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    open(sp, "w").write(json.dumps(new, ensure_ascii=False, indent=1) + "\n")
+    print("state.json written for %d files" % len(new["files"]))

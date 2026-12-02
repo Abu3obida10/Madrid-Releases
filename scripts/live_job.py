@@ -4,7 +4,9 @@
 Politeness (fixed by the data owners): honest UA, ONE GET per page, 62 s between GETs, static HTML only, no ysscores
 live endpoints, stop at once on 403/429. At most MAX_PAGES GETs per run (the run is hourly, so the ceiling is ~55/h).
 Nothing is guessed: a field that the page does not print stays null. Parsing follows the schedule owner's ys_extract.py.
-Usage: live_job.py [--max-pages N] [--pause SECONDS] [--now ISO] [--offline]   (offline = no GETs, rebuild from files only)
+Usage: live_job.py [--max-pages N] [--pause SECONDS] [--now ISO] [--offline] [--skip-match-live]
+  (offline = no GETs, rebuild from files only; skip-match-live = leave match_live.json to the scores owner:
+   the owner publishes a fresher two-source-verified file every 5 minutes, this job must not overwrite it)
 """
 import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
@@ -124,7 +126,7 @@ def priority(m, row, now):
     return (2, read)
 
 
-def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep):
+def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_live=False):
     feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
     lp = os.path.join(ROOT, 'match_live.json')
     old = {r['ys_match_id']: r for r in load(lp).get('rows', [])} if os.path.exists(lp) else {}
@@ -192,7 +194,10 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep):
         rate_limits='one GET per page; at most %d GETs per hourly run; stop on 403/429' % max_pages,
         updated_at=iso(now), stopped=stopped,
         rows=sorted(rows.values(), key=lambda r: (r['kickoff_utc'] or '', r['ys_match_id'])))
-    dump(lp, out)
+    if skip_match_live:
+        pass   # match_live.json يملكه وكيل النتائج (ملف كل 5 دقائق بمصدرين) — هذه المهمة لا تكتبه
+    else:
+        dump(lp, out)
     # ys_cards.json: fill stadium/referee only where a page printed them; create the row when it is missing. Other rows untouched.
     by_id = {str(r.get('id')): r for r in cards['rows']}
     changed = 0
@@ -222,6 +227,7 @@ if __name__ == '__main__':
     ap.add_argument('--pause', type=float, default=62.0)
     ap.add_argument('--now')
     ap.add_argument('--offline', action='store_true')
+    ap.add_argument('--skip-match-live', action='store_true')
     a = ap.parse_args()
     now = parse_iso(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
-    print(json.dumps(run(now, a.max_pages, a.pause, a.offline), ensure_ascii=False))
+    print(json.dumps(run(now, a.max_pages, a.pause, a.offline, skip_match_live=a.skip_match_live), ensure_ascii=False))

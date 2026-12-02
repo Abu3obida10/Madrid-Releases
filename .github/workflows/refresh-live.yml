@@ -23,7 +23,7 @@ jobs:
       - name: Unit tests
         run: python3 -m unittest tests.test_live_job
       - name: Refresh
-        run: python3 scripts/live_job.py --max-pages "${{ github.event.inputs.max_pages || '40' }}"
+        run: python3 scripts/live_job.py --max-pages "${{ github.event.inputs.max_pages || '40' }}" --skip-match-live
       - name: State, check, commit, push
         run: |
           python3 scripts/make_state.py
@@ -32,6 +32,6 @@ jobs:
           git config user.email "madrid-live-bot@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -m "live: match_live.json and ys_cards stadium/referee refresh"
+          git commit -m "live: ys_cards stadium/referee refresh (match_live.json owned by scores owner)"
           for i in 1 2 3; do git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0; sleep 5; done
           exit 1

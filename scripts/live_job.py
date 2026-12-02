@@ -6,7 +6,7 @@ live endpoints, stop at once on 403/429. At most MAX_PAGES GETs per run (the run
 Nothing is guessed: a field that the page does not print stays null. Parsing follows the schedule owner's ys_extract.py.
 Usage: live_job.py [--max-pages N] [--pause SECONDS] [--now ISO] [--offline]   (offline = no GETs, rebuild from files only)
 """
-import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, urllib.request
+import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST_URL = 'https://www.ysscores.com/ar/fixtures'
@@ -48,6 +48,8 @@ def parse_iso(s):
 
 
 def get(u):
+    # بعض الروابط تحمل أسماء فرق/بطولات بحروف غير ASCII (مثل é) — ترميزها قبل الطلب
+    u = urllib.parse.quote(u, safe=":/?#[]@!$&'()*+,;=%")
     try:
         return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': UA}), timeout=20).read().decode('utf8')
     except urllib.error.HTTPError as e:

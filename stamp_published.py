@@ -31,9 +31,7 @@ def stamp(path: str, when: str) -> str:
     for field in STAMP_FIELDS:
         if field in fresh:
             fresh[field] = when
-    if _content(fresh) == _content(data) and all(
-        data.get(f) == fresh.get(f) for f in STAMP_FIELDS if f in data
-    ):
+    if _content(fresh) == _content(data):
         return "unchanged"
     with open(path, "w", encoding="utf-8") as f:
         json.dump(fresh, f, ensure_ascii=False, indent=2)

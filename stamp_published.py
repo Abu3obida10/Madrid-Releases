@@ -7,6 +7,7 @@ a live file look dead for six hours. The rule is one line: the stamp is this run
 does not exist. Nothing else in the file is touched.
 """
 import json
+import subprocess
 import sys
 from datetime import datetime, timezone
 
@@ -15,6 +16,15 @@ STAMP_FIELDS = ("updated", "updated_at", "generated_at")
 def _content(data):
     """The file without its stamp fields: what the stamp is supposed to be evidence of."""
     return {k: v for k, v in data.items() if k not in STAMP_FIELDS}
+
+
+def _committed_content(path: str):
+    try:
+        raw = subprocess.run(["git", "show", "HEAD:" + path], capture_output=True, text=True, check=True).stdout
+        data = json.loads(raw)
+        return _content(data) if isinstance(data, dict) else None
+    except Exception:
+        return None
 
 
 def stamp(path: str, when: str) -> str:
@@ -31,7 +41,10 @@ def stamp(path: str, when: str) -> str:
     for field in STAMP_FIELDS:
         if field in fresh:
             fresh[field] = when
-    if _content(fresh) == _content(data):
+    # the comparison is against what is committed, not against the file as it sits on disk: a delivered file
+    # that differs from HEAD is new content and earns a stamp, and one that matches HEAD is left alone
+    previous = _committed_content(path)
+    if previous is not None and _content(fresh) == previous:
         return "unchanged"
     with open(path, "w", encoding="utf-8") as f:
         json.dump(fresh, f, ensure_ascii=False, indent=2)

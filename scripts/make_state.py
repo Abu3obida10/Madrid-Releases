@@ -10,9 +10,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = {  # file -> (path of the collection, kind)
     "ds_cards.json": "matches", "ds_history.json": "days", "ds_tables.json": "matches", "frequencies.json": "rows",
     "leagues.json": "leagues", "match_channels.json": "matches", "match_live.json": "rows", "match_scorers.json": "rows", "sat_feeds.json": "matches",
-    "ys_cards.json": "rows", "favorites_fixtures.json": "matches", "match_center.json": "matches", "match_stats.json": "matches", "ys_lineups.json": "rows", "ys_lineups_history.json": "rows", "ys_names.json": "teams", "team_crests.json": "teams", "pair_overlay_v4_delta.json": "rows", "pair_overlay_v6_state.json": "rows", "cycle_stamp.json": "cycle_at",
+    "ys_cards.json": "rows", "favorites_fixtures.json": "matches", "match_center.json": "matches", "match_stats.json": "matches", "ys_lineups.json": "rows", "ys_lineups_history.json": "rows", "ys_names.json": "teams", "team_crests.json": "teams", "pair_overlay_v4_delta.json": "rows", "pair_overlay_v6_state.json": "rows", "pair_overlay.json": "rows", "match_events.json": "rows", "cycle_stamp.json": "cycle_at",
 }
-STAMPS = ("updated", "generated_at", "read_at_utc")
+STAMPS = ("updated", "updated_at", "generated_at", "generated", "read_at_utc")
 
 def entry(name, prev):
     p = os.path.join(ROOT, name)
@@ -26,6 +26,15 @@ def entry(name, prev):
         sys.exit("no row collection known for %s: add it to MAIN" % name)
     rows = len(d[key])
     stamp = next((d[k] for k in STAMPS if isinstance(d.get(k), str)), None)
+    if isinstance(stamp, str) and not stamp.endswith("Z"):
+        # one stamp format across the state file: UTC with a Z, never a local offset
+        try:
+            import datetime
+            dt = datetime.datetime.fromisoformat(stamp)
+            if dt.tzinfo is not None:
+                stamp = dt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            pass
     old = prev.get(name, {})
     if stamp is None:
         # no stamp inside the file: keep the old time while the bytes are unchanged, else now

@@ -1,6 +1,6 @@
 {
  "schema": 2,
- "updated": "2026-12-03T21:58:08Z",
+ "updated": "2026-12-03T22:00:18Z",
  "origin_note": "pair.origin: ys = ysscores.com (first source), telegram = Telegram card channels (2nd source, render distinguishably), other = FilGoal or user statement. pair.origin_set lists every origin that gave this exact pair. YS and Telegram pairs that differ are both published, never merged. A YS-origin row can be a separate row for the same match (Arabic names, key ys): group rows by kickoff_utc + aliases.",
  "note": "v21 merged by match_key onto the published file: every incoming row replaces the row with the same key, rows absent from v21 are kept. commentator_state and commentator_note are carried as published.",
  "platform_aliases": {
@@ -68,6 +68,12 @@
    "match": "Talaea El Gaish v Ittihad Alexandria (2026-12-03)",
    "note": "Goal.com Dec 3 table (read 2026-12-02 23:49 Cairo) says أحمد حمدي on ON Sport; ysscores says أيمن الكاشف on ON Sport. Both kept, each single-source.",
    "action": "both kept; unresolved",
+   "status": "resolved: 2-source"
+  },
+  {
+   "match": "Mouloudia Alger v Zamalek (2026-12-04)",
+   "note": "2 sources (Telegram matches_today2, 365Scores) say beIN SPORTS 1; 1 source (Goal) says beIN SPORTS 2",
+   "action": "kept beIN SPORTS 1 (2 sources); beIN SPORTS 2 listed in channel_disputed",
    "status": "resolved: 2-source"
   },
   {
@@ -11515,7 +11521,7 @@
    "fotmob_match_id": null,
    "fotmob_home_id": null,
    "fotmob_away_id": null,
-   "status": "no-source",
+   "status": "single-source",
    "commentator_state": "announced",
    "ys_match_id": "20493179",
    "commentator_note": null
@@ -11718,6 +11724,14 @@
      "tags": [
       {
        "origin": "telegram",
+       "source": "Telegram matches_today2"
+      },
+      {
+       "origin": "365scores",
+       "source": "365Scores"
+      },
+      {
+       "origin": "telegram",
        "source": "matches_today2"
       }
      ],
@@ -11726,7 +11740,14 @@
       "telegram",
       "other"
      ],
-     "source_label": "matches_today2",
+     "source_label": "matches_today2, Telegram matches_today2, 365Scores",
+     "channel_sources": [
+      "Telegram matches_today2",
+      "365Scores"
+     ],
+     "commentator_sources": [
+      "matches_today2"
+     ],
      "verification": "channel two_sources (Telegram + 365Scores); commentator single_source (Goal, names him against beIN 2)"
     }
    ],
@@ -11750,10 +11771,44 @@
    "fotmob_match_id": null,
    "fotmob_home_id": null,
    "fotmob_away_id": null,
-   "status": "single-source",
+   "status": "confirmed",
    "commentator_state": "announced",
    "commentator_note": null,
    "ys_match_id": "20498196",
+   "channel_disputed": [
+    {
+     "channel": "beIN SPORTS 1",
+     "source": "Telegram matches_today2, 365Scores",
+     "role": "selected, 2 sources"
+    },
+    {
+     "channel": "beIN SPORTS 2",
+     "source": "Goal",
+     "role": "conflicting, 1 source"
+    }
+   ],
+   "channel_conflicts": [
+    {
+     "kept": {
+      "channel": "beIN SPORTS 1",
+      "commentator": "خليل البلوشي",
+      "sources": [
+       "Telegram matches_today2",
+       "365Scores"
+      ]
+     },
+     "dropped": [
+      {
+       "channel": "beIN SPORTS 2",
+       "commentator": "خليل البلوشي",
+       "sources": [
+        "Goal"
+       ]
+      }
+     ],
+     "note": "two sources say beIN SPORTS 1; one source says beIN SPORTS 2; kept the 2-source value, conflict listed"
+    }
+   ],
    "conflicts_listed": [
     {
      "channel": "beIN SPORTS 2",
@@ -11955,7 +12010,7 @@
    "fotmob_match_id": "5749771",
    "fotmob_home_id": "9857",
    "fotmob_away_id": "8686",
-   "status": "single-source",
+   "status": "confirmed",
    "commentator_state": "announced",
    "commentator_note": null,
    "ys_match_id": "5749771"
@@ -11983,13 +12038,24 @@
       {
        "origin": "365scores",
        "source": "365Scores editorial"
+      },
+      {
+       "origin": "telegram",
+       "source": "matches_today2"
       }
      ],
-     "origin": "goal",
+     "origin": "telegram",
      "origin_set": [
       "other"
      ],
-     "source_label": "Goal, 365Scores editorial",
+     "source_label": "matches_today2, Goal, 365Scores editorial",
+     "channel_sources": [
+      "Goal",
+      "365Scores editorial"
+     ],
+     "commentator_sources": [
+      "matches_today2"
+     ],
      "verification": "channel two_sources (Goal + 365Scores); commentator two_sources (Telegram + Goal)"
     }
    ],
@@ -12024,6 +12090,7 @@
      "role": "conflicting, 1 source"
     }
    ],
+   "commentator_note": null,
    "channel_conflicts": [
     {
      "kept": {
@@ -12043,7 +12110,7 @@
        ]
       }
      ],
-     "note": "two sources (Goal, 365Scores editorial) say beIN SPORTS 1; one Telegram pair says beIN SPORTS 2; kept the 2-source value, conflict listed"
+     "note": "two sources say beIN SPORTS 1; one source says beIN SPORTS 2; kept the 2-source value, conflict listed"
     }
    ],
    "conflicts_listed": [
@@ -12052,8 +12119,7 @@
      "commentator": "حسن العيدروس",
      "source": "Telegram (existing pair), single source"
     }
-   ],
-   "commentator_note": null
+   ]
   },
   {
    "date": "2026-12-04",

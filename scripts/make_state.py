@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = {  # file -> (path of the collection, kind)
     "ds_cards.json": "matches", "ds_history.json": "days", "ds_tables.json": "matches", "frequencies.json": "rows",
     "leagues.json": "leagues", "match_channels.json": "matches", "match_live.json": "rows", "match_scorers.json": "rows", "sat_feeds.json": "matches",
-    "ys_cards.json": "rows", "favorites_fixtures.json": "matches", "match_center.json": "matches", "match_stats.json": "matches", "ys_lineups.json": "rows", "ys_names.json": "teams",
+    "ys_cards.json": "rows", "favorites_fixtures.json": "matches", "match_center.json": "matches", "match_stats.json": "matches", "ys_lineups.json": "rows", "ys_lineups_history.json": "rows", "ys_names.json": "teams", "cycle_stamp.json": "cycle_at",
 }
 STAMPS = ("updated", "generated_at", "read_at_utc")
 
@@ -19,6 +19,9 @@ def entry(name, prev):
     raw = open(p, "rb").read()
     d = json.loads(raw)
     key = MAIN.get(name)
+    if key == "cycle_at":
+        # a stamp file carries no rows: it is one cycle, and its own stamp is what it reports
+        return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": d.get("cycle_at"), "rows": 1}
     if key is None or key not in d:
         sys.exit("no row collection known for %s: add it to MAIN" % name)
     rows = len(d[key])

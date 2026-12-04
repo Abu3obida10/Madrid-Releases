@@ -35,3 +35,12 @@ jobs:
           git commit -m "live: ys_cards stadium/referee refresh (match_live.json owned by scores owner)"
           for i in 1 2 3; do git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0; sleep 5; done
           exit 1
+
+      - name: Verify the pushed state.json against the pushed files
+        # Post-push gate: check the bytes that actually landed on main, not the working tree,
+        # so a state.json that was rebuilt from a stale base (or lost in a rebase) fails this job
+        # instead of the next unrelated push.
+        run: |
+          git fetch origin main --depth=1
+          rm -rf /tmp/verify && git worktree add --detach /tmp/verify origin/main
+          cd /tmp/verify && python3 scripts/make_state.py --check

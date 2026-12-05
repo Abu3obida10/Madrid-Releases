@@ -19,6 +19,9 @@ SAT_AR = {"nilesat": "نايل سات", "badrsat": "بدر", "hotbird": "هوت 
           "arabsat": "عرب سات", "turksat": "تركسات", "hispasat": "هيسباسات", "thor": "ثور", "amos": "أموس",
           "al yah": "الياه", "yahsat": "الياه", "hellas sat": "هيلاس سات", "bulgariasat": "بلغاريا سات",
           "thaicom": "ثايكوم", "ses": "SES"}
+# Exact abbreviation pairs, each checked against a fixture that exists in match_satellite.json.
+# Add a pair only when both names are known to be the same club.
+CLUB_ALIASES = {"qpr": "queensparkrangers"}
 AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
 
 def load(p): return json.load(open(os.path.join(ROOT, p), encoding="utf8"))
@@ -50,7 +53,7 @@ def pick_row(sf, m, aliases):
     names = {fold(a) for a in aliases if a}
     def same(*cands):
         for c in cands:
-            c = fold(c)
+            c = CLUB_ALIASES.get(fold(c), fold(c))
             if not c: continue
             for n in names:
                 if c == n or (len(c) >= 4 and len(n) >= 4 and (c in n or n in c)): return True

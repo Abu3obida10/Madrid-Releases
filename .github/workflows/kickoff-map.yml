@@ -1,0 +1,105 @@
+name: kickoff-map
+
+# Builds kickoff_map.json and publishes it, with no relay and no other writer.
+#
+# Cadence: hourly at :17. The data changes a few times a day - fixtures appear on the day pages once,
+# kickoffs move rarely (three changes in the whole of 2026-12-05, two of them real), and status/score
+# come from the publisher's match_live.json, not from this build. The loop this replaces committed with
+# a median gap of 51 seconds, which was never a cadence the data needed. Hourly also matches the
+# retention: 24 builds a day, 72 kept, three days, about 15 MB.
+#
+# Nothing is committed when the map's content did not change. generated_at and updated_at are excluded
+# from that comparison on purpose: a stamp that moves while the content stands still is the same lie as
+# a content change that leaves the stamp behind, only in the other direction.
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kickoff-map
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build the map
+        working-directory: pipeline
+        env:
+          # 0 = today..today+3 Cairo. -1 keeps yesterday in the file (yesterday..today+2), which is
+          # the shape the app has been reading since 2026-12-05. Change this line, nothing else.
+          MAP_WINDOW_START_OFFSET: '-1'
+        run: python3 cycle_all.py
+
+      - name: Run the guards
+        working-directory: pipeline
+        run: python3 test_null_guards.py
+
+      - name: Keep the full archive out of git
+        uses: actions/upload-artifact@v4
+        with:
+          name: kickoff-map-archive-${{ github.run_id }}
+          path: pipeline/out/archive
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Trim the archive to 72 builds
+        run: |
+          # newest first, drop everything past 72. The full set is already in the artifact above.
+          ls -1t pipeline/out/archive/kickoff_map_*.json 2>/dev/null | tail -n +73 | xargs -r rm -f
+          echo "archive now holds $(ls -1 pipeline/out/archive/kickoff_map_*.json | wc -l) builds"
+
+      - name: Did the content change?
+        id: changed
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          new = json.load(open('pipeline/out/kickoff_map.json'))
+          try:
+              old = json.load(open('kickoff_map.json'))
+          except FileNotFoundError:
+              old = None
+          def bare(d):
+              d = dict(d)
+              d.pop('generated_at', None)
+              d.pop('updated_at', None)
+              return d
+          same = old is not None and bare(new) == bare(old)
+          print('content unchanged' if same else 'content changed')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('same=%s\n' % ('true' if same else 'false'))
+          PY
+
+      - name: Publish
+        if: steps.changed.outputs.same != 'true'
+        run: |
+          set -eu
+          cp pipeline/out/kickoff_map.json kickoff_map.json
+          cp pipeline/out/kickoff_map.sha256 kickoff_map.sha256
+          GEN=$(python3 -c "import json;print(json.load(open('kickoff_map.json'))['generated_at'])")
+          UPD=$(python3 -c "import json;print(json.load(open('kickoff_map.json'))['updated_at'])")
+          SHA=$(sha256sum kickoff_map.json | cut -d' ' -f1)
+          ROWS=$(python3 -c "import json;print(json.load(open('kickoff_map.json'))['rows'])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kickoff_map.json kickoff_map.sha256 pipeline
+          if git diff --cached --quiet; then
+            echo "nothing staged; not committing"
+            exit 0
+          fi
+          git commit -m "kickoff_map: build ${GEN} sha256 ${SHA}, ${ROWS} rows, updated_at ${UPD}"
+          git push

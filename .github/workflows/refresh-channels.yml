@@ -2,6 +2,9 @@ name: refresh-channels
 # Hourly: broadcast channels in match_channels.json from the public goal.com/ar daily table (one GET per page).
 # Never invents a channel; commentator fields are not written here.
 on:
+  push:
+    branches: [channels-refresh]
+    paths: ['.github/workflows/refresh-channels.yml']
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:

@@ -147,7 +147,10 @@ def producer_flags(lanes):
         prev_t = max([t for t in (ts(prev.get(f)) for f in fields) if t is not None], default=None)
         if now_t is None:
             out.append("%s | %s | content changed and the file carries no own time at all" % (lane, path))
-        elif prev_t is not None and now_t <= prev_t:
+        elif prev_t is not None and now_t < prev_t - 1:
+            out.append("%s | %s | content changed in this commit and its own time moved BACKWARDS (%s -> %s), so the lane looks older than its content"
+                       % (lane, path, iso(prev_t), iso(now_t)))
+        elif prev_t is not None and now_t <= prev_t + 1:
             out.append("%s | %s | content changed in this commit but its own time did not move (still %s)"
                        % (lane, path, iso(now_t)))
     return out

@@ -32,10 +32,11 @@ jobs:
         run: |
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          for i in 1 2 3 4; do
+          for i in 1 2 3 4 5; do
             if [ "$i" -gt 1 ]; then
               git fetch -q origin main && git reset -q --hard origin/main
-              python3 scripts/stamp_cycle.py; rc=$?
+              rc=0
+              python3 scripts/stamp_cycle.py || rc=$?
               if [ "$rc" -ne 1 ]; then echo "nothing to stamp on the fresh tree (rc=$rc)"; exit 0; fi
             fi
             python3 scripts/make_state.py
@@ -45,9 +46,9 @@ jobs:
             git commit -F /tmp/stamp_commit_msg.txt
             if git push; then exit 0; fi
             echo "push rejected on attempt $i, retrying on a fresh tree"
-            sleep $((i * 3))
+            sleep $((i * 2))
           done
-          echo "could not push after 4 attempts" >&2
+          echo "could not push after 5 attempts" >&2
           exit 1
       - name: Report any stamp that was far ahead of its file
         if: steps.stamp.outputs.changed == '1'

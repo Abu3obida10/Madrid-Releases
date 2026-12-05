@@ -42,7 +42,7 @@ from datetime import datetime, timezone
 # not moved since 2026-12-04, which made the stamp read as a dead lane; refresh-stats rebuilt the file at
 # 2026-12-05T22:56:29Z, so the stamp must follow it like any other lane. The reset rule applies to every
 # lane regardless of this set.
-ENABLED = {"lineups", "scores", "channels", "stats"}
+ENABLED = {"lineups", "scores", "channels", "stats", "kickoff"}
 MSG_PATH = "/tmp/stamp_commit_msg.txt"
 DEFECT_PATH = "/tmp/stamp_defects.txt"
 FLAG_PATH = "/tmp/stamp_flags.txt"
@@ -64,6 +64,18 @@ LANE_FILES = {
     "scores": ("match_live.json", ("updated_at", "generated_at")),
     "channels": ("match_channels.json", ("updated_at", "generated_at")),
     "stats": ("match_stats.json", ("updated_at", "generated_at")),
+    # kickoff_map.json carries generated_at today; the schedule owner is adding updated_at so it uses the
+    # same key as every other lane (main, 01:02 Dec 6). Until that lands the second field is the fallback,
+    # and every change line names the field it read so the history shows when the fallback stops being used.
+    "kickoff": ("kickoff_map.json", ("updated_at", "generated_at")),
+}
+LANE_ALIASES = {"kickoff_map": "kickoff"}
+
+# Lanes that must not carry a stamp at all. A freshness number derived from something this script cannot
+# see (a local overlay mtime) is the same class of lie as a stamp that runs ahead of its file, so the lane
+# is removed rather than kept on trust. Do not re-add one without a published file that carries its time.
+DROP_LANES = {
+    "commentators": "its output lands in match_channels.json's pairs, so that file's own stamp covers it",
 }
 
 
@@ -90,11 +102,13 @@ def own_time(path, fields):
     except Exception:
         return None
     best = None
+    best_field = None
     for fld in fields:
         t = ts(data.get(fld))
         if t is not None and (best is None or t > best):
             best = t
-    return best
+            best_field = fld
+    return best, best_field
 
 
 def span(seconds):
@@ -179,7 +193,7 @@ def violations(cyc):
         cur = ts(entry.get("last_run_at"))
         if cur is not None:
             stamps.append(cur)
-        own = own_time(path, fields)
+        own, _field = own_time(path, fields)
         if own is not None and cur is not None and cur > own + 1:
             out.append((lane, iso(cur), iso(own), path))
     ca = ts(cyc.get("cycle_at"))
@@ -208,17 +222,25 @@ def main():
     changed = []
     resets = []
     defects = []
+    for lane in list(lanes):
+        canonical = LANE_ALIASES.get(lane, lane)
+        if canonical in DROP_LANES:
+            del lanes[lane]
+            changed.append("DROP %s - not tracked: %s" % (lane, DROP_LANES[canonical]))
+        elif lane != canonical:
+            lanes[canonical] = lanes.pop(lane)
     flags = producer_flags(lanes)
     for lane, (path, fields) in LANE_FILES.items():
         entry = lanes.get(lane)
         if not isinstance(entry, dict) or entry.get("cadence_min") in (None, 0):
             continue
-        own = own_time(path, fields)
+        own, own_field = own_time(path, fields)
         if own is None:
             continue
+        via = "" if own_field == fields[0] else " via %s" % own_field
         cur = ts(entry.get("last_run_at"))
         if cur is not None and cur > own + 1:
-            resets.append("%s: %s -> %s (stamp was later than %s's own time)" % (lane, iso(cur), iso(own), path))
+            resets.append("%s: %s -> %s (stamp was later than %s's own time%s)" % (lane, iso(cur), iso(own), path, via))
             if cur - own > AHEAD_DEFECT_MIN * 60:
                 defects.append("DEFECT | %s | stamped %s, %s says %s, ahead by %s | the writer set this lane to a time its file never had"
                                % (lane, iso(cur), path, iso(own), span(cur - own)))
@@ -231,7 +253,7 @@ def main():
             continue
         if cur is None or own > cur + 1:
             entry["last_run_at"] = iso(own)
-            changed.append("%s %s -> %s (%s)" % (lane, "none" if cur is None else iso(cur), iso(own), path))
+            changed.append("%s %s -> %s (%s%s)" % (lane, "none" if cur is None else iso(cur), iso(own), path, via))
     stamps = [ts(v.get("last_run_at")) for v in lanes.values() if isinstance(v, dict) and v.get("cadence_min") not in (None, 0) and ts(v.get("last_run_at"))]
     ca = ts(cyc.get("cycle_at")) if cyc.get("cycle_at") else None
     if stamps and ca is not None:
@@ -248,8 +270,11 @@ def main():
             json.dump(cyc, f, ensure_ascii=False, indent=1)
             f.write("\n")
         lane_resets = [r for r in resets if not r.startswith("cycle_at:")]
+        dropped = [c for c in changed if c.startswith("DROP ")]
         if lane_resets:
             subj = "cycle-stamp: corrected %d lane stamp%s to their files' own times" % (len(lane_resets), "" if len(lane_resets) == 1 else "s")
+        elif dropped:
+            subj = "cycle-stamp: %s lane%s dropped from the stamp" % (", ".join(d.split()[1] for d in dropped), "" if len(dropped) == 1 else "s")
         else:
             subj = "cycle-stamp: lanes stamped from the files they published"
         lines = [subj, ""]

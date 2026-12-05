@@ -1,10 +1,24 @@
 {
- "heartbeat_at": "2026-12-05T23:22:00Z",
- "previous_heartbeat_at": "2026-12-05T23:19:22Z",
+ "heartbeat_at": "2026-12-05T23:32:50Z",
+ "previous_heartbeat_at": "2026-12-05T23:22:00Z",
  "cycles_covered": 1,
+ "notes": [
+  {
+   "at": "2026-12-05T23:31:43Z",
+   "text": "kickoff_map.json has one writer from here: the schedule lane's Action (.github/workflows/kickoff-map.yml, hourly :17, commits as github-actions[bot]). Activation moment for check_writer.py. pub_api.py refuses the filename outright, so this lane cannot write it even if a prompt asks."
+  },
+  {
+   "at": "2026-12-05T23:31:43Z",
+   "text": "check_writer.py at activation: exit 0, 'only github-actions[bot] has written kickoff_map.json since 2026-12-05T23:31:43Z'. No loop commit since the Action went in."
+  },
+  {
+   "at": "2026-12-05T23:32:00Z",
+   "text": "KNOWN COST, accepted by the parent for tonight: the Action's publish step stages kickoff_map.json, kickoff_map.sha256 and the whole pipeline/ tree, so every content-changing run adds the archive to history - about 225 KB per build, trimmed to 72 builds. Morning question, not a tonight change: whether pipeline/ belongs in that commit at all if the archive is regenerable from the source."
+  }
+ ],
  "cycles": [
   {
-   "cycle_at": "2026-12-05T23:22:00Z",
+   "cycle_at": "2026-12-05T23:32:50Z",
    "decisions": [
     {
      "path": "match_live.json",

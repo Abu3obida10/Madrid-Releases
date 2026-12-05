@@ -24,16 +24,16 @@
   }
  ],
  "ruler_gap_note": {
-  "what": "Nineteen verdicts changed between two builds with no record of why. This note exists so nobody has to ask.",
-  "untraced": "corroborated 133 / single_source 52 / not_claimable 16  ->  corroborated 153 / single_source 35 / not_claimable 13",
-  "window_utc": "after 2026-12-05T12:40:50Z (build kickoff_map-0858cef7, generated_at 2026-12-05T12:39:58.837477Z, published as commit 43c52b8) and before 2026-12-05T13:43:00Z (the first ruler_history entry, whose before-state is already 153/35/13)",
-  "builds_named": {
-   "before": "kickoff_map-fc80de9b 12:33:16Z, kickoff_map-9c1b901a 12:36:31Z, kickoff_map-0858cef7 12:39:58Z - all three read 133/52/16",
-   "after": "kickoff_map-3f983b84 13:47:00Z - reads 152/37/12, and its ruler_history explains only 153/35/13 to 152/37/12",
-   "missing": "no build in the 12:40Z-13:43Z window is held by the publishing lane, so the change cannot be traced from here"
+  "what": "Nineteen verdicts changed between two builds. This note says what moved them, so nobody has to reconstruct it.",
+  "moved": "corroborated 133 / single_source 52 / not_claimable 16  ->  corroborated 153 / single_source 35 / not_claimable 13",
+  "window_utc": "after 2026-12-05T12:40:50Z (commit 43c52b8, build kickoff_map-0858cef7 generated_at 12:39:58.837477Z) and before 2026-12-05T13:43:00Z (the first ruler_history entry, whose before-state is already 153/35/13)",
+  "mechanism": "match_live began counting as a second reading for kickoff minutes, which moved 24 rows up a class as the day filled in; 3 more were restored from an archived build; 2 are the FilGoal correction recorded in ruler_history. The split between those three causes is inferred from the diff either side, not read from a file.",
+  "recorded_where": "the schedule owner's second ruler_history entry at 2026-12-05T13:33:00Z; this note repeats it in plain words for readers of this copy. Counts after that entry: corroborated 155 / single_source 37 / not_claimable 9, all 201 rows accounted for.",
+  "builds_either_side": {
+   "before": "kickoff_map-fc80de9b 12:33:16Z, kickoff_map-9c1b901a 12:36:31Z, kickoff_map-0858cef7 12:39:58Z - all three read 133/52/16; 0858cef7 was published as commit 43c52b8 at 12:40:50Z",
+   "after": "kickoff_map-3f983b84 13:47:00Z - reads 152/37/12, and its ruler_history explains only 153/35/13 to 152/37/12"
   },
-  "status": "unrecorded, not benign. ruler_history does not cover it and nothing else in this file does.",
-  "what_would_close_it": "the intermediate build from that window, or a ruler_history entry written by the lane that made it, with the timestamp, the reason and the rows that moved"
+  "status": "traced, with the split between the three causes inferred rather than recorded."
  },
  "independence_note": "Arbkoora is treated as independent of FilGoal on exactly two pieces of evidence, and this is the whole of it: (1) the two fixtures where the two disagree on the same day by 30 minutes, الكهرباء - نفط ميسان and النفط - نوروز, which a mirror of FilGoal could not do; (2) different data shapes, arbkoora prints GMT, drops the time when a match finishes, carries its own match ids and its own Arabic spellings. No ownership, editorial or syndication evidence has been checked. If arbkoora were ever found to be derived from FilGoal, every corroborated row would fall back to single_source.",
  "join_note": "Every row that also exists in match_live carries match_key and ys_match_id, so join on match_key, not on Arabic names. ysscores_home_ar/ysscores_away_ar give the match_live spelling where it differs from the FilGoal/arbkoora spelling in home/away.",

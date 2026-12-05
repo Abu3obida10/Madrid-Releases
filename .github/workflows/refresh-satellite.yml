@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: '23 */3 * * *'
   workflow_dispatch:
+  push:
+    branches: [satellite-refresh]
+    paths: ['.github/workflows/refresh-satellite.yml']
 concurrency:
   group: refresh-satellite
   cancel-in-progress: false

@@ -1,6 +1,6 @@
 {
- "heartbeat_at": "2026-12-05T23:52:44Z",
- "previous_heartbeat_at": "2026-12-05T23:51:57Z",
+ "heartbeat_at": "2026-12-05T23:53:32Z",
+ "previous_heartbeat_at": "2026-12-05T23:52:44Z",
  "cycles_covered": 2,
  "notes": [
   {
@@ -42,23 +42,39 @@
   {
    "at": "2026-12-05T23:52:20Z",
    "text": "GUARD WIDENED because of it: pub_api.py now also refuses a push whose JSON carries FEWER non-null values than the live copy (action skipped_regression, both counts recorded), since equal stamps plus less data is exactly what happened. Proved against the real damaged blob: 'local 6593 non-null values vs live 6612 - not committed', and the clean file passes. --allow-shrink exists for a deliberate reduction and records itself."
+  },
+  {
+   "at": "2026-12-05T23:53:20Z",
+   "text": "STANDING ARRANGEMENT (approved by the parent 2026-12-06 01:53Z, permanent for this lane, do not re-litigate): republishes of channel data run scripts/refresh_channels.py and scripts/guard_regressions.py by hand in a clean clone of main, then publish through pub_api.py. NOT scripts/publish.sh, because publish.sh runs make_state.py and commits state.json, and state.json is single-writer on the control server. The control server rebuilds state.json from the tree."
+  },
+  {
+   "at": "2026-12-05T23:53:20Z",
+   "text": "FALSE FRESHNESS FIXED in b586c050 (match_channels.json blob 4fa6b9fc, 595425 B): the 28 rows carried from da1a7de no longer claim a 23:51 check. Each keeps its ORIGINAL note and check time ('checked 2026-12-05 23:05 UTC') and appends the carry provenance: carried from the previous build at 2026-12-05 23:51Z, the 2026-12-05 goal.com article is no longer reachable from the home page, value not re-checked. Counts recorded: 24 rows re-derived from the 2026-12-06 table, 28 carried, 308 with no state."
+  },
+  {
+   "at": "2026-12-05T23:53:20Z",
+   "text": "DEBT, for daylight not tonight: pub_api.py's two guards and scripts/guard_regressions.py implement the same rules twice. Collapse to one implementation imported by both paths."
+  },
+  {
+   "at": "2026-12-05T23:53:20Z",
+   "text": "NEW RISK MITIGATED: match_live.json has two writers on disjoint fields (live lane: commentator_ar/commentators_checked_at; this lane: scores, minutes, status). The shrink guard would refuse a rebuild made before a commentator refresh - correct, but it would also block a live score publish. /downloads/carry_live_fields.py carries those two fields from the live copy into the local build before publishing; only fields this lane does not own are touched."
   }
  ],
  "cycles": [
   {
-   "cycle_at": "2026-12-05T23:52:19Z",
+   "cycle_at": "2026-12-05T23:53:24Z",
    "decisions": [
     {
-     "path": "match_live.json",
+     "path": "match_channels.json",
      "action": "published",
-     "reason": "content changed since remote c2649cab01",
-     "sha": "51e1e4eb61c2db2423e0124a32f2c0ef081b826b",
-     "bytes": 296516
+     "reason": "content changed since remote f018be7ed9",
+     "sha": "4fa6b9fcd99d0205277e4bf4508c4f9eeefee42a",
+     "bytes": 595425
     }
    ]
   },
   {
-   "cycle_at": "2026-12-05T23:52:44Z",
+   "cycle_at": "2026-12-05T23:53:32Z",
    "decisions": [
     {
      "path": "match_live.json",

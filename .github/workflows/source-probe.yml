@@ -4,9 +4,13 @@ name: source-probe
 # two day-page sources at all? This workflow does nothing but four GETs and prints what came back.
 # No build, no checkout, no secrets, no writes, no permissions. Run it by hand from the Actions tab.
 #
-# What to read in the log, per URL: the status code and byte count, and whether the first 200 bytes look
-# like a day page (FilGoal: an HTML page with "جدول مباريات"; arbkoora: an HTML page with "مباريات").
-# A 403 or 429 here means the plan is dead and no ledger should be moved.
+# What to read in the log, per URL: the status code and byte count, then the marker counts.
+#   FilGoal needs mc-block (one per competition block) and cin_cntnr (one per fixture row).
+#     Baseline from the sandbox at 00:40 Cairo on 2026-12-05: 22 blocks, 82 fixture rows.
+#   arbkoora needs class="mleague" (competition headers), class="mlive" (fixture links),
+#     class="mteam" (two per fixture) and class="mkick" (the printed time).
+#     Baseline from the sandbox at 01:22 Cairo on 2026-12-05: 641 fixture rows parsed.
+# A 403, a 429, or a 200 with zero of these markers means the plan is dead and no ledger should be moved.
 
 on:
   workflow_dispatch:
@@ -36,5 +40,10 @@ jobs:
             echo "   first 200 bytes:"
             head -c 200 "$body" | tr -d '\000'
             echo
+            # the markers the parser actually keys on. A 200 with none of these is the same failure as a 403.
+            for mark in 'mc-block' 'cin_cntnr' 'class="mleague"' 'class="mlive"' 'class="mteam"' 'class="mkick"' ; do
+              n="$(grep -o -F "$mark" "$body" | wc -l | tr -d ' ')"
+              echo "   marker $mark -> $n"
+            done
             rm -f "$body"
           done

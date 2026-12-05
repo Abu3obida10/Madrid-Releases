@@ -3,6 +3,7 @@
 # Usage: scripts/publish.sh "commit message"
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 scripts/guard_regressions.py   # restore any file the local rebuild regressed; the live copy goes out instead
 python3 scripts/make_state.py
 python3 scripts/make_state.py --check
 git add -A

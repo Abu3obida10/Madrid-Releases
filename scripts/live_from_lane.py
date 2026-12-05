@@ -12,9 +12,86 @@ Rules (nothing guessed):
 Usage: live_from_lane.py [--input FILE | --url URL] [--root DIR]
 Exit 0 always when the lane is readable; 2 when the lane is unreadable or paused/empty (files untouched).
 """
-import argparse, datetime as dt, json, os, sys, urllib.request
+import argparse, datetime as dt, json, os, sys, time, urllib.request
 
 DEFAULT_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
+
+
+GAME_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=1&timezoneName=Africa/Cairo'
+            '&userCountryId=21&gameId=')
+UA = {'User-Agent': 'MadridTV-personal-app (personal, polite)'}
+MAX_DETAIL_FETCHES = 80
+
+
+def fetch_game(gid):
+    req = urllib.request.Request(GAME_URL + str(gid), headers=UA)
+    return json.loads(urllib.request.urlopen(req, timeout=15).read()).get('game') or {}
+
+
+def member_names(game):
+    out = {}
+    stack = [game.get('members') or []]
+    while stack:
+        for x in stack.pop():
+            if isinstance(x, list):
+                stack.append(x)
+            elif isinstance(x, dict) and x.get('id') is not None and x.get('name'):
+                out[x['id']] = x['name']
+    return out
+
+
+def resolve_goal_names(lane, fetch=fetch_game, sleep=0.3):
+    """Fill missing scorer/assist names on lane goal events from the 365scores game payload
+    (event.playerId looked up in the payload's members list). Public endpoint, polite rate, capped per run.
+    Only events whose name is missing are touched; an event is resolved only when exactly one 365 goal event
+    matches its minute (or its position among same-minute goals). Returns number of events filled."""
+    filled = fetched = 0
+    order = sorted((lane.get('matches') or {}).items(),
+                   key=lambda kv: (kv[1].get('status') not in ('LIVE', 'HT'), kv[0]), reverse=False)
+    # live matches first, then the rest newest key first
+    order = [x for x in order if x[1].get('status') in ('LIVE', 'HT')] + sorted(
+        [x for x in order if x[1].get('status') not in ('LIVE', 'HT')], key=lambda kv: kv[0], reverse=True)
+    for _k, m in order:
+        todo = [e for e in m.get('events') or []
+                if e.get('type') == 'goal' and not e.get('player') and not e.get('player_name')
+                and str(e.get('id', '')).startswith('365/') and e.get('minute') is not None]
+        if not todo or fetched >= MAX_DETAIL_FETCHES:
+            continue
+        gid = todo[0]['id'].split('/', 1)[1]
+        try:
+            game = fetch(gid)
+            fetched += 1
+            time.sleep(sleep) if sleep else None
+        except Exception:
+            continue
+        names = member_names(game)
+        goals = [x for x in game.get('events') or [] if (x.get('eventType') or {}).get('id') == 1]
+        seen = {}
+        for e in m.get('events') or []:
+            if e.get('type') != 'goal' or e.get('minute') is None:
+                continue
+            k = int(e['minute'])
+            idx = seen.get(k, 0); seen[k] = idx + 1
+            if e not in todo:
+                continue
+            cands = [x for x in goals if int(x.get('gameTime') or -1) == k]
+            if len(cands) == 1:
+                c = cands[0]
+            elif len(cands) > idx:
+                c = cands[idx]
+            else:
+                continue
+            nm = names.get(c.get('playerId'))
+            if not nm:
+                continue
+            e['player_name'] = nm
+            e['player'] = nm
+            asst = [names.get(i) for i in (c.get('extraPlayers') or []) if names.get(i)]
+            e['assist_name'] = asst[0] if asst else None
+            e['name_state'] = 'resolved'
+            e['name_source'] = '365scores game members'
+            filled += 1
+    return filled
 
 
 def apply_lane(live, lane, now_iso):
@@ -68,6 +145,14 @@ def main():
         print('lane unreadable:', e); return 2
     if lane.get('paused') or not lane.get('matches'):
         print('lane paused or empty, files untouched'); return 2
+    if not a.input:
+        try:
+            nf = resolve_goal_names(lane)
+            print('scorer names filled:', nf)
+            if nf:
+                raw = json.dumps(lane, ensure_ascii=False).encode('utf8')
+        except Exception as e:
+            print('name resolve skipped:', e)
     now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     p = os.path.join(a.root, 'match_live.json')
     live = json.load(open(p, encoding='utf8'))

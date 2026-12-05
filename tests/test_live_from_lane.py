@@ -30,3 +30,18 @@ class T(unittest.TestCase):
         self.assertEqual(live['rows'][1]['status'], 'delayed')
 
 if __name__ == '__main__': unittest.main()
+
+
+class ResolveNames(unittest.TestCase):
+    def test_fill(self):
+        from scripts.live_from_lane import resolve_goal_names
+        lane = {'matches': {'k': {'events': [
+            {'type': 'goal', 'minute': 8, 'player': None, 'id': '365/1'},
+            {'type': 'goal', 'minute': 30, 'player': 'Arabic', 'id': '365/1'}]}}}
+        game = {'members': [[{'id': 5, 'name': 'Cunha'}], {'id': 6, 'name': 'Bruno'}],
+                'events': [{'eventType': {'id': 1}, 'gameTime': 8, 'playerId': 5, 'extraPlayers': [6]}]}
+        n = resolve_goal_names(lane, fetch=lambda g: game, sleep=0)
+        e = lane['matches']['k']['events']
+        self.assertEqual(n, 1)
+        self.assertEqual((e[0]['player'], e[0]['assist_name']), ('Cunha', 'Bruno'))
+        self.assertEqual(e[1]['player'], 'Arabic')

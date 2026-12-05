@@ -9,9 +9,6 @@ on:
       max_pages:
         description: 'GET ceiling for this run'
         default: '40'
-  push:
-    branches: [commentator-refresh]
-    paths: ['scripts/commentator_job.py', '.github/workflows/refresh-commentators.yml']
 concurrency:
   group: refresh-commentators
   cancel-in-progress: false
@@ -26,7 +23,7 @@ jobs:
       - name: Unit tests
         run: python3 -m unittest tests.test_commentator_job
       - name: Refresh commentators
-        run: python3 scripts/commentator_job.py --max-pages "${{ github.event.inputs.max_pages || (github.event_name == 'push' && '4') || '40' }}"
+        run: python3 scripts/commentator_job.py --max-pages "${{ github.event.inputs.max_pages || '40' }}"
       - name: Commit and push
         run: |
           head -c 3000 /tmp/commentator_run.json || true

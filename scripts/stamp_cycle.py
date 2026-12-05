@@ -71,6 +71,11 @@ LANE_FILES = {
 }
 LANE_ALIASES = {"kickoff_map": "kickoff"}
 
+# A lane's declared cadence is a property of the job that produces it, never a default. Main, 01:29 Dec 6:
+# kickoff_map.json is moving to an hourly GitHub Action at :17, so its cadence is 60 - 15 or 30 would declare
+# a cadence the job does not keep, which is the same lie as a stamp that moves without its content.
+CADENCE_MIN = {"lineups": 30, "scores": 30, "channels": 30, "stats": 30, "kickoff": 60}
+
 # Lanes that must not carry a stamp at all. A freshness number derived from something this script cannot
 # see (a local overlay mtime) is the same class of lie as a stamp that runs ahead of its file, so the lane
 # is removed rather than kept on trust. Do not re-add one without a published file that carries its time.
@@ -229,6 +234,14 @@ def main():
             changed.append("DROP %s - not tracked: %s" % (lane, DROP_LANES[canonical]))
         elif lane != canonical:
             lanes[canonical] = lanes.pop(lane)
+    # A lane this script tracks but the file does not carry yet is created here, not left to a hand edit.
+    # A lane that only ever exists because someone added it by hand never comes back once it is dropped, and
+    # main's instruction is that nothing about a lane may live only on this side (01:02 Dec 6).
+    for lane in sorted(LANE_FILES):
+        if lane in lanes or lane in DROP_LANES or lane not in CADENCE_MIN:
+            continue
+        lanes[lane] = {"last_run_at": None, "cadence_min": CADENCE_MIN[lane], "ran_this_cycle": False}
+        changed.append("ADD %s (cadence_min %d, no stamp yet)" % (lane, CADENCE_MIN[lane]))
     flags = producer_flags(lanes)
     for lane, (path, fields) in LANE_FILES.items():
         entry = lanes.get(lane)
@@ -271,10 +284,13 @@ def main():
             f.write("\n")
         lane_resets = [r for r in resets if not r.startswith("cycle_at:")]
         dropped = [c for c in changed if c.startswith("DROP ")]
+        added = [c for c in changed if c.startswith("ADD ")]
         if lane_resets:
             subj = "cycle-stamp: corrected %d lane stamp%s to their files' own times" % (len(lane_resets), "" if len(lane_resets) == 1 else "s")
         elif dropped:
             subj = "cycle-stamp: %s lane%s dropped from the stamp" % (", ".join(d.split()[1] for d in dropped), "" if len(dropped) == 1 else "s")
+        elif added:
+            subj = "cycle-stamp: %s lane%s added to the stamp" % (", ".join(c.split()[1] for c in added), "" if len(added) == 1 else "s")
         else:
             subj = "cycle-stamp: lanes stamped from the files they published"
         lines = [subj, ""]

@@ -49,6 +49,16 @@ jobs:
           done
           echo "could not push after 4 attempts" >&2
           exit 1
+      - name: Report any stamp that was far ahead of its file
+        if: steps.stamp.outputs.changed == '1'
+        run: |
+          if [ -s /tmp/stamp_defects.txt ]; then
+            echo "::warning title=cycle-stamp defect::a lane was stamped more than 5 minutes ahead of the file it names"
+            cat /tmp/stamp_defects.txt
+            { echo "### cycle-stamp defect"; echo '```'; cat /tmp/stamp_defects.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "no lane was stamped far ahead of its file"
+          fi
       - name: Verify the pushed bytes
         if: steps.stamp.outputs.changed == '1'
         run: |

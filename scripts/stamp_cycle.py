@@ -18,6 +18,10 @@ the newest lane stamp it covers.
 
 --check changes nothing and exits 2 if cycle_stamp.json carries a time later than the files it names.
 
+A stamp more than AHEAD_DEFECT_MIN minutes ahead of its file is marked a DEFECT: it is still reset, but
+the commit message carries a DEFECT section and the run annotates it, because a quiet correction would
+hide a producer that keeps writing a time it did not earn.
+
 Exit 0 when nothing changed, 1 when the file was rewritten, so a caller can commit only when there is
 something to commit. When it rewrites, the commit message is written to /tmp/stamp_commit_msg.txt.
 
@@ -25,14 +29,22 @@ Why (2026-12-05): ys_lineups.json was published at 06:20:31Z while lanes.lineups
 at 04:16:52Z, so the published stamp claimed a two-hour lane outage that did not happen.
 """
 import json
+import os
 import sys
 from datetime import datetime, timezone
 
-# Only lineups is enabled for now: main's instruction is one lane at a time. The others are listed
-# because the same trigger-vs-file gap was observed in them on 2026-12-05 (scores and channels stamps
-# sat 30s behind their own files) and they are reported, not changed, until that is decided.
+# Lanes this script may move FORWARD to their file's own time. stats is left out on purpose: main's
+# instruction was one lane at a time, and its file has not moved since 2026-12-04, so a forward move
+# would have nothing to do. The reset rule below applies to every lane, enabled or not.
 ENABLED = {"lineups", "scores", "channels"}
 MSG_PATH = "/tmp/stamp_commit_msg.txt"
+DEFECT_PATH = "/tmp/stamp_defects.txt"
+
+# A stamp more than this far ahead of the file it names is not a small drift to correct quietly: it is a
+# defect in whatever wrote the stamp, and main asked to be told about it (2026-12-06). The correction
+# still lands (a wrong stamp is worse than a corrected one), but the commit message and the run say
+# DEFECT, and this agent reports it instead of letting the history show a silent rewrite.
+AHEAD_DEFECT_MIN = 5
 
 LANE_FILES = {
     "lineups": ("ys_lineups.json", ("generated_at", "updated_at")),
@@ -72,6 +84,13 @@ def own_time(path, fields):
     return best
 
 
+def span(seconds):
+    m = int(round(seconds / 60.0))
+    if m < 90:
+        return "%dm" % m
+    return "%dh%02dm" % (m // 60, m % 60)
+
+
 def load():
     try:
         with open("cycle_stamp.json", encoding="utf-8") as f:
@@ -103,6 +122,10 @@ def violations(cyc):
 
 
 def main():
+    try:
+        os.unlink(DEFECT_PATH)
+    except OSError:
+        pass
     cyc = load()
     if cyc is None:
         return 0
@@ -114,6 +137,7 @@ def main():
     lanes = cyc.get("lanes") or {}
     changed = []
     resets = []
+    defects = []
     for lane, (path, fields) in LANE_FILES.items():
         entry = lanes.get(lane)
         if not isinstance(entry, dict) or entry.get("cadence_min") in (None, 0):
@@ -124,6 +148,9 @@ def main():
         cur = ts(entry.get("last_run_at"))
         if cur is not None and cur > own + 1:
             resets.append("%s: %s -> %s (stamp was later than %s's own time)" % (lane, iso(cur), iso(own), path))
+            if cur - own > AHEAD_DEFECT_MIN * 60:
+                defects.append("DEFECT | %s | stamped %s, %s says %s, ahead by %s | the writer set this lane to a time its file never had"
+                               % (lane, iso(cur), path, iso(own), span(cur - own)))
             entry["last_run_at"] = iso(own)
             changed.append("RESET " + resets[-1])
             continue
@@ -149,17 +176,31 @@ def main():
         with open("cycle_stamp.json", "w", encoding="utf-8") as f:
             json.dump(cyc, f, ensure_ascii=False, indent=1)
             f.write("\n")
-        lines = ["cycle-stamp: lanes stamped from the files they published", ""]
+        lane_resets = [r for r in resets if not r.startswith("cycle_at:")]
+        if lane_resets:
+            subj = "cycle-stamp: corrected %d lane stamp%s to their files' own times" % (len(lane_resets), "" if len(lane_resets) == 1 else "s")
+        else:
+            subj = "cycle-stamp: lanes stamped from the files they published"
+        lines = [subj, ""]
         if resets:
             lines.append("Stamps moved BACKWARDS because they were later than the file they describe (old -> new):")
             lines += ["  " + r for r in resets]
+            lines.append("")
+        if defects:
+            lines.append("DEFECTS - stamped more than %d minutes ahead of the file it names, reported to main:" % AHEAD_DEFECT_MIN)
+            lines += ["  " + d for d in defects]
             lines.append("")
         lines.append("All changes:")
         lines += ["  " + c for c in changed]
         with open(MSG_PATH, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
+        if defects:
+            with open(DEFECT_PATH, "w", encoding="utf-8") as f:
+                f.write("\n".join(defects) + "\n")
         for c in changed:
             print("stamp_cycle: %s" % c)
+        for d in defects:
+            print("stamp_cycle: %s" % d)
         return 1
     return 0
 

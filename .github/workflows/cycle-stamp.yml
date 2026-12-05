@@ -1,0 +1,43 @@
+name: cycle-stamp
+# Makes cycle_stamp.json's lane stamps come from the files those lanes published, right after the cycle
+# pushes them. Only lineups is enabled in scripts/stamp_cycle.py for now.
+on:
+  push:
+    branches: [main]
+    paths: ["cycle_stamp.json"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: cycle-stamp
+  cancel-in-progress: false
+jobs:
+  stamp:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'cycle-stamp:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp lanes from their own files
+        id: stamp
+        run: |
+          set +e
+          python3 scripts/stamp_cycle.py
+          echo "changed=$?" >> "$GITHUB_OUTPUT"
+      - name: Regenerate state.json and commit both together
+        if: steps.stamp.outputs.changed == '1'
+        run: |
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add cycle_stamp.json state.json
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "cycle-stamp: lanes stamped from the files they published"
+          git push
+      - name: Verify the pushed bytes
+        if: steps.stamp.outputs.changed == '1'
+        run: |
+          git fetch origin main --depth=1
+          rm -rf /tmp/verify && git worktree add --detach /tmp/verify origin/main
+          cd /tmp/verify && python3 scripts/make_state.py --check

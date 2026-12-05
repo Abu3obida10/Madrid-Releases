@@ -200,6 +200,20 @@ def main():
           'an arbkoora challenge page is recognised, and a normal page is not')
     check(km.get('updated_at') == km.get('generated_at'),
           'updated_at is the same instant as generated_at, so the freshness lane can move')
+    # The publish gate in .github/workflows/kickoff-map.yml compares two builds with generated_at and
+    # updated_at stripped, and commits nothing when the rest is identical. That gate is only as good as the
+    # claim that a no-change run differs in nothing else: a read time added to the file later would make the
+    # gate silently compare unequal every run and commit an hourly no-op. main, 01:30 Dec 6: fail here instead.
+    stampish = sorted(k for k in km if k.endswith(('_at', '_utc', '_time', '_ts')))
+    check(stampish == ['generated_at', 'updated_at'],
+          'the only timestamp-like top-level keys are generated_at and updated_at, so the publish gate cannot be defeated by a hidden read time'
+          + (' (found ' + str(stampish) + ')' if stampish != ['generated_at', 'updated_at'] else ''))
+    readish = [k for k in km if k in ('read_at', 'fetched_at', 'read_time', 'source_reads')]
+    for _m in km['matches']:
+        readish += [k for k in _m if k in ('read_at', 'fetched_at', 'read_time', 'source_reads')]
+    check(not readish,
+          'no read time is recorded at the top level or on any row, which is what keeps a no-change build byte-identical apart from its two stamps'
+          + (' (found ' + str(readish[:3]) + ')' if readish else ''))
     check(not dup_left, 'no fixture is in the map twice under two spellings'
           + (' (' + str(dup_left[:3]) + ')' if dup_left else ''))
     bad_fold = []

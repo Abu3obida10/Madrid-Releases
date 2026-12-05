@@ -12,6 +12,10 @@ class T(unittest.TestCase):
     def test_parse(self):
         self.assertEqual(c.parse(PAGE), ('بي إن سبورت 5', 'محمد بركات'))
 
+    def test_missing_channel_does_not_borrow_next_item(self):
+        h = '<div class="title">القناة</div><div class="title">المعلق</div><div class="content"><a>اسم</a></div>'
+        self.assertEqual(c.parse(h), (None, 'اسم'))
+
     def test_parse_absent(self):
         self.assertEqual(c.parse('<html></html>'), (None, None))
 

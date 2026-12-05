@@ -33,7 +33,7 @@ def get(u):
 def parse(h):
     """-> (channel, commentator) as printed, None when absent."""
     def item(title):
-        m = re.search(r'<div class="title">%s</div>\s*<div class="content">(.*?)</div>' % title, h, re.S)
+        m = re.search(r'<div class="title">%s</div>\s*<div class="content">((?:(?!<div class="title">).)*?)</div>' % title, h, re.S)
         return (T(m.group(1)) or None) if m else None
     ch = item('القناة')
     co = item('المعلق')
@@ -106,8 +106,8 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         center['commentators_checked_at'] = stamp
         dump('match_live.json', live)
         dump('match_center.json', center)
-    dump('commentator_run.json', {'run_at': stamp, 'pages_fetched': pages, 'candidates': len(todo),
-                                  'fields_changed': changed, 'stopped': stopped, 'changes': log, 'channel_discrepancies_not_written': seen})
+    json.dump({'run_at': stamp, 'pages_fetched': pages, 'candidates': len(todo),
+                                  'fields_changed': changed, 'stopped': stopped, 'changes': log, 'channel_discrepancies_not_written': seen}, open(os.environ.get('COMMENTATOR_REPORT', '/tmp/commentator_run.json'), 'w'), ensure_ascii=False, indent=1)
     print('pages=%d candidates=%d changed=%d stopped=%s' % (pages, len(todo), changed, stopped))
     return 0
 

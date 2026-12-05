@@ -37,10 +37,12 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-# Lanes this script may move FORWARD to their file's own time. stats is left out on purpose: main's
-# instruction was one lane at a time, and its file has not moved since 2026-12-04, so a forward move
-# would have nothing to do. The reset rule below applies to every lane, enabled or not.
-ENABLED = {"lineups", "scores", "channels"}
+# Lanes this script may move FORWARD to their file's own time. All four now: main's one-lane-at-a-time
+# instruction is spent (01:02 Dec 6), and stats was the last hold-out. It was left out while its file had
+# not moved since 2026-12-04, which made the stamp read as a dead lane; refresh-stats rebuilt the file at
+# 2026-12-05T22:56:29Z, so the stamp must follow it like any other lane. The reset rule applies to every
+# lane regardless of this set.
+ENABLED = {"lineups", "scores", "channels", "stats"}
 MSG_PATH = "/tmp/stamp_commit_msg.txt"
 DEFECT_PATH = "/tmp/stamp_defects.txt"
 FLAG_PATH = "/tmp/stamp_flags.txt"

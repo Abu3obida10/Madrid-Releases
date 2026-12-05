@@ -19,12 +19,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # the producer flag compares a lane file against the commit before this one
       - name: Stamp lanes from their own files
         id: stamp
         run: |
           set +e
           python3 scripts/stamp_cycle.py
-          echo "changed=$?" >> "$GITHUB_OUTPUT"
+          rc=$?
+          if [ "$rc" -eq 1 ]; then echo "changed=1" >> "$GITHUB_OUTPUT"; else echo "changed=0" >> "$GITHUB_OUTPUT"; fi
+          if [ -s /tmp/stamp_flags.txt ]; then echo "flags=1" >> "$GITHUB_OUTPUT"; else echo "flags=0" >> "$GITHUB_OUTPUT"; fi
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
       - name: Fail loudly if any stamp is later than the file it names
         run: python3 scripts/stamp_cycle.py --check
       - name: Regenerate state.json and commit both together (re-stamp on a fresh tree if the push races)
@@ -59,6 +64,16 @@ jobs:
             { echo "### cycle-stamp defect"; echo '```'; cat /tmp/stamp_defects.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "no lane was stamped far ahead of its file"
+          fi
+      - name: Report a lane file whose content moved without its own time
+        if: steps.stamp.outputs.flags == '1'
+        run: |
+          echo "::warning title=stamp not moved::a lane file's content changed but its own time did not"
+          cat /tmp/stamp_flags.txt
+          { echo "### producer flag: content moved, the file's own time did not"; echo '```'; cat /tmp/stamp_flags.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.stamp.outputs.changed }}" != "1" ]; then
+            echo "no stamp commit was made, so the flag could not ride in a commit message; failing the run so it is not silent" >&2
+            exit 1
           fi
       - name: Verify the pushed bytes
         if: steps.stamp.outputs.changed == '1'

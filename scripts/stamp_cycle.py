@@ -24,12 +24,16 @@ hide a producer that keeps writing a time it did not earn.
 
 Exit 0 when nothing changed, 1 when the file was rewritten, so a caller can commit only when there is
 something to commit. When it rewrites, the commit message is written to /tmp/stamp_commit_msg.txt.
+Exit 3 when the only thing found was a producer flag (a lane file whose content moved without its own
+time moving): nothing to rewrite, and the flag is written to /tmp/stamp_flags.txt for the caller.
 
 Why (2026-12-05): ys_lineups.json was published at 06:20:31Z while lanes.lineups.last_run_at stayed
 at 04:16:52Z, so the published stamp claimed a two-hour lane outage that did not happen.
 """
+import hashlib
 import json
 import os
+import subprocess
 import sys
 from datetime import datetime, timezone
 
@@ -39,6 +43,13 @@ from datetime import datetime, timezone
 ENABLED = {"lineups", "scores", "channels"}
 MSG_PATH = "/tmp/stamp_commit_msg.txt"
 DEFECT_PATH = "/tmp/stamp_defects.txt"
+FLAG_PATH = "/tmp/stamp_flags.txt"
+
+# Mirror of the DEFECT rule (main, 00:59 Dec 6): a lane file whose content changed but whose
+# own time did not move is a producer writing content without stamping it. It makes a lane
+# look quiet when it was not, which is how match_channels.json came to claim 22:14 while its
+# rows had changed at 22:47. Flag only: the number is the file's to give, so this never
+# rewrites it.
 
 # A stamp more than this far ahead of the file it names is not a small drift to correct quietly: it is a
 # defect in whatever wrote the stamp, and main asked to be told about it (2026-12-06). The correction
@@ -91,6 +102,57 @@ def span(seconds):
     return "%dh%02dm" % (m // 60, m % 60)
 
 
+TS_KEYS = ("updated_at", "generated_at", "built_at", "read_at", "read_at_utc", "generated_utc",
+           "cycle_at", "cycle_epoch")
+
+
+def payload_digest(data):
+    """Hash of everything in a lane file except the times it uses to describe itself."""
+    if not isinstance(data, dict):
+        return None
+    keep = {k: v for k, v in data.items()
+            if k not in TS_KEYS and not str(k).endswith("_at") and not str(k).endswith("_utc")}
+    blob = json.dumps(keep, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def previous_version(path):
+    """The file as it was in the commit before this one. None when there is no history to read."""
+    try:
+        r = subprocess.run(["git", "show", "HEAD^:%s" % path], capture_output=True, text=True, timeout=20)
+        if r.returncode != 0:
+            return None
+        return json.loads(r.stdout)
+    except Exception:
+        return None
+
+
+def producer_flags(lanes):
+    """Lanes whose content moved in this commit while their own time did not."""
+    out = []
+    for lane, (path, fields) in LANE_FILES.items():
+        if not isinstance(lanes.get(lane), dict):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                cur = json.load(f)
+        except Exception:
+            continue
+        prev = previous_version(path)
+        if prev is None:
+            continue
+        if payload_digest(cur) == payload_digest(prev):
+            continue
+        now_t = max([t for t in (ts(cur.get(f)) for f in fields) if t is not None], default=None)
+        prev_t = max([t for t in (ts(prev.get(f)) for f in fields) if t is not None], default=None)
+        if now_t is None:
+            out.append("%s | %s | content changed and the file carries no own time at all" % (lane, path))
+        elif prev_t is not None and now_t <= prev_t:
+            out.append("%s | %s | content changed in this commit but its own time did not move (still %s)"
+                       % (lane, path, iso(now_t)))
+    return out
+
+
 def load():
     try:
         with open("cycle_stamp.json", encoding="utf-8") as f:
@@ -122,10 +184,6 @@ def violations(cyc):
 
 
 def main():
-    try:
-        os.unlink(DEFECT_PATH)
-    except OSError:
-        pass
     cyc = load()
     if cyc is None:
         return 0
@@ -134,10 +192,18 @@ def main():
         for lane, cur, own, path in bad:
             print("STAMP-LATER-THAN-FILE | %s | stamp %s is later than %s (%s)" % (lane, cur, own, path))
         return 2 if bad else 0
+    # Cleared here, not at the top: the workflow runs --check in a later step of the same job, and that
+    # invocation must not delete the flag file the stamp step wrote.
+    for _p in (DEFECT_PATH, FLAG_PATH):
+        try:
+            os.unlink(_p)
+        except OSError:
+            pass
     lanes = cyc.get("lanes") or {}
     changed = []
     resets = []
     defects = []
+    flags = producer_flags(lanes)
     for lane, (path, fields) in LANE_FILES.items():
         entry = lanes.get(lane)
         if not isinstance(entry, dict) or entry.get("cadence_min") in (None, 0):
@@ -190,6 +256,10 @@ def main():
             lines.append("DEFECTS - stamped more than %d minutes ahead of the file it names, reported to main:" % AHEAD_DEFECT_MIN)
             lines += ["  " + d for d in defects]
             lines.append("")
+        if flags:
+            lines.append("PRODUCER FLAGS - content moved but the file's own time did not (flagged, never rewritten):")
+            lines += ["  " + f for f in flags]
+            lines.append("")
         lines.append("All changes:")
         lines += ["  " + c for c in changed]
         with open(MSG_PATH, "w", encoding="utf-8") as f:
@@ -201,7 +271,18 @@ def main():
             print("stamp_cycle: %s" % c)
         for d in defects:
             print("stamp_cycle: %s" % d)
+        for f in flags:
+            print("stamp_cycle: STAMP-NOT-MOVED | %s" % f)
+        if flags:
+            with open(FLAG_PATH, "w", encoding="utf-8") as fh:
+                fh.write("\n".join(flags) + "\n")
         return 1
+    if flags:
+        for f in flags:
+            print("stamp_cycle: STAMP-NOT-MOVED | %s" % f)
+        with open(FLAG_PATH, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(flags) + "\n")
+        return 3
     return 0
 
 

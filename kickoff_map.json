@@ -1,7 +1,7 @@
 {
  "schema": "kickoff-map/1",
  "map_revision": 2,
- "generated_at": "2026-12-05T13:47:00.257767Z",
+ "generated_at": "2026-12-05T14:35:58.543658Z",
  "window": [
   "2026-12-04",
   "2026-12-07"
@@ -9,42 +9,71 @@
  "owner": "schedule lane (this agent)",
  "rule": "kickoff_utc is the value confirmed by two independent sources. Where sources disagree, the losing value is named in conflict. FilGoal kickoffs are not trusted for Iraq or La Liga. Never read kickoffs from FilGoal for this window; use this map, then ysscores, then arbkoora for fixtures absent here.",
  "confidence_rule": "kickoff_state has exactly three values, computed from the sources named in agreeing_sources. corroborated = two or more independent sources carry the same minute as kickoff_utc. single_source = exactly one source carries that minute. not_claimable = no source carries a time for this fixture any more. Three rules decide the edges. (1) FilGoal counts only when the minute in the row is FilGoal's own minute. Where the pick rule or an override replaced it (see kickoff_value_from), FilGoal is not listed as agreeing: a row that says filgoal agrees while FilGoal prints another time is exactly what would make every other row untrustworthy. (2) not_claimable needs that no source holds the minute. If the minute came from arbkoora's own read and arbkoora has since dropped the time after full time, the row is single_source, not unconfirmable. (3) A time confirmed by match_live stays corroborated after the match finishes, because arbkoora dropping a finished match's time is tidying, not a retraction; out/kickoff_confirmed.json remembers those confirmations, and only while the minute is unchanged.\n",
+ "independence_note": "Two second sources are used, and the basis for calling each of them independent is stated here in full. ARBKOORA: (1) two fixtures where it disagrees with FilGoal by 30 minutes on the same day, الكهرباء - نفط ميسان and النفط - نوروز, which a mirror of FilGoal could not do; (2) a different data shape, it prints GMT, drops the time once a match finishes, and carries its own match ids and Arabic spellings. YSSCORES (via match_live, and via my own JSON-LD page reads): (1) coverage differs in both directions inside the publisher's own match_live, 59 of its rows are \"ysscores row, no FilGoal row\" and 23 are \"FilGoal only\", and a copy has no such gaps; (2) a different data model, it serves a JSON-LD startDate as a true UTC instant with its own match ids and team stats, while FilGoal prints a Cairo wall clock with no zone; (3) recorded disagreements on the same fixture, الديبورتيفو ألافيس - إسبانيول where ysscores read 2026-12-04T20:00Z against FilGoal's 2026-12-06 21:00 Cairo, and Lens - Le Havre where ysscores said 19:45Z against FilGoal's 12:30Z and FilGoal then corrected itself to 19:45Z. WHAT IS NOT CLAIMED: no ownership, editorial or syndication evidence has been checked for either source, and I cannot rule out that ysscores and FilGoal both take kickoffs from the same official league feed. If either were found to be derived from FilGoal, every row resting on it would fall back to single_source.",
+ "join_note": "Every row that also exists in match_live carries match_key and ys_match_id, so join on match_key, not on Arabic names. ysscores_home_ar/ysscores_away_ar give the match_live spelling where it differs from the FilGoal/arbkoora spelling in home/away. agreeing_sources says which path each reading came by: \"ysscores (match_live)\" is the publisher's match_live row, plain \"ysscores\" is a JSON-LD page read I did myself.",
+ "render_rule": "Render the kickoff from kickoff_utc ONLY: it is a real UTC instant and it is the only field here that carries a zone. kickoff_cairo (\"12:30\") and date_cairo (\"2026-12-05\") are Cairo wall-clock display hints with no offset attached; never parse them as instants, and never compare them with a UTC value. To display, convert kickoff_utc to Africa/Cairo (UTC+2 in December).",
+ "status_note": "status and score are joined from match_live.json by match_key; this map does not decide results. The app should prefer: status finished -> show score and do not show the kickoff as an upcoming time; status postponed -> show مؤجلة and no kickoff; otherwise show kickoff_utc converted to Cairo.",
  "ruler_history": [
   {
+   "at": "2026-12-05T13:33:00Z",
+   "kind": "definition change plus new match_live coverage",
+   "change": "A minute confirmed by match_live now counts, and keeps counting after the match finishes. Before this the only second reading that counted was an arbkoora same-minute hit or a ysscores JSON-LD page read; a match_live row that agreed was used for status only.",
+   "counts_before": "corroborated 133 / single_source 52 / not_claimable 16",
+   "counts_after": "corroborated 153 / single_source 35 / not_claimable 13",
+   "rows": "24 rows gained corroboration on match_live: 17 from single_source, 7 from not_claimable. Every one of them now names ysscores (match_live) in agreeing_sources.",
+   "evidence": "row-level diff, joined on match_key, between the published build 2026-12-05T12:39:58Z (commit 43c52b8, kept in out/archive/) and this build",
+   "caveat": "The 13:33 build itself was overwritten and is not archived, so its exact split is inferred from the diff either side of it. Every build is archived from now on."
+  },
+  {
    "at": "2026-12-05T13:43:00Z",
-   "change": "FilGoal is no longer added to agreeing_sources by default. It counts only when the minute in the row is FilGoal's own. Before this, a row whose time came from arbkoora, and which FilGoal contradicted, still showed filgoal as agreeing and reached corroborated on one real source.",
+   "kind": "definition correction, not new evidence",
+   "change": "FilGoal is no longer added to agreeing_sources by default. It counts only when the minute in the row is FilGoal's own (see kickoff_value_from). Before this, a row whose time came from arbkoora, and which FilGoal contradicted, still showed filgoal as agreeing and reached corroborated on one real source.",
    "counts_before": "corroborated 153 / single_source 35 / not_claimable 13",
    "counts_after": "corroborated 152 / single_source 37 / not_claimable 12",
-   "rows_that_changed": [
-    "ميلفورد - كايزر تشيفز: corroborated -> single_source (value was arbkoora's, FilGoal said 18:15Z)",
-    "جريميو - بالميراس: corroborated -> single_source (value was arbkoora's, FilGoal said 21:00Z)",
-    "راسينج سانتاندير - ديبورتيفو لاكورونيا: not_claimable -> corroborated (arbkoora and FotMob carry the same minute; FotMob was never counted as a named source before)"
-   ],
-   "kind": "definition correction, not new evidence"
+   "rows": "ميلفورد - كايزر تشيفز and جريميو - بالميراس went corroborated -> single_source (both values were arbkoora's, FilGoal printed 18:15Z and 21:00Z); راسينج سانتاندير - ديبورتيفو لاكورونيا went not_claimable -> corroborated because FotMob was never counted as a named source before.",
+   "evidence": "the two rows read \"corroborated\" and \"غير مؤكد\" in two fields of the same file, which is the contradiction that surfaced it"
+  },
+  {
+   "at": "2026-12-05T13:56:00Z",
+   "kind": "restoration from an archived build, not a new reading",
+   "change": "Three rows had fallen to not_claimable when arbkoora dropped their times after full time, because the confirmation ledger had been reset this afternoon and their earlier confirmation was gone. They are restored from the archived 12:39 build, which recorded filgoal plus arbkoora on the same minute with no kickoff conflict. This is what the confirmation ledger exists for.",
+   "counts_before": "corroborated 152 / single_source 37 / not_claimable 12",
+   "counts_after": "corroborated 155 / single_source 37 / not_claimable 9",
+   "rows": "حتا - اتحاد كلباء, أميد سبور - ألانياسبور, نادي قطر - الوكرة",
+   "evidence": "out/archive/kickoff_map_2026-12-05T123958Z.json, rows carrying agreeing_sources [filgoal, arbkoora] with arbkoora_state same_minute and no conflict_detail"
   }
  ],
  "ruler_gap_note": {
-  "what": "Nineteen verdicts changed between two builds. This note says what moved them, so nobody has to reconstruct it.",
-  "moved": "corroborated 133 / single_source 52 / not_claimable 16  ->  corroborated 153 / single_source 35 / not_claimable 13",
-  "window_utc": "after 2026-12-05T12:40:50Z (commit 43c52b8, build kickoff_map-0858cef7 generated_at 12:39:58.837477Z) and before 2026-12-05T13:43:00Z (the first ruler_history entry, whose before-state is already 153/35/13)",
-  "mechanism": "match_live began counting as a second reading for kickoff minutes, which moved 24 rows up a class as the day filled in; 3 more were restored from an archived build; 2 are the FilGoal correction recorded in ruler_history. The split between those three causes is inferred from the diff either side, not read from a file.",
-  "recorded_where": "the schedule owner's second ruler_history entry at 2026-12-05T13:33:00Z; this note repeats it in plain words for readers of this copy. Counts after that entry: corroborated 155 / single_source 37 / not_claimable 9, all 201 rows accounted for.",
-  "builds_either_side": {
-   "before": "kickoff_map-fc80de9b 12:33:16Z, kickoff_map-9c1b901a 12:36:31Z, kickoff_map-0858cef7 12:39:58Z - all three read 133/52/16; 0858cef7 was published as commit 43c52b8 at 12:40:50Z",
-   "after": "kickoff_map-3f983b84 13:47:00Z - reads 152/37/12, and its ruler_history explains only 153/35/13 to 152/37/12"
-  },
-  "status": "traced, with the split between the three causes inferred rather than recorded."
+  "what": "The verdict counts moved three times today. ruler_history is the record; this is the same thing in plain words for a reader who wants the short version.",
+  "moves": [
+   {
+    "when": "2026-12-05T13:33:00Z",
+    "before": "corroborated 133 / single_source 52 / not_claimable 16",
+    "after": "corroborated 153 / single_source 35 / not_claimable 13",
+    "why": "match_live began counting as a second reading; 24 rows moved up a class as the day filled in"
+   },
+   {
+    "when": "2026-12-05T13:43:00Z",
+    "before": "corroborated 153 / single_source 35 / not_claimable 13",
+    "after": "corroborated 152 / single_source 37 / not_claimable 12",
+    "why": "FilGoal stopped counting as agreeing when the minute is not its own; 2 rows down, 1 up on FotMob"
+   },
+   {
+    "when": "2026-12-05T13:56:00Z",
+    "before": "corroborated 152 / single_source 37 / not_claimable 12",
+    "after": "corroborated 155 / single_source 37 / not_claimable 9",
+    "why": "3 rows restored from the archived 12:39 build after the confirmation ledger was reset"
+   }
+  ],
+  "status": "traced: every move has a ruler_history entry with its reason, its counts either side and the rows that changed.",
+  "note_on_source": "This field was first added by hand to the published copy. The build writes it now, so the published file keeps the explanation without a hand edit and generated_at stays honest."
  },
- "independence_note": "Arbkoora is treated as independent of FilGoal on exactly two pieces of evidence, and this is the whole of it: (1) the two fixtures where the two disagree on the same day by 30 minutes, الكهرباء - نفط ميسان and النفط - نوروز, which a mirror of FilGoal could not do; (2) different data shapes, arbkoora prints GMT, drops the time when a match finishes, carries its own match ids and its own Arabic spellings. No ownership, editorial or syndication evidence has been checked. If arbkoora were ever found to be derived from FilGoal, every corroborated row would fall back to single_source.",
- "join_note": "Every row that also exists in match_live carries match_key and ys_match_id, so join on match_key, not on Arabic names. ysscores_home_ar/ysscores_away_ar give the match_live spelling where it differs from the FilGoal/arbkoora spelling in home/away.",
- "render_rule": "Render the kickoff from kickoff_utc ONLY: it is a real UTC instant and it is the only field here that carries a zone. kickoff_cairo (\"12:30\") and date_cairo (\"2026-12-05\") are Cairo wall-clock display hints with no offset attached; never parse them as instants, and never compare them with a UTC value. To display, convert kickoff_utc to Africa/Cairo (UTC+2 in December).",
- "status_note": "status and score are joined from match_live.json by match_key; this map does not decide results. The app should prefer: status finished -> show score and do not show the kickoff as an upcoming time; status postponed -> show مؤجلة and no kickoff; otherwise show kickoff_utc converted to Cairo.",
  "rows": 201,
  "two_sources": 42,
  "single_source": 159,
  "coverage": {
   "live_file": "match_live.json",
-  "live_updated_at": "2026-12-05T13:27:47Z",
+  "live_updated_at": "2026-12-05T14:28:34Z",
   "live_window_rows": 94,
   "live_rows_with_map_entry": 85,
   "live_rows_without_map_entry": 9,
@@ -1750,7 +1779,56 @@
  ],
  "published_rows_without_kickoff": [],
  "confirmation_note": "kickoff_state corroborated also survives the moment a source tidies up: match_live drops a finished match kickoff and arbkoora drops a finished match time, and neither withdraws a minute two sources already agreed on. out/kickoff_confirmed.json remembers those confirmations; a row keeps corroborated only while its kickoff_utc still equals the remembered minute. confirmation_kept=true marks the rows this pass that would otherwise have fallen back.",
- "confirmations_kept_this_pass": [],
+ "confirmations_kept_this_pass": [
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T12:45:00Z",
+   "home": "حتا",
+   "away": "اتحاد كلباء",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T12:39:58Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T13:00:00Z",
+   "home": "أميد سبور",
+   "away": "ألانياسبور",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T12:39:58Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T13:00:00Z",
+   "home": "نادي قطر",
+   "away": "الوكرة",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T12:39:58Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T14:15:00Z",
+   "home": "الكهرباء",
+   "away": "نفط ميسان",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650327Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  }
+ ],
  "conflict_counts": {
   "definition": "has_conflict = row.conflict is non-empty. conflict_detail_rows = rows with a structured conflict_detail (other value, source, url). Every count below is computed from matches[] when the file is written.",
   "rows_with_conflict": 21,
@@ -1759,10 +1837,10 @@
   "corrected_from_filgoal": 7,
   "other_flagged": 14,
   "live_only": 9,
-  "corroborated": 152,
+  "corroborated": 155,
   "single_source_state": 37,
-  "not_claimable": 12,
-  "finished": 25,
+  "not_claimable": 9,
+  "finished": 31,
   "postponed": 2
  },
  "matches": [
@@ -1824,7 +1902,7 @@
     "home": 3,
     "away": 1,
     "source": "unknown",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -1860,7 +1938,7 @@
     "home": 1,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -1894,7 +1972,7 @@
     "home": 2,
     "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -1928,7 +2006,7 @@
     "home": 1,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -1962,7 +2040,7 @@
     "home": 1,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2020,7 +2098,7 @@
     "home": 2,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2054,7 +2132,7 @@
     "home": 1,
     "away": 3,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2115,7 +2193,7 @@
     "home": 2,
     "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2176,7 +2254,7 @@
     "home": 2,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2378,7 +2456,7 @@
     "home": 0,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2412,7 +2490,7 @@
     "home": 2,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2533,7 +2611,7 @@
     "home": 2,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2567,7 +2645,7 @@
     "home": 0,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2675,7 +2753,7 @@
     "home": 3,
     "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2707,7 +2785,7 @@
     "home": 1,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2769,7 +2847,7 @@
     "home": 1,
     "away": 6,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2805,7 +2883,7 @@
     "home": 1,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2839,7 +2917,7 @@
     "home": 0,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2875,7 +2953,7 @@
     "home": 1,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2913,7 +2991,7 @@
     "home": 0,
     "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2947,7 +3025,7 @@
     "home": 1,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -2983,7 +3061,7 @@
     "home": 0,
     "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3021,7 +3099,7 @@
     "home": 0,
     "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3065,7 +3143,7 @@
     "home": 2,
     "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3099,7 +3177,7 @@
     "home": 1,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3197,13 +3275,13 @@
    ],
    "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
-    "home": 1,
+    "home": 3,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3255,13 +3333,13 @@
    ],
    "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
-    "home": 1,
-    "away": 2,
+    "home": 2,
+    "away": 4,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3289,13 +3367,13 @@
    ],
    "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
-    "home": 0,
+    "home": 1,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3321,13 +3399,13 @@
    ],
    "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
     "home": 1,
-    "away": 0,
+    "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3356,13 +3434,13 @@
    ],
    "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
-    "home": 1,
+    "home": 3,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3390,13 +3468,13 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
     "home": 3,
-    "away": 0,
+    "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3415,10 +3493,17 @@
    "kickoff_value_from": null,
    "conflict_detail": null,
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "arbkoora"
    ],
    "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
+   "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T12:39:58Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -3476,10 +3561,17 @@
    "kickoff_value_from": null,
    "conflict_detail": null,
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "arbkoora"
    ],
    "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
+   "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T12:39:58Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -3563,7 +3655,7 @@
     "home": 0,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    },
    "name_spelling_note": "spelling set by out/name_spelling_overrides.json, not by the source page"
   },
@@ -3583,10 +3675,17 @@
    "kickoff_value_from": null,
    "conflict_detail": null,
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "arbkoora"
    ],
    "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
+   "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T12:39:58Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -3631,10 +3730,10 @@
    "status": "live",
    "status_source": "match_live.json (ysscores)",
    "score": {
-    "home": 1,
+    "home": 2,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3665,10 +3764,10 @@
    "status": "live",
    "status_source": "match_live.json (ysscores)",
    "score": {
-    "home": 0,
+    "home": 1,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3700,9 +3799,9 @@
    "status_source": "match_live.json (ysscores)",
    "score": {
     "home": 1,
-    "away": 0,
+    "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T13:27:09Z"
+    "as_of": "2026-12-05T14:27:38Z"
    }
   },
   {
@@ -3782,14 +3881,18 @@
    "ys_match_id": "5749777",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "live",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T14:27:38Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -3810,8 +3913,14 @@
     "filgoal",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650327Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -4308,10 +4417,9 @@
    "agreeing_sources": [
     "filgoal",
     "BBC",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
    "status": "not_started",
    "status_source": "match_live.json (ysscores)",
@@ -5179,7 +5287,7 @@
    "agreeing_sources": [
     "arbkoora",
     "FotMob",
-    "ysscores"
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
@@ -7235,7 +7343,7 @@
    "ys_match_id": "6615116",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
-    "ysscores",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
@@ -7261,7 +7369,7 @@
    "ys_match_id": "6615119",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
-    "ysscores",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
@@ -7287,7 +7395,7 @@
    "ys_match_id": "6615125",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
-    "ysscores",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
@@ -7313,7 +7421,7 @@
    "ys_match_id": "6615133",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
-    "ysscores",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
@@ -7339,7 +7447,7 @@
    "ys_match_id": "6615134",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
-    "ysscores",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
@@ -7365,7 +7473,7 @@
    "ys_match_id": "6615127",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
-    "ysscores",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
@@ -7391,7 +7499,7 @@
    "ys_match_id": "6615124",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
-    "ysscores",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
@@ -7417,7 +7525,7 @@
    "ys_match_id": "5105066",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
-    "ysscores",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
@@ -7443,7 +7551,7 @@
    "ys_match_id": "5846038",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
-    "ysscores",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",

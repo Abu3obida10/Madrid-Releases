@@ -1,10 +1,10 @@
 {
  "schema": "kickoff-map/1",
  "map_revision": 2,
- "generated_at": "2026-12-05T14:35:58.543658Z",
+ "generated_at": "2026-12-05T22:37:12.840317Z",
  "window": [
-  "2026-12-04",
-  "2026-12-07"
+  "2026-12-05",
+  "2026-12-08"
  ],
  "owner": "schedule lane (this agent)",
  "rule": "kickoff_utc is the value confirmed by two independent sources. Where sources disagree, the losing value is named in conflict. FilGoal kickoffs are not trusted for Iraq or La Liga. Never read kickoffs from FilGoal for this window; use this map, then ysscores, then arbkoora for fixtures absent here.",
@@ -41,94 +41,62 @@
    "counts_after": "corroborated 155 / single_source 37 / not_claimable 9",
    "rows": "حتا - اتحاد كلباء, أميد سبور - ألانياسبور, نادي قطر - الوكرة",
    "evidence": "out/archive/kickoff_map_2026-12-05T123958Z.json, rows carrying agreeing_sources [filgoal, arbkoora] with arbkoora_state same_minute and no conflict_detail"
+  },
+  {
+   "at": "2026-12-05T22:34:55Z",
+   "kind": "window rolled forward one day, plus three post-match value changes",
+   "change": "The map window moved from 2026-12-04..2026-12-07 to 2026-12-05..2026-12-08 so the file starts at today in Cairo again. Rows dated 2026-12-04 left the map and fixtures for 2026-12-08 entered it.",
+   "counts_before": "corroborated 155 / single_source 37 / not_claimable 9",
+   "counts_after": "corroborated 154 / single_source 31 / not_claimable 5",
+   "rows": "43 rows left, all dated 2026-12-04 (32 corroborated, 4 single_source, 7 not_claimable). 32 entered: 26 for 2026-12-08, 5 for 2026-12-06, 1 for 2026-12-05 (20 corroborated, 12 single_source). 15 rows on dates present in both changed state: 12 single_source -> corroborated (2026-12-06 fixtures whose second reading arrived), and 3 went down (see the next sentence). Three finished 2026-12-05 fixtures lost their arbkoora reading when arbkoora stopped printing the time after the final whistle, so each fell back to the surviving FilGoal print and to not_claimable: ميلفورد - كايزر تشيفز 13:30Z -> 13:15Z, النفط - نوروز 16:00Z -> 16:30Z, مانشستر يونايتد - كوفنتري سيتي 15:00Z -> 16:35Z. Each carries kickoff_change_note with both values.",
+   "evidence": "row-level diff, joined on date + home + away, between out/archive/kickoff_map_2026-12-05T143558Z.json (the build published at commit 251ee10) and this build",
+   "caveat": "The 22:34:55Z build of this pass still carried 5 hand-added 2026-12-04 rows; build_merge now filters added_rows.json to the window, so this build has none, which is why the file here is the 22:35:31Z rebuild of the same pass."
   }
  ],
  "ruler_gap_note": {
-  "what": "The verdict counts moved three times today. ruler_history is the record; this is the same thing in plain words for a reader who wants the short version.",
+  "what": "Every time the verdict counts have moved, ruler_history has the entry. This is the same thing in plain words.",
   "moves": [
    {
     "when": "2026-12-05T13:33:00Z",
     "before": "corroborated 133 / single_source 52 / not_claimable 16",
     "after": "corroborated 153 / single_source 35 / not_claimable 13",
-    "why": "match_live began counting as a second reading; 24 rows moved up a class as the day filled in"
+    "why": "A minute confirmed by match_live now counts, and keeps counting after the match finishes. Before this the only second reading that counted was an arbkoora same-minute hit or a ysscores JSON-LD page read; a match_live row that agreed was used for status only."
    },
    {
     "when": "2026-12-05T13:43:00Z",
     "before": "corroborated 153 / single_source 35 / not_claimable 13",
     "after": "corroborated 152 / single_source 37 / not_claimable 12",
-    "why": "FilGoal stopped counting as agreeing when the minute is not its own; 2 rows down, 1 up on FotMob"
+    "why": "FilGoal is no longer added to agreeing_sources by default. It counts only when the minute in the row is FilGoal's own (see kickoff_value_from). Before this, a row whose time came from arbkoora, and which FilGoal contradicted, still showed filgoal as agreeing and reached corroborated on one real source."
    },
    {
     "when": "2026-12-05T13:56:00Z",
     "before": "corroborated 152 / single_source 37 / not_claimable 12",
     "after": "corroborated 155 / single_source 37 / not_claimable 9",
-    "why": "3 rows restored from the archived 12:39 build after the confirmation ledger was reset"
+    "why": "Three rows had fallen to not_claimable when arbkoora dropped their times after full time, because the confirmation ledger had been reset this afternoon and their earlier confirmation was gone. They are restored from the archived 12:39 build, which recorded filgoal plus arbkoora on the same minute with no kickoff conflict. This is what the confirmation ledger exists for."
+   },
+   {
+    "when": "2026-12-05T22:34:55Z",
+    "before": "corroborated 155 / single_source 37 / not_claimable 9",
+    "after": "corroborated 154 / single_source 31 / not_claimable 5",
+    "why": "The map window moved from 2026-12-04..2026-12-07 to 2026-12-05..2026-12-08 so the file starts at today in Cairo again. Rows dated 2026-12-04 left the map and fixtures for 2026-12-08 entered it."
    }
   ],
-  "status": "traced: every move has a ruler_history entry with its reason, its counts either side and the rows that changed.",
+  "status": "traced: 4 entries, each with its reason, its counts either side and the rows that changed.",
   "note_on_source": "This field was first added by hand to the published copy. The build writes it now, so the published file keeps the explanation without a hand edit and generated_at stays honest."
  },
- "rows": 201,
- "two_sources": 42,
- "single_source": 159,
+ "rows": 190,
+ "two_sources": 9,
+ "single_source": 181,
  "coverage": {
   "live_file": "match_live.json",
-  "live_updated_at": "2026-12-05T14:28:34Z",
-  "live_window_rows": 94,
-  "live_rows_with_map_entry": 85,
-  "live_rows_without_map_entry": 9,
+  "live_updated_at": "2026-12-05T22:34:14Z",
+  "live_window_rows": 105,
+  "live_rows_with_map_entry": 91,
+  "live_rows_without_map_entry": 14,
   "live_kickoff_disagreements": 0,
-  "name_alias_rows": 53
+  "name_alias_rows": 55
  },
  "corrected_from_filgoal": [
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T13:15:00Z",
-   "comp": "دوري نجوم العراق",
-   "home": "أربيل",
-   "away": "الزوراء",
-   "sources": [
-    "ysscores JSON-LD",
-    "arbkoora day list (GMT clock verified)"
-   ],
-   "note": "two independent sources win; FilGoal value kept as conflict"
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:00:00Z",
-   "comp": "دوري نجوم العراق",
-   "home": "الطلبة",
-   "away": "الغراف",
-   "sources": [
-    "ysscores JSON-LD",
-    "arbkoora day list (GMT clock verified)"
-   ],
-   "note": "two independent sources win; FilGoal value kept as conflict"
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:30:00Z",
-   "comp": "دوري نجوم العراق",
-   "home": "الكرمة",
-   "away": "الجولان",
-   "sources": [
-    "ysscores JSON-LD",
-    "arbkoora day list (GMT clock verified)"
-   ],
-   "note": "two independent sources win; FilGoal value kept as conflict"
-  },
-  {
-   "date": "2026-12-05",
-   "kickoff_utc": "2026-12-05T13:00:00Z",
-   "comp": "كأس الكونفدرالية",
-   "home": "سينجيدا بلاك ستارز",
-   "away": "شباب بلوزداد",
-   "sources": [
-    "FotMob CAF Confed Cup 9468",
-    "arbkoora day list (GMT clock verified)"
-   ],
-   "note": "two independent sources win; FilGoal value kept as conflict"
-  },
   {
    "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T17:45:00Z",
@@ -139,18 +107,6 @@
     "arbkoora match page (GMT)",
     "FotMob Eredivisie 57",
     "ysscores (published match_live row)"
-   ],
-   "note": "two independent sources win; FilGoal value kept as conflict"
-  },
-  {
-   "date": "2026-12-05",
-   "kickoff_utc": "2026-12-05T20:00:00Z",
-   "comp": "الدوري الإسباني",
-   "home": "برشلونة",
-   "away": "سيلتا فيجو",
-   "sources": [
-    "FotMob LaLiga 87",
-    "arbkoora day list (GMT clock verified)"
    ],
    "note": "two independent sources win; FilGoal value kept as conflict"
   },
@@ -168,172 +124,6 @@
   }
  ],
  "single_source_rows": [
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "comp": "دوري المحترفين المصري",
-   "home": "مالية كفر الزيات",
-   "away": "المصرية للاتصالات",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "comp": "دوري الدرجة الثانية المصري",
-   "home": "كفر الزيات",
-   "away": "وي",
-   "sources": [
-    "published match_channels.json"
-   ]
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T13:00:00Z",
-   "comp": "كأس العالم تحت 17",
-   "home": "مالي | تحت 17",
-   "away": "فنزويلا | تحت 17",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T14:00:00Z",
-   "comp": "كأس العالم تحت 17",
-   "home": "اليونان | تحت 17",
-   "away": "السنغال | تحت 17",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T14:30:00Z",
-   "comp": "الرابطة الجزائرية المحترفة لكرة القدم",
-   "home": "اتحاد بسكرة",
-   "away": "اتحاد خنشلة",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:00:00Z",
-   "comp": "الدوري البحريني",
-   "home": "الخالدية",
-   "away": "المالكية",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:00:00Z",
-   "comp": "الدوري البحريني",
-   "home": "الرفاع",
-   "away": "الحد",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:00:00Z",
-   "comp": "كأس العالم تحت 17",
-   "home": "صربيا | تحت 17",
-   "away": "فرنسا | تحت 17",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:30:00Z",
-   "comp": "دوري نجوم قطر",
-   "home": "السيلية",
-   "away": "الدحيل",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:00:00Z",
-   "comp": "كأس العالم تحت 17",
-   "home": "اليابان | تحت 17",
-   "away": "كولومبيا | تحت 17",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:00:00Z",
-   "comp": "كأس الكونفدرالية",
-   "home": "ديربان سيتي",
-   "away": "عزام",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:35:00Z",
-   "comp": "الدوري الكويتي",
-   "home": "القادسية",
-   "away": "كاظمة",
-   "sources": [
-    "published match_channels.json"
-   ]
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:45:00Z",
-   "comp": "الرابطة الجزائرية المحترفة لكرة القدم",
-   "home": "وفاق سطيف",
-   "away": "شبيبة الأبيار",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:45:00Z",
-   "comp": "الرابطة الجزائرية المحترفة لكرة القدم",
-   "home": "مستقبل الرويسات",
-   "away": "شباب قسنطينة",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T17:00:00Z",
-   "comp": "الدوري التركي",
-   "home": "جالاتاسراي",
-   "away": "تشايكور ريزه سبور",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T17:30:00Z",
-   "comp": "الدوري السعودي للمحترفين",
-   "home": "النصر",
-   "away": "القادسية",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T17:30:00Z",
-   "comp": "دوري جنوب إفريقيا الممتاز",
-   "home": "مارومو جالنتس",
-   "away": "تشيبا يونايتد",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:00:00Z",
-   "comp": "الدوري الهولندي",
-   "home": "تيلستار",
-   "away": "جرونيجين",
-   "sources": [
-    "published match_channels.json"
-   ]
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T20:00:00Z",
-   "comp": "الدوري الإنجليزي | الدرجة الأولى",
-   "home": "شيفيلد يونايتد",
-   "away": "وست هام يونايتد",
-   "sources": []
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T20:15:00Z",
-   "comp": "الدوري البرتغالي",
-   "home": "سبورتنج لشبونة",
-   "away": "ماريتيمو",
-   "sources": []
-  },
   {
    "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T10:30:00Z",
@@ -459,6 +249,14 @@
   {
    "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T13:00:00Z",
+   "comp": "كأس الكونفدرالية",
+   "home": "سينجيدا بلاك ستارز",
+   "away": "شباب بلوزداد",
+   "sources": []
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T13:00:00Z",
    "comp": "الدوري الإسباني",
    "home": "راسينغ",
    "away": "لاكورونيا",
@@ -468,13 +266,11 @@
   },
   {
    "date": "2026-12-05",
-   "kickoff_utc": "2026-12-05T13:30:00Z",
+   "kickoff_utc": "2026-12-05T13:15:00Z",
    "comp": "دوري جنوب إفريقيا الممتاز",
    "home": "ميلفورد",
    "away": "كايزر تشيفز",
-   "sources": [
-    "arbkoora day list"
-   ]
+   "sources": []
   },
   {
    "date": "2026-12-05",
@@ -610,6 +406,14 @@
    "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T15:00:00Z",
    "comp": "الدوري الإنجليزي الممتاز",
+   "home": "ليدز يونايتد",
+   "away": "إبسويتش تاون",
+   "sources": []
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "comp": "الدوري الإنجليزي الممتاز",
    "home": "أستون فيلا",
    "away": "كريستال بالاس",
    "sources": []
@@ -620,14 +424,6 @@
    "comp": "الدوري الإنجليزي الممتاز",
    "home": "بورنموث",
    "away": "هال سيتي",
-   "sources": []
-  },
-  {
-   "date": "2026-12-05",
-   "kickoff_utc": "2026-12-05T15:00:00Z",
-   "comp": "الدوري الإنجليزي الممتاز",
-   "home": "ليدز يونايتد",
-   "away": "إبسويتش تاون",
    "sources": []
   },
   {
@@ -677,6 +473,16 @@
    "home": "المنامة",
    "away": "الرفاع الشرقي",
    "sources": []
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "comp": "الدوري الإنجليزي",
+   "home": "مانشستر يونايتد",
+   "away": "كوفنتري",
+   "sources": [
+    "published match_channels.json"
+   ]
   },
   {
    "date": "2026-12-05",
@@ -772,14 +578,6 @@
    "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T16:00:00Z",
    "comp": "دوري جنوب إفريقيا الممتاز",
-   "home": "ماميلودي صنداونز",
-   "away": "بولوكواني",
-   "sources": []
-  },
-  {
-   "date": "2026-12-05",
-   "kickoff_utc": "2026-12-05T16:00:00Z",
-   "comp": "دوري جنوب إفريقيا الممتاز",
    "home": "سيخوخون",
    "away": "أمازولو",
    "sources": []
@@ -787,9 +585,9 @@
   {
    "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T16:00:00Z",
-   "comp": "دوري نجوم العراق",
-   "home": "النفط",
-   "away": "نوروز",
+   "comp": "دوري جنوب إفريقيا الممتاز",
+   "home": "ماميلودي صنداونز",
+   "away": "بولوكواني",
    "sources": []
   },
   {
@@ -806,6 +604,22 @@
    "comp": "الدوري الفرنسي",
    "home": "ليل",
    "away": "أوكسير",
+   "sources": []
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T16:30:00Z",
+   "comp": "دوري نجوم العراق",
+   "home": "النفط",
+   "away": "نوروز",
+   "sources": []
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T16:35:00Z",
+   "comp": "الدوري الإنجليزي الممتاز",
+   "home": "مانشستر يونايتد",
+   "away": "كوفنتري سيتي",
    "sources": []
   },
   {
@@ -954,6 +768,14 @@
    "comp": "الدوري الفرنسي",
    "home": "ستراسبورج",
    "away": "لوريان",
+   "sources": []
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T20:00:00Z",
+   "comp": "الدوري الإسباني",
+   "home": "برشلونة",
+   "away": "سيلتا فيجو",
    "sources": []
   },
   {
@@ -1461,78 +1283,337 @@
    "home": "ألفيركا",
    "away": "موريرينسي",
    "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T13:00:00Z",
+   "comp": "كأس العالم للأندية | كرة طائرة _ سيدات",
+   "home": "إن إي سي ريد روكيتس | كرة الطائرة - سيدات",
+   "away": "إجزاجي باشي | كرة الطائرة _ سيدات",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T15:00:00Z",
+   "comp": "الدوري المصري",
+   "home": "البنك الأهلي",
+   "away": "الجونة",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T15:00:00Z",
+   "comp": "الدوري المصري",
+   "home": "طلائع الجيش",
+   "away": "وادي دجلة",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T16:00:00Z",
+   "comp": "دوري أبطال آسيا للنخبة",
+   "home": "الغرافة",
+   "away": "النصر",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T16:30:00Z",
+   "comp": "كأس العالم للأندية | كرة طائرة _ سيدات",
+   "home": "فاكيف بنك | كرة الطائرة _ سيدات",
+   "away": "جيتيسو | كرة الطائرة _ سيدات",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T17:45:00Z",
+   "comp": "دوري أبطال أوروبا",
+   "home": "فايكينج",
+   "away": "فيينورد",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T17:45:00Z",
+   "comp": "دوري أبطال أوروبا",
+   "home": "فياريال",
+   "away": "صباح باكو",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T18:00:00Z",
+   "comp": "الدوري المصري",
+   "home": "الاتحاد السكندري",
+   "away": "الشرقية إنبي",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T18:00:00Z",
+   "comp": "الدوري المصري",
+   "home": "سيراميكا كليوباترا",
+   "away": "المقاولون العرب",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T18:15:00Z",
+   "comp": "دوري أبطال آسيا للنخبة",
+   "home": "الأهلي",
+   "away": "شباب الأهلي دبي",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "بلاكبرن",
+   "away": "نورويتش سيتي",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "ميلوول",
+   "away": "شيفيلد يونايتد",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "كوينز بارك رينجرز",
+   "away": "ولفرهامبتون",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "سوانزي سيتي",
+   "away": "بولتون واندررز",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "وست بروميتش ألبيون",
+   "away": "كارديف سيتي",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "ريكسهام",
+   "away": "تشارلتون أتليتك",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "برمنجام سيتي",
+   "away": "واتفورد",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "وست هام يونايتد",
+   "away": "ميدلسبره",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "دوري أبطال أوروبا",
+   "home": "آيك أثينا",
+   "away": "جالاتاسراي",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "دوري أبطال أوروبا",
+   "home": "روما",
+   "away": "سبورتنج لشبونة",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "دوري أبطال أوروبا",
+   "home": "أستون فيلا",
+   "away": "باريس سان جيرمان",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "دوري أبطال أوروبا",
+   "home": "برشلونة",
+   "away": "مانشستر سيتي",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "دوري أبطال أوروبا",
+   "home": "بايرن ميونيخ",
+   "away": "سلافيا براج",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "دوري أبطال أوروبا",
+   "home": "مانشستر يونايتد",
+   "away": "لايبزج",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "دوري أبطال أوروبا",
+   "home": "نابولي",
+   "away": "كلوب بروج",
+   "sources": []
+  },
+  {
+   "date": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "comp": "كأس العالم للأندية | كرة طائرة _ سيدات",
+   "home": "سيسي باورو | كرة الطائرة _ سيدات",
+   "away": "الأهلي | كرة طائرة - سيدات",
+   "sources": []
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "شيسترفيلد",
+   "away": "تشيلتنهام",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "إكستر سيتي",
+   "away": "ستيفنيج",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "كولشيستر",
+   "away": "مانسفيلد تاون",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "روثيرهام",
+   "away": "بريستول روفرز",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "ريدينج",
+   "away": "ستوكبورت كونتي",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T17:15:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "دوفر",
+   "away": "ليستر سيتي",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T20:00:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "بارو",
+   "away": "كيدرمينستر",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "comp": "الدوري النرويجي الممتاز",
+   "home": "أوليسوند",
+   "away": "بودو/غليمت",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T18:30:00Z",
+   "comp": "الدوري النمساوي",
+   "home": "رابيد فيينا",
+   "away": "لاسك",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "kickoff_utc": "2026-12-06T15:15:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "كرو ألكساندرا",
+   "away": "بليموث أرجايل",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "kickoff_utc": "2026-12-06T17:30:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "باركواي",
+   "away": "بارنت",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "kickoff_utc": "2026-12-06T13:30:00Z",
+   "comp": "الدوري النمساوي",
+   "home": "ولفسبرجر",
+   "away": "لوستيناو",
+   "sources": [
+    "ysscores (match_live row, live window)"
+   ]
   }
  ],
  "other_flagged": [
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "comp": "دوري الدرجة الثانية المصري",
-   "home": "كفر الزيات",
-   "away": "وي",
-   "sources": [
-    "published match_channels.json"
-   ],
-   "note": "published fixture not in FilGoal"
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:35:00Z",
-   "comp": "الدوري الكويتي",
-   "home": "القادسية",
-   "away": "كاظمة",
-   "sources": [
-    "published match_channels.json"
-   ],
-   "note": "published fixture not in FilGoal"
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T18:30:00Z",
-   "comp": "الدوري النمساوي الممتاز",
-   "home": "آلتاك",
-   "away": "سالزبورج",
-   "sources": [
-    "arbkoora day list",
-    "published match_channels.json"
-   ],
-   "note": "not in FilGoal; fixture carried from arbkoora + published channel file"
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:30:00Z",
-   "comp": "كأس الاتحاد الإنجليزي",
-   "home": "ويمبورن تاون",
-   "away": "برادفورد",
-   "sources": [
-    "arbkoora day list",
-    "published match_channels.json"
-   ],
-   "note": "not in FilGoal; fixture carried from arbkoora + published channel file"
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:45:00Z",
-   "comp": "كأس الاتحاد الإنجليزي",
-   "home": "وايكومب",
-   "away": "ميلتون كيانيس دونس",
-   "sources": [
-    "arbkoora day list",
-    "published match_channels.json"
-   ],
-   "note": "not in FilGoal; fixture carried from arbkoora + published channel file"
-  },
-  {
-   "date": "2026-12-04",
-   "kickoff_utc": "2026-12-04T20:00:00Z",
-   "comp": "الدوري الإسباني",
-   "home": "ديبورتيفو ألافيس",
-   "away": "إسبانيول",
-   "sources": [
-    "ysscores JSON-LD"
-   ],
-   "note": "two independent sources say today; FilGoal's Dec 6 row kept as conflict"
-  },
   {
    "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T12:30:00Z",
@@ -1569,21 +1650,21 @@
   },
   {
    "date": "2026-12-05",
-   "kickoff_utc": "2026-12-05T13:30:00Z",
-   "comp": "دوري جنوب إفريقيا الممتاز",
-   "home": "ميلفورد",
-   "away": "كايزر تشيفز",
-   "sources": [
-    "arbkoora day list"
-   ],
-   "note": "unresolved: one source each, 4h45 apart"
-  },
-  {
-   "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T14:30:00Z",
    "comp": "الدوري الألماني",
    "home": "لايبزيج",
    "away": "ماينتس",
+   "sources": [
+    "published match_channels.json"
+   ],
+   "note": "published fixture not in FilGoal"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "comp": "الدوري الإنجليزي",
+   "home": "مانشستر يونايتد",
+   "away": "كوفنتري",
    "sources": [
     "published match_channels.json"
    ],
@@ -1599,15 +1680,6 @@
     "published match_channels.json"
    ],
    "note": "published fixture not in FilGoal"
-  },
-  {
-   "date": "2026-12-05",
-   "kickoff_utc": "2026-12-05T16:00:00Z",
-   "comp": "دوري نجوم العراق",
-   "home": "النفط",
-   "away": "نوروز",
-   "sources": [],
-   "note": "unresolved: one source each, 30 min apart"
   },
   {
    "date": "2026-12-06",
@@ -1693,29 +1765,49 @@
    "home": "رابيد فيينا",
    "away": "لاسك",
    "match_key": "2026-12-05|18:30|rapid-vienna|lask"
+  },
+  {
+   "date": "2026-12-06",
+   "kickoff_utc": "2026-12-06T12:15:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "سالزبري",
+   "away": "بلاكبول",
+   "match_key": "2026-12-06|12:15|salisbury-fc|blackpool-fc"
+  },
+  {
+   "date": "2026-12-06",
+   "kickoff_utc": "2026-12-06T14:30:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "فايلد",
+   "away": "لوتون تاون",
+   "match_key": "2026-12-06|14:30|afc-fylde|luton-town"
+  },
+  {
+   "date": "2026-12-06",
+   "kickoff_utc": "2026-12-06T15:15:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "كرو ألكساندرا",
+   "away": "بليموث أرجايل",
+   "match_key": "2026-12-06|15:15|crewe-alexandra|plymouth-argyle"
+  },
+  {
+   "date": "2026-12-06",
+   "kickoff_utc": "2026-12-06T17:30:00Z",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "باركواي",
+   "away": "بارنت",
+   "match_key": "2026-12-06|17:30|plymouth-parkway-fc|barnet-fc"
+  },
+  {
+   "date": "2026-12-06",
+   "kickoff_utc": "2026-12-06T13:30:00Z",
+   "comp": "الدوري النمساوي",
+   "home": "ولفسبرجر",
+   "away": "لوستيناو",
+   "match_key": "2026-12-06|13:30|wolfsberger-ac|sc-austria-lustenau"
   }
  ],
  "unconfirmed": [
-  {
-   "date": "2026-12-05",
-   "kickoff_utc": "2026-12-05T13:30:00Z",
-   "home": "ميلفورد",
-   "away": "كايزر تشيفز",
-   "marker": "غير مؤكد",
-   "other_value": "13:30 GMT (15:30 Cairo)",
-   "filgoal": "2026-12-05 20:15 Cairo (18:15Z)",
-   "pick_rule": "earliest of two single-source values (FilGoal not trusted for Iraq/La Liga)"
-  },
-  {
-   "date": "2026-12-05",
-   "kickoff_utc": "2026-12-05T16:00:00Z",
-   "home": "النفط",
-   "away": "نوروز",
-   "marker": "غير مؤكد",
-   "other_value": "16:30 GMT (18:30 Cairo)",
-   "filgoal": "2026-12-05 18:00 Cairo (16:00Z)",
-   "pick_rule": "earliest of two single-source values (FilGoal not trusted for Iraq/La Liga)"
-  },
   {
    "date": "2026-12-06",
    "kickoff_utc": "2026-12-06T19:00:00Z",
@@ -1827,1383 +1919,203 @@
    ],
    "first_seen": "2026-12-05T13:44:02.650327Z",
    "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:25:00Z",
+   "home": "الظفرة",
+   "away": "بني ياس",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650366Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:25:00Z",
+   "home": "الشارقة",
+   "away": "خورفكان",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650368Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T16:00:00Z",
+   "home": "بريميرو دي أجوستو",
+   "away": "الرجاء البيضاوي",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650379Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T16:45:00Z",
+   "home": "أولمبي الشلف",
+   "away": "أولمبي أقبو",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650382Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T17:00:00Z",
+   "home": "ثون",
+   "away": "لوزيرن",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650386Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T20:30:00Z",
+   "home": "سبورتنج براجا",
+   "away": "أروكا",
+   "sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650416Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "home": "شيسترفيلد",
+   "away": "تشيلتنهام",
+   "sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650531Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "home": "إكستر سيتي",
+   "away": "ستيفنيج",
+   "sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650533Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "home": "كولشيستر",
+   "away": "مانسفيلد تاون",
+   "sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650534Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "home": "روثيرهام",
+   "away": "بريستول روفرز",
+   "sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650536Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "home": "ريدينج",
+   "away": "ستوكبورت كونتي",
+   "sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650537Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T17:15:00Z",
+   "home": "دوفر",
+   "away": "ليستر سيتي",
+   "sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650539Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T20:00:00Z",
+   "home": "بارو",
+   "away": "كيدرمينستر",
+   "sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650540Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "home": "أوليسوند",
+   "away": "بودو/غليمت",
+   "sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650542Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
+  },
+  {
+   "date": "2026-12-05",
+   "kickoff_utc": "2026-12-05T18:30:00Z",
+   "home": "رابيد فيينا",
+   "away": "لاسك",
+   "sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "first_seen": "2026-12-05T13:44:02.650543Z",
+   "note": "source dropped the time after the match finished; the agreed minute is kept"
   }
  ],
  "conflict_counts": {
   "definition": "has_conflict = row.conflict is non-empty. conflict_detail_rows = rows with a structured conflict_detail (other value, source, url). Every count below is computed from matches[] when the file is written.",
   "rows_with_conflict": 21,
-  "rows_with_conflict_detail": 12,
-  "unconfirmed_marked": 3,
-  "corrected_from_filgoal": 7,
-  "other_flagged": 14,
-  "live_only": 9,
-  "corroborated": 155,
-  "single_source_state": 37,
-  "not_claimable": 9,
-  "finished": 31,
+  "rows_with_conflict_detail": 4,
+  "unconfirmed_marked": 1,
+  "corrected_from_filgoal": 2,
+  "other_flagged": 7,
+  "live_only": 14,
+  "corroborated": 154,
+  "single_source_state": 31,
+  "not_claimable": 5,
+  "finished": 66,
   "postponed": 2
  },
  "matches": [
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T11:00:00Z",
-   "kickoff_cairo": "13:00",
-   "comp": "دوري نجوم العراق",
-   "home": "الشرطة",
-   "away": "دهوك",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "kickoff_cairo": "14:30",
-   "comp": "دوري المحترفين المصري",
-   "home": "مسار",
-   "away": "ميجا سبورت",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|12:30|masar|mega-sport",
-   "ys_match_id": "5963611",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 3,
-    "away": 1,
-    "source": "unknown",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "kickoff_cairo": "14:30",
-   "comp": "دوري المحترفين المصري",
-   "home": "بروكسي",
-   "away": "لافيينا",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|12:30|proxy-fc|la-viena-fc",
-   "ys_match_id": "5963617",
-   "ysscores_home_ar": "بروكسي",
-   "ysscores_away_ar": "لا فينا",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 1,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "kickoff_cairo": "14:30",
-   "comp": "دوري المحترفين المصري",
-   "home": "الداخلية",
-   "away": "طنطا",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|12:30|el-dakhlia-sc|tanta-sc",
-   "ys_match_id": "5963615",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 2,
-    "away": 2,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "kickoff_cairo": "14:30",
-   "comp": "دوري المحترفين المصري",
-   "home": "بلدية المحلة",
-   "away": "ديروط",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|12:30|baladiyat-el-mahalla|dayrout-sc",
-   "ys_match_id": "5963614",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 0,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "kickoff_cairo": "14:30",
-   "comp": "دوري المحترفين المصري",
-   "home": "الترسانة",
-   "away": "الإنتاج الحربي",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|12:30|tersana-fc|entag-el-harby",
-   "ys_match_id": "5963618",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 0,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "kickoff_cairo": "14:30",
-   "comp": "دوري المحترفين المصري",
-   "home": "مالية كفر الزيات",
-   "away": "المصرية للاتصالات",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:30:00Z",
-   "kickoff_cairo": "",
-   "comp": "دوري الدرجة الثانية المصري",
-   "home": "كفر الزيات",
-   "away": "وي",
-   "kickoff_sources": [
-    "published match_channels.json"
-   ],
-   "two_sources": false,
-   "conflict": "published fixture not in FilGoal",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club",
-   "ys_match_id": "5963616",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 2,
-    "away": 0,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:40:00Z",
-   "kickoff_cairo": "14:40",
-   "comp": "الدوري السعودي للمحترفين",
-   "home": "نيوم",
-   "away": "الخلود",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|12:40|neom-sc|al-kholood-club",
-   "ys_match_id": "5970214",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 3,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:45:00Z",
-   "kickoff_cairo": "14:45",
-   "comp": "الدوري الإماراتي",
-   "home": "عجمان",
-   "away": "يونايتد إف سي",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T12:55:00Z",
-   "kickoff_cairo": "14:55",
-   "comp": "الدوري السعودي للمحترفين",
-   "home": "الخليج",
-   "away": "الاتحاد",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|12:55|al-khaleej-fc|al-ittihad-club",
-   "ys_match_id": "5970209",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 2,
-    "away": 2,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T13:00:00Z",
-   "kickoff_cairo": "15:00",
-   "comp": "دوري نجوم قطر",
-   "home": "الشحانية",
-   "away": "الغرافة",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T13:00:00Z",
-   "kickoff_cairo": "15:00",
-   "comp": "كأس العالم تحت 17",
-   "home": "مالي | تحت 17",
-   "away": "فنزويلا | تحت 17",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|13:00|mali-u17|venezuela-u17",
-   "ys_match_id": "6840745",
-   "ysscores_home_ar": "مالي",
-   "ysscores_away_ar": "فنزويلا",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 2,
-    "away": 0,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T13:15:00Z",
-   "kickoff_cairo": "15:15",
-   "comp": "دوري نجوم العراق",
-   "home": "أربيل",
-   "away": "الزوراء",
-   "kickoff_sources": [
-    "ysscores JSON-LD",
-    "arbkoora day list (GMT clock verified)"
-   ],
-   "two_sources": true,
-   "conflict": "two independent sources win; FilGoal value kept as conflict",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": "ysscores JSON-LD + arbkoora day list (GMT clock verified)",
-   "conflict_detail": {
-    "field": "kickoff",
-    "filgoal": "FilGoal: 2026-12-04 15:00 Cairo (13:00Z)",
-    "other": "2026-12-04T13:15:00Z (15:15 Cairo)",
-    "other_source": "ysscores JSON-LD + arbkoora day list (GMT clock verified)",
-    "other_url": "https://www.ysscores.com/ar/match/36400028/Erbil-SC-vs-Al-Zawraa-SC",
-    "other_read_utc": "2026-12-04T03:17:34Z",
-    "state": "two independent sources win; FilGoal value kept as conflict"
-   },
-   "agreeing_sources": [
-    "ysscores",
-    "arbkoora"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T14:00:00Z",
-   "kickoff_cairo": "16:00",
-   "comp": "كأس العالم تحت 17",
-   "home": "اليونان | تحت 17",
-   "away": "السنغال | تحت 17",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T14:30:00Z",
-   "kickoff_cairo": "16:30",
-   "comp": "الرابطة الجزائرية المحترفة لكرة القدم",
-   "home": "اتحاد بسكرة",
-   "away": "اتحاد خنشلة",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:00:00Z",
-   "kickoff_cairo": "17:00",
-   "comp": "الدوري البحريني",
-   "home": "الخالدية",
-   "away": "المالكية",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:00:00Z",
-   "kickoff_cairo": "17:00",
-   "comp": "الدوري البحريني",
-   "home": "الرفاع",
-   "away": "الحد",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:00:00Z",
-   "kickoff_cairo": "17:00",
-   "comp": "دوري نجوم العراق",
-   "home": "الطلبة",
-   "away": "الغراف",
-   "kickoff_sources": [
-    "ysscores JSON-LD",
-    "arbkoora day list (GMT clock verified)"
-   ],
-   "two_sources": true,
-   "conflict": "two independent sources win; FilGoal value kept as conflict",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": "ysscores JSON-LD + arbkoora day list (GMT clock verified)",
-   "conflict_detail": {
-    "field": "kickoff",
-    "filgoal": "FilGoal: 2026-12-04 15:45 Cairo (13:45Z)",
-    "other": "2026-12-04T15:00:00Z (17:00 Cairo)",
-    "other_source": "ysscores JSON-LD + arbkoora day list (GMT clock verified)",
-    "other_url": "https://www.ysscores.com/ar/match/46709381/Al-Talaba-SC-vs-Al-Gharraf-SC",
-    "other_read_utc": "2026-12-04T03:17:39Z",
-    "state": "two independent sources win; FilGoal value kept as conflict"
-   },
-   "agreeing_sources": [
-    "ysscores",
-    "arbkoora"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:00:00Z",
-   "kickoff_cairo": "17:00",
-   "comp": "كأس العالم تحت 17",
-   "home": "صربيا | تحت 17",
-   "away": "فرنسا | تحت 17",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|15:00|serbia-u17|france-u17",
-   "ys_match_id": "6840747",
-   "ysscores_home_ar": "صربيا",
-   "ysscores_away_ar": "فرنسا",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 0,
-    "away": 1,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:15:00Z",
-   "kickoff_cairo": "17:15",
-   "comp": "الدوري السعودي للمحترفين",
-   "home": "الأهلي",
-   "away": "الفيصلي",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|15:15|al-ahli-sfc|al-faisaly-fc",
-   "ys_match_id": "5970206",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 2,
-    "away": 1,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:25:00Z",
-   "kickoff_cairo": "17:25",
-   "comp": "الدوري الإماراتي",
-   "home": "النصر",
-   "away": "شباب الأهلي دبي",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:30:00Z",
-   "kickoff_cairo": "17:30",
-   "comp": "دوري نجوم العراق",
-   "home": "الكرمة",
-   "away": "الجولان",
-   "kickoff_sources": [
-    "ysscores JSON-LD",
-    "arbkoora day list (GMT clock verified)"
-   ],
-   "two_sources": true,
-   "conflict": "two independent sources win; FilGoal value kept as conflict",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": "ysscores JSON-LD + arbkoora day list (GMT clock verified)",
-   "conflict_detail": {
-    "field": "kickoff",
-    "filgoal": "FilGoal: 2026-12-04 18:00 Cairo (16:00Z)",
-    "other": "2026-12-04T15:30:00Z (17:30 Cairo)",
-    "other_source": "ysscores JSON-LD + arbkoora day list (GMT clock verified)",
-    "other_url": "https://www.ysscores.com/ar/match/59612923/Al-Karma-vs-Golan-SC",
-    "other_read_utc": "2026-12-04T04:31:17Z",
-    "state": "two independent sources win; FilGoal value kept as conflict"
-   },
-   "agreeing_sources": [
-    "ysscores",
-    "arbkoora"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T15:30:00Z",
-   "kickoff_cairo": "17:30",
-   "comp": "دوري نجوم قطر",
-   "home": "السيلية",
-   "away": "الدحيل",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:00:00Z",
-   "kickoff_cairo": "18:00",
-   "comp": "كأس العالم تحت 17",
-   "home": "اليابان | تحت 17",
-   "away": "كولومبيا | تحت 17",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|16:00|japan-u17|colombia-u17",
-   "ys_match_id": "6840748",
-   "ysscores_home_ar": "اليابان",
-   "ysscores_away_ar": "كولومبيا",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 2,
-    "away": 1,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:00:00Z",
-   "kickoff_cairo": "18:00",
-   "comp": "كأس الكونفدرالية",
-   "home": "ديربان سيتي",
-   "away": "عزام",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|16:00|durban-city-football-club|azam-fc",
-   "ys_match_id": "20493179",
-   "ysscores_home_ar": "ديربان سيتي",
-   "ysscores_away_ar": "عزام يونايتد",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 0,
-    "away": 1,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:35:00Z",
-   "kickoff_cairo": "",
-   "comp": "الدوري الكويتي",
-   "home": "القادسية",
-   "away": "كاظمة",
-   "kickoff_sources": [
-    "published match_channels.json"
-   ],
-   "two_sources": false,
-   "conflict": "published fixture not in FilGoal",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:45:00Z",
-   "kickoff_cairo": "18:45",
-   "comp": "الرابطة الجزائرية المحترفة لكرة القدم",
-   "home": "وفاق سطيف",
-   "away": "شبيبة الأبيار",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T16:45:00Z",
-   "kickoff_cairo": "18:45",
-   "comp": "الرابطة الجزائرية المحترفة لكرة القدم",
-   "home": "مستقبل الرويسات",
-   "away": "شباب قسنطينة",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T17:00:00Z",
-   "kickoff_cairo": "19:00",
-   "comp": "الدوري التركي",
-   "home": "جالاتاسراي",
-   "away": "تشايكور ريزه سبور",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|17:00|galatasaray|caykur-rizespor",
-   "ys_match_id": "5904827",
-   "ysscores_home_ar": "غلطة سراي",
-   "ysscores_away_ar": "ريزه سبور",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 3,
-    "away": 2,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T17:30:00Z",
-   "kickoff_cairo": "19:30",
-   "comp": "الدوري السعودي للمحترفين",
-   "home": "النصر",
-   "away": "القادسية",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|17:30|al-nassr-fc|al-qadsiah-fc",
-   "ys_match_id": "5970210",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 0,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T17:30:00Z",
-   "kickoff_cairo": "19:30",
-   "comp": "دوري جنوب إفريقيا الممتاز",
-   "home": "مارومو جالنتس",
-   "away": "تشيبا يونايتد",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T18:30:00Z",
-   "kickoff_cairo": "20:30",
-   "comp": "الدوري النمساوي الممتاز",
-   "home": "آلتاك",
-   "away": "سالزبورج",
-   "kickoff_sources": [
-    "arbkoora day list",
-    "published match_channels.json"
-   ],
-   "two_sources": true,
-   "conflict": "not in FilGoal; fixture carried from arbkoora + published channel file",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|18:30|scr-altach|red-bull-salzburg",
-   "ys_match_id": "5846035",
-   "ysscores_home_ar": "ألتاخ",
-   "ysscores_away_ar": "سالزبورج",
-   "agreeing_sources": [
-    "filgoal",
-    "arbkoora",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 6,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:00:00Z",
-   "kickoff_cairo": "21:00",
-   "comp": "الدوري الهولندي",
-   "home": "تيلستار",
-   "away": "جرونيجين",
-   "kickoff_sources": [
-    "published match_channels.json"
-   ],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|19:00|sc-telstar|fc-groningen",
-   "ys_match_id": "5781826",
-   "ysscores_home_ar": "تلستار",
-   "ysscores_away_ar": "غرونينغن",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 1,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:00:00Z",
-   "kickoff_cairo": "21:00",
-   "comp": "دوري أبطال إفريقيا",
-   "home": "مولودية الجزائر",
-   "away": "الزمالك",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|19:00|mc-algiers|zamalek-sc",
-   "ys_match_id": "20498196",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 0,
-    "away": 1,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:30:00Z",
-   "kickoff_cairo": "21:30",
-   "comp": "الدوري الألماني",
-   "home": "بايرن ميونيخ",
-   "away": "بادربورن",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|19:30|fc-bayern-munich|sc-paderborn-07",
-   "ys_match_id": "5881244",
-   "ysscores_home_ar": "بايرن ميونخ",
-   "ysscores_away_ar": "بادربورن",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 0,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:30:00Z",
-   "kickoff_cairo": "21:30",
-   "comp": "كأس الاتحاد الإنجليزي",
-   "home": "ويمبورن تاون",
-   "away": "برادفورد",
-   "kickoff_sources": [
-    "arbkoora day list",
-    "published match_channels.json"
-   ],
-   "two_sources": true,
-   "conflict": "not in FilGoal; fixture carried from arbkoora + published channel file",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|19:30|wimborne-town-fc|bradford-city",
-   "ys_match_id": "6615132",
-   "ysscores_home_ar": "ويمبورن",
-   "ysscores_away_ar": "برادفورد سيتي",
-   "agreeing_sources": [
-    "filgoal",
-    "arbkoora",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 0,
-    "away": 2,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:45:00Z",
-   "kickoff_cairo": "21:45",
-   "comp": "الدوري الإيطالي",
-   "home": "بولونيا",
-   "away": "روما",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|19:45|bologna-fc-1909|as-roma",
-   "ys_match_id": "5749771",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 0,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:45:00Z",
-   "kickoff_cairo": "21:45",
-   "comp": "الدوري الفرنسي",
-   "home": "تولوز",
-   "away": "باريس سان جيرمان",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|19:45|fc-toulouse|paris-saint-germain",
-   "ys_match_id": "5803016",
-   "ysscores_home_ar": "تولوز",
-   "ysscores_away_ar": "باريس",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 0,
-    "away": 2,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T19:45:00Z",
-   "kickoff_cairo": "21:45",
-   "comp": "كأس الاتحاد الإنجليزي",
-   "home": "وايكومب",
-   "away": "ميلتون كيانيس دونس",
-   "kickoff_sources": [
-    "arbkoora day list",
-    "published match_channels.json"
-   ],
-   "two_sources": true,
-   "conflict": "not in FilGoal; fixture carried from arbkoora + published channel file",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|19:45|wycombe-wanderers|milton-keynes-dons",
-   "ys_match_id": "6615135",
-   "ysscores_home_ar": "ويكومب",
-   "ysscores_away_ar": "إم كي دونز",
-   "agreeing_sources": [
-    "filgoal",
-    "arbkoora",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 0,
-    "away": 2,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T20:00:00Z",
-   "kickoff_cairo": "22:00",
-   "comp": "الدوري الإسباني",
-   "home": "ديبورتيفو ألافيس",
-   "away": "إسبانيول",
-   "kickoff_sources": [
-    "ysscores JSON-LD"
-   ],
-   "two_sources": true,
-   "conflict": "two independent sources say today; FilGoal's Dec 6 row kept as conflict",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": {
-    "field": "kickoff",
-    "filgoal": "FilGoal lists it 2026-12-06 21:00 Cairo (19:00Z)",
-    "other": "2026-12-04T20:00:00Z (22:00 Cairo)",
-    "other_source": "ysscores JSON-LD + FotMob LaLiga 87",
-    "other_url": "https://www.ysscores.com/ar/match/5868151/x",
-    "other_read_utc": "2026-12-04T03:02:02Z",
-    "state": "two independent sources say today; FilGoal's Dec 6 row kept as conflict"
-   },
-   "match_key": "2026-12-04|20:00|deportivo-alavés|rcd-espanyol-barcelona",
-   "ys_match_id": "5868151",
-   "ysscores_home_ar": "ألافيس",
-   "ysscores_away_ar": "إسبانيول",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 2,
-    "away": 2,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T20:00:00Z",
-   "kickoff_cairo": "22:00",
-   "comp": "الدوري الإنجليزي | الدرجة الأولى",
-   "home": "شيفيلد يونايتد",
-   "away": "وست هام يونايتد",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-04|20:00|sheffield-united|west-ham-united",
-   "ys_match_id": "5836978",
-   "ysscores_home_ar": "شيفيلد",
-   "ysscores_away_ar": "وست هام",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "finished",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 1,
-    "away": 1,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-04",
-   "kickoff_utc": "2026-12-04T20:15:00Z",
-   "kickoff_cairo": "22:15",
-   "comp": "الدوري البرتغالي",
-   "home": "سبورتنج لشبونة",
-   "away": "ماريتيمو",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "not_claimable",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
   {
    "date_cairo": "2026-12-05",
    "kickoff_utc": "2026-12-05T10:30:00Z",
@@ -3281,7 +2193,7 @@
     "home": 3,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
    }
   },
   {
@@ -3339,7 +2251,7 @@
     "home": 2,
     "away": 4,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
    }
   },
   {
@@ -3373,7 +2285,7 @@
     "home": 1,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
    }
   },
   {
@@ -3405,7 +2317,7 @@
     "home": 1,
     "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
    }
   },
   {
@@ -3440,7 +2352,7 @@
     "home": 3,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
    }
   },
   {
@@ -3474,7 +2386,7 @@
     "home": 3,
     "away": 1,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
    }
   },
   {
@@ -3649,13 +2561,13 @@
    ],
    "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
     "home": 0,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
    },
    "name_spelling_note": "spelling set by out/name_spelling_overrides.json, not by the source page"
   },
@@ -3695,52 +2607,6 @@
    "kickoff_utc": "2026-12-05T13:00:00Z",
    "kickoff_cairo": "15:00",
    "comp": "كأس الكونفدرالية",
-   "home": "سينجيدا بلاك ستارز",
-   "away": "شباب بلوزداد",
-   "kickoff_sources": [
-    "FotMob CAF Confed Cup 9468",
-    "arbkoora day list (GMT clock verified)"
-   ],
-   "two_sources": true,
-   "conflict": "two independent sources win; FilGoal value kept as conflict",
-   "has_conflict": true,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": "FotMob CAF Confed Cup 9468 + arbkoora day list (GMT clock verified)",
-   "conflict_detail": {
-    "field": "kickoff",
-    "filgoal": "FilGoal: 2026-12-05 18:00 Cairo (16:00Z)",
-    "other": "2026-12-05T13:00:00Z (15:00 Cairo)",
-    "other_source": "FotMob CAF Confed Cup 9468 + arbkoora day list (GMT clock verified)",
-    "other_url": "https://www.fotmob.com/leagues/9468/overview/x",
-    "other_read_utc": "2026-12-04T01:17:40Z",
-    "state": "two independent sources win; FilGoal value kept as conflict"
-   },
-   "match_key": "2026-12-05|13:00|singida-black-stars-sports-club|cr-belouizdad",
-   "ys_match_id": "81689681",
-   "ysscores_home_ar": "سينجيدا",
-   "ysscores_away_ar": "شباب بلوزداد",
-   "agreeing_sources": [
-    "FotMob",
-    "arbkoora",
-    "ysscores (match_live)"
-   ],
-   "arbkoora_state": "no_time_listed",
-   "kickoff_state": "corroborated",
-   "status": "live",
-   "status_source": "match_live.json (ysscores)",
-   "score": {
-    "home": 2,
-    "away": 0,
-    "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
-   }
-  },
-  {
-   "date_cairo": "2026-12-05",
-   "kickoff_utc": "2026-12-05T13:00:00Z",
-   "kickoff_cairo": "15:00",
-   "comp": "كأس الكونفدرالية",
    "home": "ريد أروز",
    "away": "مانيما يونيون",
    "kickoff_sources": [],
@@ -3761,13 +2627,47 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
     "home": 1,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
+   }
+  },
+  {
+   "date_cairo": "2026-12-05",
+   "kickoff_utc": "2026-12-05T13:00:00Z",
+   "kickoff_cairo": "15:00",
+   "comp": "كأس الكونفدرالية",
+   "home": "سينجيدا بلاك ستارز",
+   "away": "شباب بلوزداد",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "match_key": "2026-12-05|13:00|singida-black-stars-sports-club|cr-belouizdad",
+   "ys_match_id": "81689681",
+   "ysscores_home_ar": "سينجيدا",
+   "ysscores_away_ar": "شباب بلوزداد",
+   "agreeing_sources": [
+    "filgoal",
+    "ysscores (match_live)"
+   ],
+   "arbkoora_state": "no_time_listed",
+   "kickoff_state": "corroborated",
+   "status": "finished",
+   "status_source": "match_live.json (ysscores)",
+   "score": {
+    "home": 4,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
    }
   },
   {
@@ -3795,48 +2695,46 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
     "home": 1,
     "away": 2,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
    }
   },
   {
    "date_cairo": "2026-12-05",
-   "kickoff_utc": "2026-12-05T13:30:00Z",
-   "kickoff_cairo": "05-12-2026 - 15:30",
+   "kickoff_utc": "2026-12-05T13:15:00Z",
+   "kickoff_cairo": "15:15",
    "comp": "دوري جنوب إفريقيا الممتاز",
    "home": "ميلفورد",
    "away": "كايزر تشيفز",
-   "kickoff_sources": [
-    "arbkoora day list"
-   ],
+   "kickoff_sources": [],
    "two_sources": false,
-   "conflict": "unresolved: one source each, 4h45 apart",
-   "has_conflict": true,
-   "kickoff_confidence": "غير مؤكد",
-   "kickoff_pick_rule": "earliest of two single-source values (FilGoal not trusted for Iraq/La Liga)",
-   "kickoff_value_from": "arbkoora day list",
-   "conflict_detail": {
-    "field": "kickoff",
-    "filgoal": "2026-12-05 20:15 Cairo (18:15Z)",
-    "other": "13:30 GMT (15:30 Cairo)",
-    "other_source": "arbkoora day list",
-    "other_url": "https://www.arbkoora.com/default.aspx?region=-1&area=0&d=2026-12-05",
-    "other_read_utc": "2026-12-04T03:20:35Z",
-    "state": "unresolved: one source each, 4h45 apart"
-   },
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
    "agreeing_sources": [
-    "arbkoora"
+    "filgoal"
    ],
    "arbkoora_state": "no_time_listed",
-   "kickoff_state": "single_source",
+   "kickoff_state": "not_claimable",
    "status": null,
    "status_source": null,
-   "score": null
+   "score": null,
+   "kickoff_change_note": {
+    "was": "2026-12-05T13:30:00Z",
+    "now": "2026-12-05T13:15:00Z",
+    "seen_at": "2026-12-05T22:34:55Z",
+    "state_was": "single_source",
+    "state_now": "not_claimable",
+    "why": "arbkoora stopped printing the kickoff for this fixture after the final whistle, so the second reading the pick rule had used went away and the row fell back to the surviving FilGoal print"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -3885,13 +2783,13 @@
    ],
    "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "live",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
    "score": {
-    "home": 0,
+    "home": 2,
     "away": 0,
     "source": "ysscores",
-    "as_of": "2026-12-05T14:27:38Z"
+    "as_of": "2026-12-05T22:33:36Z"
    }
   },
   {
@@ -3946,14 +2844,18 @@
    "ysscores_away_ar": "كولن",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -3976,14 +2878,18 @@
    "ysscores_away_ar": "مونشنغلادباخ",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 3,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4006,14 +2912,18 @@
    "ysscores_away_ar": "هوفنهايم",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4060,14 +2970,18 @@
    "ysscores_away_ar": "هامبورغ",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4090,14 +3004,18 @@
    "ys_match_id": "5881248",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 3,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4118,14 +3036,18 @@
    "ys_match_id": "5970211",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 6,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4148,14 +3070,18 @@
    "ysscores_away_ar": "لينكولن",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 3,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4178,14 +3104,18 @@
    "ysscores_away_ar": "برمنغهام",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4208,14 +3138,18 @@
    "ysscores_away_ar": "ريكسهام",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4238,14 +3172,18 @@
    "ysscores_away_ar": "وست بروميتش",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4268,14 +3206,18 @@
    "ysscores_away_ar": "كارلايل يونايتد",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 6,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4298,70 +3240,18 @@
    "ysscores_away_ar": "ساوثهامبتون",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-05",
-   "kickoff_utc": "2026-12-05T15:00:00Z",
-   "kickoff_cairo": "17:00",
-   "comp": "الدوري الإنجليزي الممتاز",
-   "home": "أستون فيلا",
-   "away": "كريستال بالاس",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-05|15:00|aston-villa|crystal-palace",
-   "ys_match_id": "5795546",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
-   ],
-   "arbkoora_state": "same_minute",
-   "kickoff_state": "corroborated",
-   "status": "not_started",
-   "status_source": "match_live.json (ysscores)",
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-05",
-   "kickoff_utc": "2026-12-05T15:00:00Z",
-   "kickoff_cairo": "17:00",
-   "comp": "الدوري الإنجليزي الممتاز",
-   "home": "بورنموث",
-   "away": "هال سيتي",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "match_key": "2026-12-05|15:00|afc-bournemouth|hull-city",
-   "ys_match_id": "5795545",
-   "agreeing_sources": [
-    "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
-   ],
-   "arbkoora_state": "same_minute",
-   "kickoff_state": "corroborated",
-   "status": "not_started",
-   "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 4,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4384,46 +3274,82 @@
    "ysscores_away_ar": "إيبسويتش",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
    "kickoff_utc": "2026-12-05T15:00:00Z",
    "kickoff_cairo": "17:00",
    "comp": "الدوري الإنجليزي الممتاز",
-   "home": "مانشستر يونايتد",
-   "away": "كوفنتري سيتي",
-   "kickoff_sources": [
-    "BBC"
-   ],
-   "two_sources": true,
+   "home": "أستون فيلا",
+   "away": "كريستال بالاس",
+   "kickoff_sources": [],
+   "two_sources": false,
    "conflict": null,
    "has_conflict": false,
    "kickoff_confidence": null,
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
-   "match_key": "2026-12-05|15:00|manchester-united|coventry-city",
-   "ys_match_id": "5795551",
-   "ysscores_home_ar": "مانشستر يونايتد",
-   "ysscores_away_ar": "كوفنتري",
+   "match_key": "2026-12-05|15:00|aston-villa|crystal-palace",
+   "ys_match_id": "5795546",
    "agreeing_sources": [
     "filgoal",
-    "BBC",
     "ysscores (match_live)"
    ],
    "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 3,
+    "away": 3,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
+  },
+  {
+   "date_cairo": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "kickoff_cairo": "17:00",
+   "comp": "الدوري الإنجليزي الممتاز",
+   "home": "بورنموث",
+   "away": "هال سيتي",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "match_key": "2026-12-05|15:00|afc-bournemouth|hull-city",
+   "ys_match_id": "5795545",
+   "agreeing_sources": [
+    "filgoal",
+    "ysscores (match_live)"
+   ],
+   "arbkoora_state": "no_time_listed",
+   "kickoff_state": "corroborated",
+   "status": "finished",
+   "status_source": "match_live.json (ysscores)",
+   "score": {
+    "home": 0,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4446,14 +3372,18 @@
    "ysscores_away_ar": "بورتون ألبيون",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 3,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4474,14 +3404,18 @@
    "ys_match_id": "5793995",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 5,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4508,9 +3442,14 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 3,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4533,14 +3472,18 @@
    "ysscores_away_ar": "ليتون أورينت",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4568,9 +3511,14 @@
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4597,9 +3545,48 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 3,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
+  },
+  {
+   "date_cairo": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "kickoff_cairo": "",
+   "comp": "الدوري الإنجليزي",
+   "home": "مانشستر يونايتد",
+   "away": "كوفنتري",
+   "kickoff_sources": [
+    "published match_channels.json"
+   ],
+   "two_sources": false,
+   "conflict": "published fixture not in FilGoal",
+   "has_conflict": true,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "match_key": "2026-12-05|15:00|manchester-united|coventry-city",
+   "ys_match_id": "5795551",
+   "agreeing_sources": [
+    "filgoal",
+    "ysscores (match_live)"
+   ],
+   "arbkoora_state": "no_time_listed",
+   "kickoff_state": "corroborated",
+   "status": "finished",
+   "status_source": "match_live.json (ysscores)",
+   "score": {
+    "home": 3,
+    "away": 1,
+    "source": "unknown",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4626,9 +3613,14 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4651,14 +3643,18 @@
    "ysscores_away_ar": "ليفانتي",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4679,8 +3675,14 @@
     "filgoal",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650366Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -4704,8 +3706,14 @@
     "filgoal",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650368Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -4733,9 +3741,14 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 4,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4758,14 +3771,18 @@
    "ysscores_away_ar": "فاينورد",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4836,14 +3853,18 @@
    "ysscores_away_ar": "غراتزر",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4864,14 +3885,18 @@
    "ys_match_id": "5904823",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -4898,8 +3923,37 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
+   "score": {
+    "home": 1,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
+  },
+  {
+   "date_cairo": "2026-12-05",
+   "kickoff_utc": "2026-12-05T16:00:00Z",
+   "kickoff_cairo": "18:00",
+   "comp": "دوري جنوب إفريقيا الممتاز",
+   "home": "سيخوخون",
+   "away": "أمازولو",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
    "score": null
   },
   {
@@ -4930,62 +3984,6 @@
    "date_cairo": "2026-12-05",
    "kickoff_utc": "2026-12-05T16:00:00Z",
    "kickoff_cairo": "18:00",
-   "comp": "دوري جنوب إفريقيا الممتاز",
-   "home": "سيخوخون",
-   "away": "أمازولو",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": null,
-   "has_conflict": false,
-   "kickoff_confidence": null,
-   "kickoff_pick_rule": null,
-   "kickoff_value_from": null,
-   "conflict_detail": null,
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-05",
-   "kickoff_utc": "2026-12-05T16:00:00Z",
-   "kickoff_cairo": "18:00",
-   "comp": "دوري نجوم العراق",
-   "home": "النفط",
-   "away": "نوروز",
-   "kickoff_sources": [],
-   "two_sources": false,
-   "conflict": "unresolved: one source each, 30 min apart",
-   "has_conflict": true,
-   "kickoff_confidence": "غير مؤكد",
-   "kickoff_pick_rule": "earliest of two single-source values (FilGoal not trusted for Iraq/La Liga)",
-   "kickoff_value_from": "filgoal",
-   "conflict_detail": {
-    "field": "kickoff",
-    "filgoal": "2026-12-05 18:00 Cairo (16:00Z)",
-    "other": "16:30 GMT (18:30 Cairo)",
-    "other_source": "arbkoora day list",
-    "other_url": "https://www.arbkoora.com/default.aspx?region=-1&area=0&d=2026-12-05",
-    "other_read_utc": "2026-12-04T03:20:35Z",
-    "state": "unresolved: one source each, 30 min apart"
-   },
-   "agreeing_sources": [
-    "filgoal"
-   ],
-   "arbkoora_state": "different_time",
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
-   "score": null
-  },
-  {
-   "date_cairo": "2026-12-05",
-   "kickoff_utc": "2026-12-05T16:00:00Z",
-   "kickoff_cairo": "18:00",
    "comp": "كأس الكونفدرالية",
    "home": "بريميرو دي أجوستو",
    "away": "الرجاء البيضاوي",
@@ -5001,8 +3999,14 @@
     "filgoal",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650379Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -5026,14 +4030,82 @@
    "ys_match_id": "5803010",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
+  },
+  {
+   "date_cairo": "2026-12-05",
+   "kickoff_utc": "2026-12-05T16:30:00Z",
+   "kickoff_cairo": "18:30",
+   "comp": "دوري نجوم العراق",
+   "home": "النفط",
+   "away": "نوروز",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": "no_time_listed",
+   "kickoff_state": "not_claimable",
+   "status": null,
+   "status_source": null,
+   "score": null,
+   "kickoff_change_note": {
+    "was": "2026-12-05T16:00:00Z",
+    "now": "2026-12-05T16:30:00Z",
+    "seen_at": "2026-12-05T22:34:55Z",
+    "state_was": "single_source",
+    "state_now": "not_claimable",
+    "why": "arbkoora stopped printing the kickoff for this fixture after the final whistle, so the second reading the pick rule had used went away and the row fell back to the surviving FilGoal print"
+   }
+  },
+  {
+   "date_cairo": "2026-12-05",
+   "kickoff_utc": "2026-12-05T16:35:00Z",
+   "kickoff_cairo": "18:35",
+   "comp": "الدوري الإنجليزي الممتاز",
+   "home": "مانشستر يونايتد",
+   "away": "كوفنتري سيتي",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": "no_time_listed",
+   "kickoff_state": "not_claimable",
+   "status": null,
+   "status_source": null,
+   "score": null,
+   "kickoff_change_note": {
+    "was": "2026-12-05T15:00:00Z",
+    "now": "2026-12-05T16:35:00Z",
+    "seen_at": "2026-12-05T22:34:55Z",
+    "state_was": "corroborated",
+    "state_now": "not_claimable",
+    "why": "arbkoora stopped printing the kickoff for this fixture after the final whistle, so the second reading the pick rule had used went away and the row fell back to the surviving FilGoal print"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5054,8 +4126,14 @@
     "filgoal",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650382Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -5081,14 +4159,18 @@
    "ysscores_away_ar": "إنتر ميلان",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 4,
+    "away": 4,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5109,8 +4191,14 @@
     "filgoal",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650386Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -5160,14 +4248,18 @@
    "ysscores_away_ar": "فيردر بريمن",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5188,14 +4280,18 @@
    "ys_match_id": "5868160",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 3,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5220,14 +4316,18 @@
    "ysscores_away_ar": "برايتون",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5291,9 +4391,14 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 3,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5318,14 +4423,18 @@
    "ysscores_away_ar": "بورتو",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5352,9 +4461,14 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5379,9 +4493,14 @@
    ],
    "arbkoora_state": null,
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5402,14 +4521,18 @@
    "ys_match_id": "12662253",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5454,14 +4577,18 @@
    "ys_match_id": "5749778",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5482,14 +4609,18 @@
    "ys_match_id": "5803012",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5512,14 +4643,18 @@
    "ysscores_away_ar": "لو مان",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5542,14 +4677,18 @@
    "ysscores_away_ar": "لوهافر",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5572,14 +4711,18 @@
    "ysscores_away_ar": "لوريان",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 2,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5588,39 +4731,32 @@
    "comp": "الدوري الإسباني",
    "home": "برشلونة",
    "away": "سيلتا فيجو",
-   "kickoff_sources": [
-    "FotMob LaLiga 87",
-    "arbkoora day list (GMT clock verified)"
-   ],
-   "two_sources": true,
-   "conflict": "two independent sources win; FilGoal value kept as conflict",
-   "has_conflict": true,
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
    "kickoff_confidence": null,
    "kickoff_pick_rule": null,
-   "kickoff_value_from": "FotMob LaLiga 87 + arbkoora day list (GMT clock verified)",
-   "conflict_detail": {
-    "field": "kickoff",
-    "filgoal": "FilGoal: 2026-12-05 21:00 Cairo (19:00Z)",
-    "other": "2026-12-05T20:00:00Z (22:00 Cairo)",
-    "other_source": "FotMob LaLiga 87 + arbkoora day list (GMT clock verified)",
-    "other_url": "https://www.fotmob.com/leagues/87/overview/x",
-    "other_read_utc": "2026-12-04T01:16:36Z",
-    "state": "two independent sources win; FilGoal value kept as conflict"
-   },
+   "kickoff_value_from": null,
+   "conflict_detail": null,
    "match_key": "2026-12-05|20:00|fc-barcelona|celta-de-vigo",
    "ys_match_id": "5868154",
    "ysscores_home_ar": "برشلونة",
    "ysscores_away_ar": "سيلتا فيغو",
    "agreeing_sources": [
-    "FotMob",
-    "arbkoora",
+    "filgoal",
     "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 4,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5646,14 +4782,18 @@
    "agreeing_sources": [
     "filgoal",
     "BBC",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 1,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5674,14 +4814,18 @@
    "ys_match_id": "5781829",
    "agreeing_sources": [
     "filgoal",
-    "ysscores (match_live)",
-    "arbkoora"
+    "ysscores (match_live)"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -5702,8 +4846,14 @@
     "filgoal",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650416Z",
    "status": null,
    "status_source": null,
    "score": null
@@ -5748,14 +4898,19 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|11:15|sc-heerenveen|sc-cambuur-leeuwarden",
+   "ys_match_id": "5781827",
+   "ysscores_home_ar": "هيرينفين",
+   "ysscores_away_ar": "كامبور",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -5773,14 +4928,17 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|11:30|genoa-cfc|torino-fc",
+   "ys_match_id": "5749774",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -5798,13 +4956,16 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|12:00|burnley-fc|preston-north-end",
+   "ys_match_id": "5836972",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -5822,14 +4983,17 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|13:00|ca-osasuna|elche-cf",
+   "ys_match_id": "5868156",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -5847,14 +5011,17 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|13:00|beşiktaş-jk|samsunspor",
+   "ys_match_id": "5904828",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -5996,14 +5163,17 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|13:00|black-bulls|usm-alger",
+   "ys_match_id": "74857422",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6021,14 +5191,19 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|13:30|ajax-amsterdam|fc-utrecht",
+   "ys_match_id": "5781822",
+   "ysscores_home_ar": "أياكس أمستردام",
+   "ysscores_away_ar": "أوترخت",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6046,14 +5221,19 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|13:30|go-ahead-eagles|fc-twente-enschede",
+   "ys_match_id": "5781828",
+   "ysscores_home_ar": "جو أهيد إيجلز",
+   "ysscores_away_ar": "تفينتي أنشخيده",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6096,13 +5276,18 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|13:30|sv-ried|wsg-tirol",
+   "ys_match_id": "5846037",
+   "ysscores_home_ar": "رييد",
+   "ysscores_away_ar": "تيرول",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6120,14 +5305,19 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|14:00|everton-fc|fulham-fc",
+   "ys_match_id": "5795549",
+   "ysscores_home_ar": "إيفرتون",
+   "ysscores_away_ar": "فولهام",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6145,14 +5335,19 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|14:00|newcastle-united|sunderland-afc",
+   "ys_match_id": "5795552",
+   "ysscores_home_ar": "نيوكاسل",
+   "ysscores_away_ar": "سندرلاند",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6170,14 +5365,17 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|14:00|ss-lazio|atalanta-bc",
+   "ys_match_id": "5749776",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6195,13 +5393,18 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|14:00|estac-troyes|olympique-lyon",
+   "ys_match_id": "5803017",
+   "ysscores_home_ar": "تروا",
+   "ysscores_away_ar": "ليون",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6219,14 +5422,19 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|14:30|fc-schalke-04|borussia-dortmund",
+   "ys_match_id": "5881249",
+   "ysscores_home_ar": "شالكه",
+   "ysscores_away_ar": "دورتموند",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6377,13 +5585,18 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|15:45|ado-den-haag|excelsior-rotterdam",
+   "ys_match_id": "5781825",
+   "ysscores_home_ar": "أدو دن هاغ",
+   "ysscores_away_ar": "إكسلسيور",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6401,14 +5614,19 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|16:00|sk-sturm-graz|austria-vienna",
+   "ys_match_id": "5846039",
+   "ysscores_home_ar": "شتورم غراتس",
+   "ysscores_away_ar": "أوستريا فيينا",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6426,13 +5644,16 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|16:00|trabzonspor|corum-fk",
+   "ys_match_id": "5904821",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6450,13 +5671,18 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|16:00|colombe-sportive-du-dja-et-lobo|simba-sc",
+   "ys_match_id": "38467722",
+   "ysscores_home_ar": "كولومب سبورتيف",
+   "ysscores_away_ar": "سيمبا",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6474,14 +5700,19 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|16:00|horoya-ac|pyramids-fc",
+   "ys_match_id": "81088244",
+   "ysscores_home_ar": "حوريا",
+   "ysscores_away_ar": "بيراميدز",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6499,13 +5730,18 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|16:00|wiliete-sport-clube-de-benguela|ca-petróleos-luanda",
+   "ys_match_id": "49854829",
+   "ysscores_home_ar": "ويليتي",
+   "ysscores_away_ar": "بيترو أتلتيكو",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6556,13 +5792,16 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|16:00|as-real-bamako|cs-sfaxien",
+   "ys_match_id": "31087831",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6580,13 +5819,18 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|16:15|stade-rennais-fc|stade-brestois-29",
+   "ys_match_id": "5803014",
+   "ysscores_home_ar": "رين",
+   "ysscores_away_ar": "بريست",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6604,14 +5848,17 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|16:30|sv-07-elversberg|vfb-stuttgart",
+   "ys_match_id": "5881246",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6629,14 +5876,19 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|16:30|tottenham-hotspur|arsenal-fc",
+   "ys_match_id": "5795554",
+   "ysscores_home_ar": "توتنهام",
+   "ysscores_away_ar": "أرسنال",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6679,14 +5931,17 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|17:00|juventus-fc|udinese-calcio",
+   "ys_match_id": "5749775",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6704,14 +5959,17 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|17:30|getafe-cf|valencia-cf",
+   "ys_match_id": "5868155",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6803,13 +6061,16 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|19:00|fc-nouadhibou|esperance-tunis",
+   "ys_match_id": "13961820",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6837,13 +6098,18 @@
     "other_read_utc": "2026-12-04T03:20:36Z",
     "state": "unresolved: one source each, 2h apart"
    },
+   "match_key": "2026-12-06|19:00|grêmio-foot-ball-porto-alegrense|sociedade-esportiva-palmeiras",
+   "ys_match_id": "21295955",
+   "ysscores_home_ar": "غريميو",
+   "ysscores_away_ar": "بالميراس",
    "agreeing_sources": [
-    "arbkoora"
+    "arbkoora",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": "same_minute",
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6861,14 +6127,17 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|19:45|ac-milan|parma-calcio-1913",
+   "ys_match_id": "5749770",
    "agreeing_sources": [
     "filgoal",
+    "ysscores (match_live)",
     "arbkoora"
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
-   "status": null,
-   "status_source": null,
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -6886,13 +6155,18 @@
    "kickoff_pick_rule": null,
    "kickoff_value_from": null,
    "conflict_detail": null,
+   "match_key": "2026-12-06|19:45|olympique-marseille|ogc-nice",
+   "ys_match_id": "5803011",
+   "ysscores_home_ar": "مارسيليا",
+   "ysscores_away_ar": "نيس",
    "agreeing_sources": [
-    "filgoal"
+    "filgoal",
+    "ysscores (match_live)"
    ],
    "arbkoora_state": null,
-   "kickoff_state": "single_source",
-   "status": null,
-   "status_source": null,
+   "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
    "score": null
   },
   {
@@ -7327,22 +6601,591 @@
    "score": null
   },
   {
-   "date_cairo": "2026-12-05",
-   "kickoff_utc": "2026-12-05T15:00:00Z",
-   "kickoff_cairo": null,
-   "comp": "كأس الاتحاد الإنجليزي",
-   "home": "شيسترفيلد",
-   "away": "تشيلتنهام",
-   "kickoff_sources": [
-    "ysscores (match_live row, live window)",
-    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=21827"
-   ],
-   "two_sources": true,
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T13:00:00Z",
+   "kickoff_cairo": "15:00",
+   "comp": "كأس العالم للأندية | كرة طائرة _ سيدات",
+   "home": "إن إي سي ريد روكيتس | كرة الطائرة - سيدات",
+   "away": "إجزاجي باشي | كرة الطائرة _ سيدات",
+   "kickoff_sources": [],
+   "two_sources": false,
    "conflict": null,
-   "match_key": "2026-12-05|15:00|chesterfield-fc|cheltenham-town",
-   "ys_match_id": "6615116",
-   "kickoff_value_from": "ysscores",
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
    "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T15:00:00Z",
+   "kickoff_cairo": "17:00",
+   "comp": "الدوري المصري",
+   "home": "البنك الأهلي",
+   "away": "الجونة",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T15:00:00Z",
+   "kickoff_cairo": "17:00",
+   "comp": "الدوري المصري",
+   "home": "طلائع الجيش",
+   "away": "وادي دجلة",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T16:00:00Z",
+   "kickoff_cairo": "18:00",
+   "comp": "دوري أبطال آسيا للنخبة",
+   "home": "الغرافة",
+   "away": "النصر",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T16:30:00Z",
+   "kickoff_cairo": "18:30",
+   "comp": "كأس العالم للأندية | كرة طائرة _ سيدات",
+   "home": "فاكيف بنك | كرة الطائرة _ سيدات",
+   "away": "جيتيسو | كرة الطائرة _ سيدات",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T17:45:00Z",
+   "kickoff_cairo": "19:45",
+   "comp": "دوري أبطال أوروبا",
+   "home": "فايكينج",
+   "away": "فيينورد",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T17:45:00Z",
+   "kickoff_cairo": "19:45",
+   "comp": "دوري أبطال أوروبا",
+   "home": "فياريال",
+   "away": "صباح باكو",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T18:00:00Z",
+   "kickoff_cairo": "20:00",
+   "comp": "الدوري المصري",
+   "home": "الاتحاد السكندري",
+   "away": "الشرقية إنبي",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T18:00:00Z",
+   "kickoff_cairo": "20:00",
+   "comp": "الدوري المصري",
+   "home": "سيراميكا كليوباترا",
+   "away": "المقاولون العرب",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T18:15:00Z",
+   "kickoff_cairo": "20:15",
+   "comp": "دوري أبطال آسيا للنخبة",
+   "home": "الأهلي",
+   "away": "شباب الأهلي دبي",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "kickoff_cairo": "21:45",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "بلاكبرن",
+   "away": "نورويتش سيتي",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "kickoff_cairo": "21:45",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "ميلوول",
+   "away": "شيفيلد يونايتد",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "kickoff_cairo": "21:45",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "كوينز بارك رينجرز",
+   "away": "ولفرهامبتون",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "kickoff_cairo": "21:45",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "سوانزي سيتي",
+   "away": "بولتون واندررز",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "kickoff_cairo": "21:45",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "وست بروميتش ألبيون",
+   "away": "كارديف سيتي",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "kickoff_cairo": "21:45",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "ريكسهام",
+   "away": "تشارلتون أتليتك",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "برمنجام سيتي",
+   "away": "واتفورد",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "الدوري الإنجليزي | الدرجة الأولى",
+   "home": "وست هام يونايتد",
+   "away": "ميدلسبره",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "دوري أبطال أوروبا",
+   "home": "آيك أثينا",
+   "away": "جالاتاسراي",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "دوري أبطال أوروبا",
+   "home": "روما",
+   "away": "سبورتنج لشبونة",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "دوري أبطال أوروبا",
+   "home": "أستون فيلا",
+   "away": "باريس سان جيرمان",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "دوري أبطال أوروبا",
+   "home": "برشلونة",
+   "away": "مانشستر سيتي",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "دوري أبطال أوروبا",
+   "home": "بايرن ميونيخ",
+   "away": "سلافيا براج",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "دوري أبطال أوروبا",
+   "home": "مانشستر يونايتد",
+   "away": "لايبزج",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "match_key": "2026-12-08|20:00|manchester-united|rb-leipzig",
+   "ys_match_id": "6106292",
+   "agreeing_sources": [
+    "filgoal",
     "ysscores (match_live)",
     "arbkoora"
    ],
@@ -7351,6 +7194,91 @@
    "status": "not_started",
    "status_source": "match_live.json (ysscores)",
    "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "دوري أبطال أوروبا",
+   "home": "نابولي",
+   "away": "كلوب بروج",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal",
+    "arbkoora"
+   ],
+   "arbkoora_state": "same_minute",
+   "kickoff_state": "corroborated",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-08",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "kickoff_cairo": "22:00",
+   "comp": "كأس العالم للأندية | كرة طائرة _ سيدات",
+   "home": "سيسي باورو | كرة الطائرة _ سيدات",
+   "away": "الأهلي | كرة طائرة - سيدات",
+   "kickoff_sources": [],
+   "two_sources": false,
+   "conflict": null,
+   "has_conflict": false,
+   "kickoff_confidence": null,
+   "kickoff_pick_rule": null,
+   "kickoff_value_from": null,
+   "conflict_detail": null,
+   "agreeing_sources": [
+    "filgoal"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": null,
+   "status_source": null,
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-05",
+   "kickoff_utc": "2026-12-05T15:00:00Z",
+   "kickoff_cairo": null,
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "شيسترفيلد",
+   "away": "تشيلتنهام",
+   "kickoff_sources": [
+    "ysscores (match_live row, live window)"
+   ],
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
+   "match_key": "2026-12-05|15:00|chesterfield-fc|cheltenham-town",
+   "ys_match_id": "6615116",
+   "kickoff_value_from": "ysscores",
+   "agreeing_sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "arbkoora_state": "no_time_listed",
+   "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650531Z",
+   "status": "finished",
+   "status_source": "match_live.json (ysscores)",
+   "score": {
+    "home": 3,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -7360,11 +7288,10 @@
    "home": "إكستر سيتي",
    "away": "ستيفنيج",
    "kickoff_sources": [
-    "ysscores (match_live row, live window)",
-    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=21829"
+    "ysscores (match_live row, live window)"
    ],
-   "two_sources": true,
-   "conflict": null,
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
    "match_key": "2026-12-05|15:00|exeter-city|stevenage-fc",
    "ys_match_id": "6615119",
    "kickoff_value_from": "ysscores",
@@ -7372,11 +7299,22 @@
     "ysscores (match_live)",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650533Z",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 3,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -7386,11 +7324,10 @@
    "home": "كولشيستر",
    "away": "مانسفيلد تاون",
    "kickoff_sources": [
-    "ysscores (match_live row, live window)",
-    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=21828"
+    "ysscores (match_live row, live window)"
    ],
-   "two_sources": true,
-   "conflict": null,
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
    "match_key": "2026-12-05|15:00|colchester-united|mansfield-town",
    "ys_match_id": "6615125",
    "kickoff_value_from": "ysscores",
@@ -7398,11 +7335,22 @@
     "ysscores (match_live)",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650534Z",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -7412,11 +7360,10 @@
    "home": "روثيرهام",
    "away": "بريستول روفرز",
    "kickoff_sources": [
-    "ysscores (match_live row, live window)",
-    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=21834"
+    "ysscores (match_live row, live window)"
    ],
-   "two_sources": true,
-   "conflict": null,
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
    "match_key": "2026-12-05|15:00|rotherham-united|bristol-rovers",
    "ys_match_id": "6615133",
    "kickoff_value_from": "ysscores",
@@ -7424,11 +7371,22 @@
     "ysscores (match_live)",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650536Z",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 3,
+    "away": 0,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -7438,11 +7396,10 @@
    "home": "ريدينج",
    "away": "ستوكبورت كونتي",
    "kickoff_sources": [
-    "ysscores (match_live row, live window)",
-    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=21832"
+    "ysscores (match_live row, live window)"
    ],
-   "two_sources": true,
-   "conflict": null,
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
    "match_key": "2026-12-05|15:00|reading-fc|stockport-county",
    "ys_match_id": "6615134",
    "kickoff_value_from": "ysscores",
@@ -7450,11 +7407,22 @@
     "ysscores (match_live)",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650537Z",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 2,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -7464,11 +7432,10 @@
    "home": "دوفر",
    "away": "ليستر سيتي",
    "kickoff_sources": [
-    "ysscores (match_live row, live window)",
-    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=21838"
+    "ysscores (match_live row, live window)"
    ],
-   "two_sources": true,
-   "conflict": null,
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
    "match_key": "2026-12-05|17:15|dover-athletic|leicester-city",
    "ys_match_id": "6615127",
    "kickoff_value_from": "ysscores",
@@ -7476,11 +7443,22 @@
     "ysscores (match_live)",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650539Z",
+   "status": "finished",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 0,
+    "away": 5,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -7490,11 +7468,10 @@
    "home": "بارو",
    "away": "كيدرمينستر",
    "kickoff_sources": [
-    "ysscores (match_live row, live window)",
-    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=21839"
+    "ysscores (match_live row, live window)"
    ],
-   "two_sources": true,
-   "conflict": null,
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
    "match_key": "2026-12-05|20:00|barrow-afc|kidderminster-harriers",
    "ys_match_id": "6615124",
    "kickoff_value_from": "ysscores",
@@ -7502,11 +7479,22 @@
     "ysscores (match_live)",
     "arbkoora"
    ],
-   "arbkoora_state": "same_minute",
+   "arbkoora_state": "no_time_listed",
    "kickoff_state": "corroborated",
-   "status": "not_started",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650540Z",
+   "status": "live",
    "status_source": "match_live.json (ysscores)",
-   "score": null
+   "score": {
+    "home": 3,
+    "away": 3,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
   },
   {
    "date_cairo": "2026-12-05",
@@ -7516,13 +7504,85 @@
    "home": "أوليسوند",
    "away": "بودو/غليمت",
    "kickoff_sources": [
+    "ysscores (match_live row, live window)"
+   ],
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
+   "match_key": "2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt",
+   "ys_match_id": "5105066",
+   "kickoff_value_from": "ysscores",
+   "agreeing_sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "arbkoora_state": "no_time_listed",
+   "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650542Z",
+   "status": "finished",
+   "status_source": "match_live.json (ysscores)",
+   "score": {
+    "home": 2,
+    "away": 4,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
+  },
+  {
+   "date_cairo": "2026-12-05",
+   "kickoff_utc": "2026-12-05T18:30:00Z",
+   "kickoff_cairo": null,
+   "comp": "الدوري النمساوي",
+   "home": "رابيد فيينا",
+   "away": "لاسك",
+   "kickoff_sources": [
+    "ysscores (match_live row, live window)"
+   ],
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
+   "match_key": "2026-12-05|18:30|rapid-vienna|lask",
+   "ys_match_id": "5846038",
+   "kickoff_value_from": "ysscores",
+   "agreeing_sources": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "arbkoora_state": "no_time_listed",
+   "kickoff_state": "corroborated",
+   "confirmation_kept": true,
+   "confirmed_by": [
+    "ysscores (match_live)",
+    "arbkoora"
+   ],
+   "confirmed_first_seen": "2026-12-05T13:44:02.650543Z",
+   "status": "finished",
+   "status_source": "match_live.json (ysscores)",
+   "score": {
+    "home": 0,
+    "away": 1,
+    "source": "ysscores",
+    "as_of": "2026-12-05T22:33:36Z"
+   }
+  },
+  {
+   "date_cairo": "2026-12-06",
+   "kickoff_utc": "2026-12-06T12:15:00Z",
+   "kickoff_cairo": null,
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "سالزبري",
+   "away": "بلاكبول",
+   "kickoff_sources": [
     "ysscores (match_live row, live window)",
-    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=22263"
+    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=22424"
    ],
    "two_sources": true,
    "conflict": null,
-   "match_key": "2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt",
-   "ys_match_id": "5105066",
+   "match_key": "2026-12-06|12:15|salisbury-fc|blackpool-fc",
+   "ys_match_id": "6615131",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
     "ysscores (match_live)",
@@ -7535,20 +7595,20 @@
    "score": null
   },
   {
-   "date_cairo": "2026-12-05",
-   "kickoff_utc": "2026-12-05T18:30:00Z",
+   "date_cairo": "2026-12-06",
+   "kickoff_utc": "2026-12-06T14:30:00Z",
    "kickoff_cairo": null,
-   "comp": "الدوري النمساوي",
-   "home": "رابيد فيينا",
-   "away": "لاسك",
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "فايلد",
+   "away": "لوتون تاون",
    "kickoff_sources": [
     "ysscores (match_live row, live window)",
-    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=21888"
+    "arbkoora day list (GMT clock verified): https://www.arbkoora.com/default.aspx?m=22425"
    ],
    "two_sources": true,
    "conflict": null,
-   "match_key": "2026-12-05|18:30|rapid-vienna|lask",
-   "ys_match_id": "5846038",
+   "match_key": "2026-12-06|14:30|afc-fylde|luton-town",
+   "ys_match_id": "6615123",
    "kickoff_value_from": "ysscores",
    "agreeing_sources": [
     "ysscores (match_live)",
@@ -7556,6 +7616,78 @@
    ],
    "arbkoora_state": "same_minute",
    "kickoff_state": "corroborated",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-06",
+   "kickoff_utc": "2026-12-06T15:15:00Z",
+   "kickoff_cairo": null,
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "كرو ألكساندرا",
+   "away": "بليموث أرجايل",
+   "kickoff_sources": [
+    "ysscores (match_live row, live window)"
+   ],
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
+   "match_key": "2026-12-06|15:15|crewe-alexandra|plymouth-argyle",
+   "ys_match_id": "6615122",
+   "kickoff_value_from": "ysscores",
+   "agreeing_sources": [
+    "ysscores (match_live)"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-06",
+   "kickoff_utc": "2026-12-06T17:30:00Z",
+   "kickoff_cairo": null,
+   "comp": "كأس الاتحاد الإنجليزي",
+   "home": "باركواي",
+   "away": "بارنت",
+   "kickoff_sources": [
+    "ysscores (match_live row, live window)"
+   ],
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
+   "match_key": "2026-12-06|17:30|plymouth-parkway-fc|barnet-fc",
+   "ys_match_id": "6615120",
+   "kickoff_value_from": "ysscores",
+   "agreeing_sources": [
+    "ysscores (match_live)"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
+   "status": "not_started",
+   "status_source": "match_live.json (ysscores)",
+   "score": null
+  },
+  {
+   "date_cairo": "2026-12-06",
+   "kickoff_utc": "2026-12-06T13:30:00Z",
+   "kickoff_cairo": null,
+   "comp": "الدوري النمساوي",
+   "home": "ولفسبرجر",
+   "away": "لوستيناو",
+   "kickoff_sources": [
+    "ysscores (match_live row, live window)"
+   ],
+   "two_sources": false,
+   "conflict": "live row with no map entry: kickoff is ysscores single-source until a second source is read",
+   "match_key": "2026-12-06|13:30|wolfsberger-ac|sc-austria-lustenau",
+   "ys_match_id": "5846040",
+   "kickoff_value_from": "ysscores",
+   "agreeing_sources": [
+    "ysscores (match_live)"
+   ],
+   "arbkoora_state": null,
+   "kickoff_state": "single_source",
    "status": "not_started",
    "status_source": "match_live.json (ysscores)",
    "score": null

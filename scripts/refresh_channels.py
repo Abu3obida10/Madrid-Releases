@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Refresh broadcast channels in match_channels.json from public pages (read-only, one GET per page).
+
+Source: goal.com/ar daily table "جدول مباريات اليوم ... القنوات الناقلة والمعلقين", found from the goal.com/ar home page.
+Rules: never invent a channel. A row only gets a channel the table lists for the same kickoff and similar team names.
+Existing pairs are kept. Commentator fields are not written here (owned by the commentator lane).
+Rows in the table's day with no listed broadcaster get channel_state "not_listed" (explicit, not empty).
+"""
+import datetime as dt, difflib, html, json, os, re, sys, urllib.parse, urllib.request
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
+HOME = 'https://www.goal.com/ar'
+MONTHS = {'يناير': 1, 'فبراير': 2, 'مارس': 3, 'أبريل': 4, 'ابريل': 4, 'مايو': 5, 'يونيو': 6, 'يوليو': 7,
+          'أغسطس': 8, 'اغسطس': 8, 'سبتمبر': 9, 'أكتوبر': 10, 'اكتوبر': 10, 'نوفمبر': 11, 'ديسمبر': 12}
+SA_OFFSET = 3  # Saudi time = UTC+3
+
+
+def get(url):
+    r = urllib.request.Request(url, headers={'User-Agent': UA})
+    return urllib.request.urlopen(r, timeout=30).read().decode('utf-8', 'replace')
+
+
+def find_articles(home_html):
+    """[(date, absolute url)] of the daily table articles linked from the home page."""
+    out, seen = [], set()
+    for href in re.findall(r'href="([^"]+)"', home_html):
+        u = urllib.parse.unquote(href)
+        if 'جدول-مباريات-اليوم' not in u or 'القنوات' not in u or u in seen:
+            continue
+        seen.add(u)
+        m = re.search(r'-(\d{1,2})-([^-/]+)-(\d{4})', u)
+        if not m or m.group(2) not in MONTHS:
+            continue
+        d = dt.date(int(m.group(3)), MONTHS[m.group(2)], int(m.group(1)))
+        out.append((d, urllib.parse.urljoin(HOME, href)))
+    return out
+
+
+def txt(s):
+    return html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', s))).strip()
+
+
+def parse_table(page):
+    """[{'comp','home','away','time_sa','channel'}] from the article html."""
+    rows = []
+    for sec in re.split(r'<h2[^>]*>', page)[1:]:
+        comp = txt(sec.split('</h2>')[0])
+        for tr in re.findall(r'<tr[^>]*>(.*?)</tr>', sec, re.S):
+            tds = [txt(x) for x in re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S)]
+            if len(tds) < 3 or ' - ' not in tds[0]:
+                continue
+            t = re.search(r'(\d{1,2}):(\d{2})\s*\u0627\u0644\u0633\u0639\u0648\u062f\u064a\u0629', tds[1])
+            if not t:
+                continue
+            h, a = [x.strip() for x in tds[0].split(' - ', 1)]
+            ch = tds[2].strip(' -\u2013')
+            rows.append({'comp': comp, 'home': h, 'away': a, 'time_sa': (int(t.group(1)), int(t.group(2))), 'channel': ch or None})
+    return rows
+
+
+def norm(s):
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s or '')
+    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
+    return re.sub(r'[^\w]+', '', s.lower())
+
+
+def chan_keys(c):
+    """Comparable keys for a channel text: 'beIN SPORTS 1' == 'بي إن سبورت 1'; 'stc tv / StarzPlay' -> stc, starz."""
+    t = (c or '').lower()
+    t = re.sub(r'\u0628\u064a \u0625\u0646|\u0628\u0649 \u0625\u0646|\u0628\u064a\u0646', 'bein', t)
+    t = t.replace('\u0633\u0628\u0648\u0631\u062a', 'sports')
+    keys = set()
+    for part in re.split(r'/', t):
+        part = part.strip()
+        if 'bein' in part:
+            n = re.search(r'\d+', part)
+            keys.add('bein-xtra-%s' % (n.group() if n else '') if 'xtra' in part else 'bein-%s' % (n.group() if n else ''))
+        elif part:
+            keys.add(norm(part))
+    return keys
+
+
+def sim(a, b):
+    return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio()
+
+
+def kickoff(m):
+    if m.get('kickoff_utc'):
+        return dt.datetime.strptime(m['kickoff_utc'], '%Y-%m-%dT%H:%M:%SZ')
+    if m.get('date') and m.get('kickoff_gmt'):
+        return dt.datetime.strptime(m['date'] + ' ' + m['kickoff_gmt'], '%Y-%m-%d %H:%M')
+    return None
+
+
+def team_score(names, target):
+    return max([sim(n, target) for n in names if n] or [0])
+
+
+def match_row(tr, day, matches, min_sim=0.7):
+    """Best file row for table row tr, same kickoff (day or day+1 for after-midnight), or None."""
+    best, best_s = None, 0
+    for add in (0, 1):
+        k = dt.datetime.combine(day + dt.timedelta(days=add), dt.time(*tr['time_sa'])) - dt.timedelta(hours=SA_OFFSET)
+        for m in matches:
+            if kickoff(m) != k:
+                continue
+            hs = team_score([m.get('home'), m.get('home_name_ar')] + (m.get('home_aliases') or []), tr['home'])
+            as_ = team_score([m.get('away'), m.get('away_name_ar')] + (m.get('away_aliases') or []), tr['away'])
+            s = min(hs, as_)
+            if s >= min_sim and s > best_s:
+                best, best_s = m, s
+    return best, best_s
+
+
+def apply(feed, table, day, label, now):
+    stamp = now.strftime('%Y-%m-%d %H:%M UTC')
+    added = unmatched = 0
+    touched = set()
+    for tr in table:
+        m, s = match_row(tr, day, feed['matches'])
+        if not m:
+            unmatched += 1
+            continue
+        touched.add(m['match_key'])
+        if not tr['channel']:
+            continue
+        have = set().union(*[chan_keys(p.get('channel')) for p in m['pairs']]) if m['pairs'] else set()
+        if chan_keys(tr['channel']) <= have:
+            continue
+        src = '%s (read %s)' % (label, stamp)
+        m['pairs'].append({'channel': tr['channel'], 'commentator': None, 'sources': [src], 'platform': None,
+                           'tags': [{'origin': 'goal', 'source': src}], 'origin': 'goal', 'origin_set': ['goal'], 'source_label': src})
+        m.pop('channel_state', None)
+        added += 1
+    blanks = 0
+    for m in feed['matches']:
+        k = kickoff(m)
+        if m['pairs'] or not k or (k + dt.timedelta(hours=SA_OFFSET)).date() != day:
+            continue
+        m['channel_state'] = 'not_listed'
+        m['channel_note'] = 'no broadcaster in %s daily table (checked %s)' % (label, stamp)
+        blanks += 1
+    feed['updated'] = feed['updated_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+    return {'added': added, 'table_rows_unmatched': unmatched, 'marked_not_listed': blanks, 'table_rows': len(table)}
+
+
+def main(argv):
+    path = os.path.join(ROOT, 'match_channels.json')
+    feed = json.load(open(path))
+    now = dt.datetime.utcnow()
+    arts = find_articles(get(HOME))
+    if not arts:
+        print('no daily table article found on', HOME); return 2
+    report = {}
+    for day, url in sorted(arts)[-2:]:
+        page = get(url)
+        table = parse_table(page)
+        if not table:
+            print('empty table', url); continue
+        report[str(day)] = dict(apply(feed, table, day, 'goal.com/ar daily table ' + str(day), now), url=url)
+    json.dump(feed, open(path, 'w'), ensure_ascii=False, indent=1)
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

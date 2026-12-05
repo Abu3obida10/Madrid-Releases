@@ -1,0 +1,40 @@
+name: source-probe
+
+# Step 1 of moving the kickoff_map build into an Action: does a GitHub runner get an answer from the
+# two day-page sources at all? This workflow does nothing but four GETs and prints what came back.
+# No build, no checkout, no secrets, no writes, no permissions. Run it by hand from the Actions tab.
+#
+# What to read in the log, per URL: the status code and byte count, and whether the first 200 bytes look
+# like a day page (FilGoal: an HTML page with "جدول مباريات"; arbkoora: an HTML page with "مباريات").
+# A 403 or 429 here means the plan is dead and no ledger should be moved.
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/source-probe.yml']
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: GET the four day pages with the pipeline's own user agent
+        run: |
+          set -u
+          UA='Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
+          for u in \
+            "https://www.filgoal.com/matches/?date=2026-12-05" \
+            "https://www.filgoal.com/matches/?date=2026-12-06" \
+            "https://www.arbkoora.com/default.aspx?region=-1&area=0&d=2026-12-05" \
+            "https://www.arbkoora.com/default.aspx?region=-1&area=0&d=2026-12-06" ; do
+            body="$(mktemp)"
+            out="$(curl -sS -o "$body" -w '%{http_code} %{size_download}' -A "$UA" --max-time 25 "$u" 2>&1)" || true
+            echo "== $u"
+            echo "   status and bytes: ${out}"
+            echo "   first 200 bytes:"
+            head -c 200 "$body" | tr -d '\000'
+            echo
+            rm -f "$body"
+          done

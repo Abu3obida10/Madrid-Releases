@@ -405,11 +405,19 @@ def main():
             print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
                   % (entry['match_key'], entry['state'], how, ys_how, entry['reason']))
 
+    base_note = prev.get('note') or ('Per-match team stats, two-source verified (FotMob + YSscores). '
+                                    'Values are as the source reports them: no derived values, no units added. '
+                                    'A stat absent from every source has no row (never zero).')
+    state_note = (' state: finished / live = the page carried stats and the match is in that phase; '
+                  'ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no '
+                  'FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did '
+                  'YSscores; not_started = not played yet; not_read = outside the read window of this run. '
+                  'A row is rewritten only when it needs a read: a finished match is read once and kept.')
     doc = {
         'schema': 1,
         'block': 'match_stats',
         'updated_at': NOW,
-        'note': prev.get('note'),
+        'note': base_note if 'state: finished' in base_note else base_note + state_note,
         'sources': prev.get('sources'),
         'matches': sorted(have.values(), key=lambda m: (m.get('match_key') or '')),
         'unkeyed_fixtures': prev.get('unkeyed_fixtures') or [],

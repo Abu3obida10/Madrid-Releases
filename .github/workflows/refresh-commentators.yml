@@ -26,10 +26,10 @@ jobs:
       - name: Unit tests
         run: python3 -m unittest tests.test_commentator_job
       - name: Refresh commentators
-        run: python3 scripts/commentator_job.py --max-pages "${{ github.event.inputs.max_pages || (github.event_name == 'push' && '10') || '40' }}"
+        run: python3 scripts/commentator_job.py --max-pages "${{ github.event.inputs.max_pages || (github.event_name == 'push' && '4') || '40' }}"
       - name: Commit and push
         run: |
-          cat commentator_run.json | head -c 3000
+          head -c 3000 commentator_run.json || true
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
@@ -37,5 +37,7 @@ jobs:
           git add -A
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "live: commentator_ar refresh"
-          for i in 1 2 3; do git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0; sleep 5; done
+          B="${GITHUB_REF_NAME}"
+          git checkout -B "$B"
+          for i in 1 2 3; do git pull --rebase -X theirs origin "$B" && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push origin "$B" && exit 0; sleep 5; done
           exit 1

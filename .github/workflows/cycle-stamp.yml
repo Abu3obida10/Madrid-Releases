@@ -72,8 +72,7 @@ jobs:
           cat /tmp/stamp_flags.txt
           { echo "### producer flag: content moved, the file's own time did not"; echo '```'; cat /tmp/stamp_flags.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.stamp.outputs.changed }}" != "1" ]; then
-            echo "no stamp commit was made, so the flag could not ride in a commit message; failing the run so it is not silent" >&2
-            exit 1
+            echo "no stamp commit was made, so the flag lives in this annotation and the step summary (main, 01:02: a late producer is not this job failing its own work)"
           fi
       - name: Verify the pushed bytes
         if: steps.stamp.outputs.changed == '1'

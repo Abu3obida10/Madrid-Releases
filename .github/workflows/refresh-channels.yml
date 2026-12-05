@@ -1,0 +1,33 @@
+name: refresh-channels
+# Hourly: broadcast channels in match_channels.json from the public goal.com/ar daily table (one GET per page).
+# Never invents a channel; commentator fields are not written here.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: refresh-channels
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest tests.test_refresh_channels
+      - name: Refresh channels
+        run: python3 scripts/refresh_channels.py
+      - name: State, check, commit, push
+        run: |
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add match_channels.json state.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "channels: refreshed from goal.com/ar daily table"
+          for i in 1 2 3; do git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add state.json && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0; sleep 5; done
+          exit 1

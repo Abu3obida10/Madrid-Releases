@@ -1,0 +1,48 @@
+import datetime as dt, os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+import refresh_channels as R
+
+PAGE = ('<h2>\u0627\u0644\u062f\u0648\u0631\u064a \u0627\u0644\u0625\u064a\u0637\u0627\u0644\u064a</h2><table><tr><td><p>A\u0628 - \u062c\u0640</p></td><td>17:00 \u0627\u0644\u0633\u0639\u0648\u062f\u064a\u0629\u060c 18:00 \u0627\u0644\u0625\u0645\u0627\u0631\u0627\u062a</td><td><a href="x">stc tv</a></td><td>c</td></tr>'
+        '<tr><td>\u0633 - \u0635</td><td>20:00 \u0627\u0644\u0633\u0639\u0648\u062f\u064a\u0629</td><td>-</td><td></td></tr></table>')
+
+
+def row(key, h, a, k, pairs=()):
+    return {'match_key': key, 'home': h, 'away': a, 'kickoff_utc': k, 'pairs': list(pairs)}
+
+
+class T(unittest.TestCase):
+    def test_parse(self):
+        t = R.parse_table(PAGE)
+        self.assertEqual(len(t), 2)
+        self.assertEqual((t[0]['channel'], t[0]['time_sa']), ('stc tv', (17, 0)))
+        self.assertIsNone(t[1]['channel'])
+
+    def test_apply_adds_only_listed_and_marks_blank(self):
+        feed = {'matches': [row('k1', 'A\u0628', '\u062c', '2026-12-05T14:00:00Z'),
+                            row('k2', 'zz', 'yy', '2026-12-05T11:00:00Z'),
+                            row('k3', 'old', 'old2', '2026-12-04T11:00:00Z')], 'updated': 'x', 'updated_at': 'x'}
+        r = R.apply(feed, R.parse_table(PAGE), dt.date(2026, 12, 5), 'goal', dt.datetime(2026, 12, 5, 12))
+        self.assertEqual(r['added'], 1)
+        self.assertEqual(feed['matches'][0]['pairs'][0]['channel'], 'stc tv')
+        self.assertIsNone(feed['matches'][0]['pairs'][0]['commentator'])
+        self.assertEqual(feed['matches'][1]['channel_state'], 'not_listed')
+        self.assertNotIn('channel_state', feed['matches'][2])
+
+    def test_no_wrong_match_and_idempotent(self):
+        feed = {'matches': [row('k1', 'qqq', 'www', '2026-12-05T14:00:00Z')], 'updated': 'x', 'updated_at': 'x'}
+        R.apply(feed, R.parse_table(PAGE), dt.date(2026, 12, 5), 'goal', dt.datetime(2026, 12, 5, 12))
+        self.assertEqual(feed['matches'][0]['pairs'], [])
+        feed = {'matches': [row('k1', 'A\u0628', '\u062c', '2026-12-05T14:00:00Z')], 'updated': 'x', 'updated_at': 'x'}
+        for _ in range(2):
+            R.apply(feed, R.parse_table(PAGE), dt.date(2026, 12, 5), 'goal', dt.datetime(2026, 12, 5, 12))
+        self.assertEqual(len(feed['matches'][0]['pairs']), 1)
+
+
+    def test_same_channel_other_spelling_not_duplicated(self):
+        self.assertEqual(R.chan_keys('beIN SPORTS 1'), R.chan_keys('\u0628\u064a \u0625\u0646 \u0633\u0628\u0648\u0631\u062a 1'))
+        self.assertNotEqual(R.chan_keys('beIN SPORTS 1'), R.chan_keys('beIN SPORTS 2'))
+        self.assertTrue(R.chan_keys('stc tv') <= R.chan_keys('stc tv / StarzPlay'))
+
+
+if __name__ == '__main__':
+    unittest.main()

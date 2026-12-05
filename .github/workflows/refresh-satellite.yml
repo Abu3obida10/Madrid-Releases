@@ -1,0 +1,31 @@
+name: refresh-satellite
+# Every 3 h: sat_feeds.json from https://live-feed.net/tv-guide (the page the owner gave).
+# One GET per run, honest UA (scripts/sat_feeds.py). Stops, leaving the file unchanged, if the page layout changed.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+concurrency:
+  group: refresh-satellite
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refresh sat_feeds.json
+        run: python3 scripts/sat_feeds.py
+      - name: State, check, commit, push
+        run: |
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "satellite: sat_feeds.json refresh from live-feed tv-guide"
+          for i in 1 2 3; do git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0; sleep 5; done
+          exit 1

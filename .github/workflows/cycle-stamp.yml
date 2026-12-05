@@ -1,10 +1,11 @@
 name: cycle-stamp
 # Makes cycle_stamp.json's lane stamps come from the files those lanes published, right after the cycle
-# pushes them. Only lineups is enabled in scripts/stamp_cycle.py for now.
+# pushes them, and whenever match_live.json or match_channels.json is pushed. A stamp is never later
+# than the file it names; scripts/stamp_cycle.py --check fails the run if one is.
 on:
   push:
     branches: [main]
-    paths: ["cycle_stamp.json"]
+    paths: ["cycle_stamp.json", "match_live.json", "match_channels.json"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,6 +25,8 @@ jobs:
           set +e
           python3 scripts/stamp_cycle.py
           echo "changed=$?" >> "$GITHUB_OUTPUT"
+      - name: Fail loudly if any stamp is later than the file it names
+        run: python3 scripts/stamp_cycle.py --check
       - name: Regenerate state.json and commit both together
         if: steps.stamp.outputs.changed == '1'
         run: |
@@ -33,7 +36,7 @@ jobs:
           git config user.email "madrid-live-bot@users.noreply.github.com"
           git add cycle_stamp.json state.json
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
-          git commit -m "cycle-stamp: lanes stamped from the files they published"
+          git commit -F /tmp/stamp_commit_msg.txt
           git push
       - name: Verify the pushed bytes
         if: steps.stamp.outputs.changed == '1'

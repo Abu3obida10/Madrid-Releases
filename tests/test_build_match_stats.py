@@ -1,0 +1,123 @@
+"""Tests for scripts/build_match_stats.py - no network, no published files.
+
+The point of these is the contract the details page depends on: a row that cannot be read as
+key/label/home/away makes StatsReader draw no stats at all, and a value shape that changes
+between runs would make the page flicker. Everything here is pure functions.
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+import build_match_stats as bms  # noqa: E402
+
+
+YS_HTML = '''
+<div class="match-stats-block">
+  <div class="team-item team-a">
+    59 %
+  </div>
+  <div class="progress-value">الاستحواذ</div>
+  <div class="team-item team-b">
+    41 %
+  </div>
+  <span>12</span><span class="title">التسديدات</span><span>5</span>
+  <span>4</span><span class="title">الركنيات</span><span>2</span>
+</div>
+'''
+
+
+class Values(unittest.TestCase):
+    def test_num_reads_what_a_source_printed(self):
+        self.assertEqual(bms.num('34 %'), 34)
+        self.assertEqual(bms.num('280 (81%)'), 280)
+        self.assertEqual(bms.num('2.55'), 2.55)
+        self.assertEqual(bms.num(0), 0)
+        self.assertIsNone(bms.num(None))
+        self.assertIsNone(bms.num(''))
+
+    def test_pretty_keeps_the_files_own_forms(self):
+        self.assertEqual(bms.pretty(34, 'FotMob'), 34)
+        self.assertEqual(bms.pretty('2.55', 'FotMob'), '2.55')
+        self.assertEqual(bms.pretty('244 (81%)', 'FotMob'), '244 (81%)')
+        self.assertEqual(bms.pretty('59 %', 'YSscores'), '59%')
+        self.assertEqual(bms.pretty('12', 'YSscores'), 12)
+
+    def test_pct_int_only_reads_a_percent(self):
+        self.assertEqual(bms.pct_int('280 (81%)'), 81)
+        self.assertEqual(bms.pct_int('81%'), 81)
+        self.assertEqual(bms.pct_int('34 %'), 34)
+        self.assertIsNone(bms.pct_int('244'))
+
+
+class YsParse(unittest.TestCase):
+    def test_reads_possession_and_the_title_rows(self):
+        out = bms.parse_ys_stats(YS_HTML)
+        self.assertEqual(out['possession'], ('59 %', '41 %'))
+        self.assertEqual(out['shots'], ('12', '5'))
+        self.assertEqual(out['corners'], ('4', '2'))
+
+    def test_no_block_is_empty_not_zero(self):
+        self.assertEqual(bms.parse_ys_stats('<html>no stats here</html>'), {})
+
+
+class Merge(unittest.TestCase):
+    def rows(self, fot, ys):
+        return {r['key']: r for r in bms.build_rows(fot, ys, 'fm', 'ys', '2026-12-05T00:00:00Z')}
+
+    def test_two_sources_agreeing_is_verified(self):
+        r = self.rows({'shots': (24, 10)}, {'shots': ('24', '10')})['shots']
+        self.assertEqual(r['status'], 'verified')
+        self.assertNotIn('disagreement', r)
+        self.assertEqual((r['home'], r['away']), (24, 10))
+        self.assertEqual([s['source'] for s in r['sources']], ['FotMob', 'YSscores'])
+
+    def test_disagreement_keeps_the_fotmob_value_and_says_so(self):
+        r = self.rows({'possession': (56, 44)}, {'possession': ('52 %', '48 %')})['possession']
+        self.assertEqual(r['status'], 'conflict')
+        self.assertTrue(r['disagreement'])
+        self.assertEqual((r['home'], r['away']), (56, 44))
+        self.assertEqual(len(r['sources']), 2)
+
+    def test_one_source_is_single_source(self):
+        r = self.rows({'fouls': (16, 6)}, {})['fouls']
+        self.assertEqual(r['status'], 'single-source')
+        self.assertEqual([s['source'] for s in r['sources']], ['FotMob'])
+
+    def test_absent_from_both_is_no_row(self):
+        self.assertEqual(self.rows({}, {}) , {})
+
+    def test_real_zero_stays_zero(self):
+        r = self.rows({'red_cards': (0, 0)}, {})['red_cards']
+        self.assertEqual((r['home'], r['away']), (0, 0))
+
+    def test_xg_carries_its_numeric_companion(self):
+        r = self.rows({'xg': ('2.21', '1.18')}, {})['xg']
+        self.assertEqual((r['home'], r['away']), ('2.21', '1.18'))
+        self.assertEqual(r['xg_num'], {'home': 2.21, 'away': 1.18})
+
+    def test_pass_accuracy_comes_from_fotmob_own_percentage(self):
+        r = self.rows({'accurate_passes': ('280 (81%)', '379 (85%)')}, {})
+        self.assertEqual(r['pass_accuracy']['home'], '81%')
+        self.assertEqual(r['pass_accuracy']['pass_accuracy_int'], {'home': 81, 'away': 85})
+        self.assertEqual(r['accurate_passes']['home'], '280 (81%)')
+
+    def test_pass_accuracy_from_ys_when_fotmob_has_none(self):
+        r = self.rows({}, {'pass_accuracy': ('73 %', '68 %')})['pass_accuracy']
+        self.assertEqual(r['home'], '73%')
+        self.assertEqual(r['pass_accuracy_int'], {'home': 73, 'away': 68})
+        self.assertEqual(r['status'], 'single-source')
+
+    def test_every_row_is_drawable(self):
+        rows = bms.build_rows({'shots': (1, 2), 'xg': ('0.5', '0.7')},
+                              {'pass_accuracy': ('50 %', '50 %')}, 'fm', 'ys', 'now')
+        for r in rows:
+            self.assertIsInstance(r['key'], str)
+            self.assertIsInstance(r['label_ar'], str)
+            self.assertIn('home', r)
+            self.assertIn('away', r)
+            self.assertIn(r['status'], ('verified', 'single-source', 'conflict'))
+
+
+if __name__ == '__main__':
+    unittest.main()

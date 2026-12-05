@@ -1,0 +1,425 @@
+#!/usr/bin/env python3
+"""Build match_stats.json: per-match team stats, two-source verified (FotMob + YSscores).
+
+Why this file exists
+--------------------
+The old stats cycle ran on a sandbox cron as `madrid-bot` and died with the outage on
+2026-12-04T23:34:48Z; nothing rebuilt match_stats.json for a day, so every fixture on the
+2026-12-05 matchday stayed state=not_started with no stats and the details page had nothing
+to draw. This builder runs inside GitHub Actions (.github/workflows/refresh-stats.yml) so it
+cannot die with a machine.
+
+The contract it must not break
+------------------------------
+screen-details/StatsReader.kt reads matches[].stats as a LIST of row objects and draws a row
+only when it has key, home and away; anything else and it draws no stats at all. So:
+  * every row carries key, label_ar, home, away, and the sources that back it;
+  * pass_accuracy also carries pass_accuracy_int and xg carries xg_num, both {home, away}
+    numbers, because the app never parses "81%" for the bar length (StatsReader.PLAIN);
+  * the 18 keys are the ones DetailsText.STAT_LABELS names - no new keys invented here.
+
+Rules carried over from the lane that wrote the file before (parent, 2026-12-04/05)
+----------------------------------------------------------------------------------
+  * Two sources or it says so. status is verified (both sources carry the same number),
+    single-source (one source only) or conflict (they disagree: home/away keep the FotMob
+    value, disagreement is true, and both values stay in sources[]).
+  * Never derived. A stat neither source publishes has no row. A real 0 from a source stays 0.
+  * A finished match is read once and kept: the file already holds its stats, so a run only
+    spends fetches on fixtures that still need them.
+  * No key, no paid tier: both pages are public HTML.
+"""
+import datetime
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
+CACHE = os.environ.get('STATS_CACHE') or os.path.join(ROOT, '.stats_cache')
+UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
+N_PER_RUN = int(os.environ.get('N_STATS', '18'))
+SPACING = float(os.environ.get('STATS_SPACING', '4'))
+NOW_DT = datetime.datetime.now(datetime.timezone.utc)
+NOW = NOW_DT.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+# ---- the file's own keys (DetailsText.STAT_LABELS) and where each comes from -----------------
+# key -> (arabic label, core, fotmob key, ysscores label)
+STATS = {
+    'possession':       ('الاستحواذ',                 True,  'BallPossesion',            'الاستحواذ'),
+    'shots':            ('التسديدات',                  True,  'total_shots',              'التسديدات'),
+    'shots_on_target':  ('التسديد على المرمى',         True,  'ShotsOnTarget',            'التسديد على المرمى'),
+    'shots_off_target': ('التسديد بعيداً عن المرمى',   False, 'ShotsOffTarget',           'التسديد بعيداً عن المرمى'),
+    'blocked_shots':    ('التسديدات المعترضة',         False, 'blocked_shots',            'التسديدات المعترضة'),
+    'xg':               ('الأهداف المتوقعة (xG)',      True,  'expected_goals',           None),
+    'corners':          ('الركنيات',                   True,  'corners',                  'الركنيات'),
+    'fouls':            ('الأخطاء',                    True,  'fouls',                    'الأخطاء'),
+    'offsides':         ('التسللات',                   True,  'Offsides',                 'التسللات'),
+    'yellow_cards':     ('البطاقات الصفراء',           True,  'yellow_cards',             'البطاقات الصفراء'),
+    'red_cards':        ('البطاقات الحمراء',           False, 'red_cards',                'البطاقات الحمراء'),
+    'passes':           ('التمريرات',                  True,  'passes',                   'التمريرات'),
+    'accurate_passes':  ('التمريرات الدقيقة',          False, 'accurate_passes',          'التمريرات الدقيقة'),
+    'pass_accuracy':    ('دقة التمرير',                True,  None,                       'دقة التمرير'),
+    'tackles':          ('التدخلات',                   True,  'matchstats.headers.tackles', 'التدخلات'),
+    'interceptions':    ('قطع الكرات',                 True,  'interceptions',            'قطع الكرات'),
+    'clearances':       ('الإبعادات',                  True,  'clearances',               'الإبعادات'),
+    'keeper_saves':     ('تصديات الحارس',              False, 'keeper_saves',             'تصديات الحارس'),
+}
+FOTMOB_TO_KEY = {v[2]: k for k, v in STATS.items() if v[2]}
+YS_TO_KEY = {v[3]: k for k, v in STATS.items() if v[3]}
+
+NUM = re.compile(r'-?\d+(?:\.\d+)?')
+
+
+# ------------------------------------------------------------------ fetching
+def fetch(url):
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            return r.read().decode('utf-8', 'replace'), None
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 429):
+            print('BLOCKED %s %s' % (e.code, url))
+            return None, 'http %s' % e.code
+        return None, 'http %s' % e.code
+    except Exception as e:
+        return None, 'err %s' % e
+
+
+def cached_fetch(url, key):
+    os.makedirs(CACHE, exist_ok=True)
+    p = os.path.join(CACHE, key)
+    if os.path.exists(p) and (time.time() - os.path.getmtime(p)) < 3600:
+        return open(p, encoding='utf-8').read(), 'cache'
+    body, err = fetch(url)
+    if body:
+        open(p, 'w', encoding='utf-8').write(body)
+    return body, err or 'fetch'
+
+
+# ------------------------------------------------------------------ fotmob parse
+def _obj_after(src, key):
+    i = src.find('"%s":' % key)
+    if i < 0:
+        return None
+    start = i + len('"%s":' % key)
+    while start < len(src) and src[start] in ' \n':
+        start += 1
+    if start >= len(src) or src[start] not in '{[':
+        return None
+    opener = src[start]
+    closer = '}' if opener == '{' else ']'
+    depth = 0
+    for j in range(start, len(src)):
+        if src[j] == opener:
+            depth += 1
+        elif src[j] == closer:
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(src[start:j + 1])
+                except Exception:
+                    return None
+    return None
+
+
+def _obj_at(src, needle):
+    i = src.find(needle)
+    if i < 0:
+        return None
+    start = src.index('{', i)
+    depth = 0
+    for j in range(start, len(src)):
+        if src[j] == '{':
+            depth += 1
+        elif src[j] == '}':
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(src[start:j + 1])
+                except Exception:
+                    return None
+    return None
+
+
+def parse_fotmob(body):
+    """{key: (home_raw, away_raw)} for the file's own keys, plus block_found."""
+    out = {'values': {}, 'block_found': False}
+    stats = _obj_at(body, '"stats":{"Periods"')
+    out['block_found'] = stats is not None
+    if not stats:
+        return out
+    allp = ((stats.get('Periods') or {}).get('All') or {})
+    for grp in allp.get('stats') or []:
+        for row in grp.get('stats') or []:
+            if not isinstance(row, dict):
+                continue
+            fk = row.get('key')
+            k = FOTMOB_TO_KEY.get(fk)
+            if not k:
+                continue
+            vals = row.get('stats')
+            if not (isinstance(vals, list) and len(vals) == 2):
+                continue
+            if vals[0] is None and vals[1] is None:
+                continue
+            if k in out['values']:      # same key can appear in two groups (Top stats + its own)
+                continue
+            out['values'][k] = (vals[0], vals[1])
+    return out
+
+
+# ------------------------------------------------------------------ ysscores parse
+def parse_ys_stats(html):
+    """{key: (home_raw, away_raw)} from the ys match page stats block."""
+    out = {}
+    if 'match-stats-block' not in html:
+        return out
+    m = re.search(r'team-item team-a">\s*(\d+)\s*%\s*</div>.*?progress-value">([^<]+)</div>.*?team-item team-b">\s*(\d+)\s*%', html, re.S)
+    if m:
+        out['possession'] = (m.group(1) + ' %', m.group(3) + ' %')
+    for sec in re.split(r'match-stats-block', html)[1:]:
+        for a, l, b in re.findall(r'<span>\s*([^<]+?)\s*</span>\s*<span class="title">([^<]+)</span>\s*<span>\s*([^<]+?)\s*</span>', sec[:9000]):
+            k = YS_TO_KEY.get(l.strip())
+            if not k or k in out:
+                continue
+            out[k] = (a.strip(), b.strip())
+    return out
+
+
+# ------------------------------------------------------------------ values
+def num(v):
+    """The number a source printed, or None. '34 %' -> 34, '280 (81%)' -> 280, 0 -> 0."""
+    if v is None:
+        return None
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    s = str(v).strip()
+    if not s:
+        return None
+    m = NUM.match(s)
+    return float(m.group(0)) if m else None
+
+
+def pretty(v, src=None):
+    """What the row carries, in the form the file already uses.
+
+    A number from FotMob stays a number (possession 34), a printed string stays a string
+    ("244 (81%)", xG "2.55"), and a YSscores value keeps its own text with the space before a
+    percent removed ("59 %" -> "59%", "12" -> 12), which is how the file has always carried
+    the ys-only rows.
+    """
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return int(v) if float(v).is_integer() else v
+    s = str(v).strip()
+    if src == 'YSscores':
+        s = re.sub(r'\s+%', '%', s)
+    if re.fullmatch(r'-?\d+', s):
+        return int(s)
+    if re.fullmatch(r'-?\d+\.\d+', s):
+        return s
+    return s
+
+
+def pct_int(v):
+    """'81%' or '280 (81%)' -> 81; '34 %' -> 34. Only for the percent companions.
+
+    A bare number counts only when it can be a percentage at all (0-100): a source that prints
+    "81" for a percentage means 81, but nothing turns a count like 244 into a percent.
+    """
+    if v is None:
+        return None
+    s = str(v)
+    m = re.search(r'(\d+(?:\.\d+)?)\s*%', s)
+    if m:
+        return int(float(m.group(1)))
+    n = num(s)
+    if n is not None and 0 <= n <= 100:
+        return int(n)
+    return None
+
+
+def build_rows(fot, ys, fm_url, ys_url, read_at):
+    # pass_accuracy: FotMob prints it beside accurate passes ("280 (81%)"), YSscores prints it
+    # as its own row. Take FotMob's own percentage first, and compare with the ys row when there
+    # is one, so the row's status stays honest about how many sources carry it.
+    if 'pass_accuracy' not in fot:
+        ap = fot.get('accurate_passes')
+        if ap is not None:
+            h, a = pct_int(ap[0]), pct_int(ap[1])
+            if h is not None and a is not None:
+                fot = dict(fot)
+                fot['pass_accuracy'] = ('%d%%' % h, '%d%%' % a)
+    rows = []
+    for key, (label, core, _fk, _yl) in STATS.items():
+        f = fot.get(key)
+        y = ys.get(key)
+        if f is None and y is None:
+            continue
+        sources = []
+        if f is not None:
+            sources.append({'source': 'FotMob', 'url': fm_url, 'read_at_utc': read_at,
+                            'home': pretty(f[0], 'FotMob'), 'away': pretty(f[1], 'FotMob')})
+        if y is not None:
+            sources.append({'source': 'YSscores', 'url': ys_url, 'read_at_utc': read_at,
+                            'home': pretty(y[0], 'YSscores'), 'away': pretty(y[1], 'YSscores')})
+        primary = f if f is not None else y
+        primary_src = 'FotMob' if f is not None else 'YSscores'
+        row = {'key': key, 'label_ar': label, 'core': core}
+        if f is not None and y is not None:
+            same = (num(f[0]) is not None and num(y[0]) is not None
+                    and num(f[0]) == num(y[0]) and num(f[1]) == num(y[1]))
+            row['status'] = 'verified' if same else 'conflict'
+            if not same:
+                row['disagreement'] = True
+        else:
+            row['status'] = 'single-source'
+        row['home'] = pretty(primary[0], primary_src)
+        row['away'] = pretty(primary[1], primary_src)
+        if key == 'pass_accuracy':
+            comp = {}
+            for side, raw in (('home', primary[0]), ('away', primary[1])):
+                v = pct_int(raw)
+                if v is not None:
+                    comp[side] = v
+            if len(comp) == 2:
+                row['pass_accuracy_int'] = comp
+                row['home'] = '%d%%' % comp['home']
+                row['away'] = '%d%%' % comp['away']
+        if key == 'xg':
+            comp = {}
+            for side, raw in (('home', primary[0]), ('away', primary[1])):
+                v = num(raw)
+                if v is not None:
+                    comp[side] = v
+            if len(comp) == 2:
+                row['xg_num'] = comp
+        row['sources'] = sources
+        rows.append(row)
+    return rows
+
+
+# ------------------------------------------------------------------ main
+def main():
+    live_path = os.path.join(ROOT, 'match_live.json')
+    out_path = os.path.join(ROOT, 'match_stats.json')
+    live = json.load(open(live_path, encoding='utf-8'))
+    try:
+        prev = json.load(open(out_path, encoding='utf-8'))
+    except Exception:
+        prev = {'schema': 1, 'block': 'match_stats', 'matches': []}
+    have = {m.get('match_key'): m for m in (prev.get('matches') or [])}
+
+    horizon_past = NOW_DT - datetime.timedelta(days=3)
+    horizon_future = NOW_DT + datetime.timedelta(hours=6)
+    wanted = []
+    for r in live.get('rows') or []:
+        key = r.get('match_key')
+        if not key:
+            continue
+        mid = str(r.get('ys_match_id') or '') or (have.get(key) or {}).get('fotmob_match_id')
+        ko = r.get('kickoff_utc') or ''
+        try:
+            ko_dt = datetime.datetime.strptime(ko, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+        except Exception:
+            ko_dt = None
+        old = have.get(key) or {}
+        entry = {
+            'match_key': key,
+            'kickoff_utc': ko or old.get('kickoff_utc'),
+            'home_name_ar': r.get('home_ar') or old.get('home_name_ar'),
+            'away_name_ar': r.get('away_ar') or old.get('away_name_ar'),
+            'fotmob_match_id': mid or None,
+            'coverage_window': ('past' if (ko_dt and ko_dt < NOW_DT) else 'future'),
+            'fotmob_id_source': old.get('fotmob_id_source') or ('ys_id_same_numbering' if mid else None),
+            'state': old.get('state') or 'not_read',
+        }
+        if old.get('stats'):
+            entry['stats'] = old['stats']
+        if old.get('h2h'):
+            entry['h2h'] = old['h2h']
+        if old.get('teamInfo'):
+            entry['teamInfo'] = old['teamInfo']
+        have[key] = entry
+
+        if not mid:
+            entry['state'] = 'no_fotmob_id'
+            continue
+        status = (r.get('status') or '').lower()
+        if not ko_dt or ko_dt < horizon_past or ko_dt > horizon_future:
+            # outside this file's window: keep whatever it had, never claim freshness
+            continue
+        if status in ('not_started', 'ns', 'postponed', 'cancelled') and not old.get('stats'):
+            entry['state'] = 'not_started'
+            continue
+        needs = not old.get('stats')
+        if not needs and status in ('live', 'ht', 'ft'):
+            # a live match's numbers move; refresh one read older than 10 minutes
+            ra = None
+            for s in (old.get('stats') or []):
+                ra = (s.get('sources') or [{}])[0].get('read_at_utc')
+                if ra:
+                    break
+            if ra:
+                try:
+                    age = (NOW_DT - datetime.datetime.strptime(ra, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)).total_seconds()
+                    needs = age > 600
+                except Exception:
+                    needs = True
+        if needs:
+            wanted.append((0 if status in ('finished', 'ft') else 1, ko, entry, mid, status))
+
+    wanted.sort(key=lambda x: (x[0], x[1] or ''), reverse=False)
+    fetched = 0
+    for _p, _ko, entry, mid, status in wanted:
+        if fetched >= N_PER_RUN:
+            break
+        if fetched:
+            time.sleep(SPACING)
+        fetched += 1
+        fm_url = 'https://www.fotmob.com/match/%s' % mid
+        body, how = cached_fetch(fm_url, 'fm_%s.html' % mid)
+        fot = parse_fotmob(body) if body else {'values': {}, 'block_found': False}
+        ys_url = 'https://www.ysscores.com/ar/match/%s/x' % mid
+        ys_body, ys_how = cached_fetch(ys_url, 'ys_%s.html' % mid)
+        ys = parse_ys_stats(ys_body) if ys_body else {}
+        rows = build_rows(fot['values'], ys, fm_url, ys_url, NOW)
+        if rows:
+            entry['stats'] = rows
+            entry['state'] = ('finished' if status in ('finished', 'ft') else 'live') if fot['values'] else 'ys_only'
+            entry['read_at_utc'] = NOW
+            entry['sources_read'] = {'fotmob': how, 'ysscores': ys_how,
+                                     'fotmob_block': fot['block_found']}
+            nv = sum(1 for r in rows if r['status'] == 'verified')
+            print('STATS %s | %s | rows %d | verified %d | fotmob %s | ys %s'
+                  % (entry['match_key'], entry['state'], len(rows), nv, how, ys_how))
+        else:
+            entry['state'] = 'fotmob_unreadable'
+            entry['reason'] = ('page read, fotmob stats null, ysscores carried none'
+                               if body and not ys else (how if body is None else 'no stats from either source'))
+            print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
+                  % (entry['match_key'], entry['state'], how, ys_how, entry['reason']))
+
+    doc = {
+        'schema': 1,
+        'block': 'match_stats',
+        'updated_at': NOW,
+        'note': prev.get('note'),
+        'sources': prev.get('sources'),
+        'matches': sorted(have.values(), key=lambda m: (m.get('match_key') or '')),
+        'unkeyed_fixtures': prev.get('unkeyed_fixtures') or [],
+    }
+    with open(out_path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    withstats = sum(1 for m in doc['matches'] if m.get('stats'))
+    print('STATS_DONE rows %d | with stats %d | fetched %d | updated_at %s'
+          % (len(doc['matches']), withstats, fetched, NOW))
+
+
+if __name__ == '__main__':
+    main()

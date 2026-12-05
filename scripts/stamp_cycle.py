@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 # Only lineups is enabled for now: main's instruction is one lane at a time. The others are listed
 # because the same trigger-vs-file gap was observed in them on 2026-12-05 (scores and channels stamps
 # sat 30s behind their own files) and they are reported, not changed, until that is decided.
-ENABLED = {"lineups"}
+ENABLED = {"lineups", "scores"}
 
 LANE_FILES = {
     "lineups": ("ys_lineups.json", ("generated_at", "updated_at")),

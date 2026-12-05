@@ -1,7 +1,7 @@
 {
- "heartbeat_at": "2026-12-05T23:51:57Z",
- "previous_heartbeat_at": "2026-12-05T23:51:43Z",
- "cycles_covered": 1,
+ "heartbeat_at": "2026-12-05T23:52:44Z",
+ "previous_heartbeat_at": "2026-12-05T23:51:57Z",
+ "cycles_covered": 2,
  "notes": [
   {
    "at": "2026-12-05T23:31:43Z",
@@ -34,18 +34,37 @@
   {
    "at": "2026-12-05T23:51:40Z",
    "text": "DEVIATION, stated not hidden: the parent asked for the republish through scripts/publish.sh. publish.sh runs make_state.py and commits state.json, which the parent made a single-writer file on the control server's side at 23:04Z. I ran refresh_channels.py and guard_regressions.py by hand in a clean clone and published the file through pub_api.py instead, so state.json keeps one writer and the control server rebuilds it from the tree. If publish.sh is wanted for this lane anyway, that is a decision to make explicitly, not by habit."
+  },
+  {
+   "at": "2026-12-05T23:52:20Z",
+   "text": "SECOND DAMAGE, MINE, REPAIRED IN THE SAME MINUTE: the 23:51Z heartbeat published match_live.json from the 23:08 local build and overwrote commit 1ecc4de 'live: commentator_ar refresh', which had put commentator_ar on 18 rows plus commentators_checked_at. Both files carried the SAME stamp (23:08:29Z), so the stamp guard could not see it. Restored byte-for-byte in 892593ae, blob 51e1e4eb61 - the exact blob that was live before the overwrite - so the commentator lane's work is back and nothing of mine is left in that file."
+  },
+  {
+   "at": "2026-12-05T23:52:20Z",
+   "text": "GUARD WIDENED because of it: pub_api.py now also refuses a push whose JSON carries FEWER non-null values than the live copy (action skipped_regression, both counts recorded), since equal stamps plus less data is exactly what happened. Proved against the real damaged blob: 'local 6593 non-null values vs live 6612 - not committed', and the clean file passes. --allow-shrink exists for a deliberate reduction and records itself."
   }
  ],
  "cycles": [
   {
-   "cycle_at": "2026-12-05T23:51:57Z",
+   "cycle_at": "2026-12-05T23:52:19Z",
    "decisions": [
     {
      "path": "match_live.json",
      "action": "published",
-     "reason": "content changed since remote 51e1e4eb61",
-     "sha": "c2649cab01e4f5658914bb38c1eb5c55d4aaa6c3",
-     "bytes": 296324
+     "reason": "content changed since remote c2649cab01",
+     "sha": "51e1e4eb61c2db2423e0124a32f2c0ef081b826b",
+     "bytes": 296516
+    }
+   ]
+  },
+  {
+   "cycle_at": "2026-12-05T23:52:44Z",
+   "decisions": [
+    {
+     "path": "match_live.json",
+     "action": "skipped_bytes_identical",
+     "reason": "remote already has these exact bytes (51e1e4eb61)",
+     "sha": "51e1e4eb61c2db2423e0124a32f2c0ef081b826b"
     }
    ]
   }

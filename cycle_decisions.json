@@ -1,6 +1,6 @@
 {
- "heartbeat_at": "2026-12-05T23:51:43Z",
- "previous_heartbeat_at": "2026-12-05T23:33:50Z",
+ "heartbeat_at": "2026-12-05T23:51:57Z",
+ "previous_heartbeat_at": "2026-12-05T23:51:43Z",
  "cycles_covered": 1,
  "notes": [
   {
@@ -22,18 +22,30 @@
   {
    "at": "2026-12-05T23:33:20Z",
    "text": "Window question closed with a measurement, not a preference: the schedule lane ran the same cycle at offset 0 and -1. 95 rows in both and identical field by field; 94 rows only at -1, every one dated 12-05; 28 only at offset 0 (the 12-09 day entering at the far edge); the same 31 single-source rows in both. The window moves the two edges and touches nothing inside them; the 31 single-source rows are a property of the sources. Window stays -1."
+  },
+  {
+   "at": "2026-12-05T23:51:40Z",
+   "text": "DAMAGE REPAIRED: commit 0f16f93 (mine, 23:08Z) republished match_channels.json from the 22:47:52 base over the 23:05:25 build, so 52 rows that carried channel_state not_listed plus a note went back to null. Republished in 2d4ffeee, blob f018be7ed9, 589909 B, 360 rows, stamp 2026-12-05T23:51:07Z: 52 rows carry not_listed again (24 re-derived from goal.com's 2026-12-06 table by scripts/refresh_channels.py, 28 carried from da1a7de because that article for 2026-12-05 is no longer reachable from the goal.com home page). Values carried, not bytes: every row is stamped now."
+  },
+  {
+   "at": "2026-12-05T23:51:40Z",
+   "text": "GUARD NOW ON BOTH PATHS: scripts/guard_regressions.py guards scripts/publish.sh; pub_api.py (the cycle publisher) now applies the same stamp rule before committing. A local file whose updated_at/updated/generated_at is older than the live copy is refused as action skipped_stale_base, with both stamps in the record. Proved to bite: a copy of match_channels.json stamped 22:14:01 was refused against the live 22:47:52 with exit-safe NOTHING TO PUBLISH; the same file at the current stamp publishes."
+  },
+  {
+   "at": "2026-12-05T23:51:40Z",
+   "text": "DEVIATION, stated not hidden: the parent asked for the republish through scripts/publish.sh. publish.sh runs make_state.py and commits state.json, which the parent made a single-writer file on the control server's side at 23:04Z. I ran refresh_channels.py and guard_regressions.py by hand in a clean clone and published the file through pub_api.py instead, so state.json keeps one writer and the control server rebuilds it from the tree. If publish.sh is wanted for this lane anyway, that is a decision to make explicitly, not by habit."
   }
  ],
  "cycles": [
   {
-   "cycle_at": "2026-12-05T23:51:43Z",
+   "cycle_at": "2026-12-05T23:51:57Z",
    "decisions": [
     {
-     "path": "match_channels.json",
+     "path": "match_live.json",
      "action": "published",
-     "reason": "content changed since remote 49e64b5bb2",
-     "sha": "f018be7ed9b69c34fa72def44a895a2df8d23a88",
-     "bytes": 589909
+     "reason": "content changed since remote 51e1e4eb61",
+     "sha": "c2649cab01e4f5658914bb38c1eb5c55d4aaa6c3",
+     "bytes": 296324
     }
    ]
   }

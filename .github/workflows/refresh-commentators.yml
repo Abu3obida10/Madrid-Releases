@@ -29,7 +29,7 @@ jobs:
         run: python3 scripts/commentator_job.py --max-pages "${{ github.event.inputs.max_pages || (github.event_name == 'push' && '4') || '40' }}"
       - name: Commit and push
         run: |
-          head -c 3000 commentator_run.json || true
+          head -c 3000 /tmp/commentator_run.json || true
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"

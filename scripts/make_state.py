@@ -94,7 +94,8 @@ def entry(name, prev):
     key = MAIN.get(name)
     if key == "cycle_at":
         # a stamp file carries no rows: it is one cycle, and its own stamp is what it reports
-        return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": d.get("cycle_at"), "rows": 1}
+        return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": d.get("cycle_at"), "rows": 1,
+                "group": "main"}
     if key is None or key not in d:
         # strict on a branch, a loud fallback on main (owner 2026-12-06 07:14Z): the strict exit is right, but it
         # stopped every lane tonight when one lane added a file MAIN did not know yet. The warning names the file

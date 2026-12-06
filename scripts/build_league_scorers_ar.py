@@ -46,6 +46,18 @@ def norm(s):
     s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
     s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
     s = re.sub(r'\b(الدوري|دوري|كأس|بطولة|المحترفين|المحترفة|الممتاز|الممتازة)\b', ' ', s)
+    # 2026-12-06: "الدوري السعودي للمحترفين" attaches the lam, so the word-boundary rule above leaves
+    # "للمحترفين" inside the key and the name never matches 365's "الدوري السعودي".
+    s = s.replace('للمحترفين', ' ').replace('للمحترفة', ' ').replace('للممتاز', ' ')
+    return re.sub(r'[^\w]+', '', s.lower())
+
+
+def loose(s):
+    """Two Arabic spellings compared without hamza, tashkeel or alef/ya/ta-marbuta form - the difference
+    between our copy of a name and 365's, never a different person. Words are kept, unlike norm()."""
+    s = unicodedata.normalize('NFKC', s or '')
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = s.translate(str.maketrans('أإآٱىةؤئ', 'اااايهوي'))
     return re.sub(r'[^\w]+', '', s.lower())
 
 
@@ -64,16 +76,42 @@ def stamp():
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 
+def _short_queries(name):
+    """The search backend does not answer our full Arabic labels - "الدوري المصري الممتاز" and
+    "الدوري السعودي للمحترفين" both come back with zero competitions - and it is fussy about which shorter
+    phrase it does answer: "الدوري السعودي" returns nothing while the single word "السعودي" returns the
+    league. So try the full label, then every shorter run of words, then the single words. The exact-name
+    match below still decides which competition wins."""
+    words = (name or '').split()
+    out = [' '.join(words)] if words else []
+    for size in range(len(words) - 1, 1, -1):
+        for i in range(0, len(words) - size + 1):
+            out.append(' '.join(words[i:i + size]))
+    for w in sorted(set(words), key=len, reverse=True):
+        out.append(w)
+    seen, uniq = set(), []
+    for q in out:
+        if q and q not in seen:
+            seen.add(q)
+            uniq.append(q)
+    return uniq[:6]
+
+
 def resolve(name, index):
     k = norm(name)
-    if k and k in index and len(index[k]) == 1:
+    if not k:
+        return None, None
+    if k in index and len(index[k]) == 1:
         return index[k][0]
     # No containment matching: "دوري البطولة الإنجليزي" (the Championship) normalises to a substring
     # of the Premier League's key and would have been served the wrong table. Exact, or the search
     # endpoint, or nothing.
 
-    try:
-        d = get(SEARCH % urllib.parse.quote(name))
+    for q in _short_queries(name):
+        try:
+            d = get(SEARCH % urllib.parse.quote(q))
+        except Exception:
+            continue
         for c in d.get('competitions') or []:
             # 2026-12-06: only football. The search answers with every sport, and the same Arabic name is
             # also a volleyball league (الدوري المصري id 8935) and a basketball cup (كأس إيطاليا id 24) - a
@@ -84,8 +122,6 @@ def resolve(name, index):
                 continue
             if norm(c.get('name')) == k and c.get('id'):
                 return c.get('id'), c.get('name')
-    except Exception:
-        pass
     return None, None
 
 
@@ -112,15 +148,22 @@ def athlete_tables(d):
     return []
 
 
-def rows_of(table, teams):
+def rows_of(table, teams, prefer=None):
+    """A row's value is the table's own primary stat, not one fixed typeId: 365 puts goals in typeId 1 and
+    assists in typeId 2, so reading typeId 1 everywhere published every assist count as null (2026-12-06).
+    prefer names the expected typeId; the first stat that carries a value is the fallback."""
     out = []
     for r in table.get('rows') or []:
         ent = r.get('entity') or {}
         val = None
-        for st in r.get('stats') or []:
-            if str(st.get('typeId')) == '1':
-                val = st.get('value')
-                break
+        stats = [s for s in (r.get('stats') or []) if s.get('value') is not None]
+        if prefer is not None:
+            for st in stats:
+                if str(st.get('typeId')) == str(prefer):
+                    val = st.get('value')
+                    break
+        if val is None and stats:
+            val = stats[0].get('value')
         try:
             val = int(float(val))
         except (TypeError, ValueError):
@@ -162,8 +205,8 @@ def main():
         tables = athlete_tables(d)
         goals = next((t for t in tables if t.get('name') == GOALS_TABLE), None)
         assists = next((t for t in tables if t.get('name') == ASSISTS_TABLE), None)
-        sc = rows_of(goals, teams) if goals else []
-        asst = rows_of(assists, teams) if assists else []
+        sc = rows_of(goals, teams, prefer=1) if goals else []
+        asst = rows_of(assists, teams, prefer=2) if assists else []
         if not sc:
             stats['carried'] += 1
             print('  %s: no goals table - carried' % name)
@@ -183,6 +226,12 @@ def main():
                     row['ys_player_id'] = old['ys_player_id']
                 if old.get('team_ar') and not row.get('team_ar'):
                     row['team_ar'] = old['team_ar']
+                # 2026-12-06 (parent): a spelling difference that is only hamza, tashkeel or an alef form
+                # keeps OUR name - "إيفان توني" must not become 365's "ايفان توني" on screen. Any other
+                # difference is a different name, and 365's wins.
+                if old.get('player_ar') and row.get('player_ar') and old['player_ar'] != row['player_ar'] \
+                        and loose(old['player_ar']) == loose(row['player_ar']):
+                    row['player_ar'] = old['player_ar']
         filled = 0
         for row in sc + asst:
             if not row.get('team_ar'):

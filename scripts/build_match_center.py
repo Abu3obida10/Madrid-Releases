@@ -117,6 +117,43 @@ def channel_display(ch):
     return None
 
 
+def norm_channel(s):
+    """One channel written two ways gets one key: the same normalisation the channel lane merges on."""
+    s = unicodedata.normalize('NFKC', s or '').strip().lower()
+    s = re.sub(r'[\u0640\u064b-\u065f]', '', s)
+    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+    return re.sub(r'\s+', ' ', s)
+
+
+def channel_ranks(ch, fallback=None):
+    """The first two channels in the source's own order, and the rest kept aside.
+
+    Owner 2026-12-07: the order is the ysscores match page order, which is the order the pairs carry and the
+    order the merged broadcasts keep. First channel is channel_primary, second is channel_alt, and anything
+    from the third on is stored in channel_others and never printed on the card. A row with one channel gets
+    an explicit null alt; a row with no channel at all gets a null primary.
+    """
+    seq = []
+    for b in ch.get('broadcasts') or []:
+        if b.get('channel'):
+            seq.append(b['channel'])
+    if not seq:
+        for p in ch.get('pairs') or []:
+            if p.get('channel'):
+                seq.append(p['channel'])
+    if not seq and fallback:
+        seq = [fallback]
+    seen, ordered = set(), []
+    for c in seq:
+        k = norm_channel(c)
+        if k and k not in seen:
+            seen.add(k)
+            ordered.append(c)
+    return (ordered[0] if ordered else None,
+            ordered[1] if len(ordered) > 1 else None,
+            ordered[2:])
+
+
 def channel_is_disputed(ch):
     return any(b.get('state') == 'disputed' for b in ch.get('broadcasts') or [])
 
@@ -189,6 +226,8 @@ def apply_channels(rec, ch):
         rec['commentator_ar'] = ch.get('commentator_ar')
     if not rec.get('broadcast_scope'):
         rec['broadcast_scope'] = channel_scope(ch)
+    if not rec.get('channel_primary'):
+        rec['channel_primary'], rec['channel_alt'], rec['channel_others'] = channel_ranks(ch, rec.get('channel_ar'))
     if not rec.get('channel_disputed'):
         rec['channel_disputed'] = ch.get('channel_disputed') or (True if channel_is_disputed(ch) else None) or (True if channel_is_disputed(ch) else None)
     if not rec.get('stadium_ar'):
@@ -331,7 +370,7 @@ def guard_rows(out, prev_rows):
 
 def guard_fields(out, prev_rows):
     """A field never goes backwards: if the published file carried a stadium on 171 rows, the new one must too."""
-    for f in ('stadium_ar', 'referee_ar'):
+    for f in ('stadium_ar', 'referee_ar', 'channel_primary'):
         before = sum(1 for r in prev_rows if r.get(f))
         after = sum(1 for r in out if r.get(f))
         if after < before:
@@ -386,7 +425,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
         if t is not None and id(t) not in sc_for:
             sc_for[id(t)] = sc
 
-    template = sorted({k for r in prev_rows for k in r})
+    template = sorted({k for r in prev_rows for k in r}
+                      | {'channel_primary', 'channel_alt', 'channel_others'})
 
     vr_rows = load_venue_ref()
     venue_filled = [0]
@@ -432,6 +472,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
         rec['channel_ar'] = channel_display(ch)
         rec['commentator_ar'] = ch.get('commentator_ar')
         rec['broadcast_scope'] = channel_scope(ch)
+        rec['channel_primary'], rec['channel_alt'], rec['channel_others'] = channel_ranks(ch)
         rec['channel_disputed'] = ch.get('channel_disputed') or (True if channel_is_disputed(ch) else None)
         rec['stadium_ar'] = ch.get('venue_ar') or ch.get('stadium')
         rec['referee_ar'] = ch.get('referee_ar')
@@ -444,6 +485,16 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
         rec['legacy_keys'] = [a for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])) if a] or None
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         out.append(rec)
+
+    # every row carries the three channel fields explicitly, whatever path built it: a row with no channel has
+    # a null primary, a row with one channel a null alt, and channel_others is always a list. Owner 2026-12-07.
+    for rec in out:
+        if 'channel_primary' not in rec:
+            rec['channel_primary'] = rec.get('channel_ar')
+        if 'channel_alt' not in rec:
+            rec['channel_alt'] = None
+        if not isinstance(rec.get('channel_others'), list):
+            rec['channel_others'] = []
 
     guard_rows(out, prev_rows)
     guard_fields(out, prev_rows)

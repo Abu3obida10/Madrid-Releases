@@ -184,5 +184,45 @@ class T(unittest.TestCase):
         self.assertEqual(out['schema'], 4)
 
 
+class ChannelRanks(unittest.TestCase):
+    """Owner 2026-12-07: the first channel on the ysscores page is channel_primary, the second is channel_alt,
+    anything from the third on is kept in channel_others and never printed on the card."""
+
+    def test_two_channels_give_primary_and_alt(self):
+        ch = channels_row(broadcasts=[{'channel': 'أبو ظبي الرياضية 1'}, {'channel': 'دبي الرياضية 1'}])
+        self.assertEqual(B.channel_ranks(ch), ('أبو ظبي الرياضية 1', 'دبي الرياضية 1', []))
+
+    def test_a_third_channel_goes_to_others(self):
+        ch = channels_row(broadcasts=[{'channel': 'أ'}, {'channel': 'ب'}, {'channel': 'ج'}])
+        self.assertEqual(B.channel_ranks(ch), ('أ', 'ب', ['ج']))
+
+    def test_one_channel_has_an_explicit_null_alt(self):
+        self.assertEqual(B.channel_ranks(channels_row(broadcasts=[{'channel': 'أ'}])), ('أ', None, []))
+
+    def test_no_channel_is_an_explicit_null_primary(self):
+        self.assertEqual(B.channel_ranks(channels_row()), (None, None, []))
+
+    def test_two_spellings_of_one_channel_are_one_channel(self):
+        ch = channels_row(broadcasts=[{'channel': 'بي إن سبورت 1'}, {'channel': 'بي ان سبورت 1'}])
+        self.assertEqual(B.channel_ranks(ch), ('بي إن سبورت 1', None, []))
+
+    def test_the_order_is_the_source_order_not_the_alphabet(self):
+        ch = channels_row(broadcasts=[{'channel': 'ب'}, {'channel': 'أ'}])
+        self.assertEqual(B.channel_ranks(ch)[0], 'ب')
+
+    def test_build_writes_all_three_fields_on_every_row(self):
+        prev = {'matches': [centre_row()], 'schema': 4, 'block': 'match_center', 'note': 'n'}
+        ch = channels_row(broadcasts=[{'channel': 'أ'}, {'channel': 'ب'}, {'channel': 'ج'}])
+        out, _ = B.build(prev, [ch], [], [], {}, STAMP)
+        r = out['matches'][0]
+        self.assertEqual((r['channel_primary'], r['channel_alt'], r['channel_others']), ('أ', 'ب', ['ج']))
+
+    def test_a_row_with_no_channel_carries_a_null_primary(self):
+        prev = {'matches': [centre_row()], 'schema': 4, 'block': 'match_center', 'note': 'n'}
+        out, _ = B.build(prev, [], [], [], {}, STAMP)
+        r = out['matches'][0]
+        self.assertEqual((r['channel_primary'], r['channel_alt'], r['channel_others']), (None, None, []))
+
+
 if __name__ == '__main__':
     unittest.main()

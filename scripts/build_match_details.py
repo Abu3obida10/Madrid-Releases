@@ -307,6 +307,24 @@ def team_page(tid):
 
     tp = ov.get('topPlayers') or {}
 
+    # upcoming fixtures: the team page carries the whole season list, so the next ones are already here.
+    # "notStarted" plus a time still ahead is the test; the list also holds played matches.
+    now_iso = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime())
+    af = ((team.get('fixtures') or {}).get('allFixtures') or {})
+    upcoming = []
+    for f in af.get('fixtures') or []:
+        st = f.get('status') or {}
+        t = st.get('utcTime')
+        if not t or not f.get('notStarted') or t[:19] <= now_iso:
+            continue
+        tr = f.get('tournament') or {}
+        hm, aw = (f.get('home') or {}), (f.get('away') or {})
+        upcoming.append({'date': t, 'competition': tr.get('name'), 'stage': tr.get('stage') or None,
+                         'home': hm.get('name'), 'away': aw.get('name'),
+                         'is_home': str(hm.get('id')) == str(tid),
+                         'match_url': ('https://www.fotmob.com' + f['pageUrl']) if f.get('pageUrl') else None})
+    upcoming.sort(key=lambda x: x['date'])
+
     def top(key, n=3):
         arr = ((tp.get(key) or {}).get('players') or [])[:n]
         return [{'player_id': p.get('id'), 'value': p.get('value'), 'country': p.get('ccode'),
@@ -347,6 +365,9 @@ def team_page(tid):
         'schema': 'team-block/1', 'team_id': int(tid) if str(tid).isdigit() else tid,
         'name_latin': det.get('name'), 'country': home,
         'league': table.get('league') or det.get('primaryLeagueName'),
+        'league_full': det.get('primaryLeagueName'),
+        'upcoming': upcoming[:5],
+        'next_match': upcoming[0] if upcoming else None,
         'table': {'position': table.get('position'), 'points': table.get('points'), 'played': table.get('played')} if table else None,
         'form': form,
         'coach': coach,
@@ -395,6 +416,7 @@ def main():
     limit = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else 0
     offset = int(sys.argv[sys.argv.index('--offset') + 1]) if '--offset' in sys.argv else 0
     skip_teams = '--skip-teams' in sys.argv
+    teams_only = '--teams-only' in sys.argv
     center = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']
     # match_stats keys and match_center keys are different forms of the same fixture (ys:867280 against a
     # team slug). The centre carries legacy_keys and match_stats carries rekeyed_from + key_map; a fixture is
@@ -427,7 +449,7 @@ def main():
     todo = [k for k in keys if k in fid_for][offset:]
     if limit:
         todo = todo[:limit]
-    if reindex:
+    if reindex or teams_only:
         todo = []
     print('matches %d, with fotmob id %d, building %d' % (len(keys), len(fid_for), len(todo)))
 
@@ -455,6 +477,10 @@ def main():
     print('standard lineups: %d (empty standard: %d)' % (len(standard), len(empty_standard)))
 
     team_ids = sorted({str(s['team_id']) for v in pages.values() for s in v['sides'].values() if s.get('team_id')})
+    if teams_only:  # rebuild the team blocks on their own: no match page needed, the ids are on disk
+        team_ids = sorted(f[:-5] for f in os.listdir(os.path.join(ROOT, TEAM_DIR)) if f.endswith('.json'))[offset:]
+        if limit:
+            team_ids = team_ids[:limit]
     teams = {}
     if not skip_teams:
         with ThreadPoolExecutor(max_workers=12) as ex:

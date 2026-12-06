@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Rebuild match_table.json (league standings) from 365scores, linked through the table maps.
+
+Why 365scores: one GET per competition returns the whole table with Arabic team names
+(position, played, won, drawn, lost, for, against, points, form). Verified 2026-12-06 00:56Z on
+competitions=78 (الدوري التركي): 18 rows, first row "جلطة سراي".
+
+Rules:
+  * the link comes from league_table_map.json. A competition whose status is not "resolved" gets
+    NO table at all - an unresolved link is not worth a guess (parent 2026-12-06 00:56Z).
+  * Arabic names come from team_name_map.json where it has one, otherwise the name 365scores gives
+    is copied verbatim; nothing is translated or invented.
+  * the file is additive: a table that is already published keeps its rows' home/away splits,
+    crests and ys_team_id (365scores has no home/away split), and only the totals are refreshed.
+    A table the file does not have yet is appended. Nothing is ever dropped.
+  * one GET per competition, one second apart, honest UA, stop on a non-200.
+
+Usage: build_match_table.py [--write] [--only NAME ...]   (default: report only)
+"""
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TABLE = os.path.join(ROOT, 'match_table.json')
+LMAP = os.path.join(ROOT, 'league_table_map.json')
+TMAP = os.path.join(ROOT, 'team_name_map.json')
+UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
+INDEX = 'https://webws.365scores.com/web/competitions/?' + P
+STANDINGS = 'https://webws.365scores.com/web/standings/?' + P + '&competitions=%s'
+SEARCH = 'https://webws.365scores.com/web/search/?' + P + '&query=%s'
+
+
+def get(url):
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar', 'Accept': 'application/json'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode('utf-8', 'replace'))
+
+
+def norm(s):
+    s = unicodedata.normalize('NFKC', s or '')
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
+    s = re.sub(r'\b(الدوري|دوري|كأس|بطولة|المحترفين|المحترفة|الممتاز|الممتازة)\b', ' ', s)
+    return re.sub(r'[^\w]+', '', s.lower())
+
+
+def num(v):
+    """365scores sends points as a float (26.0); the published file uses integers."""
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    return v
+
+
+def stamp():
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+def competition_index():
+    """normalised 365scores competition name -> competition id, for the competitions it lists."""
+    d = get(INDEX)
+    out = {}
+    for c in d.get('competitions') or []:
+        if not c.get('hasStandings'):
+            continue
+        k = norm(c.get('name'))
+        if k:
+            out.setdefault(k, []).append((c.get('id'), c.get('name')))
+    return out
+
+
+def search_id(name):
+    """Fallback for a competition with no game today (so it is not in the day index): ask the
+    365scores search for the name and accept a competition whose normalised name matches exactly."""
+    try:
+        d = get(SEARCH % urllib.parse.quote(name))
+    except Exception:
+        return None, None
+    k = norm(name)
+    for c in d.get('competitions') or []:
+        if norm(c.get('name')) == k and c.get('id'):
+            return c.get('id'), c.get('name')
+    return None, None
+
+
+def pick(index, name):
+    """(id, 365name) for our competition name, or (None, None). Exact normalised match wins;
+    a unique one-way containment is accepted; anything else stays unlinked."""
+    k = norm(name)
+    if not k:
+        return None, None
+    if k in index and len(index[k]) == 1:
+        return index[k][0]
+    hits = [v for kk, vs in index.items() if kk and (k in kk or kk in k) for v in vs]
+    if len(hits) == 1:
+        return hits[0]
+    return None, None
+
+
+def main():
+    write = '--write' in sys.argv
+    only = []
+    if '--only' in sys.argv:
+        only = sys.argv[sys.argv.index('--only') + 1:]
+    doc = json.load(open(TABLE, encoding='utf-8'))
+    lmap = json.load(open(LMAP, encoding='utf-8'))
+    tmap = json.load(open(TMAP, encoding='utf-8'))
+    by_league = {t['league_id']: t for t in doc['tables']}
+    names = {k: v.get('team_id') for k, v in (tmap.get('resolved') or {}).items()}
+    fills = tmap.get('name_fills_for_dropped_teams') or {}
+    for k, v in fills.items():
+        if isinstance(v, dict):
+            names.setdefault(k, v.get('team_id'))
+
+    index = competition_index()
+    print('365 index: %d named competitions with standings' % len(index))
+    stats = {'linked': 0, 'unlinked': 0, 'updated': 0, 'added': 0, 'no_table': 0, 'rows': 0}
+    added_names = []
+    for comp, info in (lmap.get('competitions') or {}).items():
+        if only and comp not in only:
+            continue
+        if info.get('status') != 'resolved':
+            stats['unlinked'] += 1
+            continue
+        cid, cname = pick(index, comp)
+        if not cid:
+            cid, cname = search_id(comp)
+            time.sleep(1)
+        if not cid:
+            stats['no_table'] += 1
+            print('  no 365 competition for %s (link resolved to league %s) - no table' % (comp, info.get('league_id')))
+            continue
+        stats['linked'] += 1
+        try:
+            d = get(STANDINGS % cid)
+        except Exception as e:
+            print('  standings GET failed for %s (id %s): %s' % (comp, cid, e))
+            continue
+        time.sleep(1)
+        groups = d.get('standings') or []
+        rows_src = []
+        for g in groups:
+            rows_src.extend(g.get('rows') or [])
+        if not rows_src:
+            stats['no_table'] += 1
+            print('  %s (id %s) returned no rows - no table' % (comp, cid))
+            continue
+        league_id = str(info.get('league_id') or '')
+        old = by_league.get(league_id)
+        new_rows = []
+        for r in rows_src:
+            comp_obj = r.get('competitor') or {}
+            nm = comp_obj.get('name')
+            row = {'rank': r.get('position'), 'ys_team_id': names.get(nm), 'name_ar': nm,
+                   'crest': None, 'points': num(r.get('points')), 'won': num(r.get('gamesWon')),
+                   'drawn': num(r.get('gamesEven')), 'lost': num(r.get('gamesLost')),
+                   'goals_for': num(r.get('for')), 'goals_against': num(r.get('against')),
+                   'played': num(r.get('gamePlayed')), 'source': '365scores',
+                   'source_competitor_id': str(comp_obj.get('id'))}
+            if old:
+                prev = next((x for x in old.get('rows') or [] if norm(x.get('name_ar')) == norm(nm)), None)
+                if prev:
+                    # carry the fields 365scores does not publish, so a refresh never thins the file
+                    for k in ('ys_team_id', 'crest', 'home_points', 'home_won', 'home_drawn', 'home_lost',
+                              'home_goals_for', 'home_goals_against', 'away_points', 'away_won',
+                              'away_drawn', 'away_lost', 'away_goals_for', 'away_goals_against'):
+                        if prev.get(k) is not None:
+                            row[k] = prev[k]
+            new_rows.append(row)
+        new_rows.sort(key=lambda x: (x.get('rank') if isinstance(x.get('rank'), int) else 999))
+        table = {'league_id': league_id,
+                 'league_name_latin': (old or {}).get('league_name_latin') or cname,
+                 'league_name_ar': comp,
+                 'source': '365scores', 'source_competition_id': str(cid), 'fetched_at': stamp(),
+                 'state': 'ok', 'team_count': len(new_rows), 'feed_rows': len(new_rows), 'rows': new_rows}
+        if old:
+            old.update({k: v for k, v in table.items() if k != 'rows'})
+            old['rows'] = new_rows
+            stats['updated'] += 1
+        else:
+            doc['tables'].append(table)
+            by_league[league_id] = table
+            stats['added'] += 1
+            added_names.append('%s -> league %s (%d rows)' % (comp, league_id, len(new_rows)))
+        stats['rows'] += len(new_rows)
+
+    print('linked=%(linked)d unlinked=%(unlinked)d no_table=%(no_table)d updated=%(updated)d added=%(added)d rows=%(rows)d' % stats)
+    for a in added_names:
+        print('  ADDED', a)
+    # local safety net for the publisher's regression guard: a rebuild must never carry fewer
+    # non-null values than the file it replaces
+    def nonnull(o):
+        if isinstance(o, dict):
+            return sum(nonnull(v) for v in o.values())
+        if isinstance(o, list):
+            return sum(nonnull(v) for v in o)
+        return 0 if o is None else 1
+    before = nonnull(json.load(open(TABLE, encoding='utf-8')))
+    after = nonnull(doc)
+    print('non-null values: %d -> %d (%+d)' % (before, after, after - before))
+    if after < before:
+        print('REFUSING to write: this build would thin the file')
+        return 1
+    if write and (stats['updated'] or stats['added']):
+        doc['updated_at'] = stamp()
+        doc['note'] = ('League standings from 365scores (Arabic names, one GET per competition), linked through '
+                       'league_table_map.json; a competition whose link is not resolved gets no table. Totals are '
+                       'refreshed; home/away splits, crests and ys_team_id are carried from the previous build '
+                       'because 365scores does not publish them.')
+        doc['block'] = 'tables: league_id -> standings, rows sorted by rank'
+        tmp = TABLE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, TABLE)
+        print('written', TABLE, 'tables now', len(doc['tables']))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -14,6 +14,16 @@ MAIN = {
     "ys_cards.json": "rows", "favorites_fixtures.json": "matches", "match_center.json": "matches", "match_stats.json": "matches", "match_table.json": "tables", "match_h2h.json": "fixtures", "ys_lineups.json": "rows", "ys_lineups_history.json": "rows", "ys_names.json": "teams", "team_crests.json": "teams", "pair_overlay_v4_delta.json": "rows", "pair_overlay_v6_state.json": "rows", "pair_overlay_v10_sources.json": "rows", "pair_overlay.json": "rows", "match_events.json": "matches", "match_satellite.json": "matches", "schedule_merge_dec4_7.json": "matches", "league_scorers.json": "competitions", "league_scorers_ar.json": "competitions", "team_stats.json": "matches", "cycle_stamp.json": "cycle_at", "live_ticks.json": "matches", "live_news.json": "items", "kickoff_map.json": "matches", "match_alerts.json": "alerts", "cycle_decisions.json": "cycles",
     "team_canon.json": "teams",  # the team identity table behind the canon key (2026-12-06)
     "channel_ys_layer.json": "matches",  # ysscores channel/commentator layer, applied into match_channels.json (2026-12-06)
+    "league_table_map.json": "competitions",  # table link layer (colleague lane, 2026-12-06): without this the state build fails
+    "team_name_map.json": "resolved",  # team name -> id layer (colleague lane, 2026-12-06)
+}
+# Files the app does not read and no lane writes: kept in the repo, out of the state manifest
+# (parent 2026-12-06 00:56Z: "امسحها من state.json بس متحذفش الملفات"). They are the old generation's
+# leftovers; a manifest that still lists them reports a freshness that means nothing.
+SKIP = {
+    "ds_cards.json", "ds_tables.json", "ds_history.json", "pair_overlay.json",
+    "pair_overlay_v4_delta.json", "pair_overlay_v6_state.json", "pair_overlay_v10_sources.json",
+    "ys_lineups_history.json",
 }
 STAMPS = ("updated", "updated_at", "generated_at", "generated", "read_at_utc", "heartbeat_at")
 
@@ -51,7 +61,8 @@ def build():
     sp = os.path.join(ROOT, "state.json")
     old = json.load(open(sp)) if os.path.exists(sp) else {}
     prev = old.get("files", {})
-    names = sorted(os.path.basename(f) for f in glob.glob(os.path.join(ROOT, "*.json")) if os.path.basename(f) != "state.json")
+    names = sorted(os.path.basename(f) for f in glob.glob(os.path.join(ROOT, "*.json"))
+                   if os.path.basename(f) != "state.json" and os.path.basename(f) not in SKIP)
     files = {n: entry(n, prev) for n in names}
     return {"schema": 1, "version": 1, "generated_at": old.get("generated_at"), "conflicts": old.get("conflicts", []), "files": files}
 

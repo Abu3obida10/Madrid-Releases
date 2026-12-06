@@ -204,7 +204,8 @@ def main():
     }
     out.pop('channel_note', None)  # 2026-12-07: no note in a served file
     if write:
-        json.dump(out, open(OUT, 'w'), ensure_ascii=False, indent=1)
+        json.dump({k: v for k, v in out.items() if k != 'channel_note'},
+                  open(OUT, 'w'), ensure_ascii=False, indent=1)
         print('written', OUT)
     per = {t: sum(1 for m in matches if m['team'] == t) for t in TEAMS}
     print('window %s..%s matches=%d %s kickoff_sources=%d agreement=%s broadcasts=%d' % (

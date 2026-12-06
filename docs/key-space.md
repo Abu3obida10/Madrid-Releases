@@ -1,0 +1,52 @@
+# Key space: one fixture, four ways to name it
+
+Every file below names a fixture with `match_key`, but they do not all use the same string yet.
+`match_channels.json` is the list of matches (parent, 2026-12-06 03:31Z), so **the channel key is
+canonical**. The other files are mid-migration and say so in their own fields.
+
+## Resolution order a consumer must use
+
+1. **`match_key`** - direct hit.
+2. **the row's own `legacy_keys`** - the aliases that row carries.
+3. **`match_channels[].legacy_keys`** - the aliases the channel layer knows for that fixture.
+4. **`match_stats.key_map`** - `{old -> new}`, top level of `match_stats.json`.
+
+A consumer that stops at step 1 sees zero matches today. A consumer that walks all four never has to
+know which file was published first, which is the point: deploy order stops mattering.
+
+## Where each file stands (measured 2026-12-06T01:57Z, live pair)
+
+| file | row key | alias fields on the row | resolves to a channel key |
+|---|---|---|---|
+| `match_channels.json` | `matches[].match_key` | `legacy_keys` on 386/386 rows | canonical, nothing to resolve |
+| `match_center.json` | `matches[].match_key` | `legacy_keys` on 329 rows | 55 direct + 329 own `legacy_keys` + 2 via channel aliases = 386/394; **8 unresolved** |
+| `match_live.json` | `rows[].match_key` | none | 0 direct, 264 via channel aliases; **20 unresolved** |
+| `match_stats.json` | `matches[].match_key` | `rekeyed_from` per row, `key_map` at top level | 0 direct, 339 via channel aliases; **31 unresolved** |
+| `match_scorers.json` | `rows[].match_key` | `match_key_source` records where the key came from | 0 direct, 235 via channel aliases; **20 unresolved** |
+| `match_alerts.json` | `alerts[].match_key` | none | 0 direct, 50 via channel aliases |
+| `match_table.json` | none | league tables, keyed by `league_id`, rows are teams | not applicable |
+
+## Who reads what
+
+| reader | file | field it joins on |
+|---|---|---|
+| app details screen, stats (`StatsReader.kt`) | `match_stats.json` | `matches[].match_key` -> `matches[].stats[]` |
+| app alerts | `match_alerts.json` | `alerts[].match_key` |
+| `scripts/stats_guard.py` | `match_stats.json` + `match_channels.json` | fails when a row's key is outside `match_channels` |
+| worker `/debug` `centre_gap` | `match_center.json` + `match_channels.json` | key, `legacy_keys`, and a normalised `date|home|away` identity |
+| worker `/debug` `stats_audit` | `match_stats.json` + `match_channels.json` | key, channel aliases, `key_map`; reports unmatched count |
+| `scripts/project_center_from_channels.py` | writes `match_center.json` from `match_channels.json` | sets `legacy_keys` on each row it projects |
+| `scripts/ys_channel_layer.py` | writes channel aliases | `legacy_keys` |
+
+App-internal lookups for `match_center` / `match_live` / `match_scorers` are not verified here: the app
+source is not in this repo. The counts in the table above are what the published files actually contain.
+
+## Two rules that keep this from breaking
+
+* **`key_map` is cumulative.** A key that was ever published as an alias stays in the map after its row
+  settles. A map that shrinks re-opens exactly the window it was added to close, because a client that
+  cached the old key can appear at any time. `build_match_stats.py` merges the previous file's map and
+  follows chains (`old -> mid -> new`) to the final key.
+* **Do not re-key `match_stats.json` alone.** `match_center.json` and `match_live.json` still carry the
+  old shape, so a stats-only re-key drops the join for every fixture the app resolves through them.
+  Re-key stats + center + live in the same window, or ship the consumer that walks all four steps first.

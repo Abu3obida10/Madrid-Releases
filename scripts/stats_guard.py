@@ -61,8 +61,10 @@ def main(argv):
 
     stat_rows = sum(len(m.get('stats') or []) for m in rows)
     with_stats = sum(1 for m in rows if m.get('stats'))
+    outside_n = len([k for k in keys if k and k not in ch_keys]) if ch_keys else 0
     head = ('stats_guard: rows %d | unique keys %d | with stats %d | stat rows %d | orphans %d | channels %d'
-            % (len(rows), len(set(k for k in keys if k)), with_stats, stat_rows, len(orphans), len(ch_keys)))
+            ' | rows with no match in match_channels %d'
+            % (len(rows), len(set(k for k in keys if k)), with_stats, stat_rows, len(orphans), len(ch_keys), outside_n))
     if problems:
         print(head)
         for p in problems:

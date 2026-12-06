@@ -599,6 +599,11 @@ def main():
         'sources': prev.get('sources'),
         'matches': sorted(kept.values(), key=lambda m: (m.get('match_key') or '')),
         'orphans': orphans,
+        # 2026-12-06 (parent 03:55Z): the old -> new key for every row this run re-keyed, so a consumer
+        # still joining on the pre-migration key can map instead of finding nothing.
+        'key_map': {k: m['match_key'] for m in kept.values()
+                    for k in ([m['rekeyed_from']] if isinstance(m.get('rekeyed_from'), str)
+                              else (m.get('rekeyed_from') or [])) if k and k != m.get('match_key')},
         'unkeyed_fixtures': unkeyed,
     }
     with open(out_path, 'w', encoding='utf-8') as f:

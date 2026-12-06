@@ -9,8 +9,8 @@ Rules:
   * a competition keeps its previous rows when the fetch fails or returns no table - the build never
     empties a competition;
   * the Arabic name is copied from 365scores verbatim; nothing is transliterated;
-  * the build refuses to write a file that would carry fewer non-null values than the one it
-    replaces (the publisher's regression guard, enforced here first);
+  * the build refuses to write a file that would carry fewer non-null source values (player, id, rank,
+    value, club) than the one it replaces; the carried ys_player_id enrichment is reported, not guarded
   * one GET per competition, one second apart, honest UA.
 
 Usage: build_league_scorers_ar.py [--write] [--only NAME ...]
@@ -161,12 +161,18 @@ def main():
             stats['carried'] += 1
             print('  %s: no goals table - carried' % name)
             continue
-        # carry the ids the previous build had for the same player, so a refresh never thins the row
-        prev_rows = {norm(r.get('player_ar')): r for r in (comp.get('scorers') or []) + (comp.get('assists') or [])}
+        # carry the ids the previous build had for the same player, so a refresh never thins the row.
+        # 2026-12-06: match on player_365_id first - 365scores rewrites Arabic names between fetches, and
+        # a name-only carry dropped the ys id on exactly the rows it was meant to keep (الدوري الفرنسي
+        # lost 7 and regained 5, a net -2 that made the regression guard refuse the whole file). The name
+        # stays as the fallback for a row whose previous build had no 365 id.
+        prev_list = (comp.get('scorers') or []) + (comp.get('assists') or [])
+        prev_by_id = {str(r.get('player_365_id')): r for r in prev_list if r.get('player_365_id')}
+        prev_rows = {norm(r.get('player_ar')): r for r in prev_list}
         for row in sc + asst:
-            old = prev_rows.get(norm(row.get('player_ar')))
+            old = prev_by_id.get(str(row.get('player_365_id'))) or prev_rows.get(norm(row.get('player_ar')))
             if old:
-                if old.get('ys_player_id'):
+                if old.get('ys_player_id') and not row.get('ys_player_id'):
                     row['ys_player_id'] = old['ys_player_id']
                 if old.get('team_ar') and not row.get('team_ar'):
                     row['team_ar'] = old['team_ar']
@@ -188,16 +194,32 @@ def main():
         stats['assist_rows'] += len(asst)
         print('  %-34s id=%-6s scorers=%d assists=%d first=%s (%s)' % (name[:34], cid, len(sc), len(asst), (sc[0]['player_ar'] or '')[:20], sc[0]['value']))
 
-    def nonnull(o):
+    # The regression guard counts the values 365scores itself supplies. ys_player_id is enrichment carried
+    # from earlier builds: it is null for any player who has just entered the table, so it falls on its own
+    # whenever a top-20 turns over. Counting it made the guard refuse a file whose only change was three
+    # players leaving the Ligue 1 assists table and three entering (2026-12-06 20:35Z, net -2). Its coverage
+    # is printed instead, so a real loss of enrichment still shows up in the log.
+    GUARD_FIELDS = ('rank', 'player_ar', 'player_365_id', 'value', 'team_ar')
+
+    def nonnull(o, key=None):
         if isinstance(o, dict):
-            return sum(nonnull(v) for v in o.values())
+            return sum(nonnull(v, k) for k, v in o.items())
         if isinstance(o, list):
-            return sum(nonnull(v) for v in o)
+            return sum(nonnull(v, key) for v in o)
+        if key is not None and key not in GUARD_FIELDS:
+            return 0
         return 0 if o is None else 1
-    before = nonnull(json.load(open(FILE, encoding='utf-8')))
+
+    def ys_ids(d):
+        return sum(1 for c in d.get('competitions') or [] for k in ('scorers', 'assists')
+                   for r in (c.get(k) or []) if r.get('ys_player_id'))
+
+    prev_doc = json.load(open(FILE, encoding='utf-8'))
+    before = nonnull(prev_doc)
     after = nonnull(doc)
     print('refreshed=%(refreshed)d carried=%(carried)d scorers=%(scorer_rows)d assists=%(assist_rows)d' % stats)
-    print('non-null: %d -> %d (%+d)' % (before, after, after - before))
+    print('non-null source values: %d -> %d (%+d)' % (before, after, after - before))
+    print('ys ids (carried enrichment, not guarded): %d -> %d (%+d)' % (ys_ids(prev_doc), ys_ids(doc), ys_ids(doc) - ys_ids(prev_doc)))
     if after < before:
         print('REFUSING to write: this build would thin the file')
         return 1

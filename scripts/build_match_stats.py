@@ -314,6 +314,22 @@ def main():
     except Exception:
         prev = {'schema': 1, 'block': 'match_stats', 'matches': []}
     have = {m.get('match_key'): m for m in (prev.get('matches') or [])}
+    # 2026-12-06 (parent 03:31Z): match_channels.json is the match list, so it is this file's key
+    # space. A row whose key is not in match_channels is not deleted and not re-keyed: it leaves
+    # matches[] and is kept whole in orphans[] with the reason, so no row and no stat is lost.
+    # Seeding from orphans too means a key that match_channels gains later walks back in on its own.
+    for o in (prev.get('orphans') or []):
+        row = o.get('row') or {}
+        if row.get('match_key') and row['match_key'] not in have:
+            have[row['match_key']] = row
+    channels = {}
+    try:
+        ch_doc = json.load(open(os.path.join(ROOT, 'match_channels.json'), encoding='utf-8'))
+        for m in (ch_doc.get('matches') or []):
+            if m.get('match_key'):
+                channels[m['match_key']] = m
+    except Exception as e:
+        print('WARN match_channels.json unreadable (%s): key reconciliation skipped this run' % e)
 
     horizon_past = NOW_DT - datetime.timedelta(days=3)
     horizon_future = NOW_DT + datetime.timedelta(hours=6)
@@ -413,20 +429,84 @@ def main():
                   'FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did '
                   'YSscores; not_started = not played yet; not_read = outside the read window of this run. '
                   'A row is rewritten only when it needs a read: a finished match is read once and kept.')
+    # ---- key reconciliation against match_channels (the match list) ----
+    kept, orphans = {}, []
+    if channels:
+        ch_by_fm = {}
+        for ck, cm in channels.items():
+            fmid = str(cm.get('fotmob_match_id') or '')
+            if fmid:
+                ch_by_fm.setdefault(fmid, ck)
+        for k in sorted(have):
+            m = have[k]
+            if k in channels:
+                # match_channels is the truth for the schedule: follow its kickoff, keep what we had
+                cko = channels[k].get('kickoff_utc')
+                if cko and m.get('kickoff_utc') and cko != m['kickoff_utc']:
+                    m.setdefault('kickoff_corrected_from', m['kickoff_utc'])
+                    m['kickoff_utc'] = cko
+                kept[k] = m
+                continue
+            fmid = str(m.get('fotmob_match_id') or '')
+            sup = ch_by_fm.get(fmid)
+            if not sup:
+                # no fotmob id on the match_channels side: name the twin by kickoff + both Arabic names
+                h, a, ko = m.get('home_name_ar'), m.get('away_name_ar'), m.get('kickoff_utc')
+                if h and a and ko:
+                    for ck, cm in channels.items():
+                        if cm.get('kickoff_utc') != ko:
+                            continue
+                        blob = json.dumps(cm, ensure_ascii=False)
+                        if h in blob and a in blob:
+                            sup = ck
+                            break
+            if not sup:
+                # a moved fixture: same two Arabic names, kickoff changed. Only when exactly one row matches.
+                h, a = m.get('home_name_ar'), m.get('away_name_ar')
+                if h and a:
+                    hits = [ck for ck, cm in channels.items()
+                            if h in json.dumps(cm, ensure_ascii=False) and a in json.dumps(cm, ensure_ascii=False)]
+                    if len(hits) == 1:
+                        sup = hits[0]
+            orphans.append({
+                'match_key': k,
+                'reason': ('duplicate of %s: same fotmob match id, and that key is the one match_channels carries'
+                           % sup) if sup else ('no row in match_channels carries this key or its fotmob match id'),
+                'superseded_by': sup,
+                'stats_rows': len(m.get('stats') or []),
+                'row': m,
+            })
+    else:
+        kept = have
+
+    # unkeyed_fixtures is a diagnostic: an entry whose key match_channels now carries is stale
+    unkeyed, resolved = [], []
+    for entry in (prev.get('unkeyed_fixtures') or []):
+        key = str(entry).split(' (')[0].strip()
+        if channels and key in channels:
+            resolved.append(key)
+        else:
+            unkeyed.append(entry)
+    for k in resolved:
+        print('UNKEYED_RESOLVED %s (match_channels carries it now)' % k)
+
     doc = {
         'schema': 1,
         'block': 'match_stats',
         'updated_at': NOW,
         'note': base_note if 'state: finished' in base_note else base_note + state_note,
         'sources': prev.get('sources'),
-        'matches': sorted(have.values(), key=lambda m: (m.get('match_key') or '')),
-        'unkeyed_fixtures': prev.get('unkeyed_fixtures') or [],
+        'matches': sorted(kept.values(), key=lambda m: (m.get('match_key') or '')),
+        'orphans': orphans,
+        'unkeyed_fixtures': unkeyed,
     }
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
     withstats = sum(1 for m in doc['matches'] if m.get('stats'))
     print('STATS_DONE rows %d | with stats %d | fetched %d | updated_at %s'
           % (len(doc['matches']), withstats, fetched, NOW))
+    print('KEYAUDIT channels %d | matches keyed by it %d | orphans %d (stat rows kept %d) | unkeyed resolved %d'
+          % (len(channels), len(kept), len(orphans), sum(o['stats_rows'] for o in orphans), len(resolved)))
 
 
 if __name__ == '__main__':

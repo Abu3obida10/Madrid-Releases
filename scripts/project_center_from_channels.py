@@ -15,6 +15,7 @@ Rules:
   * nothing is removed. A centre row that is not in the channels gets `source: filgoal_only`.
   * channel_ar / broadcast_scope / commentator_ar are filled from the channel row only when empty.
 """
+import datetime as dt
 import json
 import re
 import sys
@@ -117,6 +118,10 @@ def main(argv):
     print('project_center: channels %d rows | centre %d -> %d rows | added %d | merged %d | tagged filgoal_only %d'
           % (len(ch.get('matches') or []), len(ct.get('matches') or []), len(rows), added, merged, tagged))
     if write:
+        # the published-at header the worker serves comes from this stamp, so it is written in the same
+        # operation as the content (owner 2026-12-06 01:43Z): a new file with an old stamp reads as stale
+        # to the guard, to the worker and to anyone watching, which is worse than no stamp at all.
+        ct['updated_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         ct['matches'] = rows
         with open(CENTER, 'w', encoding='utf-8') as f:
             json.dump(ct, f, ensure_ascii=False, indent=1)

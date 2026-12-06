@@ -151,7 +151,6 @@ def apply(feed, table, day, label, now):
         k = kickoff(m)
         if m['pairs'] or not k or (k + dt.timedelta(hours=SA_OFFSET)).date() != day:
             continue
-        m['channel_state'] = 'not_listed'
         m['channel_note'] = 'no broadcaster in %s daily table (checked %s)' % (label, stamp)
         blanks += 1
     feed['updated'] = feed['updated_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -182,6 +181,13 @@ def main(argv):
             if re.match(r'^\d{4}-\d{2}-\d{2}$', k):
                 m['date'] = k
     json.dump(feed, open(path, 'w'), ensure_ascii=False, indent=1)
+    # the channel-name layer is downstream of this file, so it is rebuilt here, in this process, right after the
+    # write. Nothing else may write channel_alias_ar.json or match_satellite_verified.json: one writer, one order.
+    try:
+        import build_match_sat_verified
+        build_match_sat_verified.main()
+    except Exception as e:  # a broken alias rebuild must not lose the channel rows that were just written
+        print('alias rebuild failed: %s' % e)
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0
 

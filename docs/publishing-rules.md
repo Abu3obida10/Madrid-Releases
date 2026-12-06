@@ -44,3 +44,33 @@ more correct than anything the builder can produce without them.
 `team_crests.json` had 695 crests and the app still showed empty squares, because no app-facing file
 carried a crest field. If the app needs a value to render something, that value belongs in the data
 file, with `null` (never a placeholder string) when it is unknown.
+
+## One owner per root data file: the channel lane's contract
+
+`match_channels.json` has exactly one writer: `scripts/refresh_channels.py`, run by the
+`refresh-channels` Action and by the publisher's cycle. Nobody else writes it - not a hand edit, not
+a second builder, not a helper script that "just fills one field".
+
+The channel-name layer is downstream of it and owned separately:
+
+| file | owner | produced by |
+| --- | --- | --- |
+| `match_channels.json` | the publisher | `scripts/refresh_channels.py` |
+| `channel_alias_ar.json` | the channel layer | `scripts/build_match_sat_verified.py` |
+| `match_satellite_verified.json` | the channel layer | `scripts/build_match_sat_verified.py` |
+| `channel_sat_map.json`, `satellites.json`, `sat_frequencies.json` | the channel layer | `scripts/build_sat_data.py` from `sat_raw/<position>.json` |
+| `sat_raw/<position>.json` | the channel layer | KingOfSat captures |
+
+Order in one cycle: `refresh_channels.py` writes `match_channels.json`, then - in the same process -
+calls `build_match_sat_verified.main()`, which rewrites the alias file and the per-match verified
+satellite file from what was just written. Do not run these two in parallel: the alias layer is a
+function of the channel file, and a second writer only produces a file that is correct for a few
+seconds.
+
+`channel_state` (`announced` / `none` / `not_yet`) and `channel_kind` (`tv` / `app` / `web`) are
+computed inside `refresh_channels.py` (`channel_state_of`) and `build_match_sat_verified.py`
+respectively, before the write, never patched afterwards. `channel_state` describes the channel only;
+`status` / `status_ar` stay the kickoff time and must never stand in for it.
+
+`build_sat_data.py` needs the KingOfSat captures and is therefore not part of the hourly cycle: it
+runs when a capture is added, and its output is committed with the capture.

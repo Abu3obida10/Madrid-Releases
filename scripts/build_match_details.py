@@ -94,15 +94,17 @@ PROFILES = {
                           'ś': 'ش', 'ć': 'تش', 'ń': 'ن', 'j': 'ي', 'y': 'ي'},
                'multi': [('sz', 'ش'), ('cz', 'تش'), ('rz', 'ج'), ('ch', 'خ'), ('dz', 'دز'), ('dzi', 'جي'), ('ow', 'وف'), ('sw', 'سف'), ('ci', 'تشي')]},
     'portuguese': {'single': {'ç': 'س', 'ã': 'ان', 'j': 'ج', 'x': 'ش', 'h': '', 'z': 'ز'},
+                   'soft_c': 'س',
                    'multi': [('ção', 'ساو'), ('ções', 'سويش'), ('ão', 'او'), ('ãe', 'اي'),
                              ('lh', 'لي'), ('nh', 'ني'), ('ch', 'ش'), ('rr', 'ر'), ('ss', 'س'),
                              ('ou', 'و'), ('ei', 'ي'), ('gu', 'غ')]},
-    'spanish': {'single': {'ñ': 'ن', 'j': 'خ', 'h': '', 'z': 'س', 'v': 'ب', 'll': 'ي'},
+    'spanish': {'single': {'ñ': 'ن', 'j': 'خ', 'h': '', 'z': 'س', 'v': 'ف', 'll': 'ي'},
+                'soft_c': 'س',
                 'multi': [('ch', 'تش'), ('ll', 'ي'), ('ñ', 'ن'), ('gue', 'غي'), ('gui', 'غي'),
                           ('que', 'كي'), ('qui', 'كي'), ('j', 'خ'), ('z', 'س')]},
     'turkish': {'single': {'ı': '', 'ğ': 'غ', 'ş': 'ش', 'ç': 'تش', 'c': 'ج', 'y': 'ي', 'j': 'ژ'},
                 'multi': [('ğ', 'غ'), ('ı', '')]},
-    'scandi': {'single': {'ø': 'و', 'å': 'و', 'ä': 'ا', 'ö': 'و', 'æ': 'اي'},
+    'scandi': {'single': {'ø': 'و', 'å': 'و', 'ä': 'ا', 'ö': 'و', 'æ': 'اي', 'j': 'ي'},
                'multi': [('øj', 'وي'), ('aa', 'و'), ('ow', 'و')]},
     'french': {'single': {'ç': 'س', 'è': 'ي', 'é': 'ي', 'ê': 'ي', 'î': 'ي', 'û': 'و'},
                'multi': [('eau', 'و'), ('ou', 'و'), ('ch', 'ش'), ('oi', 'وا'), ('ai', 'ي'),
@@ -182,6 +184,10 @@ def translit_word(w, prof=''):
             i = 1
     while i < len(low):
         c = low[i]
+        if c == 'c' and P.get('soft_c') and i + 1 < len(low) and low[i + 1] in 'eiéíê':
+            out.append(P['soft_c'])
+            i += 1
+            continue
         # g before e/i is not a hard g in Spanish and Portuguese
         if c == 'g' and prof in ('spanish', 'portuguese') and i + 1 < len(low) and low[i + 1] in 'ei':
             out.append('خ' if prof == 'spanish' else 'ج')
@@ -206,6 +212,19 @@ def translit_word(w, prof=''):
         i += 1
     s = ''.join(out)
     return s.replace('يي', 'ي').replace('وو', 'و').replace('اا', 'ا')
+
+
+SPANISH_SURNAME = ('ez', 'az', 'iz', 'oz')
+
+
+def fix_spanish_surname(latin, ar, prof):
+    """Rodríguez on a Swiss team is still a Spanish name: -ez takes س, not تس."""
+    if prof in ('spanish', 'portuguese') or not ar:
+        return ar
+    w = (latin or '').split()
+    if w and w[-1].lower().endswith(SPANISH_SURNAME):
+        return translit(latin, 'Spain')
+    return ar
 
 
 def translit(name, country=None):
@@ -239,6 +258,7 @@ def name_block(latin, url, country=None):
                 'name_ar_source_url': c.get('url') or url, 'source_url': url}
     g = translit(latin, country)
     if g:
+        g = fix_spanish_surname(latin, g, profile_for(country))
         return {'name_latin': latin, 'name_ar': g, 'name_ar_source': 'generated', 'source_url': url}
     return {'name_latin': latin, 'name_ar': None, 'name_ar_source': 'missing', 'source_url': url}
 

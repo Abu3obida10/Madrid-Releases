@@ -166,6 +166,8 @@ class T(unittest.TestCase):
 
     def test_the_file_never_publishes_fewer_rows_than_it_already_has(self):
         prev = doc([centre_row(), centre_row(match_key='2026-12-07|15:15|a|b', date='2026-12-07',
+                                             kickoff_utc='2026-12-07T15:15:00Z',
+                                             canon='2026-12-07T15:15:00Z|ys:1|ys:2',
                                              home_ar='أ', away_ar='ب')])
         prev['matches'][1]['legacy_keys'] = []
         out, s = B.build(prev, [channels_row()], [], [], {}, STAMP)
@@ -236,6 +238,47 @@ class YsReferee(unittest.TestCase):
         rec = centre_row(referee_ar='حكم من مصدر تاني')
         self.assertEqual(B.apply_ys_ref(rec, 'دانييلي دوفيري'), 0)
         self.assertEqual(rec['referee_ar'], 'حكم من مصدر تاني')
+
+
+class CanonDuplicate(unittest.TestCase):
+    """Owner 2026-12-07: one team registered under both the ys: and the fm: id printed the match twice."""
+
+    def test_one_match_with_two_id_prefixes_is_one_row(self):
+        a = centre_row(canon='2026-12-06T16:00:00Z|ys:1799393|ys:101668', kickoff_utc='2026-12-06T16:00:00Z',
+                       match_key='2026-12-06|16:00|wiliete|petro')
+        b = centre_row(canon='2026-12-06T16:00:00Z|fm:1799393|fm:101668', kickoff_utc='2026-12-06T16:00:00Z',
+                       match_key='2026-12-06|16:00|h2c610024|h54318973')
+        rows, dropped, dropped_rows = B.dedupe_matches([a, b])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(dropped), 1)
+        kept = rows[0]
+        # the survivor carries the dropped key, so the app still finds the match by either key
+        self.assertIn(dropped[0], kept['legacy_keys'])
+        self.assertNotEqual(kept['match_key'], dropped[0])
+        self.assertEqual(len(kept['legacy_keys']), len(set(kept['legacy_keys'])))
+
+    def test_the_guard_allows_a_merge_and_nothing_else(self):
+        B.guard_rows([{'legacy_keys': ['k2']}], [{'match_key': 'k1'}, {'match_key': 'k2'}], merged=['k2'])
+        with self.assertRaises(ValueError):
+            # the dropped key is nowhere on the surviving row: that is a real loss, not a merge
+            B.guard_rows([{'legacy_keys': []}], [{'match_key': 'k1'}, {'match_key': 'k2'}], merged=['k2'])
+
+    def test_two_different_matches_stay_two_rows(self):
+        a = centre_row()
+        b = centre_row(match_key='2026-12-07|15:15|a|b', kickoff_utc='2026-12-07T15:15:00Z',
+                       canon='2026-12-07T15:15:00Z|ys:1|ys:2')
+        rows, dropped, _ = B.dedupe_matches([a, b])
+        self.assertEqual((len(rows), dropped), (2, []))
+
+    def test_a_correction_is_applied_only_at_the_kickoff_it_was_proven_at(self):
+        rec = centre_row()
+        corr = {'k': {'match_key': 'k', 'kickoff_utc': '2026-12-06T15:15:00Z', 'channels': ['أ', 'ب']}}
+        self.assertEqual(B.apply_corrections(rec, corr), 0)  # match_key does not match this row
+        rec['match_key'] = 'k'
+        self.assertEqual(B.apply_corrections(rec, corr), 1)
+        self.assertEqual((rec['channel_primary'], rec['channel_alt'], rec['channel_ar']), ('أ', 'ب', 'أ'))
+        other = centre_row(match_key='k', kickoff_utc='2026-12-09T15:15:00Z')
+        self.assertEqual(B.apply_corrections(other, corr), 0)
 
 
 if __name__ == '__main__':

@@ -43,6 +43,7 @@ CHANNELS = os.path.join(ROOT, 'match_channels.json')
 VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
+CORRECTIONS = os.path.join(ROOT, 'data', 'channel_corrections.json')
 
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 LIVE_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/match_live.json'
@@ -363,19 +364,109 @@ def apply_scorers(rec, sc_row, tick):
         rec['scorers'] = sort_scorers(chosen)
 
 
-def guard_rows(out, prev_rows):
-    """The file never publishes fewer rows than the one already published: a shrink is a builder defect."""
-    if len(out) < len(prev_rows):
-        raise ValueError('refusing to publish %d rows over the published %d' % (len(out), len(prev_rows)))
+def guard_rows(out, prev_rows, merged=()):
+    """The file never publishes fewer rows than the one already published - one exception, proved row by row.
+
+    Owner 2026-12-07: the canon layer registers one team under both the ys: and the fm: id, so the same match was
+    published twice. Merging those is not a shrink, and it is allowed only when every dropped key is now on the
+    surviving row's legacy_keys, so nothing disappears without a key that still finds it.
+    """
+    lost = len(prev_rows) - len(out)
+    if lost <= 0:
+        return
+    kept_keys = {k for r in out for k in (r.get('legacy_keys') or [])}
+    if lost <= len(merged) and all(k in kept_keys for k in merged):
+        return
+    raise ValueError('refusing to publish %d rows over the published %d' % (len(out), len(prev_rows)))
 
 
-def guard_fields(out, prev_rows):
-    """A field never goes backwards: if the published file carried a stadium on 171 rows, the new one must too."""
+def guard_fields(out, prev_rows, merged_rows=()):
+    """A field never goes backwards: if the published file carried a stadium on 171 rows, the new one must too.
+
+    A row merged into another takes its values with it, so that much is allowed and nothing more.
+    """
     for f in ('stadium_ar', 'referee_ar', 'channel_primary'):
         before = sum(1 for r in prev_rows if r.get(f))
         after = sum(1 for r in out if r.get(f))
-        if after < before:
+        allowed = sum(1 for r in merged_rows if r.get(f))
+        if after < before - allowed:
             raise ValueError('refusing to publish %s on %d rows over the published %d' % (f, after, before))
+
+
+def canon_key(rec):
+    """The canon with the source prefix taken off each id, so ys:1799393 and fm:1799393 are one team.
+
+    Owner 2026-12-07: the canon layer registers one team under both prefixes; the prefix says where the id was
+    read, it is not part of the identity.
+    """
+    c = rec.get('canon') or ''
+    return '|'.join(re.sub(r'^(?:ys|fm|n|x):', '', part) for part in c.split('|'))
+
+
+def richness(rec):
+    return sum(1 for v in rec.values() if v not in (None, '', [], {}))
+
+
+def dedupe_matches(rows):
+    """One match, one row. Returns (rows, dropped_keys, dropped_rows).
+
+    Two rows with the same kickoff and the same canon identity are one match: the richer row survives and the
+    other's key stays on it as a legacy key, so the app finds the match by either key and prints it once.
+    """
+    best, order, dropped_keys, dropped_rows = {}, [], [], []
+    for rec in rows:
+        if not rec.get('canon'):
+            k = ('no-canon', id(rec))
+            best[k] = rec
+            order.append(k)
+            continue
+        k = (rec.get('kickoff_utc'), canon_key(rec))
+        if k not in best:
+            best[k] = rec
+            order.append(k)
+            continue
+        cur = best[k]
+        winner, loser = (rec, cur) if richness(rec) > richness(cur) else (cur, rec)
+        keys = set(winner.get('legacy_keys') or []) | {loser.get('match_key')} | set(loser.get('legacy_keys') or [])
+        keys.discard(winner.get('match_key'))
+        winner['legacy_keys'] = sorted(k for k in keys if k)
+        best[k] = winner
+        dropped_keys.append(loser.get('match_key'))
+        dropped_rows.append(loser)
+    return [best[k] for k in order], dropped_keys, dropped_rows
+
+
+def load_corrections():
+    """The reader lane's verdict on the ysscores page, keyed by the match it was proven at."""
+    try:
+        out = {}
+        for c in load(CORRECTIONS).get('corrections') or []:
+            if c.get('match_key') and c.get('channels'):
+                out[c['match_key']] = c
+        return out
+    except Exception:  # noqa: BLE001 - no corrections file is not an error
+        return {}
+
+
+def apply_corrections(rec, corr_by_key):
+    """Set the channel fields from the verdict, only on the row whose kickoff matches the recorded one."""
+    c = None
+    for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+        if k and k in corr_by_key:
+            c = corr_by_key[k]
+            break
+    if not c:
+        return 0
+    if c.get('kickoff_utc') and rec.get('kickoff_utc') and c['kickoff_utc'] != rec.get('kickoff_utc'):
+        return 0
+    chans = [x for x in c['channels'] if x]
+    if not chans:
+        return 0
+    rec['channel_primary'] = chans[0]
+    rec['channel_alt'] = chans[1] if len(chans) > 1 else None
+    rec['channel_others'] = chans[2:]
+    rec['channel_ar'] = chans[0]
+    return 1
 
 
 def load_venue_ref():
@@ -535,8 +626,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
         if not isinstance(rec.get('channel_others'), list):
             rec['channel_others'] = []
 
-    guard_rows(out, prev_rows)
-    guard_fields(out, prev_rows)
+    corr = load_corrections()
+    corrections_applied = sum(apply_corrections(rec, corr) for rec in out)
+    out, merged_keys, merged_rows = dedupe_matches(out)
+
+    guard_rows(out, prev_rows, merged_keys)
+    guard_fields(out, prev_rows, merged_rows)
 
     doc = dict(prev_doc)
     doc['matches'] = out
@@ -546,7 +641,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
     summary = dict(rows=len(out), previous_rows=len(prev_rows), added=len(added_from_channels),
                    live_matched=len(live_for), scorers_matched=len(sc_for),
                    ticks=len(ticks), venue_filled=venue_filled[0], venue_layer=len(vr_rows),
-                   referee_from_ys=ys_ref_filled[0], ys_layer=len(ys_rows))
+                   referee_from_ys=ys_ref_filled[0], ys_layer=len(ys_rows),
+                   corrections=corrections_applied, merged=len(merged_keys))
     return doc, summary
 
 

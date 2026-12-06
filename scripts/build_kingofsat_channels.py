@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""kingofsat's channel directory, read as the second source for the frequencies ledger.
+
+Owner 2026-12-07: kingofsat is the channel directory - which channel sits on which transponder, with the
+symbol rate, FEC and encryption - for the satellites our audience receives Arabic sport on (26.0E, 7.0W, 8.0W).
+satelliweb is the live-feed registry only (event -> transponder) and carries no channel names, so it is never
+used as a directory here.
+
+Two outputs:
+  pipeline/kingofsat_channels.json   the directory as read, plus what it confirms and what it does not. A sidecar:
+                                     it names a source, so it never goes into a file the worker hands out.
+  channels_frequencies.json          only a source_count is added - per satellite entry and per channel. It is a
+                                     number, not an attribution.
+
+Rules that are decisions, not guesses (owner 2026-12-07):
+  * a frequency within 1 MHz is the same frequency (11012.8 vs 11013, 12245.2 vs 12245), never a disagreement;
+  * 7.3W and 7.0W are one physical position for the same transponder, so the two spellings are one position;
+  * a channel is confirmed only when every one of its satellite entries is found at the same position, the same
+    polarity and within tolerance. One unconfirmed entry leaves the channel at source_count 1.
+
+Usage: build_kingofsat_channels.py [--write]   (default: report only)
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'pipeline', 'kingofsat_channels.json')
+FREQ = os.path.join(ROOT, 'channels_frequencies.json')
+
+POSITIONS = ('26E', '7W', '8W')
+URL = 'https://en.kingofsat.net/pos-%s'
+UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/120.0 Safari/537.36')
+TOL_MHZ = 1.0
+
+# one physical position written two ways: 7.3W and 7.0W are the same transponder row
+POS_ALIAS = {'7W': '7.0W', '7.0W': '7.0W', '7.3W': '7.0W', '8W': '8.0W', '8.0W': '8.0W',
+             '26E': '26.0E', '26.0E': '26.0E', '25.5E': '25.5E'}
+
+NUM_WORDS = {'one': '1', 'two': '2', 'three': '3', 'four': '4', 'five': '5', 'six': '6', 'seven': '7',
+             'eight': '8', 'nine': '9', 'ten': '10'}
+
+# the same channel spelled differently by the two sources; nothing else is rewritten
+NAME_FIX = {'thmanayh': 'thmanyah'}
+
+DROP_WORDS = {'hd', 'sd', 'uhd', 'arabic', 'mena', 'sports', 'sport', 'test', 'en', 'channel'}
+
+
+def pos_key(p):
+    p = (p or '').replace('&deg;', '').replace('°', '').strip().upper()
+    return POS_ALIAS.get(p, p)
+
+
+def norm_name(n):
+    """One key for one channel name: drop the display words, spell numbers one way, fix the known spellings."""
+    n = (n or '').lower().replace('&amp;', '&')
+    n = re.sub(r'[^a-z0-9&]+', ' ', n)
+    words = [NAME_FIX.get(w, w) for w in n.split() if w and w not in DROP_WORDS]
+    words = [NUM_WORDS.get(w, w) for w in words]
+    return ' '.join(words).strip()
+
+
+def strip_tags(cell):
+    return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', cell)).strip()
+
+
+def parse(html):
+    """The directory table: a transponder row, then the channels it carries until the next transponder row."""
+    rows = [[strip_tags(c) for c in re.findall(r'<t[dh].*?</t[dh]>', r, flags=re.S)]
+            for r in re.findall(r'<tr.*?</tr>', html, flags=re.S)]
+    out, cur = [], None
+    for cells in rows:
+        if len(cells) < 9:
+            continue
+        if re.match(r'^\d+(\.\d+)?&deg;[EW]$', cells[0]) and cells[2]:
+            freq_pol = cells[2].split()
+            if len(freq_pol) != 2:
+                cur = None
+                continue
+            try:
+                freq = float(freq_pol[0])
+            except ValueError:
+                cur = None
+                continue
+            cur = {'position': pos_key(cells[0]), 'position_as_published': cells[0].replace('&deg;', ''),
+                   'satellite': cells[1], 'frequency_mhz': freq, 'polarity': freq_pol[1],
+                   'standard': cells[5], 'modulation': cells[6], 'symbol_rate_ksps': int(cells[7] or 0),
+                   'fec': cells[8]}
+        elif cur and cells[0] == '' and cells[1] and cells[1] != 'Name':
+            out.append(dict(cur, channel=cells[1], country=cells[2], category=cells[3],
+                            packages=cells[4], encryption=cells[5]))
+    return out
+
+
+def fetch(pos):
+    req = urllib.request.Request(URL % pos, headers={'User-Agent': UA})
+    with urllib.request.urlopen(req, timeout=45) as r:
+        return r.read().decode('utf-8', 'replace')
+
+
+def confirmed(channel, directory):
+    """Which of this channel's satellite entries the directory confirms, and which it does not."""
+    key = norm_name(channel.get('ledger_name') or channel.get('channel_ar'))
+    cands = [d for d in directory if norm_name(d['channel']) == key]
+    good, bad = [], []
+    for s in channel.get('satellites') or []:
+        hit = None
+        for d in cands:
+            if (d['position'] == pos_key(s.get('position'))
+                    and (d.get('polarity') or '').upper() == (s.get('polarity') or '').upper()
+                    and abs(float(d['frequency_mhz']) - float(s.get('frequency_mhz'))) <= TOL_MHZ):
+                hit = d
+                break
+        (good if hit else bad).append({'entry': s, 'kingofsat': hit})
+    return key, good, bad, len(cands)
+
+
+def build(directory, ours):
+    channels, confirmed_n, partial = [], 0, []
+    for ch in ours.get('channels') or []:
+        entries = ch.get('satellites') or []
+        if not entries:
+            channels.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
+                             'source_count': 1, 'note': 'no satellite entry (app-only platform)'})
+            continue
+        key, good, bad, cands = confirmed(ch, directory)
+        count = 2 if entries and not bad else 1
+        if count == 2:
+            confirmed_n += 1
+        elif bad:
+            partial.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
+                            'unconfirmed': [{'position': b['entry'].get('position'),
+                                             'frequency_mhz': b['entry'].get('frequency_mhz'),
+                                             'polarity': b['entry'].get('polarity')} for b in bad],
+                            'kingofsat_candidates': len(cands)})
+        channels.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
+                         'match_key': key, 'candidates': cands, 'source_count': count,
+                         'entries': [{'position': g['entry'].get('position'),
+                                      'frequency_mhz': g['entry'].get('frequency_mhz'),
+                                      'polarity': g['entry'].get('polarity'),
+                                      'confirmed': bool(g['kingofsat']),
+                                      'kingofsat': ({'position': g['kingofsat']['position'],
+                                                     'frequency_mhz': g['kingofsat']['frequency_mhz'],
+                                                     'polarity': g['kingofsat']['polarity'],
+                                                     'symbol_rate_ksps': g['kingofsat']['symbol_rate_ksps'],
+                                                     'fec': g['kingofsat']['fec']}
+                                                    if g['kingofsat'] else None)} for g in good + bad]})
+    side = {'schema': 1, 'block': 'kingofsat-channels',
+            'source': {'site': 'kingofsat', 'urls': [URL % p for p in POSITIONS],
+                       'read': 'channel directory per satellite: transponder rows then the channels they carry'},
+            'rules': {'frequency_tolerance_mhz': TOL_MHZ,
+                      'position_alias': {k: v for k, v in POS_ALIAS.items() if k != v},
+                      'confirmation': ('a channel is confirmed only when every satellite entry is found at the '
+                                       'same position, the same polarity and within the tolerance')},
+            'counts': {'satellites': len(POSITIONS), 'transponders': len({(d['position'], d['frequency_mhz'],
+                                                                          d['polarity']) for d in directory}),
+                       'channels': len(directory), 'our_channels': len(channels),
+                       'confirmed': confirmed_n, 'unconfirmed': len(partial)},
+            'unconfirmed': partial,
+            'directory': [{'position': d['position'], 'satellite': d['satellite'],
+                           'frequency_mhz': d['frequency_mhz'], 'polarity': d['polarity'],
+                           'symbol_rate_ksps': d['symbol_rate_ksps'], 'fec': d['fec'],
+                           'standard': d['standard'], 'channel': d['channel'], 'country': d['country'],
+                           'packages': d['packages'], 'encryption': d['encryption']} for d in directory],
+            'our_channels': channels}
+    return side
+
+
+def annotate(ours, side):
+    """source_count on the served file: a number, never a source name."""
+    by_id = {c['channel_id']: c for c in side['our_channels']}
+    out = json.loads(json.dumps(ours))
+    for ch in out.get('channels') or []:
+        rec = by_id.get(ch.get('channel_id'))
+        count = rec['source_count'] if rec else 1
+        ch['source_count'] = count
+        for s in ch.get('satellites') or []:
+            hit = None
+            if rec:
+                for e in rec.get('entries') or []:
+                    if (e['position'] == s.get('position') and e['polarity'] == s.get('polarity')
+                            and abs(float(e['frequency_mhz']) - float(s.get('frequency_mhz'))) <= TOL_MHZ):
+                        hit = e
+                        break
+            s['source_count'] = 2 if (hit and hit.get('confirmed')) else 1
+    out['counts'] = dict(out.get('counts') or {})
+    out['counts']['with_two_sources'] = sum(1 for c in out.get('channels') or [] if c.get('source_count') == 2)
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--write', action='store_true', help='write the sidecar and annotate the served file')
+    args = ap.parse_args(argv)
+
+    directory = []
+    for p in POSITIONS:
+        try:
+            got = parse(fetch(p))
+            print('%-4s %d channel rows' % (p, len(got)))
+            directory.extend(got)
+        except Exception as e:  # noqa: BLE001 - a satellite that does not answer must not fake a confirmation
+            print('%-4s FAILED %r' % (p, e))
+    if not directory:
+        print('nothing read: no directory, no confirmation, nothing written')
+        return 1
+
+    ours = json.load(open(FREQ, encoding='utf-8'))
+    side = build(directory, ours)
+    print('directory: %(channels)d channels on %(transponders)d transponders' % side['counts'])
+    print('our channels confirmed by the directory: %(confirmed)d of %(our_channels)d, unconfirmed %(unconfirmed)d'
+          % side['counts'])
+    for u in side['unconfirmed']:
+        print('  unconfirmed: %s %s' % (u['channel_id'], u['unconfirmed']))
+
+    if not args.write:
+        print('report only (pass --write to publish)')
+        return 0
+
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    side['updated_at'] = None
+    with open(OUT, 'w', encoding='utf-8') as f:
+        json.dump(side, f, ensure_ascii=False, indent=1)
+        f.write('\n')
+    new = annotate(ours, side)
+    with open(FREQ, 'w', encoding='utf-8') as f:
+        json.dump(new, f, ensure_ascii=False, indent=1)
+        f.write('\n')
+    print('written %s and annotated %s (with_two_sources=%d)' % (
+        os.path.relpath(OUT, ROOT), os.path.relpath(FREQ, ROOT), new['counts']['with_two_sources']))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

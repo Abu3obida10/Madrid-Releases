@@ -360,10 +360,20 @@ def apply_layer(args):
              norm(r.get('away_name_ar') or r.get('away')))
         by_fixture.setdefault(k, []).append(r)
 
+    # the publisher now rewrites keys into a stable form and keeps the old ones on each row, so a layer row written
+    # before that change still finds its fixture through legacy_keys.
+    by_legacy = {}
+    for r in pub['matches']:
+        for lk in r.get('legacy_keys') or []:
+            by_legacy.setdefault(lk, []).append(r)
+
     def find_row(rec):
         row = by_key.get(rec.get('match_key'))
         if row is not None:
             return row, 'key'
+        old = by_legacy.get(rec.get('match_key')) or []
+        if len(old) == 1:
+            return old[0], 'legacy'
         hits = by_fixture.get((rec.get('kickoff_utc'), norm(rec.get('home')), norm(rec.get('away')))) or []
         if len(hits) == 1:
             return hits[0], 'fixture'
@@ -380,7 +390,7 @@ def apply_layer(args):
         return None, None
 
     added = pairs_added = comm_added = 0
-    joined_by = {'key': 0, 'fixture': 0, 'names': 0, 'missed': 0}
+    joined_by = {'key': 0, 'legacy': 0, 'fixture': 0, 'names': 0, 'missed': 0}
     # every pair in the file carries a scope, not only the ones this run touched: the app sorts on it
     scoped = 0
     rescore = '--rescore' in args
@@ -447,8 +457,8 @@ def apply_layer(args):
             if any(p.get('commentator') for p in row.get('pairs') or []):
                 row['commentator_state'] = 'announced'
             added += 1
-    print('layer rows joined: %d by key, %d by kickoff+names, %d by close names, %d unmatched'
-          % (joined_by['key'], joined_by['fixture'], joined_by['names'], joined_by['missed']))
+    print('layer rows joined: %d by key, %d by legacy key, %d by kickoff+names, %d by close names, %d unmatched'
+          % (joined_by['key'], joined_by['legacy'], joined_by['fixture'], joined_by['names'], joined_by['missed']))
     if not added and not scoped:
         print('layer already applied - no change')
         return 0

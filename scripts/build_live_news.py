@@ -147,6 +147,17 @@ def rss(src):
     return out
 
 
+def live_route(src):
+    """The worker's own live news route: sport, already classified (kind, teams, status,
+    corroborated_by). Taken verbatim - this lane does not re-classify what the route decided."""
+    body = fetch(src)
+    doc = json.loads(body)
+    items = doc.get('items') or []
+    if not items:
+        raise ValueError('route returned no items')
+    return items
+
+
 def load_previous(path):
     try:
         with open(path, encoding='utf-8') as f:
@@ -176,6 +187,15 @@ def main():
         kind_of[src.get('slug') or re.sub(r'\W+', '_', src.get('title') or 'src')] = src.get('kind') or 'world'
 
     fresh, failed, per_source = [], [], []
+    route = (cfg.get('live_route') or '').strip()
+    if route:
+        try:
+            got = live_route(route)
+            fresh += got
+            per_source.append('route=%d' % len(got))
+        except Exception as e:
+            failed.append('route (%s)' % type(e).__name__)
+            per_source.append('route=0')
     for src in cfg.get('telegram') or []:
         try:
             got = telegram(src)
@@ -201,7 +221,10 @@ def main():
     cutoff = (now - dt.timedelta(hours=KEEP_HOURS)).strftime('%Y-%m-%dT%H:%M:%S')
     merged = {}
     for it in prev_items + fresh:
-        key = it.get('id')
+        # the same post can arrive twice - once from the route (id 'channel/123') and once from this
+        # lane's own fetch (id 'tg:channel:channel/123'). The link is the post's real identity, and
+        # the fresh copy wins, so the route's classification replaces a bare 'sport'.
+        key = it.get('link') or it.get('id')
         when = it.get('post_time_utc') or ''
         if not key or when < cutoff:
             continue
@@ -209,14 +232,16 @@ def main():
         # the old builder classified some as announcement/injury and the app may branch on it.
         # Only a missing kind is filled, from the source list.
         if not it.get('kind'):
-            it['kind'] = kind_of.get(it.get('channel')) or 'sport'
+            it['kind'] = kind_of.get(it.get('channel')) or 'other'
         merged[key] = it
     items = sorted(merged.values(), key=lambda i: i.get('post_time_utc') or '', reverse=True)
 
     # a ticker fed by one chatty channel reads like that channel, so each source is capped too
     kept, per_kind, per_chan = [], {}, {}
     for it in items:
-        k = it.get('kind') or 'sport'
+        k = it.get('kind') or 'other'
+        if k not in ('world', 'sport'):
+            k = 'sport'   # the route's transfer/injury/lineup/announcement/other are all sport
         ch = it.get('channel') or '?'
         if per_kind.get(k, 0) >= CAP.get(k, 60):
             continue

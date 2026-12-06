@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Rebuild favorites_fixtures.json from the feeds we already own.
+
+Parent 2026-12-06 00:23Z: do not build a new FotMob/FilGoal/BBC reader. Derive the favourites feed from
+match_center + match_channels for the user's chosen teams: same teams, same kickoffs, and the channel.
+Fill kickoff_sources where the channels lane has it, leave the rest null with kickoff_agreement="unknown",
+and never invent a consensus. A frozen file that dies on 2026-12-18 is worse than a fresh file whose
+uncertain fields are labelled.
+
+Team identity: the three favourite teams are resolved to canon team ids (cid) by slug from the channels file
+itself, so a name variant ("مان يونايتد" vs "مانشستر يونايتد", "أسكو كارا" vs "أسكو دو كارا") cannot lose a
+fixture. Only a slug that maps to exactly one cid is used; a team with no unambiguous cid falls back to the
+cid recorded at 2026-12-06T00:24Z and says so in the file.
+
+Usage: build_favorites.py [--write]     (default: report only)
+"""
+import datetime
+import json
+import sys
+
+MC = '/downloads/match_channels.json'
+OUT = '/downloads/favorites_fixtures.json'
+
+HORIZON_DAYS = 14
+TEAMS = ['real_madrid', 'al_ahly', 'man_utd']
+NAMES_AR = {'real_madrid': 'ريال مدريد', 'al_ahly': 'الأهلي', 'man_utd': 'مانشستر يونايتد'}
+SLUGS = {'real_madrid': 'real-madrid', 'al_ahly': 'al-ahly-egypt', 'man_utd': 'manchester-united'}
+# read from match_channels.canon at 2026-12-06T00:24Z; only used when the slug lookup finds nothing
+CID_FALLBACK = {'real_madrid': 'ys:8633', 'al_ahly': 'ys:179097', 'man_utd': 'ys:10260'}
+
+
+def cids_from_slugs(rows):
+    """slug -> cid, only where the channels file itself maps that slug to exactly one cid."""
+    seen = {}
+    for r in rows:
+        can = r.get('canon')
+        if not can or can.count('|') != 2:
+            continue
+        _, hc, ac = can.split('|')
+        for slug, cid in ((r.get('home_slug'), hc), (r.get('away_slug'), ac)):
+            if not slug:
+                continue
+            seen.setdefault(slug, set()).add(cid)
+    return {s: next(iter(v)) for s, v in seen.items() if len(v) == 1}
+
+
+def broadcasts_of(row):
+    if 'broadcasts' in row:
+        return row['broadcasts']
+    out, seen = [], set()
+    for p in (row.get('pairs') or []):
+        key = (p.get('platform'), p.get('channel'), p.get('commentator'))
+        if key in seen or not (key[1] or key[2]):
+            continue
+        seen.add(key)
+        out.append({'platform': p.get('platform'), 'channel': p.get('channel'),
+                    'commentator_ar': p.get('commentator')})
+    return out
+
+
+CARRY_FIELDS = ('fotmob_match_id', 'filgoal_id', 'filgoal_url', 'fotmob_home_id', 'fotmob_away_id')
+
+
+def previous_by_key():
+    """Per-fixture identity fields already read from FilGoal/FotMob by the old builder, kept per match_key.
+    These are stable identifiers for the same fixture, so dropping them would break deep links for no gain;
+    they are carried with a marker instead of being silently lost or invented."""
+    try:
+        old = json.load(open(OUT))
+    except Exception:
+        return {}
+    return {m.get('match_key'): m for m in old.get('matches') or [] if m.get('match_key')}
+
+
+def agreement(src):
+    if not src:
+        return 'unknown', 0
+    vals = {v for v in src.values() if v}
+    if len(vals) <= 1:
+        return 'agree', len(src)
+    return 'disagree', len(src)
+
+
+def main():
+    write = '--write' in sys.argv
+    doc = json.load(open(MC))
+    rows = doc['matches']
+    slug2cid = cids_from_slugs(rows)
+    team_cid, cid_note = {}, {}
+    for t in TEAMS:
+        cid = slug2cid.get(SLUGS[t])
+        if cid:
+            team_cid[t] = cid
+            cid_note[t] = 'resolved by slug %s in match_channels.canon' % SLUGS[t]
+        else:
+            team_cid[t] = CID_FALLBACK[t]
+            cid_note[t] = 'fallback cid recorded 2026-12-06T00:24Z (slug %s not unique/absent)' % SLUGS[t]
+
+    today = datetime.datetime.utcnow().date()
+    lo = today.isoformat()
+    hi = (today + datetime.timedelta(days=HORIZON_DAYS - 1)).isoformat()
+
+    prev_index = previous_by_key()
+    try:
+        carried_at = json.load(open(OUT)).get('generated_at')
+    except Exception:
+        carried_at = None
+    matches, seen_keys = [], set()
+    for r in rows:
+        can = r.get('canon')
+        if not can or can.count('|') != 2:
+            continue
+        _, hc, ac = can.split('|')
+        team = next((t for t in TEAMS if team_cid[t] in (hc, ac)), None)
+        if not team:
+            continue
+        date = r.get('date') or (r.get('kickoff_utc') or '')[:10]
+        if not date or not (lo <= date <= hi):
+            continue
+        key = r.get('match_key') or can
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        oldrow = prev_index.get(key) or {}
+        carried = {}
+        for f in CARRY_FIELDS:
+            if r.get(f) in (None, '') and oldrow.get(f) not in (None, ''):
+                carried[f] = oldrow[f]
+        src = r.get('kickoff_sources') or None
+        agr, cnt = agreement(src)
+        bs = broadcasts_of(r)
+        row_out = {
+            'date': date,
+            'kickoff_gmt': (r.get('kickoff_utc') or '')[11:16],
+            'kickoff_utc': r.get('kickoff_utc'),
+            'competition': r.get('competition'),
+            'home': r.get('home_name_ar') or r.get('home'),
+            'away': r.get('away_name_ar') or r.get('away'),
+            'team': team,
+            'status': r.get('status'),
+            'pairs': [{'channel': b['channel'], 'commentator': b['commentator_ar'],
+                       'platform': b['platform'], 'sources': src} for b in bs],
+            'broadcasts': bs,
+            'commentator_state': r.get('commentator_state'),
+            'kickoff_sources': src,
+            'kickoff_source_count': cnt,
+            'kickoff_agreement': agr,
+            'kickoff_note': ('per-source kickoff evidence carried from match_channels.json' if src else
+                             'no per-source kickoff evidence in match_channels.json for this fixture: '
+                             'kickoff_utc is the channels lane resolution, not a claimed two-source confirmation'),
+            'fotmob_match_id': r.get('fotmob_match_id'),
+            'filgoal_id': r.get('filgoal_id'),
+            'filgoal_url': r.get('filgoal_url'),
+            'fotmob_home_id': r.get('fotmob_home_id'),
+            'fotmob_away_id': r.get('fotmob_away_id'),
+            'ys_match_id': r.get('ys_match_id'),
+            'match_key': r.get('match_key'),
+            'canon': can,
+            'home_slug': r.get('home_slug'),
+            'away_slug': r.get('away_slug'),
+            'legacy_match_key_ar': '%s|%s|%s|%s' % (date, (r.get('kickoff_utc') or '')[11:16],
+                                                    r.get('home_name_ar') or r.get('home') or '',
+                                                    r.get('away_name_ar') or r.get('away') or ''),
+            'slug_source': 'match_channels.json (home_slug/away_slug as published by the channels lane)',
+        }
+        for f, v in carried.items():
+            row_out[f] = v
+        if carried:
+            row_out['carried_from'] = ('favorites_fixtures.json @ %s (same match_key): %s'
+                                       % (carried_at, ', '.join(sorted(carried))))
+        matches.append(row_out)
+    matches.sort(key=lambda m: (m['kickoff_utc'] or '', m['match_key'] or ''))
+
+    out = {
+        'schema': 'favorites-fixtures/1',
+        'generated_at': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%S.%fZ'),
+        'kickoff_tz': 'UTC',
+        'horizon_days': HORIZON_DAYS,
+        'covers': '%s to %s (rolling %d-day window, rebuilt from the feeds every cycle)' % (lo, hi, HORIZON_DAYS),
+        'teams': TEAMS,
+        'team_names_ar': NAMES_AR,
+        'team_ids': team_cid,
+        'team_id_note': cid_note,
+        'policy': ('kickoff_utc is the channels lane resolution from match_channels.json. Per-source kickoff '
+                   'evidence is carried in kickoff_sources where the lane has it (kickoff_agreement computed '
+                   'from those values); where it does not, kickoff_agreement is "unknown" and no consensus is '
+                   'claimed. Channels come from match_channels.broadcasts: every platform/channel/commentator '
+                   'pair known for the fixture, deduped on the triple.'),
+        'sources': {
+            'match_channels': 'channels lane file in this repo (channels + per-source kickoff evidence)',
+            'match_center': 'fixture list and state (worker lane) - reaches this file through the channels lane',
+            'note': 'derived file: no FotMob/FilGoal/BBC read of its own since 2026-12-06T00:24Z',
+        },
+        'channel_note': 'channels are the commentators lane; this feed carries kickoff and channel only',
+        'matches': matches,
+    }
+    if write:
+        json.dump(out, open(OUT, 'w'), ensure_ascii=False, indent=1)
+        print('written', OUT)
+    per = {t: sum(1 for m in matches if m['team'] == t) for t in TEAMS}
+    print('window %s..%s matches=%d %s kickoff_sources=%d agreement=%s broadcasts=%d' % (
+        lo, hi, len(matches), per,
+        sum(1 for m in matches if m['kickoff_sources']),
+        {a: sum(1 for m in matches if m['kickoff_agreement'] == a) for a in ('agree', 'disagree', 'unknown')},
+        sum(len(m['broadcasts']) for m in matches)))
+    print('team cids', team_cid)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

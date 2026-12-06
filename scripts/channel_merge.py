@@ -25,6 +25,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MC = os.path.join(ROOT, 'match_channels.json')
 LOG = os.path.join(ROOT, 'channel_merge_log.json')
 ALIAS = os.path.join(ROOT, 'channel_alias_ar.json')
+LIVE_CENTER = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/match_center.json'
+# Higher wins. ysscores is the owner's primary source; telegram and its OCR lane cover the long tables
+# ysscores does not; the app's own published layer decides a row the sources disagree on.
+PRIORITY = {'app_feed': 3, 'ysscores': 2, 'telegram': 1, 'telegram-ocr': 1}
 SOURCES = ['ysscores', 'elgoal', 'filgoal', 'live-feed', 'goal.com', 'telegram', 'telegram-ocr',
            'app_feed']
 
@@ -207,15 +211,26 @@ def read_telegram(rows):
 def read_app_feed(rows):
     """The app's own published layer (match_center) is a source in its own right.
 
-    Owner 2026-12-06: it is the most complete layer for the Egyptian league and AFC, and a merge that drops a
-    value the app already shows is a regression. It is read ONLY where match_channels carries no channel at
-    all, so the merge cannot read back its own output and call it a second source agreeing.
+    Owner 2026-12-07: this layer is authoritative. Its value is the one served; a source that disagrees is
+    recorded disputed and does not remove the app's value. It never counts as a second source agreeing
+    (it is built from this file, so counting it would let the merge confirm its own output).
     """
     out, n = {}, 0
+    # 2026-12-07 (owner): the app does not read a file in this repo, it reads the worker directly:
+    # GET /v1/file/match_center.json. That is the layer the card shows, so it is the one read here; the
+    # repo copy is only a fallback and the health line says which one was used.
+    center, origin = None, None
     try:
-        center = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']
-    except Exception as e:  # noqa: BLE001
-        return {}, {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
+        import urllib.request
+        req = urllib.request.Request(LIVE_CENTER, headers={'User-Agent': 'madrid-live-bot'})
+        center = json.loads(urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace'))['matches']
+        origin = 'live worker'
+    except Exception:  # noqa: BLE001
+        try:
+            center = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']
+            origin = 'repo copy'
+        except Exception as e:  # noqa: BLE001
+            return {}, {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
     by_key = {m['match_key']: m for m in rows}
     for c in center:
         k = c.get('match_key')
@@ -224,13 +239,11 @@ def read_app_feed(rows):
         m = by_key.get(k)
         if not m:
             continue
-        if any(b.get('channel') for b in m.get('broadcasts') or []) or any(
-                p.get('channel') for p in m.get('pairs') or []):
-            continue  # the file already carries a channel: this layer would only echo it back
         out.setdefault(k, []).append({'platform': None, 'channel': c['channel_ar'],
-                                      'commentator': c.get('commentator_ar')})
+                                      'commentator': c.get('commentator_ar'),
+                                      'authoritative': True})
         n += 1
-    return out, {'ok': True, 'matches': len(out), 'records': n}
+    return out, {'ok': True, 'origin': origin, 'matches': len(out), 'records': n}
 
 
 def read_telegram_ocr(rows):
@@ -257,6 +270,7 @@ def read_not_implemented(name):
 def merge_match(recs_by_source, ids):
     """(platform, channel_id) -> one row. Presence beats absence; two real values are both kept."""
     keyed = {}
+    by_cid = {}
     for src, recs in recs_by_source.items():
         for rec in recs:
             ch, com = rec.get('channel'), rec.get('commentator')
@@ -265,14 +279,22 @@ def merge_match(recs_by_source, ids):
             k = (norm(plat) or None, cid or norm(ch) or '')
             if not k[1]:
                 continue
+            if plat is None and cid in by_cid:
+                # the app's layer carries no platform: it belongs to the slot that channel already has,
+                # otherwise the same channel lands on the card twice.
+                k = by_cid[cid]
+            elif plat is not None and cid:
+                by_cid.setdefault(cid, k)
             slot = keyed.setdefault(k, {'platform': plat, 'channel': None, 'channel_id': cid,
-                                        'com': [], 'ch': []})
+                                        'com': [], 'ch': [], 'auth': []})
+            if rec.get('authoritative'):
+                slot['auth'].append(src)
             if ch:
                 slot['ch'].append((src, ch))
             if com:
                 slot['com'].append((src, com))
     out = []
-    for (_, _cid), slot in keyed.items():
+    for (_plat, _cid), slot in keyed.items():
         ch_vals = {}
         for src, ch in slot['ch']:
             ch_vals.setdefault(norm(ch), []).append((src, ch))
@@ -281,19 +303,54 @@ def merge_match(recs_by_source, ids):
             com_vals.setdefault(norm(com), []).append((src, com))
         def arabic(v):
             return any('\u0600' <= c <= '\u06ff' for c in v)
+        auth = set(slot['auth'])
+        def pick(vals, shortest=False):
+            # owner 2026-12-07, in his words: yalla shoot (ysscores) is the primary source, telegram
+            # covers the long tables it does not cover, and the app's own feed decides a disputed row.
+            # The highest-priority source that carries a value gives the served one; the rest are kept
+            # as variants, so a source that disagrees never strips the winner's value.
+            flat = sum(vals.values(), [])
+            if not flat:
+                return None
+            best = max(PRIORITY.get(src, 0) for src, _ in flat)
+            top = [v for src, v in flat if PRIORITY.get(src, 0) == best]
+            cnt = {}
+            for v in top:
+                cnt[v] = cnt.get(v, 0) + 1
+            # deterministic: most sources, then longest, then lexicographic. A set() here made two runs
+            # of the same inputs write different channel names.
+            if shortest:
+                # a channel: the plain label beats a combined one ("StarzPlay" over "stc tv / StarzPlay"),
+                # which would repeat a platform that already has its own row on the card.
+                return sorted(cnt, key=lambda v: (-cnt[v], len(v), v))[0]
+            return sorted(cnt, key=lambda v: (-cnt[v], -len(v), v))[0]
+        # a channel name reaches the card, so a value the alias table cannot resolve as an Arabic channel
+        # name never wins it - the app layer carries some Latin labels ("beIN SPORTS 1", "stc tv / StarzPlay")
+        # and those must not replace the Arabic name the card renders.
+        def tier(pred):
+            return {k2: v2 for k2, v2 in ch_vals.items() if all(pred(v3) for _, v3 in v2)}
+        # A name the alias table knows in Arabic wins; then any Arabic name; then a Latin label the alias
+        # table knows; a combined label like "stc tv / StarzPlay" is none of those and never wins a slot
+        # that has a better one.
+        known_ch = (tier(lambda v3: arabic(v3) and norm(v3) in ids) or tier(arabic)
+                    or tier(lambda v3: norm(v3) in ids))
         cand = [v for _, v in sum(ch_vals.values(), [])]
-        channel = next((v for v in cand if arabic(v)), max(ch_vals.values(), key=len)[0][1]) if cand else None
-        com = max(com_vals.values(), key=len)[0][1] if com_vals else None
+        channel = pick(known_ch, True) or pick(ch_vals, True) or (
+            next((v for v in cand if arabic(v)), max(ch_vals.values(), key=len)[0][1]) if cand else None)
+        com = pick(com_vals) or (max(com_vals.values(), key=len)[0][1] if com_vals else None)
+        # an echo of our own published value is not a second source agreeing, so it never confirms.
+        agreeing = [x for x in slot['ch'] + slot['com'] if x[0] not in auth]
+        other_com = {v for src, v in sum(com_vals.values(), []) if v != com}
         row = {
             'platform': slot['platform'],
             'channel': channel,
             'channel_id': slot['channel_id'],
             'commentator_ar': com,
-            'state': 'disputed' if len(com_vals) > 1 else (
-                'confirmed' if (len(slot['ch']) + len(slot['com'])) > 1 else 'single'),
+            'state': 'disputed' if other_com else (
+                'confirmed' if len(agreeing) > 1 else 'single'),
         }
-        if len(com_vals) > 1:
-            row['commentator_variants'] = sorted({v for _, v in sum(com_vals.values(), [])})
+        if other_com:
+            row['commentator_variants'] = sorted({com} | other_com)
         row['_attr'] = {'channel': slot['ch'], 'commentator': slot['com'],
                         'sources': sorted({s for s, _ in slot['ch'] + slot['com']})}
         out.append(row)

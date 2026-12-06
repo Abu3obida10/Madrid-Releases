@@ -166,6 +166,10 @@ def write(path, obj):
 def fetch(args):
     max_pages = int(args.get('--max-pages', '14'))
     dry = '--dry-run' in args
+    # --verify-existing also fetches rows that already carry a channel, so a second source can
+    # confirm or contradict what the app shows today. Empty rows still come first (they are the
+    # bigger gap), then the ones already filled.
+    verify = '--verify-existing' in args
     pub = load(CHANNELS, None)
     if not pub or 'matches' not in pub:
         sys.exit('match_channels.json not found next to this script')
@@ -178,7 +182,7 @@ def fetch(args):
         k = kickoff(row)
         if not k or not (t0 - dt.timedelta(hours=LOOKBACK_H) <= k <= t0 + dt.timedelta(hours=LOOKAHEAD_H)):
             continue
-        if has_channel(row):
+        if has_channel(row) and not verify:
             continue
         prev = have.get(row.get('match_key'))
         if prev:
@@ -190,13 +194,13 @@ def fetch(args):
             close = k - t0 < dt.timedelta(hours=SOON_H)
             if prev.get('channel') or (age_h < REFRESH_H and not close):
                 continue
-        todo.append((k, row))
-    todo.sort(key=lambda x: x[0])
+        todo.append((has_channel(row), k, row))
+    todo.sort(key=lambda x: (x[0], x[1]))
     print('targets without a channel in the window: %d (this run: %d)' % (len(todo), min(len(todo), max_pages)))
     if not todo:
         return 0
 
-    need_tomorrow = any(k.date() > t0.date() for k, _ in todo[:max_pages])
+    need_tomorrow = any(k.date() > t0.date() for _h, k, _r in todo[:max_pages])
     gap = float(args.get('--gap', GAP))
     idx = ys_index(need_tomorrow, gap)
     if not idx:
@@ -204,7 +208,7 @@ def fetch(args):
         return 0
 
     got = 0
-    for i, (k, row) in enumerate(todo[:max_pages]):
+    for i, (_hc, k, row) in enumerate(todo[:max_pages]):
         home = row.get('home_name_ar') or row.get('home')
         away = row.get('away_name_ar') or row.get('away')
         score, mid, swapped = best_match(home, away, idx)
@@ -229,6 +233,8 @@ def fetch(args):
                'kickoff_utc': row.get('kickoff_utc'), 'fetched_at': stamp(),
                'source': 'ysscores', 'match_score': round(score, 2), 'home_away_swapped': swapped}
         rec.update(info)
+        sc, rg = scope_of(info.get('channel'), row.get('competition'))
+        rec['broadcast_scope'], rec['region'] = sc, rg
         rec['channel_state'] = 'listed' if info.get('channel') else 'not_listed'
         have[row['match_key']] = rec
         print('  %-30s %-24s channel=%s commentator=%s' % (
@@ -260,6 +266,81 @@ def chan_id(c):
     return re.sub(r'[^a-z0-9\u0621-\u064a]+', ' ', t).strip()
 
 
+COUNTRY_CODES = {'TR', 'NL', 'DE', 'FR', 'IT', 'ES', 'PT', 'US', 'BR', 'ZA', 'SA', 'EG', 'MA', 'TN', 'DZ',
+                 'GB', 'EN', 'CH', 'AT', 'BE', 'GR', 'PL', 'CZ', 'SK', 'HR', 'RS', 'UA', 'RU', 'SE',
+                 'NO', 'DK', 'JP', 'KR', 'AU', 'MX', 'AR', 'IQ', 'AE', 'QA', 'KW', 'JO', 'LB', 'LY',
+                 'SD', 'SY', 'YE', 'OM', 'BH', 'IR', 'IL', 'CA', 'CN', 'IN', 'NG', 'KE'}
+ARABIC_MARKERS = ('bein', 'بي إن', 'بي ان', 'بى إن', 'stc', 'شاهد', 'mbc', 'ثمانية', 'thmanyah',
+                  'دبي الرياضية', 'دبي', 'ssc', 'أون سبورت', 'on sport', 'اون سبورت', 'النهار', 'dmc',
+                  'الشروق', 'المغربية', 'الرياضية', 'الرياضيه', 'أبوظبي', 'ابوظبي', 'الكويت الرياضية',
+                  'السعودية الرياضية', 'تليفزيون', 'قناة', 'starzplay', 'starz play', 'شاشا', 'shasha',
+                  'shahid', 'osn', 'watch it', 'watchit', 'jawwy', 'جوي', 'تود', 'tod tv', 'الكأس',
+                  'time sport', 'on time', 'الحدث', 'extra news', 'cbc', 'صدى البلد')
+# broadcaster -> the country whose feed it is. Only names that are unambiguous go in here; anything
+# else keeps region null rather than a guess (the app branches on this enum, so a wrong region is
+# worse than no region).
+LOCAL_BROADCASTERS = (
+    ('ziggo', 'NL'), ('espn', 'US'), ('fox sports', 'US'), ('supersport', 'ZA'), ('movistar', 'ES'),
+    ('canal+', 'FR'), ('canal plus', 'FR'), ('sky sport', 'DE'), ('sky sports', 'GB'), ('dazn', 'GB'),
+    ('sport1', 'DE'), ('tnt sports', 'GB'), ('tnt', 'BR'), ('premiere', 'BR'), ('globosat', 'BR'),
+    ('spor toto', 'TR'), ('tivibu', 'TR'), ('trt', 'TR'), ('digiturk', 'TR'), ('ssc', 'SA'),
+    ('sky italia', 'IT'), ('now tv', 'IT'), ('dazn italia', 'IT'), ('rtl', 'DE'), ('ard', 'DE'),
+    ('zdf', 'DE'), ('rtbf', 'BE'), ('vtm', 'BE'), ('play sports', 'BE'), ('eleven', 'PT'),
+    ('sport tv', 'PT'), ('cosmote', 'GR'), ('nova sport', 'GR'), ('arena sport', 'RS'),
+    ('sport klub', 'SK'), ('ct sport', 'CZ'), ('polsat', 'PL'), ('canal+ sport', 'PL'),
+)
+COMP_REGION = (
+    ('التركي', 'TR'), ('الهولندي', 'NL'), ('البرتغالي', 'PT'), ('السويسري', 'CH'), ('النمساوي', 'AT'),
+    ('التونسية', 'TN'), ('المغربية', 'MA'), ('الجزائرية', 'DZ'), ('جنوب إفريقيا', 'ZA'),
+    ('الأمريكي', 'US'), ('البرازيل', 'BR'), ('الإنجليزي', 'GB'), ('الإسباني', 'ES'),
+    ('الإيطالي', 'IT'), ('الفرنسي', 'FR'), ('الألماني', 'DE'), ('السعودي', 'SA'),
+    ('الأردني', 'JO'), ('العراقي', 'IQ'), ('المصري', 'EG'), ('الإماراتي', 'AE'), ('القطري', 'QA'),
+    ('الكويتي', 'KW'), ('البحريني', 'BH'), ('العماني', 'OM'), ('اليمني', 'YE'), ('السوري', 'SY'),
+    ('اللبناني', 'LB'), ('الليبي', 'LY'), ('السوداني', 'SD'), ('اليوناني', 'GR'), ('الروسي', 'RU'),
+    ('البلجيكي', 'BE'), ('الدنماركي', 'DK'), ('السويدي', 'SE'), ('النرويجي', 'NO'), ('البولندي', 'PL'),
+    ('التشيكي', 'CZ'), ('الكرواتي', 'HR'), ('الصربي', 'RS'), ('الأوكراني', 'UA'), ('الياباني', 'JP'),
+    ('الكوري', 'KR'), ('الأسترالي', 'AU'), ('المكسيكي', 'MX'), ('الأرجنتيني', 'AR'),
+)
+
+
+def scope_of(channel, competition=None):
+    """(broadcast_scope, region) for one channel name.
+
+    arabic  - a pan-Arab or Arabic-language broadcaster the user in Egypt can actually watch;
+    local   - the broadcaster of the country the match is played in (beIN Sports HD 2 TR);
+    unknown - named by neither table, so nothing is claimed.
+    """
+    c = (channel or '').lower()
+    if not c:
+        return None, None
+    # A feed that names its own country ("beIN Sports HD 2 TR") is the host country's broadcaster even
+    # though the brand is Arabic, so the country token is checked before the Arabic markers.
+    for m in re.finditer(r'\b([A-Z]{2})\b', channel or ''):
+        if m.group(1) in COUNTRY_CODES:
+            return 'local', m.group(1)
+    for m in ARABIC_MARKERS:
+        if m in c:
+            return 'arabic', None
+    # A name written in Arabic is an Arabic channel; the competition's country says nothing about the
+    # language of the feed (StarzPlay is Arabic even on a Serie A match).
+    if re.search(r'[\u0621-\u064a]', channel or ''):
+        return 'arabic', None
+    region = None
+    for name, reg in LOCAL_BROADCASTERS:
+        if name in c:
+            region = reg
+            break
+    if region is None and competition:
+        for key, reg in COMP_REGION:
+            if key in competition:
+                region = reg
+                break
+    m = re.search(r'\b([A-Z]{2})\b', channel or '')
+    if region is None and m:
+        region = m.group(1)
+    return 'local', region
+
+
 def apply_layer(args):
     dry = '--dry-run' in args
     pub = load(CHANNELS, None)
@@ -271,6 +352,17 @@ def apply_layer(args):
         return 0
     by_key = {r.get('match_key'): r for r in pub['matches']}
     added = pairs_added = comm_added = 0
+    # every pair in the file carries a scope, not only the ones this run touched: the app sorts on it
+    scoped = 0
+    rescore = '--rescore' in args
+    for r0 in pub['matches']:
+        for pr in r0.get('pairs') or []:
+            if 'broadcast_scope' not in pr or rescore:
+                sc0, rg0 = scope_of(pr.get('channel'), r0.get('competition'))
+                pr['broadcast_scope'], pr['region'] = sc0, rg0
+                scoped += 1
+    if scoped:
+        print('scope backfilled on %d pairs' % scoped)
     for rec in layer['matches']:
         row = by_key.get(rec.get('match_key'))
         if row is None:
@@ -280,12 +372,28 @@ def apply_layer(args):
         if ch:
             ids = {chan_id(p.get('channel')) for p in (row.get('pairs') or [])}
             if chan_id(ch) not in ids:
-                row.setdefault('pairs', []).append({
-                    'channel': ch, 'commentator': cm or None,
-                    'sources': ['ysscores'], 'platform': None,
-                    'tags': [{'origin': 'ys', 'source': 'ysscores'}],
-                    'origin': 'ys', 'origin_set': ['ys'],
-                    'source_label': 'ysscores.com', 'channel_id': chan_id(ch)})
+                sc, rg = rec.get('broadcast_scope'), rec.get('region')
+                pair = {'channel': ch, 'commentator': cm or None,
+                        'sources': ['ysscores'], 'platform': None,
+                        'tags': [{'origin': 'ys', 'source': 'ysscores'}],
+                        'origin': 'ys', 'origin_set': ['ys'],
+                        'source_label': 'ysscores.com', 'channel_id': chan_id(ch),
+                        'broadcast_scope': sc, 'region': rg}
+                previous = [p.get('channel') for p in (row.get('pairs') or []) if p.get('channel')]
+                # Parent 2026-12-06 00:51Z: keep the old pair (nothing is deleted) but the app must show
+                # the channel that is true today. ysscores is a live read of today's page and agreed with
+                # the goal.com/ar table on the one row we could check both ways, so its pair goes FIRST and
+                # the single field the app reads is set to it. The disagreement stays on the row.
+                row.setdefault('pairs', []).insert(0, pair)
+                if previous:
+                    row.setdefault('broadcast_conflict', []).append({
+                        'kept_after': previous, 'chosen': ch, 'source': 'ysscores',
+                        'fetched_at': rec.get('fetched_at'),
+                        'reason': 'ysscores match page names a different channel than the one already '
+                                  'published; the published value is kept as a later pair, not deleted'})
+                row['channel'] = ch
+                if cm:
+                    row['commentator_ar'] = cm
                 pairs_added += 1
                 changed = True
             elif cm:
@@ -296,6 +404,10 @@ def apply_layer(args):
                         changed = True
                         break
         if changed:
+            for pr in row.get('pairs') or []:
+                if 'broadcast_scope' not in pr or rescore:
+                    sc2, rg2 = scope_of(pr.get('channel'), row.get('competition'))
+                    pr['broadcast_scope'], pr['region'] = sc2, rg2
             origins = set()
             for p in row.get('pairs') or []:
                 origins.update(p.get('origin_set') or [p.get('origin')] if p.get('origin') else [])
@@ -305,15 +417,19 @@ def apply_layer(args):
             if any(p.get('commentator') for p in row.get('pairs') or []):
                 row['commentator_state'] = 'announced'
             added += 1
-    if not added:
+    if not added and not scoped:
         print('layer already applied - no change')
         return 0
     if dry:
         print('WOULD apply: %d rows, %d pairs, %d commentators' % (added, pairs_added, comm_added))
         return 0
     pub['updated'] = stamp()
+    pub['broadcast_scope_rule'] = ('broadcast_scope: arabic = a pan-Arab or Arabic-language channel the user '
+                                   'in Egypt can watch; local = the broadcaster of the country the match is '
+                                   'played in (region = ISO country); unknown = neither table names it, so '
+                                   'nothing is claimed. Arabic sorts first in broadcasts.')
     write(CHANNELS, pub)
-    print('applied: %d rows, %d channel pairs, %d commentators' % (added, pairs_added, comm_added))
+    print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped' % (added, pairs_added, comm_added, scoped))
     return 0
 
 

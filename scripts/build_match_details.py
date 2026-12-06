@@ -1,0 +1,614 @@
+#!/usr/bin/env python3
+"""Build per-match lineup files and per-team blocks from FotMob pages.
+
+Why per-match files: the app runs on a TV with 1 GB of RAM and loads the lineup only when the
+lineup tab is opened. One 4 MB match_lineups.json would be read by every screen; a 6 KB file per
+match is read by one screen.
+
+Sources: the FotMob match page (https://www.fotmob.com/match/<id>) and team page
+(https://www.fotmob.com/teams/<id>/overview). The /api/matchDetails and /api/teams endpoints answer
+404/401, so the pages are read and their __NEXT_DATA__ JSON parsed. Nothing is invented: a field the
+page does not carry stays absent, and a lineup FotMob marks as predicted/lastStarting11/unavailable is
+never written as an announced lineup.
+
+Arabic names: FotMob carries Latin names only. A name is Arabic from player_names_ar.json when that
+file has it (name_ar_source="curated", with its own source_url), else transliterated by the rules
+below (name_ar_source="generated"), else absent with name_ar_source="missing". name_latin is always
+kept.
+
+Usage: build_match_details.py [--write] [--limit N] [--only-match KEY] [--skip-teams]
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+LINEUP_DIR = 'lineups'
+TEAM_DIR = 'team_blocks'
+INDEX = 'lineups_index.json'
+TEAM_INDEX = 'team_blocks_index.json'
+
+# ---------------------------------------------------------------- transliteration
+MULTI = [('tch', 'تش'), ('sch', 'ش'), ('ch', 'تش'), ('sh', 'ش'), ('kh', 'خ'), ('gh', 'غ'),
+         ('dj', 'ج'), ('ph', 'ف'), ('th', 'ث'), ('ck', 'ك'), ('qu', 'ك'), ('ou', 'و'),
+         ('ci', 'سي'), ('ce', 'سي'),
+         ('oo', 'و'), ('ee', 'ي'), ('ea', 'ي'), ('ie', 'ي'), ('ai', 'اي'), ('ay', 'اي'),
+         ('ei', 'اي'), ('ey', 'اي'), ('au', 'او'), ('aw', 'او'), ('ya', 'يا'), ('yo', 'يو'), ('ju', 'جو')]
+
+# Latin words whose Arabic is not a transliteration: the common football first names and surnames.
+# Word level, so "Mohamed Salah" resolves both halves. Anything not here goes through the rules.
+WORD_AR = {
+    'mohamed': 'محمد', 'mohammed': 'محمد', 'muhammad': 'محمد', 'mohamad': 'محمد', 'ahmed': 'أحمد',
+    'ahmad': 'أحمد', 'ali': 'علي', 'hassan': 'حسن', 'hussein': 'حسين', 'hussain': 'حسين',
+    'omar': 'عمر', 'youssef': 'يوسف', 'yousef': 'يوسف', 'ibrahim': 'إبراهيم', 'khalid': 'خالد',
+    'khaled': 'خالد', 'saad': 'سعد', 'salem': 'سالم', 'abdullah': 'عبدالله', 'abdallah': 'عبدالله',
+    'abdul': 'عبد', 'karim': 'كريم', 'tariq': 'طارق', 'walid': 'وليد', 'sami': 'سامي',
+    'hossam': 'حسام', 'mostafa': 'مصطفى', 'mustafa': 'مصطفى', 'mahmoud': 'محمود', 'amr': 'عمرو',
+    'messi': 'ميسي', 'ronaldo': 'رونالدو', 'cristiano': 'كريستيانو', 'neymar': 'نيمار',
+    'mbappe': 'مبابي', 'salah': 'صلاح', 'benzema': 'بنزيمة', 'modric': 'مودريتش', 'kroos': 'كروس',
+    'lewandowski': 'ليفاندوفسكي', 'haaland': 'هالاند', 'kane': 'كين', 'vinicius': 'فينيسيوس',
+    'rodrygo': 'رودريغو', 'bellingham': 'بيلينغهام', 'courtois': 'كورتوا', 'oblak': 'أوبلاك',
+    'kimmich': 'كيميش', 'neuer': 'نوير', 'sanchez': 'سانشيز', 'silva': 'سيلفا', 'santos': 'سانتوس',
+    'pereira': 'بيريرا', 'oliveira': 'أوليفيرا', 'souza': 'سوزا', 'lopez': 'لوبيز', 'garcia': 'غارسيا',
+    'martinez': 'مارتينيز', 'gonzalez': 'غونزاليس', 'rodriguez': 'رودريغيز', 'fernandez': 'فرنانديز',
+    'hernandez': 'هيرنانديز', 'diaz': 'دياز', 'ruiz': 'رويز', 'moreno': 'مورينو', 'romero': 'روميرو',
+    'torres': 'توريس', 'ramos': 'راموس', 'juan': 'خوان', 'jose': 'خوسيه', 'luis': 'لويس',
+    'carlos': 'كارلوس', 'diego': 'دييغو', 'fernando': 'فرناندو', 'ricardo': 'ريكاردو', 'pedro': 'بيدرو',
+    'marcos': 'ماركوس', 'lucas': 'لوكاس', 'gabriel': 'غابرييل', 'rafael': 'رافاييل', 'bruno': 'برونو',
+    'joao': 'جواو', 'thiago': 'تياغو', 'mateus': 'ماتيوس', 'fabio': 'فابيو', 'marco': 'ماركو',
+    'alessandro': 'أليساندرو', 'andrea': 'أندريا', 'luca': 'لوكا', 'davide': 'دافيدي',
+    'simone': 'سيموني', 'franco': 'فرانكو', 'santiago': 'سانتياغو', 'agustin': 'أغوستين',
+    'emiliano': 'إميليانو', 'sergio': 'سيرجيو', 'alvaro': 'ألفارو', 'mikel': 'ميكل', 'iker': 'إيكر',
+    'unai': 'أوناي', 'ander': 'أندر', 'stadium': 'ملعب', 'arena': 'أرينا', 'park': 'بارك',
+    'city': 'سيتي', 'united': 'يونايتد', 'real': 'ريال', 'sporting': 'سبورتينغ', 'club': 'كلوب',
+}
+VOWELS = 'aeiou'
+SINGLE = {'a': 'ا', 'b': 'ب', 'c': 'ك', 'd': 'د', 'e': 'ي', 'f': 'ف', 'g': 'غ', 'h': 'ه',
+          'i': 'ي', 'j': 'ج', 'k': 'ك', 'l': 'ل', 'm': 'م', 'n': 'ن', 'o': 'و', 'p': 'ب',
+          'q': 'ك', 'r': 'ر', 's': 'س', 't': 'ت', 'u': 'و', 'v': 'ف', 'w': 'و', 'x': 'كس',
+          'y': 'ي', 'z': 'ز',
+          'ç': 'تش', 'ñ': 'ني', 'ü': 'و', 'ö': 'و', 'ä': 'ا', 'å': 'ا', 'ø': 'و', 'æ': 'اي',
+          'ß': 'س', 'é': 'ي', 'è': 'ي', 'ê': 'ي', 'ë': 'ي', 'á': 'ا', 'à': 'ا', 'â': 'ا',
+          'ã': 'ا', 'í': 'ي', 'ì': 'ي', 'î': 'ي', 'ó': 'و', 'ò': 'و', 'ô': 'و', 'õ': 'و',
+          'ú': 'و', 'ù': 'و', 'û': 'و', 'ý': 'ي', 'ğ': 'غ', 'ı': 'ي', 'ş': 'ش', 'ż': 'ز',
+          'ź': 'ز', 'ł': 'ل', 'ń': 'ن', 'ć': 'تش', 'ś': 'ش', 'ř': 'ر', 'č': 'تش', 'š': 'ش',
+          'ž': 'ز', 'đ': 'د', 'ð': 'د', 'þ': 'ث'}
+
+
+def translit_word(w):
+    low = w.lower()
+    if low in WORD_AR:
+        return WORD_AR[low]
+    # a doubled consonant is one sound: "Eddie" -> "Edie", "Fallou" -> "Falou"
+    low = re.sub(r'([bcdfgklmnprstzv])\1', r'\1', low)
+    out = []
+    i = 0
+    if low and low[0] in VOWELS:
+        # a name that opens on a vowel takes the hamza form: Alex -> أليكس, Eddie -> إيدي
+        first = {'a': 'أ', 'e': 'إي', 'i': 'إي', 'o': 'أو', 'u': 'أو'}[low[0]]
+        out.append(first)
+        i = 1
+    while i < len(low):
+        for a, b in MULTI:
+            if low.startswith(a, i):
+                out.append(b)
+                i += len(a)
+                break
+        else:
+            c = low[i]
+            out.append(SINGLE.get(c, ''))
+            i += 1
+    return ''.join(out)
+
+
+def translit(name):
+    parts = [translit_word(p) for p in re.split(r'[\s\-\.]+', (name or '').strip()) if p]
+    s = ' '.join(p for p in parts if p)
+    return s or None
+
+
+def load_curated():
+    try:
+        d = json.load(open(os.path.join(ROOT, 'player_names_ar.json'), encoding='utf-8'))
+        out = {}
+        for latin, v in (d.get('names') or {}).items():
+            if isinstance(v, dict) and v.get('ar'):
+                out[latin.strip().lower()] = {'ar': v['ar'], 'url': v.get('source_url'), 'source': v.get('source')}
+        return out
+    except Exception:
+        return {}
+
+
+CURATED = load_curated()
+
+
+def name_block(latin, url):
+    """Every name carries its Latin original and where the Arabic came from."""
+    latin = (latin or '').strip()
+    c = CURATED.get(latin.lower())
+    if c:
+        return {'name_latin': latin, 'name_ar': c['ar'], 'name_ar_source': 'curated',
+                'name_ar_source_url': c.get('url') or url, 'source_url': url}
+    g = translit(latin)
+    if g:
+        return {'name_latin': latin, 'name_ar': g, 'name_ar_source': 'generated', 'source_url': url}
+    return {'name_latin': latin, 'name_ar': None, 'name_ar_source': 'missing', 'source_url': url}
+
+
+VENUE_WORD = {'stadium': 'ملعب', 'arena': 'صالة', 'ground': 'ملعب', 'park': 'بارك', 'field': 'فيلد'}
+
+
+def venue_block(name, url):
+    """The ground: Latin original, an Arabic form, and where the Arabic came from. Same contract as a name.
+
+    Arabic puts the kind of place first: "BMO Stadium" is ملعب بمو, not بمو ملعب.
+    """
+    latin = (name or '').strip()
+    if not latin:
+        return None
+    words = latin.split()
+    tail = words[-1].lower().strip('.') if words else ''
+    if len(words) > 1 and tail in VENUE_WORD:
+        head = translit(' '.join(words[:-1]))
+        g = ('%s %s' % (VENUE_WORD[tail], head)).strip() if head else VENUE_WORD[tail]
+    else:
+        g = translit(latin)
+    return {'name': latin, 'name_ar': g, 'name_ar_source': 'generated' if g else 'missing', 'source_url': url}
+
+
+# ---------------------------------------------------------------- fetching
+def get_json(url, tries=3):
+    last = None
+    for _ in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': UA})
+            try:
+                html = urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
+            except urllib.error.HTTPError as e:
+                if e.code in (301, 302, 307, 308):
+                    loc = e.headers.get('location') or ''
+                    if loc.startswith('/'):
+                        loc = 'https://www.fotmob.com' + loc
+                    html = urllib.request.urlopen(urllib.request.Request(loc, headers={'User-Agent': UA}), timeout=25).read().decode('utf-8', 'replace')
+                else:
+                    raise
+            m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+            if not m:
+                return None
+            return json.loads(m.group(1))['props']['pageProps']
+        except Exception as e:  # noqa: BLE001 - one retry loop, the error is recorded by the caller
+            last = e
+            time.sleep(1)
+    raise last
+
+
+def slug(key):
+    return re.sub(r'[^A-Za-z0-9]+', '_', key).strip('_')
+
+
+def now():
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+def match_page(mid):
+    pp = get_json('https://www.fotmob.com/match/%s' % mid)
+    c = (pp or {}).get('content') or {}
+    lu = c.get('lineup') or {}
+    ib = ((c.get('matchFacts') or {}).get('infoBox') or {})
+    venue = ib.get('Stadium') or {}
+    ref = ib.get('Referee') or {}
+    murl = 'https://www.fotmob.com/match/%s' % mid
+    vb = venue_block(venue.get('name'), murl) if venue else None
+    if vb:
+        vb.update({'city': venue.get('city'), 'country': venue.get('country'),
+                   'capacity': venue.get('capacity'), 'surface': venue.get('surface')})
+    rb = None
+    if ref.get('text'):
+        rb = {'name': ref.get('text'), 'country': ref.get('country'), 'id': ref.get('id'),
+              **name_block(ref.get('text'), murl)}
+    out = {'lineup_type': lu.get('lineupType'), 'source': lu.get('source'),
+           'venue': vb,
+           'referee': rb,
+           'sides': {}}
+    for side in ('homeTeam', 'awayTeam'):
+        s = lu.get(side) or {}
+        out['sides'][side] = {
+            'team_id': s.get('id'), 'team_name_latin': s.get('name'), 'formation': s.get('formation'),
+            'coach': name_block((s.get('coach') or {}).get('name'), 'https://www.fotmob.com/match/%s' % mid) if (s.get('coach') or {}).get('name') else None,
+            'starters': [{
+                'player_id': p.get('id'), 'shirt_number': p.get('shirtNumber'),
+                'position_id': p.get('positionId'),
+                'x': ((p.get('horizontalLayout') or {}).get('x')),
+                'y': ((p.get('horizontalLayout') or {}).get('y')),
+                **name_block(p.get('name'), 'https://www.fotmob.com/match/%s' % mid)} for p in (s.get('starters') or [])],
+            'bench': [{
+                'player_id': p.get('id'), 'shirt_number': p.get('shirtNumber'),
+                'position_id': p.get('positionId'),
+                **name_block(p.get('name'), 'https://www.fotmob.com/match/%s' % mid)} for p in (s.get('subs') or [])],
+        }
+    return out
+
+
+def photo(pid):
+    """FotMob's own player image, addressed by the id the page gave us (never a guessed id)."""
+    return 'https://images.fotmob.com/image_resources/playerimages/%s.png' % pid if pid else None
+
+
+def team_page(tid):
+    pp = get_json('https://www.fotmob.com/teams/%s/overview' % tid)
+    fb = (pp or {}).get('fallback') or {}
+    if not fb:
+        return None
+    team = fb[list(fb)[0]]
+    det = team.get('details') or {}
+    ov = team.get('overview') or {}
+    st = team.get('stats') or {}
+    groups = (team.get('squad') or {}).get('squad') or []
+    url = 'https://www.fotmob.com/teams/%s/overview' % tid
+
+    squad, coach, pos = [], None, {}
+    for g in groups:
+        for m in g.get('members') or []:
+            role = ((m.get('role') or {}).get('key') or '')
+            if role == 'coach' or g.get('title') == 'coach':
+                coach = name_block(m.get('name'), url)
+                continue
+            desc = m.get('positionIdsDesc')
+            if m.get('id'):
+                pos[str(m['id'])] = desc
+            squad.append({'player_id': m.get('id'), 'shirt_number': m.get('shirtNumber'), 'position': desc,
+                          'age': m.get('age'), 'country': m.get('cname') or m.get('ccode'),
+                          'goals': m.get('goals'), 'assists': m.get('assists'),
+                          'yellow_cards': m.get('ycards'), 'red_cards': m.get('rcards'),
+                          'group': g.get('title'), 'photo': photo(m.get('id')),
+                          'market_value': m.get('transferValue'),
+                          **name_block(m.get('name'), url)})
+
+    form = []
+    for f in (ov.get('teamForm') or [])[:5]:
+        t = f.get('tooltipText') or {}
+        form.append({'date': (f.get('date') or {}).get('utcTime'), 'result': f.get('resultString'),
+                     'score': f.get('score'), 'home': t.get('homeTeam'), 'away': t.get('awayTeam'),
+                     'tournament': f.get('tournamentName'),
+                     'match_url': 'https://www.fotmob.com' + (f.get('linkToMatch') or '') if f.get('linkToMatch') else None})
+
+    team_stats = {}
+    for row in st.get('teams') or []:
+        h = (row.get('header') or '').strip().lower()
+        v = (row.get('participant') or {}).get('value')
+        if h:
+            team_stats[h] = v
+
+    table = {}
+    tl = ov.get('table') or []
+    entries = []
+    if tl and isinstance(tl[0], dict):
+        data = tl[0].get('data') or {}
+        entries = [e for e in (data.get('tables') or []) if isinstance(e, dict)]
+        if not entries and (data.get('table') or {}).get('all'):
+            entries = [{'leagueName': data.get('leagueName'), 'table': data.get('table')}]
+    best = None
+    primary = det.get('primaryLeagueName') or ''
+    for e in entries:
+        for row in (e.get('table') or {}).get('all') or []:
+            if str(row.get('id') or '') == str(tid):
+                # a team can sit in more than one table (a conference and a shield); the league it plays in wins
+                if best is None or (e.get('leagueName') or '') == primary:
+                    best = (e.get('leagueName'), row)
+    if best:
+        table = {'position': best[1].get('idx'), 'points': best[1].get('pts'), 'played': best[1].get('played'),
+                 'league': best[0]}
+
+    tp = ov.get('topPlayers') or {}
+
+    def top(key, n=3):
+        arr = ((tp.get(key) or {}).get('players') or [])[:n]
+        return [{'player_id': p.get('id'), 'value': p.get('value'), 'country': p.get('ccode'),
+                 'photo': photo(p.get('id')),
+                 **name_block(p.get('name'), url)} for p in arr]
+
+    # the stars the screen shows: the three best rated, with what the squad table says they did
+    byid = {str(p.get('player_id')): p for p in squad if p.get('player_id')}
+    goal_of = {str(p.get('id')): p.get('value') for p in ((tp.get('byGoals') or {}).get('players') or [])}
+    assist_of = {str(p.get('id')): p.get('value') for p in ((tp.get('byAssists') or {}).get('players') or [])}
+    stars = []
+    for p in ((tp.get('byRating') or {}).get('players') or [])[:3]:
+        sp = byid.get(str(p.get('id'))) or {}
+        # the squad row's own goals are empty on some teams; the top-player lists are the ones with numbers
+        g_ = goal_of.get(str(p.get('id')), sp.get('goals'))
+        a_ = assist_of.get(str(p.get('id')), sp.get('assists'))
+        stars.append({'player_id': p.get('id'), 'rating': p.get('value'),
+                      'position': sp.get('position'), 'goals': g_, 'assists': a_,
+                      'contributions': (g_ + a_) if isinstance(g_, int) and isinstance(a_, int) else None,
+                      'shirt_number': sp.get('shirt_number'), 'photo': sp.get('photo'),
+                      'country': sp.get('country'),
+                      **name_block(p.get('name'), url)})
+
+    ages = [p['age'] for p in squad if isinstance(p.get('age'), int)]
+    # a stat the page left unpopulated reads as a real zero on screen. If nobody on the squad has a
+    # non-zero value for a field, the field is unpopulated for this team: publish null, not zero.
+    for field in ('goals', 'assists', 'yellow_cards', 'red_cards'):
+        if not any(isinstance(p.get(field), int) and p[field] > 0 for p in squad):
+            for p in squad:
+                p[field] = None
+
+    vals = [p['market_value'] for p in squad if isinstance(p.get('market_value'), (int, float))]
+    countries = [p.get('country') for p in squad if p.get('country')]
+    home = det.get('country')
+    foreign = sum(1 for c in countries if home and c and c != home)
+
+    return {
+        'schema': 'team-block/1', 'team_id': int(tid) if str(tid).isdigit() else tid,
+        'name_latin': det.get('name'), 'country': home,
+        'league': table.get('league') or det.get('primaryLeagueName'),
+        'table': {'position': table.get('position'), 'points': table.get('points'), 'played': table.get('played')} if table else None,
+        'form': form,
+        'coach': coach,
+        'squad': {'count': len(squad), 'avg_age': round(sum(ages) / len(ages), 1) if ages else None,
+                  'market_value_total': sum(vals) if vals else None,
+                  'foreign_players': foreign if countries else None,
+                  'players_with_country': len(countries),
+                  'players_with_market_value': len(vals)},
+        'players': squad,
+        'stars': stars,
+        'season_stats': {'clean_sheets': team_stats.get('clean sheets'),
+                         'yellow_cards': team_stats.get('yellow cards'),
+                         'red_cards': team_stats.get('red cards'),
+                         'goals_per_match': team_stats.get('goals per match'),
+                         'conceded_per_match': team_stats.get('goals conceded per match')},
+        'top_players': {'by_goals': top('byGoals'), 'by_assists': top('byAssists'), 'by_rating': top('byRating')},
+        'positions': pos,
+        'source_url': url, 'read_at_utc': now(),
+    }
+
+
+def write_if_changed(path, doc, stamp='updated_at'):
+    """Write only when something other than the timestamp changed.
+
+    Every run would otherwise rewrite all 550 files and put 10 MB of identical JSON in the commit history.
+    """
+    try:
+        old = json.load(open(path, encoding='utf-8'))
+    except Exception:  # noqa: BLE001 - no previous file is simply a write
+        old = None
+    if isinstance(old, dict) and isinstance(doc, dict) and stamp:
+        a = {k: v for k, v in old.items() if k != stamp}
+        b = {k: v for k, v in doc.items() if k != stamp}
+        if a == b:
+            return False
+    elif old == doc:
+        return False
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    return True
+
+
+def main():
+    write = '--write' in sys.argv
+    reindex = '--reindex' in sys.argv
+    limit = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else 0
+    offset = int(sys.argv[sys.argv.index('--offset') + 1]) if '--offset' in sys.argv else 0
+    skip_teams = '--skip-teams' in sys.argv
+    center = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']
+    # match_stats keys and match_center keys are different forms of the same fixture (ys:867280 against a
+    # team slug). The centre carries legacy_keys and match_stats carries rekeyed_from + key_map; a fixture is
+    # joined on any of those, never on position or on a guessed id.
+    stats = {}
+    try:
+        st = json.load(open(os.path.join(ROOT, 'match_stats.json'), encoding='utf-8'))
+        for m in st['matches']:
+            fid = m.get('fotmob_match_id')
+            if not fid:
+                continue
+            for kk in (m.get('match_key'), m.get('rekeyed_from')):
+                if kk:
+                    stats[str(kk)] = str(fid)
+        for a, b in (st.get('key_map') or {}).items():
+            if a in stats:
+                stats.setdefault(str(b), stats[a])
+            if b in stats:
+                stats.setdefault(str(a), stats[b])
+    except Exception as e:  # noqa: BLE001 - a missing stats file means nothing to build
+        print('match_stats unreadable: %s' % type(e).__name__)
+
+    keys = [r['match_key'] for r in center]
+    fid_for = {}
+    for r in center:
+        for kk in [r['match_key']] + list(r.get('legacy_keys') or []):
+            if kk in stats:
+                fid_for[r['match_key']] = stats[kk]
+                break
+    todo = [k for k in keys if k in fid_for][offset:]
+    if limit:
+        todo = todo[:limit]
+    if reindex:
+        todo = []
+    print('matches %d, with fotmob id %d, building %d' % (len(keys), len(fid_for), len(todo)))
+
+    pages, errors = {}, {}
+    with ThreadPoolExecutor(max_workers=12) as ex:
+        def one(k):
+            try:
+                return k, match_page(fid_for[k])
+            except Exception as e:  # noqa: BLE001
+                return k, {'error': type(e).__name__}
+        for k, v in ex.map(one, todo):
+            if v.get('error'):
+                errors[k] = v['error']
+            else:
+                pages[k] = v
+
+    print('read %d pages, %d errors' % (len(pages), len(errors)))
+    standard = {k: v for k, v in pages.items() if v.get('lineup_type') == 'standard'}
+    print('standard lineups: %d' % len(standard))
+
+    team_ids = sorted({str(s['team_id']) for v in pages.values() for s in v['sides'].values() if s.get('team_id')})
+    teams = {}
+    if not skip_teams:
+        with ThreadPoolExecutor(max_workers=12) as ex:
+            def one_team(t):
+                try:
+                    return t, team_page(t)
+                except Exception as e:  # noqa: BLE001
+                    return t, {'error': type(e).__name__}
+            for t, v in ex.map(one_team, team_ids):
+                if v and not v.get('error'):
+                    teams[t] = v
+        print('teams %d, read %d' % (len(team_ids), len(teams)))
+
+    posmap = {t: (v.get('positions') or {}) for t, v in teams.items()}
+    lineups = {}
+    for k, v in standard.items():
+        doc = {'schema': 'match-lineup/1', 'match_key': k, 'fotmob_match_id': fid_for[k],
+               'lineup_type': v['lineup_type'], 'lineup_source': v.get('source'),
+               'venue': v.get('venue'), 'referee': v.get('referee'),
+               'source_url': 'https://www.fotmob.com/match/%s' % fid_for[k], 'read_at_utc': now(),
+               'home': None, 'away': None}
+        for side, name in (('homeTeam', 'home'), ('awayTeam', 'away')):
+            s = v['sides'][side]
+            if not s.get('starters'):
+                continue
+            pm = posmap.get(str(s.get('team_id'))) or {}
+            for grp in ('starters', 'bench'):
+                for p in s[grp]:
+                    p['position'] = pm.get(str(p.get('player_id')))
+            doc[name] = {'team_id': s.get('team_id'), 'team_name_latin': s.get('team_name_latin'),
+                         'formation': s.get('formation'), 'coach': s.get('coach'),
+                         'starters': s['starters'], 'bench': s['bench']}
+        lineups[k] = doc
+
+    # a file already on disk is a published lineup this run did not have to rebuild: the index counts it
+    # instead of forgetting it, so the build can be run in slices without dropping earlier matches.
+    present = set()
+    try:
+        present = {f[:-5] for f in os.listdir(os.path.join(ROOT, LINEUP_DIR)) if f.endswith('.json')}
+    except OSError:
+        pass
+    present_teams = set()
+    try:
+        present_teams = {f[:-5] for f in os.listdir(os.path.join(ROOT, TEAM_DIR)) if f.endswith('.json')}
+    except OSError:
+        pass
+
+    idx = {'schema': 'lineups-index/1', 'updated_at': now(),
+           'note': 'one file per match under lineups/. lineup_type is the source value: standard means '
+                   'announced. predicted / lastStarting11 / unavailable are never written as a lineup.',
+           'counts': {'matches': len(keys), 'with_fotmob_id': len(fid_for),
+                      'lineup_standard': len(present | {slug(k) for k in lineups}),
+                      'errors': 0},
+           'matches': {}}
+    try:
+        prev = json.load(open(os.path.join(ROOT, INDEX), encoding='utf-8'))
+        idx['matches'].update(prev.get('matches') or {})
+    except Exception:  # noqa: BLE001 - a first run has no previous index
+        pass
+    for k in keys:
+        ent = {'file': None, 'lineup_type': None}
+        doc = lineups.get(k)
+        if doc is None and slug(k) in present:
+            try:
+                doc = json.load(open(os.path.join(ROOT, LINEUP_DIR, slug(k) + '.json'), encoding='utf-8'))
+            except Exception:  # noqa: BLE001 - an unreadable file is reported as present, nothing more
+                doc = {}
+        if doc is not None:
+            ent = {'file': '%s/%s.json' % (LINEUP_DIR, slug(k)), 'lineup_type': 'standard',
+                   'home_team_id': (doc.get('home') or {}).get('team_id'),
+                   'away_team_id': (doc.get('away') or {}).get('team_id')}
+        elif k in pages:
+            ent = {'file': None, 'lineup_type': pages[k].get('lineup_type') or 'none'}
+        elif k in errors:
+            ent = {'file': None, 'lineup_type': None, 'error': errors[k]}
+        else:
+            continue  # this run did not look at the match: keep what the previous index said
+        idx['matches'][k] = ent
+    idx['counts']['errors'] = sum(1 for v in idx['matches'].values() if v.get('error'))
+
+    tidx = {'schema': 'team-blocks-index/1', 'updated_at': now(),
+            'note': 'one file per team under team_blocks/. Every field carries its Latin original; '
+                    'name_ar_source says curated / generated / missing.',
+            'counts': {'teams': len(present_teams | set(teams))}, 'teams': {}}
+    try:
+        prev = json.load(open(os.path.join(ROOT, TEAM_INDEX), encoding='utf-8'))
+        tidx['teams'].update(prev.get('teams') or {})
+        tidx['aliases'] = dict(prev.get('aliases') or {})
+    except Exception:  # noqa: BLE001
+        tidx['aliases'] = {}
+    # the centre keys a team by its own team_id; where the page's id differs, say so instead of guessing
+    center_by = {r['match_key']: r for r in center}
+    docs_for_alias = {}
+    for k, ent in idx['matches'].items():
+        f = ent.get('file')
+        if not f:
+            continue
+        try:
+            docs_for_alias[k] = json.load(open(os.path.join(ROOT, f), encoding='utf-8'))
+        except Exception:  # noqa: BLE001
+            pass
+    docs_for_alias.update(lineups)
+    for k, doc in docs_for_alias.items():
+        row = center_by.get(k) or {}
+        for side in ('home', 'away'):
+            s = doc.get(side) or {}
+            tid_, cid = s.get('team_id'), row.get(side + '_team_id')
+            if tid_ and cid is not None and str(tid_) != str(cid):
+                tidx['aliases'][str(cid)] = str(tid_)
+    for t, v in teams.items():
+        tidx['teams'][t] = {'file': '%s/%s.json' % (TEAM_DIR, t), 'name_latin': v.get('name_latin')}
+    for t in present_teams:
+        if t in tidx['teams']:
+            continue
+        try:
+            v = json.load(open(os.path.join(ROOT, TEAM_DIR, t + '.json'), encoding='utf-8'))
+        except Exception:  # noqa: BLE001
+            continue
+        tidx['teams'][t] = {'file': '%s/%s.json' % (TEAM_DIR, t), 'name_latin': v.get('name_latin')}
+
+    print('lineup files %d, team files %d' % (len(lineups), len(teams)))
+    if not write:
+        print('dry run: nothing written')
+        return 0
+    os.makedirs(os.path.join(ROOT, LINEUP_DIR), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, TEAM_DIR), exist_ok=True)
+    for k, doc in lineups.items():
+        write_if_changed(os.path.join(ROOT, LINEUP_DIR, slug(k) + '.json'), doc, stamp='read_at_utc')
+    for t, v in teams.items():
+        v.pop('positions', None)
+        write_if_changed(os.path.join(ROOT, TEAM_DIR, '%s.json' % t), v, stamp='read_at_utc')
+    write_if_changed(os.path.join(ROOT, INDEX), idx)
+    write_if_changed(os.path.join(ROOT, TEAM_INDEX), tidx)
+    # staging for the centre lane: stadium and referee in Arabic, keyed by the centre's own match_key.
+    # build_match_center.py fills an empty stadium_ar / referee_ar from this and never overwrites one.
+    vr = {'schema': 'venue-ref/1', 'updated_at': now(),
+          'note': 'FotMob match page: stadium and referee. stadium_ar / referee_ar are generated by rule '
+                  '(name_ar_source says so); the Latin original always rides along.', 'matches': {}}
+    try:
+        old = json.load(open(os.path.join(ROOT, 'data', 'match_venue_ref.json'), encoding='utf-8'))
+        vr['matches'].update(old.get('matches') or {})
+    except Exception:  # noqa: BLE001 - a first run has nothing to merge
+        pass
+    for k, v in pages.items():
+        vb, rb = v.get('venue') or {}, v.get('referee') or {}
+        if not vb and not rb:
+            continue
+        vr['matches'][k] = {
+            'stadium': vb.get('name'), 'stadium_ar': vb.get('name_ar'),
+            'stadium_ar_source': vb.get('name_ar_source'),
+            'city': vb.get('city'), 'country': vb.get('country'), 'capacity': vb.get('capacity'),
+            'referee': rb.get('name'), 'referee_ar': rb.get('name_ar'),
+            'referee_ar_source': rb.get('name_ar_source'),
+            'source_url': 'https://www.fotmob.com/match/%s' % fid_for.get(k, ''), 'read_at_utc': now()}
+    os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
+    write_if_changed(os.path.join(ROOT, 'data', 'match_venue_ref.json'), vr)
+    print('venue/referee staged %d' % len(vr['matches']))
+    print('written')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

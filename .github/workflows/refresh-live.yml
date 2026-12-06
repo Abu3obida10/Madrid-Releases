@@ -11,7 +11,9 @@ on:
         default: '40'
 concurrency:
   group: refresh-live
-  cancel-in-progress: false
+  # 2026-12-06 04:36Z (owner): a hung job must not be able to hold the group. A new run now cancels
+  # the one in front of it instead of queueing behind a job that looks busy and is not.
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:

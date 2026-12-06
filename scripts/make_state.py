@@ -13,13 +13,13 @@ MAIN = {
     "leagues.json": "leagues", "match_channels.json": "matches", "match_live.json": "rows", "match_scorers.json": "rows", "sat_feeds.json": "matches",
     "ys_cards.json": "rows", "favorites_fixtures.json": "matches", "match_center.json": "matches", "match_stats.json": "matches", "match_table.json": "tables", "match_h2h.json": "fixtures", "ys_lineups.json": "rows", "ys_lineups_history.json": "rows", "ys_names.json": "teams", "team_crests.json": "teams", "pair_overlay_v4_delta.json": "rows", "pair_overlay_v6_state.json": "rows", "pair_overlay_v10_sources.json": "rows", "pair_overlay.json": "rows", "match_events.json": "matches", "match_satellite.json": "matches", "schedule_merge_dec4_7.json": "matches", "league_scorers.json": "competitions", "league_scorers_ar.json": "competitions", "team_stats.json": "matches", "cycle_stamp.json": "cycle_at", "live_ticks.json": "matches", "live_news.json": "items", "kickoff_map.json": "matches", "match_alerts.json": "alerts", "cycle_decisions.json": "cycles",
     "team_canon.json": "teams",  # the team identity table behind the canon key (2026-12-06)
-    "channel_ys_layer.json": "matches",
+    "channel_ys_layer.json": "matches",  # ysscores channel/commentator layer, applied into match_channels.json (2026-12-06)
     "satellites.json": "satellites",
     "sat_frequencies.json": "transponders",
     "channel_sat_map.json": "channels",
     "mobile_channels.json": "platforms",
     "channel_alias_ar.json": "aliases",
-    "match_satellite_verified.json": "matches",  # ysscores channel/commentator layer, applied into match_channels.json (2026-12-06)
+    "match_satellite_verified.json": "matches",
     "league_scorers_eg.json": "competitions",  # Egyptian scorers lane (colleague, 2026-12-06): without this the state build fails for everyone
     "league_table_map.json": "competitions",  # table link layer (colleague lane, 2026-12-06): without this the state build fails
     "team_name_map.json": "resolved",  # team name -> id layer (colleague lane, 2026-12-06)
@@ -43,11 +43,10 @@ def entry(name, prev):
         # a stamp file carries no rows: it is one cycle, and its own stamp is what it reports
         return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": d.get("cycle_at"), "rows": 1}
     if key is None or key not in d:
-        # FALLBACK: a lane that adds a data file without a MAIN entry must not break every other publisher.
-        lists = [k for k, v in d.items() if isinstance(v, list)]
-        if not lists:
-            sys.exit("no row collection known for %s: add it to MAIN" % name)
-        key = max(lists, key=lambda k: len(d[k]))
+        # strict on purpose (parent 2026-12-06 01:05Z): a data file with no MAIN entry fails the build
+        # instead of being counted by a guessed collection. The audit proved all 47 root data files are
+        # registered, so nothing needs a fallback - and a fallback would hide the next one that isn't.
+        sys.exit("no row collection known for %s: add it to MAIN" % name)
     rows = len(d[key])
     stamp = next((d[k] for k in STAMPS if isinstance(d.get(k), str)), None)
     if isinstance(stamp, str) and not stamp.endswith("Z"):

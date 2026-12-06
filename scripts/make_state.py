@@ -25,6 +25,8 @@ MAIN = {
     "league_scorers_eg.json": "competitions",  # Egyptian scorers lane (colleague, 2026-12-06): without this the state build fails for everyone
     "league_table_map.json": "competitions",  # table link layer (colleague lane, 2026-12-06): without this the state build fails
     "team_name_map.json": "resolved",  # team name -> id layer (colleague lane, 2026-12-06)
+    "ys_365_crosswalk.json": "pairs",  # 365scores<->ys crosswalk (colleague lane, 2026-12-06): it blocked the
+    # channels cycle at 04:35Z before it was registered, the third root file to stall the publish that way
 }
 # Files the app does not read and no lane writes: kept in the repo, out of the state manifest
 # (parent 2026-12-06 00:56Z: "امسحها من state.json بس متحذفش الملفات"). They are the old generation's

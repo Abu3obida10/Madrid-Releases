@@ -76,9 +76,11 @@ jobs:
           # stage only what this lane owns. 'git add -A' pulled the live_job working files into the commit,
           # so the rebase onto a moved main conflicted on dozens of add/add files, the fallback reset --hard
           # threw away the layer it had just fetched, and the run died with 'nothing to commit' (12:29Z).
-          git add match_channels.json channel_ys_layer.json state.json \\
-                  pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json \\
-                  2>/dev/null || git add match_channels.json channel_ys_layer.json state.json
+          # 2026-12-06 12:56Z: this was written with a double backslash at the end of the two continued
+          # lines, so bash saw a literal '\' pathspec and `git add` died with 128 before the fallback on
+          # the third line could run - the whole channels lane never published again (run 79, exit 128).
+          # One line, no continuation: nothing to mis-escape.
+          git add match_channels.json channel_ys_layer.json state.json pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || git add match_channels.json channel_ys_layer.json state.json
           if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish"; exit 0; fi
           git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
           # a rebase that conflicts is retried, never resolved by throwing the fetched layer away

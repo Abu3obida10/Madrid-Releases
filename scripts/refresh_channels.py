@@ -159,6 +159,12 @@ def main(argv):
         if not table:
             print('empty table', url); continue
         report[str(day)] = dict(apply(feed, table, day, 'goal.com/ar daily table ' + str(day), now), url=url)
+    # a row's date lives in its match_key; without it the row drops out of every past/upcoming count
+    for m in feed['matches']:
+        if not m.get('date'):
+            k = (m.get('match_key') or '').split('|')[0]
+            if re.match(r'^\d{4}-\d{2}-\d{2}$', k):
+                m['date'] = k
     json.dump(feed, open(path, 'w'), ensure_ascii=False, indent=1)
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0

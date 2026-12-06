@@ -1,0 +1,188 @@
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+import build_match_center as B
+
+STAMP = '2026-12-06T12:00:00Z'
+
+
+def centre_row(**kw):
+    row = {
+        'match_key': '2026-12-06|15:15|athletic-club|real-madrid',
+        'date': '2026-12-06',
+        'kickoff_utc': '2026-12-06T15:15:00Z',
+        'home_ar': 'أتلتيك بلباو',
+        'away_ar': 'ريال مدريد',
+        'competition_ar': 'الدوري الإسباني',
+        'status': 'not_started',
+        'score': None,
+        'score_home': None,
+        'score_away': None,
+        'minute': None,
+        'status_note': None,
+        'state': 'single_source_filgoal_only',
+        'scorers': {'home': [], 'away': []},
+        'canon': '2026-12-06T15:15:00Z|ys:8315|ys:8633',
+        'legacy_keys': ['2026-12-06|15:15|ys:8315|ys:8633'],
+        'channel_disputed': None,
+        'fix': None,
+        'note': 'kept by the rebuild',
+        'read_at_utc': '2026-12-05T23:06:52Z',
+    }
+    row.update(kw)
+    return row
+
+
+def channels_row(**kw):
+    row = {
+        'match_key': '2026-12-06|15:15|ys:8315|ys:8633',
+        'date': '2026-12-06',
+        'kickoff_utc': '2026-12-06T15:15:00Z',
+        'home_name_ar': 'أتلتيك بلباو',
+        'away_name_ar': 'ريال مدريد',
+        'competition': 'الدوري الإسباني',
+        'canon': '2026-12-06T15:15:00Z|ys:8315|ys:8633',
+        'status': 'confirmed',
+        'match_state': 'not_started',
+    }
+    row.update(kw)
+    return row
+
+
+def live_row(**kw):
+    row = {
+        'match_key': '2026-12-06|15:15|athletic-club|real-madrid',
+        'date': '2026-12-06',
+        'kickoff_utc': '2026-12-06T15:15:00Z',
+        'home_ar': 'أتلتيك بلباو',
+        'away_ar': 'ريال مدريد',
+        'status': 'live',
+        'score_home': 1,
+        'score_away': 0,
+        'minute': "39'",
+        'state': 'two_source_agree',
+        'read_at_utc': '2026-12-06T15:54:00Z',
+        'score_as_of_utc': '2026-12-06T15:54:00Z',
+    }
+    row.update(kw)
+    return row
+
+
+def tick(**kw):
+    row = {
+        'status': 'LIVE',
+        'minute': 39,
+        'minute_text': "39'",
+        'home_goals': 0,
+        'away_goals': 0,
+        'events': [],
+    }
+    row.update(kw)
+    return row
+
+
+def doc(rows):
+    return {'schema': 4, 'block': 'match_center', 'note': 'n', 'commentators_checked_at': 'x',
+            'updated_at': '2026-12-06T07:30:56Z', 'matches': rows}
+
+
+class T(unittest.TestCase):
+    def build(self, prev, ch=None, live=None, scorers=None, ticks=None):
+        return B.build(doc(prev), ch if ch is not None else [channels_row()],
+                       live if live is not None else [], scorers or [], ticks or {}, STAMP)
+
+    def test_a_channel_row_matched_by_legacy_key_updates_the_row_instead_of_adding_one(self):
+        out, s = self.build([centre_row()])
+        self.assertEqual(s['rows'], 1)
+        self.assertEqual(s['added'], 0)
+        self.assertEqual(out['matches'][0]['match_key'], '2026-12-06|15:15|athletic-club|real-madrid')
+
+    def test_a_fixture_the_centre_never_had_is_added_with_the_channels_key(self):
+        extra = channels_row(match_key='2026-12-06|19:00|ys:1|ys:2', home_name_ar='أ', away_name_ar='ب',
+                             canon='2026-12-06T19:00:00Z|ys:1|ys:2', kickoff_utc='2026-12-06T19:00:00Z')
+        out, s = self.build([centre_row()], ch=[channels_row(), extra])
+        self.assertEqual((s['rows'], s['added']), (2, 1))
+        self.assertEqual(out['matches'][1]['match_key'], '2026-12-06|19:00|ys:1|ys:2')
+        self.assertEqual(out['matches'][1]['status'], 'not_started')
+
+    def test_a_row_with_no_live_row_keeps_its_published_state_and_proof(self):
+        proof = {'home': 2, 'away': 1, 'source': 'filgoal', 'as_of': '2026-12-05T23:06:52Z',
+                 'verified_url': 'https://www.filgoal.com/matches/1', 'verified_at': '2026-12-05T19:00:00Z'}
+        prev = centre_row(status='finished', score=proof, score_home=2, score_away=1)
+        out, _ = self.build([prev], live=[])
+        row = out['matches'][0]
+        self.assertEqual(row['status'], 'finished')
+        self.assertEqual(row['score']['verified_url'], 'https://www.filgoal.com/matches/1')
+        self.assertEqual(row['score']['home'], 2)
+        self.assertEqual(row['read_at_utc'], '2026-12-05T23:06:52Z')
+
+    def test_live_state_overwrites_the_published_state_and_keeps_the_proof_fields(self):
+        prev = centre_row(score={'home': 0, 'away': 0, 'verified_url': 'https://www.filgoal.com/matches/1',
+                                 'verified_at': '2026-12-05T19:00:00Z', 'source': 'filgoal'})
+        out, _ = self.build([prev], live=[live_row()], ticks={'2026-12-06|15:15|athletic-club|real-madrid': tick()})
+        row = out['matches'][0]
+        self.assertEqual((row['status'], row['score_home'], row['score_away']), ('live', 1, 0))
+        self.assertEqual(row['minute'], 39)
+        self.assertEqual(row['status_note'], "39'")
+        self.assertEqual(row['score']['verified_url'], 'https://www.filgoal.com/matches/1')
+        self.assertEqual(row['score']['as_of'], '2026-12-06T15:54:00Z')
+
+    def test_a_finished_match_does_not_get_a_minute(self):
+        prev = centre_row(status='finished')
+        out, _ = self.build([prev], live=[live_row(status='finished', score_home=2, score_away=0)],
+                            ticks={'2026-12-06|15:15|athletic-club|real-madrid': tick(status='FT', minute=90)})
+        self.assertIsNone(out['matches'][0]['minute'])
+
+    def test_a_kickoff_correction_rekeys_the_row_and_keeps_the_old_key(self):
+        ch = channels_row(kickoff_utc='2026-12-06T17:30:00Z', canon='2026-12-06T17:30:00Z|ys:8315|ys:8633')
+        out, _ = self.build([centre_row()], ch=[ch])
+        row = out['matches'][0]
+        self.assertEqual(row['match_key'], '2026-12-06|17:30|athletic-club|real-madrid')
+        self.assertEqual(row['match_key_previous'], '2026-12-06|15:15|athletic-club|real-madrid')
+        self.assertIn('2026-12-06|15:15|athletic-club|real-madrid', row['legacy_keys'])
+        self.assertEqual(row['canon'], '2026-12-06T17:30:00Z|ys:8315|ys:8633')
+
+    def test_scorers_keep_own_goals_when_the_file_agrees_with_the_tick(self):
+        prev = centre_row(status='finished', score_home=1, score_away=0)
+        sc = [{'match_key': '2026-12-06|15:15|athletic-club|real-madrid', 'scorers': [
+            {'player_name_ar': 'دانيلو', 'side': 'home', 'minute': 10, 'type': 'own', 'photo': None}]}]
+        t = tick(status='FT', home_goals=1, away_goals=0,
+                 events=[{'type': 'goal', 'minute': 10, 'team': 'home', 'player_name': 'دانيلو',
+                          'player_photo': None}])
+        out, _ = self.build([prev], live=[live_row(status='finished', score_home=1, score_away=0)],
+                            scorers=sc, ticks={'2026-12-06|15:15|athletic-club|real-madrid': t})
+        self.assertEqual(out['matches'][0]['scorers']['home'][0]['type'], 'own_goal')
+
+    def test_a_tick_goal_the_file_has_not_seen_yet_wins(self):
+        prev = centre_row(status='live', scorers={'home': [], 'away': []})
+        t = tick(home_goals=1, away_goals=0,
+                 events=[{'type': 'goal', 'minute': 39, 'team': 'home', 'player_name': 'لاعب',
+                          'player_photo': 'p.png'}])
+        out, _ = self.build([prev], live=[live_row()], ticks={'2026-12-06|15:15|athletic-club|real-madrid': t})
+        self.assertEqual(out['matches'][0]['scorers']['home'][0]['player'], 'لاعب')
+
+    def test_the_file_never_publishes_fewer_rows_than_it_already_has(self):
+        prev = doc([centre_row(), centre_row(match_key='2026-12-07|15:15|a|b', date='2026-12-07',
+                                             home_ar='أ', away_ar='ب')])
+        prev['matches'][1]['legacy_keys'] = []
+        out, s = B.build(prev, [channels_row()], [], [], {}, STAMP)
+        self.assertEqual(s['rows'], 2)
+        self.assertEqual([m['match_key'] for m in out['matches']],
+                         ['2026-12-06|15:15|athletic-club|real-madrid', '2026-12-07|15:15|a|b'])
+
+    def test_the_shrink_guard_is_armed(self):
+        with self.assertRaises(ValueError):
+            B.guard_rows([{}], [{}, {}])
+
+    def test_the_stamp_moves_only_with_the_content(self):
+        out, _ = self.build([centre_row()])
+        self.assertEqual(out['updated_at'], STAMP)
+        self.assertEqual(out['note'], 'n')
+        self.assertEqual(out['schema'], 4)
+
+
+if __name__ == '__main__':
+    unittest.main()

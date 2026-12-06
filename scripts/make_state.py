@@ -22,7 +22,8 @@ MAIN = {
     "mobile_channels.json": "platforms",
     "channel_alias_ar.json": "aliases",
     "match_satellite_verified.json": "matches",
-    "channels_frequencies.json": "channels",  # owner-verified satellite/frequency per channel (2026-12-06)
+    "channels_frequencies.json": "channels",
+    "channel_merge_log.json": "runs",  # per-run source health + change list for the channel merge (2026-12-06)  # owner-verified satellite/frequency per channel (2026-12-06)
     "league_scorers_eg.json": "competitions",  # Egyptian scorers lane (colleague, 2026-12-06): without this the state build fails for everyone
     "league_table_map.json": "competitions",
     "player_names_ar.json": "names",  # Latin -> Arabic player names, 365scores ids (2026-12-06)

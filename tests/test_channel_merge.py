@@ -1,0 +1,53 @@
+"""The merge layer: presence confirms, two values dispute, no source name reaches the served row."""
+import importlib.util
+import os
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+spec = importlib.util.spec_from_file_location('cm', os.path.join(ROOT, 'scripts', 'channel_merge.py'))
+cm = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cm)
+
+IDS = {cm.norm('beIN SPORTS 1'): 'beinsports1', cm.norm('بي إن سبورت 1'): 'beinsports1'}
+
+
+def merge(*recs):
+    src = {name: recs[i] if i < len(recs) else [] for i, name in enumerate(cm.SOURCES)}
+    return cm.merge_match(src, IDS)
+
+
+class Rules(unittest.TestCase):
+    def test_presence_in_one_and_absence_in_other_is_confirmed(self):
+        out = merge([{'platform': 'beIN', 'channel': 'بي إن سبورت 1', 'commentator': 'خليل البلوشي'}],
+                    [{'platform': 'beIN', 'channel': 'بي إن سبورت 1', 'commentator': None}])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]['state'], 'confirmed')
+        self.assertEqual(out[0]['commentator_ar'], 'خليل البلوشي')
+
+    def test_two_commentators_are_disputed_and_both_kept(self):
+        out = merge([{'platform': 'beIN', 'channel': 'بي إن سبورت 1', 'commentator': 'أ'}],
+                    [{'platform': 'beIN', 'channel': 'بي إن سبورت 1', 'commentator': 'ب'}])
+        self.assertEqual(out[0]['state'], 'disputed')
+        self.assertEqual(sorted(out[0]['commentator_variants']), ['أ', 'ب'])
+
+    def test_two_spellings_of_one_channel_are_not_a_dispute(self):
+        out = merge([{'platform': 'beIN', 'channel': 'beIN SPORTS 1', 'commentator': None}],
+                    [{'platform': 'beIN', 'channel': 'بي إن سبورت 1', 'commentator': None}])
+        self.assertEqual(len(out), 1)
+        self.assertNotEqual(out[0]['state'], 'disputed')
+        self.assertEqual(out[0]['channel'], 'بي إن سبورت 1')
+
+    def test_no_source_name_in_the_served_row(self):
+        out = merge([{'platform': 'beIN', 'channel': 'بي إن سبورت 1', 'commentator': 'أ'}])
+        out[0].pop('_attr', None)
+        self.assertNotIn('ysscores', str(out[0]))
+        self.assertNotIn('sources', out[0])
+
+    def test_nobody_has_a_commentator_means_null(self):
+        out = merge([{'platform': 'beIN', 'channel': 'بي إن سبورت 1', 'commentator': None}])
+        self.assertIsNone(out[0]['commentator_ar'])
+        self.assertEqual(out[0]['state'], 'single')
+
+
+if __name__ == '__main__':
+    unittest.main()

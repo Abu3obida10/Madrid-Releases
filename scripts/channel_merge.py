@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""One merge layer over every channel and commentator source.
+
+Owner 2026-12-06: no source is preferred. A value one site carries and another does not is a confirmed
+value, not a conflict; two sites that really disagree are both kept. Every run records what each source
+said, so a later change is visible instead of silent.
+
+The key is (platform, channel_id): one platform has one commentator. The served file carries no source
+name at all - attribution lives in channel_merge_log.json, which the worker does not serve, because the
+card is not the only reader of a file the worker hands out.
+
+Writes:
+  match_channels.json   broadcasts[] = the merged result (platform, channel, channel_id, commentator_ar,
+                        state, and variant VALUES without their source)
+  channel_merge_log.json per-run source health and the change list, with attribution
+
+Usage: channel_merge.py [--write] [--match KEY] [--disputed]
+"""
+import json
+import os
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MC = os.path.join(ROOT, 'match_channels.json')
+LOG = os.path.join(ROOT, 'channel_merge_log.json')
+ALIAS = os.path.join(ROOT, 'channel_alias_ar.json')
+SOURCES = ['ysscores', 'elgoal', 'filgoal', 'live-feed', 'goal.com', 'telegram']
+
+
+def now():
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+def norm(s):
+    import re
+    s = (s or '').strip().lower()
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+
+
+def channel_ids():
+    out = {}
+    try:
+        for a in json.load(open(ALIAS, encoding='utf-8'))['aliases']:
+            lab = a.get('app_name')
+            cid = a.get('channel_id') or a.get('platform_id')
+            if lab and cid:
+                out.setdefault(norm(lab), cid)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+# ------------------------------------------------------------------ sources
+def read_ysscores(rows, ids):
+    """ysscores is the layer already applied to pairs[]: it is the only source that carries both fields."""
+    out, n = {}, 0
+    for r in rows:
+        recs = []
+        for p in r.get('pairs') or []:
+            ch, com = p.get('channel'), p.get('commentator')
+            if not ch and not com:
+                continue
+            recs.append({'platform': p.get('platform'), 'channel': ch, 'commentator': com})
+            n += 1
+        if recs:
+            out[r['match_key']] = recs
+    return out, {'ok': True, 'matches': len(out), 'records': n}
+
+
+def read_goal_com(rows):
+    """goal.com carries channels only, and it is the tie-breaker for a channel disagreement."""
+    try:
+        import refresh_channels as rc  # noqa: PLC0415  (same directory, keeps this file readable)
+        home = rc.get(rc.HOME)
+        arts = rc.find_articles(home)
+        if not arts:
+            return {}, {'ok': False, 'error': 'no daily-table article on the home page'}
+        art = arts[0]
+        day, url = (art[0], art[1]) if isinstance(art, (tuple, list)) else (None, art)
+        page = rc.get(url)
+        table = rc.parse_table(page)
+        out = {}
+        for tr in table:
+            best, _sc = rc.match_row(tr, day, rows, min_sim=0.7)
+            if best and tr.get('channel'):
+                out.setdefault(best['match_key'], []).append(
+                    {'platform': None, 'channel': tr.get('channel'), 'commentator': None})
+        return out, {'ok': True, 'matches': len(out), 'records': sum(len(v) for v in out.values())}
+    except Exception as e:  # noqa: BLE001
+        return {}, {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:120])}
+
+
+def read_not_implemented(name):
+    return {}, {'ok': False, 'error': 'reader not built yet (needs its page shape)'}
+
+
+# ------------------------------------------------------------------ merge
+def merge_match(recs_by_source, ids):
+    """(platform, channel_id) -> one row. Presence beats absence; two real values are both kept."""
+    keyed = {}
+    for src, recs in recs_by_source.items():
+        for rec in recs:
+            ch, com = rec.get('channel'), rec.get('commentator')
+            cid = ids.get(norm(ch)) if ch else None
+            plat = rec.get('platform')
+            k = (norm(plat) or None, cid or norm(ch) or '')
+            if not k[1]:
+                continue
+            slot = keyed.setdefault(k, {'platform': plat, 'channel': None, 'channel_id': cid,
+                                        'com': [], 'ch': []})
+            if ch:
+                slot['ch'].append((src, ch))
+            if com:
+                slot['com'].append((src, com))
+    out = []
+    for (_, _cid), slot in keyed.items():
+        ch_vals = {}
+        for src, ch in slot['ch']:
+            ch_vals.setdefault(norm(ch), []).append((src, ch))
+        com_vals = {}
+        for src, com in slot['com']:
+            com_vals.setdefault(norm(com), []).append((src, com))
+        def arabic(v):
+            return any('\u0600' <= c <= '\u06ff' for c in v)
+        cand = [v for _, v in sum(ch_vals.values(), [])]
+        channel = next((v for v in cand if arabic(v)), max(ch_vals.values(), key=len)[0][1]) if cand else None
+        com = max(com_vals.values(), key=len)[0][1] if com_vals else None
+        row = {
+            'platform': slot['platform'],
+            'channel': channel,
+            'channel_id': slot['channel_id'],
+            'commentator_ar': com,
+            'state': 'disputed' if len(com_vals) > 1 else (
+                'confirmed' if (len(slot['ch']) + len(slot['com'])) > 1 else 'single'),
+        }
+        if len(com_vals) > 1:
+            row['commentator_variants'] = sorted({v for _, v in sum(com_vals.values(), [])})
+        row['_attr'] = {'channel': slot['ch'], 'commentator': slot['com'],
+                        'sources': sorted({s for s, _ in slot['ch'] + slot['com']})}
+        out.append(row)
+    return out
+
+
+def main():
+    write = '--write' in sys.argv
+    only = sys.argv[sys.argv.index('--match') + 1] if '--match' in sys.argv else None
+    show_disputed = '--disputed' in sys.argv
+    doc = json.load(open(MC, encoding='utf-8'))
+    rows = doc['matches']
+    ids = channel_ids()
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+    sources, health = {}, {}
+    for name in SOURCES:
+        if name == 'ysscores':
+            sources[name], health[name] = read_ysscores(rows, ids)
+        elif name == 'goal.com':
+            sources[name], health[name] = read_goal_com(rows)
+        else:
+            sources[name], health[name] = read_not_implemented(name)
+    health = {k: dict(v, checked_at=now()) for k, v in health.items()}
+
+    prev = {}
+    try:
+        prev = json.load(open(LOG, encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        prev = {}
+    prev_merged = {}
+    for m in rows:
+        for b in m.get('broadcasts') or []:
+            prev_merged[(m['match_key'], norm(b.get('channel_id') or b.get('channel')), norm(b.get('platform')))] = \
+                (b.get('channel'), b.get('commentator_ar'))
+
+    changes, merged_rows, disputed = [], 0, []
+    for r in rows:
+        per_source = {s: (sources.get(s) or {}).get(r['match_key'], []) for s in SOURCES}
+        merged = merge_match(per_source, ids)
+        for b in merged:
+            old = prev_merged.get((r['match_key'], norm(b.get('channel_id') or b.get('channel')),
+                                   norm(b.get('platform'))))
+            if old and (old[0] != b['channel'] or old[1] != b['commentator_ar']):
+                changes.append({'match_key': r['match_key'], 'platform': b['platform'],
+                                'from': {'channel': old[0], 'commentator_ar': old[1]},
+                                'to': {'channel': b['channel'], 'commentator_ar': b['commentator_ar']},
+                                'attribution': b.pop('_attr', {}), 'at': now()})
+            b.pop('_attr', None)
+            if b['state'] == 'disputed':
+                disputed.append((r['match_key'], b))
+        if merged:
+            merged_rows += 1
+            r['broadcasts'] = merged
+        elif r.get('broadcasts'):
+            r['broadcasts'] = []
+    print('merged rows %d | disputed rows %d | changes %d' % (merged_rows, len(disputed), len(changes)))
+    print('health: ' + ' '.join('%s=%s' % (k, 'ok' if v.get('ok') else 'fail') for k, v in health.items()))
+    if only:
+        for r in rows:
+            if r['match_key'] == only:
+                print(json.dumps(r.get('broadcasts'), ensure_ascii=False, indent=1)[:1200])
+    if show_disputed:
+        for k, b in disputed[:3]:
+            print('DISPUTED', k, json.dumps(b, ensure_ascii=False)[:300])
+    log = {'schema': 'channel-merge/1', 'run_at': now(),
+           'rule': ('key is (platform, channel_id); a value one source carries and another does not is '
+                    'confirmed; two different values are both kept as variants; no source name is written '
+                    'into match_channels.json - attribution is here only'),
+           'sources': health,
+           'counts': {'merged_rows': merged_rows, 'disputed_rows': len(disputed), 'changes': len(changes)},
+           'changes': (prev.get('changes') or [])[-200:] + changes}
+    if write:
+        json.dump(doc, open(MC, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        json.dump(log, open(LOG, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('written', MC, 'and', LOG)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

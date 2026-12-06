@@ -118,6 +118,18 @@ class Join(unittest.TestCase):
         self.assertEqual((c['names'], c['missed']), (0, 1))
         self.assertEqual(saved['matches'][0]['match_key'], '2026-12-06|16:00|colombe|simba')
 
+    def test_the_same_ysscores_page_twice_is_one_row(self):
+        # the key moved between two fetches of the same page, so the layer holds the fixture twice with the
+        # names spelled differently; after the collapse neither copy is left behind as an unmatched row
+        pub = {'matches': [row('2026-12-06|13:30|n:اياكس|ys:9908', [], 'اياكس', 'أوتريخت')]}
+        a = rec('2026-12-06|13:30|n:اياكس|ys:9908', 'اياكس', 'أوتريخت')
+        b = rec('2026-12-06|13:30|ajax-amsterdam|fc-utrecht', 'أياكس أمستردام', 'أوترخت')
+        a['ys_match_id'] = b['ys_match_id'] = 'x900'
+        out, saved = self.run_apply(pub, {'schema': 1, 'matches': [a, b]})
+        c = self.counts(out)
+        self.assertEqual(len(saved['matches']), 1)
+        self.assertEqual((c['key'], c['missed']), (1, 0))
+
     def test_a_different_competition_blocks_the_name_rule(self):
         pub = {'matches': [row('k1', [], 'كولمبي سبورتيف', 'سيمبا', comp='دوري آخر', kick='2026-12-06T16:00:00Z')]}
         layer = {'schema': 1, 'matches': [rec('old', 'كولومب سبورتيف', 'سيمبا',

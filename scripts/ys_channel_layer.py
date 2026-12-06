@@ -44,6 +44,7 @@ BASE = 'https://www.ysscores.com'
 TODAY_PAGES = ['/ar/today_matches', '/ar/tomorrow_matches']
 GAP = 62          # seconds between two ysscores GETs
 PLACEHOLDERS = ('غير مدرج', 'غير متوفر', 'غير معروف', 'غير محدد', 'لا يوجد', 'بدون معلق', '-')
+STALE_H = 30
 LOOKBACK_H = 2    # keep filling rows whose kickoff just passed
 LOOKAHEAD_H = 40  # and the next day and a half
 REFRESH_H = 6     # re-check a page at most this often when it named no channel yet
@@ -404,6 +405,33 @@ def apply_layer(args):
         scored.sort(key=lambda x: -x[0])
         return scored
 
+    # One fixture can be in the layer twice: the same ysscores page fetched under two key shapes (the key moved
+    # when the publisher re-resolved the teams), with the names spelled a little differently each time. Collapse
+    # those before the join - two rows for one page are one row, and leaving both in makes the unmatched count lie.
+    def page_identity(r):
+        if r.get('ys_match_id'):
+            return ('ys', r['ys_match_id'])
+        return ('f', r.get('kickoff_utc'), norm(r.get('home') or ''), norm(r.get('away') or ''))
+    by_page = {}
+    for r in layer['matches']:
+        k = page_identity(r)
+        prev = by_page.get(k)
+        if prev is None:
+            by_page[k] = r
+            continue
+        richer = r if (r.get('channel'), r.get('commentator')) > (prev.get('channel'), prev.get('commentator')) else prev
+        other = prev if richer is r else r
+        for f in ('channel', 'commentator', 'channel_state', 'ys_match_id', 'url', 'fetched_at', 'home', 'away'):
+            if not richer.get(f) and other.get(f):
+                richer[f] = other[f]
+        richer['key_history'] = sorted(set((richer.get('key_history') or []) + (other.get('key_history') or [])
+                                           + [other.get('match_key') or '']))[-6:]
+        by_page[k] = richer
+    collapsed = len(by_page) != len(layer['matches'])
+    if collapsed:
+        print('layer rows collapsed by ysscores page: %d -> %d' % (len(layer['matches']), len(by_page)))
+        layer['matches'] = sorted(by_page.values(), key=lambda r: (r.get('kickoff_utc') or '', r.get('match_key') or ''))
+
     added = pairs_added = comm_added = migrated = 0
     name_hits = []
     joined_by = {'key': 0, 'legacy': 0, 'fixture': 0, 'names': 0, 'missed': 0}
@@ -509,6 +537,14 @@ def apply_layer(args):
     if len(dedup) != len(layer['matches']):
         print('layer rows deduped by key: %d -> %d' % (len(layer['matches']), len(dedup)))
         layer['matches'] = sorted(dedup.values(), key=lambda r: (r.get('kickoff_utc') or '', r.get('match_key') or ''))
+    # a fixture that kicked off more than a day ago is no longer something the layer can usefully apply (the
+    # published row already carries whatever it learned), so the unmatched count does not grow with old rows
+    cutoff = (now() - dt.timedelta(hours=STALE_H)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    stale = [r for r in layer['matches'] if (r.get('kickoff_utc') or '') < cutoff]
+    if stale:
+        print('layer rows dropped, kickoff older than %dh: %d' % (STALE_H, len(stale)))
+        layer['matches'] = [r for r in layer['matches'] if (r.get('kickoff_utc') or '') >= cutoff]
+        collapsed = True
     total_joined = sum(joined_by.values())
     print('layer rows joined: %d by key, %d by legacy key, %d by kickoff+names, %d by close names, %d unmatched'
           % (joined_by['key'], joined_by['legacy'], joined_by['fixture'], joined_by['names'], joined_by['missed']))
@@ -526,7 +562,7 @@ def apply_layer(args):
         write(NAME_LOG, log)
         for h in name_hits:
             print('  close-name join: %s  ->  %s  (%s)' % (h['fixture'], h['candidate'], h['competition']))
-    if not added and not scoped and not migrated:
+    if not added and not scoped and not migrated and not collapsed:
         print('layer already applied - no change')
         return 0
     if dry:
@@ -541,7 +577,7 @@ def apply_layer(args):
     for m in pub['matches']:
         m['channel_state'] = channel_state_of(m)
     write(CHANNELS, pub)
-    if migrated:
+    if migrated or collapsed:
         layer['updated'] = stamp()
         write(LAYER, layer)
     print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped, %d keys migrated' % (

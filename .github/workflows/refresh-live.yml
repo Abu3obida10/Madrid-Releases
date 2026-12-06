@@ -73,12 +73,23 @@ jobs:
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          git add -A
+          # stage only what this lane owns. 'git add -A' pulled the live_job working files into the commit,
+          # so the rebase onto a moved main conflicted on dozens of add/add files, the fallback reset --hard
+          # threw away the layer it had just fetched, and the run died with 'nothing to commit' (12:29Z).
+          git add match_channels.json channel_ys_layer.json state.json \\
+                  pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json \\
+                  2>/dev/null || git add match_channels.json channel_ys_layer.json state.json
           if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish"; exit 0; fi
           git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
+          # a rebase that conflicts is retried, never resolved by throwing the fetched layer away
           for i in 1 2 3 4 5; do
             git fetch -q origin main
-            git rebase -q origin/main || { git rebase --abort; git fetch -q origin main; git reset -q --hard origin/main; python3 scripts/ys_channel_layer.py --apply >/dev/null 2>&1; python3 scripts/make_state.py; git add -A; git commit -qm "channels: ysscores channel layer applied"; }
+            if ! git rebase -q origin/main 2>/dev/null; then
+              git rebase --abort 2>/dev/null || true
+              echo "CHANNELS LANE: rebase conflicted, retrying in $((i*5))s"
+              sleep $((i*5))
+              continue
+            fi
             if git push origin HEAD:main; then echo "CHANNELS LANE: pushed on attempt $i"; exit 0; fi
             echo "CHANNELS LANE: push raced, retrying in $((i*5))s"
             sleep $((i*5))

@@ -1,0 +1,34 @@
+name: refresh-match-table
+# Rebuilds match_table.json (league standings) from 365scores, linked through league_table_map.json:
+# one GET per competition, Arabic team names, a competition whose link is not resolved gets no table.
+# Totals are refreshed; home/away splits, crests and ys_team_id are carried from the previous build
+# because 365scores does not publish them. The build refuses to write a file that would carry fewer
+# non-null values than the one it replaces.
+on:
+  schedule:
+    - cron: '19 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: refresh-match-table
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the tables
+        run: python3 scripts/build_match_table.py --write
+      - name: State, check, commit, push
+        run: |
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "tables: standings from 365scores through the table maps"
+          for i in 1 2 3; do git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0; sleep 5; done
+          exit 1

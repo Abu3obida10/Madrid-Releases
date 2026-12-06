@@ -1,0 +1,34 @@
+name: refresh-table-maps
+# Hourly: team_name_map.json and league_table_map.json (the link layer for match_table.json).
+# Writes only those two files, from files already published in this repo. Never guesses: unresolved stays unresolved.
+on:
+  schedule:
+    - cron: '11 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: refresh-table-maps
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest tests.test_table_maps
+      - name: Build, commit, push (re-runs on top of the latest main if the push races)
+        run: |
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 scripts/build_table_maps.py
+            git add team_name_map.json league_table_map.json
+            if git diff --cached --quiet -- ; then echo "no change"; exit 0; fi
+            git commit -qm "tables: team_name_map and league_table_map refreshed"
+            git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

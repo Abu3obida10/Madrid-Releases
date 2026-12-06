@@ -33,8 +33,15 @@ jobs:
         # going out. The fetch and the apply now ride this job, whose schedule demonstrably fires, and the
         # guard below turns a stale layer into a red build instead of a stale footer.
         run: |
-          python3 scripts/refresh_channels.py || echo "::warning::refresh_channels.py exited non-zero; the guard below still decides whether the layer is publishable"
+          echo "CHANNELS LANE: starting refresh_channels.py at $(date -u +%H:%M:%SZ)"
+          if python3 scripts/refresh_channels.py; then
+            echo "CHANNELS LANE: refresh_channels.py COMPLETED at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: refresh_channels.py FAILED at $(date -u +%H:%M:%SZ); the guard decides publishability"
+          fi
+          echo "CHANNELS LANE: running the stale-layer guard at $(date -u +%H:%M:%SZ)"
           python3 scripts/channel_layer_guard.py
+          echo "CHANNELS LANE: guard passed at $(date -u +%H:%M:%SZ)"
       - name: State, check, commit, push
         run: |
           python3 scripts/make_state.py

@@ -113,6 +113,12 @@ def norm(s):
     s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
     s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
     s = re.sub(r'\b(سبور|الرياضي|نادي|فريق|كلوب|sc|fc)\b', '', s, flags=re.I)
+    # 2026-12-06 08:17Z (main): three ysscores spellings differ from the published name by one letter or an
+    # extra ي, so those rows could only ever join through the name-similarity fallback. Folded here, on BOTH
+    # sides of every comparison, so they join by key like everything else and the fallback stays the exception.
+    s = re.sub('هيرنفين', 'هيرينفين', s)
+    s = re.sub('كولمب(?!ي)', 'كولمبي', s)
+    s = re.sub('حوريا', 'هوريا', s)
     return re.sub(r'[^\w]+', '', s.lower())
 
 
@@ -198,6 +204,12 @@ def fetch(args):
     for r in pub['matches']:
         for lk in r.get('legacy_keys') or []:
             pub_by_legacy.setdefault(lk, []).append(r)
+    # the fixture tier: same kickoff and the same two names after norm(). norm() folds the three ysscores
+    # spellings that differ from ours, so those rows land here instead of waiting for the apply-time fallback.
+    pub_by_fixture = {}
+    for r in pub['matches']:
+        pub_by_fixture.setdefault((r.get('kickoff_utc'), norm(r.get('home_name_ar') or r.get('home') or ''),
+                                   norm(r.get('away_name_ar') or r.get('away') or '')), []).append(r)
     rekeyed = 0
     new_have = {}
     for k, rec in have.items():
@@ -206,6 +218,11 @@ def fetch(args):
             old = pub_by_legacy.get(k) or []
             if len(old) == 1:
                 target = old[0]
+        if target is None:
+            hits = pub_by_fixture.get((rec.get('kickoff_utc'), norm(rec.get('home') or ''),
+                                       norm(rec.get('away') or ''))) or []
+            if len(hits) == 1:
+                target = hits[0]
         if target is not None and target.get('match_key') and target['match_key'] != rec.get('match_key'):
             hist = set(rec.get('key_history') or [])
             hist.add(rec['match_key'])

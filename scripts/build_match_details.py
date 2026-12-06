@@ -445,8 +445,14 @@ def main():
                 pages[k] = v
 
     print('read %d pages, %d errors' % (len(pages), len(errors)))
-    standard = {k: v for k, v in pages.items() if v.get('lineup_type') == 'standard'}
-    print('standard lineups: %d' % len(standard))
+    standard = {k: v for k, v in pages.items()
+                if v.get('lineup_type') == 'standard'
+                and any((v['sides'].get(s) or {}).get('starters') for s in ('homeTeam', 'awayTeam'))}
+    # FotMob says "standard" on some matches and then carries no starters at all. A file with no lineup
+    # would put an empty pitch on the screen, so those are recorded in the index and not written.
+    empty_standard = sorted(k for k, v in pages.items()
+                            if v.get('lineup_type') == 'standard' and k not in standard)
+    print('standard lineups: %d (empty standard: %d)' % (len(standard), len(empty_standard)))
 
     team_ids = sorted({str(s['team_id']) for v in pages.values() for s in v['sides'].values() if s.get('team_id')})
     teams = {}
@@ -511,7 +517,7 @@ def main():
     for k in keys:
         ent = {'file': None, 'lineup_type': None}
         doc = lineups.get(k)
-        if doc is None and slug(k) in present:
+        if doc is None and slug(k) in present and k not in empty_standard:
             try:
                 doc = json.load(open(os.path.join(ROOT, LINEUP_DIR, slug(k) + '.json'), encoding='utf-8'))
             except Exception:  # noqa: BLE001 - an unreadable file is reported as present, nothing more
@@ -520,6 +526,9 @@ def main():
             ent = {'file': '%s/%s.json' % (LINEUP_DIR, slug(k)), 'lineup_type': 'standard',
                    'home_team_id': (doc.get('home') or {}).get('team_id'),
                    'away_team_id': (doc.get('away') or {}).get('team_id')}
+        elif k in empty_standard:
+            ent = {'file': None, 'lineup_type': 'standard',
+                   'note': 'FotMob marks the lineup standard but carries no starters'}
         elif k in pages:
             ent = {'file': None, 'lineup_type': pages[k].get('lineup_type') or 'none'}
         elif k in errors:
@@ -575,6 +584,10 @@ def main():
         return 0
     os.makedirs(os.path.join(ROOT, LINEUP_DIR), exist_ok=True)
     os.makedirs(os.path.join(ROOT, TEAM_DIR), exist_ok=True)
+    for k in empty_standard:
+        stale = os.path.join(ROOT, LINEUP_DIR, slug(k) + '.json')
+        if os.path.exists(stale):
+            os.remove(stale)
     for k, doc in lineups.items():
         write_if_changed(os.path.join(ROOT, LINEUP_DIR, slug(k) + '.json'), doc, stamp='read_at_utc')
     for t, v in teams.items():

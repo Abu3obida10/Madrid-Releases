@@ -90,6 +90,17 @@ def main():
     stats = {'rows': len(rows), 'with_broadcasts': 0, 'entries': 0, 'platform_from_alias': 0,
              'platform_null': 0, 'dupes_dropped': 0, 'multi_platform_rows': 0, 'singles_filled': 0,
              'merged_spellings': 0}
+    # owner 2026-12-07: a platform the alias table cannot name is carried over from the published row for
+    # the same channel instead of being written as null - the card prints this field.
+    _prev_plat = {}
+    try:
+        for _m in (json.load(open(MC, encoding='utf-8')).get('matches') or []):
+            for _b in (_m.get('broadcasts') or []):
+                if _b.get('platform') and _b.get('channel'):
+                    _prev_plat[(_m.get('match_key'), norm(_b['channel']))] = _b['platform']
+    except Exception:  # noqa: BLE001
+        _prev_plat = {}
+
     for r in rows:
         out, seen, by_id = [], set(), {}
         for p in (r.get('pairs') or []):
@@ -125,8 +136,17 @@ def main():
             if base:
                 by_id[base] = len(out)
             if not plat:
+                plat = _prev_plat.get((r.get('match_key'), norm(ch)))
+                if plat:
+                    stats['platform_carried'] = stats.get('platform_carried', 0) + 1
+            if not plat:
                 stats['platform_null'] += 1
-            out.append({'platform': plat, 'channel': ch, 'commentator_ar': com})
+            # owner 2026-12-07: the card reads these four fields, so the entry is built with all of them and
+            # platform is carried over from the pair as it is, never re-derived to null.
+            out.append({'platform': plat, 'channel': ch, 'commentator_ar': com,
+                        'channel_kind': p.get('channel_kind'),
+                        'broadcast_scope': p.get('broadcast_scope'),
+                        'region': p.get('region')})
         r['broadcasts'] = out
         # Parent 2026-12-06 02:27Z: the single fields are the primary value the design promised, so fill them
         # from the first broadcast; leave them null only when the row has no pair at all. match_center.channel_ar
@@ -176,6 +196,18 @@ def main():
                               'fields stay as the primary value for the app; platform is null when no alias '
                               'in platform_aliases names it.')
     if write:
+        # null-guard: a publish may never carry more empty platforms than the file it replaces.
+        try:
+            _prev = json.load(open(MC, encoding='utf-8'))
+            _prev_null = sum(1 for _m in (_prev.get('matches') or [])
+                             for _b in (_m.get('broadcasts') or []) if not _b.get('platform'))
+        except Exception:  # noqa: BLE001
+            _prev_null = None
+        _new_null = sum(1 for _m in (doc.get('matches') or [])
+                        for _b in (_m.get('broadcasts') or []) if not _b.get('platform'))
+        if _prev_null is not None and _new_null > _prev_null:
+            print('REFUSED: platform null would grow %d -> %d. Fix the build, do not publish.' % (_prev_null, _new_null))
+            return 1
         json.dump(doc, open(MC, 'w'), ensure_ascii=False, indent=1)
         os.makedirs(os.path.dirname(side), exist_ok=True)
         json.dump({'schema': 'channels-notes/1',

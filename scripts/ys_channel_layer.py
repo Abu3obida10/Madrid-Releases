@@ -716,11 +716,12 @@ def apply_layer(args):
                 # the single field the app reads is set to it. The disagreement stays on the row.
                 row.setdefault('pairs', []).insert(0, pair)
                 if previous:
-                    row.setdefault('broadcast_conflict', []).append({
+                    # a conflict list cleared by the purge is null, not a list: append to whatever is there
+                    row['broadcast_conflict'] = (row.get('broadcast_conflict') or []) + [{
                         'kept_after': previous, 'chosen': ch, 'source': 'ysscores',
                         'fetched_at': rec.get('fetched_at'),
                         'reason': 'ysscores match page names a different channel than the one already '
-                                  'published; the published value is kept as a later pair, not deleted'})
+                                  'published; the published value is kept as a later pair, not deleted'}]
                 row['channel'] = ch
                 if cm:
                     row['commentator_ar'] = cm

@@ -591,6 +591,29 @@ def main():
     for k in resolved:
         print('UNKEYED_RESOLVED %s (match_channels carries it now)' % k)
 
+    # 2026-12-06 (parent 03:55Z): key_map is cumulative. A key published as an alias in an earlier
+    # cycle stays in the map after its row settles: a consumer holding the pre-migration key can show
+    # up at any time, and a map that shrinks re-opens exactly the window it was added to close.
+    key_map = {}
+    prev_km = prev.get('key_map') or {}
+    if isinstance(prev_km, dict):
+        for k, v in prev_km.items():
+            if k and v:
+                key_map[str(k)] = v
+    for m in kept.values():
+        olds = ([m['rekeyed_from']] if isinstance(m.get('rekeyed_from'), str)
+                else (m.get('rekeyed_from') or []))
+        for k in olds:
+            if k and k != m.get('match_key'):
+                key_map[str(k)] = m['match_key']
+    for k in list(key_map):  # follow a chain (old -> mid -> new) so nobody has to resolve twice
+        seen, cur = {k}, key_map[k]
+        while cur in key_map and cur not in seen:
+            seen.add(cur)
+            cur = key_map[cur]
+        key_map[k] = cur
+    key_map = {k: v for k, v in key_map.items() if k != v}
+
     doc = {
         'schema': 1,
         'block': 'match_stats',
@@ -601,9 +624,7 @@ def main():
         'orphans': orphans,
         # 2026-12-06 (parent 03:55Z): the old -> new key for every row this run re-keyed, so a consumer
         # still joining on the pre-migration key can map instead of finding nothing.
-        'key_map': {k: m['match_key'] for m in kept.values()
-                    for k in ([m['rekeyed_from']] if isinstance(m.get('rekeyed_from'), str)
-                              else (m.get('rekeyed_from') or [])) if k and k != m.get('match_key')},
+        'key_map': key_map,
         'unkeyed_fixtures': unkeyed,
     }
     with open(out_path, 'w', encoding='utf-8') as f:
@@ -611,6 +632,7 @@ def main():
     withstats = sum(1 for m in doc['matches'] if m.get('stats'))
     print('STATS_DONE rows %d | with stats %d | fetched %d | updated_at %s'
           % (len(doc['matches']), withstats, fetched, NOW))
+    print('KEYMAP cumulative %d | this run %d' % (len(key_map), len(rekeyed)))
     print('KEYAUDIT channels %d | matches keyed by it %d | orphans %d (stat rows kept %d) | unkeyed resolved %d'
           % (len(channels), len(kept), len(orphans), sum(o['stats_rows'] for o in orphans), len(resolved)))
 

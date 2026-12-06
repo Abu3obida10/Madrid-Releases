@@ -69,7 +69,10 @@ def read_ysscores(rows, ids):
             ch, com = p.get('channel'), p.get('commentator')
             if not ch and not com:
                 continue
-            recs.append({'platform': p.get('platform'), 'channel': ch, 'commentator': com})
+            recs.append({'platform': p.get('platform'), 'channel': ch, 'commentator': com,
+                         'channel_kind': p.get('channel_kind'),
+                         'broadcast_scope': p.get('broadcast_scope'),
+                         'region': p.get('region')})
             n += 1
         if recs:
             out[r['match_key']] = recs
@@ -311,7 +314,11 @@ def merge_match(recs_by_source, ids):
             elif plat is not None and cid:
                 by_cid.setdefault(cid, k)
             slot = keyed.setdefault(k, {'platform': plat, 'channel': None, 'channel_id': cid,
-                                        'com': [], 'ch': [], 'auth': []})
+                                        'com': [], 'ch': [], 'auth': [],
+                                        'channel_kind': None, 'broadcast_scope': None, 'region': None})
+            for _k3 in ('channel_kind', 'broadcast_scope', 'region'):
+                if not slot[_k3] and rec.get(_k3):
+                    slot[_k3] = rec.get(_k3)
             if rec.get('authoritative'):
                 slot['auth'].append(src)
             if ch:
@@ -371,6 +378,9 @@ def merge_match(recs_by_source, ids):
             'channel': channel,
             'channel_id': slot['channel_id'],
             'commentator_ar': com,
+            'channel_kind': slot.get('channel_kind'),
+            'broadcast_scope': slot.get('broadcast_scope'),
+            'region': slot.get('region'),
             'state': 'disputed' if other_com else (
                 'confirmed' if len(agreeing) > 1 else 'single'),
         }

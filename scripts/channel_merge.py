@@ -418,17 +418,27 @@ def main():
         prev = {}
     prev_merged = {}
     prev_platform = {}
+    prev_fields = {}
     for m in rows:
         for b in m.get('broadcasts') or []:
             prev_platform[(m['match_key'], norm(b.get('channel_id') or b.get('channel')))] = b.get('platform')
             prev_merged[(m['match_key'], norm(b.get('channel_id') or b.get('channel')), norm(b.get('platform')))] = \
                 (b.get('channel'), b.get('commentator_ar'))
+            # owner 2026-12-07: the card reads these, so a rewrite carries them forward instead of dropping
+            # them. A field the previous published row had and this build does not is a regression.
+            prev_fields[(m['match_key'], norm(b.get('channel_id') or b.get('channel')))] = {
+                k: b.get(k) for k in ('platform', 'channel_kind', 'broadcast_scope', 'region')
+                if b.get(k) not in (None, '')}
 
     changes, merged_rows, disputed = [], 0, []
     for r in rows:
         per_source = {s: (sources.get(s) or {}).get(r['match_key'], []) for s in SOURCES}
         merged = merge_match(per_source, ids)
         for b in merged:
+            carry = prev_fields.get((r['match_key'], norm(b.get('channel_id') or b.get('channel')))) or {}
+            for k2, v2 in carry.items():
+                if b.get(k2) in (None, ''):
+                    b[k2] = v2
             old = prev_merged.get((r['match_key'], norm(b.get('channel_id') or b.get('channel')),
                                    norm(b.get('platform'))))
             if old and (old[0] != b['channel'] or old[1] != b['commentator_ar']):

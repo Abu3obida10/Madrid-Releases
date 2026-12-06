@@ -94,7 +94,8 @@ def telegram(src):
             'text': text,
             'link': 'https://t.me/' + post,
             'raw_date': t.group(1) if t else None,
-            'kind': src.get('kind') or 'sport',
+            'kind': 'other',
+            'section': src.get('kind') or 'world',
         })
     if not out:
         raise ValueError('no public preview (channel page returned, no messages)')
@@ -140,7 +141,8 @@ def rss(src):
             'text': text,
             'link': link,
             'raw_date': fields.get('pubDate') or fields.get('date') or None,
-            'kind': src.get('kind') or 'world',
+            'kind': 'other',
+            'section': src.get('kind') or 'world',
         })
     if not out:
         raise ValueError('feed parsed but carried no usable item')
@@ -155,6 +157,8 @@ def live_route(src):
     items = doc.get('items') or []
     if not items:
         raise ValueError('route returned no items')
+    for it in items:
+        it['section'] = 'sport'   # the route's kind stays exactly as the route decided
     return items
 
 
@@ -231,17 +235,22 @@ def main():
         # an item already published keeps every field exactly as it was, including its kind:
         # the old builder classified some as announcement/injury and the app may branch on it.
         # Only a missing kind is filled, from the source list.
+        k = it.get('kind')
+        if k in ('world', 'sport'):
+            # an earlier build of this lane put the split in kind; move it to section
+            it['section'] = it.get('section') or k
+            it['kind'] = 'other'
+        if not it.get('section'):
+            it['section'] = kind_of.get(it.get('channel')) or 'sport'
         if not it.get('kind'):
-            it['kind'] = kind_of.get(it.get('channel')) or 'other'
+            it['kind'] = 'other'
         merged[key] = it
     items = sorted(merged.values(), key=lambda i: i.get('post_time_utc') or '', reverse=True)
 
     # a ticker fed by one chatty channel reads like that channel, so each source is capped too
     kept, per_kind, per_chan = [], {}, {}
     for it in items:
-        k = it.get('kind') or 'other'
-        if k not in ('world', 'sport'):
-            k = 'sport'   # the route's transfer/injury/lineup/announcement/other are all sport
+        k = it.get('section') or 'sport'
         ch = it.get('channel') or '?'
         if per_kind.get(k, 0) >= CAP.get(k, 60):
             continue

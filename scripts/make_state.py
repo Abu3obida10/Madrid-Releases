@@ -24,6 +24,8 @@ MAIN = {
     "match_satellite_verified.json": "matches",
     "league_scorers_eg.json": "competitions",  # Egyptian scorers lane (colleague, 2026-12-06): without this the state build fails for everyone
     "league_table_map.json": "competitions",
+    "player_names_ar.json": "names",  # Latin -> Arabic player names, 365scores ids (2026-12-06)
+
     "competition_standings.json": "competitions",  # per-competition standings incl. group tables (2026-12-06)
     "competition_scorers.json": "competitions",  # per-competition scorers + assists, Arabic first (2026-12-06)
   # table link layer (colleague lane, 2026-12-06): without this the state build fails

@@ -20,8 +20,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build both files
+      - name: Build the two competition files
         run: python3 scripts/build_competition_tables.py --write
+      - name: Build the player name map
+        run: python3 scripts/build_player_names_ar.py --write
       - name: State, check, commit, push
         run: |
           set -euo pipefail

@@ -1,5 +1,5 @@
 {
-  "_comment": "Sources for live_news.json. Sport comes from the worker's own live news route, which already classifies telegram posts (kind: transfer/injury/lineup/announcement/other, with teams and corroboration); this lane mirrors it into the repo file and adds world news. Add a channel or a feed by adding an entry. A source that fails is skipped for that cycle and retried next time - it never fails the build. Reuters is absent: no public feed. youm7 is absent: its section feed carries an Arabic-only pubDate with no offset.",
+  "_comment": "Sources for live_news.json. Sport comes from the worker's own live news route, which already classifies telegram posts (kind transfer/injury/lineup/announcement/other, with teams and corroboration). The sport/world split travels in 'section', never in 'kind'. include_world is false: the user's ticker is sports only, so this lane publishes the route's sport items alone. Set it true to add the world feeds again. A source that fails is skipped for that cycle and retried next time - it never fails the build.",
   "live_route": "https://madrid-live.mostafahassan1582000.workers.dev/live_news.json",
   "telegram": [
     {
@@ -44,5 +44,6 @@
       "title": "RT عربي",
       "kind": "world"
     }
-  ]
+  ],
+  "include_world": false
 }

@@ -178,8 +178,12 @@ def main():
 
     with open(os.path.join(a.root, 'data', 'news_sources.json'), encoding='utf-8') as f:
         cfg = json.load(f)
+    include_world = cfg.get('include_world', True)
     prev = load_previous(os.path.join(a.root, 'live_news.json'))
     prev_items = prev.get('items') or []
+    if not include_world:
+        # the ticker is sports only: world items already published are dropped, not carried forward
+        prev_items = [i for i in prev_items if (i.get('section') or 'sport') == 'sport']
 
     # which kind each channel is, straight from the source list - used to fill kind on items
     # published before this lane existed. Never a guess: an unknown channel falls back to 'sport',
@@ -200,7 +204,7 @@ def main():
         except Exception as e:
             failed.append('route (%s)' % type(e).__name__)
             per_source.append('route=0')
-    for src in cfg.get('telegram') or []:
+    for src in (cfg.get('telegram') or []) if include_world else []:
         try:
             got = telegram(src)
             fresh += got
@@ -208,7 +212,7 @@ def main():
         except Exception as e:
             failed.append('tg:%s (%s)' % (src['user'], type(e).__name__))
             per_source.append('tg:%s=0' % src['user'])
-    for src in cfg.get('rss') or []:
+    for src in (cfg.get('rss') or []) if include_world else []:
         try:
             got = rss(src)
             fresh += got

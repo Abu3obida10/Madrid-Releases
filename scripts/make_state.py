@@ -14,7 +14,6 @@ MAIN = {
     "ys_cards.json": "rows", "favorites_fixtures.json": "matches", "match_center.json": "matches", "match_stats.json": "matches", "match_table.json": "tables", "match_h2h.json": "fixtures", "ys_lineups.json": "rows", "ys_lineups_history.json": "rows", "ys_names.json": "teams", "team_crests.json": "teams", "pair_overlay_v4_delta.json": "rows", "pair_overlay_v6_state.json": "rows", "pair_overlay_v10_sources.json": "rows", "pair_overlay.json": "rows", "match_events.json": "matches", "match_satellite.json": "matches", "schedule_merge_dec4_7.json": "matches", "league_scorers.json": "competitions", "league_scorers_ar.json": "competitions", "league_scorers_eg.json": "competitions", "team_stats.json": "matches", "cycle_stamp.json": "cycle_at", "live_ticks.json": "matches", "live_news.json": "items", "kickoff_map.json": "matches", "match_alerts.json": "alerts", "cycle_decisions.json": "cycles",
     "crests_by_id.json": "teams",  # 2026-12-06: make_state --check failed on it and blocked every lane that runs make_state
     "team_canon.json": "teams",  # the team identity table behind the canon key (2026-12-06)
-    "crests_by_id.json": "teams",  # crest bound to the SOURCE team id, never to a name (2026-12-06)
     "crests_extra.json": "teams",  # crests build_crests_extra.py proved by exact FotMob identity (2026-12-06)
     "channel_ys_layer.json": "matches",  # ysscores channel/commentator layer, applied into match_channels.json (2026-12-06)
     "satellites.json": "satellites",

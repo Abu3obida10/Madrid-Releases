@@ -1,5 +1,5 @@
-name: refresh-channels-15
-# Owner 2026-12-06: channels and commentators every ~15 minutes, as the Madrid TV spec asks.
+name: refresh-channels-30
+# Owner 2026-12-06: channels and commentators every ~30 minutes (his newest number; it supersedes 15).
 # This workflow runs the channels step only. refresh-live keeps its hourly schedule for cards and stadiums.
 # It shares refresh-live's concurrency group, so there is never a second writer on match_channels.json.
 # ysscores etiquette is unchanged: one GET per page, 62 s apart, stop on 403/429 - the lane rotates its
@@ -7,7 +7,7 @@ name: refresh-channels-15
 # re-reading the same ones. If a source starts refusing, slow this schedule down rather than let it drift.
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 concurrency:
   group: refresh-live
@@ -34,7 +34,7 @@ jobs:
           git config user.email "madrid-live-bot@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -q -m "channels: 15-minute channels/commentators refresh"
+          git commit -q -m "channels: 30-minute channels/commentators refresh"
           for i in 1 2 3 4; do
             if [ "$i" -gt 1 ]; then sleep $((i*5)); fi
             git pull --rebase -X theirs -q origin main || true

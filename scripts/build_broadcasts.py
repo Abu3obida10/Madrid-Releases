@@ -140,13 +140,50 @@ def main():
             stats['entries'] += len(out)
             if len({norm(b['platform']) for b in out if b['platform']}) > 1:
                 stats['multi_platform_rows'] += 1
+    # 2026-12-07 (owner): nothing carrying a source name sits in a file the worker serves. The card is not
+    # the only reader, so the two note fields leave match_channels.json for a sidecar under pipeline/ (not
+    # served) instead of relying on the card not to print them.
+    notes = {}
+    side = os.path.join(ROOT_DIR, 'pipeline', 'channels_notes.json')
+    try:
+        notes = json.load(open(side, encoding='utf-8')).get('matches') or {}
+    except Exception:  # noqa: BLE001
+        notes = {}
+    moved = 0
+
+    def strip(node, path, got):
+        """Every copy, not just the row: merged_duplicates carry their own note, and one of those named a source."""
+        if isinstance(node, dict):
+            for f in ('channel_note', 'commentator_note'):
+                v = node.pop(f, None)
+                if v:
+                    got[path + f] = v
+            for k, v in node.items():
+                strip(v, path + str(k) + '.', got)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                strip(v, path + str(i) + '.', got)
+
+    for r in rows:
+        got = {}
+        strip(r, '', got)
+        if got:
+            notes[r.get('match_key') or ''] = got
+            moved += 1
+    stats['notes_moved'] = moved
     doc['broadcasts_rule'] = ('broadcasts = every platform/channel/commentator pair known for this match, '
                               'deduped on (platform, channel, commentator). The single channel/commentator_ar '
                               'fields stay as the primary value for the app; platform is null when no alias '
                               'in platform_aliases names it.')
     if write:
         json.dump(doc, open(MC, 'w'), ensure_ascii=False, indent=1)
-        print('written', MC)
+        os.makedirs(os.path.dirname(side), exist_ok=True)
+        json.dump({'schema': 'channels-notes/1',
+                   'updated_at': __import__('time').strftime('%Y-%m-%dT%H:%M:%SZ', __import__('time').gmtime()),
+                   'note': ('diagnostics kept out of the served match_channels.json: a client that reads the '
+                            'file directly must not be able to print a note, and some notes named a source'),
+                   'matches': notes}, open(side, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('written', MC, 'and', side)
     print(' '.join('%s=%s' % (k, v) for k, v in stats.items()))
     return 0
 

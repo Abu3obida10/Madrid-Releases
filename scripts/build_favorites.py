@@ -200,9 +200,9 @@ def main():
             'match_center': 'fixture list and state (worker lane) - reaches this file through the channels lane',
             'note': 'derived file: no FotMob/FilGoal/BBC read of its own since 2026-12-06T00:24Z',
         },
-        'channel_note': 'channels are the commentators lane; this feed carries kickoff and channel only',
         'matches': matches,
     }
+    out.pop('channel_note', None)  # 2026-12-07: no note in a served file
     if write:
         json.dump(out, open(OUT, 'w'), ensure_ascii=False, indent=1)
         print('written', OUT)

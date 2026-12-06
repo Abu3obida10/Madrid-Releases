@@ -752,7 +752,7 @@ def apply_layer(args):
                 origins.update(p.get('origin_set') or [p.get('origin')] if p.get('origin') else [])
             row['status'] = 'confirmed' if len(origins) >= 2 else 'single-source'
             row['channel_state'] = 'listed'
-            row['channel_note'] = 'ysscores match page %s (fetched %s)' % (rec.get('ys_match_id'), rec.get('fetched_at'))
+            # 2026-12-07: no note is written into the served file (it named the source).
             if any(p.get('commentator') for p in row.get('pairs') or []):
                 row['commentator_state'] = 'announced'
             added += 1

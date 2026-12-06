@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Fill the channel layer from ysscores match pages
-        run: python3 scripts/ys_channel_layer.py --verify-existing --max-pages "${{ github.event.inputs.max_pages || '20' }}"
+        run: python3 scripts/ys_channel_layer.py --verify-existing --max-pages "${{ github.event.inputs.max_pages || '12' }}"
       - name: State, commit, push (re-runs on top of the latest main if the push races)
         run: |
           python3 scripts/make_state.py

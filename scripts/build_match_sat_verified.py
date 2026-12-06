@@ -117,7 +117,10 @@ def build():
         elif plat:
             row.update({'channel_id': None, 'platform_id': plat, 'status': 'platform', 'method': 'online carrier'})
         else:
-            row.update({'channel_id': None, 'status': 'unresolved', 'method': rule})
+            # hand the channel owner the ids this label could be, so the fix is a decision, not a search
+            base = re.sub(r'[^a-z0-9]', '', ar_digits(clean(lab)).lower())
+            cands = [i for i in ids if base and (base in i or i in base)][:6]
+            row.update({'channel_id': None, 'status': 'unresolved', 'method': rule, 'candidates': cands})
         aliases.append(row)
 
     alias_doc = {'schema': 'channel-alias-ar/1',

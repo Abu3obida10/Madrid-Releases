@@ -35,21 +35,37 @@ INDEX = 'lineups_index.json'
 TEAM_INDEX = 'team_blocks_index.json'
 
 # ---------------------------------------------------------------- transliteration
-MULTI = [('tch', 'تش'), ('sch', 'ش'), ('ch', 'تش'), ('sh', 'ش'), ('kh', 'خ'), ('gh', 'غ'),
-         ('dj', 'ج'), ('ph', 'ف'), ('th', 'ث'), ('ck', 'ك'), ('qu', 'ك'), ('ou', 'و'),
-         ('ci', 'سي'), ('ce', 'سي'),
-         ('oo', 'و'), ('ee', 'ي'), ('ea', 'ي'), ('ie', 'ي'), ('ai', 'اي'), ('ay', 'اي'),
-         ('ei', 'اي'), ('ey', 'اي'), ('au', 'او'), ('aw', 'او'), ('ya', 'يا'), ('yo', 'يو'), ('ju', 'جو')]
+# The same letter is not the same sound in every language, so the rules follow the player's country.
+# A profile overrides the base table for one language; anything it does not mention falls back to the
+# base. No name is ever invented: every generated name says so, and the Latin original rides along.
+BASE_MULTI = [('tch', 'تش'), ('sch', 'ش'), ('ch', 'تش'), ('sh', 'ش'), ('kh', 'خ'), ('gh', 'غ'),
+              ('dj', 'ج'), ('ph', 'ف'), ('th', 'ث'), ('ck', 'ك'), ('qu', 'ك'), ('ou', 'و'),
+              ('oo', 'و'), ('ee', 'ي'), ('ea', 'ي'), ('ie', 'ي'), ('ow', 'و'), ('ai', 'اي'),
+              ('ay', 'اي'), ('ei', 'اي'), ('ey', 'اي'), ('au', 'او'), ('aw', 'او'), ('ya', 'يا'),
+              ('yo', 'يو'), ('ju', 'جو'), ('ci', 'سي'), ('ce', 'سي')]
+BASE_SINGLE = {'a': 'ا', 'b': 'ب', 'c': 'ك', 'd': 'د', 'e': 'ي', 'f': 'ف', 'g': 'غ', 'h': 'ه',
+               'i': 'ي', 'j': 'ج', 'k': 'ك', 'l': 'ل', 'm': 'م', 'n': 'ن', 'o': 'و', 'p': 'ب',
+               'q': 'ك', 'r': 'ر', 's': 'س', 't': 'ت', 'u': 'و', 'v': 'ف', 'w': 'و', 'x': 'كس',
+               'y': 'ي', 'z': 'ز',
+               'ç': 'تش', 'ñ': 'ن', 'ü': 'و', 'ö': 'و', 'ä': 'ا', 'å': 'ا', 'ø': 'و', 'æ': 'اي',
+               'ß': 'س', 'é': 'ي', 'è': 'ي', 'ê': 'ي', 'ë': 'ي', 'á': 'ا', 'à': 'ا', 'â': 'ا',
+               'ã': 'ان', 'í': 'ي', 'ì': 'ي', 'î': 'ي', 'ó': 'و', 'ò': 'و', 'ô': 'و', 'õ': 'و',
+               'ú': 'و', 'ù': 'و', 'û': 'و', 'ý': 'ي', 'ğ': 'غ', 'ı': '', 'ş': 'ش', 'ż': 'ج',
+               'ź': 'ز', 'ł': 'و', 'ń': 'ن', 'ć': 'تش', 'ś': 'ش', 'ř': 'ر', 'č': 'تش', 'š': 'ش',
+               'ž': 'ج', 'đ': 'د', 'ð': 'د', 'þ': 'ث', 'ę': 'ين', 'ą': 'ون', 'ě': 'ي', 'ů': 'و'}
 
-# Latin words whose Arabic is not a transliteration: the common football first names and surnames.
-# Word level, so "Mohamed Salah" resolves both halves. Anything not here goes through the rules.
+# Latin words whose Arabic is not a transliteration: the common football first names and surnames,
+# plus the spellings that are one name written many ways. Word level, so "Mohamed Salah" resolves both.
 WORD_AR = {
+    'aleksandar': 'ألكسندر', 'alexander': 'ألكسندر', 'alessandro': 'ألكسندر', 'alexandre': 'ألكسندر',
+    'cheick': 'شيك', 'cheikh': 'شيك', 'cheik': 'شيك', 'sheikh': 'شيخ',
     'mohamed': 'محمد', 'mohammed': 'محمد', 'muhammad': 'محمد', 'mohamad': 'محمد', 'ahmed': 'أحمد',
     'ahmad': 'أحمد', 'ali': 'علي', 'hassan': 'حسن', 'hussein': 'حسين', 'hussain': 'حسين',
     'omar': 'عمر', 'youssef': 'يوسف', 'yousef': 'يوسف', 'ibrahim': 'إبراهيم', 'khalid': 'خالد',
     'khaled': 'خالد', 'saad': 'سعد', 'salem': 'سالم', 'abdullah': 'عبدالله', 'abdallah': 'عبدالله',
     'abdul': 'عبد', 'karim': 'كريم', 'tariq': 'طارق', 'walid': 'وليد', 'sami': 'سامي',
     'hossam': 'حسام', 'mostafa': 'مصطفى', 'mustafa': 'مصطفى', 'mahmoud': 'محمود', 'amr': 'عمرو',
+    'ousmane': 'أوسمان', 'ousman': 'أوسمان', 'othmane': 'عثمان', 'othman': 'عثمان',
     'messi': 'ميسي', 'ronaldo': 'رونالدو', 'cristiano': 'كريستيانو', 'neymar': 'نيمار',
     'mbappe': 'مبابي', 'salah': 'صلاح', 'benzema': 'بنزيمة', 'modric': 'مودريتش', 'kroos': 'كروس',
     'lewandowski': 'ليفاندوفسكي', 'haaland': 'هالاند', 'kane': 'كين', 'vinicius': 'فينيسيوس',
@@ -62,53 +78,136 @@ WORD_AR = {
     'carlos': 'كارلوس', 'diego': 'دييغو', 'fernando': 'فرناندو', 'ricardo': 'ريكاردو', 'pedro': 'بيدرو',
     'marcos': 'ماركوس', 'lucas': 'لوكاس', 'gabriel': 'غابرييل', 'rafael': 'رافاييل', 'bruno': 'برونو',
     'joao': 'جواو', 'thiago': 'تياغو', 'mateus': 'ماتيوس', 'fabio': 'فابيو', 'marco': 'ماركو',
-    'alessandro': 'أليساندرو', 'andrea': 'أندريا', 'luca': 'لوكا', 'davide': 'دافيدي',
-    'simone': 'سيموني', 'franco': 'فرانكو', 'santiago': 'سانتياغو', 'agustin': 'أغوستين',
-    'emiliano': 'إميليانو', 'sergio': 'سيرجيو', 'alvaro': 'ألفارو', 'mikel': 'ميكل', 'iker': 'إيكر',
-    'unai': 'أوناي', 'ander': 'أندر', 'stadium': 'ملعب', 'arena': 'أرينا', 'park': 'بارك',
-    'city': 'سيتي', 'united': 'يونايتد', 'real': 'ريال', 'sporting': 'سبورتينغ', 'club': 'كلوب',
+    'andrea': 'أندريا', 'luca': 'لوكا', 'davide': 'دافيدي', 'simone': 'سيموني', 'franco': 'فرانكو',
+    'santiago': 'سانتياغو', 'agustin': 'أغوستين', 'emiliano': 'إميليانو', 'sergio': 'سيرجيو',
+    'alvaro': 'ألفارو', 'mikel': 'ميكل', 'iker': 'إيكر', 'unai': 'أوناي', 'ander': 'أندر',
+    'stadium': 'ملعب', 'arena': 'أرينا', 'park': 'بارك', 'city': 'سيتي', 'united': 'يونايتد',
+    'real': 'ريال', 'sporting': 'سبورتينغ', 'club': 'كلوب',
 }
 VOWELS = 'aeiou'
-SINGLE = {'a': 'ا', 'b': 'ب', 'c': 'ك', 'd': 'د', 'e': 'ي', 'f': 'ف', 'g': 'غ', 'h': 'ه',
-          'i': 'ي', 'j': 'ج', 'k': 'ك', 'l': 'ل', 'm': 'م', 'n': 'ن', 'o': 'و', 'p': 'ب',
-          'q': 'ك', 'r': 'ر', 's': 'س', 't': 'ت', 'u': 'و', 'v': 'ف', 'w': 'و', 'x': 'كس',
-          'y': 'ي', 'z': 'ز',
-          'ç': 'تش', 'ñ': 'ني', 'ü': 'و', 'ö': 'و', 'ä': 'ا', 'å': 'ا', 'ø': 'و', 'æ': 'اي',
-          'ß': 'س', 'é': 'ي', 'è': 'ي', 'ê': 'ي', 'ë': 'ي', 'á': 'ا', 'à': 'ا', 'â': 'ا',
-          'ã': 'ا', 'í': 'ي', 'ì': 'ي', 'î': 'ي', 'ó': 'و', 'ò': 'و', 'ô': 'و', 'õ': 'و',
-          'ú': 'و', 'ù': 'و', 'û': 'و', 'ý': 'ي', 'ğ': 'غ', 'ı': 'ي', 'ş': 'ش', 'ż': 'ز',
-          'ź': 'ز', 'ł': 'ل', 'ń': 'ن', 'ć': 'تش', 'ś': 'ش', 'ř': 'ر', 'č': 'تش', 'š': 'ش',
-          'ž': 'ز', 'đ': 'د', 'ð': 'د', 'þ': 'ث'}
+
+PROFILES = {
+    'germanic': {'single': {'w': 'ف', 'v': 'ف', 'z': 'تس', 's': 'س', 'j': 'ي', 'ß': 'س'},
+                 'multi': [('tsch', 'تش'), ('sch', 'ش'), ('ch', 'ك'), ('ei', 'اي'), ('eu', 'وي'),
+                           ('äu', 'وي'), ('ie', 'ي'), ('sp', 'شب'), ('st', 'شت')]},
+    'polish': {'single': {'w': 'ف', 'ł': 'و', 'ą': 'ون', 'ę': 'ين', 'ó': 'و', 'ż': 'ج', 'ź': 'ز',
+                          'ś': 'ش', 'ć': 'تش', 'ń': 'ن', 'j': 'ي', 'y': 'ي'},
+               'multi': [('sz', 'ش'), ('cz', 'تش'), ('rz', 'ج'), ('ch', 'خ'), ('dz', 'دز'), ('dzi', 'جي'), ('ow', 'وف'), ('sw', 'سف'), ('ci', 'تشي')]},
+    'portuguese': {'single': {'ç': 'س', 'ã': 'ان', 'j': 'ج', 'x': 'ش', 'h': '', 'z': 'ز'},
+                   'multi': [('ção', 'ساو'), ('ções', 'سويش'), ('ão', 'او'), ('ãe', 'اي'),
+                             ('lh', 'لي'), ('nh', 'ني'), ('ch', 'ش'), ('rr', 'ر'), ('ss', 'س'),
+                             ('ou', 'و'), ('ei', 'ي'), ('gu', 'غ')]},
+    'spanish': {'single': {'ñ': 'ن', 'j': 'خ', 'h': '', 'z': 'س', 'v': 'ب', 'll': 'ي'},
+                'multi': [('ch', 'تش'), ('ll', 'ي'), ('ñ', 'ن'), ('gue', 'غي'), ('gui', 'غي'),
+                          ('que', 'كي'), ('qui', 'كي'), ('j', 'خ'), ('z', 'س')]},
+    'turkish': {'single': {'ı': '', 'ğ': 'غ', 'ş': 'ش', 'ç': 'تش', 'c': 'ج', 'y': 'ي', 'j': 'ژ'},
+                'multi': [('ğ', 'غ'), ('ı', '')]},
+    'scandi': {'single': {'ø': 'و', 'å': 'و', 'ä': 'ا', 'ö': 'و', 'æ': 'اي'},
+               'multi': [('øj', 'وي'), ('aa', 'و'), ('ow', 'و')]},
+    'french': {'single': {'ç': 'س', 'è': 'ي', 'é': 'ي', 'ê': 'ي', 'î': 'ي', 'û': 'و'},
+               'multi': [('eau', 'و'), ('ou', 'و'), ('ch', 'ش'), ('oi', 'وا'), ('ai', 'ي'),
+                         ('ei', 'ي'), ('gn', 'ني'), ('qu', 'ك'), ('ph', 'ف')]},
+    'slavic': {'single': {'c': 'تس', 'j': 'ي', 'č': 'تش', 'ć': 'تش', 'š': 'ش', 'ž': 'ج', 'đ': 'ج',
+                          'y': 'ي', 'w': 'ف'},
+               'multi': [('nj', 'ني'), ('lj', 'لي'), ('dj', 'ج'), ('dž', 'ج'), ('c', 'تس')]},
+    'italian': {'single': {'c': 'ك', 'g': 'غ', 'h': '', 'z': 'تس', 'j': 'ي'},
+                'multi': [('ch', 'ك'), ('gh', 'غ'), ('gli', 'لي'), ('gn', 'ني'), ('sci', 'شي'),
+                          ('sce', 'شه'), ('ci', 'تشي'), ('ce', 'تشي'), ('gi', 'جي'), ('ge', 'جي')]},
+    'dutch': {'single': {'w': 'ف', 'v': 'ف', 'j': 'ي', 'u': 'و', 'oe': 'و'},
+              'multi': [('ij', 'اي'), ('oe', 'و'), ('aa', 'ا'), ('ee', 'ي'), ('ch', 'خ'),
+                        ('sch', 'سخ')]},
+    'english': {'single': {'w': 'و', 'j': 'ج', 'y': 'ي'},
+                'multi': [('ch', 'تش'), ('sh', 'ش'), ('th', 'ث'), ('ck', 'ك'), ('ee', 'ي'),
+                          ('ea', 'ي'), ('oo', 'و'), ('ou', 'او'), ('ow', 'او'), ('igh', 'اي')]},
+}
+
+COUNTRY_PROFILE = {}
+for _p, _codes in {
+    'germanic': ['germany', 'de', 'austria', 'at', 'switzerland', 'ch', 'liechtenstein', 'luxembourg',
+                 'belgium', 'be'],
+    'polish': ['poland', 'pl'],
+    'portuguese': ['portugal', 'pt', 'brazil', 'br', 'angola', 'mozambique', 'cape verde', 'guinea-bissau'],
+    'spanish': ['spain', 'es', 'argentina', 'ar', 'uruguay', 'uy', 'colombia', 'co', 'mexico', 'mx',
+                'chile', 'cl', 'paraguay', 'py', 'peru', 'pe', 'ecuador', 'ec', 'venezuela', 've',
+                'bolivia', 'bo', 'costa rica', 'honduras', 'guatemala', 'panama', 'cuba',
+                'dominican republic', 'puerto rico', 'equatorial guinea'],
+    'turkish': ['turkey', 'tr', 'türkiye'],
+    'scandi': ['denmark', 'dk', 'norway', 'no', 'sweden', 'se', 'iceland', 'is', 'finland', 'fi',
+               'faroe islands'],
+    'french': ['france', 'fr', 'senegal', 'sn', 'ivory coast', "côte d'ivoire",
+               'cameroon', 'cm', 'mali', 'ml', 'guinea', 'gn', 'morocco', 'ma', 'algeria', 'dz',
+               'tunisia', 'tn', 'burkina faso', 'gabon', 'togo', 'benin', 'niger', 'chad',
+               'madagascar', 'haiti', 'congo', 'dr congo', 'comoros', 'mauritania'],
+    'slavic': ['serbia', 'rs', 'croatia', 'hr', 'bosnia and herzegovina', 'ba', 'montenegro', 'me',
+               'slovenia', 'si', 'czech republic', 'czechia', 'cz', 'slovakia', 'sk', 'bulgaria',
+               'bg', 'russia', 'ru', 'ukraine', 'ua', 'north macedonia', 'mk', 'belarus', 'by'],
+    'italian': ['italy', 'it'],
+    'dutch': ['netherlands', 'nl', 'suriname'],
+    'english': ['england', 'gb', 'united states', 'usa', 'us', 'scotland', 'ireland', 'wales',
+                'australia', 'au', 'canada', 'ca', 'nigeria', 'ng', 'ghana', 'gh', 'south africa',
+                'za', 'kenya', 'ke', 'zimbabwe', 'zw', 'jamaica', 'trinidad and tobago'],
+}.items():
+    for _c in _codes:
+        COUNTRY_PROFILE[_c] = _p
 
 
-def translit_word(w):
+def profile_for(country):
+    return COUNTRY_PROFILE.get((country or '').strip().lower(), '')
+
+
+def translit_word(w, prof=''):
     low = w.lower()
     if low in WORD_AR:
         return WORD_AR[low]
+    P = PROFILES.get(prof) or {}
+    single = dict(BASE_SINGLE)
+    single.update(P.get('single') or {})
+    multi = (P.get('multi') or []) + BASE_MULTI
     # a doubled consonant is one sound: "Eddie" -> "Edie", "Fallou" -> "Falou"
     low = re.sub(r'([bcdfgklmnprstzv])\1', r'\1', low)
     out = []
     i = 0
-    if low and low[0] in VOWELS:
-        # a name that opens on a vowel takes the hamza form: Alex -> أليكس, Eddie -> إيدي
-        first = {'a': 'أ', 'e': 'إي', 'i': 'إي', 'o': 'أو', 'u': 'أو'}[low[0]]
-        out.append(first)
-        i = 1
+    for a, b in (('ou', 'أو'), ('ow', 'أو'), ('oo', 'أو'), ('ee', 'إي'), ('ea', 'إي'), ('ie', 'إي'),
+                 ('ai', 'أي'), ('ay', 'أي'), ('ei', 'أي'), ('ey', 'أي'), ('au', 'أو'), ('aw', 'أو')):
+        if low.startswith(a):
+            out.append(b)
+            i = 2
+            break
+    else:
+        if low and low[0] in VOWELS:
+            out.append({'a': 'أ', 'e': 'إي', 'i': 'إي', 'o': 'أو', 'u': 'أو'}[low[0]])
+            i = 1
     while i < len(low):
-        for a, b in MULTI:
+        c = low[i]
+        # g before e/i is not a hard g in Spanish and Portuguese
+        if c == 'g' and prof in ('spanish', 'portuguese') and i + 1 < len(low) and low[i + 1] in 'ei':
+            out.append('خ' if prof == 'spanish' else 'ج')
+            i += 1
+            continue
+        if c == 'h' and prof in ('spanish', 'french', 'italian', 'portuguese') and i > 0:
+            i += 1
+            continue
+        hit = False
+        for a, b in multi:
             if low.startswith(a, i):
                 out.append(b)
                 i += len(a)
+                hit = True
                 break
-        else:
-            c = low[i]
-            out.append(SINGLE.get(c, ''))
-            i += 1
-    return ''.join(out)
+        if hit:
+            continue
+        if c == 'e' and i == len(low) - 1 and out and out[-1] in ('ي', 'و'):
+            i += 1  # a silent final e after a vowel sound: Abdoulaye -> عبدولاي
+            continue
+        out.append(single.get(c, ''))
+        i += 1
+    s = ''.join(out)
+    return s.replace('يي', 'ي').replace('وو', 'و').replace('اا', 'ا')
 
 
-def translit(name):
-    parts = [translit_word(p) for p in re.split(r'[\s\-\.]+', (name or '').strip()) if p]
+def translit(name, country=None):
+    prof = profile_for(country)
+    parts = [translit_word(p, prof) for p in re.split(r'[\s\-\.]+', (name or '').strip()) if p]
     s = ' '.join(p for p in parts if p)
     return s or None
 
@@ -128,14 +227,14 @@ def load_curated():
 CURATED = load_curated()
 
 
-def name_block(latin, url):
+def name_block(latin, url, country=None):
     """Every name carries its Latin original and where the Arabic came from."""
     latin = (latin or '').strip()
     c = CURATED.get(latin.lower())
     if c:
         return {'name_latin': latin, 'name_ar': c['ar'], 'name_ar_source': 'curated',
                 'name_ar_source_url': c.get('url') or url, 'source_url': url}
-    g = translit(latin)
+    g = translit(latin, country)
     if g:
         return {'name_latin': latin, 'name_ar': g, 'name_ar_source': 'generated', 'source_url': url}
     return {'name_latin': latin, 'name_ar': None, 'name_ar_source': 'missing', 'source_url': url}
@@ -211,7 +310,7 @@ def match_page(mid):
     rb = None
     if ref.get('text'):
         rb = {'name': ref.get('text'), 'country': ref.get('country'), 'id': ref.get('id'),
-              **name_block(ref.get('text'), murl)}
+              **name_block(ref.get('text'), murl, ref.get('country'))}
     out = {'lineup_type': lu.get('lineupType'), 'source': lu.get('source'),
            'venue': vb,
            'referee': rb,
@@ -226,11 +325,11 @@ def match_page(mid):
                 'position_id': p.get('positionId'),
                 'x': ((p.get('horizontalLayout') or {}).get('x')),
                 'y': ((p.get('horizontalLayout') or {}).get('y')),
-                **name_block(p.get('name'), 'https://www.fotmob.com/match/%s' % mid)} for p in (s.get('starters') or [])],
+                **name_block(p.get('name'), 'https://www.fotmob.com/match/%s' % mid, p.get('ccode'))} for p in (s.get('starters') or [])],
             'bench': [{
                 'player_id': p.get('id'), 'shirt_number': p.get('shirtNumber'),
                 'position_id': p.get('positionId'),
-                **name_block(p.get('name'), 'https://www.fotmob.com/match/%s' % mid)} for p in (s.get('subs') or [])],
+                **name_block(p.get('name'), 'https://www.fotmob.com/match/%s' % mid, p.get('ccode'))} for p in (s.get('subs') or [])],
         }
     return out
 
@@ -257,7 +356,7 @@ def team_page(tid):
         for m in g.get('members') or []:
             role = ((m.get('role') or {}).get('key') or '')
             if role == 'coach' or g.get('title') == 'coach':
-                coach = name_block(m.get('name'), url)
+                coach = name_block(m.get('name'), url, m.get('cname') or m.get('ccode'))
                 continue
             desc = m.get('positionIdsDesc')
             if m.get('id'):
@@ -268,7 +367,7 @@ def team_page(tid):
                           'yellow_cards': m.get('ycards'), 'red_cards': m.get('rcards'),
                           'group': g.get('title'), 'photo': photo(m.get('id')),
                           'market_value': m.get('transferValue'),
-                          **name_block(m.get('name'), url)})
+                          **name_block(m.get('name'), url, m.get('cname') or m.get('ccode'))})
 
     form = []
     for f in (ov.get('teamForm') or [])[:5]:
@@ -329,7 +428,7 @@ def team_page(tid):
         arr = ((tp.get(key) or {}).get('players') or [])[:n]
         return [{'player_id': p.get('id'), 'value': p.get('value'), 'country': p.get('ccode'),
                  'photo': photo(p.get('id')),
-                 **name_block(p.get('name'), url)} for p in arr]
+                 **name_block(p.get('name'), url, p.get('ccode'))} for p in arr]
 
     # the stars the screen shows: the three best rated, with what the squad table says they did
     byid = {str(p.get('player_id')): p for p in squad if p.get('player_id')}
@@ -346,7 +445,7 @@ def team_page(tid):
                       'contributions': (g_ + a_) if isinstance(g_, int) and isinstance(a_, int) else None,
                       'shirt_number': sp.get('shirt_number'), 'photo': sp.get('photo'),
                       'country': sp.get('country'),
-                      **name_block(p.get('name'), url)})
+                      **name_block(p.get('name'), url, sp.get('country'))})
 
     ages = [p['age'] for p in squad if isinstance(p.get('age'), int)]
     # a stat the page left unpopulated reads as a real zero on screen. If nobody on the squad has a
@@ -527,6 +626,24 @@ def main():
         present_teams = {f[:-5] for f in os.listdir(os.path.join(ROOT, TEAM_DIR)) if f.endswith('.json')}
     except OSError:
         pass
+
+    # one player, one spelling: the team block knows his country, so the lineup is generated by the same
+    # rules and the same country instead of by the country-less default.
+    ctry = {}
+    for _t, _v in teams.items():
+        for _p in _v.get('players') or []:
+            if _p.get('player_id') and _p.get('country'):
+                ctry[str(_p['player_id'])] = _p['country']
+    for _doc in lineups.values():
+        for _side in ('home', 'away'):
+            _s = _doc.get(_side) or {}
+            for _grp in ('starters', 'bench'):
+                for _p in _s.get(_grp) or []:
+                    _c = ctry.get(str(_p.get('player_id')))
+                    if not _c or _p.get('name_ar_source') != 'generated':
+                        continue
+                    _p['country'] = _c
+                    _p['name_ar'] = translit(_p.get('name_latin'), _c) or _p.get('name_ar')
 
     idx = {'schema': 'lineups-index/1', 'updated_at': now(),
            'note': 'one file per match under lineups/. lineup_type is the source value: standard means '

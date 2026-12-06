@@ -114,6 +114,11 @@ visible safety net; it is idempotent and prints `applied: 0 rows` when the in-pr
   `generated_utc 10:35:10Z`, 98 matches and no `LIVE` row. Reading it makes a working lane look
   frozen, which is exactly the false alarm it produced that morning.
 
+The copy of `live_ticks.json` in this repo is a **mirror** of the live route, written by
+`live-lane-mirror` (cron `*/5`, which GitHub fires about once an hour here - see below). Expect the
+repo copy to run up to an hour behind the worker. It is a mirror, never the current state of the
+lane, and a stale mirror is not a broken lane.
+
 The file's shape, as of 2026-12-06: `schema`, `generated_utc`, `stale_ms`, `paused`, `matches`.
 `matches` is a **dict** keyed `date|time|slug|slug`, not a list. `updated_at` is no longer emitted;
 `generated_utc` is the stamp. Nothing in this repo reads `updated_at` from this file.

@@ -37,6 +37,16 @@ jobs:
         with:
           python-version: '3.11'
 
+      # 2026-12-06 (owner): the guards run BEFORE the build, not after. test_null_guards.py is a
+      # recorded-snapshot test - it copies the files beside it into a scratch dir, makes no network
+      # calls and pins its own window - so it is meant to judge the committed snapshots. Run after
+      # cycle_all.py it was judging that hour's freshly written out/*.json instead, which is why the
+      # lane failed at 10:29Z on a shape the committed tree does not produce (the same test passes on
+      # the committed tree, from the repo root and from pipeline/). Order fixed, assertions untouched.
+      - name: Run the guards
+        working-directory: pipeline
+        run: python3 test_null_guards.py
+
       - name: Build the map
         working-directory: pipeline
         env:
@@ -44,10 +54,6 @@ jobs:
           # the shape the app has been reading since 2026-12-05. Change this line, nothing else.
           MAP_WINDOW_START_OFFSET: '-1'
         run: python3 cycle_all.py
-
-      - name: Run the guards
-        working-directory: pipeline
-        run: python3 test_null_guards.py
 
       - name: Keep the full archive out of git
         uses: actions/upload-artifact@v4

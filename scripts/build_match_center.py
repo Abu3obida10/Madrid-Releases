@@ -40,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CENTER = os.path.join(ROOT, 'match_center.json')
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
+VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
 
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
@@ -323,6 +324,37 @@ def guard_rows(out, prev_rows):
         raise ValueError('refusing to publish %d rows over the published %d' % (len(out), len(prev_rows)))
 
 
+def guard_fields(out, prev_rows):
+    """A field never goes backwards: if the published file carried a stadium on 171 rows, the new one must too."""
+    for f in ('stadium_ar', 'referee_ar'):
+        before = sum(1 for r in prev_rows if r.get(f))
+        after = sum(1 for r in out if r.get(f))
+        if after < before:
+            raise ValueError('refusing to publish %s on %d rows over the published %d' % (f, after, before))
+
+
+def load_venue_ref():
+    """Stadium and referee in Arabic, read off the FotMob match page by the match-details lane."""
+    try:
+        return load(VENUE_REF).get('matches') or {}
+    except Exception:  # noqa: BLE001 - no layer is not an error, it just fills nothing
+        return {}
+
+
+def apply_venue_ref(rec, vr):
+    """Fill an empty stadium_ar / referee_ar. Never overwrites one the live lane or the channel layer gave."""
+    if not vr:
+        return 0
+    n = 0
+    if not rec.get('stadium_ar') and vr.get('stadium_ar'):
+        rec['stadium_ar'] = vr['stadium_ar']
+        n += 1
+    if not rec.get('referee_ar') and vr.get('referee_ar'):
+        rec['referee_ar'] = vr['referee_ar']
+        n += 1
+    return n
+
+
 def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
@@ -351,6 +383,15 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
 
     template = sorted({k for r in prev_rows for k in r})
 
+    vr_rows = load_venue_ref()
+    venue_filled = [0]
+
+    def vr_of(rec):
+        for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+            if k and k in vr_rows:
+                return vr_rows[k]
+        return None
+
     def tick_for(rec):
         for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
             if k and k in ticks:
@@ -369,6 +410,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
         elif ch and not rec.get('status') and ch.get('match_state'):
             rec['status'] = ch['match_state']
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
+        venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         out.append(rec)
 
     for ch in added_from_channels:
@@ -395,9 +437,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
         rec['status'] = ch.get('match_state')
         rec['scorers'] = {'home': [], 'away': []}
         rec['legacy_keys'] = [a for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])) if a] or None
+        venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         out.append(rec)
 
     guard_rows(out, prev_rows)
+    guard_fields(out, prev_rows)
 
     doc = dict(prev_doc)
     doc['matches'] = out
@@ -406,7 +450,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
     doc['updated_at'] = stamp
     summary = dict(rows=len(out), previous_rows=len(prev_rows), added=len(added_from_channels),
                    live_matched=len(live_for), scorers_matched=len(sc_for),
-                   ticks=len(ticks))
+                   ticks=len(ticks), venue_filled=venue_filled[0], venue_layer=len(vr_rows))
     return doc, summary
 
 
@@ -438,6 +482,9 @@ def main(argv=None):
     except Exception as e:  # a scorer lane that is behind must not stop the fixture list
         scorers_rows = []
         sources['match_scorers.json'] = 'FAILED %r' % (e,)
+
+    vr_n = len(load_venue_ref())
+    sources['data/match_venue_ref.json'] = ('ok %d rows' % vr_n) if vr_n else 'absent (stadium/referee Arabic not filled)'
 
     live_rows, ticks = [], {}
     if args.no_network:

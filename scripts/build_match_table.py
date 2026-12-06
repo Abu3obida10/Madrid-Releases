@@ -103,6 +103,58 @@ def pick(index, name):
     return None, None
 
 
+def coherence(new_rows, old_rows, feed_rows, dropped_no_arabic, state):
+    """Is this table complete, using only what the table itself can prove?
+
+    A standings table carries a history-free invariant: every goal scored by one team is a goal
+    conceded by another, so sum(goals_for) == sum(goals_against) over the whole table. When a row
+    arrives with its goals missing the two sums stop matching, and that is the cut the file used to
+    publish as state "ok" (parent 2026-12-06 03:31Z): a table nobody could tell was short.
+
+    Per-row problems are reported, not judged: a team can legitimately have played fewer games, and
+    the table is the source. The verdict comes from the sums and the feed counts.
+    """
+    problems = []
+    gf = sum(r.get('goals_for') or 0 for r in new_rows)
+    ga = sum(r.get('goals_against') or 0 for r in new_rows)
+    won = sum(r.get('won') or 0 for r in new_rows)
+    lost = sum(r.get('lost') or 0 for r in new_rows)
+    drawn = sum(r.get('drawn') or 0 for r in new_rows)
+    if state != 'ok':
+        problems.append('state is %r' % state)
+    if not new_rows:
+        problems.append('no rows')
+    if feed_rows and feed_rows != len(new_rows):
+        problems.append('feed had %d rows, table has %d' % (feed_rows, len(new_rows)))
+    if dropped_no_arabic:
+        n_dropped = len(dropped_no_arabic) if isinstance(dropped_no_arabic, (list, tuple)) else dropped_no_arabic
+        if n_dropped:
+            problems.append('%d row(s) dropped for having no Arabic name' % n_dropped)
+    if old_rows and len(new_rows) < len(old_rows):
+        problems.append('table shrank %d -> %d' % (len(old_rows), len(new_rows)))
+    if new_rows and gf != ga:
+        problems.append('goals for %d != goals against %d' % (gf, ga))
+    if won != lost:
+        problems.append('wins %d != losses %d' % (won, lost))
+    if drawn % 2:
+        problems.append('draws %d is odd (each draw counts twice)' % drawn)
+    issues = []
+    for r in new_rows:
+        nm = r.get('name_ar') or r.get('name') or '?'
+        p_, w_, d_, l_ = r.get('played'), r.get('won'), r.get('drawn'), r.get('lost')
+        if None in (p_, w_, d_, l_):
+            issues.append('%s: played/won/drawn/lost has a null' % nm)
+        elif p_ != w_ + d_ + l_:
+            issues.append('%s: played %d != W+D+L %d' % (nm, p_, w_ + d_ + l_))
+        elif r.get('goals_for') is None or r.get('goals_against') is None:
+            issues.append('%s: goals missing' % nm)
+    return {'ok': not problems, 'reason': '; '.join(problems) if problems else 'ok',
+            'rows': len(new_rows), 'feed_rows': feed_rows,
+            'goals_for': gf, 'goals_against': ga,
+            'won': won, 'drawn': drawn, 'lost': lost,
+            'row_issues_n': len(issues), 'row_issues': issues[:10]}
+
+
 def main():
     write = '--write' in sys.argv
     only = []
@@ -174,11 +226,15 @@ def main():
                             row[k] = prev[k]
             new_rows.append(row)
         new_rows.sort(key=lambda x: (x.get('rank') if isinstance(x.get('rank'), int) else 999))
+        dropped = (old or {}).get('dropped_no_arabic') or 0
         table = {'league_id': league_id,
                  'league_name_latin': (old or {}).get('league_name_latin') or cname,
                  'league_name_ar': comp,
                  'source': '365scores', 'source_competition_id': str(cid), 'fetched_at': stamp(),
-                 'state': 'ok', 'team_count': len(new_rows), 'feed_rows': len(new_rows), 'rows': new_rows}
+                 'state': 'ok', 'team_count': len(new_rows), 'feed_rows': len(rows_src), 'rows': new_rows,
+                 'coherence': coherence(new_rows, (old or {}).get('rows') or [], len(rows_src), dropped, 'ok')}
+        if not table['coherence']['ok']:
+            print('  COHERENCE %s: %s' % (comp, table['coherence']['reason']))
         if old:
             old.update({k: v for k, v in table.items() if k != 'rows'})
             old['rows'] = new_rows

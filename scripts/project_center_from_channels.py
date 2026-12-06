@@ -88,6 +88,14 @@ def main(argv):
             if value and not target.get(field):
                 target[field] = value
                 changed = True
+        # the centre key stays the identity the app already holds; the channel key is kept beside it so a
+        # stored key (favourite, last opened match) never dangles. Owner 2026-12-06 01:33Z.
+        ck = m.get('match_key')
+        if ck and ck != target.get('match_key'):
+            legacy = target.setdefault('legacy_keys', [])
+            if ck not in legacy:
+                legacy.append(ck)
+                changed = True
         if changed:
             merged += 1
 

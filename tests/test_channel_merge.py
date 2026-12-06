@@ -51,3 +51,30 @@ class Rules(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Telegram(unittest.TestCase):
+    ROWS = [
+        {'match_key': 'k1', 'home_name_ar': 'إشبيلية', 'away_name_ar': 'مالاجا'},
+        {'match_key': 'k2', 'home_name_ar': 'ريال مدريد', 'away_name_ar': 'برشلونة'},
+    ]
+    LABELS = ['بي إن سبورت 1', 'beIN SPORTS 1', 'منصة شاشا']
+
+    def test_one_fixture_and_a_known_channel_is_one_record(self):
+        out, n, _ = cm.telegram_records({'c': ['إشبيلية × مالاجا على بي إن سبورت 1']}, self.ROWS, self.LABELS)
+        self.assertEqual(n, 1)
+        self.assertEqual(list(out), ['k1'])
+
+    def test_a_channel_not_in_the_table_contributes_nothing(self):
+        out, n, _ = cm.telegram_records({'c': ['إشبيلية × مالاجا على قناة مجهولة']}, self.ROWS, self.LABELS)
+        self.assertEqual(n, 0)
+        self.assertEqual(out, {})
+
+    def test_a_post_naming_two_fixtures_claims_neither(self):
+        out, n, _ = cm.telegram_records(
+            {'c': ['إشبيلية × مالاجا و ريال مدريد × برشلونة على بي إن سبورت 1']}, self.ROWS, self.LABELS)
+        self.assertEqual(n, 0)
+
+    def test_a_post_with_no_fixture_claims_nothing(self):
+        out, n, _ = cm.telegram_records({'c': ['بي إن سبورت 1 بث مباشر']}, self.ROWS, self.LABELS)
+        self.assertEqual(n, 0)

@@ -6,9 +6,11 @@ name: refresh-channels-ys
 # ysscores etiquette: honest UA, one GET per page, 62 s apart, stop on 403/429.
 # This Action writes the LAYER only. match_channels.json has one writer (the publisher lane,
 # which applies the layer), so a scheduled job is never a second writer on a published file.
+# 2026-12-06 01:51Z: the schedule is gone. This workflow produced 0 runs in the hour it was scheduled
+# while every other workflow on the repo ran, and the fetch now rides the publisher's cycle
+# (refresh_channels.py -> ys_channel_layer.maybe_fetch_in_cycle). Kept manual-only so it can still be
+# run by hand; running it on a schedule again would double the load on ysscores.
 on:
-  schedule:
-    - cron: '33,53 * * * *'
   workflow_dispatch:
     inputs:
       max_pages:

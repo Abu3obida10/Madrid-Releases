@@ -45,13 +45,15 @@ class Join(unittest.TestCase):
         self.root = self.tmp.name
         os.makedirs(os.path.join(self.root, 'pipeline'), exist_ok=True)
         # the module resolves its paths at import time, so point the globals at the temp tree
-        self._paths = (yl.CHANNELS, yl.LAYER, yl.NAME_LOG)
+        self._paths = (yl.CHANNELS, yl.LAYER, yl.NAME_LOG, yl.FETCH_STATE, yl.FETCH_LOG)
         yl.CHANNELS = os.path.join(self.root, 'match_channels.json')
         yl.LAYER = os.path.join(self.root, 'channel_ys_layer.json')
         yl.NAME_LOG = os.path.join(self.root, 'pipeline', 'ys_name_match_log.json')
+        yl.FETCH_STATE = os.path.join(self.root, 'pipeline', 'ys_fetch_state.json')
+        yl.FETCH_LOG = os.path.join(self.root, 'pipeline', 'ys_fetch_log.json')
 
     def tearDown(self):
-        yl.CHANNELS, yl.LAYER, yl.NAME_LOG = self._paths
+        yl.CHANNELS, yl.LAYER, yl.NAME_LOG, yl.FETCH_STATE, yl.FETCH_LOG = self._paths
         self.tmp.cleanup()
 
     def run_apply(self, pub, layer, dry=False):
@@ -136,6 +138,69 @@ class Join(unittest.TestCase):
                                               comp='دوري أبطال أفريقيا', kick='2026-12-06T16:00:00Z')]}
         out, _ = self.run_apply(pub, layer)
         self.assertEqual(self.counts(out)['missed'], 1)
+
+
+class FetchRound(unittest.TestCase):
+    """The fetch rides the publisher's cycle now, so the gate and the log are the only thing keeping it
+    from hammering the source or from stopping silently."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        os.makedirs(os.path.join(self.root, 'pipeline'), exist_ok=True)
+        self._paths = (yl.FETCH_STATE, yl.FETCH_LOG)
+        yl.FETCH_STATE = os.path.join(self.root, 'pipeline', 'ys_fetch_state.json')
+        yl.FETCH_LOG = os.path.join(self.root, 'pipeline', 'ys_fetch_log.json')
+
+    def tearDown(self):
+        yl.FETCH_STATE, yl.FETCH_LOG = self._paths
+        self.tmp.cleanup()
+
+    def _stub(self, pages=2, added=1):
+        called = []
+
+        def fake(args):
+            called.append(args)
+            yl.LAST_FETCH = {'pages': pages, 'added': added, 'first_error': None}
+        old = yl.fetch
+        yl.fetch = fake
+        self.addCleanup(setattr, yl, 'fetch', old)
+        return called
+
+    def test_a_round_inside_the_gap_does_not_touch_the_source(self):
+        with open(yl.FETCH_STATE, 'w', encoding='utf8') as f:
+            json.dump({'schema': 1, 'last_round_at': yl.stamp()}, f)
+        called = self._stub()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            yl.maybe_fetch_in_cycle(6, 30)
+        self.assertEqual(called, [])
+        self.assertIn('skipped', buf.getvalue())
+        self.assertFalse(os.path.exists(yl.FETCH_LOG))
+
+    def test_a_due_round_fetches_six_pages_and_writes_the_log_line(self):
+        called = self._stub(pages=2, added=1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            yl.maybe_fetch_in_cycle(6, 30)
+        self.assertEqual(called[0]['--max-pages'], '6')
+        with open(yl.FETCH_LOG, encoding='utf8') as f:
+            log = json.load(f)
+        entry = log['rounds'][-1]
+        self.assertEqual((entry['pages'], entry['rows_added'], entry['first_error']), (2, 1, None))
+        with open(yl.FETCH_STATE, encoding='utf8') as f:
+            self.assertEqual(json.load(f)['last_round_at'], entry['at'])
+
+    def test_a_failed_round_still_writes_its_line(self):
+        def boom(args):
+            raise RuntimeError('403 from the source')
+        old = yl.fetch
+        yl.fetch = boom
+        self.addCleanup(setattr, yl, 'fetch', old)
+        with contextlib.redirect_stdout(io.StringIO()):
+            yl.maybe_fetch_in_cycle(6, 30)
+        with open(yl.FETCH_LOG, encoding='utf8') as f:
+            entry = json.load(f)['rounds'][-1]
+        self.assertIn('403', entry['first_error'])
 
 
 if __name__ == '__main__':

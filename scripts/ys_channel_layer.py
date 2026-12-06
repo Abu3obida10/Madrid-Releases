@@ -39,6 +39,11 @@ LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 # every join that needed the close-name rule is written down, with the candidate it chose, so a
 # channel that reached the published file through name similarity can be reviewed afterwards.
 NAME_LOG = os.path.join(ROOT, 'pipeline', 'ys_name_match_log.json')
+# the fetch round rides the publisher's cycle now (its own GitHub Action never fired), so it keeps its own
+# state and a written record of every round: a lane that stops has to say so.
+FETCH_STATE = os.path.join(ROOT, 'pipeline', 'ys_fetch_state.json')
+FETCH_LOG = os.path.join(ROOT, 'pipeline', 'ys_fetch_log.json')
+LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 BASE = 'https://www.ysscores.com'
 TODAY_PAGES = ['/ar/today_matches', '/ar/tomorrow_matches']
@@ -168,6 +173,8 @@ def write(path, obj):
 
 
 def fetch(args):
+    global LAST_FETCH
+    LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
     max_pages = int(args.get('--max-pages', '14'))
     dry = '--dry-run' in args
     # --verify-existing also fetches rows that already carry a channel, so a second source can
@@ -229,8 +236,11 @@ def fetch(args):
             page = get(url)
         except Exception as e:
             print('  GET failed %s: %s' % (url, e))
+            if not LAST_FETCH['first_error']:
+                LAST_FETCH['first_error'] = str(e)
             continue
         got += 1
+        LAST_FETCH['pages'] = got
         info = extract(page)
         rec = {'match_key': row.get('match_key'), 'ys_match_id': mid, 'url': url,
                'home': home, 'away': away, 'competition': row.get('competition'),
@@ -240,6 +250,8 @@ def fetch(args):
         sc, rg = scope_of(info.get('channel'), row.get('competition'))
         rec['broadcast_scope'], rec['region'] = sc, rg
         rec['channel_state'] = 'listed' if info.get('channel') else 'not_listed'
+        if row['match_key'] not in have:
+            LAST_FETCH['added'] += 1
         have[row['match_key']] = rec
         print('  %-30s %-24s channel=%s commentator=%s' % (
             (home + ' - ' + away)[:30], (row.get('competition') or '')[:24],
@@ -343,6 +355,49 @@ def scope_of(channel, competition=None):
     if region is None and m:
         region = m.group(1)
     return 'local', region
+
+
+def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
+    """Fetch a small round from inside the publisher's cycle.
+
+    The dedicated GitHub Action for this fetch never fired once (0 runs while every other scheduled
+    workflow on the repo ran), so the fetch rides the cycle that is known to run. Bounded on purpose:
+    a few pages per round, the same 62 s gap the data owner asked for, and at most one round every
+    gap_min minutes. Every round writes a line to pipeline/ys_fetch_log.json - time, pages, rows
+    added, first error - because the failure being fixed is a lane that stops without saying so.
+    """
+    state = load(FETCH_STATE, {'schema': 1})
+    try:
+        age_min = (now() - dt.datetime.strptime(state.get('last_round_at') or '',
+                                                '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+                   ).total_seconds() / 60
+    except Exception:
+        age_min = 1e9
+    if age_min < gap_min:
+        print('ys fetch round skipped: last round %.0f min ago (gap %d min)' % (age_min, gap_min))
+        return 0
+    global LAST_FETCH
+    LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
+    try:
+        fetch({'--max-pages': str(max_pages), '--verify-existing': True})
+    except SystemExit as e:
+        LAST_FETCH['first_error'] = str(e)
+    except Exception as e:
+        LAST_FETCH['first_error'] = '%s: %s' % (type(e).__name__, e)
+    entry = {'at': stamp(), 'pages': LAST_FETCH['pages'], 'rows_added': LAST_FETCH['added'],
+             'max_pages': max_pages, 'first_error': LAST_FETCH['first_error']}
+    log = load(FETCH_LOG, {'schema': 1, 'rounds': []})
+    log['rounds'] = (log.get('rounds') or []) + [entry]
+    log['rounds'] = log['rounds'][-400:]
+    log['updated'] = entry['at']
+    os.makedirs(os.path.dirname(FETCH_LOG), exist_ok=True)
+    write(FETCH_LOG, log)
+    state['schema'] = 1
+    state['last_round_at'] = entry['at']
+    write(FETCH_STATE, state)
+    print('ys fetch round %s: pages=%d rows_added=%d first_error=%s'
+          % (entry['at'], entry['pages'], entry['rows_added'], entry['first_error']))
+    return 0
 
 
 def apply_layer(args):

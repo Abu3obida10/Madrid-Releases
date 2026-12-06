@@ -64,6 +64,9 @@ def resolve(name, ids):
         (r'^(أبوظبي|ابوظبي) hd1$', lambda m: 'abudhabisports'),
         (r'^(أبوظبي|ابوظبي) hd2$', lambda m: 'abudhabisports2'),
         (r'^دبي الرياضية$', lambda m: 'dubaisports1'),
+        (r'^دبي الرياضية ?1$', lambda m: 'dubaisports1'),
+        (r'^دبي الرياضية ?2$', lambda m: 'dubaisports2'),
+        (r'^تطبيق ثمانية$', lambda m: 'thmanyah'),
         (r'^الشارقة الرياضية$', lambda m: 'sharjahsport'),
         (r'^الشارقة الرياضية ?2$', lambda m: 'sharjahsport2'),
         (r'^العراقية الرياضية$', lambda m: 'iraqiasport'),
@@ -82,7 +85,8 @@ def resolve(name, ids):
 PLATFORMS = {
     'mbc شاهد رياضة': 'shahid', 'mbc شاهد': 'shahid', 'شاهد': 'shahid',
     'stc tv / starzplay': 'starzplay-admn', 'starz play sports 1': 'starzplay-admn', 'starzplay': 'starzplay-admn',
-    'stc tv': 'starzplay-admn', 'شاشا': None, 'shasha': None,
+    'stc tv': 'starzplay-admn', 'منصة شاشا': 'shasha', 'شاشا': 'shasha', 'shasha': 'shasha',
+    'تطبيق ثمانية': 'thmanyah-app', 'ثمانية': 'thmanyah-app',
 }
 
 

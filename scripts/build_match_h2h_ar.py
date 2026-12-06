@@ -76,6 +76,13 @@ MAP = {
     'AFC Champions League Two': 'دوري أبطال آسيا 2',
     'AFC Champions League Elite East': 'دوري أبطال آسيا للنخبة (شرق)',
     'AFC Champions League Grp. E': 'دوري أبطال آسيا (المجموعة E)',
+    'Super League': 'الدوري اليوناني الممتاز',
+    'Premier League Group 1': 'الدوري المصري الممتاز (المجموعة 1)',
+    'Premier League Relegation Group': 'الدوري المصري الممتاز (مجموعة الهبوط)',
+    'Premier League Championship Group': 'الدوري المصري الممتاز (مجموعة البطولة)',
+    "King's Cup": 'كأس الملك السعودي',
+    'Primera Division': 'الدوري الإسباني',
+    'Série A': 'الدوري البرازيلي',
     'Club Friendlies': 'ودية الأندية',
     'EURO U17': 'بطولة أوروبا تحت 17',
     'EURO U17 Grp. A': 'بطولة أوروبا تحت 17 (المجموعة A)',
@@ -87,11 +94,41 @@ MAP = {
 
 # names that fit more than one competition: no Arabic is written, and the row says so
 AMBIGUOUS = {
-    'Super League', 'Super Cup', 'Cup', 'League Cup', 'League Cup Grp. A', 'League Cup Grp. B',
-    'League Cup Grp. C', 'League Cup Grp. D', "King's Cup", 'Primera Division',
-    'Premier League Group 1', 'Premier League Relegation Group', 'Premier League Championship Group',
-    'Série A', 'Champions Cup', 'Champions Cup - North America/Europe',
+    'Super Cup', 'Cup', 'League Cup', 'League Cup Grp. A', 'League Cup Grp. B',
+    'League Cup Grp. C', 'League Cup Grp. D', 'Champions Cup', 'Champions Cup - North America/Europe',
 }
+
+
+COMP_TAG = {'الدوري البرتغالي': 'pt', 'كأس البرتغال': 'pt', 'الدوري المصري الممتاز': 'eg',
+            'الدوري المصري الممتاز (المجموعة 1)': 'eg', 'الدوري المصري الممتاز (مجموعة الهبوط)': 'eg',
+            'الدوري المصري الممتاز (مجموعة البطولة)': 'eg'}
+GROUP_CUP = {'League Cup Grp. A': 'كأس الرابطة', 'League Cup Grp. B': 'كأس الرابطة',
+             'League Cup Grp. C': 'كأس الرابطة', 'League Cup Grp. D': 'كأس الرابطة'}
+TAG_AR = {'pt': 'البرتغالي', 'eg': 'المصري'}
+
+
+def derive_from_teams(fixtures):
+    """A group cup whose label is shared by two countries: the clubs in the row name the competition."""
+    tag = {}
+    for f in fixtures:
+        for m in f.get('matches') or []:
+            t = COMP_TAG.get(m.get('league_ar'))
+            if t:
+                for side in ('home_ar', 'away_ar'):
+                    if m.get(side):
+                        tag.setdefault(m[side], t)
+    out = 0
+    for f in fixtures:
+        for m in f.get('matches') or []:
+            base = GROUP_CUP.get(m.get('league_latin'))
+            if not base or m.get('league_ar'):
+                continue
+            tags = {tag.get(m.get('home_ar')), tag.get(m.get('away_ar'))}
+            if len(tags) == 1 and None not in tags:
+                m['league_ar'] = '%s %s' % (base, TAG_AR[tags.pop()])
+                m['league_ar_source'] = 'derived_from_teams'
+                out += 1
+    return out
 
 
 def main():
@@ -121,6 +158,7 @@ def main():
                 if latin not in AMBIGUOUS:
                     missing.add(latin)
 
+    derived = derive_from_teams(fixtures)
     rows_after = sum(len(f.get('matches') or []) for f in fixtures)
     if rows_after != rows_before:
         sys.exit('refusing: %d rows became %d' % (rows_before, rows_after))
@@ -130,8 +168,8 @@ def main():
 
     doc['h2h_league_ar'] = {'mapped': len(MAP), 'ambiguous': len(AMBIGUOUS),
                             'rows_with_ar': total_ar, 'rows': rows_after}
-    print('rows %d, league_ar %d (filled %d, kept %d), unmapped %d'
-          % (rows_after, total_ar, filled, kept, unmapped))
+    print('rows %d, league_ar %d (filled %d, kept %d, from teams %d), unmapped %d'
+          % (rows_after, total_ar, filled, kept, derived, unmapped))
     if missing:
         print('source names with no Arabic and not on the ambiguous list: %s' % ', '.join(sorted(missing)))
     if not write:

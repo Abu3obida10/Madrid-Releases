@@ -83,17 +83,30 @@ jobs:
           git add match_channels.json channel_ys_layer.json state.json pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || git add match_channels.json channel_ys_layer.json state.json
           if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish"; exit 0; fi
           git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
-          # a rebase that conflicts is retried, never resolved by throwing the fetched layer away
+          # 2026-12-06 16:00Z: a rebase in this job can never succeed. actions/checkout is a depth-1 clone,
+          # so git has no merge base and replays our commit as if every file were added on both sides -
+          # 'CONFLICT (add/add)' on a dozen files, five attempts, 'could not land the channel build'. Instead
+          # of replaying history, rebuild the commit on the newest main: the layer is already on disk, so this
+          # costs no network and no ysscores GET.
           for i in 1 2 3 4 5; do
-            git fetch -q origin main
-            if ! git rebase -q origin/main 2>/dev/null; then
-              git rebase --abort 2>/dev/null || true
-              echo "CHANNELS LANE: rebase conflicted, retrying in $((i*5))s"
-              sleep $((i*5))
-              continue
-            fi
+            cp channel_ys_layer.json /tmp/layer.json
+            cp pipeline/ys_fetch_log.json /tmp/fetch_log.json 2>/dev/null || true
+            cp pipeline/ys_fetch_state.json /tmp/fetch_state.json 2>/dev/null || true
+            cp pipeline/ys_name_match_log.json /tmp/name_log.json 2>/dev/null || true
+            git fetch -q origin main --depth=1
+            git checkout -q -B channels-build origin/main
+            cp /tmp/layer.json channel_ys_layer.json
+            if [ -f /tmp/fetch_log.json ]; then cp /tmp/fetch_log.json pipeline/ys_fetch_log.json; fi
+            if [ -f /tmp/fetch_state.json ]; then cp /tmp/fetch_state.json pipeline/ys_fetch_state.json; fi
+            if [ -f /tmp/name_log.json ]; then cp /tmp/name_log.json pipeline/ys_name_match_log.json; fi
+            python3 scripts/ys_channel_layer.py --apply >/dev/null 2>&1
+            python3 scripts/make_state.py >/dev/null 2>&1
+            git add match_channels.json channel_ys_layer.json state.json 2>/dev/null || true
+            git add pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || true
+            if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish on attempt $i"; exit 0; fi
+            git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
             if git push origin HEAD:main; then echo "CHANNELS LANE: pushed on attempt $i"; exit 0; fi
-            echo "CHANNELS LANE: push raced, retrying in $((i*5))s"
+            echo "CHANNELS LANE: push raced, rebuilding on the newest main in $((i*5))s"
             sleep $((i*5))
           done
           echo "::error::CHANNELS LANE: could not land the channel build after 5 pushes"

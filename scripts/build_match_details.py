@@ -537,6 +537,17 @@ def main():
             continue  # this run did not look at the match: keep what the previous index said
         idx['matches'][k] = ent
     idx['counts']['errors'] = sum(1 for v in idx['matches'].values() if v.get('error'))
+    # the app reads the index and never tries a file that is not there: every entry says whether the file
+    # exists and how many bytes it is
+    for ent in idx['matches'].values():
+        f = ent.get('file')
+        if not f:
+            ent['bytes'] = None
+            continue
+        try:
+            ent['bytes'] = os.path.getsize(os.path.join(ROOT, f))
+        except OSError:
+            ent['bytes'] = None
 
     tidx = {'schema': 'team-blocks-index/1', 'updated_at': now(),
             'note': 'one file per team under team_blocks/. Every field carries its Latin original; '
@@ -577,6 +588,13 @@ def main():
         except Exception:  # noqa: BLE001
             continue
         tidx['teams'][t] = {'file': '%s/%s.json' % (TEAM_DIR, t), 'name_latin': v.get('name_latin')}
+
+    for ent in tidx['teams'].values():
+        f = ent.get('file')
+        try:
+            ent['bytes'] = os.path.getsize(os.path.join(ROOT, f)) if f else None
+        except OSError:
+            ent['bytes'] = None
 
     print('lineup files %d, team files %d' % (len(lineups), len(teams)))
     if not write:

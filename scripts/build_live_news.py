@@ -24,7 +24,10 @@ UA = {'User-Agent': 'MadridTV-personal-app (personal, polite)', 'Accept-Language
 TIMEOUT = 12
 KEEP_HOURS = 48
 CAP = {'sport': 60, 'world': 60}
-PER_CHANNEL = 8
+# a match-commentary channel posts a line a minute; letting one fill the ticker turns it into
+# play-by-play, so sport is held to 3 per source while world headlines keep 8
+PER_CHANNEL = {'sport': 3, 'world': 8}
+MIN_CHARS = 25
 TG_TEXT = re.compile(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', re.S)
 TG_TIME = re.compile(r'<time[^>]*datetime="([^"]+)"')
 TG_BLOCK = re.compile(r'data-post="([^"]+)"(.*?)(?=data-post="|\Z)', re.S)
@@ -217,7 +220,9 @@ def main():
         ch = it.get('channel') or '?'
         if per_kind.get(k, 0) >= CAP.get(k, 60):
             continue
-        if per_chan.get(ch, 0) >= PER_CHANNEL:
+        if per_chan.get(ch, 0) >= PER_CHANNEL.get(k, 8):
+            continue
+        if len(it.get('text') or '') < MIN_CHARS:
             continue
         per_kind[k] = per_kind.get(k, 0) + 1
         per_chan[ch] = per_chan.get(ch, 0) + 1

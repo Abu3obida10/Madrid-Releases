@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Joins the app's own channel names to the verified transponder layer.
+
+Inputs (published files only):
+  match_channels.json    the app's match -> broadcast rows, in Arabic ("بي إن سبورت 1", "الكأس 3", "أون سبورت")
+  channel_sat_map.json   channel -> verified transponder links (built by build_sat_data.py)
+  sat_frequencies.json   the transponder rows themselves
+  mobile_channels.json   the online carriers
+
+Outputs:
+  channel_alias_ar.json         the app's channel name -> channel id, or an explicit unresolved row with the reason
+  match_satellite_verified.json per match: each channel with the satellites and frequencies that carry it
+
+Rules:
+- The Arabic name is the app's own broadcast label, never a translation made up here. A name that cannot be tied to
+  exactly one channel id stays unresolved with the candidates it could be.
+- A transponder is only written when channel_sat_map.json carries it; nothing is inferred from a frequency alone.
+"""
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+
+# The slots the app's audience actually receives Arabic sports on: Nilesat/Eutelsat 7W-8W and Badr/Es'hail 26E-25.5E.
+# A MENA channel's French or Turkish feed sits elsewhere and must never be offered in a match row.
+MENA = {'7.0°W', '8.0°W', '25.5°E', '26.0°E'}
+
+NUM = {'1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight',
+       '9': 'nine', '10': 'ten', '11': 'eleven', '12': 'twelve', '١': 'one', '٢': 'two', '٣': 'three', '٤': 'four',
+       '٥': 'five', '٦': 'six', '٧': 'seven', '٨': 'eight', '٩': 'nine', '١٠': 'ten'}
+
+
+def load(n):
+    return json.load(open(os.path.join(ROOT, n), encoding='utf8'))
+
+
+def clean(s):
+    s = re.sub(r'\(.*?\)', ' ', s or '')
+    s = s.split('|')[0]
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def ar_digits(s):
+    return s.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789'))
+
+
+def resolve(name, ids):
+    """App channel label -> (channel_id | None, rule). Only rules that tie one label to one id."""
+    n = ar_digits(clean(name)).lower()
+    rules = [
+        (r'^بي إن سبورت ?(\d+)$', lambda m: 'beinsports' + m.group(1)),
+        (r'^بي ان سبورت ?(\d+)$', lambda m: 'beinsports' + m.group(1)),
+        (r'^bein sports? ?(\d+)$', lambda m: 'beinsports' + m.group(1)),
+        (r'^bein sports? xtra ?(\d+)$', lambda m: 'beinsportsxtra' + m.group(1)),
+        (r'^الكأس ?(\d+)$', lambda m: 'alkass' + NUM.get(m.group(1), '')),
+        (r'^أون سبورت$', lambda m: 'onsport'),
+        (r'^on sport$', lambda m: 'onsport'),
+        (r'^on sport max$', lambda m: 'onsportmax'),
+        (r'^on sport plus$', lambda m: 'onsportplus'),
+        (r'^(أبو ?ظبي|ابو ?ظبي) الرياضية ?1$', lambda m: 'abudhabisports'),
+        (r'^(أبو ?ظبي|ابو ?ظبي) الرياضية ?2$', lambda m: 'abudhabisports2'),
+        (r'^(أبوظبي|ابوظبي) hd1$', lambda m: 'abudhabisports'),
+        (r'^(أبوظبي|ابوظبي) hd2$', lambda m: 'abudhabisports2'),
+        (r'^دبي الرياضية$', lambda m: 'dubaisports1'),
+        (r'^دبي الرياضية ?1$', lambda m: 'dubaisports1'),
+        (r'^دبي الرياضية ?2$', lambda m: 'dubaisports2'),
+        (r'^تطبيق ثمانية$', lambda m: 'thmanyah'),
+        (r'^الشارقة الرياضية$', lambda m: 'sharjahsport'),
+        (r'^الشارقة الرياضية ?2$', lambda m: 'sharjahsport2'),
+        (r'^العراقية الرياضية$', lambda m: 'iraqiasport'),
+        (r'^الكويت الرياضية$', lambda m: 'kuwaitsportsplus'),
+        (r'^ثمانية ?(\d+)$', lambda m: 'thmanyah' + m.group(1)),
+        (r'^ssc ?(\d+)$', lambda m: 'ssc' + m.group(1)),
+    ]
+    for rx, fn in rules:
+        m = re.match(rx, n)
+        if m:
+            cid = fn(m)
+            return (cid, 'name rule') if cid in ids else (None, 'rule matched but no such channel in the layer')
+    return (None, 'no rule for this label')
+
+
+PLATFORMS = {
+    'mbc شاهد رياضة': 'shahid', 'mbc شاهد': 'shahid', 'شاهد': 'shahid',
+    'stc tv / starzplay': 'starzplay-admn', 'starz play sports 1': 'starzplay-admn', 'starzplay': 'starzplay-admn',
+    'stc tv': 'starzplay-admn', 'منصة شاشا': 'shasha', 'شاشا': 'shasha', 'shasha': 'shasha',
+    'تطبيق ثمانية': 'thmanyah-app', 'ثمانية': 'thmanyah-app',
+}
+
+
+def build():
+    mc = load('match_channels.json')
+    cmap = load('channel_sat_map.json')
+    freqs = {t['id']: t for t in load('sat_frequencies.json')['transponders']}
+    ids = {c['id']: c for c in cmap['channels']}
+
+    labels = {}
+    for m in mc['matches']:
+        for b in m.get('broadcasts') or []:
+            lab = b.get('channel') or b.get('name')
+            if lab:
+                labels.setdefault(lab, 0)
+                labels[lab] += 1
+
+    aliases = []
+    for lab in sorted(labels):
+        cid, rule = resolve(lab, ids)
+        plat = PLATFORMS.get(clean(lab).lower())
+        row = {'app_name': lab, 'seen_in_matches': labels[lab]}
+        if cid:
+            row.update({'channel_id': cid, 'channel_name': ids[cid]['name'], 'status': 'mapped', 'method': rule,
+                        'satellites': [{'satellite': s['satellite'], 'position': s['position'],
+                                        'frequency_mhz': s['frequency_mhz'], 'polarity': s['polarity'],
+                                        'encryption': s['encryption']} for s in ids[cid]['satellites']]})
+        elif plat:
+            row.update({'channel_id': None, 'platform_id': plat, 'status': 'platform', 'method': 'online carrier'})
+        else:
+            row.update({'channel_id': None, 'status': 'unresolved', 'method': rule})
+        aliases.append(row)
+
+    alias_doc = {'schema': 'channel-alias-ar/1',
+                 'generated_at': '2026-12-06',
+                 'note': 'name_ar is the app\'s own broadcast label. A label that cannot be tied to one channel id stays unresolved; nothing is translated or guessed.',
+                 'coverage': {'labels': len(aliases),
+                              'mapped': sum(1 for a in aliases if a['status'] == 'mapped'),
+                              'platform': sum(1 for a in aliases if a['status'] == 'platform'),
+                              'unresolved': sum(1 for a in aliases if a['status'] == 'unresolved')},
+                 'aliases': aliases}
+
+    by_app = {a['app_name']: a for a in aliases if a['status'] == 'mapped'}
+    matches = []
+    for m in mc['matches']:
+        rows = []
+        for b in m.get('broadcasts') or []:
+            lab = b.get('channel') or b.get('name')
+            a = by_app.get(lab)
+            if not a:
+                continue
+            for s in a['satellites']:
+                if s['position'] not in MENA:
+                    continue
+                rows.append({'channel': lab, 'channel_id': a['channel_id'], 'satellite': s['satellite'],
+                             'position': s['position'], 'frequency_mhz': s['frequency_mhz'], 'polarity': s['polarity'],
+                             'encryption': s['encryption'], 'commentator_ar': b.get('commentator_ar')})
+        if rows:
+            matches.append({'match_key': m.get('match_key'), 'date': m.get('date'), 'competition': m.get('competition'),
+                            'home': m.get('home'), 'away': m.get('away'), 'broadcasts': rows})
+    match_doc = {'schema': 'match-satellite-verified/1',
+                 'generated_at': '2026-12-06',
+                 'rule': 'only a channel tied to a verified transponder appears; a match with no such channel is absent rather than shown empty',
+                 'source': {'satellites': 'satellites.json', 'transponders': 'sat_frequencies.json', 'channels': 'channel_sat_map.json'},
+                 'coverage': {'matches_total': len(mc['matches']), 'matches_with_verified_satellite': len(matches),
+                              'broadcast_rows': sum(len(x['broadcasts']) for x in matches)},
+                 'matches': matches}
+    return alias_doc, match_doc
+
+
+def main():
+    a, m = build()
+    for name, doc in (('channel_alias_ar.json', a), ('match_satellite_verified.json', m)):
+        open(os.path.join(ROOT, name), 'w', encoding='utf8').write(json.dumps(doc, ensure_ascii=False, indent=1) + '\n')
+    print(json.dumps({'alias': a['coverage'], 'match': m['coverage']}, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()

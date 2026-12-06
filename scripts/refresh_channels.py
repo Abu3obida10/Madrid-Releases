@@ -6,7 +6,7 @@ Rules: never invent a channel. A row only gets a channel the table lists for the
 Existing pairs are kept. Commentator fields are not written here (owned by the commentator lane).
 Rows in the table's day with no listed broadcaster get channel_state "not_listed" (explicit, not empty).
 """
-import datetime as dt, difflib, html, json, os, re, sys, urllib.parse, urllib.request
+import datetime as dt, difflib, html, json, os, re, sys, unicodedata, urllib.parse, urllib.request
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
@@ -110,6 +110,41 @@ def channel_state_of(m):
     return 'not_yet'
 
 
+CHANNEL_KIND_RULE = ('channel_kind: app for a platform with no frequency (شاهد, stc tv, StarzPlay, شاشا, '
+                     'Apple TV, ثمانية), web for a web/YouTube broadcast, tv for a broadcaster that owns '
+                     'frequencies, unknown otherwise. It describes the channel only.')
+
+_KIND_APP = ('شاهد', 'shahid', 'stc tv', 'stctv', 'starzplay', 'starz play', 'شاشا', 'apple tv',
+             'ثمانية', 'thmanyah', 'تطبيق', 'منصة', 'watch it', 'watchit', 'tod tv', 'osn')
+_KIND_WEB = ('يوتيوب', 'youtube', 'فيسبوك', 'facebook', 'twitch', 'ويب', 'web')
+_KIND_TV = ('بي إن', 'bein', 'الكأس', 'أون سبورت', 'on sport', 'أبو ظبي', 'أبوظبي', 'دبي', 'الشارقة',
+            'الكويت', 'العراقية', 'السعودية', 'ssc', 'time sport', 'الوطنية', 'الأرضية', 'الجزائرية',
+            'الرياضية', 'mbc', 'dubai', 'abu dhabi', 'alkass', 'النهار', 'الحياة')
+
+
+def _kind_norm(s):
+    """The name AND the tokens go through this. Comparing a normalised name to a raw token silently
+    failed once: «بي إن» carries an alef with hamza below, so after normalisation the name read
+    «بي ان» and every beIN channel fell into unknown."""
+    s = unicodedata.normalize('NFKC', s or '').strip().lower()
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = s.translate(str.maketrans('أإآىة', 'ااايه'))
+    return re.sub(r'\s+', ' ', s)
+
+
+def channel_kind_of(name):
+    n = _kind_norm(name)
+    if not n:
+        return None
+    if any(_kind_norm(a) in n for a in _KIND_APP):
+        return 'app'
+    if any(_kind_norm(w) in n for w in _KIND_WEB):
+        return 'web'
+    if any(_kind_norm(t) in n for t in _KIND_TV):
+        return 'tv'
+    return 'unknown'
+
+
 def match_row(tr, day, matches, min_sim=0.7):
     """Best file row for table row tr, same kickoff (day or day+1 for after-midnight), or None."""
     best, best_s = None, 0
@@ -173,7 +208,19 @@ def main(argv):
         report[str(day)] = dict(apply(feed, table, day, 'goal.com/ar daily table ' + str(day), now), url=url)
     for m in feed['matches']:
         m['channel_state'] = channel_state_of(m)
+        # channel_kind is computed here, before the write, because this file has one writer and the app
+        # reads the kind to offer "open the app" instead of a channel number for a platform.
+        primary = None
+        for p in m.get('pairs') or []:
+            if p.get('channel'):
+                p['channel_kind'] = channel_kind_of(p['channel'])
+                primary = primary or p['channel_kind']
+        for b in m.get('broadcasts') or []:
+            if b.get('channel'):
+                b['channel_kind'] = channel_kind_of(b['channel'])
+        m['channel_kind'] = primary
     feed['channel_state_rule'] = CHANNEL_STATE_RULE
+    feed['channel_kind_rule'] = CHANNEL_KIND_RULE
     # a row's date lives in its match_key; without it the row drops out of every past/upcoming count
     for m in feed['matches']:
         if not m.get('date'):
@@ -181,6 +228,34 @@ def main(argv):
             if re.match(r'^\d{4}-\d{2}-\d{2}$', k):
                 m['date'] = k
     json.dump(feed, open(path, 'w'), ensure_ascii=False, indent=1)
+    # ORDER IS LOAD-BEARING (owner's contract): write -> apply the ys channel layer -> fill channel_kind on the
+    # pairs the layer just added -> rebuild the alias/satellite layer -> publish. All in this one process, so the
+    # published file has exactly one writer and nothing downstream reads a half-built file.
+    # channel_ys_layer.json is the CHANNELS lane's file: it writes it, this script only reads and applies it.
+    try:
+        import ys_channel_layer
+        ys_channel_layer.apply_layer({})
+    except Exception as e:  # a broken layer merge must not lose the rows that were just written
+        print('ys layer apply failed: %s' % e)
+    try:
+        feed = json.load(open(path))
+        filled = 0
+        for m in feed['matches']:
+            primary = None
+            for p in m.get('pairs') or []:
+                if p.get('channel'):
+                    if not p.get('channel_kind'):
+                        p['channel_kind'] = channel_kind_of(p['channel']); filled += 1
+                    primary = primary or p.get('channel_kind')
+            for b in m.get('broadcasts') or []:
+                if b.get('channel') and not b.get('channel_kind'):
+                    b['channel_kind'] = channel_kind_of(b['channel'])
+            if not m.get('channel_kind') and primary:
+                m['channel_kind'] = primary
+        json.dump(feed, open(path, 'w'), ensure_ascii=False, indent=1)
+        print('channel_kind filled on %d layer-added pairs' % filled)
+    except Exception as e:
+        print('channel_kind fill failed: %s' % e)
     # the channel-name layer is downstream of this file, so it is rebuilt here, in this process, right after the
     # write. Nothing else may write channel_alias_ar.json or match_satellite_verified.json: one writer, one order.
     try:

@@ -74,3 +74,29 @@ respectively, before the write, never patched afterwards. `channel_state` descri
 
 `build_sat_data.py` needs the KingOfSat captures and is therefore not part of the hourly cycle: it
 runs when a capture is added, and its output is committed with the capture.
+
+## Who writes what (channel chain), and in which order
+
+| file | writer | readers |
+| --- | --- | --- |
+| `match_channels.json` | **publisher only**, through `scripts/refresh_channels.py` (one process, one write chain) | the app, every downstream builder |
+| `channel_ys_layer.json` | **channels lane** (`ys_channel_layer.py` fetch mode) | the publisher, which applies it inside `refresh_channels.py` |
+| `channel_alias_ar.json`, `match_satellite_verified.json` | `build_match_sat_verified.py`, called by `refresh_channels.py` after the write | satellite lane |
+| `channel_sat_map.json`, `satellites.json`, `sat_frequencies.json` | channels lane | app |
+
+The publisher never hand-writes `channel_ys_layer.json`, `channel_alias_ar.json` or `channel_sat_map.json`.
+
+Order inside `refresh_channels.py` (load-bearing, do not reorder):
+
+1. refresh the daily table into the feed;
+2. `channel_state` and `channel_kind` on every row **before** the write (no separate post-processing script:
+   the file has one writer, so a field the app branches on is computed here);
+3. write `match_channels.json`;
+4. apply the ys channel layer (`ys_channel_layer.apply_layer`) - after the refresh, or the refresh erases it;
+5. fill `channel_kind` on the pairs the layer just added;
+6. `build_match_sat_verified.main()` in the same process;
+7. publish.
+
+A cycle that runs these steps in any other order can publish a file with the layer missing or with a pair whose
+kind is null. `run_channels.sh` keeps an explicit `ys_channel_layer.py --apply` line after the refresh as a
+visible safety net; it is idempotent and prints `applied: 0 rows` when the in-process step already merged it.

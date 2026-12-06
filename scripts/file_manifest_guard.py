@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Fail when the repo carries a data file the worker does not serve.
+
+Why this exists (parent 2026-12-06 05:37Z): crests_by_id.json was committed to main and stayed
+invisible to the app - /v1/file answered 404 and /v1/files reported it as repo_missing - for as long
+as nobody looked. The worker keeps its own list of servable files, so a new file is served only when
+that list is updated; nothing failed when it was not.
+
+This asks the worker what it can serve and compares it with the repo. Exit 1 with the names, so the
+cycle fails loudly instead of publishing silently.
+
+usage: file_manifest_guard.py [--base URL] [--repo OWNER/NAME] [--ref main]
+"""
+import argparse
+import json
+import sys
+import urllib.request
+
+DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
+DEFAULT_REPO = 'Abu3obida10/Madrid-Releases'
+
+
+def get(url):
+    req = urllib.request.Request(url, headers={'User-Agent': 'MadridTV-personal-app'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--base', default=DEFAULT_BASE)
+    ap.add_argument('--repo', default=DEFAULT_REPO)
+    ap.add_argument('--ref', default='main')
+    a = ap.parse_args()
+    try:
+        served = get(a.base + '/v1/files')
+    except Exception as e:
+        print('file_manifest_guard: cannot read %s/v1/files: %s' % (a.base, e))
+        return 2
+    repo_files = None
+    try:
+        arr = get('https://api.github.com/repos/%s/contents/?ref=%s' % (a.repo, a.ref))
+        repo_files = [x['name'] for x in arr if x.get('type') == 'file' and x['name'].endswith('.json')]
+    except Exception as e:
+        print('file_manifest_guard: cannot list the repo: %s' % e)
+        return 2
+    registered = set(f['file'] for f in served.get('files') or [])
+    missing = sorted(f for f in repo_files if f not in registered)
+    print('file_manifest_guard: repo files %d | served %d | not served %d'
+          % (len(repo_files), len(registered), len(missing)))
+    if missing:
+        print('  FAIL not served by the worker (add to __LV_FILES in worker.js): %s' % ', '.join(missing))
+        return 1
+    print('  OK: every repo data file is served')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

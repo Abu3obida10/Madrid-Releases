@@ -58,6 +58,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unit tests
         run: python3 -m unittest tests.test_build_match_stats
+      # 2026-12-06 (parent 05:37Z): crests_by_id.json sat in the repo and 404'd on the worker for as long as
+      # nobody looked. This fails the cycle when the repo carries a data file the worker does not serve.
+      - name: Every repo data file is served by the worker
+        run: python3 scripts/file_manifest_guard.py
       - name: Refresh, state, commit, push (re-runs on top of the latest main if the push races)
         env:
           N_STATS: '18'

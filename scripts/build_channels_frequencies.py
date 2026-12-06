@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""channels_frequencies.json: the satellite and frequency of every channel we can name.
+
+Owner 2026-12-06: the mapping below is verified, every row from two or more independent sources, so it
+is written here as data and not scraped. The file is keyed to the channel (not to a match) because the
+card shows the frequency under "المزيد" linked to the channel, and one channel plays in many matches.
+
+Rules:
+  1. the satellite name rides next to every frequency: 11919 H exists on more than one satellite.
+  2. an app-only platform carries no satellite and no frequency, and says so (`app_only: true`).
+  3. a channel we do not carry in match_channels still gets its row, with `in_our_data: false`, so the
+     table is the whole verified map and not a slice of today's fixtures.
+  4. nothing is filled in: a value the owner did not give stays null (symbol rate / FEC on the 11054 H
+     and 12604 H rows).
+"""
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'channels_frequencies.json')
+
+E8W = {'satellite': 'Eutelsat 8 West B', 'position': '8.0W'}
+E7W = {'satellite': 'Eutelsat 7 West A', 'position': '7.0W'}
+ESH = {'satellite': "Es'hail 2", 'position': '26.0E'}
+BADR8 = {'satellite': 'Badr 8', 'position': '26.0E'}
+
+
+def sat(base, freq, pol, sr=None, fec=None, encryption=None):
+    d = dict(base)
+    d.update({'frequency_mhz': freq, 'polarity': pol, 'symbol_rate_ksps': sr, 'fec': fec,
+              'encryption': encryption})
+    return d
+
+
+# label -> (kind, [satellite rows]) ; label is the Arabic name the card shows
+MAP = [
+    ('بي إن سبورت 1', 'tv', [sat(E8W, 11013, 'H', 27500, '2/3', 'subscription')]),
+    ('بي إن سبورت 2', 'tv', [sat(E8W, 11013, 'H', 27500, '2/3', 'subscription')]),
+    ('بي إن سبورت 3', 'tv', [sat(E8W, 11013, 'H', 27500, '2/3', 'subscription')]),
+    ('بي إن سبورت 4', 'tv', [sat(E8W, 11054, 'H', None, None, 'subscription')]),
+    ('بي إن سبورت 6', 'tv', [sat(E8W, 11054, 'H', None, None, 'subscription')]),
+    ('بي إن سبورت 8', 'tv', [sat(E8W, 11054, 'H', None, None, 'subscription')]),
+    ('بي إن سبورت 5', 'tv', [sat(E7W, 12245, 'V', None, None, 'subscription')]),
+    ('بي إن سبورت 7', 'tv', [sat(E7W, 12245, 'V', None, None, 'subscription')]),
+    ('بي إن سبورت 9', 'tv', [sat(E7W, 12245, 'V', None, None, 'subscription')]),
+    ('beIN MAX 1', 'tv', [sat(E8W, 12604, 'H', None, None, 'subscription')]),
+    ('beIN MAX 4', 'tv', [sat(E8W, 12604, 'H', None, None, 'subscription')]),
+    ('beIN MAX 2', 'tv', [sat(E8W, 11013, 'H', None, None, 'subscription')]),
+    ('beIN MAX 3', 'tv', [sat(E8W, 11013, 'H', None, None, 'subscription')]),
+    ('beIN MAX 5', 'tv', [sat(E8W, 11054, 'H', None, None, 'subscription')]),
+    ('beIN MAX 6', 'tv', [sat(E7W, 12245, 'V', None, None, 'subscription')]),
+    ('الكأس 5', 'tv', [sat(ESH, 10770, 'H', 27500, '3/4', 'subscription')]),
+    ('الكأس 6', 'tv', [sat(ESH, 10770, 'H', 27500, '3/4', 'subscription')]),
+    ('الكأس 7', 'tv', [sat(ESH, 10770, 'H', 27500, '3/4', 'subscription')]),
+    ('ثمانية 1', 'tv', [sat(BADR8, 11919, 'H', 27500, '3/4', 'open')]),
+    ('ثمانية 2', 'tv', [sat(BADR8, 11919, 'H', 27500, '3/4', 'open')]),
+    ('ثمانية 3', 'tv', [sat(BADR8, 11919, 'H', 27500, '3/4', 'open')]),
+    ('stc tv', 'app', []),
+    ('TOD', 'app', []),
+]
+
+
+def slug(s):
+    return ''.join(ch if ch.isalnum() else '-' for ch in s.lower()).strip('-').replace('--', '-')
+
+
+def main():
+    write = '--write' in sys.argv
+    aliases = json.load(open(os.path.join(ROOT, 'channel_alias_ar.json'), encoding='utf-8'))['aliases']
+    by_label = {}
+    for a in aliases:
+        lab = a.get('app_name')
+        if lab:
+            by_label.setdefault(lab, a)
+    rows, seen = [], set()
+    for label, kind, sats in MAP:
+        a = by_label.get(label) or {}
+        cid = a.get('channel_id') or a.get('platform_id') or slug(label)
+        if cid in seen:
+            continue
+        seen.add(cid)
+        rows.append({
+            'channel_id': cid,
+            'channel_ar': label,
+            'kind': kind,
+            'in_our_data': bool(a),
+            'app_only': kind == 'app' and not sats,
+            'satellites': sats,
+        })
+    doc = {
+        'schema': 'channels-frequencies/1',
+        'updated_at': __import__('time').strftime('%Y-%m-%dT%H:%M:%SZ', __import__('time').gmtime()),
+        'rule': ('one row per channel, keyed by channel_id; every frequency carries its satellite name '
+                 'because one frequency number exists on more than one satellite; an app-only platform '
+                 'carries no frequency and says app_only true; a channel we do not carry keeps its row '
+                 'with in_our_data false'),
+        'source': 'owner-verified mapping 2026-12-06 (two or more independent sources per row)',
+        'counts': {'channels': len(rows), 'with_frequency': sum(1 for r in rows if r['satellites']),
+                   'app_only': sum(1 for r in rows if r['app_only']),
+                   'in_our_data': sum(1 for r in rows if r['in_our_data'])},
+        'channels': rows,
+    }
+    if write:
+        json.dump(doc, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('written', OUT)
+    print(' '.join('%s=%s' % (k, v) for k, v in doc['counts'].items()))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

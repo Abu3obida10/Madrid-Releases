@@ -17,10 +17,35 @@ Rules taken from the parent's message:
 Usage: build_broadcasts.py [--write]     (default: report only)
 """
 import json
+import os
 import re
 import sys
 
 MC = '/downloads/match_channels.json'
+ALIAS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'channel_alias_ar.json')
+
+
+def channel_ids():
+    """label -> channel/platform id, so 'بي إن سبورت 1' and 'beIN SPORTS 1' are one channel.
+
+    Owner 2026-12-06: the same channel written in Arabic and English on one card is duplication, and a
+    duplicated row on the screen is a hard rule broken. The id comes from channel_alias_ar.json, which
+    already keeps the Turkish beIN feeds apart from the Qatari Xtra channels.
+    """
+    out = {}
+    try:
+        for a in json.load(open(ALIAS, encoding='utf-8'))['aliases']:
+            lab = a.get('app_name')
+            cid = a.get('channel_id') or a.get('platform_id')
+            if lab and cid:
+                out.setdefault(norm(lab), cid)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def is_arabic(s):
+    return any('\u0600' <= ch <= '\u06ff' for ch in (s or ''))
 
 
 def norm(s):
@@ -57,11 +82,13 @@ def main():
     write = '--write' in sys.argv
     doc = json.load(open(MC))
     idx = build_platform_index(doc.get('platform_aliases'))
+    ids = channel_ids()
     rows = doc['matches']
     stats = {'rows': len(rows), 'with_broadcasts': 0, 'entries': 0, 'platform_from_alias': 0,
-             'platform_null': 0, 'dupes_dropped': 0, 'multi_platform_rows': 0, 'singles_filled': 0}
+             'platform_null': 0, 'dupes_dropped': 0, 'multi_platform_rows': 0, 'singles_filled': 0,
+             'merged_spellings': 0}
     for r in rows:
-        out, seen = [], set()
+        out, seen, by_id = [], set(), {}
         for p in (r.get('pairs') or []):
             ch = p.get('channel')
             com = p.get('commentator')
@@ -77,6 +104,23 @@ def main():
                 stats['dupes_dropped'] += 1
                 continue
             seen.add(key)
+            # one channel under two spellings: same id, and no commentator lost. Two different
+            # commentators on one channel is a disagreement, and both stay visible.
+            cid = ids.get(norm(ch))
+            base = (norm(plat), cid) if cid else None
+            if base and base in by_id:
+                cur = out[by_id[base]]
+                same = (not cur['commentator_ar'] or not com
+                        or norm(cur['commentator_ar']) == norm(com))
+                if same:
+                    if not cur['commentator_ar'] and com:
+                        cur['commentator_ar'] = com
+                    if is_arabic(ch) and not is_arabic(cur['channel']):
+                        cur['channel'] = ch
+                    stats['merged_spellings'] = stats.get('merged_spellings', 0) + 1
+                    continue
+            if base:
+                by_id[base] = len(out)
             if not plat:
                 stats['platform_null'] += 1
             out.append({'platform': plat, 'channel': ch, 'commentator_ar': com})

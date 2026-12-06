@@ -157,6 +157,21 @@ def main():
     p = os.path.join(a.root, 'match_live.json')
     live = json.load(open(p, encoding='utf8'))
     n = apply_lane(live, lane, now)
+    # 2026-12-06 (parent 04:10Z): a row's identity is (date, home_id, away_id), not match_key. The app joins
+    # the live lane onto a card by that triple, and match_live's keys are a different string shape from
+    # match_channels' (slug|slug vs hash|hash): 0 of 284 keys are shared, so a key join finds nothing at all.
+    # The ys ids are already on the row; publish them under the names the app uses. Never invent one - a row
+    # without an id keeps null and is counted, because a guessed identity is worse than none.
+    no_id = 0
+    for r in live.get('rows') or []:
+        hid, aid = r.get('ys_home_team_id'), r.get('ys_away_team_id')
+        r['home_id'] = ('ys:%s' % hid) if hid not in (None, '', 0) else None
+        r['away_id'] = ('ys:%s' % aid) if aid not in (None, '', 0) else None
+        r['date'] = r.get('date') or (str(r.get('kickoff_utc') or '')[:10] or None)
+        if not (r['home_id'] and r['away_id']):
+            no_id += 1
+    print('identity: rows with both ids %d | rows without %d'
+          % (len(live.get('rows') or []) - no_id, no_id))
     with open(p, 'w', encoding='utf8') as f:
         json.dump(live, f, ensure_ascii=False, indent=1)
     with open(os.path.join(a.root, 'live_ticks.json'), 'wb') as f:

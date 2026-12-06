@@ -54,6 +54,9 @@ def resolve(name, ids):
         (r'^بي ان سبورت ?(\d+)$', lambda m: 'beinsports' + m.group(1)),
         (r'^bein sports? ?(\d+)$', lambda m: 'beinsports' + m.group(1)),
         (r'^bein sports? xtra ?(\d+)$', lambda m: 'beinsportsxtra' + m.group(1)),
+        (r'^bein xtra ?(\d+)$', lambda m: 'beinsportsxtra' + m.group(1)),
+        # the Turkish feeds the app names with a TR suffix: beIN Sports HD 1 TR = beIN Sports 1 Turkey
+        (r'^bein sports? hd ?(\d+) tr$', lambda m: 'beinsports' + m.group(1) + 'turkey'),
         (r'^الكأس ?(\d+)$', lambda m: 'alkass' + NUM.get(m.group(1), '')),
         (r'^أون سبورت$', lambda m: 'onsport'),
         (r'^on sport$', lambda m: 'onsport'),
@@ -82,11 +85,15 @@ def resolve(name, ids):
     return (None, 'no rule for this label')
 
 
+# Labels that are a stream, not a satellite channel and not an app.
+WEB = {'يوتيوب الاتحاد البحريني'}
+
 PLATFORMS = {
     'mbc شاهد رياضة': 'shahid', 'mbc شاهد': 'shahid', 'شاهد': 'shahid',
     'stc tv / starzplay': 'starzplay-admn', 'starz play sports 1': 'starzplay-admn', 'starzplay': 'starzplay-admn',
     'stc tv': 'starzplay-admn', 'منصة شاشا': 'shasha', 'شاشا': 'shasha', 'shasha': 'shasha',
     'تطبيق ثمانية': 'thmanyah-app', 'ثمانية': 'thmanyah-app',
+    'ثمانية 2': 'thmanyah-app', 'apple tv': 'appletv',
 }
 
 
@@ -110,26 +117,30 @@ def build():
         plat = PLATFORMS.get(clean(lab).lower())
         row = {'app_name': lab, 'seen_in_matches': labels[lab]}
         if cid:
-            row.update({'channel_id': cid, 'channel_name': ids[cid]['name'], 'status': 'mapped', 'method': rule,
+            row.update({'channel_kind': 'tv', 'channel_id': cid, 'channel_name': ids[cid]['name'], 'status': 'mapped', 'method': rule,
                         'satellites': [{'satellite': s['satellite'], 'position': s['position'],
                                         'frequency_mhz': s['frequency_mhz'], 'polarity': s['polarity'],
                                         'encryption': s['encryption']} for s in ids[cid]['satellites']]})
         elif plat:
-            row.update({'channel_id': None, 'platform_id': plat, 'status': 'platform', 'method': 'online carrier'})
+            row.update({'channel_kind': 'app', 'channel_id': None, 'platform_id': plat, 'status': 'platform', 'method': 'online carrier'})
         else:
             # hand the channel owner the ids this label could be, so the fix is a decision, not a search
             base = re.sub(r'[^a-z0-9]', '', ar_digits(clean(lab)).lower())
             cands = [i for i in ids if base and (base in i or i in base)][:6]
-            row.update({'channel_id': None, 'status': 'unresolved', 'method': rule, 'candidates': cands})
+            row.update({'channel_kind': 'web' if clean(lab).lower() in WEB else None,
+                        'channel_id': None, 'status': 'unresolved', 'method': rule, 'candidates': cands})
         aliases.append(row)
 
     alias_doc = {'schema': 'channel-alias-ar/1',
                  'generated_at': '2026-12-06',
-                 'note': 'name_ar is the app\'s own broadcast label. A label that cannot be tied to one channel id stays unresolved; nothing is translated or guessed.',
+                 'note': 'name_ar is the app\'s own broadcast label. A label that cannot be tied to one channel id stays unresolved; nothing is translated or guessed. channel_kind says what the label is: tv (a satellite channel), app (a streaming app/package), web (a stream link), null (still unknown).',
                  'coverage': {'labels': len(aliases),
                               'mapped': sum(1 for a in aliases if a['status'] == 'mapped'),
                               'platform': sum(1 for a in aliases if a['status'] == 'platform'),
-                              'unresolved': sum(1 for a in aliases if a['status'] == 'unresolved')},
+                              'unresolved': sum(1 for a in aliases if a['status'] == 'unresolved'),
+                              'kind_tv': sum(1 for a in aliases if a.get('channel_kind') == 'tv'),
+                              'kind_app': sum(1 for a in aliases if a.get('channel_kind') == 'app'),
+                              'kind_web': sum(1 for a in aliases if a.get('channel_kind') == 'web')},
                  'aliases': aliases}
 
     by_app = {a['app_name']: a for a in aliases if a['status'] == 'mapped'}

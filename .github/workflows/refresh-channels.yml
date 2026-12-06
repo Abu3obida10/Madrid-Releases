@@ -13,7 +13,9 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 20 ysscores pages at 62 s each are ~21 minutes on their own (owner 2026-12-06 02:19Z), so the job needs
+    # room for the round plus the refresh and the push retries.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
@@ -27,7 +29,11 @@ jobs:
             python3 scripts/refresh_channels.py
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add match_channels.json state.json
+            # the fetch round writes the layer and its own log/state; without them staged the round runs and
+            # leaves no trace on main, which is the silent-stop failure this lane is being fixed for
+            git add match_channels.json state.json channel_ys_layer.json \
+                    pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json \
+                    2>/dev/null || git add match_channels.json state.json channel_ys_layer.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "channels: refreshed from goal.com/ar daily table"
             git push origin HEAD:main && exit 0

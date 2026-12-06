@@ -256,11 +256,11 @@ def main(argv):
     # channel_ys_layer.json is the CHANNELS lane's file: it writes it, this script only reads and applies it.
     # The ys fetch used to live in its own GitHub Action. That Action never fired once - 0 runs while every
     # other scheduled workflow on the repo ran - so the fetch moved here, into the cycle that is known to run.
-    # Bounded: 6 pages per round, 62 s apart (the data owner's rule), at most one round every 30 minutes, and
+    # Bounded: 20 pages per round, 62 s apart (the data owner's rule), at most one round every 30 minutes, and
     # a written line per round in pipeline/ys_fetch_log.json. Owner 2026-12-06 01:51Z.
     try:
         import ys_channel_layer
-        ys_channel_layer.maybe_fetch_in_cycle(6, 30)
+        ys_channel_layer.maybe_fetch_in_cycle(20, 30)
     except Exception as e:  # a fetch problem must not stop the publish that was already written
         print('ys fetch round failed: %s' % e)
     try:

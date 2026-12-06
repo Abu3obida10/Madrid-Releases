@@ -8,6 +8,12 @@ on:
   # (02:56, 04:02, 05:11) against an hourly cron, then nothing for three hours. So the map is also rebuilt
   # when match_table.json or the match list changes; the gate below keeps that to one run per 15 minutes.
   # The cron stays as a second line.
+  # 2026-12-06 (06:50Z): a push is not enough on its own - refresh-match-table commits with the workflow's
+  # own GITHUB_TOKEN and GitHub starts no new runs for those pushes - so the map is also rebuilt when the
+  # table build finishes. The cron stays as a third line.
+  workflow_run:
+    workflows: [refresh-match-table]
+    types: [completed]
   push:
     paths: [match_table.json, match_center.json]
   workflow_dispatch:
@@ -18,11 +24,11 @@ permissions:
   contents: write
 jobs:
   gate:
-    # only a push needs the gate; a scheduled or manual run always proceeds.
+    # a push or a finished publisher run needs the gate; a scheduled or manual run always proceeds.
     # The gate reads league_table_map.json's own generated_at, not the run list: a run whose build was
     # skipped still shows up as a success, so a run-list window slides forward on every push and the lane
     # would never run again. This build rewrites generated_at on every run, so the file's stamp is the truth.
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.check.outputs.skip }}

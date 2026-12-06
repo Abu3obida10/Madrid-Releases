@@ -1,0 +1,43 @@
+name: ys-match-pages-backfill
+# Owner 2026-12-07: the ysscores match page is where the channel, the commentator, the stadium and the
+# referee actually live; the schedule table he was reading has none of them. The channels lane only reads
+# the next day and a half, so this lane walks the rest of the fixture list, nearest kickoff first, and stops
+# when every match has been read once. Etiquette is unchanged: one GET per page, 62 s apart, and the run
+# stops on the first refusal instead of pushing through it.
+on:
+  schedule:
+    - cron: '20 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: refresh-live
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read match pages not read yet
+        run: python3 scripts/ys_channel_layer.py --backfill --max-pages 50
+      - name: Apply the layer, state, commit, push
+        run: |
+          python3 scripts/ys_channel_layer.py --apply || true
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "channels: ysscores match pages backfill"
+          for i in 1 2 3 4; do
+            if [ "$i" -gt 1 ]; then sleep $((i*5)); fi
+            git pull --rebase -X theirs -q origin main || true
+            python3 scripts/make_state.py >/dev/null 2>&1
+            git add -A
+            git commit -q --amend --no-edit || true
+            if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
+          done
+          echo "::error::backfill lane could not push after 4 attempts"
+          exit 1

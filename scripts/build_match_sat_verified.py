@@ -100,6 +100,15 @@ PLATFORMS = {
 }
 
 
+def mapped_row(lab, cid, rule, seen, ids):
+    """One mapped label row: the id, the channel's own name, and the transponders that carry it."""
+    return {'app_name': lab, 'seen_in_matches': seen, 'channel_kind': 'tv', 'channel_id': cid,
+            'channel_name': ids[cid]['name'], 'status': 'mapped', 'method': rule,
+            'satellites': [{'satellite': s['satellite'], 'position': s['position'],
+                            'frequency_mhz': s['frequency_mhz'], 'polarity': s['polarity'],
+                            'encryption': s['encryption']} for s in ids[cid]['satellites']]}
+
+
 def build():
     mc = load('match_channels.json')
     cmap = load('channel_sat_map.json')
@@ -120,10 +129,7 @@ def build():
         plat = PLATFORMS.get(clean(lab).lower())
         row = {'app_name': lab, 'seen_in_matches': labels[lab]}
         if cid:
-            row.update({'channel_kind': 'tv', 'channel_id': cid, 'channel_name': ids[cid]['name'], 'status': 'mapped', 'method': rule,
-                        'satellites': [{'satellite': s['satellite'], 'position': s['position'],
-                                        'frequency_mhz': s['frequency_mhz'], 'polarity': s['polarity'],
-                                        'encryption': s['encryption']} for s in ids[cid]['satellites']]})
+            row = mapped_row(lab, cid, rule, labels[lab], ids)
         elif plat:
             row.update({'channel_kind': 'app', 'channel_id': None, 'platform_id': plat, 'status': 'platform', 'method': 'online carrier'})
         else:
@@ -134,6 +140,27 @@ def build():
                         'channel_id': None, 'status': 'unresolved', 'method': rule, 'candidates': cands})
         aliases.append(row)
 
+    # The alias layer is a registry, not a snapshot of one window: a label that is not in this run's
+    # match_channels keeps the mapping it was published with. Dropping it loses the Arabic/English merge in
+    # build_broadcasts - the same channel then prints as two rows on the card - and takes its transponders with
+    # it. Owner 2026-12-07. A label with no id and no platform carries nothing, so it is not kept.
+    carried = 0
+    try:
+        for a in (load('channel_alias_ar.json').get('aliases') or []):
+            lab = a.get('app_name')
+            if not lab or lab in labels:
+                continue
+            cid = a.get('channel_id')
+            if cid and cid in ids:
+                aliases.append(mapped_row(lab, cid, a.get('method') or 'published', 0, ids))
+                carried += 1
+            elif not cid and a.get('platform_id'):
+                aliases.append(dict(a, seen_in_matches=0))
+                carried += 1
+    except Exception as e:  # noqa: BLE001
+        print('alias carry-forward skipped: %s' % e)
+    aliases.sort(key=lambda a: a['app_name'])
+
     alias_doc = {'schema': 'channel-alias-ar/1',
                  'generated_at': '2026-12-06',
                  'note': 'name_ar is the app\'s own broadcast label. A label that cannot be tied to one channel id stays unresolved; nothing is translated or guessed. channel_kind says what the label is: tv (a satellite channel), app (a streaming app/package), web (a stream link), null (still unknown).',
@@ -143,7 +170,8 @@ def build():
                               'unresolved': sum(1 for a in aliases if a['status'] == 'unresolved'),
                               'kind_tv': sum(1 for a in aliases if a.get('channel_kind') == 'tv'),
                               'kind_app': sum(1 for a in aliases if a.get('channel_kind') == 'app'),
-                              'kind_web': sum(1 for a in aliases if a.get('channel_kind') == 'web')},
+                              'kind_web': sum(1 for a in aliases if a.get('channel_kind') == 'web'),
+                              'carried_forward': carried},
                  'aliases': aliases}
 
     by_app = {a['app_name']: a for a in aliases if a['status'] == 'mapped'}

@@ -147,6 +147,7 @@ def main():
         return (cid(m.get('home_ar'), hs, m.get('home_fotmob_id')),
                 cid(m.get('away_ar'), as_, m.get('away_fotmob_id')))
 
+    placeholder_skipped = []
     # pass 1: align on the same kickoff, learn aliases for pairs whose canon does not meet
     mc_by_ko = {}
     for m in mc['matches']:
@@ -166,6 +167,13 @@ def main():
             continue
         hid, aid = mc_ids(best)
         for ar, target in ((m.get('home_ar'), hid), (m.get('away_ar'), aid)):
+            # a name is not an identity (owner 2026-12-06 05:48Z): the alignment pass was creating a team record keyed
+            # by the NAME when the centre row carried no id (`n:اياكس` next to the real `ys:8593`, `fm:101668` next to
+            # `ys:101668`). Eleven such records appeared in one build, each duplicating a club that already existed,
+            # and they would have been published on the next cycle. A placeholder side is counted and skipped.
+            if ar and target and target.startswith('n:'):
+                placeholder_skipped.append(ar)
+                continue
             if ar and target and alias.get(norm(ar)) != target:
                 alias[norm(ar)] = target
                 rec = teams.setdefault(target, {'cid': target, 'names_ar': [], 'names_latin': [],
@@ -273,7 +281,13 @@ def main():
                         rec[k] = old[k]
                         merged += 1
         if prev:
-            print('merged from the published table: %d teams, %d values' % (len(prev), merged))
+            print('merged from %s: %d teams, %d values'
+                  % ('the published table' if base != PREV else
+                     'team_canon_prev.json (FALLBACK - the published copy is the output itself here, so this is '
+                     'a stale local file: eleven placeholder records came from it on 2026-12-06 05:48Z)',
+                     len(prev), merged))
+        if placeholder_skipped:
+            print('alignment: %d name(s) skipped, no id to bind them to: %s' % (len(placeholder_skipped), ', '.join(sorted(set(placeholder_skipped))[:8])))
         # the additions go in BEFORE the document is assembled: `doc['teams']` is a snapshot taken here, and
         # the content stamp is computed from it, so an addition applied after this line never reaches the file.
         aa, ac = apply_alias_additions(teams)

@@ -351,7 +351,36 @@ def apply_layer(args):
         print('no layer rows to apply')
         return 0
     by_key = {r.get('match_key'): r for r in pub['matches']}
+    # The published file is rebuilt every few minutes and its keys move with the team ids it resolves, so a layer row
+    # can lose its key while still describing the same fixture. Join on kickoff + names as a fallback, and only when
+    # that is unambiguous: a channel attached to the wrong match is worse than one that is not attached.
+    by_fixture = {}
+    for r in pub['matches']:
+        k = (r.get('kickoff_utc'), norm(r.get('home_name_ar') or r.get('home')),
+             norm(r.get('away_name_ar') or r.get('away')))
+        by_fixture.setdefault(k, []).append(r)
+
+    def find_row(rec):
+        row = by_key.get(rec.get('match_key'))
+        if row is not None:
+            return row, 'key'
+        hits = by_fixture.get((rec.get('kickoff_utc'), norm(rec.get('home')), norm(rec.get('away')))) or []
+        if len(hits) == 1:
+            return hits[0], 'fixture'
+        cands = [r for r in pub['matches'] if r.get('kickoff_utc') == rec.get('kickoff_utc')]
+        scored = []
+        for r in cands:
+            a = norm((r.get('home_name_ar') or '') + (r.get('away_name_ar') or ''))
+            b = norm((rec.get('home') or '') + (rec.get('away') or ''))
+            ratio = difflib.SequenceMatcher(None, a, b).ratio()
+            if ratio >= 0.85:
+                scored.append((ratio, r))
+        if len(scored) == 1:
+            return scored[0][1], 'names'
+        return None, None
+
     added = pairs_added = comm_added = 0
+    joined_by = {'key': 0, 'fixture': 0, 'names': 0, 'missed': 0}
     # every pair in the file carries a scope, not only the ones this run touched: the app sorts on it
     scoped = 0
     rescore = '--rescore' in args
@@ -364,7 +393,8 @@ def apply_layer(args):
     if scoped:
         print('scope backfilled on %d pairs' % scoped)
     for rec in layer['matches']:
-        row = by_key.get(rec.get('match_key'))
+        row, how = find_row(rec)
+        joined_by[how or 'missed'] += 1
         if row is None:
             continue
         changed = False
@@ -417,6 +447,8 @@ def apply_layer(args):
             if any(p.get('commentator') for p in row.get('pairs') or []):
                 row['commentator_state'] = 'announced'
             added += 1
+    print('layer rows joined: %d by key, %d by kickoff+names, %d by close names, %d unmatched'
+          % (joined_by['key'], joined_by['fixture'], joined_by['names'], joined_by['missed']))
     if not added and not scoped:
         print('layer already applied - no change')
         return 0

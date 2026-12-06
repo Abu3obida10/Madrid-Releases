@@ -95,35 +95,74 @@ def clean(v):
     return re.sub(r'\s+', ' ', v)
 
 
+BLOCK_TITLE = 'القنوات الناقلة والمعلقين'
+
+
+def strip_tags(v):
+    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', v or '')))
+
+
+def channel_pairs(page):
+    """[(channel, commentator)] for the channel block, one entry per sub item, in page order.
+
+    The block is a collapse: a header row holding the two column headings, then one "match-info-item sub" per
+    channel, whose title cell names the channel and whose content cell names that channel's commentator. Read
+    this way the pairing is the one the page states, not one guessed from two neighbouring cells.
+    """
+    i = page.find(BLOCK_TITLE)
+    if i < 0:
+        return []
+    j = page.find('match-block-item', i + len(BLOCK_TITLE))
+    chunk = page[i:j] if j > 0 else page[i:i + 20000]
+    out = []
+    for part in re.split(r'class="match-info-item sub"', chunk)[1:]:
+        t = re.search(r'<div class="title">(.*?)</div>', part, re.S)
+        c = re.search(r'<div class="content">(.*?)</div>', part, re.S)
+        ch = clean(strip_tags(t.group(1))) if t else None
+        cm = clean(strip_tags(c.group(1))) if c else None
+        if is_label(ch):
+            ch = None
+        if is_label(cm):
+            cm = None
+        if ch or cm:
+            out.append((ch, cm))
+    return out
+
+
+def flat_channel_commentator(t):
+    """(channel, commentator) from the flattened page, when the block's markup did not parse.
+
+    The block's heading row puts the two headings side by side (القناة | المعلق) and the values under them, so
+    the values are read after the labels; the older label/value/label/value shape stays for pages that write
+    it that way. When the heading row is there but the row under it does not read, the page claims neither: a
+    heading is not a channel and the cell beside it is not a commentator.
+    """
+    m = re.search(r'القناة \| المعلق(?:ين)? \| ([^|]{2,70}?) \| ([^|]{2,70}?)( \||$)', t)
+    if m:
+        return clean(m.group(1)), clean(m.group(2))
+    m = re.search(r'القناة \| ([^|]{2,70}?) \| المعلق \| ([^|]{2,70}?)( \||$)', t)
+    if m:
+        return clean(m.group(1)), clean(m.group(2))
+    if re.search(r'القناة \| المعلق(?:ين)?( \||$)', t):
+        return None, None
+    m = re.search(r'القناة \| ([^|]{2,70}?)( \||$)', t)
+    ch = clean(m.group(1)) if m else None
+    m = re.search(r'المعلق \| ([^|]{2,70}?)( \||$)', t)
+    return ch, (clean(m.group(1)) if m else None)
+
+
 def extract(page):
     """channel / commentator / stadium / referee from a match page, or {} when absent."""
     t = flat(page)
     out = {}
-    ch = cm = None
-    # 2026-12-06 (main): the block "القنوات الناقلة والمعلقين" is a header row carrying the two column
-    # headings (القناة | المعلق) and, under it, the row that carries the real values. The old read took the
-    # header's second cell as the channel and the first value cell as its commentator, so "المعلق" was
-    # published as a broadcaster and the broadcaster as that broadcaster's commentator. The header shape is
-    # read first, values after the labels; the older label/value/label/value shape stays for pages that
-    # still write it that way.
-    m = re.search(r'القناة \| المعلق(?:ين)? \| ([^|]{2,70}?) \| ([^|]{2,70}?)( \||$)', t)
-    if m:
-        ch, cm = clean(m.group(1)), clean(m.group(2))
+    pairs = channel_pairs(page)
+    if pairs:
+        # the page states the pairing: the channel is the sub item's title cell, its commentator that same
+        # row's content cell. Rows are never crossed - a commentator belongs to the channel above it.
+        ch = next((p[0] for p in pairs if p[0]), None)
+        cm = next((p[1] for p in pairs if p[0] == ch), None) if ch else next((p[1] for p in pairs if p[1]), None)
     else:
-        m = re.search(r'القناة \| ([^|]{2,70}?) \| المعلق \| ([^|]{2,70}?)( \||$)', t)
-        if m:
-            ch, cm = clean(m.group(1)), clean(m.group(2))
-        elif re.search(r'القناة \| المعلق(?:ين)?( \||$)', t):
-            # the header row is on the page but the row under it did not read: a heading is not a channel
-            # and the cell beside it is not a commentator, so this page claims neither
-            pass
-        else:
-            m = re.search(r'القناة \| ([^|]{2,70}?)( \||$)', t)
-            if m:
-                ch = clean(m.group(1))
-            m = re.search(r'المعلق \| ([^|]{2,70}?)( \||$)', t)
-            if m:
-                cm = clean(m.group(1))
+        ch, cm = flat_channel_commentator(t)
     # a page's own column heading is never a value
     if is_label(ch):
         ch = None
@@ -581,6 +620,27 @@ def apply_layer(args):
         layer['matches'] = sorted(by_page.values(), key=lambda r: (r.get('kickoff_utc') or '', r.get('match_key') or ''))
 
     added = pairs_added = comm_added = migrated = 0
+    # 2026-12-06 19:19Z (main): the block's own headings are not values. A layer row or a published row that
+    # carries one is a parse artefact from before the read was fixed, so it is cleared here too - the corrected
+    # value comes back from the layer in this same pass, and the artefact never survives a cycle.
+    purged = 0
+    for rec in layer['matches']:
+        for f in ('channel', 'commentator'):
+            if is_label(rec.get(f)):
+                rec[f] = None
+                purged += 1
+    for row in pub['matches']:
+        for f in ('channel', 'commentator_ar'):
+            if is_label(row.get(f)):
+                row[f] = None
+                purged += 1
+        pairs_now = row.get('pairs') or []
+        keep = [p for p in pairs_now if not is_label(p.get('channel')) and not is_label(p.get('commentator'))]
+        if len(keep) != len(pairs_now):
+            purged += len(pairs_now) - len(keep)
+            row['pairs'] = keep
+    if purged:
+        print('page headings purged from channel/commentator values: %d' % purged)
     name_hits = []
     ambiguous = []
     joined_by = {'key': 0, 'legacy': 0, 'fixture': 0, 'names': 0, 'missed': 0}
@@ -718,7 +778,7 @@ def apply_layer(args):
         for h in name_hits:
             print('  close-name join: %s  ->  %s  (%s, ratio %s)' % (
                 h['fixture'], h['candidate'], h['competition'], h.get('ratio')))
-    if not added and not scoped and not migrated and not collapsed:
+    if not added and not scoped and not migrated and not collapsed and not purged:
         print('layer already applied - no change')
         return 0
     if dry:
@@ -736,8 +796,8 @@ def apply_layer(args):
     if migrated or collapsed:
         layer['updated'] = stamp()
         write(LAYER, layer)
-    print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped, %d keys migrated' % (
-        added, pairs_added, comm_added, scoped, migrated))
+    print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped, %d keys migrated, %d headings purged' % (
+        added, pairs_added, comm_added, scoped, migrated, purged))
     return 0
 
 

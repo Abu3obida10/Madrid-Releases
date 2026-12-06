@@ -139,6 +139,27 @@ class Join(unittest.TestCase):
         out, _ = self.run_apply(pub, layer)
         self.assertEqual(self.counts(out)['missed'], 1)
 
+    def test_a_published_page_heading_is_purged_and_replaced_by_the_layer_value(self):
+        # 2026-12-06: two rows were published with channel "المعلق" and the broadcaster as their commentator.
+        # The heading pair is a parse artefact, not a second source, so it is dropped rather than kept as a
+        # conflicting pair, and the corrected layer value takes its place.
+        pub = {'matches': [row('2026-12-06|16:00|ys:9752|ys:357274', [], 'طرابزون سبور', 'تشوروم',
+                               comp='الدوري التركي', kick='2026-12-06T16:00:00Z',
+                               pairs=[{'channel': 'المعلق', 'commentator': 'بي إن سبورت 6'}])]}
+        pub['matches'][0]['channel'] = 'المعلق'
+        pub['matches'][0]['commentator_ar'] = 'بي إن سبورت 6'
+        rec_ = rec('2026-12-06|16:00|ys:9752|ys:357274', 'طرابزون سبور', 'تشوروم',
+                   comp='الدوري التركي', kick='2026-12-06T16:00:00Z', channel='بي إن سبورت 6')
+        rec_['commentator'] = 'عبدالله الغامدي'
+        out, _saved = self.run_apply(pub, {'schema': 1, 'matches': [rec_]})
+        self.assertIn('page headings purged', out)
+        with open(os.path.join(self.root, 'match_channels.json'), encoding='utf8') as f:
+            published = json.load(f)['matches'][0]
+        self.assertEqual(published['channel'], 'بي إن سبورت 6')
+        self.assertEqual(published['commentator_ar'], 'عبدالله الغامدي')
+        self.assertEqual([p['channel'] for p in published['pairs']], ['بي إن سبورت 6'])
+        self.assertNotIn('broadcast_conflict', published)
+
 
 class FetchRound(unittest.TestCase):
     """The fetch rides the publisher's cycle now, so the gate and the log are the only thing keeping it
@@ -259,6 +280,22 @@ class Extract(unittest.TestCase):
         page = '<div>القناة</div><div>المعلق</div>'
         got = yl.extract(page)
         self.assertNotIn('channel', got)
+        self.assertNotIn('commentator', got)
+
+    def test_the_block_keeps_each_channels_own_commentator(self):
+        self.assertEqual(yl.channel_pairs(self.BLOCK),
+                         [('بي إن سبورت 6', 'عبدالله الغامدي'), ('beIN Sports HD 1 TR', None)])
+
+    def test_a_commentator_is_never_carried_to_another_channel(self):
+        page = ('<div class="section-title">القنوات الناقلة والمعلقين</div>'
+                '<div class="collapse-header"><div class="title">القناة</div>'
+                '<div class="content">المعلق</div></div>'
+                '<div class="match-info-item sub"><div class="title">بي إن سبورت 6</div>'
+                '<div class="content">غير مدرج</div></div>'
+                '<div class="match-info-item sub"><div class="title">StarzPlay</div>'
+                '<div class="content">فارس عوض</div></div>')
+        got = yl.extract(page)
+        self.assertEqual(got.get('channel'), 'بي إن سبورت 6')
         self.assertNotIn('commentator', got)
 
 

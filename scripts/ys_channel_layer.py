@@ -17,6 +17,7 @@ Rules this script follows:
 
 Usage:
   ys_channel_layer.py --max-pages 14      refresh the layer for upcoming fixtures
+  ys_channel_layer.py --backfill --max-pages 50   read every match page not read yet, nearest first
   ys_channel_layer.py --apply             merge the layer into match_channels.json (no network)
   ys_channel_layer.py --dry-run           print what would be fetched / applied
 """
@@ -307,13 +308,22 @@ def fetch(args):
 
     t0 = now()
     todo = []
+    backfill = bool(args.get('--backfill'))
     for row in pub['matches']:
         k = kickoff(row)
-        if not k or not (t0 - dt.timedelta(hours=LOOKBACK_H) <= k <= t0 + dt.timedelta(hours=LOOKAHEAD_H)):
+        if backfill:
+            # owner 2026-12-07: every match, not only the next day and a half. The page is where the
+            # channel, the commentator and the referee live, so a fixture outside the live window still
+            # needs its page read; nearest kickoff first, still one GET per page 62 s apart.
+            if not k:
+                continue
+        elif not k or not (t0 - dt.timedelta(hours=LOOKBACK_H) <= k <= t0 + dt.timedelta(hours=LOOKAHEAD_H)):
             continue
         if has_channel(row) and not verify:
             continue
         prev = have.get(row.get('match_key'))
+        if prev and backfill and not verify:
+            continue  # already read once: a backfill never re-reads a page that answered
         if prev:
             fetched = prev.get('fetched_at')
             try:
@@ -324,7 +334,7 @@ def fetch(args):
             if prev.get('channel') or (age_h < REFRESH_H and not close):
                 continue
         todo.append((has_channel(row), k, row))
-    todo.sort(key=lambda x: (x[0], x[1]))
+    todo.sort(key=lambda x: (x[0], x[1]) if not backfill else (x[0], x[1]))
     print('targets without a channel in the window: %d (this run: %d)' % (len(todo), min(len(todo), max_pages)))
     if not todo:
         return 0

@@ -27,8 +27,9 @@ LOG = os.path.join(ROOT, 'channel_merge_log.json')
 ALIAS = os.path.join(ROOT, 'channel_alias_ar.json')
 LIVE_CENTER = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/match_center.json'
 # Higher wins. ysscores is the owner's primary source; telegram and its OCR lane cover the long tables
-# ysscores does not; the app's own published layer decides a row the sources disagree on.
-PRIORITY = {'app_feed': 3, 'ysscores': 2, 'telegram': 1, 'telegram-ocr': 1}
+# ysscores does not. app_feed has no priority at all: owner 2026-12-07 put it on hold - it is read for the
+# health line only until it is proven that the feed is ours, so it never decides a row.
+PRIORITY = {'ysscores': 2, 'telegram': 1, 'telegram-ocr': 1}
 SOURCES = ['ysscores', 'elgoal', 'filgoal', 'live-feed', 'goal.com', 'telegram', 'telegram-ocr',
            'app_feed']
 
@@ -377,7 +378,11 @@ def main():
         elif name == 'telegram-ocr':
             sources[name], health[name] = read_telegram_ocr(rows)
         elif name == 'app_feed':
-            sources[name], health[name] = read_app_feed(rows)
+            # held by the owner (2026-12-07): the feed is measured and reported, never merged. Its rows
+            # are dropped on purpose, so it cannot settle or change anything the other sources say.
+            _feed, health[name] = read_app_feed(rows)
+            health[name]['held'] = True
+            sources[name] = {}
         else:
             sources[name], health[name] = read_not_implemented(name)
     health = {k: dict(v, checked_at=now()) for k, v in health.items()}

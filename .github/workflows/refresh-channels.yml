@@ -2,8 +2,9 @@ name: refresh-channels
 # Hourly: broadcast channels in match_channels.json from the public goal.com/ar daily table (one GET per page).
 # Never invents a channel; commentator fields are not written here.
 on:
-  schedule:
-    - cron: '23 * * * *'
+  # 2026-12-06 08:17Z: the hourly cron is gone. It stopped firing at 04:24Z and nothing noticed, so the
+  # channel lane now runs inside refresh-live (a schedule that demonstrably fires) and this workflow is
+  # manual-only. Two callers would mean two writers on match_channels.json.
   workflow_dispatch:
 concurrency:
   group: refresh-channels

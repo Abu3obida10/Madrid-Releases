@@ -19,13 +19,22 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 58
+    # 2026-12-06 08:17Z: raised from 58 so the channel lane (fetch round + apply) fits after the live round.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
         run: python3 -m unittest tests.test_live_job
       - name: Refresh
         run: python3 scripts/live_job.py --max-pages "${{ github.event.inputs.max_pages || '40' }}" --skip-match-live
+      - name: Channels lane (ys channel layer fetch + apply) with a stale-layer guard
+        # 2026-12-06 08:16Z: the channel lane depended on its own hourly cron, and that cron stopped firing
+        # at 04:24Z with nothing noticing - the layer sat stale for an hour and a half while the publish kept
+        # going out. The fetch and the apply now ride this job, whose schedule demonstrably fires, and the
+        # guard below turns a stale layer into a red build instead of a stale footer.
+        run: |
+          python3 scripts/refresh_channels.py || echo "::warning::refresh_channels.py exited non-zero; the guard below still decides whether the layer is publishable"
+          python3 scripts/channel_layer_guard.py
       - name: State, check, commit, push
         run: |
           python3 scripts/make_state.py

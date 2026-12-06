@@ -594,6 +594,46 @@ def main():
     # 2026-12-06 (parent 03:55Z): key_map is cumulative. A key published as an alias in an earlier
     # cycle stays in the map after its row settles: a consumer holding the pre-migration key can show
     # up at any time, and a map that shrinks re-opens exactly the window it was added to close.
+    # 2026-12-06 (parent 03:58Z): two rows carrying one fotmob_match_id are one match counted twice.
+    # Clean it at build time and keep the newest `updated` instead of letting the guard block the
+    # commit: a lane that cannot publish because of 16 rows is worse than 16 rows for one cycle. The
+    # losing key goes into the winner's rekeyed_from, so key_map still resolves a client holding it.
+    def _u(m):
+        return str(m.get('updated') or m.get('updated_at') or '')
+    by_fm = {}
+    dropped_dups = []
+    for k in sorted(kept, key=lambda x: _u(kept[x])):
+        m = kept[k]
+        fm = str(m.get('fotmob_match_id') or '')
+        if not fm:
+            continue
+        cur = by_fm.get(fm)
+        if cur is None:
+            by_fm[fm] = k
+            continue
+        a, b = kept[cur], kept[k]
+        # keep the row that has stats; between equals, the newer `updated` (the loop goes oldest first)
+        winner, loser = (a, b) if (a.get('stats') and not b.get('stats')) else (b, a)
+        wkey = cur if winner is a else k
+        lkey = k if winner is a else cur
+        if loser.get('stats') and not winner.get('stats'):
+            winner['stats'] = loser['stats']
+        prev_keys = winner.get('rekeyed_from') or []
+        if isinstance(prev_keys, str):
+            prev_keys = [prev_keys]
+        for kk in [lkey] + ([loser['rekeyed_from']] if isinstance(loser.get('rekeyed_from'), str)
+                            else (loser.get('rekeyed_from') or [])):
+            if kk and kk != wkey and kk not in prev_keys:
+                prev_keys.append(kk)
+        if prev_keys:
+            winner['rekeyed_from'] = prev_keys
+        kept[wkey] = winner
+        kept.pop(lkey, None)
+        by_fm[fm] = wkey
+        dropped_dups.append('%s (kept %s)' % (lkey, wkey))
+    for line in dropped_dups:
+        print('DEDUP_DROPPED %s' % line)
+
     key_map = {}
     prev_km = prev.get('key_map') or {}
     if isinstance(prev_km, dict):
@@ -633,6 +673,7 @@ def main():
     print('STATS_DONE rows %d | with stats %d | fetched %d | updated_at %s'
           % (len(doc['matches']), withstats, fetched, NOW))
     print('KEYMAP cumulative %d | this run %d' % (len(key_map), len(rekeyed)))
+    print('DEDUP dropped %d duplicate fotmob id(s)' % len(dropped_dups))
     print('KEYAUDIT channels %d | matches keyed by it %d | orphans %d (stat rows kept %d) | unkeyed resolved %d'
           % (len(channels), len(kept), len(orphans), sum(o['stats_rows'] for o in orphans), len(resolved)))
 

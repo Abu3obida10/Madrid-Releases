@@ -38,13 +38,19 @@ def ident(date, home, away):
 
 
 def channel_of(row):
-    for p in row.get('pairs') or []:
-        if p.get('channel'):
-            return p
+    # 2026-12-07: the card reads the merged result, not one source's pair. broadcasts[] is the merge of
+    # every source (channel_merge.py), so it wins; pairs[] stays the fallback for a row the merge skipped.
     for b in row.get('broadcasts') or []:
         if b.get('channel'):
             return b
+    for p in row.get('pairs') or []:
+        if p.get('channel'):
+            return p
     return {}
+
+
+def disputed_of(row):
+    return any(b.get('state') == 'disputed' for b in row.get('broadcasts') or [])
 
 
 def main(argv):

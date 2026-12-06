@@ -105,15 +105,20 @@ class Index:
 
 
 def channel_display(ch):
+    # 2026-12-07: the card shows the merged result (channel_merge.py), not one source's pair.
+    for b in ch.get('broadcasts') or []:
+        if b.get('channel'):
+            return b['channel']
     if ch.get('channel'):
         return ch['channel']
     for p in ch.get('pairs') or []:
         if p.get('channel'):
             return p['channel']
-    for b in ch.get('broadcasts') or []:
-        if b.get('channel'):
-            return b['channel']
     return None
+
+
+def channel_is_disputed(ch):
+    return any(b.get('state') == 'disputed' for b in ch.get('broadcasts') or [])
 
 
 def channel_scope(ch):
@@ -185,7 +190,7 @@ def apply_channels(rec, ch):
     if not rec.get('broadcast_scope'):
         rec['broadcast_scope'] = channel_scope(ch)
     if not rec.get('channel_disputed'):
-        rec['channel_disputed'] = ch.get('channel_disputed')
+        rec['channel_disputed'] = ch.get('channel_disputed') or (True if channel_is_disputed(ch) else None) or (True if channel_is_disputed(ch) else None)
     if not rec.get('stadium_ar'):
         rec['stadium_ar'] = ch.get('venue_ar') or ch.get('stadium')
     if not rec.get('referee_ar'):
@@ -427,7 +432,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
         rec['channel_ar'] = channel_display(ch)
         rec['commentator_ar'] = ch.get('commentator_ar')
         rec['broadcast_scope'] = channel_scope(ch)
-        rec['channel_disputed'] = ch.get('channel_disputed')
+        rec['channel_disputed'] = ch.get('channel_disputed') or (True if channel_is_disputed(ch) else None)
         rec['stadium_ar'] = ch.get('venue_ar') or ch.get('stadium')
         rec['referee_ar'] = ch.get('referee_ar')
         rec['home_team_id'] = team_id_from_canon(ch.get('canon'), 'home')

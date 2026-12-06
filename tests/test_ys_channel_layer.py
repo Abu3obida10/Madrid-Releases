@@ -203,5 +203,64 @@ class FetchRound(unittest.TestCase):
         self.assertIn('403', entry['first_error'])
 
 
+
+class Extract(unittest.TestCase):
+    """The channel block is a header row plus the rows under it.
+
+    The ysscores match page renders "القنوات الناقلة والمعلقين" as a collapse whose header row carries the two
+    column headings (القناة | المعلق) and whose content holds one sub item per channel: the title cell names the
+    channel, the content cell names that channel's commentator. Parent 2026-12-06 19:09Z: the old read took the
+    header's second cell as the channel and the first value cell as the commentator, so "المعلق" was published
+    as a broadcaster on two rows and the broadcaster became its commentator.
+    """
+
+    BLOCK = (
+        '<div class="match-block-item pt-2">'
+        '<div class="section-title">القنوات الناقلة والمعلقين</div>'
+        '<div class="collapse-item-wrap match-info-collapse">'
+        '<div class="collapse-header">'
+        '<div class="title">القناة</div>'
+        '<div class="content">المعلق</div>'
+        '</div>'
+        '<div class="collapse-content">'
+        '<div class="match-info-item sub">'
+        '<div class="title"><a role="button" channel_id="6">بي إن سبورت 6</a></div>'
+        '<div class="content"><a href="https://www.ysscores.com/ar/commentator/54/x">عبدالله الغامدي</a></div>'
+        '</div>'
+        '<div class="match-info-item sub">'
+        '<div class="title"><a role="button" channel_id="136">beIN Sports HD 1 TR</a></div>'
+        '<div class="content">غير مدرج</div>'
+        '</div>'
+        '</div></div></div>'
+        '<div class="match-block-item pt-2"><div class="section-title">ترتيب</div></div>'
+    )
+
+    def test_the_header_heading_is_never_the_channel(self):
+        got = yl.extract(self.BLOCK)
+        self.assertEqual(got.get('channel'), 'بي إن سبورت 6')
+        self.assertEqual(got.get('commentator'), 'عبدالله الغامدي')
+        self.assertNotIn('المعلق', (got.get('channel'), got.get('commentator')))
+
+    def test_a_heading_with_no_value_row_claims_nothing(self):
+        page = ('<div class="section-title">القنوات الناقلة والمعلقين</div>'
+                '<div class="collapse-header"><div class="title">القناة</div>'
+                '<div class="content">المعلق</div></div>')
+        got = yl.extract(page)
+        self.assertNotIn('channel', got)
+        self.assertNotIn('commentator', got)
+
+    def test_the_label_value_label_value_shape_still_reads(self):
+        page = '<div>القناة</div><div>دبي الرياضية 1</div><div>المعلق</div><div>أحمد العبيدلي</div>'
+        got = yl.extract(page)
+        self.assertEqual(got.get('channel'), 'دبي الرياضية 1')
+        self.assertEqual(got.get('commentator'), 'أحمد العبيدلي')
+
+    def test_a_label_is_refused_even_when_it_is_the_only_cell(self):
+        page = '<div>القناة</div><div>المعلق</div>'
+        got = yl.extract(page)
+        self.assertNotIn('channel', got)
+        self.assertNotIn('commentator', got)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -57,6 +57,14 @@ CLOSE_MIN = 0.88      # a close-name join needs at least this similarity
 CLOSE_MARGIN = 0.08   # ... and at least this much daylight over the next candidate
 SOON_H = 12       # ... but every run once the match is this close
 
+# The channel block's own column headings. They sit in the header row above the row that carries the values,
+# and reading one of them as data is how "المعلق" reached the published file as a broadcaster (2026-12-06).
+LABELS = ('القناة', 'المعلق', 'المعلقين', 'القنوات الناقلة والمعلقين')
+
+
+def is_label(v):
+    return (v or '').strip() in LABELS
+
 
 def now():
     return dt.datetime.now(dt.timezone.utc)
@@ -91,16 +99,40 @@ def extract(page):
     """channel / commentator / stadium / referee from a match page, or {} when absent."""
     t = flat(page)
     out = {}
-    m = re.search(r'القناة \| ([^|]{2,70}?) \| المعلق \| ([^|]{2,70}?)( \||$)', t)
+    ch = cm = None
+    # 2026-12-06 (main): the block "القنوات الناقلة والمعلقين" is a header row carrying the two column
+    # headings (القناة | المعلق) and, under it, the row that carries the real values. The old read took the
+    # header's second cell as the channel and the first value cell as its commentator, so "المعلق" was
+    # published as a broadcaster and the broadcaster as that broadcaster's commentator. The header shape is
+    # read first, values after the labels; the older label/value/label/value shape stays for pages that
+    # still write it that way.
+    m = re.search(r'القناة \| المعلق(?:ين)? \| ([^|]{2,70}?) \| ([^|]{2,70}?)( \||$)', t)
     if m:
-        out['channel'], out['commentator'] = clean(m.group(1)), clean(m.group(2))
+        ch, cm = clean(m.group(1)), clean(m.group(2))
     else:
-        m = re.search(r'القناة \| ([^|]{2,70}?)( \||$)', t)
+        m = re.search(r'القناة \| ([^|]{2,70}?) \| المعلق \| ([^|]{2,70}?)( \||$)', t)
         if m:
-            out['channel'] = clean(m.group(1))
-        m = re.search(r'المعلق \| ([^|]{2,70}?)( \||$)', t)
-        if m:
-            out['commentator'] = clean(m.group(1))
+            ch, cm = clean(m.group(1)), clean(m.group(2))
+        elif re.search(r'القناة \| المعلق(?:ين)?( \||$)', t):
+            # the header row is on the page but the row under it did not read: a heading is not a channel
+            # and the cell beside it is not a commentator, so this page claims neither
+            pass
+        else:
+            m = re.search(r'القناة \| ([^|]{2,70}?)( \||$)', t)
+            if m:
+                ch = clean(m.group(1))
+            m = re.search(r'المعلق \| ([^|]{2,70}?)( \||$)', t)
+            if m:
+                cm = clean(m.group(1))
+    # a page's own column heading is never a value
+    if is_label(ch):
+        ch = None
+    if is_label(cm):
+        cm = None
+    if ch:
+        out['channel'] = ch
+    if cm:
+        out['commentator'] = cm
     for label, key in (('ملعب المباراة', 'stadium'), ('الحكم', 'referee')):
         m = re.search(label + r' \| ([^|]{2,70}?)( \||$)', t)
         if m:

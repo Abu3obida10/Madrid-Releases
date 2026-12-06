@@ -127,7 +127,8 @@ def build(files, scope_date, now):
             return i, sorted(cand[i])
         return None, sorted(ids)
 
-    scope = [m for m in mc['matches'] if m['date'] == scope_date]
+    dates = set(scope_date.split(','))
+    scope = [m for m in mc['matches'] if m['date'] in dates]
     team_out, unresolved = {}, []
     seen_names = set()
     for m in scope:
@@ -194,9 +195,13 @@ def build(files, scope_date, now):
     for tb in mt['tables']:
         for r in tb.get('dropped_no_arabic', []):
             tid = str(r['ys_team_id'])
-            cands = {shown[(k, i)] for k, ids_ in names.items() for i in ids_ if i == tid and arabic.search(shown.get((k, i), ''))}
-            fills[tid] = {'name_latin': r.get('name_latin'), 'league_id': tb['league_id'], 'arabic_candidates': sorted(cands),
-                          'proposed_name_ar': next(iter(cands)) if len(cands) == 1 else None}
+            ev = {shown[(k, i)]: sorted(srcs) for k, ids_ in names.items() for i, srcs in ids_.items()
+                  if i == tid and arabic.search(shown.get((k, i), ''))}
+            # firm evidence = a source that ties the spelling to this id directly (team_crests, match_center, or a lane row joined by match_key);
+            # team_canon aliases learned by fuzzy alignment do not count on their own
+            firm = {n: sr for n, sr in ev.items() if set(sr) - {'team_canon'}}
+            fills[tid] = {'name_latin': r.get('name_latin'), 'league_id': tb['league_id'], 'arabic_candidates': sorted(ev),
+                          'evidence': ev, 'proposed_name_ar': next(iter(firm)) if len(firm) == 1 and len(ev) == 1 else None}
     league_out = {'schema': 1, 'generated_at': now, 'source_tables': 'match_table.json (FotMob league_id)', 'rule': 'status resolved only when >= 2 matches have both team ids in one single table; otherwise no link is published and the app must show no table',
                   'competitions': league,
                   'tables': {lid: {'state': s, 'team_count': len(tabs.get(lid, []))} for lid, s in state.items()}}
@@ -210,7 +215,8 @@ def build(files, scope_date, now):
 
 def main(argv):
     files = {k: load(k + '.json') for k in ('team_crests', 'team_canon', 'match_center', 'match_table', 'kickoff_map', 'match_live', 'match_channels')}
-    scope = argv[1] if len(argv) > 1 else dt.date.today().isoformat()
+    cairo = dt.datetime.utcnow() + dt.timedelta(hours=2)  # Cairo is UTC+2 in winter
+    scope = argv[1] if len(argv) > 1 else '%s,%s' % (cairo.date(), cairo.date() + dt.timedelta(days=1))
     now = dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
     t, l, s = build(files, scope, now)
     json.dump(t, open(os.path.join(ROOT, 'team_name_map.json'), 'w'), ensure_ascii=False, indent=1)

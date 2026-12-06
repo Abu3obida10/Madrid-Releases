@@ -105,8 +105,24 @@ shapes stay the same.
 
 ## Report contract
 
-`POST /report`, body at most 4096 bytes of JSON, reply always `{ok:true, ...}` for a well-formed request so an
-old build never retries in a loop:
+`POST /report`, body at most 4096 bytes of JSON. **Every reply says whether a row was written**, and `ok:true`
+never appears without `stored:true`:
+
+| case | status | body |
+| --- | --- | --- |
+| stored | `200` | `{"ok":true,"stored":true,"ignored":N,"id":"..."}` |
+| body is not a JSON object | `400` | `{"ok":false,"stored":false,"error":"bad_json"}` |
+| over a cap | `429` | `{"ok":false,"stored":false,"error":"cap"}` |
+| body over 4096 bytes | `413` | `{"ok":false,"stored":false,"error":"too_large"}` |
+| wrong key (only when `REPORT_REQUIRE_KEY=1`) | `401` | `{"ok":false,"stored":false,"error":"unauthorized"}` |
+
+The route it replaces answered `{"ok":true,"ignored":1}` for every body, stored or not - which is exactly why
+nobody noticed reports were being thrown away. A caller can now tell the two apart from `stored` alone.
+
+A build that treats a non-200 as failure will retry; the per-device cap is what stops such a loop from filling
+storage. If a caller must never retry, have it treat `429` as final.
+
+Payload example:
 
 ```json
 {"v":"0.1.19","build":"v0.1.19","screen":"live","exc":"NullPointerException","msg":"...",
@@ -121,12 +137,27 @@ old build never retries in a loop:
   gets a stable `anon-<16 hex>` bucket derived from IP + user agent, so one noisy client cannot spend the global
   budget.
 * Caps: 20 per device per UTC day (`report:dev:<dev>:<yyyy-mm-dd>`, TTL 24h) and 2000 per hour across all
-  devices (`report:global:<yyyy-mm-hh>`, TTL 2h). Over a cap the reply is `{ok:true, ignored:1, stored:false}`.
+  devices (`report:global:<yyyy-mm-hh>`, TTL 2h). Over a cap: `429` with `error:"cap"`.
 * Rows are `report:row:<iso>-<random>`, 30-day TTL, readable with
   `wrangler kv key list --prefix report:row:` then `wrangler kv key get <key>`.
 
 The counters are read-modify-write on KV, so they are a ceiling in practice, not exact metering. That is the
 right trade for a crash reporter: it stops a crash loop and cannot be used to bill anyone.
+
+## Reading stored reports
+
+Two ways, and the second one works today:
+
+* `GET /reports` exists on the control worker and is **guarded**: measured 2026-12-07 01:50 EET it answers a
+  uniform `401 {"ok":false}` to every method and every credential shape tried (`Authorization: Bearer`,
+  `x-arda-key`, `x-api-key`, `?key=`, `?token=`, `OPTIONS`, `POST`), with no `WWW-Authenticate` header. So the
+  credential is a secret held in the worker's source or its env, not something discoverable from outside. This
+  patch does not touch that route or its guard. Whoever holds the source should document which header it reads
+  and what the response shape is; until then it cannot be used to read errors.
+* KV, which needs no route: `wrangler kv key list --prefix report:row:` then
+  `wrangler kv key get report:row:<id>`. Each row is `{received, dev, keyed, raw, v, build, screen, exc, msg,
+  stack, model, sdk, ts}`, where `raw` is the whole clipped object the app sent - so a payload shape I have
+  never seen is still readable after the fact. `report:dev:*` and `report:global:*` are counters, not reports.
 
 ## Not in this patch
 

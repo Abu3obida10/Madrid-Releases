@@ -6,7 +6,17 @@
 // app's diagnostics code is posting into a void. This keeps the route and its reply shape the app already
 // handles, and makes it actually store the report.
 //
-//   POST /report   body <= 4096 bytes of JSON   ->  {ok:true, ignored:N, id?}
+//   POST /report   body <= 4096 bytes of JSON
+//
+// Every reply says whether a row was written, and `ok:true` never appears without `stored:true`:
+//   stored       200  {ok:true,  stored:true,  ignored:N, id}
+//   bad body     400  {ok:false, stored:false, error:'bad_json'}
+//   over a cap   429  {ok:false, stored:false, error:'cap'}
+//   too large    413  {ok:false, stored:false, error:'too_large'}
+//   wrong key    401  {ok:false, stored:false, error:'unauthorized'}   (only when REPORT_REQUIRE_KEY=1)
+//
+// The old route answered {ok:true, ignored:1} for everything, stored or not, which is why nobody noticed that
+// reports were being discarded. A caller can now tell a stored report from a dropped one by `stored` alone.
 //
 // The caller's exact payload is unknown (the launcher source is not in any repo I can read, and APK v0.1.19 has
 // no madrid-control string), so nothing is rejected for shape: a known set of field names is pulled out when
@@ -78,14 +88,18 @@ export async function handleReport(request, env) {
 
   const keyed = sameKey(request.headers.get('x-arda-key'), env.ARDA_KEY);
   // the key is a filter for known builds, not a lock: turn it into a lock only when the caller is known to send it
-  if (env.REPORT_REQUIRE_KEY === '1' && !keyed) return json({ ok: false, error: 'unauthorized' }, 401);
+  if (env.REPORT_REQUIRE_KEY === '1' && !keyed) {
+    return json({ ok: false, stored: false, error: 'unauthorized' }, 401);
+  }
 
   const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return json({ ok: false, error: 'too_large' }, 413);
+  if (raw.length > MAX_BODY_BYTES) return json({ ok: false, stored: false, error: 'too_large' }, 413);
 
   let body;
-  try { body = JSON.parse(raw); } catch { return json({ ok: true, ignored: 1 }); }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ ok: true, ignored: 1 });
+  try { body = JSON.parse(raw); } catch { return json({ ok: false, stored: false, error: 'bad_json' }, 400); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return json({ ok: false, stored: false, error: 'bad_json' }, 400);
+  }
 
   const devGiven = DEVICE_KEYS.map((k) => body[k]).find((v) => typeof v === 'string' && DEVICE_RE.test(v));
   const dev = devGiven || (await anonId(request));
@@ -96,7 +110,7 @@ export async function handleReport(request, env) {
 
   if (!(await bump(env, `report:dev:${dev}:${day}`, PER_DEVICE_PER_DAY, 24 * 3600))
       || !(await bump(env, `report:global:${hour}`, GLOBAL_PER_HOUR, 2 * 3600))) {
-    return json({ ok: true, ignored: 1, stored: false });
+    return json({ ok: false, stored: false, error: 'cap' }, 429);
   }
 
   const row = { received: now.toISOString(), dev, keyed, raw: clip(JSON.stringify(body), MAX_STORED_BYTES) };
@@ -111,5 +125,5 @@ export async function handleReport(request, env) {
 
   const id = `${now.toISOString()}-${crypto.randomUUID().slice(0, 8)}`;
   await env.REPORT_KV.put(`report:row:${id}`, JSON.stringify(row), { expirationTtl: ROW_TTL_SECONDS });
-  return json({ ok: true, ignored, id });
+  return json({ ok: true, stored: true, ignored, id });
 }

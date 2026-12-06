@@ -54,7 +54,8 @@ chk('GET /report is 404 like today', r.status === 404 && (await r.json()).ok ===
 
 r = await handleReport(post('not json'), env);
 j = await r.json();
-chk('garbage body: quiet 200, nothing stored', r.status === 200 && j.ok === true && j.ignored === 1 && !j.id, j);
+chk('garbage body: 400, nothing stored', r.status === 400 && j.ok === false && j.stored === false && !j.id, j);
+chk('garbage body is not mistakable for a stored one', j.error === 'bad_json', j);
 
 r = await handleReport(post({ v: '0.1.19', build: 'v0.1.19', screen: 'live', exc: 'NullPointerException',
   msg: 'boom', stack: 'x'.repeat(4000), model: 'Chromecast HD', sdk: 34, ts: '2026-12-07T01:00:00Z',
@@ -66,7 +67,7 @@ r = await handleReport(post({ v: '0.1.19', build: 'v0.1.19', screen: 'live', exc
   msg: 'boom', stack: 'x'.repeat(900), model: 'Chromecast HD', sdk: 34, ts: '2026-12-07T01:00:00Z',
   dev: 'installABC123', extra1: 1, extra2: 2 }), env);
 j = await r.json();
-chk('report stored', r.status === 200 && j.ok && j.id && j.ignored === 2, j);
+chk('report stored', r.status === 200 && j.ok && j.stored === true && j.id && j.ignored === 2, j);
 let row = JSON.parse(await env.REPORT_KV.get('report:row:' + j.id));
 chk('row carries the fields', row.dev === 'installABC123' && row.exc === 'NullPointerException'
   && row.stack.length === 900 && row.sdk === '34' && row.raw.length > 0, row);
@@ -80,9 +81,10 @@ let capped = null;
 for (let i = 0; i < 30; i++) {
   r = await handleReport(post({ dev: 'installABC123', msg: 'loop' }), env);
   j = await r.json();
-  if (j.stored === false) { capped = i; break; }
+  if (r.status === 429) { capped = i; break; }
 }
 chk('per-device cap at 20/day (one stored above + 19)', capped === 19, capped);
+chk('a capped reply is a distinct shape', j.ok === false && j.stored === false && j.error === 'cap', j);
 
 const locked = Object.assign({}, env, { REPORT_REQUIRE_KEY: '1' });
 r = await handleReport(post({ dev: 'installXYZ99', msg: 'm' }), locked);

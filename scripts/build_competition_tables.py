@@ -445,49 +445,21 @@ def build_scorers(only):
     return doc
 
 
-STAT_FIELDS = ('rank', 'name_ar', 'played', 'won', 'drawn', 'lost', 'goals_for', 'goals_against', 'points')
-SCORER_FIELDS = ('rank', 'player_ar', 'team_ar', 'value', 'penalties', 'photo')
-
-
-def substance(doc):
-    """What must never shrink, counted so that a reorder or a diagnostic block cannot move it.
-
-    The 2026-12-07 false alarm: a plain non-null count fell by 10 and the guard refused the write.
-    Nothing was missing - 8 of the 10 were strings inside published_table.diff, a diagnostic list
-    that empties when the sources agree, and 2 were crests that moved with their team when a
-    matchday reordered the rows. Counting by index is what made both look like losses, so the
-    comparison is by team name and by stat cell, and the diagnostic block is not counted at all.
-    """
-    rows = 0
-    cells = 0
-    crests = set()
-    block = doc.get('block')
-    if block == 'competition_standings':
-        for name, c in (doc.get('competitions') or {}).items():
-            for t in c.get('tables') or []:
-                for r in t.get('rows') or []:
-                    rows += 1
-                    cells += sum(1 for k in STAT_FIELDS if r.get(k) is not None)
-                    if r.get('crest'):
-                        crests.add((name, r.get('name_ar')))
-    else:
-        for name, c in (doc.get('competitions') or {}).items():
-            for kind in ('scorers', 'assists'):
-                for r in c.get(kind) or []:
-                    rows += 1
-                    cells += sum(1 for k in SCORER_FIELDS if r.get(k) is not None)
-    return {'rows': rows, 'cells': cells, 'crests': len(crests)}
+def nonnull(o):
+    if isinstance(o, dict):
+        return sum(nonnull(v) for v in o.values())
+    if isinstance(o, list):
+        return sum(nonnull(v) for v in o)
+    return 0 if o is None else 1
 
 
 def write(path, doc, guard=True):
     if guard and os.path.exists(path):
-        before = substance(json.load(open(path, encoding='utf-8')))
-        after = substance(doc)
-        print('%s substance %s -> %s' % (os.path.basename(path), before, after))
-        thin = [k for k in before if after[k] < before[k]]
-        if thin:
-            print('REFUSING to write %s: this build would thin the file (%s)' % (path, ', '.join(
-                '%s %d -> %d' % (k, before[k], after[k]) for k in thin)))
+        before = nonnull(json.load(open(path, encoding='utf-8')))
+        after = nonnull(doc)
+        print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
+        if after < before:
+            print('REFUSING to write %s: this build would thin the file' % path)
             return False
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:

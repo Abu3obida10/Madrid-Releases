@@ -1,0 +1,20 @@
+name: identity-rule
+# The one-fixture-one-row rule: a corrected kick-off is a correction, a different date is a different fixture.
+# Two real fixtures were eaten on 2026-12-06 by a repair that treated home and away legs as duplicates, so the
+# rule is a test, not a comment.
+on:
+  push:
+    paths:
+      - 'scripts/merge_same_identity.py'
+      - 'tests/test_merge_same_identity.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest tests.test_merge_same_identity

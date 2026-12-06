@@ -14,6 +14,7 @@ import re
 import sys
 
 CH = '/downloads/match_channels.json'
+CT = '/downloads/match_center.json'
 NOTES = '/tmp/competition_notes.txt'
 SEPS = ('|', ' - ', ' – ', ' — ', ' / ')
 MAP = {
@@ -76,6 +77,25 @@ def main():
     if rounds:
         print('fix_competition_names: %d round_ar value(s) reshaped (brackets, same words)' % rounds)
         notes.append('%d round_ar value(s) reshaped to brackets, same words' % rounds)
+    # the centre carries its own competition name, and the app reads it there too: clean it the same way
+    cdoc = json.load(open(CT, encoding='utf-8'))
+    cfixed = 0
+    for r in cdoc.get('matches') or []:
+        comp = (r.get('competition_ar') or '').strip()
+        if not comp:
+            continue
+        head, tail = split(comp)
+        if head is None:
+            continue
+        r['competition_ar'] = head
+        if tail and not r.get('round_ar'):
+            r['round_ar'] = tail
+        r['competition_note'] = 'was "%s" in the feed' % comp
+        notes.append('centre %s: "%s" -> "%s"' % (r.get('match_key'), comp, head))
+        cfixed += 1
+    if cfixed:
+        json.dump(cdoc, open(CT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('fix_competition_names: %d centre competition_ar value(s) renamed' % cfixed)
     if not notes:
         print('fix_competition_names: no separator in any competition')
         open(NOTES, 'w', encoding='utf-8').write('')

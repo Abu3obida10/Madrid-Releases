@@ -21,6 +21,7 @@ Rules that are decisions, not guesses (owner 2026-12-07):
 Usage: build_kingofsat_channels.py [--write]   (default: report only)
 """
 import argparse
+import datetime as dt
 import json
 import os
 import re
@@ -136,7 +137,7 @@ def build(directory, ours):
                             'unconfirmed': [{'position': b['entry'].get('position'),
                                              'frequency_mhz': b['entry'].get('frequency_mhz'),
                                              'polarity': b['entry'].get('polarity')} for b in bad],
-                            'kingofsat_candidates': len(cands)})
+                            'kingofsat_candidates': cands})
         channels.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
                          'match_key': key, 'candidates': cands, 'source_count': count,
                          'entries': [{'position': g['entry'].get('position'),
@@ -222,7 +223,7 @@ def main(argv=None):
         return 0
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    side['updated_at'] = None
+    side['updated_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(side, f, ensure_ascii=False, indent=1)
         f.write('\n')

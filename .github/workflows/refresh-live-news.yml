@@ -3,9 +3,13 @@ name: refresh-live-news
 # The source list is data/news_sources.json - a channel is added there, nothing else changes.
 # GitHub fires this about once an hour whatever the cron says (see docs/publishing-rules.md); the
 # app reads the worker, so the cadence here only decides how fresh the repo copy is.
+# 2026-12-06 15:47Z: PAUSED. The user's ticker is sports news only, and the launcher now polls the
+# worker's live route /live_news.json directly every 2 minutes, so this lane has nothing to do that
+# is not already being done. The script, data/news_sources.json and the world feeds stay exactly as
+# they are. To bring it back, restore the cron line below and set include_world back to true.
 on:
-  schedule:
-    - cron: '*/15 * * * *'
+  # schedule:
+  #   - cron: '*/15 * * * *'
   workflow_dispatch:
 concurrency:
   group: refresh-live-news

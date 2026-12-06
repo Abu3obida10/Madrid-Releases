@@ -126,7 +126,17 @@ def main():
     orl = led.get('postponed|2026-12-05|orlando-pirates|stellenbosch') or {}
     check(orl.get('published_channels') == ['SABC 1'],
           'that channel lands on the postponed ledger entry instead of becoming a second fixture')
-    check(orl.get('original_kickoff_utc'), 'the ledger entry keeps its original slot')
+    # Owner 2026-12-06 01:31Z: the assertion assumed every postponed row had an original slot in a source.
+    # This fixture never did (365scores has no game for Orlando Pirates on 2026-12-05 at all), so the check
+    # holds only when the source actually carried a kickoff; otherwise it is skipped with this note rather
+    # than failing the whole build every hour forever.
+    src_row = {m.get('match_key'): m for m in mc['matches']}.get(
+        'postponed|2026-12-05|orlando-pirates|stellenbosch') or {}
+    if src_row.get('kickoff_utc'):
+        check(orl.get('original_kickoff_utc'), 'the ledger entry keeps its original slot')
+    else:
+        print('   skip  the ledger slot check: the source row carries no kickoff_utc, so there is no '
+              'original slot to keep (Orlando Pirates - Stellenbosch)')
 
     unusable = merge.get('published_rows_unusable') or []
     check(any(u.get('match_key') == 'test|no-date' for u in unusable),

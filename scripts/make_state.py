@@ -20,6 +20,8 @@ MAIN = {
     "sat_frequencies.json": "transponders",
     "channel_sat_map.json": "channels",
     "mobile_channels.json": "platforms",
+    "channel_alias_ar.json": "aliases",  # app channel label -> verified channel (2026-12-06)
+    "match_satellite_verified.json": "matches",
     "satellites.json": "satellites",  # satellite broadcast layer (2026-12-06)
     "sat_frequencies.json": "transponders",
     "channel_sat_map.json": "channels",

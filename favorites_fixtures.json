@@ -1,9 +1,9 @@
 {
  "schema": "favorites-fixtures/1",
- "generated_at": "2026-12-05T04:12:22.399044Z",
+ "generated_at": "2026-12-06T00:25:45.736612Z",
  "kickoff_tz": "UTC",
  "horizon_days": 14,
- "covers": "2026-12-05 to 2026-12-18 (rolling 14-day window, refreshed daily)",
+ "covers": "2026-12-06 to 2026-12-19 (rolling 14-day window, rebuilt from the feeds every cycle)",
  "teams": [
   "real_madrid",
   "al_ahly",
@@ -14,139 +14,125 @@
   "al_ahly": "الأهلي",
   "man_utd": "مانشستر يونايتد"
  },
- "policy": "displayed kickoff = earliest time confirmed by at least two independent sources; single-source outliers kept in kickoff_note with kickoff_agreement=disagree, never silently merged",
- "sources": {
-  "filgoal": "https://www.filgoal.com/matches/?date= (Cairo as printed; 14 pages read 2026-12-05 04:09Z)",
-  "fotmob": "team pages 8633/10260/101745 static HTML (read 2026-12-05 04:09Z, 2026-12-05 04:10Z, 2026-12-05 04:12Z)",
-  "bbc_sport": "bbc.co.uk/sport/football/teams/{real-madrid,manchester-united}/scores-fixtures (read 2026-12-05 04:09Z; on this read BBC listed only the next Man Utd fixture, so it is absent from the later Man Utd rows)",
-  "arbkoora": "arbkoora.com day lists (GMT clock verified against ysscores JSON-LD and FotMob; 15 pages read 2026-12-05 04:09Z)",
-  "kooora": "kooora.com Al Ahly Egypt team page 1q2hx9pw8c7x88utqunk4e6xl, JSON-LD SportsEvent startDate read 2026-12-05 04:12Z: Al Ahly v Petrol Asyut 2026-12-14T18:00:00Z at Cairo International Stadium, which resolves the earlier 2026-12-15T15:00:00Z outlier"
+ "team_ids": {
+  "real_madrid": "ys:8633",
+  "al_ahly": "ys:179097",
+  "man_utd": "ys:10260"
  },
- "channel_note": "channels are the commentators lane; this feed carries kickoff only",
+ "team_id_note": {
+  "real_madrid": "resolved by slug real-madrid in match_channels.canon",
+  "al_ahly": "resolved by slug al-ahly-egypt in match_channels.canon",
+  "man_utd": "resolved by slug manchester-united in match_channels.canon"
+ },
+ "policy": "kickoff_utc is the channels lane resolution from match_channels.json. Per-source kickoff evidence is carried in kickoff_sources where the lane has it (kickoff_agreement computed from those values); where it does not, kickoff_agreement is \"unknown\" and no consensus is claimed. Channels come from match_channels.broadcasts: every platform/channel/commentator pair known for the fixture, deduped on the triple.",
+ "sources": {
+  "match_channels": "channels lane file in this repo (channels + per-source kickoff evidence)",
+  "match_center": "fixture list and state (worker lane) - reaches this file through the channels lane",
+  "note": "derived file: no FotMob/FilGoal/BBC read of its own since 2026-12-06T00:24Z"
+ },
+ "channel_note": "channels are the commentators lane; this feed carries kickoff and channel only",
  "matches": [
-  {
-   "date": "2026-12-05",
-   "kickoff_gmt": "15:00",
-   "kickoff_utc": "2026-12-05T15:00:00Z",
-   "competition": "الدوري الإنجليزي الممتاز",
-   "home": "مانشستر يونايتد",
-   "away": "كوفنتري سيتي",
-   "team": "man_utd",
-   "pairs": [
-    {
-     "channel": null,
-     "commentator": null,
-     "sources": {
-      "filgoal": "2026-12-05T15:00:00Z",
-      "fotmob": "2026-12-05T15:00:00Z",
-      "bbc_sport": "2026-12-05T15:00:00Z",
-      "arbkoora": "2026-12-05T15:00:00Z"
-     },
-     "platform": null
-    }
-   ],
-   "commentator_state": "not_announced_yet",
-   "fotmob_match_id": 5795551,
-   "filgoal_url": "https://www.filgoal.com/matches/375631/مباراة-مانشستر-يونايتد-كوفنتري-سيتي-في-الدوري-الإنجليزي-الممتاز",
-   "kickoff_sources": {
-    "filgoal": "2026-12-05T15:00:00Z",
-    "fotmob": "2026-12-05T15:00:00Z",
-    "bbc_sport": "2026-12-05T15:00:00Z",
-    "arbkoora": "2026-12-05T15:00:00Z"
-   },
-   "kickoff_source_count": 4,
-   "kickoff_agreement": "agree",
-   "kickoff_note": null,
-   "match_key": "2026-12-05|15:00|manchester-united|coventry-city",
-   "home_slug": "manchester-united",
-   "away_slug": "coventry-city",
-   "legacy_match_key_ar": "2026-12-05|15:00|مانشستر يونايتد|كوفنتري سيتي",
-   "slug_source": "match_channels.json (date + kickoff + favourite slug, unique)",
-   "filgoal_id": "375631",
-   "fotmob_home_id": 10260,
-   "fotmob_away_id": 8669
-  },
-  {
-   "date": "2026-12-06",
-   "kickoff_gmt": "16:00",
-   "kickoff_utc": "2026-12-06T16:00:00Z",
-   "competition": "كأس الكونفدرالية",
-   "home": "أسكو دو كارا",
-   "away": "الأهلي",
-   "team": "al_ahly",
-   "pairs": [
-    {
-     "channel": null,
-     "commentator": null,
-     "sources": {
-      "filgoal": "2026-12-06T16:00:00Z",
-      "fotmob": "2026-12-06T16:00:00Z",
-      "arbkoora": "2026-12-06T16:00:00Z"
-     },
-     "platform": null
-    }
-   ],
-   "commentator_state": "not_announced_yet",
-   "fotmob_match_id": 1000022866,
-   "filgoal_url": "https://www.filgoal.com/matches/379309/مباراة-أسكو-دو-كارا-الأهلي-في-كأس-الكونفدرالية",
-   "kickoff_sources": {
-    "filgoal": "2026-12-06T16:00:00Z",
-    "fotmob": "2026-12-06T16:00:00Z",
-    "arbkoora": "2026-12-06T16:00:00Z"
-   },
-   "kickoff_source_count": 3,
-   "kickoff_agreement": "agree",
-   "kickoff_note": null,
-   "match_key": "2026-12-06|16:00|asko-kara|al-ahly-egypt",
-   "home_slug": "asko-kara",
-   "away_slug": "al-ahly-egypt",
-   "legacy_match_key_ar": "2026-12-06|16:00|أسكو دو كارا|الأهلي",
-   "slug_source": "match_channels.json (date + kickoff + favourite slug, unique)",
-   "filgoal_id": "379309",
-   "fotmob_home_id": 165110,
-   "fotmob_away_id": 101745
-  },
   {
    "date": "2026-12-06",
    "kickoff_gmt": "15:15",
    "kickoff_utc": "2026-12-06T15:15:00Z",
    "competition": "الدوري الإسباني",
-   "home": "أتليتك بلباو",
+   "home": "أتلتيك بلباو",
    "away": "ريال مدريد",
    "team": "real_madrid",
+   "status": "confirmed",
    "pairs": [
     {
-     "channel": null,
-     "commentator": null,
+     "channel": "بي إن سبورت 3",
+     "commentator": "حفيظ دراجي",
+     "platform": "beIN",
      "sources": {
       "filgoal": "2026-12-06T15:15:00Z",
-      "fotmob": "2026-12-06T15:15:00Z",
-      "bbc_sport": "2026-12-06T15:15:00Z",
-      "arbkoora": "2026-12-06T15:15:00Z"
-     },
-     "platform": null
+      "arbkoora": "2026-12-06T15:15:00Z",
+      "ysscores": "2026-12-06T15:15:00Z"
+     }
     }
    ],
-   "commentator_state": "not_announced_yet",
-   "fotmob_match_id": 5868152,
-   "filgoal_url": "https://www.filgoal.com/matches/375521/مباراة-أتليتك-بلباو-ريال-مدريد-في-الدوري-الإسباني",
+   "broadcasts": [
+    {
+     "platform": "beIN",
+     "channel": "بي إن سبورت 3",
+     "commentator_ar": "حفيظ دراجي"
+    }
+   ],
+   "commentator_state": "announced",
    "kickoff_sources": {
     "filgoal": "2026-12-06T15:15:00Z",
-    "fotmob": "2026-12-06T15:15:00Z",
-    "bbc_sport": "2026-12-06T15:15:00Z",
-    "arbkoora": "2026-12-06T15:15:00Z"
+    "arbkoora": "2026-12-06T15:15:00Z",
+    "ysscores": "2026-12-06T15:15:00Z"
    },
-   "kickoff_source_count": 4,
+   "kickoff_source_count": 3,
    "kickoff_agreement": "agree",
-   "kickoff_note": null,
+   "kickoff_note": "per-source kickoff evidence carried from match_channels.json",
+   "fotmob_match_id": 5868152,
+   "filgoal_id": "375521",
+   "filgoal_url": "https://www.filgoal.com/matches/375521/مباراة-أتليتك-بلباو-ريال-مدريد-في-الدوري-الإسباني",
+   "fotmob_home_id": 8315,
+   "fotmob_away_id": 8633,
+   "ys_match_id": "5868152",
    "match_key": "2026-12-06|15:15|athletic-club|real-madrid",
+   "canon": "2026-12-06T15:15:00|ys:8315|ys:8633",
    "home_slug": "athletic-club",
    "away_slug": "real-madrid",
-   "legacy_match_key_ar": "2026-12-06|15:15|أتليتك بلباو|ريال مدريد",
-   "slug_source": "match_channels.json (date + kickoff + favourite slug, unique)",
-   "filgoal_id": "375521",
-   "fotmob_home_id": 8315,
-   "fotmob_away_id": 8633
+   "legacy_match_key_ar": "2026-12-06|15:15|أتلتيك بلباو|ريال مدريد",
+   "slug_source": "match_channels.json (home_slug/away_slug as published by the channels lane)",
+   "carried_from": "favorites_fixtures.json @ 2026-12-06T00:25:20.151236Z (same match_key): fotmob_away_id, fotmob_home_id, fotmob_match_id"
+  },
+  {
+   "date": "2026-12-06",
+   "kickoff_gmt": "16:00",
+   "kickoff_utc": "2026-12-06T16:00:00Z",
+   "competition": "كأس الكونفيدرالية",
+   "home": "أسكو كارا",
+   "away": "الأهلي",
+   "team": "al_ahly",
+   "status": "confirmed",
+   "pairs": [
+    {
+     "channel": "بي إن سبورت 2",
+     "commentator": "علي محمد علي",
+     "platform": "beIN",
+     "sources": {
+      "filgoal": "2026-12-06T16:00:00Z",
+      "arbkoora": "2026-12-06T16:00:00Z",
+      "ysscores": "2026-12-06T16:00:00Z"
+     }
+    }
+   ],
+   "broadcasts": [
+    {
+     "platform": "beIN",
+     "channel": "بي إن سبورت 2",
+     "commentator_ar": "علي محمد علي"
+    }
+   ],
+   "commentator_state": "announced",
+   "kickoff_sources": {
+    "filgoal": "2026-12-06T16:00:00Z",
+    "arbkoora": "2026-12-06T16:00:00Z",
+    "ysscores": "2026-12-06T16:00:00Z"
+   },
+   "kickoff_source_count": 3,
+   "kickoff_agreement": "agree",
+   "kickoff_note": "per-source kickoff evidence carried from match_channels.json",
+   "fotmob_match_id": 1000022866,
+   "filgoal_id": "379309",
+   "filgoal_url": "https://www.filgoal.com/matches/379309/مباراة-أسكو-دو-كارا-الأهلي-في-كأس-الكونفدرالية",
+   "fotmob_home_id": 165110,
+   "fotmob_away_id": 101745,
+   "ys_match_id": "38158427",
+   "match_key": "2026-12-06|16:00|asko-kara|al-ahly-egypt",
+   "canon": "2026-12-06T16:00:00|ys:165110|ys:179097",
+   "home_slug": "asko-kara",
+   "away_slug": "al-ahly-egypt",
+   "legacy_match_key_ar": "2026-12-06|16:00|أسكو كارا|الأهلي",
+   "slug_source": "match_channels.json (home_slug/away_slug as published by the channels lane)",
+   "carried_from": "favorites_fixtures.json @ 2026-12-06T00:25:20.151236Z (same match_key): fotmob_away_id, fotmob_home_id, fotmob_match_id"
   },
   {
    "date": "2026-12-08",
@@ -156,37 +142,27 @@
    "home": "مانشستر يونايتد",
    "away": "لايبزج",
    "team": "man_utd",
-   "pairs": [
-    {
-     "channel": null,
-     "commentator": null,
-     "sources": {
-      "filgoal": "2026-12-08T20:00:00Z",
-      "fotmob": "2026-12-08T20:00:00Z",
-      "arbkoora": "2026-12-08T20:00:00Z"
-     },
-     "platform": null
-    }
-   ],
+   "status": "no-source",
+   "pairs": [],
+   "broadcasts": [],
    "commentator_state": "not_announced_yet",
+   "kickoff_sources": null,
+   "kickoff_source_count": 0,
+   "kickoff_agreement": "unknown",
+   "kickoff_note": "no per-source kickoff evidence in match_channels.json for this fixture: kickoff_utc is the channels lane resolution, not a claimed two-source confirmation",
    "fotmob_match_id": 6106292,
+   "filgoal_id": "380156",
    "filgoal_url": "https://www.filgoal.com/matches/380156/مباراة-مانشستر-يونايتد-لايبزج-في-دوري-أبطال-أوروبا",
-   "kickoff_sources": {
-    "filgoal": "2026-12-08T20:00:00Z",
-    "fotmob": "2026-12-08T20:00:00Z",
-    "arbkoora": "2026-12-08T20:00:00Z"
-   },
-   "kickoff_source_count": 3,
-   "kickoff_agreement": "agree",
-   "kickoff_note": null,
+   "fotmob_home_id": 10260,
+   "fotmob_away_id": 178475,
+   "ys_match_id": "6106292",
    "match_key": "2026-12-08|20:00|manchester-united|rb-leipzig",
+   "canon": "2026-12-08T20:00:00|ys:10260|ys:178475",
    "home_slug": "manchester-united",
    "away_slug": "rb-leipzig",
    "legacy_match_key_ar": "2026-12-08|20:00|مانشستر يونايتد|لايبزج",
-   "slug_source": "match_channels.json (date + kickoff + favourite slug, unique)",
-   "filgoal_id": "380156",
-   "fotmob_home_id": 10260,
-   "fotmob_away_id": 178475
+   "slug_source": "match_channels.json (home_slug/away_slug as published by the channels lane)",
+   "carried_from": "favorites_fixtures.json @ 2026-12-06T00:25:20.151236Z (same match_key): filgoal_id, filgoal_url, fotmob_away_id, fotmob_home_id, fotmob_match_id"
   },
   {
    "date": "2026-12-09",
@@ -196,39 +172,27 @@
    "home": "أرسنال",
    "away": "ريال مدريد",
    "team": "real_madrid",
-   "pairs": [
-    {
-     "channel": null,
-     "commentator": null,
-     "sources": {
-      "filgoal": "2026-12-09T20:00:00Z",
-      "fotmob": "2026-12-09T20:00:00Z",
-      "bbc_sport": "2026-12-09T20:00:00Z",
-      "arbkoora": "2026-12-09T20:00:00Z"
-     },
-     "platform": null
-    }
-   ],
+   "status": "no-source",
+   "pairs": [],
+   "broadcasts": [],
    "commentator_state": "not_announced_yet",
+   "kickoff_sources": null,
+   "kickoff_source_count": 0,
+   "kickoff_agreement": "unknown",
+   "kickoff_note": "no per-source kickoff evidence in match_channels.json for this fixture: kickoff_utc is the channels lane resolution, not a claimed two-source confirmation",
    "fotmob_match_id": 6106258,
+   "filgoal_id": "380160",
    "filgoal_url": "https://www.filgoal.com/matches/380160/مباراة-أرسنال-ريال-مدريد-في-دوري-أبطال-أوروبا",
-   "kickoff_sources": {
-    "filgoal": "2026-12-09T20:00:00Z",
-    "fotmob": "2026-12-09T20:00:00Z",
-    "bbc_sport": "2026-12-09T20:00:00Z",
-    "arbkoora": "2026-12-09T20:00:00Z"
-   },
-   "kickoff_source_count": 4,
-   "kickoff_agreement": "agree",
-   "kickoff_note": null,
+   "fotmob_home_id": 9825,
+   "fotmob_away_id": 8633,
+   "ys_match_id": "6106258",
    "match_key": "2026-12-09|20:00|arsenal|real-madrid",
+   "canon": "2026-12-09T20:00:00|ys:9825|ys:8633",
    "home_slug": "arsenal",
    "away_slug": "real-madrid",
    "legacy_match_key_ar": "2026-12-09|20:00|أرسنال|ريال مدريد",
-   "slug_source": "match_channels.json (date + kickoff + favourite slug, unique)",
-   "filgoal_id": "380160",
-   "fotmob_home_id": 9825,
-   "fotmob_away_id": 8633
+   "slug_source": "match_channels.json (home_slug/away_slug as published by the channels lane)",
+   "carried_from": "favorites_fixtures.json @ 2026-12-06T00:25:20.151236Z (same match_key): filgoal_id, filgoal_url, fotmob_away_id, fotmob_home_id, fotmob_match_id"
   },
   {
    "date": "2026-12-10",
@@ -238,77 +202,70 @@
    "home": "غزل المحلة",
    "away": "الأهلي",
    "team": "al_ahly",
+   "status": "single-source",
    "pairs": [
     {
-     "channel": null,
+     "channel": "أون سبورت",
      "commentator": null,
-     "sources": {
-      "filgoal": "2026-12-10T18:00:00Z",
-      "fotmob": "2026-12-10T18:00:00Z",
-      "arbkoora": "2026-12-10T18:00:00Z"
-     },
-     "platform": null
+     "platform": null,
+     "sources": null
+    }
+   ],
+   "broadcasts": [
+    {
+     "platform": null,
+     "channel": "أون سبورت",
+     "commentator_ar": null
     }
    ],
    "commentator_state": "not_announced_yet",
+   "kickoff_sources": null,
+   "kickoff_source_count": 0,
+   "kickoff_agreement": "unknown",
+   "kickoff_note": "no per-source kickoff evidence in match_channels.json for this fixture: kickoff_utc is the channels lane resolution, not a claimed two-source confirmation",
    "fotmob_match_id": 5996781,
+   "filgoal_id": "375958",
    "filgoal_url": "https://www.filgoal.com/matches/375958/مباراة-غزل-المحلة-الأهلي-في-الدوري-المصري",
-   "kickoff_sources": {
-    "filgoal": "2026-12-10T18:00:00Z",
-    "fotmob": "2026-12-10T18:00:00Z",
-    "arbkoora": "2026-12-10T18:00:00Z"
-   },
-   "kickoff_source_count": 3,
-   "kickoff_agreement": "agree",
-   "kickoff_note": null,
+   "fotmob_home_id": 101752,
+   "fotmob_away_id": 101745,
+   "ys_match_id": "5996781",
    "match_key": "2026-12-10|18:00|ghazl-el-mahalla|al-ahly-egypt",
+   "canon": "2026-12-10T18:00:00|ys:101752|ys:179097",
    "home_slug": "ghazl-el-mahalla",
    "away_slug": "al-ahly-egypt",
    "legacy_match_key_ar": "2026-12-10|18:00|غزل المحلة|الأهلي",
-   "slug_source": "match_channels.json (date + kickoff + favourite slug, unique)",
-   "filgoal_id": "375958",
-   "fotmob_home_id": 101752,
-   "fotmob_away_id": 101745
+   "slug_source": "match_channels.json (home_slug/away_slug as published by the channels lane)",
+   "carried_from": "favorites_fixtures.json @ 2026-12-06T00:25:20.151236Z (same match_key): filgoal_id, filgoal_url, fotmob_away_id, fotmob_home_id, fotmob_match_id"
   },
   {
    "date": "2026-12-13",
    "kickoff_gmt": "19:00",
    "kickoff_utc": "2026-12-13T19:00:00Z",
-   "competition": "الدوري الإنجليزي الممتاز",
+   "competition": "الدوري الإنجليزي",
    "home": "كريستال بالاس",
-   "away": "مانشستر يونايتد",
+   "away": "مان يونايتد",
    "team": "man_utd",
-   "pairs": [
-    {
-     "channel": null,
-     "commentator": null,
-     "sources": {
-      "filgoal": "2026-12-13T19:00:00Z",
-      "fotmob": "2026-12-13T19:00:00Z",
-      "arbkoora": "2026-12-13T19:00:00Z"
-     },
-     "platform": null
-    }
-   ],
+   "status": "no-source",
+   "pairs": [],
+   "broadcasts": [],
    "commentator_state": "not_announced_yet",
+   "kickoff_sources": null,
+   "kickoff_source_count": 0,
+   "kickoff_agreement": "unknown",
+   "kickoff_note": "no per-source kickoff evidence in match_channels.json for this fixture: kickoff_utc is the channels lane resolution, not a claimed two-source confirmation",
    "fotmob_match_id": 5795558,
+   "filgoal_id": "375638",
    "filgoal_url": "https://www.filgoal.com/matches/375638/مباراة-كريستال-بالاس-مانشستر-يونايتد-في-الدوري-الإنجليزي-الممتاز",
-   "kickoff_sources": {
-    "filgoal": "2026-12-13T19:00:00Z",
-    "fotmob": "2026-12-13T19:00:00Z",
-    "arbkoora": "2026-12-13T19:00:00Z"
-   },
-   "kickoff_source_count": 3,
-   "kickoff_agreement": "agree",
-   "kickoff_note": null,
+   "fotmob_home_id": 9826,
+   "fotmob_away_id": 10260,
+   "ys_match_id": "5795558",
    "match_key": "2026-12-13|19:00|crystal-palace|manchester-united",
+   "canon": "2026-12-13T19:00:00|ys:9826|ys:10260",
    "home_slug": "crystal-palace",
    "away_slug": "manchester-united",
-   "legacy_match_key_ar": "2026-12-13|19:00|كريستال بالاس|مانشستر يونايتد",
-   "slug_source": "match_channels.json (date + kickoff + favourite slug, unique)",
-   "filgoal_id": "375638",
-   "fotmob_home_id": 9826,
-   "fotmob_away_id": 10260
+   "legacy_match_key_ar": "2026-12-13|19:00|كريستال بالاس|مان يونايتد",
+   "slug_source": "match_channels.json (home_slug/away_slug as published by the channels lane)",
+   "carried_from": "favorites_fixtures.json @ 2026-12-06T00:25:20.151236Z (same match_key): filgoal_id, filgoal_url, fotmob_away_id, fotmob_home_id, fotmob_match_id"
   },
   {
    "date": "2026-12-13",
@@ -318,39 +275,27 @@
    "home": "ريال مدريد",
    "away": "أوساسونا",
    "team": "real_madrid",
-   "pairs": [
-    {
-     "channel": null,
-     "commentator": null,
-     "sources": {
-      "filgoal": "2026-12-13T00:00:00Z",
-      "fotmob": "2026-12-13T20:00:00Z",
-      "bbc_sport": "2026-12-13T20:00:00Z",
-      "arbkoora": "2026-12-13T20:00:00Z"
-     },
-     "platform": null
-    }
-   ],
+   "status": "no-source",
+   "pairs": [],
+   "broadcasts": [],
    "commentator_state": "not_announced_yet",
+   "kickoff_sources": null,
+   "kickoff_source_count": 0,
+   "kickoff_agreement": "unknown",
+   "kickoff_note": "no per-source kickoff evidence in match_channels.json for this fixture: kickoff_utc is the channels lane resolution, not a claimed two-source confirmation",
    "fotmob_match_id": 5868168,
+   "filgoal_id": "375539",
    "filgoal_url": "https://www.filgoal.com/matches/375539/مباراة-ريال-مدريد-أوساسونا-في-الدوري-الإسباني",
-   "kickoff_sources": {
-    "filgoal": "2026-12-13T00:00:00Z",
-    "fotmob": "2026-12-13T20:00:00Z",
-    "bbc_sport": "2026-12-13T20:00:00Z",
-    "arbkoora": "2026-12-13T20:00:00Z"
-   },
-   "kickoff_source_count": 4,
-   "kickoff_agreement": "disagree",
-   "kickoff_note": "sources: filgoal=2026-12-13T00:00:00Z, fotmob=2026-12-13T20:00:00Z, bbc_sport=2026-12-13T20:00:00Z, arbkoora=2026-12-13T20:00:00Z",
+   "fotmob_home_id": 8633,
+   "fotmob_away_id": 8371,
+   "ys_match_id": "5868168",
    "match_key": "2026-12-13|20:00|real-madrid|ca-osasuna",
+   "canon": "2026-12-13T20:00:00|ys:8633|ys:8371",
    "home_slug": "real-madrid",
    "away_slug": "ca-osasuna",
    "legacy_match_key_ar": "2026-12-13|20:00|ريال مدريد|أوساسونا",
-   "slug_source": "match_channels.json (date + kickoff + favourite slug, unique)",
-   "filgoal_id": "375539",
-   "fotmob_home_id": 8633,
-   "fotmob_away_id": 8371
+   "slug_source": "match_channels.json (home_slug/away_slug as published by the channels lane)",
+   "carried_from": "favorites_fixtures.json @ 2026-12-06T00:25:20.151236Z (same match_key): filgoal_id, filgoal_url, fotmob_away_id, fotmob_home_id, fotmob_match_id"
   },
   {
    "date": "2026-12-14",
@@ -360,37 +305,56 @@
    "home": "الأهلي",
    "away": "بترول أسيوط",
    "team": "al_ahly",
-   "pairs": [
-    {
-     "channel": null,
-     "commentator": null,
-     "sources": {
-      "filgoal": "2026-12-14T18:00:00Z",
-      "fotmob": "2026-12-14T18:00:00Z",
-      "arbkoora": "2026-12-14T18:00:00Z"
-     },
-     "platform": null
-    }
-   ],
+   "status": "no-source",
+   "pairs": [],
+   "broadcasts": [],
    "commentator_state": "not_announced_yet",
+   "kickoff_sources": null,
+   "kickoff_source_count": 0,
+   "kickoff_agreement": "unknown",
+   "kickoff_note": "no per-source kickoff evidence in match_channels.json for this fixture: kickoff_utc is the channels lane resolution, not a claimed two-source confirmation",
    "fotmob_match_id": 5996785,
+   "filgoal_id": "375963",
    "filgoal_url": "https://www.filgoal.com/matches/375963/مباراة-الأهلي-بترول-أسيوط-في-الدوري-المصري",
-   "kickoff_sources": {
-    "filgoal": "2026-12-14T18:00:00Z",
-    "fotmob": "2026-12-14T18:00:00Z",
-    "arbkoora": "2026-12-14T18:00:00Z"
-   },
-   "kickoff_source_count": 3,
-   "kickoff_agreement": "agree",
-   "kickoff_note": null,
+   "fotmob_home_id": 101745,
+   "fotmob_away_id": 139526,
+   "ys_match_id": "5996785",
    "match_key": "2026-12-14|18:00|al-ahly-egypt|petrol-asyut",
+   "canon": "2026-12-14T18:00:00|ys:179097|ys:139526",
    "home_slug": "al-ahly-egypt",
    "away_slug": "petrol-asyut",
    "legacy_match_key_ar": "2026-12-14|18:00|الأهلي|بترول أسيوط",
-   "slug_source": "match_channels.json (date + kickoff + favourite slug, unique)",
-   "filgoal_id": "375963",
-   "fotmob_home_id": 101745,
-   "fotmob_away_id": 139526
+   "slug_source": "match_channels.json (home_slug/away_slug as published by the channels lane)",
+   "carried_from": "favorites_fixtures.json @ 2026-12-06T00:25:20.151236Z (same match_key): filgoal_id, filgoal_url, fotmob_away_id, fotmob_home_id, fotmob_match_id"
+  },
+  {
+   "date": "2026-12-15",
+   "kickoff_gmt": "17:00",
+   "kickoff_utc": "2026-12-15T17:00:00Z",
+   "competition": "كأس ملك إسبانيا - دور الـ 32",
+   "home": "ريال أفيلا",
+   "away": "ريال مدريد",
+   "team": "real_madrid",
+   "status": "no-source",
+   "pairs": [],
+   "broadcasts": [],
+   "commentator_state": "not_announced_yet",
+   "kickoff_sources": null,
+   "kickoff_source_count": 0,
+   "kickoff_agreement": "unknown",
+   "kickoff_note": "no per-source kickoff evidence in match_channels.json for this fixture: kickoff_utc is the channels lane resolution, not a claimed two-source confirmation",
+   "fotmob_match_id": null,
+   "filgoal_id": null,
+   "filgoal_url": null,
+   "fotmob_home_id": null,
+   "fotmob_away_id": null,
+   "ys_match_id": "6844006",
+   "match_key": "2026-12-15|17:00|real-ávila-cf|real-madrid",
+   "canon": "2026-12-15T17:00:00|ys:189689|ys:8633",
+   "home_slug": "real-ávila-cf",
+   "away_slug": "real-madrid",
+   "legacy_match_key_ar": "2026-12-15|17:00|ريال أفيلا|ريال مدريد",
+   "slug_source": "match_channels.json (home_slug/away_slug as published by the channels lane)"
   }
  ]
 }

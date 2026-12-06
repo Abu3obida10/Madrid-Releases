@@ -93,6 +93,58 @@ def read_goal_com(rows):
         return {}, {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:120])}
 
 
+TG = ['OWSR_3', 'magicoo3', 'matches_today2', 'matches_today2317260', 'infosat44',
+      'AlwanSports', 'sport_news_6', 'Offsideahdaff']
+TG_UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
+
+
+def _get(url):
+    import urllib.request
+    r = urllib.request.Request(url, headers={'User-Agent': TG_UA})
+    return urllib.request.urlopen(r, timeout=25).read().decode('utf-8', 'replace')
+
+
+def _text(html):
+    import re
+    t = re.sub(r'<br\s*/?>', ' ', html or '')
+    t = re.sub(r'<[^>]+>', ' ', t)
+    return ' '.join(t.replace('&amp;', '&').replace('&quot;', '"').split())
+
+
+def read_telegram(rows):
+    """t.me/s/<channel> is the public web preview: newest posts first, no account needed.
+
+    Owner 2026-12-06: the schedule channels post pictures, not text. A channel that does not resolve is a
+    FAILED source, never an empty one, and a picture post is reported as a picture post so it can never be
+    read as an empty schedule.
+    """
+    import re
+    per, got_text = {}, 0
+    for name in TG:
+        try:
+            html = _get('https://t.me/s/%s' % name)
+        except Exception as e:  # noqa: BLE001
+            per[name] = {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
+            continue
+        blocks = re.findall(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', html, re.S)
+        posts = [_text(b) for b in blocks]
+        photos = len(re.findall(r'tgme_widget_message_photo_wrap', html))
+        channel_words = [t for t in posts if ('قناة' in t or 'معلق' in t or 'beIN' in t or 'بين سبورت' in t)]
+        per[name] = {'ok': True, 'text_posts': len(posts), 'photo_posts': photos,
+                     'posts_mentioning_channel': len(channel_words),
+                     'schedule_is_a_picture': bool(photos and not channel_words)}
+        got_text += len(channel_words)
+    ok = any(v.get('ok') for v in per.values())
+    failed = sorted(n for n, v in per.items() if not v.get('ok'))
+    picture = sorted(n for n, v in per.items() if v.get('schedule_is_a_picture'))
+    health = {'ok': ok, 'channels_read': sum(1 for v in per.values() if v.get('ok')),
+              'channels_failed': failed, 'picture_only': picture,
+              'posts_mentioning_channel': got_text, 'per_channel': per}
+    # nothing is parsed into records yet: a picture schedule carries no text to read, and inventing a
+    # channel from prose is exactly what the owner forbade.
+    return {}, health
+
+
 def read_not_implemented(name):
     return {}, {'ok': False, 'error': 'reader not built yet (needs its page shape)'}
 
@@ -159,6 +211,8 @@ def main():
             sources[name], health[name] = read_ysscores(rows, ids)
         elif name == 'goal.com':
             sources[name], health[name] = read_goal_com(rows)
+        elif name == 'telegram':
+            sources[name], health[name] = read_telegram(rows)
         else:
             sources[name], health[name] = read_not_implemented(name)
     health = {k: dict(v, checked_at=now()) for k, v in health.items()}
@@ -196,6 +250,11 @@ def main():
             r['broadcasts'] = []
     print('merged rows %d | disputed rows %d | changes %d' % (merged_rows, len(disputed), len(changes)))
     print('health: ' + ' '.join('%s=%s' % (k, 'ok' if v.get('ok') else 'fail') for k, v in health.items()))
+    tg = health.get('telegram') or {}
+    if tg.get('channels_read') is not None:
+        print('telegram: read %d, failed %d %s | picture-only %s | posts mentioning a channel %d'
+              % (tg['channels_read'], len(tg.get('channels_failed') or []), tg.get('channels_failed'),
+                 tg.get('picture_only'), tg.get('posts_mentioning_channel')))
     if only:
         for r in rows:
             if r['match_key'] == only:

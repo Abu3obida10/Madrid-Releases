@@ -82,7 +82,7 @@ class Layer(unittest.TestCase):
 
     def test_bein_one_sits_on_three_positions(self):
         positions = {s['position'] for s in self.ch['beinsports1']['satellites']}
-        self.assertTrue({'7.0°W', '8.0°W', '26.0°E'} <= positions, positions)
+        self.assertTrue({'7.0W', '8.0W', '26.0E'} <= positions, positions)
 
     def test_encryption_is_carried_per_link(self):
         enc = [x['encryption'] for x in self.ch['beinsports1']['satellites']]

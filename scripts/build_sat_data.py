@@ -36,6 +36,11 @@ def load(p):
     return json.load(open(p, encoding='utf8'))
 
 
+def pos_label(p):
+    """One position spelling everywhere: '8.0W', never '8.0°W'. The degree sign broke group-by in the app."""
+    return (p or '').replace('°', '')
+
+
 def slug(s):
     s = (s or '').lower().replace('&', ' and ')
     s = re.sub(r"[^a-z0-9]+", '-', s).strip('-')
@@ -131,7 +136,7 @@ def build(raw_files, now):
             sats[sid] = {
                 'id': sid,
                 'name': s['name'],
-                'position': s['position'],
+                'position': pos_label(s['position']),
                 'position_deg': float(re.match(r'([\d.]+)°([EW])', s['position']).group(1)) * (-1 if s['position'].endswith('W') else 1),
                 'norad': s.get('norad') or None,
                 'longitude': s.get('longitude') or None,
@@ -151,7 +156,7 @@ def build(raw_files, now):
                 'id': tid,
                 'satellite_id': slug(f['satellite']),
                 'satellite': f['satellite'],
-                'position': f['position'],
+                'position': pos_label(f['position']),
                 'frequency_mhz': f['frequency_mhz'],
                 'polarity': f['polarity'],
                 'symbol_rate_ksps': f['symbol_rate_ksps'],
@@ -186,10 +191,11 @@ def build(raw_files, now):
                     ch['satellites'].append({
                         'satellite_id': slug(f['satellite']),
                         'satellite': f['satellite'],
-                        'position': f['position'],
+                        'position': pos_label(f['position']),
                         'transponder_id': tid,
                         'frequency_mhz': f['frequency_mhz'],
                         'polarity': f['polarity'],
+                        'beam': f.get('beam'),
                         'encryption': c.get('enc') or None,
                         'country': c.get('c') if (c.get('c') or '').lower() != 'undefined' else None,
                         'service_name': c['n'],
@@ -199,6 +205,15 @@ def build(raw_files, now):
                     ch['sources'].append(src)
 
     for ch in channels.values():
+        # One default transponder per channel: a beam that reaches MENA wins, so the app never shows an NW-Africa
+        # spot beam to an Egyptian viewer. The other transponders stay stored, just not presented.
+        rows = ch['satellites']
+        if rows:
+            mena = [x for x in rows if 'mena' in (x.get('beam') or '').lower()]
+            dflt = (mena or rows)[0]
+            for x in rows:
+                x['is_default'] = x is dflt
+            ch['default_transponder_id'] = dflt['transponder_id']
         ch['countries'] = sorted({x['country'] for x in ch['satellites'] if x.get('country')})
         ch['country'] = ch['countries'][0] if len(ch['countries']) == 1 else None
 

@@ -114,13 +114,18 @@ def join_keys(matches):
 
 # Only the orbital neighbourhoods where two operators share the same slot cluster: Nilesat 7W / Eutelsat 8W,
 # and Badr-Es'hail 26E / Es'hail 25.5E. A frequency that also exists on an unrelated satellite is never used to move a row.
-NEIGHBORS = {"7.0°W": ["8.0°W"], "8.0°W": ["7.0°W"], "26.0°E": ["25.5°E"], "25.5°E": ["26.0°E"]}
+NEIGHBORS = {"7.0W": ["8.0W"], "8.0W": ["7.0W"], "26.0E": ["25.5E"], "25.5E": ["26.0E"]}
 
 
 def npos(p):
-    """'7.0W' and '7.0°W' are the same position; the verified layer writes the degree sign."""
+    """'7.0W' and '7.0°W' are the same position. The layer writes one spelling everywhere: 7.0W."""
     m = re.match(r"\s*([\d.]+)\s*[°]?\s*([EW])\s*$", p or "")
-    return "%s°%s" % (float(m.group(1)), m.group(2)) if m else (p or "")
+    return "%.1f%s" % (float(m.group(1)), m.group(2)) if m else (p or "")
+
+
+def fold2(s):
+    """fold() with the sport/sports spelling flattened, so 'Bein Sport 5' finds 'beIN Sports 5'."""
+    return fold(s).replace("beinsports", "beinsport")
 
 
 def verified_positions():
@@ -135,18 +140,61 @@ def verified_positions():
     return idx
 
 
-def fix_positions(matches, idx):
+def verified_channels():
+    """folded channel name -> [(frequency, polarity, position, satellite, beam)] from channel_sat_map.json."""
+    p = os.path.join(ROOT, "channel_sat_map.json")
+    if not os.path.exists(p):
+        return {}
+    d = json.load(open(p, encoding="utf8"))
+    idx = {}
+    for c in d.get("channels", []):
+        rows = [(round(s["frequency_mhz"]), s["polarity"], npos(s["position"]), s["satellite"], s.get("beam"))
+                for s in c.get("satellites", [])]
+        if rows:
+            idx[fold2(c["name"])] = rows
+    return idx
+
+
+def row_for_channel(name, s, vch):
+    """A transponder the page states that the verified layer does not carry anywhere. Returns "replace" with the
+    verified row when the channel itself is verified at the stated position (a MENA beam breaking a tie), "drop" when
+    the channel is verified but not at that position, and None when the channel is not verified at all (left as
+    stated, counted, never guessed)."""
+    rows = vch.get(fold2(name))
+    if not rows:
+        return None
+    here = [x for x in rows if x[2] == npos(s["position"])]
+    if len(here) == 1:
+        return ("replace", here[0])
+    mena = [x for x in here if "mena" in (x[4] or "").lower()]
+    if len(mena) == 1:
+        return ("replace", mena[0])
+    # not at the stated position: accept the verified row at a neighbouring position, when there is exactly one
+    nb = [x for x in rows if x[2] in NEIGHBORS.get(npos(s["position"]), [])]
+    if len(nb) == 1:
+        return ("replace", nb[0])
+    return ("drop", None)
+
+
+def fix_positions(matches, idx, vch):
     """The page labels some 8W transponders as Nilesat 7.0W. A transponder is only kept at the stated position when
     the verified layer has it there; when exactly one verified transponder carries the same frequency and polarity
     somewhere else, the row takes that position and keeps the stated one in position_stated. Anything else is left
     untouched and counted, never guessed."""
-    stats = {"kept": 0, "corrected": 0, "ambiguous": 0, "unknown": 0}
+    stats = {"kept": 0, "corrected": 0, "replaced": 0, "ambiguous": 0, "dropped": 0, "unknown": 0}
     for m in matches:
         for c in m.get("channels", []):
+            kept = []
             for s in c.get("satellites", []):
                 cands = idx.get((round(s["frequency_mhz"]), s["polarity"]), [])
-                if any(x[0] == npos(s["position"]) for x in cands):
+                here = [x for x in cands if x[0] == npos(s["position"])]
+                if here:
+                    if s.get("satellite") != here[0][1]:
+                        s["satellite_stated"] = s.get("satellite")
+                        s["satellite"] = here[0][1]
+                        s["satellite_source"] = "sat_frequencies.json"
                     stats["kept"] += 1
+                    kept.append(s)
                     continue
                 near = [x for x in cands if x[0] in NEIGHBORS.get(npos(s["position"]), [])]
                 if len(near) == 1:
@@ -156,10 +204,30 @@ def fix_positions(matches, idx):
                     s["satellite"] = near[0][1]
                     s["position_source"] = "sat_frequencies.json"
                     stats["corrected"] += 1
-                elif cands:
-                    stats["ambiguous"] += 1
+                    kept.append(s)
                 else:
-                    stats["unknown"] += 1
+                    pick = row_for_channel(c.get("channel"), s, vch)
+                    if pick is None:
+                        stats["ambiguous" if cands else "unknown"] += 1
+                        kept.append(s)
+                        continue
+                    if pick[0] == "drop":
+                        stats["dropped"] += 1
+                        continue
+                    pick = pick[1]
+                    s["frequency_stated"] = s["frequency_mhz"]
+                    s["polarity_stated"] = s["polarity"]
+                    s["position_stated"] = s["position"]
+                    s["satellite_stated"] = s.get("satellite")
+                    s["frequency_mhz"], s["polarity"], s["position"], s["satellite"] = pick[:4]
+                    s["transponder_source"] = "channel_sat_map.json"
+                    stats["replaced"] += 1
+                    kept.append(s)
+            c["satellites"] = kept
+    for m in matches:
+        for c in m.get("channels", []):
+            for s in c.get("satellites", []):
+                s["position"] = npos(s["position"])
     return stats
 
 
@@ -168,7 +236,7 @@ def main():
     if "--fix-positions-only" in args:
         p = os.path.join(ROOT, "sat_feeds.json")
         d = json.load(open(p, encoding="utf8"))
-        stats = fix_positions(d["matches"], verified_positions())
+        stats = fix_positions(d["matches"], verified_positions(), verified_channels())
         d["position_fix"] = {"rule": "a transponder keeps the page's position only when the verified layer has it there; otherwise the single verified match wins and the stated position is kept in position_stated", "stats": stats}
         json.dump(d, open(p, "w", encoding="utf8"), ensure_ascii=False, indent=1)
         print("position fix:", stats)
@@ -178,7 +246,7 @@ def main():
     new = parse_page(t)
     if not new: sys.exit("no matches parsed: page layout changed, file left unchanged")
     if "--fix-positions-only" not in args:
-        print("positions:", fix_positions(new, verified_positions()))
+        print("positions:", fix_positions(new, verified_positions(), verified_channels()))
     join_keys(new)
     p = os.path.join(ROOT, "sat_feeds.json")
     d = json.load(open(p, encoding="utf8"))

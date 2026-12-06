@@ -25,7 +25,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
 # The slots the app's audience actually receives Arabic sports on: Nilesat/Eutelsat 7W-8W and Badr/Es'hail 26E-25.5E.
 # A MENA channel's French or Turkish feed sits elsewhere and must never be offered in a match row.
-MENA = {'7.0°W', '8.0°W', '25.5°E', '26.0°E'}
+MENA = {'7.0W', '8.0W', '25.5E', '26.0E'}
 
 NUM = {'1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight',
        '9': 'nine', '10': 'ten', '11': 'eleven', '12': 'twelve', '١': 'one', '٢': 'two', '٣': 'three', '٤': 'four',

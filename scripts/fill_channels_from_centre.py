@@ -10,52 +10,34 @@ live lane and never reached the channels file stayed invisible to the app. This 
   4. a fixture with no channel is still added, with empty broadcasts: showing up beats being correct-but-absent
   5. after adding, identities must equal rows and must have grown by exactly the number added, or nothing is written
 
-Identity has to survive two Arabic spellings of one club. The first run of this script compared normalized names
-only, so شالكه x دورتموند looked missing while شالكه x بوروسيا دورتموند sat in the file, and the nine near-copies it
-added were then collapsed by the key rebuild - a net gain of one row and nine rows relabelled. So a side matches
-when EITHER the source team ids are equal (the centre and the canon both carry them) OR one normalized name
-contains the other. A suspected variant is skipped and printed, never added.
+Club identity follows team_identity.same_team: source ids when both sides have one, then a contained name when the
+name is not ambiguous, and a name alone never. The first version compared normalized names for equality and reported
+seven fixtures missing that were in the file under a longer name (شالكه x دورتموند vs شالكه x بوروسيا دورتموند).
 """
 import json
-import re
 import sys
-import unicodedata
+
+import team_identity as T
 
 CH = '/downloads/match_channels.json'
 CT = '/downloads/match_center.json'
+CANON = '/downloads/team_canon.json'
 MAX_ADD = 200
-
-
-def norm(s):
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s).translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    return re.sub(r'[^\w]+', '', s)
-
-
-def similar(a, b):
-    """Two Arabic spellings of one club: one name carries the other (شالكه / شالكه, دورتموند / بوروسيا دورتموند)."""
-    if not a or not b:
-        return False
-    return a == b or (len(min(a, b, key=len)) >= 3 and (a in b or b in a))
-
-
-def cids(m):
-    """The two source team ids a row carries, as a set, from canon (ys:) and from explicit id fields."""
-    out = set()
-    for part in (m.get('canon') or '').split('|')[1:]:
-        if part.startswith('ys:'):
-            out.add(part[3:])
-    for k in ('home_team_id', 'away_team_id'):
-        if m.get(k):
-            out.add(str(m[k]))
-    return out
 
 
 def side_cid(name_ar, team_id):
     """The source team id when the centre has one, else a name placeholder. An id is never derived from a name."""
     if team_id:
         return 'ys:%s' % team_id
-    return 'n:%s' % norm(name_ar)
+    return 'n:%s' % T.norm(name_ar)
+
+
+def side_ids(m):
+    """(home_id, away_id) as the row carries them: canon positions first, then explicit id fields."""
+    c = (m.get('canon') or '').split('|')
+    h = c[1][3:] if len(c) == 3 and c[1].startswith('ys:') else ''
+    a = c[2][3:] if len(c) == 3 and c[2].startswith('ys:') else ''
+    return (h or str(m.get('home_team_id') or ''), a or str(m.get('away_team_id') or ''))
 
 
 def from_centre(r):
@@ -105,12 +87,16 @@ def main():
     doc = json.load(open(CH, encoding='utf-8'))
     rows = doc.get('matches') or []
     centre = json.load(open(CT, encoding='utf-8')).get('matches') or []
+    try:
+        ambiguous = T.ambiguous_names(json.load(open(CANON, encoding='utf-8')).get('teams'))
+    except FileNotFoundError:
+        ambiguous = set()
     by_date = {}
     for m in rows:
         by_date.setdefault(m.get('date') or (m.get('kickoff_utc') or '')[:10], []).append(m)
     before_rows = len(rows)
-    before_ids = len({(min(norm(m.get('home_name_ar')), norm(m.get('away_name_ar'))),
-                       max(norm(m.get('home_name_ar')), norm(m.get('away_name_ar'))),
+    before_ids = len({(min(T.norm(m.get('home_name_ar')), T.norm(m.get('away_name_ar'))),
+                       max(T.norm(m.get('home_name_ar')), T.norm(m.get('away_name_ar'))),
                        m.get('date') or (m.get('kickoff_utc') or '')[:10]) for m in rows})
     added, skipped = [], []
     for r in centre:
@@ -120,19 +106,20 @@ def main():
         if (r.get('date') or '') and date and r.get('date') != date:
             skipped.append((r.get('home_ar'), r.get('away_ar'), r.get('date'), r.get('kickoff_utc')))
             continue
-        h, a = norm(r.get('home_ar')), norm(r.get('away_ar'))
-        if not h or not a:
+        if not T.norm(r.get('home_ar')) or not T.norm(r.get('away_ar')):
             continue
-        rid = {str(x) for x in (r.get('home_team_id'), r.get('away_team_id')) if x}
         found = False
         for m in by_date.get(date, []):
-            mh, ma = norm(m.get('home_name_ar')), norm(m.get('away_name_ar'))
-            if (rid and rid & cids(m)) or (similar(h, mh) and similar(a, ma)) or (similar(h, ma) and similar(a, mh)):
+            mh, ma = side_ids(m)
+            home = T.same_team(r.get('home_ar'), r.get('home_team_id'), m.get('home_name_ar'), mh, ambiguous)
+            away = T.same_team(r.get('away_ar'), r.get('away_team_id'), m.get('away_name_ar'), ma, ambiguous)
+            # the fixture exists either way round: a row whose canon sides are reversed still holds this match
+            rev_home = T.same_team(r.get('home_ar'), r.get('home_team_id'), m.get('away_name_ar'), ma, ambiguous)
+            rev_away = T.same_team(r.get('away_ar'), r.get('away_team_id'), m.get('home_name_ar'), mh, ambiguous)
+            if (home and away) or (rev_home and rev_away):
                 found = True
                 break
         if found:
-            continue
-        if (h, a) in [(norm(x.get('home_name_ar')), norm(x.get('away_name_ar'))) for x in added]:
             continue
         added.append(from_centre(r))
         if len(added) >= MAX_ADD:
@@ -143,8 +130,8 @@ def main():
         print('fill_channels_from_centre: nothing to add (%d rows, %d identities)' % (before_rows, before_ids))
         return 0
     rows.extend(added)
-    after_ids = len({(min(norm(m.get('home_name_ar')), norm(m.get('away_name_ar'))),
-                      max(norm(m.get('home_name_ar')), norm(m.get('away_name_ar'))),
+    after_ids = len({(min(T.norm(m.get('home_name_ar')), T.norm(m.get('away_name_ar'))),
+                      max(T.norm(m.get('home_name_ar')), T.norm(m.get('away_name_ar'))),
                       m.get('date') or (m.get('kickoff_utc') or '')[:10]) for m in rows})
     if after_ids != before_ids + len(added) or after_ids != len(rows):
         print('REFUSED: identities %d -> %d with %d row(s) added (%d rows now). Nothing written.'

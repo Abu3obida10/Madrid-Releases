@@ -121,19 +121,25 @@ def telegram_records(posts_by_channel, rows, labels):
     out, contributed, used_posts = {}, 0, 0
     for name, html_posts in posts_by_channel.items():
         for t in html_posts:
-            tn = norm(t)
-            if not tn:
-                continue
-            hit = next((l for l in labels if norm(l) in tn), None)
-            if not hit:
-                continue
-            cand = []
-            for r in rows:
-                h, a = norm(r.get('home_name_ar')), norm(r.get('away_name_ar'))
-                if h and a and h in tn and a in tn:
-                    cand.append(r)
-            if len(cand) != 1:
-                continue  # names the fixture zero times or several times: not usable
+            for line in [t] + [l for l in t.split('\n') if l.strip() and l != t]:
+                tn = norm(line)
+                if not tn:
+                    continue
+                hit = next((l for l in labels if norm(l) in tn), None)
+                if not hit:
+                    continue
+                cand = []
+                for r in rows:
+                    h, a = norm(r.get('home_name_ar')), norm(r.get('away_name_ar'))
+                    if h and a and h in tn and a in tn:
+                        cand.append(r)
+                if len(cand) != 1:
+                    continue  # names the fixture zero times or several times: not usable
+                out.setdefault(cand[0]['match_key'], []).append(
+                    {'platform': None, 'channel': hit, 'commentator': None})
+                contributed += 1
+                used_posts += 1
+            continue
             out.setdefault(cand[0]['match_key'], []).append(
                 {'platform': None, 'channel': hit, 'commentator': None})
             contributed += 1
@@ -152,16 +158,23 @@ def read_telegram(rows):
     per, got_text, posts_by_channel = {}, 0, {}
     for name in TG:
         try:
-            html = _get('https://t.me/s/%s' % name)
+            # 2026-12-07 (owner): a plain fetch returns a cached, stale copy; a changing query string
+            # returns today's posts. Without this the 30-minute cadence reads November.
+            html = _get('https://t.me/s/%s?_=%d' % (name, int(time.time())))
         except Exception as e:  # noqa: BLE001
             per[name] = {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
             continue
         blocks = re.findall(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', html, re.S)
         posts = [_text(b) for b in blocks]
+        # a long post comes back as its first line only. Mark it and keep it out of the merge: unknown,
+        # never empty.
+        cut = [t for t in posts if t.endswith('\u2026') or t.endswith('...')]
+        posts = [t for t in posts if not (t.endswith('\u2026') or t.endswith('...'))]
         photos = len(re.findall(r'tgme_widget_message_photo_wrap', html))
         channel_words = [t for t in posts if ('قناة' in t or 'معلق' in t or 'beIN' in t or 'بين سبورت' in t)]
         posts_by_channel[name] = posts
-        per[name] = {'ok': True, 'text_posts': len(posts), 'photo_posts': photos,
+        per[name] = {'ok': True, 'text_posts': len(posts), 'truncated_posts': len(cut),
+                     'photo_posts': photos,
                      'posts_mentioning_channel': len(channel_words),
                      'schedule_is_a_picture': bool(photos and not channel_words)}
         got_text += len(channel_words)
@@ -180,8 +193,11 @@ def read_telegram(rows):
     ok = any(v.get('ok') for v in per.values())
     failed = sorted(n for n, v in per.items() if not v.get('ok'))
     picture = sorted(n for n, v in per.items() if v.get('schedule_is_a_picture'))
+    truncated = sorted(n for n, v in per.items() if v.get('truncated_posts'))
     health = {'ok': ok, 'channels_read': sum(1 for v in per.values() if v.get('ok')),
               'channels_failed': failed, 'picture_only': picture,
+              'truncated_channels': truncated,
+              'truncated_posts': sum(v.get('truncated_posts') or 0 for v in per.values()),
               'posts_mentioning_channel': got_text, 'rows_contributed': contributed,
               'matches_contributed': len(out), 'per_channel': per}
     return out, health
@@ -294,9 +310,10 @@ def main():
     print('health: ' + ' '.join('%s=%s' % (k, 'ok' if v.get('ok') else 'fail') for k, v in health.items()))
     tg = health.get('telegram') or {}
     if tg.get('channels_read') is not None:
-        print('telegram: read %d, failed %d %s | picture-only %s | posts mentioning a channel %d | rows contributed %d on %d matches'
+        print('telegram: read %d, failed %d %s | picture-only %s | truncated channels %s (%d posts) | posts mentioning a channel %d | rows contributed %d on %d matches'
               % (tg['channels_read'], len(tg.get('channels_failed') or []), tg.get('channels_failed'),
-                 tg.get('picture_only'), tg.get('posts_mentioning_channel'),
+                 tg.get('picture_only'), tg.get('truncated_channels'), tg.get('truncated_posts', 0),
+                 tg.get('posts_mentioning_channel'),
                  tg.get('rows_contributed', 0), tg.get('matches_contributed', 0)))
     if only:
         for r in rows:

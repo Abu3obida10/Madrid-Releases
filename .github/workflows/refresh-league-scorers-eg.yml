@@ -1,6 +1,6 @@
 name: refresh-league-scorers-eg
-# league_scorers_eg.json: scorers and assists for Egypt Cup, Egyptian League Cup, Egyptian Super Cup, King's Cup (Saudi),
-# AFCON qualification (and Asian Cup / friendlies when a source exists), from the public ysscores championship goals page.
+# league_scorers_eg.json: scorers and assists for Egypt Cup, Egyptian League Cup, King's Cup (Saudi),
+# AFCON qualification, from the public ysscores championship goals page.
 # Own file: league_scorers.json belongs to the FotMob publisher and is never touched here.
 # ysscores etiquette: honest UA, one GET per page, 62 s apart, static HTML, stop on 403/429.
 # Each player's club is read once from the player page and cached in pipeline/league_scorers_eg_teams.json,
@@ -9,9 +9,6 @@ on:
   schedule:
     - cron: '23 */3 * * *'
   workflow_dispatch:
-  push:
-    branches: [league-scorers-eg]
-    paths: ['scripts/build_league_scorers_eg.py', '.github/workflows/refresh-league-scorers-eg.yml']
 concurrency:
   group: refresh-league-scorers-eg
   cancel-in-progress: false

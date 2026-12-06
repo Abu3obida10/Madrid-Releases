@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """league_scorers_eg.json: top scorers and assists for competitions FotMob's static stats files do not cover
-(Egypt Cup, Egyptian League Cup, Egyptian Super Cup, King's Cup (Saudi), AFCON qualification, Asian Cup, friendlies),
+(Egypt Cup, Egyptian League Cup, King's Cup (Saudi), AFCON qualification). Egyptian Super Cup (only last season's table exists),
+Asian Cup and friendlies (no table anywhere) are deliberately left out: nothing published beats a wrong or empty page,
 read from the public ysscores championship '-goals' page (static HTML, Arabic names as the site prints them).
 
 This lane never touches league_scorers.json (its own publisher owns it). Same row shape as league_scorers.json
@@ -22,16 +23,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'league_scorers_eg.json')
 CACHE = os.path.join(ROOT, 'pipeline', 'league_scorers_eg_teams.json')
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
-NATIONAL = {10608, 290}
+NATIONAL = {10608}
 # fotmob_league_id (the id the app already uses) -> (ysscores championship id + slug, Arabic name, English name)
 COMPS = [
     (9941, '58881/Egypt-Cup', 'كأس مصر', 'Egypt Cup'),
     (10270, '560100/Egyptian-League-Cup', 'كأس الرابطة المصرية', 'League Cup Egypt'),
-    (10314, '34290/Egyptian-Super-Cup', 'كأس السوبر المصري', 'Super Cup Egypt'),
     (9942, '9609/Kings-Cup', 'كأس خادم الحرمين الشريفين', "King's Cup Saudi"),
     (10608, '61351/Africa-Cup-of-Nations-Qualification', 'تصفيات كأس الأمم الأفريقية', 'AFCON Qualification'),
-    (290, '51893/AFC-Asian-Cup', 'كأس آسيا', 'Asian Cup'),
-    (114, '54947/Friendlies', 'المباريات الودية', 'Friendlies'),
 ]
 
 

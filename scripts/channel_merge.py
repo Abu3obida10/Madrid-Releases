@@ -497,6 +497,16 @@ def main():
                 if got:
                     b['platform'] = got
                     filled += 1
+    # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
+    # platform). The published baseline is 86 and it may never grow; the previous published count is the
+    # reference, with that number as the ceiling for a run that has no history yet.
+    PLATFORM_NULL_CEILING = 86
+    new_null = sum(1 for r in rows for b in (r.get('broadcasts') or []) if not b.get('platform'))
+    prev_null = ((prev.get('counts') or {}).get('platform_null') if isinstance(prev, dict) else None)
+    limit = PLATFORM_NULL_CEILING if prev_null is None else min(prev_null, PLATFORM_NULL_CEILING)
+    if new_null > limit:
+        print('REFUSED: platform null would grow to %d (limit %d). Fix the build, do not publish.' % (new_null, limit))
+        return 1
     lost = []
     for r in rows:
         for b in r.get('broadcasts') or []:
@@ -514,7 +524,8 @@ def main():
                     'confirmed; two different values are both kept as variants; no source name is written '
                     'into match_channels.json - attribution is here only'),
            'sources': health,
-           'counts': {'merged_rows': merged_rows, 'disputed_rows': len(disputed), 'changes': len(changes)},
+           'counts': {'merged_rows': merged_rows, 'disputed_rows': len(disputed), 'changes': len(changes),
+                      'platform_null': new_null},
            'changes': (prev.get('changes') or [])[-200:] + changes}
     if write:
         json.dump(doc, open(MC, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

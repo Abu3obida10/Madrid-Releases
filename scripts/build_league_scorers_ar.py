@@ -26,6 +26,7 @@ import urllib.request
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILE = os.path.join(ROOT, 'league_scorers_ar.json')
+TEAMS_CACHE = os.path.join(ROOT, 'pipeline', 'league_scorers_ar_teams.json')
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 INDEX = 'https://webws.365scores.com/web/competitions/?' + P
@@ -46,6 +47,17 @@ def norm(s):
     s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
     s = re.sub(r'\b(الدوري|دوري|كأس|بطولة|المحترفين|المحترفة|الممتاز|الممتازة)\b', ' ', s)
     return re.sub(r'[^\w]+', '', s.lower())
+
+
+def load_teams():
+    """Player -> Arabic club, by normalised name. The 365scores stats feed names a club for most rows but leaves
+    cup rows without a competitor; this cache (built from the ysscores player pages) fills those. A row that stays
+    without a club keeps its place in the table with team_ar null - the column is never removed."""
+    try:
+        with open(TEAMS_CACHE, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
 
 
 def stamp():
@@ -121,6 +133,7 @@ def main():
     for c in get(INDEX).get('competitions') or []:
         if c.get('hasStats') or c.get('hasStandings'):
             idx.setdefault(norm(c.get('name')), []).append((c.get('id'), c.get('name')))
+    teams_cache = load_teams()
     stats = {'refreshed': 0, 'carried': 0, 'scorer_rows': 0, 'assist_rows': 0}
     for comp in doc['competitions']:
         name = comp.get('competition_ar')
@@ -157,9 +170,19 @@ def main():
                     row['ys_player_id'] = old['ys_player_id']
                 if old.get('team_ar') and not row.get('team_ar'):
                     row['team_ar'] = old['team_ar']
+        filled = 0
+        for row in sc + asst:
+            if not row.get('team_ar'):
+                t = teams_cache.get(norm(row.get('player_ar')))
+                if t:
+                    row['team_ar'] = t
+                    filled += 1
         comp.update({'competition_ar_365': cname, 'source_365_competition_id': str(cid),
                      'source': '365scores', 'fetched_at': stamp(), 'scorers': sc, 'assists': asst,
-                     'has_team_column': any(r.get('team_ar') for r in sc)})
+                     'has_team_column': any(r.get('team_ar') for r in sc + asst),
+                     'rows_without_team': sum(1 for r in sc + asst if not r.get('team_ar'))})
+        if filled:
+            print('  %s: %d clubs filled from the team cache' % (name, filled))
         stats['refreshed'] += 1
         stats['scorer_rows'] += len(sc)
         stats['assist_rows'] += len(asst)
@@ -178,10 +201,26 @@ def main():
     if after < before:
         print('REFUSING to write: this build would thin the file')
         return 1
-    if write and stats['refreshed']:
+    # fill clubs for every competition, including the ones carried this run
+    for comp in doc['competitions']:
+        for k in ('scorers', 'assists'):
+            for row in comp.get(k) or []:
+                if not row.get('team_ar'):
+                    t = teams_cache.get(norm(row.get('player_ar')))
+                    if t:
+                        row['team_ar'] = t
+        comp['has_team_column'] = any(r.get('team_ar') for k in ('scorers', 'assists') for r in (comp.get(k) or []))
+        comp['rows_without_team'] = sum(1 for k in ('scorers', 'assists') for r in (comp.get(k) or []) if not r.get('team_ar'))
+    doc['rows_without_team'] = sum(1 for c in doc['competitions'] for k in ('scorers', 'assists')
+                                  for r in (c.get(k) or []) if not r.get('team_ar'))
+    doc['team_rule'] = ('a row without a club keeps its place with team_ar null; the column is never removed. '
+                        'A missing club is filled from pipeline/league_scorers_ar_teams.json (player name -> Arabic club)')
+    print('rows_without_team=%d' % doc['rows_without_team'])
+    if write:
         doc['updated_at'] = stamp()
         doc['note'] = {'source': '365scores athlete tables (web/stats), Arabic names exactly as 365scores writes them',
-                       'rule': 'a competition keeps its previous rows when the fetch fails or has no goals table; nothing is emptied'}
+                       'rule': 'a competition keeps its previous rows when the fetch fails or has no goals table; nothing is emptied',
+                       'team_rule': 'a row without a club stays in the table with team_ar null; the column is never dropped'}
         tmp = FILE + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)

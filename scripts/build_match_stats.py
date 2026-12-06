@@ -336,6 +336,20 @@ def main():
     # the same fixture, not an orphan: it moves to the new key and keeps its stats (rekeyed_from says
     # what it was). It only moves when the new key has no stats yet, so two rows never fight over one
     # fixture and no stat is counted twice.
+    # 2026-12-07: a FotMob id that was resolved and then proven by opening the match page wins over the
+    # YS number of the same shape, which was never anything but a guess. Only a verified entry is used,
+    # and only where it replaces the id it was found for (or fills a hole): anything else is a conflict
+    # and is reported, never applied.
+    fixes = {}
+    try:
+        fx = json.load(open(os.path.join(ROOT, 'data', 'fotmob_id_fixes.json'), encoding='utf-8'))
+        for fk, fv in (fx.get('matches') or {}).items():
+            if fv.get('status') == 'found' and fv.get('verified') and fv.get('new_id'):
+                fixes[str(fk)] = fv
+    except Exception as e:
+        print('WARN fotmob_id_fixes.json unreadable (%s): verified ids not applied' % e)
+    applied, conflicts = [], []
+
     legacy_to = {}
     ch_by_fm = {}
     for ck, cm in channels.items():
@@ -434,6 +448,23 @@ def main():
             if tgt:
                 key = tgt
         old = have.get(key) or {}
+        fix = fixes.get(key) or fixes.get(key_raw)
+        from_fix = False
+        if fix and str(fix.get('kickoff_utc') or '')[:16] not in ('', (channels.get(key) or {}).get('kickoff_utc', ko or '')[:16]):
+            # the id was proven for another kickoff: the row's own schedule disagrees with the fixture
+            # it was resolved against, so the id does not belong on this row
+            print('IDS_KICKOFF_MISMATCH %s | row %s | fix proven at %s'
+                  % (key, ((channels.get(key) or {}).get('kickoff_utc') or ko or '?'), fix.get('kickoff_utc')))
+            fix = None
+        if fix:
+            new_id = str(fix['new_id'])
+            if str(mid or '') in ('', str(fix.get('old_id') or ''), str(fix.get('supersedes') or ''), new_id):
+                if str(mid or '') != new_id:
+                    applied.append((key, str(mid or ''), new_id))
+                    from_fix = True
+                mid = new_id
+            else:
+                conflicts.append((key, str(mid), new_id))
         entry = {
             'match_key': key,
             'kickoff_utc': ko or old.get('kickoff_utc'),
@@ -441,7 +472,8 @@ def main():
             'away_name_ar': r.get('away_ar') or old.get('away_name_ar'),
             'fotmob_match_id': mid or None,
             'coverage_window': ('past' if (ko_dt and ko_dt < NOW_DT) else 'future'),
-            'fotmob_id_source': old.get('fotmob_id_source') or ('ys_id_same_numbering' if mid else None),
+            'fotmob_id_source': ('verified_fix' if from_fix
+                                 else (old.get('fotmob_id_source') or ('ys_id_same_numbering' if mid else None))),
             'state': old.get('state') or 'not_read',
         }
         if key != key_raw:
@@ -654,6 +686,21 @@ def main():
         key_map[k] = cur
     key_map = {k: v for k, v in key_map.items() if k != v}
 
+    print('IDS_APPLIED %d | conflicts %d' % (len(applied), len(conflicts)))
+    for line in applied:
+        print('IDS_FIXED %s | %s -> %s' % line)
+    for line in conflicts:
+        print('IDS_CONFLICT %s | keeps %s | fix proposed %s' % line)
+    # a field that covers fewer rows after a run means this build dropped something: publish nothing
+    prev_rows = prev.get('matches') or []
+    before_ids = sum(1 for m in prev_rows if m.get('fotmob_match_id'))
+    after_ids = sum(1 for m in kept.values() if m.get('fotmob_match_id'))
+    before_stats = sum(1 for m in prev_rows if m.get('stats'))
+    after_stats = sum(1 for m in kept.values() if m.get('stats'))
+    if after_ids < before_ids or after_stats < before_stats:
+        print('GUARD_REFUSED fotmob ids %d -> %d | rows with stats %d -> %d: nothing written'
+              % (before_ids, after_ids, before_stats, after_stats))
+        return 3
     doc = {
         'schema': 1,
         'block': 'match_stats',

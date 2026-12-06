@@ -62,48 +62,213 @@ def team_fixtures(tid):
         st = (f.get('status') or {}).get('utcTime') or ''
         out.append({'id': f.get('id'), 'utc': st,
                     'home': str((f.get('home') or {}).get('id')), 'away': str((f.get('away') or {}).get('id')),
+                    'hname': (f.get('home') or {}).get('name') or '',
+                    'aname': (f.get('away') or {}).get('name') or '',
                     'url': ('https://www.fotmob.com' + f['pageUrl']) if f.get('pageUrl') else None})
     return out
 
 
 def verify(mid, home_fid, away_fid):
-    """The match page must read and must be the same two teams."""
+    """The match page must read, and the two team ids it carries must be the ones the fixture row had."""
     pp = page('https://www.fotmob.com/match/%s' % mid)
     c = (pp or {}).get('content') or {}
-    gen = c.get('general') or {}
-    h = str(((gen.get('homeTeam') or {}).get('id')))
-    a = str(((gen.get('awayTeam') or {}).get('id')))
+    lu = c.get('lineup') or {}
+    ht, at = lu.get('homeTeam') or {}, lu.get('awayTeam') or {}
+    h, a = str(ht.get('id')), str(at.get('id'))
     if h == 'None' or a == 'None':
-        ib = ((c.get('matchFacts') or {}).get('infoBox') or {})
-        return bool(c), (h, a), bool(ib)
-    return (h == str(home_fid) and a == str(away_fid)), (h, a), True
+        gen = c.get('general') or {}
+        h = str(((gen.get('homeTeam') or {}).get('id')))
+        a = str(((gen.get('awayTeam') or {}).get('id')))
+    ok = bool(c) and h != 'None' and a != 'None' and h == str(home_fid) and a == str(away_fid)
+    return ok, (h, a), {'home': ht.get('name') or '', 'away': at.get('name') or ''}
 
 
-def one(row):
+def norm(s):
+    import unicodedata
+    s = unicodedata.normalize('NFKD', (s or '')).encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'[^a-z0-9]+', ' ', s).strip()
+
+
+def tokens(s):
+    return {t for t in norm(s).split() if len(t) > 2}
+
+
+def same_name(a, b):
+    """Same club, allowing a short/long form of one word."""
+    na, nb = norm(a), norm(b)
+    if not na or not nb:
+        return False
+    if na == nb:
+        return True
+    ta, tb = tokens(a), tokens(b)
+    return bool(ta and tb) and len(ta & tb) / float(min(len(ta), len(tb))) >= 0.6
+
+
+def load_maps():
+    """A FotMob team id per centre team, from pages we already read, and a name index over those pages."""
+    canon = {}
+    try:
+        for t in json.load(open(os.path.join(ROOT, 'team_canon.json'), encoding='utf-8'))['teams']:
+            canon[t['cid']] = t
+    except Exception:  # noqa: BLE001
+        pass
+    blocks = json.load(open(os.path.join(ROOT, 'team_blocks_index.json'), encoding='utf-8'))
+    by_name = {}
+    for tid, v in (blocks.get('teams') or {}).items():
+        if v.get('name_latin'):
+            by_name.setdefault(norm(v['name_latin']), tid)
+    return canon, blocks, by_name
+
+
+def side_info(row, canon, blocks, by_name):
+    """(team id, names) per side. The id comes from a page we read, never from the YS number."""
+    ids, names = {}, {}
+    for side in ('home', 'away'):
+        nm = []
+        fid = row.get(side + '_fotmob_id')
+        if fid:
+            ids[side] = str(fid)
+        alias = (blocks.get('aliases') or {}).get(str(row.get(side + '_team_id')))
+        if alias and side not in ids:
+            ids[side] = str(alias)
+        rec = canon.get('ys:%s' % row.get(side + '_team_id')) or {}
+        for x in rec.get('names_latin') or []:
+            if x:
+                nm.append(x)
+            if side not in ids and by_name.get(norm(x)):
+                ids[side] = by_name[norm(x)]
+        parts = row['match_key'].split('|')
+        slug = (parts[2] if side == 'home' else parts[3]).replace('-', ' ')
+        nm.append(slug)
+        if side not in ids and by_name.get(norm(slug)):
+            ids[side] = by_name[norm(slug)]
+        names[side] = nm
+    return ids, names
+
+
+def one(row, ctx):
     k = row['match_key']
     kick = (row.get('kickoff_utc') or '')[:16]
-    hf, af = row.get('home_fotmob_id'), row.get('away_fotmob_id')
-    if not (kick and hf and af):
-        return k, {'status': 'no_team_ids'}
+    ids, names = side_info(row, *ctx)
+    hf, af = ids.get('home'), ids.get('away')
+    if not kick or not (hf or af):
+        return k, {'status': 'no_team_ids', 'have': sorted(ids)}
     tried = []
     for tid, side in ((hf, 'home'), (af, 'away')):
+        if not tid:
+            continue
         try:
             fx = team_fixtures(tid)
         except Exception as e:  # noqa: BLE001
             tried.append('%s team page failed: %s' % (side, type(e).__name__))
             continue
         for f in fx:
-            if f['utc'][:16] == kick and f['home'] == str(hf) and f['away'] == str(af):
-                ok, got, parsed = verify(f['id'], hf, af)
-                return k, {'status': 'found' if ok else 'unverified', 'new_id': str(f['id']),
-                           'old_id': row.get('fotmob_match_id'), 'via': '%s team fixtures' % side,
-                           'evidence_url': f['url'], 'verified': bool(ok), 'page_teams': list(got),
-                           'parsed': parsed}
+            if f['utc'][:16] != kick:
+                continue
+            if hf and af:
+                if f['home'] != str(hf) or f['away'] != str(af):
+                    continue
+            else:
+                # only one id is known: the fixture must carry it, and the opponent must be the same team
+                if str(tid) not in (f['home'], f['away']):
+                    continue
+                opp = 'away' if f['home'] == str(tid) else 'home'
+                opp_name = f['aname'] if opp == 'away' else f['hname']
+                if not any(same_name(opp_name, nm) for nm in names.get(opp) or []):
+                    tried.append('%s: opponent "%s" is not %s' % (side, opp_name, names.get(opp)))
+                    continue
+            ok, got, parsed = verify(f['id'], f['home'], f['away'])
+            return k, {'status': 'found' if ok else 'unverified', 'new_id': str(f['id']),
+                       'old_id': row.get('fotmob_match_id'), 'via': '%s team fixtures' % side,
+                       'kickoff_utc': f['utc'],
+                       'evidence_url': f['url'], 'verified': bool(ok), 'page_teams': list(got),
+                       'parsed': parsed, 'team_ids': {'home': f['home'], 'away': f['away']}}
         tried.append('%s team fixtures: no row at %s' % (side, kick))
     return k, {'status': 'not_found', 'tried': tried}
 
 
+def page_facts(mid):
+    pp = page('https://www.fotmob.com/match/%s' % mid)
+    c = (pp or {}).get('content') or {}
+    lu = c.get('lineup') or {}
+    ib = ((c.get('matchFacts') or {}).get('infoBox') or {})
+    return {'home': str((lu.get('homeTeam') or {}).get('id')), 'away': str((lu.get('awayTeam') or {}).get('id')),
+            'utc': ((ib.get('Match Date') or {}).get('utcTime') or '')[:16]}
+
+
+def reconcile():
+    """A row that already carries another id keeps it unless that id is not this fixture."""
+    doc = json.load(open(OUT, encoding='utf-8'))
+    center = {r['match_key']: r for r in
+              json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']}
+    stats = {}
+    for m in json.load(open(os.path.join(ROOT, 'match_stats.json'), encoding='utf-8'))['matches']:
+        ks = [m.get('match_key')]
+        ks += (m.get('rekeyed_from') if isinstance(m.get('rekeyed_from'), list) else [m.get('rekeyed_from')])
+        for kk in ks:
+            if kk:
+                stats[str(kk)] = m
+    # an entry written before the kickoff was stored gets it from the page it was verified on
+    missing = [(k, v) for k, v in (doc['matches'] or {}).items()
+               if v.get('status') == 'found' and v.get('new_id') and not v.get('kickoff_utc')]
+
+    def fill(item):
+        k, v = item
+        try:
+            return k, v, page_facts(str(v['new_id']))
+        except Exception:  # noqa: BLE001
+            return k, v, None
+
+    filled = 0
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for k, v, f in ex.map(fill, missing):
+            if f:
+                v['kickoff_utc'] = f['utc']
+                v['page_teams'] = [f['home'], f['away']]
+                filled += 1
+    print('backfilled kickoff on %d of %d verified entries' % (filled, len(missing)))
+
+    todo = []
+    for k, v in (doc['matches'] or {}).items():
+        if v.get('status') != 'found' or not v.get('new_id'):
+            continue
+        carried = str(((stats.get(k) or {}).get('fotmob_match_id')) or '')
+        if not carried or carried == str(v['new_id']):
+            continue
+        todo.append((k, v, carried, ((center.get(k) or {}).get('kickoff_utc') or '')[:16]))
+
+    def check(item):
+        k, v, carried, kick = item
+        try:
+            f = page_facts(carried)
+        except Exception:  # noqa: BLE001
+            f = None
+        return k, v, carried, kick, f
+
+    changed = 0
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for k, v, carried, kick, f in ex.map(check, todo):
+            if f is None:
+                v['supersedes'] = carried
+                v['supersedes_reason'] = 'the id on the row does not resolve (page 404)'
+                changed += 1
+            elif kick and f['utc'] and f['utc'] != kick:
+                v['supersedes'] = carried
+                v['supersedes_reason'] = 'the id on the row is a different fixture (%s)' % f['utc']
+                changed += 1
+            else:
+                v['carried_id'] = carried
+                v['carried_note'] = 'a second FotMob id for the same fixture; the row keeps it'
+    print('reconcile checked %d carried id(s)' % len(todo))
+    with open(OUT, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    print('reconciled %d supersede(s)' % changed)
+    return 0
+
+
 def main():
+    if '--reconcile' in sys.argv:
+        return reconcile()
     write = '--write' in sys.argv
     limit = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else 0
     offset = int(sys.argv[sys.argv.index('--offset') + 1]) if '--offset' in sys.argv else 0
@@ -115,8 +280,9 @@ def main():
         for m in st['matches']:
             if m.get('fotmob_match_id'):
                 for kk in (m.get('match_key'), m.get('rekeyed_from')):
-                    if kk:
-                        stats[kk] = str(m['fotmob_match_id'])
+                    for one_k in (kk if isinstance(kk, list) else [kk]):
+                        if one_k:
+                            stats[str(one_k)] = str(m['fotmob_match_id'])
     except Exception:  # noqa: BLE001
         pass
 
@@ -135,9 +301,10 @@ def main():
         targets = targets[:limit]
     print('fixtures needing an id: %d' % len(targets))
 
+    ctx = load_maps()
     out = {}
     with ThreadPoolExecutor(max_workers=8) as ex:
-        for k, v in ex.map(one, targets):
+        for k, v in ex.map(lambda r: one(r, ctx), targets):
             out[k] = v
     found = [k for k, v in out.items() if v.get('status') == 'found']
     print('found %d, unverified %d, not found %d, no team ids %d'

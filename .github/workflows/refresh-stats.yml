@@ -39,6 +39,7 @@ jobs:
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
             git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/build_match_stats.py
+            python3 scripts/stats_guard.py
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add match_stats.json state.json

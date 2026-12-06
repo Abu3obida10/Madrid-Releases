@@ -59,7 +59,7 @@ def main():
     idx = build_platform_index(doc.get('platform_aliases'))
     rows = doc['matches']
     stats = {'rows': len(rows), 'with_broadcasts': 0, 'entries': 0, 'platform_from_alias': 0,
-             'platform_null': 0, 'dupes_dropped': 0, 'multi_platform_rows': 0}
+             'platform_null': 0, 'dupes_dropped': 0, 'multi_platform_rows': 0, 'singles_filled': 0}
     for r in rows:
         out, seen = [], set()
         for p in (r.get('pairs') or []):
@@ -81,7 +81,14 @@ def main():
                 stats['platform_null'] += 1
             out.append({'platform': plat, 'channel': ch, 'commentator_ar': com})
         r['broadcasts'] = out
+        # Parent 2026-12-06 02:27Z: the single fields are the primary value the design promised, so fill them
+        # from the first broadcast; leave them null only when the row has no pair at all. match_center.channel_ar
+        # stays the worker's field - this only makes the two agree (they already did on 145/145 rows).
+        if out and not r.get('channel'):
+            r['channel'] = out[0]['channel']
+            r['commentator_ar'] = out[0]['commentator_ar']
         if out:
+            stats['singles_filled'] += 1
             stats['with_broadcasts'] += 1
             stats['entries'] += len(out)
             if len({norm(b['platform']) for b in out if b['platform']}) > 1:

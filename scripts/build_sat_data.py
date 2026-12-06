@@ -257,6 +257,25 @@ def build(raw_files, now):
     for t in tps.values():
         coverage['by_position'][t['position']] = coverage['by_position'].get(t['position'], 0) + 1
 
+    # transponders verified outside the KingOfSat captures, merged so the layer covers the slots those captures miss
+    ep = os.path.join(ROOT, 'pipeline', 'sat_verified_extra.json')
+    if os.path.exists(ep):
+        for x in load(ep)['transponders']:
+            sid = slug(x['satellite'])
+            if sid not in sats:
+                sats[sid] = {'id': sid, 'name': x['satellite'], 'position': pos_label(x['position']),
+                             'position_deg': float(x['position'].rstrip('EW')) * (-1 if x['position'].endswith('W') else 1)}
+            tid = '%s-%s%s' % (sid, str(x['frequency_mhz']).replace('.', ''), x['polarity'].lower())
+            if tid not in tps:
+                tps[tid] = {'id': tid, 'satellite_id': sid, 'satellite': x['satellite'],
+                            'position': pos_label(x['position']), 'frequency_mhz': x['frequency_mhz'],
+                            'polarity': x['polarity'], 'symbol_rate_ksps': x.get('symbol_rate_ksps'),
+                            'fec': x.get('fec'), 'standard': x.get('standard'), 'modulation': x.get('modulation'),
+                            'beam': x.get('beam'), 'encryption': [], 'fta': None, 'service_count': None,
+                            'updated': x.get('verified_at'), 'channels': [],
+                            'source': {'url': x['source_url'], 'verified_at': x.get('verified_at'),
+                                       'name': x.get('source')}}
+
     satellites = {'schema': 'satellites/1', 'generated_at': now, 'satellites': sorted(sats.values(), key=lambda s: (s['position_deg'], s['name']))}
     frequencies = {'schema': 'sat-frequencies/1', 'generated_at': now,
                    'note': 'Every row comes from the capture named in its source. FEC/standard/modulation are the capture\'s own values; null means the capture did not state it.',

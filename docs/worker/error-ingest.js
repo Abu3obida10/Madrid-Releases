@@ -1,49 +1,38 @@
 // Crash/report ingest for the madrid-control worker. NOT DEPLOYED - this is a reviewed patch.
 //
-// Why this shape: madrid-control v1.2.0 already answers POST /report - but it parses nothing and stores nothing.
-// Measured 2026-12-07 01:50 EET: POST /report with any body (a crash-shaped object, an empty object, even
-// text/plain) returns `{"ok":true,"ignored":1}`, and GET /reports is 401 while every other path is 404. So the
-// app's diagnostics code is posting into a void. This keeps the route and its reply shape the app already
-// handles, and makes it actually store the report.
+// The app already posts to POST /report, one event per body, with only `Content-Type: application/json` and no
+// key header, from a device-side queue capped at 20 bodies:
 //
-//   POST /report   body <= 4096 bytes of JSON
+//   {"kind":"boot|fault","device":"<16 hex chars, a hash>",
+//    "events":[{"app_version","model","android","density","px","t", and on a fault "what","error","log"}]}
 //
-// Every reply says whether a row was written, and `ok:true` never appears without `stored:true`:
-//   stored       200  {ok:true,  stored:true,  ignored:N, id}
-//   bad body     400  {ok:false, stored:false, error:'bad_json'}
-//   over a cap   429  {ok:false, stored:false, error:'cap'}
-//   too large    413  {ok:false, stored:false, error:'too_large'}
-//   wrong key    401  {ok:false, stored:false, error:'unauthorized'}   (only when REPORT_REQUIRE_KEY=1)
+// The app clears a report from its queue ONLY when the reply is 200 AND the JSON has ok:true AND no "ignored"
+// key at all:  o.optBoolean("ok", false) && !o.has("ignored"). So:
 //
-// The old route answered {ok:true, ignored:1} for everything, stored or not, which is why nobody noticed that
-// reports were being discarded. A caller can now tell a stored report from a dropped one by `stored` alone.
+//   stored                      200  {"ok":true}
+//   nothing from the body stored 200  {"ok":true,"ignored":N}   <- the device keeps it queued, by design
+//   body does not match the shape 400  {"ok":false,"error":"bad_shape"}
+//   body over 4096 bytes         413  {"ok":false,"error":"too_large"}
+//   over a cap                   429  {"ok":false,"error":"cap"}
+//   wrong key (flag on only)     401  {"ok":false,"error":"unauthorized"}
 //
-// The caller's exact payload is unknown (the launcher source is not in any repo I can read, and APK v0.1.19 has
-// no madrid-control string), so nothing is rejected for shape: a known set of field names is pulled out when
-// present, the whole object is kept clipped, and `ignored` counts the top-level keys that were dropped.
+// The stored reply is exactly {"ok":true} - no extra keys. Anything named "ignored" in a stored reply would send
+// the body back to the queue, which is the bug that kept every report on the device until now.
 //
-// Needs the KV binding REPORT_KV, and optionally the secret ARDA_KEY (see README.md).
+// Needs the KV binding REPORT_KV. ARDA_KEY / REPORT_REQUIRE_KEY are off by default because the app sends no key.
 
 const MAX_BODY_BYTES = 4096;
-const MAX_STORED_BYTES = 8192;
 const PER_DEVICE_PER_DAY = 20;
 const GLOBAL_PER_HOUR = 2000;
 const ROW_TTL_SECONDS = 30 * 24 * 3600;
-const DEVICE_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const KINDS = new Set(['boot', 'fault']);
+const DEVICE_RE = /^[0-9a-fA-F]{16}$/;
 
-// what we keep when the caller uses one of these names -> longest string kept
-const FIELDS = {
-  v: ['v', 'version', 32],
-  build: ['build', 'build_id', 'buildId', 'app_version', 64],
-  screen: ['screen', 'route', 'screen_name', 64],
-  exc: ['exc', 'exception', 'error', 'type', 120],
-  msg: ['msg', 'message', 'detail', 500],
-  stack: ['stack', 'stacktrace', 'trace', 1536],
-  model: ['model', 'device_model', 'deviceModel', 64],
-  sdk: ['sdk', 'sdk_int', 'os', 32],
-  ts: ['ts', 'timestamp', 'time', 40],
+// what one event carries, and the longest string kept for each
+const EVENT_FIELDS = {
+  app_version: 32, model: 64, android: 32, density: 16, px: 32, t: 40,
+  what: 120, error: 500, log: 1536,
 };
-const DEVICE_KEYS = ['dev', 'device', 'device_id', 'deviceId', 'install_id', 'installId'];
 
 function json(body, status) {
   return new Response(JSON.stringify(body), {
@@ -58,6 +47,14 @@ function clip(v, max) {
   return s.length > max ? s.slice(0, max) : s;
 }
 
+function clipEvent(e) {
+  const out = {};
+  for (const [name, max] of Object.entries(EVENT_FIELDS)) {
+    out[name] = e[name] === undefined ? null : clip(e[name], max);
+  }
+  return out;
+}
+
 // length-independent comparison: a shared key must not leak through timing
 function sameKey(given, expected) {
   if (typeof given !== 'string' || typeof expected !== 'string' || !expected) return false;
@@ -68,7 +65,7 @@ function sameKey(given, expected) {
 }
 
 async function anonId(request) {
-  // a caller with no device id still gets a stable bucket, so one noisy client cannot spend the global budget
+  // a device that sends no usable hash still gets a stable bucket, so one client cannot spend the global budget
   const basis = (request.headers.get('cf-connecting-ip') || '0.0.0.0') + '|' + (request.headers.get('user-agent') || '');
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(basis));
   return 'anon-' + Array.from(new Uint8Array(digest).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -87,43 +84,59 @@ export async function handleReport(request, env) {
   if (request.method !== 'POST') return json({ ok: false }, 404);
 
   const keyed = sameKey(request.headers.get('x-arda-key'), env.ARDA_KEY);
-  // the key is a filter for known builds, not a lock: turn it into a lock only when the caller is known to send it
+  // the app sends no key at all, so this stays off; turn it on only when every build in the field sends one
   if (env.REPORT_REQUIRE_KEY === '1' && !keyed) {
-    return json({ ok: false, stored: false, error: 'unauthorized' }, 401);
+    return json({ ok: false, error: 'unauthorized' }, 401);
   }
 
   const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return json({ ok: false, stored: false, error: 'too_large' }, 413);
+  if (raw.length > MAX_BODY_BYTES) return json({ ok: false, error: 'too_large' }, 413);
 
   let body;
-  try { body = JSON.parse(raw); } catch { return json({ ok: false, stored: false, error: 'bad_json' }, 400); }
+  try { body = JSON.parse(raw); } catch { return json({ ok: false, error: 'bad_shape' }, 400); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return json({ ok: false, stored: false, error: 'bad_json' }, 400);
+    return json({ ok: false, error: 'bad_shape' }, 400);
+  }
+  if (!KINDS.has(body.kind) || !Array.isArray(body.events) || body.events.length === 0) {
+    return json({ ok: false, error: 'bad_shape' }, 400);
   }
 
-  const devGiven = DEVICE_KEYS.map((k) => body[k]).find((v) => typeof v === 'string' && DEVICE_RE.test(v));
-  const dev = devGiven || (await anonId(request));
+  const device = (typeof body.device === 'string' && DEVICE_RE.test(body.device))
+    ? body.device.toLowerCase()
+    : await anonId(request);
+
+  const events = body.events.filter((e) => e && typeof e === 'object' && !Array.isArray(e)).map(clipEvent);
+  const dropped = body.events.length - events.length;
 
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
   const hour = now.toISOString().slice(0, 13);
 
-  if (!(await bump(env, `report:dev:${dev}:${day}`, PER_DEVICE_PER_DAY, 24 * 3600))
-      || !(await bump(env, `report:global:${hour}`, GLOBAL_PER_HOUR, 2 * 3600))) {
-    return json({ ok: false, stored: false, error: 'cap' }, 429);
+  if (events.length === 0) {
+    // nothing usable in the body: the device should keep it, so the reply carries "ignored" and we record the
+    // drop as a counter - a silent void is exactly what this endpoint was before
+    await bump(env, `report:drop:${body.kind}:${day}`, 1e9, 24 * 3600);
+    return json({ ok: true, ignored: dropped });
   }
 
-  const row = { received: now.toISOString(), dev, keyed, raw: clip(JSON.stringify(body), MAX_STORED_BYTES) };
-  const used = new Set([...DEVICE_KEYS]);
-  for (const [name, aliases] of Object.entries(FIELDS)) {
-    const hit = aliases.find((k) => body[k] !== undefined);
-    if (!hit) { row[name] = null; continue; }
-    row[name] = clip(body[hit], aliases[2]);
-    used.add(hit);
+  if (!(await bump(env, `report:dev:${device}:${day}`, PER_DEVICE_PER_DAY, 24 * 3600))
+      || !(await bump(env, `report:global:${hour}`, GLOBAL_PER_HOUR, 2 * 3600))) {
+    return json({ ok: false, error: 'cap' }, 429);
   }
-  const ignored = Object.keys(body).filter((k) => !used.has(k)).length;
 
   const id = `${now.toISOString()}-${crypto.randomUUID().slice(0, 8)}`;
+  const row = {
+    received: now.toISOString(),
+    kind: body.kind,
+    device,
+    device_shape: DEVICE_RE.test(body.device || '') ? 'hash' : 'anon',
+    keyed,
+    dropped,
+    events,
+    raw: clip(raw, MAX_BODY_BYTES),
+  };
   await env.REPORT_KV.put(`report:row:${id}`, JSON.stringify(row), { expirationTtl: ROW_TTL_SECONDS });
-  return json({ ok: true, stored: true, ignored, id });
+
+  // exactly this body: the app clears its queue on ok:true with no "ignored" key
+  return json({ ok: true });
 }

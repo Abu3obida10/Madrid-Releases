@@ -103,46 +103,50 @@ KV is eventually consistent, so "returned once" is best effort: a second poll in
 see the payload. If the payload must be delivered exactly once, move that record to a Durable Object; the route
 shapes stay the same.
 
-## Report contract
+## Report contract - the app's shape, quoted from its diagnostics code
 
-`POST /report`, body at most 4096 bytes of JSON. **Every reply says whether a row was written**, and `ok:true`
-never appears without `stored:true`:
-
-| case | status | body |
-| --- | --- | --- |
-| stored | `200` | `{"ok":true,"stored":true,"ignored":N,"id":"..."}` |
-| body is not a JSON object | `400` | `{"ok":false,"stored":false,"error":"bad_json"}` |
-| over a cap | `429` | `{"ok":false,"stored":false,"error":"cap"}` |
-| body over 4096 bytes | `413` | `{"ok":false,"stored":false,"error":"too_large"}` |
-| wrong key (only when `REPORT_REQUIRE_KEY=1`) | `401` | `{"ok":false,"stored":false,"error":"unauthorized"}` |
-
-The route it replaces answered `{"ok":true,"ignored":1}` for every body, stored or not - which is exactly why
-nobody noticed reports were being thrown away. A caller can now tell the two apart from `stored` alone.
-
-A build that treats a non-200 as failure will retry; the per-device cap is what stops such a loop from filling
-storage. If a caller must never retry, have it treat `429` as final.
-
-Payload example:
+The app posts one event per body to `POST /report`, with `Content-Type: application/json` and **no key header**,
+from a device-side queue capped at 20 bodies:
 
 ```json
-{"v":"0.1.19","build":"v0.1.19","screen":"live","exc":"NullPointerException","msg":"...",
- "stack":"...","model":"Chromecast HD","sdk":34,"ts":"2026-12-07T01:48:00Z","dev":"aB3dE9fG"}
+{"kind":"boot|fault","device":"<16 hex chars, a hash>",
+ "events":[{"app_version":"0.1.19","model":"Chromecast HD","android":"12","density":"1.5",
+            "px":"1920x1080","t":"2026-12-07T01:00:00Z",
+            "what":"live","error":"NullPointerException","log":"...last 1500 chars..."}]}
 ```
 
-* Field names are matched through aliases (`msg`/`message`, `exc`/`error`/`exception`/`type`, `stack`/`trace`,
-  `dev`/`device_id`/`install_id`, ...), each clipped to a fixed length. The whole object is also stored clipped,
-  so a payload shape I have not seen is still readable later.
-* `ignored` in the reply counts top-level keys that were dropped.
-* `dev` is a random per-install id, 8-64 chars of `A-Za-z0-9_-`, never a hardware id. A caller with no device id
-  gets a stable `anon-<16 hex>` bucket derived from IP + user agent, so one noisy client cannot spend the global
-  budget.
-* Caps: 20 per device per UTC day (`report:dev:<dev>:<yyyy-mm-dd>`, TTL 24h) and 2000 per hour across all
-  devices (`report:global:<yyyy-mm-hh>`, TTL 2h). Over a cap: `429` with `error:"cap"`.
-* Rows are `report:row:<iso>-<random>`, 30-day TTL, readable with
-  `wrangler kv key list --prefix report:row:` then `wrangler kv key get <key>`.
+A fault event adds `what`, `error` and `log`; a boot event carries the rest.
 
-The counters are read-modify-write on KV, so they are a ceiling in practice, not exact metering. That is the
-right trade for a crash reporter: it stops a crash loop and cannot be used to bill anyone.
+The app clears a report from its queue **only** when the reply is 200 **and** the JSON has `ok:true` **and** no
+`ignored` key at all (`o.optBoolean("ok", false) && !o.has("ignored")`). The reply shapes follow that rule:
+
+| case | status | body | app clears the queue? |
+| --- | --- | --- | --- |
+| stored | 200 | `{"ok":true}` - exactly this, no other keys | yes |
+| nothing in the body was usable | 200 | `{"ok":true,"ignored":N}` | no, it stays queued |
+| body does not match the shape | 400 | `{"ok":false,"error":"bad_shape"}` | no |
+| body over 4096 bytes | 413 | `{"ok":false,"error":"too_large"}` | no |
+| over a cap | 429 | `{"ok":false,"error":"cap"}` | no |
+| wrong key (flag on only) | 401 | `{"ok":false,"error":"unauthorized"}` | no |
+
+The deployed route answered `{"ok":true,"ignored":1}` for every body, so every report the app ever sent is still
+sitting on the device and none of them was ever stored. That is the bug this closes: a stored report gets the one
+body the app accepts, and nothing else.
+
+`ignored` appears **only** when nothing from the body was stored, so the device keeps it. A partly usable body
+(one bad event among good ones) is stored with the bad event counted in the row's `dropped` field and still
+answered `{"ok":true}` - otherwise the device would resend the same body forever.
+
+What is kept: each event's `app_version, model, android, density, px, t, what, error, log`, clipped to a fixed
+length each, plus the whole body in `raw` so a shape nobody anticipated is still readable later. `device` is a
+16-hex hash; a caller without one is bucketed as `anon-<16 hex>` from IP + user agent, so one client cannot spend
+the global budget.
+
+Caps: 20 per device per UTC day (`report:dev:<device>:<yyyy-mm-dd>`, TTL 24h) and 2000 per hour across all
+devices (`report:global:<yyyy-mm-hh>`, TTL 2h). Over a cap: `429` with `error:"cap"`. The counters are
+read-modify-write on KV, so they are a ceiling in practice, not exact metering.
+
+`REPORT_REQUIRE_KEY` stays off: the app sends no key header, so requiring one would reject every real report.
 
 ## Reading stored reports
 
@@ -150,14 +154,15 @@ Two ways, and the second one works today:
 
 * `GET /reports` exists on the control worker and is **guarded**: measured 2026-12-07 01:50 EET it answers a
   uniform `401 {"ok":false}` to every method and every credential shape tried (`Authorization: Bearer`,
-  `x-arda-key`, `x-api-key`, `?key=`, `?token=`, `OPTIONS`, `POST`), with no `WWW-Authenticate` header. So the
-  credential is a secret held in the worker's source or its env, not something discoverable from outside. This
-  patch does not touch that route or its guard. Whoever holds the source should document which header it reads
-  and what the response shape is; until then it cannot be used to read errors.
+  `x-arda-key`, `x-api-key`, `?key=`, `?token=`, plus `OPTIONS` and `POST`), with no `WWW-Authenticate` header.
+  The guard runs before the method check, so the credential is a secret in the source or its env and is not
+  discoverable from outside. This patch does not touch that route or its guard; whoever holds the source should
+  say which header it reads and what the response shape is.
 * KV, which needs no route: `wrangler kv key list --prefix report:row:` then
-  `wrangler kv key get report:row:<id>`. Each row is `{received, dev, keyed, raw, v, build, screen, exc, msg,
-  stack, model, sdk, ts}`, where `raw` is the whole clipped object the app sent - so a payload shape I have
-  never seen is still readable after the fact. `report:dev:*` and `report:global:*` are counters, not reports.
+  `wrangler kv key get report:row:<id>`. A row is
+  `{received, kind, device, device_shape, keyed, dropped, events[], raw}`. `report:drop:<kind>:<day>` counts
+  bodies that arrived with nothing usable in them - the counter that makes a silent void impossible to miss.
+  `report:dev:*` and `report:global:*` are cap counters, not reports.
 
 ## Not in this patch
 

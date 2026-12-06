@@ -639,6 +639,24 @@ def apply_layer(args):
         if len(keep) != len(pairs_now):
             purged += len(pairs_now) - len(keep)
             row['pairs'] = keep
+            # the app reads row['channel'] and row['commentator_ar']: after the artefact goes they have to name
+            # the pair that is still there, not the value the artefact left behind
+            nxt = next((p for p in keep if p.get('channel')), None)
+            row['channel'] = nxt.get('channel') if nxt else None
+            row['commentator_ar'] = nxt.get('commentator') if nxt else None
+        conflicts = row.get('broadcast_conflict') or []
+        if conflicts:
+            # a conflict recorded against a heading is the artefact talking to itself, not a second source
+            kept_c = []
+            for c in conflicts:
+                if is_label(c.get('chosen')):
+                    purged += 1
+                    continue
+                kept_after = [k for k in (c.get('kept_after') or []) if not is_label(k)]
+                if kept_after:
+                    c['kept_after'] = kept_after
+                    kept_c.append(c)
+            row['broadcast_conflict'] = kept_c or None
     if purged:
         print('page headings purged from channel/commentator values: %d' % purged)
     name_hits = []
@@ -712,6 +730,14 @@ def apply_layer(args):
                 for p in row['pairs']:
                     if chan_id(p.get('channel')) == chan_id(ch) and not p.get('commentator'):
                         p['commentator'] = cm
+                        # the page named this channel too, so the pair now rests on two sources and says so
+                        if 'ysscores' not in (p.get('sources') or []):
+                            p.setdefault('sources', []).append('ysscores')
+                        origins_set = set(p.get('origin_set') or ([p['origin']] if p.get('origin') else []))
+                        origins_set.add('ys')
+                        p['origin_set'] = sorted(origins_set)
+                        if not row.get('commentator_ar'):
+                            row['commentator_ar'] = cm
                         comm_added += 1
                         changed = True
                         break

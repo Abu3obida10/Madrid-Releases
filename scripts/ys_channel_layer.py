@@ -36,6 +36,9 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.absp
 # where git reset --hard origin/main has just brought the newest layer and match_channels.json.
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
+# every join that needed the close-name rule is written down, with the candidate it chose, so a
+# channel that reached the published file through name similarity can be reviewed afterwards.
+NAME_LOG = os.path.join(ROOT, 'pipeline', 'ys_name_match_log.json')
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 BASE = 'https://www.ysscores.com'
 TODAY_PAGES = ['/ar/today_matches', '/ar/tomorrow_matches']
@@ -377,19 +380,32 @@ def apply_layer(args):
         hits = by_fixture.get((rec.get('kickoff_utc'), norm(rec.get('home')), norm(rec.get('away')))) or []
         if len(hits) == 1:
             return hits[0], 'fixture'
-        cands = [r for r in pub['matches'] if r.get('kickoff_utc') == rec.get('kickoff_utc')]
-        scored = []
-        for r in cands:
-            a = norm((r.get('home_name_ar') or '') + (r.get('away_name_ar') or ''))
-            b = norm((rec.get('home') or '') + (rec.get('away') or ''))
-            ratio = difflib.SequenceMatcher(None, a, b).ratio()
-            if ratio >= 0.85:
-                scored.append((ratio, r))
+        # Close names: same kickoff AND same competition, ratio >= 0.80, and exactly one candidate.
+        # Parent 2026-12-06 01:49Z: a similarity rule is only safe when it cannot pick between two
+        # fixtures, so the competition has to agree too and a second candidate rejects the whole tier.
+        scored = name_candidates(rec)
         if len(scored) == 1:
             return scored[0][1], 'names'
         return None, None
 
-    added = pairs_added = comm_added = 0
+    def name_candidates(rec):
+        a = norm((rec.get('home') or '') + (rec.get('away') or ''))
+        comp = norm(rec.get('competition') or '')
+        scored = []
+        for r in pub['matches']:
+            if r.get('kickoff_utc') != rec.get('kickoff_utc'):
+                continue
+            if norm(r.get('competition') or '') != comp:
+                continue
+            b = norm((r.get('home_name_ar') or '') + (r.get('away_name_ar') or ''))
+            ratio = difflib.SequenceMatcher(None, a, b).ratio()
+            if ratio >= 0.80:
+                scored.append((ratio, r))
+        scored.sort(key=lambda x: -x[0])
+        return scored
+
+    added = pairs_added = comm_added = migrated = 0
+    name_hits = []
     joined_by = {'key': 0, 'legacy': 0, 'fixture': 0, 'names': 0, 'missed': 0}
     # every pair in the file carries a scope, not only the ones this run touched: the app sorts on it
     scoped = 0
@@ -407,6 +423,24 @@ def apply_layer(args):
         joined_by[how or 'missed'] += 1
         if row is None:
             continue
+        if how != 'key' and row.get('match_key') and row['match_key'] != rec.get('match_key'):
+            # Rewrite the stored key into the publisher's current form the first time a row joins any other way,
+            # so legacy_keys is a one-cycle bridge instead of a permanent dependency.
+            old = rec.get('match_key')
+            if how == 'names':
+                name_hits.append({'from': old, 'to': row['match_key'],
+                                  'fixture': '%s - %s' % (rec.get('home'), rec.get('away')),
+                                  'candidate': '%s - %s' % (row.get('home_name_ar') or row.get('home'),
+                                                            row.get('away_name_ar') or row.get('away')),
+                                  'competition': rec.get('competition'),
+                                  'kickoff_utc': rec.get('kickoff_utc'),
+                                  'joined': how, 'at': stamp()})
+            hist = [h for h in (rec.get('key_history') or []) if h != old]
+            if old:
+                hist.append(old)
+            rec['key_history'] = hist[-6:]
+            rec['match_key'] = row['match_key']
+            migrated += 1
         changed = False
         ch, cm = rec.get('channel'), rec.get('commentator')
         if ch:
@@ -457,9 +491,42 @@ def apply_layer(args):
             if any(p.get('commentator') for p in row.get('pairs') or []):
                 row['commentator_state'] = 'announced'
             added += 1
+    # one layer row per fixture: after key migration two rows can land on the same key, keep the richer one
+    dedup = {}
+    for rec in layer['matches']:
+        k = rec.get('match_key')
+        prev = dedup.get(k)
+        if prev is None:
+            dedup[k] = rec
+            continue
+        richer = rec if (rec.get('channel'), rec.get('commentator')) > (prev.get('channel'), prev.get('commentator')) else prev
+        other = prev if richer is rec else rec
+        for f in ('channel', 'commentator', 'channel_state', 'ys_match_id', 'url', 'fetched_at'):
+            if not richer.get(f) and other.get(f):
+                richer[f] = other[f]
+        richer['key_history'] = sorted(set((richer.get('key_history') or []) + (other.get('key_history') or [])))[-6:]
+        dedup[k] = richer
+    if len(dedup) != len(layer['matches']):
+        print('layer rows deduped by key: %d -> %d' % (len(layer['matches']), len(dedup)))
+        layer['matches'] = sorted(dedup.values(), key=lambda r: (r.get('kickoff_utc') or '', r.get('match_key') or ''))
+    total_joined = sum(joined_by.values())
     print('layer rows joined: %d by key, %d by legacy key, %d by kickoff+names, %d by close names, %d unmatched'
           % (joined_by['key'], joined_by['legacy'], joined_by['fixture'], joined_by['names'], joined_by['missed']))
-    if not added and not scoped:
+    if migrated:
+        print('keys rewritten to the published form: %d (next cycle should join them by key)' % migrated)
+    if total_joined and joined_by['key'] == 0:
+        print('!! KEY JOIN FAILED: 0 of %d layer rows matched the published key. The layer is riding a fallback '
+              'path; if this is not the cycle that migrates the keys, the layer is silently detached.' % total_joined)
+    if name_hits:
+        log = load(NAME_LOG, {'schema': 1, 'matches': []})
+        log['matches'] = (log.get('matches') or []) + name_hits
+        log['matches'] = log['matches'][-300:]
+        log['updated'] = stamp()
+        os.makedirs(os.path.dirname(NAME_LOG), exist_ok=True)
+        write(NAME_LOG, log)
+        for h in name_hits:
+            print('  close-name join: %s  ->  %s  (%s)' % (h['fixture'], h['candidate'], h['competition']))
+    if not added and not scoped and not migrated:
         print('layer already applied - no change')
         return 0
     if dry:
@@ -474,7 +541,11 @@ def apply_layer(args):
     for m in pub['matches']:
         m['channel_state'] = channel_state_of(m)
     write(CHANNELS, pub)
-    print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped' % (added, pairs_added, comm_added, scoped))
+    if migrated:
+        layer['updated'] = stamp()
+        write(LAYER, layer)
+    print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped, %d keys migrated' % (
+        added, pairs_added, comm_added, scoped, migrated))
     return 0
 
 

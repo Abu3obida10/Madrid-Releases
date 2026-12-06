@@ -378,13 +378,35 @@ def main():
             tgt = twin_of(m)
             if not tgt:
                 continue
-            if (have.get(tgt) or {}).get('stats'):
-                continue  # the key match_channels carries already has its own stats
-            m['rekeyed_from'] = m.get('rekeyed_from') or k
-            m['match_key'] = tgt
+            cur = have.get(tgt)
+            if cur is None:
+                m['rekeyed_from'] = m.get('rekeyed_from') or k
+                m['match_key'] = tgt
+                have[tgt] = m
+                rekeyed.append('%s -> %s' % (k, tgt))
+            else:
+                # 2026-12-06 (parent 03:41Z): two rows for one fixture (the same fotmob id under two
+                # keys) merge here instead of one overwriting the other. The row that carries stats
+                # wins; otherwise the row already at the match_channels key stays the base. Nothing is
+                # dropped: the losing key is recorded in rekeyed_from.
+                base = m if (m.get('stats') and not cur.get('stats')) else cur
+                for f, v in m.items():
+                    if f in ('stats', 'h2h', 'teamInfo', 'match_key'):
+                        continue
+                    if base.get(f) in (None, '', []) and v not in (None, '', []):
+                        base[f] = v
+                if m.get('stats') and not cur.get('stats'):
+                    base['stats'] = m['stats']
+                prev_keys = base.get('rekeyed_from') or []
+                if isinstance(prev_keys, str):
+                    prev_keys = [prev_keys]
+                for kk in list(prev_keys) + [k] + ([m['rekeyed_from']] if isinstance(m.get('rekeyed_from'), str) else (m.get('rekeyed_from') or [])):
+                    if kk and kk != tgt and kk not in prev_keys:
+                        prev_keys.append(kk)
+                base['rekeyed_from'] = prev_keys
+                have[tgt] = base
+                rekeyed.append('%s -> %s (merged)' % (k, tgt))
             have.pop(k, None)
-            have[tgt] = m
-            rekeyed.append('%s -> %s' % (k, tgt))
     for line in rekeyed:
         print('REKEYED %s' % line)
 
@@ -401,6 +423,16 @@ def main():
             ko_dt = datetime.datetime.strptime(ko, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
         except Exception:
             ko_dt = None
+        # 2026-12-06 (parent 03:41Z): match_live still publishes the old key shape while match_channels
+        # has already moved. A live row under a key match_channels does not carry is the same fixture:
+        # resolve it here, before the entry is created, or every live row would land as an orphan.
+        key_raw = key
+        if channels and key not in channels:
+            tgt = twin_of({'match_key': key, 'fotmob_match_id': mid,
+                           'home_name_ar': r.get('home_ar'), 'away_name_ar': r.get('away_ar'),
+                           'kickoff_utc': ko})
+            if tgt:
+                key = tgt
         old = have.get(key) or {}
         entry = {
             'match_key': key,
@@ -412,6 +444,8 @@ def main():
             'fotmob_id_source': old.get('fotmob_id_source') or ('ys_id_same_numbering' if mid else None),
             'state': old.get('state') or 'not_read',
         }
+        if key != key_raw:
+            entry['rekeyed_from'] = old.get('rekeyed_from') or [key_raw]
         if old.get('stats'):
             entry['stats'] = old['stats']
         if old.get('h2h'):
@@ -516,6 +550,35 @@ def main():
             })
     else:
         kept = have
+
+    # ---- state refresh (parent 03:41Z: a finished match must not read not_started) ----
+    # state was carried from the previous row and only rewritten when a row was actually read, so a
+    # row created before kick-off kept saying not_started after the match ended (44 such rows on the
+    # 23:48Z file, 9 of them carrying stats). Recompute it from the clock and from match_live's
+    # status every run, for every row, read or not. postponed/cancelled keep not_started: they really
+    # have not started.
+    live_status = {}
+    for r in (live.get('rows') or []):
+        if r.get('match_key'):
+            live_status[r['match_key']] = (r.get('status') or '').lower()
+    state_fixed = 0
+    for m in kept.values():
+        if m.get('state') != 'not_started':
+            continue
+        st = live_status.get(m.get('match_key')) or str((channels.get(m.get('match_key')) or {}).get('status') or '').lower()
+        if st in ('postponed', 'cancelled', 'canceled'):
+            continue
+        ko = m.get('kickoff_utc')
+        try:
+            ko_dt = datetime.datetime.strptime(ko, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+        except Exception:
+            continue
+        if ko_dt > NOW_DT - datetime.timedelta(hours=3):
+            continue  # a match that kicked off less than 3h ago can still be starting late
+        m['state_corrected_from'] = 'not_started'
+        m['state'] = 'finished' if (m.get('stats') and st in ('finished', 'ft')) else 'not_read'
+        state_fixed += 1
+    print('STATE_FIX rows moved off not_started: %d' % state_fixed)
 
     # unkeyed_fixtures is a diagnostic: an entry whose key match_channels now carries is stale
     unkeyed, resolved = [], []

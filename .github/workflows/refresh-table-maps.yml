@@ -60,7 +60,13 @@ jobs:
           for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/build_table_maps.py
-            git add team_name_map.json league_table_map.json
+            # 2026-12-06 (owner): a tables push must carry the rebuilt manifest in the same commit. Without
+            # this, state.json is behind the two maps at every tables commit, and refresh-live's post-push
+            # verify fails on the tree it lands in - "state.json does not match the files:
+            # league_table_map.json, team_name_map.json" - which took the whole channels lane down at 09:52Z.
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            git add team_name_map.json league_table_map.json state.json
             if git diff --cached --quiet -- ; then echo "no change"; exit 0; fi
             git commit -qm "tables: team_name_map and league_table_map refreshed"
             git push origin HEAD:main && exit 0

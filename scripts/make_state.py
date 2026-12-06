@@ -23,6 +23,7 @@ MAIN = {
     "channel_alias_ar.json": "aliases",
     "match_satellite_verified.json": "matches",
     "channels_frequencies.json": "channels",
+    "news.json": "items",  # home-screen news ticker from the owner's Telegram channels (2026-12-07)
     "channel_merge_log.json": "changes",  # per-run source health + change list for the channel merge (2026-12-06); collection is the change list, so the count is real
     "league_scorers_eg.json": "competitions",  # Egyptian scorers lane (colleague, 2026-12-06): without this the state build fails for everyone
     "league_table_map.json": "competitions",

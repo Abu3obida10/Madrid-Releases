@@ -1,0 +1,42 @@
+name: refresh-news-ticker
+# Owner 2026-12-07: the home-screen news ticker. It reads the public t.me/s previews of the channels he
+# named and publishes news.json next to match_center.json. It shares refresh-live's concurrency group so
+# there is never a second writer, and it touches no file the channels lane owns.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: refresh-live
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  ticker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest tests.test_build_news_ticker
+      - name: Build the ticker
+        run: python3 scripts/build_news_ticker.py --write
+      - name: State, check, commit, push
+        run: |
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "news: home-screen ticker refresh"
+          for i in 1 2 3 4; do
+            if [ "$i" -gt 1 ]; then sleep $((i*5)); fi
+            git pull --rebase -X theirs -q origin main || true
+            python3 scripts/make_state.py >/dev/null 2>&1
+            git add -A
+            git commit -q --amend --no-edit || true
+            if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
+          done
+          echo "::error::news ticker lane could not push after 4 attempts"
+          exit 1

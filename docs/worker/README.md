@@ -1,94 +1,135 @@
-# Worker patches: pairing and crash ingest
+# Worker patches: pairing and report ingest
 
-Two self-contained worker modules, written to be applied by whoever holds the worker source. **Nothing here is
-deployed.** The launcher app side of both features is a separate lane and is not in this folder.
+Two self-contained modules, written to be applied by whoever holds the worker source. **Nothing here is
+deployed.** The launcher app side of both features is a different lane and is not in this folder.
 
-Why this folder exists, measured 2026-12-07 01:48 EET against
-`https://madrid-live.mostafahassan1582000.workers.dev`:
+The two routes live on **two different workers**, because that is what the app already talks to.
+
+## What the two workers answer today
+
+Measured 2026-12-07 01:48-01:50 EET with plain `curl`.
+
+`madrid-live.mostafahassan1582000.workers.dev` - the data worker:
 
 | path | answer |
 | --- | --- |
 | `/`, `/pair`, `/pair/`, `/health`, `/pair?code=TEST123` | `200` with the same 11-byte body `madrid-live` (catch-all) |
 | `/v1/file/nope.json` | `404` `{"ok":false,"error":"unknown_file"}` |
-| `/v1/err` (POST) | catch-all, so not a route |
 
-So there is no pairing page and no crash ingest today. The shipped launcher (v0.1.19, `com.uobidah.madridlauncher`)
-contains exactly one backend host - this worker - used for `/v1/file/{match_center,match_stats,news,team_crests}.json`
-plus `/live_ticks.json` and `/player_names_ar.json`. No `pair` path, no error endpoint, no second host.
+So there is no pairing page: `/pair` is the catch-all, not a route.
+
+`madrid-control.mostafahassan1582000.workers.dev` - the control worker, `v1.2.0`:
+
+| path | answer |
+| --- | --- |
+| `GET /` and `GET /health` | `200` `{"ok":true,"service":"madrid-control","version":"1.2.0","config_version":1,"storage":true,...}` |
+| `GET /config` | `200` real config: `screens`, `flags`, `refresh_seconds`, `data_base`, `data_files` |
+| `POST /report` | `200` `{"ok":true,"ignored":1}` - **for any body**: a crash-shaped object, `{}`, even `text/plain` |
+| `GET /reports` | `401` `{"ok":false}` - a read route exists behind some auth |
+| everything else tried (`/devices`, `/stats`, `/status`, `/debug`, `/v1/err`, `/ingest`, `/v1/report`) | `404` `{"ok":false}` |
+
+So a report endpoint exists and stores nothing: the app's diagnostics are posting into a void, and `/reports`
+is where stored reports would be read from once there is something to read.
+
+Worth knowing from `GET /config`: `data_base` is
+`https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/`, and `data_files` maps `live`,
+`state`, `cycle_stamp`, `alerts`, `favorites` to files in this repo. The control worker is pointed at the repo,
+not at the data worker, for those five.
 
 ## Files
 
-* `pairing-route.js` - `handlePair()` for `/v1/pair*`, `handlePairPage()` for `/pair`.
-* `error-ingest.js` - `handleErrorReport()` for `POST /v1/err`.
+* `pairing-route.js` - `handlePair()` for `/v1/pair*` and `handlePairPage()` for `/pair`, on **madrid-live**.
+* `error-ingest.js` - `handleReport()` for `POST /report`, on **madrid-control**.
+* `test.mjs` - every route against a fake KV. `node docs/worker/test.mjs`.
 
 ## Wiring
 
-Import both and route them **before** the catch-all that answers `madrid-live`:
+`madrid-live`, before the catch-all that answers `madrid-live`:
 
 ```js
 import { handlePair, handlePairPage } from './pairing-route.js';
-import { handleErrorReport } from './error-ingest.js';
 
-// inside the fetch handler, after `const url = new URL(request.url)`:
+// after `const url = new URL(request.url)`:
 if (url.pathname === '/pair') return handlePairPage(request, env, url);
 if (url.pathname === '/v1/pair' || url.pathname === '/v1/pair/code') return handlePair(request, env, url);
-if (url.pathname === '/v1/err') return handleErrorReport(request, env);
+```
+
+`madrid-control`, replacing the body of the existing `/report` branch (keep `GET /reports` where it is):
+
+```js
+import { handleReport } from './error-ingest.js';
+
+if (url.pathname === '/report') return handleReport(request, env);
 ```
 
 ## Bindings
 
 ```toml
-# wrangler.toml
+# madrid-live/wrangler.toml
 [[kv_namespaces]]
-binding = "PAIR_KV"       # one namespace serves both patches: pair:code:* and err:*
-id = "<from: wrangler kv namespace create PAIR_KV>"
-```
+binding = "PAIR_KV"
+id = "<wrangler kv namespace create PAIR_KV>"
 
-The shared key is a secret, never a repo value:
+# madrid-control/wrangler.toml
+[[kv_namespaces]]
+binding = "REPORT_KV"
+id = "<wrangler kv namespace create REPORT_KV>"
+
+[vars]
+REPORT_REQUIRE_KEY = "0"   # set to "1" only when every app build in the field sends the header
+```
 
 ```sh
-wrangler secret put ARDA_KEY      # must equal the key baked into the app build
+wrangler secret put ARDA_KEY   # optional; must equal the key baked into the app build
 ```
 
-`ARDA_KEY` has to be the same string the launcher ships. That makes it public in the APK by design - it stops
-background noise and dumb loops, not a determined attacker. Treat the endpoint as public and untrusted: it stores
-nothing but clipped strings, and the per-device cap is what protects the worker.
+`REPORT_REQUIRE_KEY` defaults to off on purpose: I cannot see the app's diagnostics code, so I do not know
+whether it sends a key. With it off, a report is stored either way and the row records `keyed: true|false`, so
+you can count how many callers send the header before turning the lock on. With it on, a request without the
+matching header gets `401`.
 
 ## Pairing flow
 
-1. The TV calls `POST /v1/pair/code` and gets `{ok, code, expires_in: 600}` - six characters from an alphabet
-   without `O/0/I/1`, because a person reads it off a screen.
-2. The TV shows `https://madrid-live.mostafahassan1582000.workers.dev/pair?code=CODE` (or a QR of it).
-   **That is the URL shape: the code goes in the `code` query parameter.** Opening `/pair` with no parameter
-   still works - the page asks for the code.
-3. The phone page posts `{code, payload}` to `POST /v1/pair`. Payload is optional and capped at 4 KB.
+1. TV calls `POST /v1/pair/code` -> `{ok, code, expires_in: 600}`. Six characters, alphabet without `O/0/I/1`,
+   because a person reads it off a screen.
+2. TV shows `https://madrid-live.mostafahassan1582000.workers.dev/pair?code=CODE` or a QR of it.
+   **That is the URL shape: the code goes in the `code` query parameter.** `/pair` with no parameter still
+   works; the page asks for the code.
+3. The phone page posts `{code, payload}` to `POST /v1/pair`. The payload is optional, capped at 4 KB.
 4. The TV polls `GET /v1/pair?code=CODE`: `202 {error:'pending'}`, then `200 {ok, payload}` once, then the code
    is deleted. `410 {error:'expired'}` after ten minutes.
 
-Caveat: KV is eventually consistent, so "returned once" is best effort - a second poll inside the same second can
-still see the payload. If the payload must be delivered exactly once, move the record to a Durable Object; the
-route shapes stay the same.
+KV is eventually consistent, so "returned once" is best effort: a second poll inside the same second can still
+see the payload. If the payload must be delivered exactly once, move that record to a Durable Object; the route
+shapes stay the same.
 
-## Crash ingest
+## Report contract
 
-`POST /v1/err`, header `X-Arda-Key`, body at most 4096 bytes:
+`POST /report`, body at most 4096 bytes of JSON, reply always `{ok:true, ...}` for a well-formed request so an
+old build never retries in a loop:
 
 ```json
 {"v":"0.1.19","build":"v0.1.19","screen":"live","exc":"NullPointerException","msg":"...",
  "stack":"...","model":"Chromecast HD","sdk":34,"ts":"2026-12-07T01:48:00Z","dev":"aB3dE9fG"}
 ```
 
-`dev` is a random per-install id (8-64 chars of `A-Za-z0-9_-`), not a hardware id. Every field is clipped to a
-fixed length and anything else in the body is dropped.
+* Field names are matched through aliases (`msg`/`message`, `exc`/`error`/`exception`/`type`, `stack`/`trace`,
+  `dev`/`device_id`/`install_id`, ...), each clipped to a fixed length. The whole object is also stored clipped,
+  so a payload shape I have not seen is still readable later.
+* `ignored` in the reply counts top-level keys that were dropped.
+* `dev` is a random per-install id, 8-64 chars of `A-Za-z0-9_-`, never a hardware id. A caller with no device id
+  gets a stable `anon-<16 hex>` bucket derived from IP + user agent, so one noisy client cannot spend the global
+  budget.
+* Caps: 20 per device per UTC day (`report:dev:<dev>:<yyyy-mm-dd>`, TTL 24h) and 2000 per hour across all
+  devices (`report:global:<yyyy-mm-hh>`, TTL 2h). Over a cap the reply is `{ok:true, ignored:1, stored:false}`.
+* Rows are `report:row:<iso>-<random>`, 30-day TTL, readable with
+  `wrangler kv key list --prefix report:row:` then `wrangler kv key get <key>`.
 
-Caps: 20 reports per device per UTC day (`err:dev:<dev>:<yyyy-mm-dd>`, TTL 24h) and 2000 per hour across all
-devices (`err:global:<yyyy-mm-hh>`, TTL 2h). Over a cap: `429 {"ok":false,"error":"cap"}`. Rows are stored at
-`err:row:<iso>-<random>` with a 30-day TTL and can be read back with `wrangler kv key list --prefix err:row:`.
-
-The counters are read-modify-write on KV, so they are a ceiling in practice, not exact metering. That is the right
-trade for a crash reporter; it stops a crash loop and cannot be used to bill anyone.
+The counters are read-modify-write on KV, so they are a ceiling in practice, not exact metering. That is the
+right trade for a crash reporter: it stops a crash loop and cannot be used to bill anyone.
 
 ## Not in this patch
 
-* The app side of either feature: a pairing screen, and the reporter that posts to `/v1/err`. Both need a new APK.
-* Deployment, the KV namespace creation, and the `ARDA_KEY` value.
+* The app side of either feature: a pairing screen, and a reporter that posts to `/report`. Both need a new APK.
+* Deployment, the KV namespaces, and the `ARDA_KEY` value.
+* Whatever auth already guards `GET /reports`. This patch does not touch it.

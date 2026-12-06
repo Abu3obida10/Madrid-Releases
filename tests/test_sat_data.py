@@ -63,7 +63,11 @@ class Layer(unittest.TestCase):
 
     def test_every_transponder_carries_its_source(self):
         for t in self.freqs['transponders']:
-            self.assertTrue(t['source']['url'].startswith('https://en.kingofsat.net/pos-'), t['id'])
+            # A capture row names its KingOfSat position page. A row merged from pipeline/sat_verified_extra.json
+            # comes from another source and must name that source, so every row still says where it came from.
+            kingofsat = t['source']['url'].startswith('https://en.kingofsat.net/pos-')
+            named = bool(t['source'].get('name')) and t['source']['url'].startswith('https://')
+            self.assertTrue(kingofsat or named, t['id'])
             self.assertEqual(t['source']['verified_at'], '2026-12-06')
 
     def test_no_transponder_is_written_twice(self):

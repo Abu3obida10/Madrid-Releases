@@ -36,11 +36,20 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.absp
 # where git reset --hard origin/main has just brought the newest layer and match_channels.json.
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
+# every join that needed the close-name rule is written down, with the candidate it chose, so a
+# channel that reached the published file through name similarity can be reviewed afterwards.
+NAME_LOG = os.path.join(ROOT, 'pipeline', 'ys_name_match_log.json')
+# the fetch round rides the publisher's cycle now (its own GitHub Action never fired), so it keeps its own
+# state and a written record of every round: a lane that stops has to say so.
+FETCH_STATE = os.path.join(ROOT, 'pipeline', 'ys_fetch_state.json')
+FETCH_LOG = os.path.join(ROOT, 'pipeline', 'ys_fetch_log.json')
+LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 BASE = 'https://www.ysscores.com'
 TODAY_PAGES = ['/ar/today_matches', '/ar/tomorrow_matches']
 GAP = 62          # seconds between two ysscores GETs
 PLACEHOLDERS = ('غير مدرج', 'غير متوفر', 'غير معروف', 'غير محدد', 'لا يوجد', 'بدون معلق', '-')
+STALE_H = 30
 LOOKBACK_H = 2    # keep filling rows whose kickoff just passed
 LOOKAHEAD_H = 40  # and the next day and a half
 REFRESH_H = 6     # re-check a page at most this often when it named no channel yet
@@ -164,6 +173,8 @@ def write(path, obj):
 
 
 def fetch(args):
+    global LAST_FETCH
+    LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
     max_pages = int(args.get('--max-pages', '14'))
     dry = '--dry-run' in args
     # --verify-existing also fetches rows that already carry a channel, so a second source can
@@ -225,8 +236,11 @@ def fetch(args):
             page = get(url)
         except Exception as e:
             print('  GET failed %s: %s' % (url, e))
+            if not LAST_FETCH['first_error']:
+                LAST_FETCH['first_error'] = str(e)
             continue
         got += 1
+        LAST_FETCH['pages'] = got
         info = extract(page)
         rec = {'match_key': row.get('match_key'), 'ys_match_id': mid, 'url': url,
                'home': home, 'away': away, 'competition': row.get('competition'),
@@ -236,6 +250,8 @@ def fetch(args):
         sc, rg = scope_of(info.get('channel'), row.get('competition'))
         rec['broadcast_scope'], rec['region'] = sc, rg
         rec['channel_state'] = 'listed' if info.get('channel') else 'not_listed'
+        if row['match_key'] not in have:
+            LAST_FETCH['added'] += 1
         have[row['match_key']] = rec
         print('  %-30s %-24s channel=%s commentator=%s' % (
             (home + ' - ' + away)[:30], (row.get('competition') or '')[:24],
@@ -341,6 +357,49 @@ def scope_of(channel, competition=None):
     return 'local', region
 
 
+def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
+    """Fetch a small round from inside the publisher's cycle.
+
+    The dedicated GitHub Action for this fetch never fired once (0 runs while every other scheduled
+    workflow on the repo ran), so the fetch rides the cycle that is known to run. Bounded on purpose:
+    a few pages per round, the same 62 s gap the data owner asked for, and at most one round every
+    gap_min minutes. Every round writes a line to pipeline/ys_fetch_log.json - time, pages, rows
+    added, first error - because the failure being fixed is a lane that stops without saying so.
+    """
+    state = load(FETCH_STATE, {'schema': 1})
+    try:
+        age_min = (now() - dt.datetime.strptime(state.get('last_round_at') or '',
+                                                '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+                   ).total_seconds() / 60
+    except Exception:
+        age_min = 1e9
+    if age_min < gap_min:
+        print('ys fetch round skipped: last round %.0f min ago (gap %d min)' % (age_min, gap_min))
+        return 0
+    global LAST_FETCH
+    LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
+    try:
+        fetch({'--max-pages': str(max_pages), '--verify-existing': True})
+    except SystemExit as e:
+        LAST_FETCH['first_error'] = str(e)
+    except Exception as e:
+        LAST_FETCH['first_error'] = '%s: %s' % (type(e).__name__, e)
+    entry = {'at': stamp(), 'pages': LAST_FETCH['pages'], 'rows_added': LAST_FETCH['added'],
+             'max_pages': max_pages, 'first_error': LAST_FETCH['first_error']}
+    log = load(FETCH_LOG, {'schema': 1, 'rounds': []})
+    log['rounds'] = (log.get('rounds') or []) + [entry]
+    log['rounds'] = log['rounds'][-400:]
+    log['updated'] = entry['at']
+    os.makedirs(os.path.dirname(FETCH_LOG), exist_ok=True)
+    write(FETCH_LOG, log)
+    state['schema'] = 1
+    state['last_round_at'] = entry['at']
+    write(FETCH_STATE, state)
+    print('ys fetch round %s: pages=%d rows_added=%d first_error=%s'
+          % (entry['at'], entry['pages'], entry['rows_added'], entry['first_error']))
+    return 0
+
+
 def apply_layer(args):
     dry = '--dry-run' in args
     pub = load(CHANNELS, None)
@@ -351,7 +410,86 @@ def apply_layer(args):
         print('no layer rows to apply')
         return 0
     by_key = {r.get('match_key'): r for r in pub['matches']}
-    added = pairs_added = comm_added = 0
+    # The published file is rebuilt every few minutes and its keys move with the team ids it resolves, so a layer row
+    # can lose its key while still describing the same fixture. Join on kickoff + names as a fallback, and only when
+    # that is unambiguous: a channel attached to the wrong match is worse than one that is not attached.
+    by_fixture = {}
+    for r in pub['matches']:
+        k = (r.get('kickoff_utc'), norm(r.get('home_name_ar') or r.get('home')),
+             norm(r.get('away_name_ar') or r.get('away')))
+        by_fixture.setdefault(k, []).append(r)
+
+    # the publisher now rewrites keys into a stable form and keeps the old ones on each row, so a layer row written
+    # before that change still finds its fixture through legacy_keys.
+    by_legacy = {}
+    for r in pub['matches']:
+        for lk in r.get('legacy_keys') or []:
+            by_legacy.setdefault(lk, []).append(r)
+
+    def find_row(rec):
+        row = by_key.get(rec.get('match_key'))
+        if row is not None:
+            return row, 'key'
+        old = by_legacy.get(rec.get('match_key')) or []
+        if len(old) == 1:
+            return old[0], 'legacy'
+        hits = by_fixture.get((rec.get('kickoff_utc'), norm(rec.get('home')), norm(rec.get('away')))) or []
+        if len(hits) == 1:
+            return hits[0], 'fixture'
+        # Close names: same kickoff AND same competition, ratio >= 0.80, and exactly one candidate.
+        # Parent 2026-12-06 01:49Z: a similarity rule is only safe when it cannot pick between two
+        # fixtures, so the competition has to agree too and a second candidate rejects the whole tier.
+        scored = name_candidates(rec)
+        if len(scored) == 1:
+            return scored[0][1], 'names'
+        return None, None
+
+    def name_candidates(rec):
+        a = norm((rec.get('home') or '') + (rec.get('away') or ''))
+        comp = norm(rec.get('competition') or '')
+        scored = []
+        for r in pub['matches']:
+            if r.get('kickoff_utc') != rec.get('kickoff_utc'):
+                continue
+            if norm(r.get('competition') or '') != comp:
+                continue
+            b = norm((r.get('home_name_ar') or '') + (r.get('away_name_ar') or ''))
+            ratio = difflib.SequenceMatcher(None, a, b).ratio()
+            if ratio >= 0.80:
+                scored.append((ratio, r))
+        scored.sort(key=lambda x: -x[0])
+        return scored
+
+    # One fixture can be in the layer twice: the same ysscores page fetched under two key shapes (the key moved
+    # when the publisher re-resolved the teams), with the names spelled a little differently each time. Collapse
+    # those before the join - two rows for one page are one row, and leaving both in makes the unmatched count lie.
+    def page_identity(r):
+        if r.get('ys_match_id'):
+            return ('ys', r['ys_match_id'])
+        return ('f', r.get('kickoff_utc'), norm(r.get('home') or ''), norm(r.get('away') or ''))
+    by_page = {}
+    for r in layer['matches']:
+        k = page_identity(r)
+        prev = by_page.get(k)
+        if prev is None:
+            by_page[k] = r
+            continue
+        richer = r if (r.get('channel'), r.get('commentator')) > (prev.get('channel'), prev.get('commentator')) else prev
+        other = prev if richer is r else r
+        for f in ('channel', 'commentator', 'channel_state', 'ys_match_id', 'url', 'fetched_at', 'home', 'away'):
+            if not richer.get(f) and other.get(f):
+                richer[f] = other[f]
+        richer['key_history'] = sorted(set((richer.get('key_history') or []) + (other.get('key_history') or [])
+                                           + [other.get('match_key') or '']))[-6:]
+        by_page[k] = richer
+    collapsed = len(by_page) != len(layer['matches'])
+    if collapsed:
+        print('layer rows collapsed by ysscores page: %d -> %d' % (len(layer['matches']), len(by_page)))
+        layer['matches'] = sorted(by_page.values(), key=lambda r: (r.get('kickoff_utc') or '', r.get('match_key') or ''))
+
+    added = pairs_added = comm_added = migrated = 0
+    name_hits = []
+    joined_by = {'key': 0, 'legacy': 0, 'fixture': 0, 'names': 0, 'missed': 0}
     # every pair in the file carries a scope, not only the ones this run touched: the app sorts on it
     scoped = 0
     rescore = '--rescore' in args
@@ -364,9 +502,28 @@ def apply_layer(args):
     if scoped:
         print('scope backfilled on %d pairs' % scoped)
     for rec in layer['matches']:
-        row = by_key.get(rec.get('match_key'))
+        row, how = find_row(rec)
+        joined_by[how or 'missed'] += 1
         if row is None:
             continue
+        if how != 'key' and row.get('match_key') and row['match_key'] != rec.get('match_key'):
+            # Rewrite the stored key into the publisher's current form the first time a row joins any other way,
+            # so legacy_keys is a one-cycle bridge instead of a permanent dependency.
+            old = rec.get('match_key')
+            if how == 'names':
+                name_hits.append({'from': old, 'to': row['match_key'],
+                                  'fixture': '%s - %s' % (rec.get('home'), rec.get('away')),
+                                  'candidate': '%s - %s' % (row.get('home_name_ar') or row.get('home'),
+                                                            row.get('away_name_ar') or row.get('away')),
+                                  'competition': rec.get('competition'),
+                                  'kickoff_utc': rec.get('kickoff_utc'),
+                                  'joined': how, 'at': stamp()})
+            hist = [h for h in (rec.get('key_history') or []) if h != old]
+            if old:
+                hist.append(old)
+            rec['key_history'] = hist[-6:]
+            rec['match_key'] = row['match_key']
+            migrated += 1
         changed = False
         ch, cm = rec.get('channel'), rec.get('commentator')
         if ch:
@@ -417,7 +574,50 @@ def apply_layer(args):
             if any(p.get('commentator') for p in row.get('pairs') or []):
                 row['commentator_state'] = 'announced'
             added += 1
-    if not added and not scoped:
+    # one layer row per fixture: after key migration two rows can land on the same key, keep the richer one
+    dedup = {}
+    for rec in layer['matches']:
+        k = rec.get('match_key')
+        prev = dedup.get(k)
+        if prev is None:
+            dedup[k] = rec
+            continue
+        richer = rec if (rec.get('channel'), rec.get('commentator')) > (prev.get('channel'), prev.get('commentator')) else prev
+        other = prev if richer is rec else rec
+        for f in ('channel', 'commentator', 'channel_state', 'ys_match_id', 'url', 'fetched_at'):
+            if not richer.get(f) and other.get(f):
+                richer[f] = other[f]
+        richer['key_history'] = sorted(set((richer.get('key_history') or []) + (other.get('key_history') or [])))[-6:]
+        dedup[k] = richer
+    if len(dedup) != len(layer['matches']):
+        print('layer rows deduped by key: %d -> %d' % (len(layer['matches']), len(dedup)))
+        layer['matches'] = sorted(dedup.values(), key=lambda r: (r.get('kickoff_utc') or '', r.get('match_key') or ''))
+    # a fixture that kicked off more than a day ago is no longer something the layer can usefully apply (the
+    # published row already carries whatever it learned), so the unmatched count does not grow with old rows
+    cutoff = (now() - dt.timedelta(hours=STALE_H)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    stale = [r for r in layer['matches'] if (r.get('kickoff_utc') or '') < cutoff]
+    if stale:
+        print('layer rows dropped, kickoff older than %dh: %d' % (STALE_H, len(stale)))
+        layer['matches'] = [r for r in layer['matches'] if (r.get('kickoff_utc') or '') >= cutoff]
+        collapsed = True
+    total_joined = sum(joined_by.values())
+    print('layer rows joined: %d by key, %d by legacy key, %d by kickoff+names, %d by close names, %d unmatched'
+          % (joined_by['key'], joined_by['legacy'], joined_by['fixture'], joined_by['names'], joined_by['missed']))
+    if migrated:
+        print('keys rewritten to the published form: %d (next cycle should join them by key)' % migrated)
+    if total_joined and joined_by['key'] == 0:
+        print('!! KEY JOIN FAILED: 0 of %d layer rows matched the published key. The layer is riding a fallback '
+              'path; if this is not the cycle that migrates the keys, the layer is silently detached.' % total_joined)
+    if name_hits:
+        log = load(NAME_LOG, {'schema': 1, 'matches': []})
+        log['matches'] = (log.get('matches') or []) + name_hits
+        log['matches'] = log['matches'][-300:]
+        log['updated'] = stamp()
+        os.makedirs(os.path.dirname(NAME_LOG), exist_ok=True)
+        write(NAME_LOG, log)
+        for h in name_hits:
+            print('  close-name join: %s  ->  %s  (%s)' % (h['fixture'], h['candidate'], h['competition']))
+    if not added and not scoped and not migrated and not collapsed:
         print('layer already applied - no change')
         return 0
     if dry:
@@ -432,7 +632,11 @@ def apply_layer(args):
     for m in pub['matches']:
         m['channel_state'] = channel_state_of(m)
     write(CHANNELS, pub)
-    print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped' % (added, pairs_added, comm_added, scoped))
+    if migrated or collapsed:
+        layer['updated'] = stamp()
+        write(LAYER, layer)
+    print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped, %d keys migrated' % (
+        added, pairs_added, comm_added, scoped, migrated))
     return 0
 
 

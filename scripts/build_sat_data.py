@@ -204,6 +204,10 @@ def build(raw_files, now):
                 if src not in ch['sources']:
                     ch['sources'].append(src)
 
+    overrides = {}
+    op = os.path.join(ROOT, 'pipeline', 'sat_primary_overrides.json')
+    if os.path.exists(op):
+        overrides = load(op)['channels']
     for ch in channels.values():
         # One default transponder per channel: a beam that reaches MENA wins, so the app never shows an NW-Africa
         # spot beam to an Egyptian viewer. The other transponders stay stored, just not presented.
@@ -211,6 +215,24 @@ def build(raw_files, now):
         if rows:
             mena = [x for x in rows if 'mena' in (x.get('beam') or '').lower()]
             dflt = (mena or rows)[0]
+            ov = overrides.get(ch['id'])
+            if ov:
+                # The broadcaster's own frequencies page outranks the capture for what the app shows first; the
+                # captured transponder stays as an alternate.
+                pr = ov['primary']
+                hit = [x for x in rows if round(x['frequency_mhz']) == round(pr['frequency_mhz'])
+                       and x['polarity'] == pr['polarity']]
+                if hit:
+                    dflt = hit[0]
+                else:
+                    dflt = dict(pr, satellite_id=slug(pr['satellite']), position=pos_label(pr['position']),
+                                transponder_id='%s-%s%s' % (slug(pr['satellite']),
+                                                            str(pr['frequency_mhz']).replace('.', ''), pr['polarity'].lower()),
+                                beam='MENA', encryption=None, country=None, service_name=ch['name'],
+                                source='https://www.bein.com/en/frequencies')
+                    rows.append(dflt)
+                ch['alternate_transponders'] = ov.get('alternate_transponders', [])
+                ch['primary_source'] = 'https://www.bein.com/en/frequencies'
             for x in rows:
                 x['is_default'] = x is dflt
             ch['default_transponder_id'] = dflt['transponder_id']
@@ -234,6 +256,25 @@ def build(raw_files, now):
     }
     for t in tps.values():
         coverage['by_position'][t['position']] = coverage['by_position'].get(t['position'], 0) + 1
+
+    # transponders verified outside the KingOfSat captures, merged so the layer covers the slots those captures miss
+    ep = os.path.join(ROOT, 'pipeline', 'sat_verified_extra.json')
+    if os.path.exists(ep):
+        for x in load(ep)['transponders']:
+            sid = slug(x['satellite'])
+            if sid not in sats:
+                sats[sid] = {'id': sid, 'name': x['satellite'], 'position': pos_label(x['position']),
+                             'position_deg': float(x['position'].rstrip('EW')) * (-1 if x['position'].endswith('W') else 1)}
+            tid = '%s-%s%s' % (sid, str(x['frequency_mhz']).replace('.', ''), x['polarity'].lower())
+            if tid not in tps:
+                tps[tid] = {'id': tid, 'satellite_id': sid, 'satellite': x['satellite'],
+                            'position': pos_label(x['position']), 'frequency_mhz': x['frequency_mhz'],
+                            'polarity': x['polarity'], 'symbol_rate_ksps': x.get('symbol_rate_ksps'),
+                            'fec': x.get('fec'), 'standard': x.get('standard'), 'modulation': x.get('modulation'),
+                            'beam': x.get('beam'), 'encryption': [], 'fta': None, 'service_count': None,
+                            'updated': x.get('verified_at'), 'channels': [],
+                            'source': {'url': x['source_url'], 'verified_at': x.get('verified_at'),
+                                       'name': x.get('source')}}
 
     satellites = {'schema': 'satellites/1', 'generated_at': now, 'satellites': sorted(sats.values(), key=lambda s: (s['position_deg'], s['name']))}
     frequencies = {'schema': 'sat-frequencies/1', 'generated_at': now,

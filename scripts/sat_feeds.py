@@ -176,6 +176,20 @@ def row_for_channel(name, s, vch):
     return ("drop", None)
 
 
+def transponder_sources():
+    """(frequency, polarity, position) -> source name, for the rows the layer carries from a non-KingOfSat source."""
+    p = os.path.join(ROOT, "sat_frequencies.json")
+    if not os.path.exists(p):
+        return {}
+    out = {}
+    for t in json.load(open(p, encoding="utf8")).get("transponders", []):
+        src = (t.get("source") or {})
+        name = src.get("name") or ("kingofsat" if "kingofsat" in (src.get("url") or "") else "")
+        if name and name != "kingofsat":
+            out[(round(t["frequency_mhz"]), t["polarity"], npos(t["position"]))] = name
+    return out
+
+
 def fix_positions(matches, idx, vch):
     """The page labels some 8W transponders as Nilesat 7.0W. A transponder is only kept at the stated position when
     the verified layer has it there; when exactly one verified transponder carries the same frequency and polarity
@@ -224,10 +238,14 @@ def fix_positions(matches, idx, vch):
                     stats["replaced"] += 1
                     kept.append(s)
             c["satellites"] = kept
+    srcs = transponder_sources()
     for m in matches:
         for c in m.get("channels", []):
             for s in c.get("satellites", []):
                 s["position"] = npos(s["position"])
+                k = (round(s["frequency_mhz"]), s["polarity"], s["position"])
+                if k in srcs:
+                    s["position_source"] = srcs[k]
     return stats
 
 

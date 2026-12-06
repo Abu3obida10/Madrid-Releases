@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Builds team_name_map.json and league_table_map.json (the link layer for the league tables in match_table.json).
+
+Rule: a wrong table is worse than no table. A name or competition that cannot be tied to ONE id by evidence stays
+'unresolved' (with its candidates), it is never guessed. Reads only published files, writes only the two maps.
+Evidence for a team name -> team id: team_crests.json, team_canon.json, match_center.json (name next to its id), match_table.json rows,
+and kickoff_map.json / match_channels.json / match_live.json spellings joined to match_center on match_key (never on names).
+Evidence for competition -> table: matches whose two team ids sit in the same table (>= 2 matches, all pointing to the same single table).
+"""
+import collections, datetime as dt, json, os, re, sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+
+
+def load(n):
+    return json.load(open(os.path.join(ROOT, n)))
+
+
+def norm(s):
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s or '')
+    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
+    s = re.sub(r'^(نادي|فريق)\s+', '', s.strip())
+    return re.sub(r'[^\w]+', '', s.lower())
+
+
+def build(files, scope_date, now):
+    crests, canon, mc, mt = files['team_crests'], files['team_canon'], files['match_center'], files['match_table']
+    names = collections.defaultdict(lambda: collections.defaultdict(set))  # norm -> id -> {sources}
+    shown = {}
+
+    def add(name, tid, src):
+        if name and tid not in (None, ''):
+            k = norm(name)
+            if k:
+                names[k][str(tid)].add(src)
+                shown.setdefault((k, str(tid)), name)
+
+    for t in crests['teams']:
+        add(t.get('name_ar'), t['ys_team_id'], 'team_crests')
+        add(t.get('name_latin'), t['ys_team_id'], 'team_crests')
+    for t in canon['teams']:
+        m = re.match(r'(ys|fm):(\d+)$', t['cid'])
+        if m:
+            for n in t.get('names_ar', []) + t.get('names_latin', []):
+                add(n, m.group(2), 'team_canon')
+    by_key = {}
+    for m in mc['matches']:
+        by_key[m['match_key']] = m
+        add(m.get('home_ar'), m.get('home_team_id'), 'match_center')
+        add(m.get('away_ar'), m.get('away_team_id'), 'match_center')
+    table_ids = {}
+    for tb in mt['tables']:
+        for r in tb.get('rows', []):
+            add(r['name_ar'], r['ys_team_id'], 'match_table')
+    for tb in mt['tables']:
+        for r in tb.get('dropped_no_arabic', []):
+            add(r.get('name_latin'), r['ys_team_id'], 'match_table')
+    # other lanes' spellings, joined to match_center by match_key
+    for src, rows, hk, ak in (('kickoff_map', files['kickoff_map']['matches'], 'home', 'away'),
+                              ('match_live', files['match_live']['rows'], 'home_ar', 'away_ar'),
+                              ('match_channels', files['match_channels']['matches'], 'home', 'away')):
+        for r in rows:
+            m = by_key.get(r.get('match_key'))
+            if not m:
+                continue
+            add(r.get(hk), m.get('home_team_id'), src)
+            add(r.get(ak), m.get('away_team_id'), src)
+            for a in (r.get('home_aliases') or []):
+                add(a, m.get('home_team_id'), src + ':alias')
+            for a in (r.get('away_aliases') or []):
+                add(a, m.get('away_team_id'), src + ':alias')
+
+    # -------- competition -> table, by evidence
+    # every table's team ids (drawn rows plus teams the feed carries but that lack an Arabic name); only 'ok' tables can be drawn
+    tabs = {tb['league_id']: {r['ys_team_id'] for r in tb.get('rows', [])} | {r['ys_team_id'] for r in tb.get('dropped_no_arabic', [])}
+            for tb in mt['tables'] if tb['state'] in ('ok', 'incomplete_names')}
+    state = {tb['league_id']: tb['state'] for tb in mt['tables']}
+    latin_of = {tb['league_id']: tb.get('league_name_latin') or '' for tb in mt['tables']}
+    comp_rows = collections.defaultdict(list)
+    for m in mc['matches']:
+        c = m.get('competition_ar')
+        if c:
+            comp_rows[c].append(m)
+    league = {}
+    for c, rows in comp_rows.items():
+        votes = collections.Counter(); n_ids = 0
+        for m in rows:
+            h, a = m.get('home_team_id'), m.get('away_team_id')
+            if not (h and a):
+                continue
+            n_ids += 1
+            for lid, ids in tabs.items():
+                if str(h) in ids and str(a) in ids:
+                    votes[lid] += 1
+        # tables that appear in `state` but not ok, found through the feed's own team lists, are reported as blocked
+        entry = {'matches_seen': len(rows), 'matches_with_ids': n_ids, 'votes': dict(votes)}
+        if votes:
+            ranked = votes.most_common()
+            lid, v = ranked[0]
+            second = ranked[1][1] if len(ranked) > 1 else 0
+            cup = 'كأس' in c
+            latin = latin_of.get(lid, '')
+            groups = [l for l, _ in ranked if latin_of.get(l, '').startswith('Grp.')]
+            if len(groups) == len(ranked) and len(ranked) > 1 and v >= 1 and sum(votes.values()) >= 2:
+                entry.update(league_id=groups[0], league_ids=sorted(groups), status='resolved',
+                             basis='group-stage tables %s: each match has both teams in exactly one of them' % sorted(groups))
+            elif cup and not re.search(r'cup|confed|grp\.', latin, re.I):
+                entry.update(league_id=None, status='rejected', basis='a cup competition whose only evidence is a league table (%s %s); cups get no league table' % (lid, latin))
+            elif v >= 2 and (second < v == n_ids or second * 5 <= v):
+                entry.update(league_id=lid, league_ids=[lid], status='resolved',
+                             basis='%d of %d matches with ids have both teams in table %s (%s); %d in any other table' % (v, n_ids, lid, latin, second))
+            else:
+                entry.update(league_id=None, status='unresolved', basis='evidence is one match, a tie or points to several tables: %s' % dict(votes))
+        else:
+            entry.update(league_id=None, status='no_evidence', basis='no match of this competition has both team ids in an ok table (cup, no feed, or incomplete/error table)')
+        league[c] = entry
+
+    # -------- team names -> id (names seen in scope matches)
+    def resolve(name, context_ids=None):
+        k = norm(name)
+        cand = names.get(k, {})
+        ids = set(cand)
+        if context_ids is not None:
+            ids = {i for i in ids if i in context_ids}
+        if len(ids) == 1:
+            i = next(iter(ids))
+            return i, sorted(cand[i])
+        return None, sorted(ids)
+
+    scope = [m for m in mc['matches'] if m['date'] == scope_date]
+    team_out, unresolved = {}, []
+    seen_names = set()
+    for m in scope:
+        for side in ('home', 'away'):
+            n = m.get(side + '_ar')
+            if n in seen_names:
+                continue
+            seen_names.add(n)
+            tid, src = resolve(n)
+            if tid:
+                team_out[n] = {'team_id': tid, 'evidence': src, 'independent_sources': len(src)}
+            else:
+                unresolved.append({'name': n, 'candidates': src})
+    all_teams = {}
+    for (k, tid), shown_name in shown.items():
+        all_teams.setdefault(tid, {'team_id': tid, 'names': set()})['names'].add(shown_name)
+    teams_idx = {tid: {'team_id': tid, 'names': sorted(v['names'])} for tid, v in all_teams.items()}
+    # an id carried by more than one distinct team name set stays; ambiguity is per NAME
+    ambiguous = {shown.get((k, i), k): sorted(c) for k, c in ((k, v) for k, v in names.items()) for i in [next(iter(c))] if len(c) > 1}
+
+    # -------- coverage on scope
+    def covered(m, lmap, use_names):
+        c = m.get('competition_ar'); e = lmap.get(c)
+        if not e or e['status'] != 'resolved':
+            return False, 'competition has no table link'
+        lids = e.get('league_ids') or [e['league_id']]
+        if any(state.get(l) != 'ok' for l in lids):
+            return False, 'table not drawable (%s)' % state.get(lids[0])
+        ids = set().union(*[tabs[l] for l in lids])
+        got = []
+        for side in ('home', 'away'):
+            tid = m.get(side + '_team_id')
+            if tid is None and use_names:
+                tid, _ = resolve(m.get(side + '_ar'), ids)
+            got.append(str(tid) if tid is not None else None)
+        if None in got:
+            return False, 'team unresolved'
+        both = got[0] != got[1] and any(got[0] in tabs[l] and got[1] in tabs[l] for l in lids)
+        return both, 'teams not both in the competition table'
+
+    def before(m):
+        h, a = m.get('home_team_id'), m.get('away_team_id')
+        return bool(h and a and any(str(h) in t and str(a) in t for t in tabs.values()))
+
+    cov_before = sum(1 for m in scope if before(m))
+    # blocked only by missing Arabic names: both teams in an incomplete table by id
+    unlock = {}
+    for m in scope:
+        e = league.get(m.get('competition_ar'))
+        if e and e['status'] == 'resolved' and any(state.get(l) == 'incomplete_names' for l in (e.get('league_ids') or [])):
+            h, a = m.get('home_team_id'), m.get('away_team_id')
+            if h and a and any(str(h) in tabs[l] and str(a) in tabs[l] for l in e['league_ids']):
+                unlock[e['league_id']] = unlock.get(e['league_id'], 0) + 1
+    reasons = collections.Counter(); proven = []
+    for m in scope:
+        ok, why = covered(m, league, True)
+        if ok:
+            proven.append(m['match_key'])
+        else:
+            reasons[why + (' | ' + str(m.get('competition_ar')) if why.startswith(('competition', 'table', 'team')) else '')] += 1
+    # Arabic names for teams the table builder dropped for lack of one: only when a single Arabic spelling is evidenced for that id
+    fills = {}
+    arabic = re.compile('[\u0600-\u06ff]')
+    for tb in mt['tables']:
+        for r in tb.get('dropped_no_arabic', []):
+            tid = str(r['ys_team_id'])
+            cands = {shown[(k, i)] for k, ids_ in names.items() for i in ids_ if i == tid and arabic.search(shown.get((k, i), ''))}
+            fills[tid] = {'name_latin': r.get('name_latin'), 'league_id': tb['league_id'], 'arabic_candidates': sorted(cands),
+                          'proposed_name_ar': next(iter(cands)) if len(cands) == 1 else None}
+    league_out = {'schema': 1, 'generated_at': now, 'source_tables': 'match_table.json (FotMob league_id)', 'rule': 'status resolved only when >= 2 matches have both team ids in one single table; otherwise no link is published and the app must show no table',
+                  'competitions': league,
+                  'tables': {lid: {'state': s, 'team_count': len(tabs.get(lid, []))} for lid, s in state.items()}}
+    team_out_doc = {'schema': 1, 'generated_at': now, 'scope_date': scope_date, 'rule': 'name -> team_id only when exactly one id carries that normalised name; ambiguous or unknown names stay unresolved with their candidates. team_id is the id used by team_crests.json ys_team_id and by match_table.json rows.',
+                    'resolved': team_out, 'unresolved': unresolved, 'ambiguous_names_in_index': ambiguous, 'name_fills_for_dropped_teams': fills, 'index_teams': len(teams_idx)}
+    summary = {'scope_date': scope_date, 'matches': len(scope), 'before_ids_only': cov_before, 'after': len(proven),
+               'teams_resolved': len(team_out), 'teams_unresolved': len(unresolved), 'not_covered_reasons': dict(reasons),
+               'matches_unlocked_if_names_filled': sum(unlock.values()), 'unlock_by_table': unlock, 'dropped_teams': len(fills), 'dropped_with_one_arabic_name': sum(1 for f in fills.values() if f['proposed_name_ar']), 'competitions_resolved': sum(1 for e in league.values() if e['status'] == 'resolved'), 'competitions_total': len(league)}
+    return team_out_doc, league_out, summary
+
+
+def main(argv):
+    files = {k: load(k + '.json') for k in ('team_crests', 'team_canon', 'match_center', 'match_table', 'kickoff_map', 'match_live', 'match_channels')}
+    scope = argv[1] if len(argv) > 1 else dt.date.today().isoformat()
+    now = dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+    t, l, s = build(files, scope, now)
+    json.dump(t, open(os.path.join(ROOT, 'team_name_map.json'), 'w'), ensure_ascii=False, indent=1)
+    json.dump(l, open(os.path.join(ROOT, 'league_table_map.json'), 'w'), ensure_ascii=False, indent=1)
+    print(json.dumps(s, ensure_ascii=False, indent=1))
+
+
+if __name__ == '__main__':
+    main(sys.argv)

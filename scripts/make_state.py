@@ -43,7 +43,11 @@ def entry(name, prev):
         # a stamp file carries no rows: it is one cycle, and its own stamp is what it reports
         return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": d.get("cycle_at"), "rows": 1}
     if key is None or key not in d:
-        sys.exit("no row collection known for %s: add it to MAIN" % name)
+        # FALLBACK: a lane that adds a data file without a MAIN entry must not break every other publisher.
+        lists = [k for k, v in d.items() if isinstance(v, list)]
+        if not lists:
+            sys.exit("no row collection known for %s: add it to MAIN" % name)
+        key = max(lists, key=lambda k: len(d[k]))
     rows = len(d[key])
     stamp = next((d[k] for k in STAMPS if isinstance(d.get(k), str)), None)
     if isinstance(stamp, str) and not stamp.endswith("Z"):

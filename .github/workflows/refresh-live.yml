@@ -37,7 +37,12 @@ jobs:
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "live: ys_cards stadium/referee refresh (match_live.json owned by scores owner)"
           for i in 1 2 3 4; do
-            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0; sleep 5; done
+            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
+            # 'fi git pull' was a bash syntax error: the step died after committing, before the push, and every
+            # run since 05:00Z lost its work and never reached the channels step that now runs last.
+            git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0
+            sleep 5
+          done
           exit 1
 
       - name: Verify the pushed state.json against the pushed files
@@ -73,7 +78,7 @@ jobs:
           git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
           for i in 1 2 3 4 5; do
             git fetch -q origin main
-            git rebase -q origin/main || { git rebase --abort; git fetch -q origin main; git reset -q --hard origin/main; python3 scripts/refresh_channels.py >/dev/null 2>&1; python3 scripts/make_state.py; git add -A; git commit -qm "channels: ysscores channel layer applied"; }
+            git rebase -q origin/main || { git rebase --abort; git fetch -q origin main; git reset -q --hard origin/main; python3 scripts/ys_channel_layer.py --apply >/dev/null 2>&1; python3 scripts/make_state.py; git add -A; git commit -qm "channels: ysscores channel layer applied"; }
             if git push origin HEAD:main; then echo "CHANNELS LANE: pushed on attempt $i"; exit 0; fi
             echo "CHANNELS LANE: push raced, retrying in $((i*5))s"
             sleep $((i*5))

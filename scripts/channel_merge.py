@@ -25,7 +25,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MC = os.path.join(ROOT, 'match_channels.json')
 LOG = os.path.join(ROOT, 'channel_merge_log.json')
 ALIAS = os.path.join(ROOT, 'channel_alias_ar.json')
-SOURCES = ['ysscores', 'elgoal', 'filgoal', 'live-feed', 'goal.com', 'telegram']
+SOURCES = ['ysscores', 'elgoal', 'filgoal', 'live-feed', 'goal.com', 'telegram', 'telegram-ocr',
+           'app_feed']
 
 
 def now():
@@ -203,6 +204,51 @@ def read_telegram(rows):
     return out, health
 
 
+def read_app_feed(rows):
+    """The app's own published layer (match_center) is a source in its own right.
+
+    Owner 2026-12-06: it is the most complete layer for the Egyptian league and AFC, and a merge that drops a
+    value the app already shows is a regression. It is read ONLY where match_channels carries no channel at
+    all, so the merge cannot read back its own output and call it a second source agreeing.
+    """
+    out, n = {}, 0
+    try:
+        center = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']
+    except Exception as e:  # noqa: BLE001
+        return {}, {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
+    by_key = {m['match_key']: m for m in rows}
+    for c in center:
+        k = c.get('match_key')
+        if not k or not c.get('channel_ar'):
+            continue
+        m = by_key.get(k)
+        if not m:
+            continue
+        if any(b.get('channel') for b in m.get('broadcasts') or []) or any(
+                p.get('channel') for p in m.get('pairs') or []):
+            continue  # the file already carries a channel: this layer would only echo it back
+        out.setdefault(k, []).append({'platform': None, 'channel': c['channel_ar'],
+                                      'commentator': c.get('commentator_ar')})
+        n += 1
+    return out, {'ok': True, 'matches': len(out), 'records': n}
+
+
+def read_telegram_ocr(rows):
+    """Whatever the OCR job last produced. Its own cadence; this only reads the file."""
+    path = os.path.join(ROOT, 'pipeline', 'telegram_ocr.json')
+    try:
+        doc = json.load(open(path, encoding='utf-8'))
+    except Exception as e:  # noqa: BLE001
+        return {}, {'ok': False, 'error': 'no ocr output yet (%s)' % type(e).__name__}
+    out = {}
+    for k, recs in (doc.get('matches') or {}).items():
+        out[k] = [{'platform': None, 'channel': r.get('channel'), 'commentator': None} for r in recs]
+    return out, {'ok': True, 'run_at': doc.get('run_at'),
+                 'matches': len(out), 'records': sum(len(v) for v in out.values()),
+                 'readable': (doc.get('counts') or {}).get('readable'),
+                 'unreadable': (doc.get('counts') or {}).get('unreadable')}
+
+
 def read_not_implemented(name):
     return {}, {'ok': False, 'error': 'reader not built yet (needs its page shape)'}
 
@@ -271,6 +317,10 @@ def main():
             sources[name], health[name] = read_goal_com(rows)
         elif name == 'telegram':
             sources[name], health[name] = read_telegram(rows)
+        elif name == 'telegram-ocr':
+            sources[name], health[name] = read_telegram_ocr(rows)
+        elif name == 'app_feed':
+            sources[name], health[name] = read_app_feed(rows)
         else:
             sources[name], health[name] = read_not_implemented(name)
     health = {k: dict(v, checked_at=now()) for k, v in health.items()}

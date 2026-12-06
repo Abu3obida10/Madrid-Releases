@@ -1,0 +1,36 @@
+name: telegram-ocr
+# Owner 2026-12-06: the schedule channels post pictures. Reading them is its own job, on its own cadence;
+# the channel merge only reads whatever this last produced (pipeline/telegram_ocr.json), so a slow OCR run
+# never holds the 30-minute channels lane.
+on:
+  schedule:
+    - cron: '25 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: telegram-ocr
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  ocr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: tesseract
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+      - name: Read the pictures
+        run: python3 scripts/telegram_ocr.py --write --per-channel 2
+      - name: Commit
+        run: |
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add pipeline/telegram_ocr.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "ocr: telegram schedule pictures read (own cadence)"
+          for i in 1 2 3; do
+            if [ "$i" -gt 1 ]; then sleep $((i*5)); fi
+            git pull --rebase -X theirs -q origin main || true
+            if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
+          done
+          exit 1

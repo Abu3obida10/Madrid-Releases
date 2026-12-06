@@ -34,7 +34,9 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 INDEX = 'https://webws.365scores.com/web/competitions/?' + P
 STANDINGS = 'https://webws.365scores.com/web/standings/?' + P + '&competitions=%s'
-SEARCH = 'https://webws.365scores.com/web/search/?' + P + '&query=%s'
+SEARCH = 'https://webws.365scores.com/web/search/?' + P + '&sports=1&query=%s'
+# sports=1 is not decoration: without it the search endpoint answers with an empty body, so the fallback
+# for a competition that is not in today's index never fired (2026-12-06).
 
 
 def get(url):
@@ -90,14 +92,20 @@ def search_id(name):
 
 
 def pick(index, name):
-    """(id, 365name) for our competition name, or (None, None). Exact normalised match wins;
-    a unique one-way containment is accepted; anything else stays unlinked."""
+    """(id, 365name) for our competition name, or (None, None).
+
+    Exact normalised match wins. A candidate that is a SHORTER form of our name (our name contains it) is
+    accepted only when it is the single such candidate. The other direction is refused: a candidate whose name
+    carries extra qualifying words describes a different competition - "دوري الدرجة الأولى السعودي" is not
+    "الدوري السعودي" - and accepting it published the Saudi second division under the Pro League's name
+    (parent 2026-12-06).
+    """
     k = norm(name)
     if not k:
         return None, None
     if k in index and len(index[k]) == 1:
         return index[k][0]
-    hits = [v for kk, vs in index.items() if kk and (k in kk or kk in k) for v in vs]
+    hits = [v for kk, vs in index.items() if kk and kk in k for v in vs]
     if len(hits) == 1:
         return hits[0]
     return None, None
@@ -155,12 +163,45 @@ def coherence(new_rows, old_rows, feed_rows, dropped_no_arabic, state):
             'row_issues_n': len(issues), 'row_issues': issues[:10]}
 
 
+def audit(doc):
+    """Re-check every published table's 365 id against the name 365scores returns for it.
+
+    Read-only: no file is written. This is the check that would have caught table 536 carrying the Saudi second
+    division under "الدوري السعودي" (parent 2026-12-06).
+    """
+    bad = []
+    for t in doc['tables']:
+        cid = str(t.get('source_competition_id') or '')
+        ours = t.get('league_name_ar') or t.get('league_name_latin') or ''
+        if not cid:
+            print('  %-7s %-30s no 365 id recorded' % (t.get('league_id'), ours))
+            continue
+        try:
+            d = get(STANDINGS % cid)
+        except Exception as e:
+            print('  %-7s %-30s id %-7s GET failed: %s' % (t.get('league_id'), ours, cid, e))
+            continue
+        time.sleep(1)
+        named = ((d.get('competitions') or [{}])[0] or {}).get('name') or ''
+        ok = bool(named) and norm(named) == norm(ours)
+        print('  %-7s %-30s id %-7s 365 says %-32s %s'
+              % (t.get('league_id'), ours, cid, named, 'ok' if ok else 'MISMATCH'))
+        if not ok:
+            bad.append((t.get('league_id'), ours, cid, named))
+    print('tables whose 365 id does not match the name 365 returns: %d' % len(bad))
+    for b in bad:
+        print('  MISLABELLED league %s: label %r, id %s is %r' % b)
+    return 0
+
+
 def main():
     write = '--write' in sys.argv
     only = []
     if '--only' in sys.argv:
         only = sys.argv[sys.argv.index('--only') + 1:]
     doc = json.load(open(TABLE, encoding='utf-8'))
+    if '--audit' in sys.argv:
+        return audit(doc)
     lmap = json.load(open(LMAP, encoding='utf-8'))
     tmap = json.load(open(TMAP, encoding='utf-8'))
     by_league = {t['league_id']: t for t in doc['tables']}
@@ -172,14 +213,22 @@ def main():
 
     index = competition_index()
     print('365 index: %d named competitions with standings' % len(index))
-    stats = {'linked': 0, 'unlinked': 0, 'updated': 0, 'added': 0, 'no_table': 0, 'rows': 0}
+    stats = {'linked': 0, 'unlinked': 0, 'updated': 0, 'added': 0, 'no_table': 0, 'rows': 0, 'refused': 0}
     added_names = []
     for comp, info in (lmap.get('competitions') or {}).items():
         if only and comp not in only:
             continue
         if info.get('status') != 'resolved':
-            stats['unlinked'] += 1
-            continue
+            # Parent 2026-12-06: a table already published under this competition is rebuilt from its own label
+            # when --only names it, even after the link map has lost the evidence for the link. A table nobody
+            # rebuilds is how the Saudi second division sat under the Pro League's name for a day.
+            old_tbl = next((t for t in doc['tables'] if (t.get('league_name_ar') or '') == comp), None)
+            if not (only and old_tbl):
+                stats['unlinked'] += 1
+                continue
+            info = {'league_id': old_tbl.get('league_id')}
+            print('  %s has no resolved link; rebuilding its published table (league %s) from its own label'
+                  % (comp, info['league_id']))
         cid, cname = pick(index, comp)
         if not cid:
             cid, cname = search_id(comp)
@@ -195,6 +244,13 @@ def main():
             print('  standings GET failed for %s (id %s): %s' % (comp, cid, e))
             continue
         time.sleep(1)
+        # Parent 2026-12-06: check the id against the name 365scores returns, not against our own string. A table
+        # that is not the competition written on its label is worse than no table.
+        named = ((d.get('competitions') or [{}])[0] or {}).get('name') or ''
+        if named and norm(named) != norm(comp):
+            stats['refused'] = stats.get('refused', 0) + 1
+            print('  REFUSED %s: 365 id %s is %r - not this competition' % (comp, cid, named))
+            continue
         groups = d.get('standings') or []
         rows_src = []
         for g in groups:
@@ -246,7 +302,7 @@ def main():
             added_names.append('%s -> league %s (%d rows)' % (comp, league_id, len(new_rows)))
         stats['rows'] += len(new_rows)
 
-    print('linked=%(linked)d unlinked=%(unlinked)d no_table=%(no_table)d updated=%(updated)d added=%(added)d rows=%(rows)d' % stats)
+    print('linked=%(linked)d unlinked=%(unlinked)d no_table=%(no_table)d refused=%(refused)d updated=%(updated)d added=%(added)d rows=%(rows)d' % stats)
     for a in added_names:
         print('  ADDED', a)
     # local safety net for the publisher's regression guard: a rebuild must never carry fewer

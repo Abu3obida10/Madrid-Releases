@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Guard tests
+        run: python3 -m unittest tests.test_competition_tables_guard
       - name: Build the two competition files
         run: python3 scripts/build_competition_tables.py --write
       - name: Build the player name map

@@ -46,6 +46,7 @@ STANDINGS = 'https://webws.365scores.com/web/standings/?' + P + '&competitions=%
 STATS = 'https://webws.365scores.com/web/stats/?' + P + '&competitions=%s'
 
 OUT_STANDINGS = os.path.join(ROOT, 'competition_standings.json')
+LOG = os.path.join(ROOT, 'pipeline', 'competition_tables_log.json')
 OUT_SCORERS = os.path.join(ROOT, 'competition_scorers.json')
 
 # feed competition string -> (365 competition id, the name 365 must answer with, why this id)
@@ -453,19 +454,109 @@ def nonnull(o):
     return 0 if o is None else 1
 
 
+def guard_nonnull(o, path=()):
+    """Non-null count for the thinning guard.
+
+    Owner 2026-12-07: it skips the published_table.diff list - a comparison against match_table.json that
+    empties when the two sources agree, so counting it made an unchanged table look thinner and refused the
+    publish - and it skips the raw crest cell, because a crest is compared by team name instead (crest_teams
+    below): when a table is re-sorted the crests swap positions, and a count cannot tell that from a crest
+    disappearing. Everything else counts, including the rest of published_table (agrees, diff_n,
+    published_rows, league_id), so a real loss inside it is still caught.
+    """
+    if isinstance(o, dict):
+        return sum(guard_nonnull(v, path + (k,)) for k, v in o.items()
+                   if k != 'crest' and not (k == 'diff' and path and path[-1] == 'published_table'))
+    if isinstance(o, list):
+        return sum(guard_nonnull(v, path) for v in o)
+    return 0 if o is None else 1
+
+
+def crest_teams(doc):
+    """The teams that carry a crest, by name. A crest that moves with its team is not a lost crest.
+
+    Owner 2026-12-07: the count comparison flagged a re-sorted table (crests swapping rows) as thinning.
+    Comparing the set of team names that have a crest keeps the guard honest - a crest that really disappears
+    takes its team name out of the set and is refused - without reacting to the order.
+    """
+    out = set()
+    for rec in (doc.get('competitions') or {}).values():
+        for t in rec.get('tables') or []:
+            for r in t.get('rows') or []:
+                if r.get('crest') and r.get('name_ar'):
+                    out.add(norm(r.get('name_ar')))
+    return out
+
+
+def row_cells(rec):
+    """Every scalar cell of a competition record, keyed by (table, team, column)."""
+    out = {}
+    for t in rec.get('tables') or []:
+        key = (t.get('group_num'), t.get('name_ar'))
+        for r in t.get('rows') or []:
+            for k, v in r.items():
+                if not isinstance(v, (dict, list)):
+                    out[(key, r.get('name_ar'), k)] = v
+    return out
+
+
+def log_changes(path, old, new):
+    """The cells this run changed to a new value from the source, so an update is visible as an update.
+
+    Owner 2026-12-07: a value the source moved (a goal added, a played count up) is not a loss, and it must
+    leave a line. The served file stays clean - this goes to pipeline/competition_tables_log.json.
+    """
+    try:
+        entries = []
+        for name, rec in (new.get('competitions') or {}).items():
+            o = (old.get('competitions') or {}).get(name)
+            if not o:
+                continue
+            oc, nc = row_cells(o), row_cells(rec)
+            for k, v in oc.items():
+                w = nc.get(k)
+                if k in nc and v != w and v is not None and w is not None:
+                    entries.append({'competition': name, 'table': k[0], 'team': k[1], 'column': k[2],
+                                    'published': v, 'now': w})
+        if not entries:
+            return
+        doc = {'schema': 1, 'block': 'competition-tables-log', 'runs': []}
+        if os.path.exists(LOG):
+            doc = json.load(open(LOG, encoding='utf-8'))
+        doc['runs'] = ([{'at': stamp(), 'file': os.path.basename(path), 'changed_cells': len(entries),
+                         'changes': entries}] + (doc.get('runs') or []))[:20]
+        doc['updated_at'] = stamp()
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        json.dump(doc, open(LOG, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('change log: %d cell(s) updated from the source in %s' % (len(entries), os.path.basename(path)))
+    except Exception as e:  # noqa: BLE001 - a log must never block a publish
+        print('change log skipped: %s' % e)
+
+
 def write(path, doc, guard=True):
-    if guard and os.path.exists(path):
-        before = nonnull(json.load(open(path, encoding='utf-8')))
-        after = nonnull(doc)
-        print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
-        if after < before:
-            print('REFUSING to write %s: this build would thin the file' % path)
+    old = None
+    if os.path.exists(path):
+        old = json.load(open(path, encoding='utf-8'))
+    if guard and old is not None:
+        before = guard_nonnull(old)
+        after = guard_nonnull(doc)
+        print('%s non-null %d -> %d (%+d) [published_table.diff not counted]' % (
+            os.path.basename(path), before, after, after - before))
+        lost_crests = sorted(crest_teams(old) - crest_teams(doc))
+        if after < before or lost_crests:
+            if after < before:
+                print('REFUSING to write %s: this build would thin the file (%d -> %d)' % (path, before, after))
+            if lost_crests:
+                print('REFUSING to write %s: %d team(s) lost their crest: %s' % (
+                    path, len(lost_crests), ', '.join(lost_crests[:8])))
             return False
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=False)
     os.replace(tmp, path)
     print('written', path)
+    if old is not None:
+        log_changes(path, old, doc)
     return True
 
 

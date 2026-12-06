@@ -4,6 +4,7 @@ Owner 2026-12-07: kingofsat is the channel directory; satelliweb carries no chan
 1 MHz is the same frequency, and 7.3W and 7.0W are one physical position - neither is a disagreement.
 """
 import importlib.util
+import json
 import os
 import unittest
 
@@ -89,6 +90,73 @@ class Confirm(unittest.TestCase):
         ch = {'channel_id': 'tod', 'channel_ar': 'TOD', 'satellites': []}
         side = bkc.build(self.dir, {'channels': [ch]})
         self.assertEqual(side['our_channels'][0]['source_count'], 1)
+
+
+def op(channel_id='beinsports1', frequency_mhz=10810, polarity='H', position='26.0E', operator='op'):
+    return {channel_id: [{'operator': operator, 'url': 'https://example.invalid/page',
+                          'published': '2026-12-01', 'read_at': '2026-12-07',
+                          'position': position, 'frequency_mhz': frequency_mhz, 'polarity': polarity,
+                          'symbol_rate_ksps': 27500, 'fec': '2/3'}]}
+
+
+class OperatorConfirmation(unittest.TestCase):
+    """A broadcaster's own published transponder is a second source, under the same tolerance rule."""
+
+    def setUp(self):
+        self.dir = bkc.parse(HTML)
+
+    def test_the_operator_page_confirms_what_the_directory_does_not(self):
+        ch = ours(satellites=[{'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H'}])
+        side = bkc.build(self.dir, {'channels': [ch]}, op(frequency_mhz=11919))
+        rec = side['our_channels'][0]
+        self.assertEqual(rec['source_count'], 2)
+        self.assertEqual(rec['entries'][0]['confirmed_by'], 'operator')
+        self.assertEqual(side['counts']['confirmed_by_operator'], 1)
+        self.assertEqual(side['unconfirmed'], [])
+
+    def test_an_operator_row_off_by_more_than_one_megahertz_does_not_confirm(self):
+        # 11920.5 is 1.5 MHz from 11919: the tolerance is not widened to make it agree
+        ch = ours(satellites=[{'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H'}])
+        side = bkc.build(self.dir, {'channels': [ch]}, op(frequency_mhz=11920.5))
+        self.assertEqual(side['our_channels'][0]['source_count'], 1)
+        self.assertEqual(len(side['unconfirmed']), 1)
+
+    def test_the_wrong_polarity_from_the_operator_does_not_confirm(self):
+        ch = ours(satellites=[{'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H'}])
+        side = bkc.build(self.dir, {'channels': [ch]}, op(frequency_mhz=11919, polarity='V'))
+        self.assertEqual(side['our_channels'][0]['source_count'], 1)
+
+    def test_the_operator_confirms_only_the_channel_it_names(self):
+        ch = ours(satellites=[{'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H'}])
+        side = bkc.build(self.dir, {'channels': [ch]}, op(channel_id='some-other-channel', frequency_mhz=11919))
+        self.assertEqual(side['our_channels'][0]['source_count'], 1)
+
+    def test_a_directory_row_outside_the_tolerance_is_kept_as_a_disagreement(self):
+        # the real case: kingofsat lists thmanyah at 11920.2 H, the operator and our ledger say 11919 H
+        directory = bkc.parse(HTML) + [{'position': '26.0E', 'satellite': 'Badr 8 8', 'frequency_mhz': 11920.2,
+                                        'polarity': 'H', 'symbol_rate_ksps': 27500, 'fec': '3/4',
+                                        'standard': 'DVB-S2', 'modulation': '8PSK', 'channel': 'Thmanayh.1',
+                                        'country': 'undefined', 'packages': '', 'encryption': 'Clear'}]
+        ch = ours(channel_id='thmanyah1', ledger_name='Thmanyah.1',
+                  satellites=[{'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H'}])
+        side = bkc.build(directory, {'channels': [ch]}, op('thmanyah1', frequency_mhz=11919))
+        entry = side['our_channels'][0]['entries'][0]
+        self.assertEqual(entry['confirmed_by'], 'operator')
+        self.assertIsNone(entry['kingofsat'])
+        self.assertEqual(entry['kingofsat_outside_tolerance']['frequency_mhz'], 11920.2)
+        self.assertEqual(entry['kingofsat_outside_tolerance']['delta_mhz'], 1.2)
+
+    def test_the_served_file_carries_a_number_and_never_a_source_name(self):
+        ch = ours(satellites=[{'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H'}])
+        ours_doc = {'channels': [ch], 'counts': {}}
+        side = bkc.build(self.dir, ours_doc, op(frequency_mhz=11919))
+        served = bkc.annotate(ours_doc, side)
+        self.assertEqual(served['channels'][0]['source_count'], 2)
+        self.assertEqual(served['channels'][0]['satellites'][0]['source_count'], 2)
+        self.assertEqual(served['counts']['with_two_sources'], 1)
+        blob = json.dumps(served, ensure_ascii=False)
+        for word in ('operator', 'kingofsat', 'example.invalid'):
+            self.assertNotIn(word, blob)
 
 
 if __name__ == '__main__':

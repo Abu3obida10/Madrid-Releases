@@ -31,6 +31,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'kingofsat_channels.json')
 FREQ = os.path.join(ROOT, 'channels_frequencies.json')
+OPERATOR = os.path.join(ROOT, 'data', 'operator_confirmations.json')
 
 POSITIONS = ('26E', '7W', '8W')
 URL = 'https://en.kingofsat.net/pos-%s'
@@ -103,8 +104,43 @@ def fetch(pos):
         return r.read().decode('utf-8', 'replace')
 
 
-def confirmed(channel, directory):
-    """Which of this channel's satellite entries the directory confirms, and which it does not."""
+def load_operator(path=OPERATOR):
+    """A broadcaster's own published transponder, per channel_id.
+
+    Curated in a data file, never fetched at build time: the page names a source, so it stays in a file the
+    worker does not serve. A missing file means no operator confirmation, never a crash.
+    """
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        doc = json.load(f)
+    out = {}
+    for src in doc.get('sources') or []:
+        meta = {'operator': src.get('operator'), 'url': src.get('url'),
+                'published': src.get('published'), 'read_at': src.get('read_at')}
+        for cid in src.get('channels') or []:
+            for e in src.get('entries') or []:
+                out.setdefault(cid, []).append(dict(e, **meta))
+    return out
+
+
+def operator_hit(channel_id, entry, operator):
+    """The operator's own row for this satellite entry, under the same position, polarity and tolerance rule."""
+    for e in (operator or {}).get(channel_id) or []:
+        if (pos_key(e.get('position')) == pos_key(entry.get('position'))
+                and (e.get('polarity') or '').upper() == (entry.get('polarity') or '').upper()
+                and abs(float(e['frequency_mhz']) - float(entry.get('frequency_mhz'))) <= TOL_MHZ):
+            return e
+    return None
+
+
+def confirmed(channel, directory, operator=None):
+    """Which of this channel's satellite entries a second source confirms, and which nothing confirms.
+
+    Two sources count: the directory, and the operator's own published transponder. A directory row at the
+    same position and polarity but outside the tolerance is kept as a disagreement, never rounded into
+    agreement and never hidden.
+    """
     key = norm_name(channel.get('ledger_name') or channel.get('channel_ar'))
     cands = [d for d in directory if norm_name(d['channel']) == key]
     good, bad = [], []
@@ -116,51 +152,82 @@ def confirmed(channel, directory):
                     and abs(float(d['frequency_mhz']) - float(s.get('frequency_mhz'))) <= TOL_MHZ):
                 hit = d
                 break
-        (good if hit else bad).append({'entry': s, 'kingofsat': hit})
+        near = None
+        if hit is None:
+            for d in cands:
+                if (d['position'] == pos_key(s.get('position'))
+                        and (d.get('polarity') or '').upper() == (s.get('polarity') or '').upper()):
+                    delta = abs(float(d['frequency_mhz']) - float(s.get('frequency_mhz')))
+                    if near is None or delta < near['delta_mhz']:
+                        near = {'position': d['position'], 'polarity': d['polarity'],
+                                'frequency_mhz': d['frequency_mhz'], 'delta_mhz': round(delta, 3)}
+        op = operator_hit(channel.get('channel_id'), s, operator)
+        rec = {'entry': s, 'kingofsat': hit, 'operator': op, 'kingofsat_outside_tolerance': near}
+        (good if (hit or op) else bad).append(rec)
     return key, good, bad, len(cands)
 
 
-def build(directory, ours):
-    channels, confirmed_n, partial = [], 0, []
+def build(directory, ours, operator=None):
+    channels, confirmed_n, operator_n, partial = [], 0, 0, []
     for ch in ours.get('channels') or []:
         entries = ch.get('satellites') or []
         if not entries:
             channels.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
                              'source_count': 1, 'note': 'no satellite entry (app-only platform)'})
             continue
-        key, good, bad, cands = confirmed(ch, directory)
+        key, good, bad, cands = confirmed(ch, directory, operator)
         count = 2 if entries and not bad else 1
         if count == 2:
             confirmed_n += 1
+            if any(g['operator'] and not g['kingofsat'] for g in good):
+                operator_n += 1
         elif bad:
             partial.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
                             'unconfirmed': [{'position': b['entry'].get('position'),
                                              'frequency_mhz': b['entry'].get('frequency_mhz'),
                                              'polarity': b['entry'].get('polarity')} for b in bad],
-                            'kingofsat_candidates': cands})
+                            'kingofsat_candidates': cands,
+                            'operator_candidates': len((operator or {}).get(ch.get('channel_id')) or [])})
         channels.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
                          'match_key': key, 'candidates': cands, 'source_count': count,
                          'entries': [{'position': g['entry'].get('position'),
                                       'frequency_mhz': g['entry'].get('frequency_mhz'),
                                       'polarity': g['entry'].get('polarity'),
-                                      'confirmed': bool(g['kingofsat']),
+                                      'confirmed_by': ('kingofsat' if g['kingofsat']
+                                                       else ('operator' if g['operator'] else None)),
                                       'kingofsat': ({'position': g['kingofsat']['position'],
                                                      'frequency_mhz': g['kingofsat']['frequency_mhz'],
                                                      'polarity': g['kingofsat']['polarity'],
                                                      'symbol_rate_ksps': g['kingofsat']['symbol_rate_ksps'],
                                                      'fec': g['kingofsat']['fec']}
-                                                    if g['kingofsat'] else None)} for g in good + bad]})
+                                                    if g['kingofsat'] else None),
+                                      'kingofsat_outside_tolerance': g['kingofsat_outside_tolerance'],
+                                      'operator': ({'operator': g['operator']['operator'],
+                                                    'url': g['operator']['url'],
+                                                    'published': g['operator']['published'],
+                                                    'read_at': g['operator']['read_at'],
+                                                    'position': g['operator']['position'],
+                                                    'frequency_mhz': g['operator']['frequency_mhz'],
+                                                    'polarity': g['operator']['polarity'],
+                                                    'symbol_rate_ksps': g['operator'].get('symbol_rate_ksps'),
+                                                    'fec': g['operator'].get('fec')}
+                                                   if g['operator'] else None)} for g in good + bad]})
     side = {'schema': 1, 'block': 'kingofsat-channels',
             'source': {'site': 'kingofsat', 'urls': [URL % p for p in POSITIONS],
                        'read': 'channel directory per satellite: transponder rows then the channels they carry'},
             'rules': {'frequency_tolerance_mhz': TOL_MHZ,
                       'position_alias': {k: v for k, v in POS_ALIAS.items() if k != v},
                       'confirmation': ('a channel is confirmed only when every satellite entry is found at the '
-                                       'same position, the same polarity and within the tolerance')},
+                                       'same position, the same polarity and within the tolerance'),
+                      'operator_confirmation': ('a broadcaster page confirms only the channels it names, at the '
+                                                'position and polarity it publishes and within the same '
+                                                'tolerance; it is read from data/operator_confirmations.json, '
+                                                'never fetched at build time')},
             'counts': {'satellites': len(POSITIONS), 'transponders': len({(d['position'], d['frequency_mhz'],
                                                                           d['polarity']) for d in directory}),
                        'channels': len(directory), 'our_channels': len(channels),
-                       'confirmed': confirmed_n, 'unconfirmed': len(partial)},
+                       'confirmed': confirmed_n, 'confirmed_by_operator': operator_n,
+                       'unconfirmed': len(partial)},
             'unconfirmed': partial,
             'directory': [{'position': d['position'], 'satellite': d['satellite'],
                            'frequency_mhz': d['frequency_mhz'], 'polarity': d['polarity'],
@@ -187,7 +254,7 @@ def annotate(ours, side):
                             and abs(float(e['frequency_mhz']) - float(s.get('frequency_mhz'))) <= TOL_MHZ):
                         hit = e
                         break
-            s['source_count'] = 2 if (hit and hit.get('confirmed')) else 1
+            s['source_count'] = 2 if (hit and hit.get('confirmed_by')) else 1
     out['counts'] = dict(out.get('counts') or {})
     out['counts']['with_two_sources'] = sum(1 for c in out.get('channels') or [] if c.get('source_count') == 2)
     return out
@@ -211,9 +278,13 @@ def main(argv=None):
         return 1
 
     ours = json.load(open(FREQ, encoding='utf-8'))
-    side = build(directory, ours)
+    operator = load_operator()
+    side = build(directory, ours, operator)
+    print('operator confirmations: %d channel(s) from %s'
+          % (len(operator), os.path.relpath(OPERATOR, ROOT)))
     print('directory: %(channels)d channels on %(transponders)d transponders' % side['counts'])
-    print('our channels confirmed by the directory: %(confirmed)d of %(our_channels)d, unconfirmed %(unconfirmed)d'
+    print('our channels confirmed by a second source: %(confirmed)d of %(our_channels)d '
+          '(of them operator-only %(confirmed_by_operator)d), unconfirmed %(unconfirmed)d'
           % side['counts'])
     for u in side['unconfirmed']:
         print('  unconfirmed: %s %s' % (u['channel_id'], u['unconfirmed']))

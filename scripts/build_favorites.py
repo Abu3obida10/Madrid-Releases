@@ -187,6 +187,15 @@ def main():
                    'claimed. Channels come from match_channels.broadcasts: every platform/channel/commentator '
                    'pair known for the fixture, deduped on the triple.'),
         'sources': {
+            # legacy keys kept on purpose: a consumer that keys on them must not break, and the
+            # regression guard reads a dropped key as a lost field. Each says what it now is.
+            'filgoal': 'not read by this file since 2026-12-06T00:24Z - the derived file carries per-source '
+                       'kickoff evidence only where match_channels has it (kickoff_sources)',
+            'fotmob': 'not read by this file since 2026-12-06T00:24Z - fixture ids are carried per match_key '
+                      'from the previous build, never re-read',
+            'bbc_sport': 'not read by this file since 2026-12-06T00:24Z',
+            'arbkoora': 'not read by this file since 2026-12-06T00:24Z',
+            'kooora': 'not read by this file since 2026-12-06T00:24Z',
             'match_channels': 'channels lane file in this repo (channels + per-source kickoff evidence)',
             'match_center': 'fixture list and state (worker lane) - reaches this file through the channels lane',
             'note': 'derived file: no FotMob/FilGoal/BBC read of its own since 2026-12-06T00:24Z',

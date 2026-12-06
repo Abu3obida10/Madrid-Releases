@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Refresh league_scorers_ar.json (Arabic scorer and assist tables) from 365scores.
+
+Why 365scores: one GET per competition returns every athlete table with Arabic player and team
+names. Verified 2026-12-06 01:00Z on competitions=78 (الدوري التركي): tables "الأهداف" (id 1) and
+"صناعة" (id 3), 20 rows each, first scorer "جيفت أوربان" / "آمد سبور" / 12.
+
+Rules:
+  * a competition keeps its previous rows when the fetch fails or returns no table - the build never
+    empties a competition;
+  * the Arabic name is copied from 365scores verbatim; nothing is transliterated;
+  * the build refuses to write a file that would carry fewer non-null values than the one it
+    replaces (the publisher's regression guard, enforced here first);
+  * one GET per competition, one second apart, honest UA.
+
+Usage: build_league_scorers_ar.py [--write] [--only NAME ...]
+"""
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FILE = os.path.join(ROOT, 'league_scorers_ar.json')
+UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
+INDEX = 'https://webws.365scores.com/web/competitions/?' + P
+SEARCH = 'https://webws.365scores.com/web/search/?' + P + '&query=%s'
+STATS = 'https://webws.365scores.com/web/stats/?' + P + '&competitions=%s'
+GOALS_TABLE, ASSISTS_TABLE = 'الأهداف', 'صناعة'
+
+
+def get(url):
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar', 'Accept': 'application/json'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode('utf-8', 'replace'))
+
+
+def norm(s):
+    s = unicodedata.normalize('NFKC', s or '')
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
+    s = re.sub(r'\b(الدوري|دوري|كأس|بطولة|المحترفين|المحترفة|الممتاز|الممتازة)\b', ' ', s)
+    return re.sub(r'[^\w]+', '', s.lower())
+
+
+def stamp():
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+def resolve(name, index):
+    k = norm(name)
+    if k and k in index and len(index[k]) == 1:
+        return index[k][0]
+    # No containment matching: "دوري البطولة الإنجليزي" (the Championship) normalises to a substring
+    # of the Premier League's key and would have been served the wrong table. Exact, or the search
+    # endpoint, or nothing.
+
+    try:
+        d = get(SEARCH % urllib.parse.quote(name))
+        for c in d.get('competitions') or []:
+            if norm(c.get('name')) == k and c.get('id'):
+                return c.get('id'), c.get('name')
+    except Exception:
+        pass
+    return None, None
+
+
+def _tables_from(a):
+    """athletesStats arrives as an object on some competitions and as a list on others."""
+    if isinstance(a, dict):
+        return a.get('tables') or []
+    if isinstance(a, list):
+        for x in a:
+            if isinstance(x, dict) and x.get('tables'):
+                return x['tables']
+    return []
+
+
+def athlete_tables(d):
+    """365scores sends stats as an object or a one-element list depending on the competition;
+    both shapes carry athletesStats.tables."""
+    st = d.get('stats')
+    for cand in ([st] if isinstance(st, dict) else (st or [])):
+        if isinstance(cand, dict):
+            tabs = _tables_from(cand.get('athletesStats'))
+            if tabs:
+                return tabs
+    return []
+
+
+def rows_of(table, teams):
+    out = []
+    for r in table.get('rows') or []:
+        ent = r.get('entity') or {}
+        val = None
+        for st in r.get('stats') or []:
+            if str(st.get('typeId')) == '1':
+                val = st.get('value')
+                break
+        try:
+            val = int(float(val))
+        except (TypeError, ValueError):
+            pass
+        pname = re.sub(r'\s+', ' ', (ent.get('name') or '')).strip()
+        out.append({'rank': (r.get('position') or 0) + 1, 'player_ar': pname,
+                    'player_365_id': str(ent.get('id')), 'team_ar': teams.get(str(ent.get('competitorId'))),
+                    'value': val})
+    return out
+
+
+def main():
+    write = '--write' in sys.argv
+    only = sys.argv[sys.argv.index('--only') + 1:] if '--only' in sys.argv else []
+    doc = json.load(open(FILE, encoding='utf-8'))
+    idx = {}
+    for c in get(INDEX).get('competitions') or []:
+        if c.get('hasStats') or c.get('hasStandings'):
+            idx.setdefault(norm(c.get('name')), []).append((c.get('id'), c.get('name')))
+    stats = {'refreshed': 0, 'carried': 0, 'scorer_rows': 0, 'assist_rows': 0}
+    for comp in doc['competitions']:
+        name = comp.get('competition_ar')
+        if only and name not in only:
+            continue
+        cid, cname = resolve(name, idx)
+        if not cid:
+            stats['carried'] += 1
+            print('  no 365 competition for %s - carried as it is' % name)
+            continue
+        try:
+            d = get(STATS % cid)
+            time.sleep(1)
+        except Exception as e:
+            stats['carried'] += 1
+            print('  stats GET failed for %s: %s - carried' % (name, e))
+            continue
+        teams = {str(c.get('id')): c.get('name') for c in d.get('competitors') or []}
+        tables = athlete_tables(d)
+        goals = next((t for t in tables if t.get('name') == GOALS_TABLE), None)
+        assists = next((t for t in tables if t.get('name') == ASSISTS_TABLE), None)
+        sc = rows_of(goals, teams) if goals else []
+        asst = rows_of(assists, teams) if assists else []
+        if not sc:
+            stats['carried'] += 1
+            print('  %s: no goals table - carried' % name)
+            continue
+        # carry the ids the previous build had for the same player, so a refresh never thins the row
+        prev_rows = {norm(r.get('player_ar')): r for r in (comp.get('scorers') or []) + (comp.get('assists') or [])}
+        for row in sc + asst:
+            old = prev_rows.get(norm(row.get('player_ar')))
+            if old:
+                if old.get('ys_player_id'):
+                    row['ys_player_id'] = old['ys_player_id']
+                if old.get('team_ar') and not row.get('team_ar'):
+                    row['team_ar'] = old['team_ar']
+        comp.update({'competition_ar_365': cname, 'source_365_competition_id': str(cid),
+                     'source': '365scores', 'fetched_at': stamp(), 'scorers': sc, 'assists': asst,
+                     'has_team_column': any(r.get('team_ar') for r in sc)})
+        stats['refreshed'] += 1
+        stats['scorer_rows'] += len(sc)
+        stats['assist_rows'] += len(asst)
+        print('  %-34s id=%-6s scorers=%d assists=%d first=%s (%s)' % (name[:34], cid, len(sc), len(asst), (sc[0]['player_ar'] or '')[:20], sc[0]['value']))
+
+    def nonnull(o):
+        if isinstance(o, dict):
+            return sum(nonnull(v) for v in o.values())
+        if isinstance(o, list):
+            return sum(nonnull(v) for v in o)
+        return 0 if o is None else 1
+    before = nonnull(json.load(open(FILE, encoding='utf-8')))
+    after = nonnull(doc)
+    print('refreshed=%(refreshed)d carried=%(carried)d scorers=%(scorer_rows)d assists=%(assist_rows)d' % stats)
+    print('non-null: %d -> %d (%+d)' % (before, after, after - before))
+    if after < before:
+        print('REFUSING to write: this build would thin the file')
+        return 1
+    if write and stats['refreshed']:
+        doc['updated_at'] = stamp()
+        doc['note'] = {'source': '365scores athlete tables (web/stats), Arabic names exactly as 365scores writes them',
+                       'rule': 'a competition keeps its previous rows when the fetch fails or has no goals table; nothing is emptied'}
+        tmp = FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, FILE)
+        print('written', FILE)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

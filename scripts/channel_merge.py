@@ -268,6 +268,30 @@ def read_not_implemented(name):
 
 
 # ------------------------------------------------------------------ merge
+def platform_names():
+    """channel_id -> the alias table's platform labels for it (a channel can sit on several platforms)."""
+    out = {}
+    try:
+        for a in json.load(open(ALIAS, encoding='utf-8'))['aliases']:
+            if a.get('status') not in ('platform', None) and a.get('channel_kind') != 'app':
+                continue
+            cid = a.get('platform_id') or a.get('channel_id')
+            if cid and a.get('app_name'):
+                out.setdefault(norm(cid), []).append(a['app_name'])
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def pick_platform(cid, channel, plats):
+    """The label the alias table gives this channel: its own name when it has one, else the shortest."""
+    names = plats.get(norm(cid) if cid else '', [])
+    if not names:
+        return None
+    same = [n for n in names if norm(n) == norm(channel)]
+    return (same or sorted(names, key=lambda n: (len(n), n)))[0]
+
+
 def merge_match(recs_by_source, ids):
     """(platform, channel_id) -> one row. Presence beats absence; two real values are both kept."""
     keyed = {}
@@ -393,8 +417,10 @@ def main():
     except Exception:  # noqa: BLE001
         prev = {}
     prev_merged = {}
+    prev_platform = {}
     for m in rows:
         for b in m.get('broadcasts') or []:
+            prev_platform[(m['match_key'], norm(b.get('channel_id') or b.get('channel')))] = b.get('platform')
             prev_merged[(m['match_key'], norm(b.get('channel_id') or b.get('channel')), norm(b.get('platform')))] = \
                 (b.get('channel'), b.get('commentator_ar'))
 
@@ -434,6 +460,29 @@ def main():
     if show_disputed:
         for k, b in disputed[:3]:
             print('DISPUTED', k, json.dumps(b, ensure_ascii=False)[:300])
+    # Owner 2026-12-07: the card reads platform, so an empty platform is filled from the alias table, and a
+    # row whose platform was filled and would go empty is refused instead of published.
+    plats = platform_names()
+    filled = 0
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            if not b.get('platform'):
+                got = pick_platform(b.get('channel_id'), b.get('channel'), plats)
+                if got:
+                    b['platform'] = got
+                    filled += 1
+    lost = []
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            k2 = (r['match_key'], norm(b.get('channel_id') or b.get('channel')))
+            if prev_platform.get(k2) and not b.get('platform'):
+                lost.append((r['match_key'], b.get('channel'), prev_platform[k2]))
+    print('platform filled from the alias table: %d | platform would go empty on %d rows' % (filled, len(lost)))
+    if lost and write:
+        for k2 in lost[:5]:
+            print('REFUSED', k2)
+        print('REFUSED to publish: a platform that was filled would become empty. Fix the build instead.')
+        return 1
     log = {'schema': 'channel-merge/1', 'run_at': now(),
            'rule': ('key is (platform, channel_id); a value one source carries and another does not is '
                     'confirmed; two different values are both kept as variants; no source name is written '

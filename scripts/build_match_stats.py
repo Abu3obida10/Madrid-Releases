@@ -331,6 +331,63 @@ def main():
     except Exception as e:
         print('WARN match_channels.json unreadable (%s): key reconciliation skipped this run' % e)
 
+    # 2026-12-06 (parent 03:37Z): match_channels is moving to a stable key shape
+    # (date|HH:MM|home_id|away_id) with the old key kept in legacy_keys. A row under a legacy key is
+    # the same fixture, not an orphan: it moves to the new key and keeps its stats (rekeyed_from says
+    # what it was). It only moves when the new key has no stats yet, so two rows never fight over one
+    # fixture and no stat is counted twice.
+    legacy_to = {}
+    ch_by_fm = {}
+    for ck, cm in channels.items():
+        for lk in (cm.get('legacy_keys') or []):
+            if lk and lk != ck:
+                legacy_to[lk] = ck
+        fmid = str(cm.get('fotmob_match_id') or '')
+        if fmid:
+            ch_by_fm.setdefault(fmid, ck)
+
+    def twin_of(m):
+        """The match_channels key for this row's fixture, or None. Never invents a key."""
+        k = m.get('match_key')
+        if k in legacy_to:
+            return legacy_to[k]
+        fmid = str(m.get('fotmob_match_id') or '')
+        if fmid and fmid in ch_by_fm:
+            return ch_by_fm[fmid]
+        h, a, ko = m.get('home_name_ar'), m.get('away_name_ar'), m.get('kickoff_utc')
+        if h and a and ko:
+            for ck, cm in channels.items():
+                if cm.get('kickoff_utc') != ko:
+                    continue
+                blob = json.dumps(cm, ensure_ascii=False)
+                if h in blob and a in blob:
+                    return ck
+        if h and a:
+            hits = [ck for ck, cm in channels.items()
+                    if h in json.dumps(cm, ensure_ascii=False) and a in json.dumps(cm, ensure_ascii=False)]
+            if len(hits) == 1:
+                return hits[0]
+        return None
+
+    rekeyed = []
+    if channels:
+        for k in sorted(have):
+            m = have[k]
+            if k in channels:
+                continue
+            tgt = twin_of(m)
+            if not tgt:
+                continue
+            if (have.get(tgt) or {}).get('stats'):
+                continue  # the key match_channels carries already has its own stats
+            m['rekeyed_from'] = m.get('rekeyed_from') or k
+            m['match_key'] = tgt
+            have.pop(k, None)
+            have[tgt] = m
+            rekeyed.append('%s -> %s' % (k, tgt))
+    for line in rekeyed:
+        print('REKEYED %s' % line)
+
     horizon_past = NOW_DT - datetime.timedelta(days=3)
     horizon_future = NOW_DT + datetime.timedelta(hours=6)
     wanted = []
@@ -448,26 +505,7 @@ def main():
                 kept[k] = m
                 continue
             fmid = str(m.get('fotmob_match_id') or '')
-            sup = ch_by_fm.get(fmid)
-            if not sup:
-                # no fotmob id on the match_channels side: name the twin by kickoff + both Arabic names
-                h, a, ko = m.get('home_name_ar'), m.get('away_name_ar'), m.get('kickoff_utc')
-                if h and a and ko:
-                    for ck, cm in channels.items():
-                        if cm.get('kickoff_utc') != ko:
-                            continue
-                        blob = json.dumps(cm, ensure_ascii=False)
-                        if h in blob and a in blob:
-                            sup = ck
-                            break
-            if not sup:
-                # a moved fixture: same two Arabic names, kickoff changed. Only when exactly one row matches.
-                h, a = m.get('home_name_ar'), m.get('away_name_ar')
-                if h and a:
-                    hits = [ck for ck, cm in channels.items()
-                            if h in json.dumps(cm, ensure_ascii=False) and a in json.dumps(cm, ensure_ascii=False)]
-                    if len(hits) == 1:
-                        sup = hits[0]
+            sup = twin_of(m)
             orphans.append({
                 'match_key': k,
                 'reason': ('duplicate of %s: same fotmob match id, and that key is the one match_channels carries'

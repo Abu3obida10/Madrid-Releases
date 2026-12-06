@@ -29,6 +29,15 @@ def split(v):
     return None, None
 
 
+def round_shape(v):
+    """Round text keeps the source's words, only the separator becomes brackets: الجولة 14 - مباراة الذهاب
+    becomes الجولة 14 (مباراة الذهاب). Owner 2026-12-06 04:09Z: change the shape, never the meaning."""
+    head, tail = split(v)
+    if head is None or not tail:
+        return None
+    return '%s (%s)' % (head, tail)
+
+
 def main():
     doc = json.load(open(CH, encoding='utf-8'))
     rows = doc.get('matches') or []
@@ -53,6 +62,20 @@ def main():
             m['round_ar'] = tail
         m['competition_note'] = 'was "%s" in the feed' % comp
         notes.append('%s: "%s" -> "%s" (stage -> round_ar "%s")' % (m.get('match_key'), comp, head, tail))
+    # round text: the stage stays exactly as the source wrote it, only the separator becomes brackets
+    rounds = 0
+    for m in rows:
+        rnd = (m.get('round_ar') or '').strip()
+        if not rnd:
+            continue
+        shaped = round_shape(rnd)
+        if shaped and shaped != rnd:
+            m['round_ar'] = shaped
+            m['round_note'] = 'was "%s" in the feed' % rnd
+            rounds += 1
+    if rounds:
+        print('fix_competition_names: %d round_ar value(s) reshaped (brackets, same words)' % rounds)
+        notes.append('%d round_ar value(s) reshaped to brackets, same words' % rounds)
     if not notes:
         print('fix_competition_names: no separator in any competition')
         open(NOTES, 'w', encoding='utf-8').write('')

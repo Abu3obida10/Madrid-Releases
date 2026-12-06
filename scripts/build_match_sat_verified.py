@@ -76,6 +76,9 @@ def resolve(name, ids):
         (r'^الكويت الرياضية$', lambda m: 'kuwaitsportsplus'),
         (r'^ثمانية ?(\d+)$', lambda m: 'thmanyah' + m.group(1)),
         (r'^ssc ?(\d+)$', lambda m: 'ssc' + m.group(1)),
+        # channels added to the satellite layer on 2026-12-06 with KingOfSat-verified transponders
+        (r'^mbc action$', lambda m: 'mbcaction'),
+        (r'^العراقية السريانية$', lambda m: 'iraqiasyriac'),
     ]
     for rx, fn in rules:
         m = re.match(rx, n)

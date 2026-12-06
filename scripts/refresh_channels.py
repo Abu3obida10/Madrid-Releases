@@ -97,6 +97,19 @@ def team_score(names, target):
     return max([sim(n, target) for n in names if n] or [0])
 
 
+CHANNEL_STATE_RULE = ('channel_state: announced when a pair names a channel; none when a source states there is no '
+                      'broadcast; otherwise not_yet. It describes the channel only - status/status_ar stay the kickoff time.')
+
+
+def channel_state_of(m):
+    """announced / none / not_yet, decided from the row's own evidence. Never from a guess."""
+    if any((p.get('channel') or '').strip() for p in m.get('pairs') or []):
+        return 'announced'
+    if m.get('no_broadcast') is True or m.get('channel_none_source'):
+        return 'none'
+    return 'not_yet'
+
+
 def match_row(tr, day, matches, min_sim=0.7):
     """Best file row for table row tr, same kickoff (day or day+1 for after-midnight), or None."""
     best, best_s = None, 0
@@ -159,6 +172,9 @@ def main(argv):
         if not table:
             print('empty table', url); continue
         report[str(day)] = dict(apply(feed, table, day, 'goal.com/ar daily table ' + str(day), now), url=url)
+    for m in feed['matches']:
+        m['channel_state'] = channel_state_of(m)
+    feed['channel_state_rule'] = CHANNEL_STATE_RULE
     # a row's date lives in its match_key; without it the row drops out of every past/upcoming count
     for m in feed['matches']:
         if not m.get('date'):

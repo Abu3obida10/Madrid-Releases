@@ -428,6 +428,9 @@ def apply_layer(args):
                                    'in Egypt can watch; local = the broadcaster of the country the match is '
                                    'played in (region = ISO country); unknown = neither table names it, so '
                                    'nothing is claimed. Arabic sorts first in broadcasts.')
+    from refresh_channels import channel_state_of
+    for m in pub['matches']:
+        m['channel_state'] = channel_state_of(m)
     write(CHANNELS, pub)
     print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped' % (added, pairs_added, comm_added, scoped))
     return 0

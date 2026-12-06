@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Make match_center a projection of match_channels, matched by TEAMS + DATE (never by match_key).
 
-Owner's decision 2026-12-06 01:32Z: option (a) - the worker owns live state and calls this after its build.
+Where it runs (owner, 2026-12-06 01:39Z, correcting the note that used to stand here): the PUBLISHER
+cycle calls this after the centre has been built and before the commit that carries match_center.json.
+The worker does not build the centre - it downloads the committed file - so a projection written
+anywhere else never reaches the app. Run it BEFORE the centre build and that build overwrites it.
 
 Rules:
   * identity is (date, normalised home, normalised away). match_key is NOT identity: 13 fixtures live in

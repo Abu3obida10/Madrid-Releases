@@ -4,7 +4,7 @@
 Source: goal.com/ar daily table "جدول مباريات اليوم ... القنوات الناقلة والمعلقين", found from the goal.com/ar home page.
 Rules: never invent a channel. A row only gets a channel the table lists for the same kickoff and similar team names.
 Existing pairs are kept. Commentator fields are not written here (owned by the commentator lane).
-Rows in the table's day with no listed broadcaster get channel_state "not_listed" (explicit, not empty).
+Rows in the table's day with no listed broadcaster get a channel_note saying so (explicit, not empty); their channel_state is then decided with every other row, before the write.
 """
 import datetime as dt, difflib, html, json, os, re, sys, unicodedata, urllib.parse, urllib.request
 
@@ -101,12 +101,27 @@ CHANNEL_STATE_RULE = ('channel_state: announced when a pair names a channel; non
                       'broadcast; otherwise not_yet. It describes the channel only - status/status_ar stay the kickoff time.')
 
 
-def channel_state_of(m):
-    """announced / none / not_yet, decided from the row's own evidence. Never from a guess."""
+def load_rights():
+    """competition -> {broadcaster, coverage} from pipeline/channel_rights.json, each entry with its source."""
+    try:
+        with open(os.path.join(ROOT, 'pipeline', 'channel_rights.json'), encoding='utf8') as f:
+            return json.load(f).get('competitions') or {}
+    except Exception:
+        return {}
+
+
+def channel_state_of(m, rights=None):
+    """announced / none / expected / not_yet, decided from the row's own evidence. Never from a guess.
+
+    'expected' is package level only: the competition's MENA rights holder is on record, so the match is expected on
+    that broadcaster. Which numbered channel carries it is not derivable and is never written.
+    """
     if any((p.get('channel') or '').strip() for p in m.get('pairs') or []):
         return 'announced'
     if m.get('no_broadcast') is True or m.get('channel_none_source'):
         return 'none'
+    if rights and (rights.get(m.get('competition')) or {}).get('broadcaster'):
+        return 'expected'
     return 'not_yet'
 
 
@@ -206,8 +221,15 @@ def main(argv):
         if not table:
             print('empty table', url); continue
         report[str(day)] = dict(apply(feed, table, day, 'goal.com/ar daily table ' + str(day), now), url=url)
+    rights = load_rights()
     for m in feed['matches']:
-        m['channel_state'] = channel_state_of(m)
+        st = channel_state_of(m, rights)
+        m['channel_state'] = st
+        exp = (rights.get(m.get('competition')) or {}).get('broadcaster') if st == 'expected' else None
+        if exp:
+            m['expected_broadcaster'] = exp
+        else:
+            m.pop('expected_broadcaster', None)
         # channel_kind is computed here, before the write, because this file has one writer and the app
         # reads the kind to offer "open the app" instead of a channel number for a platform.
         primary = None

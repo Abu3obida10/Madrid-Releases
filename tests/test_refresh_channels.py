@@ -25,7 +25,8 @@ class T(unittest.TestCase):
         self.assertEqual(r['added'], 1)
         self.assertEqual(feed['matches'][0]['pairs'][0]['channel'], 'stc tv')
         self.assertIsNone(feed['matches'][0]['pairs'][0]['commentator'])
-        self.assertEqual(feed['matches'][1]['channel_state'], 'not_listed')
+        self.assertIn('no broadcaster', feed['matches'][1]['channel_note'])
+        self.assertNotIn('channel_state', feed['matches'][1])
         self.assertNotIn('channel_state', feed['matches'][2])
 
     def test_no_wrong_match_and_idempotent(self):

@@ -4,6 +4,12 @@ name: refresh-table-maps
 on:
   schedule:
     - cron: '11 * * * *'
+  # 2026-12-06 (06:45Z): the schedule is being dropped here too - three scheduled runs in the whole day
+  # (02:56, 04:02, 05:11) against an hourly cron, then nothing for three hours. So the map is also rebuilt
+  # when match_table.json or the match list changes; the gate below keeps that to one run per 15 minutes.
+  # The cron stays as a second line.
+  push:
+    paths: [match_table.json, match_center.json]
   workflow_dispatch:
 concurrency:
   group: refresh-table-maps
@@ -11,7 +17,30 @@ concurrency:
 permissions:
   contents: write
 jobs:
+  gate:
+    # only a push needs the gate; a scheduled or manual run always proceeds.
+    # The gate reads league_table_map.json's own generated_at, not the run list: a run whose build was
+    # skipped still shows up as a success, so a run-list window slides forward on every push and the lane
+    # would never run again. This build rewrites generated_at on every run, so the file's stamp is the truth.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          set -euo pipefail
+          built=$(python3 -c "import json;print(json.load(open('league_table_map.json')).get('generated_at',''))")
+          if [ -z "$built" ]; then
+            echo "league_table_map.json carries no generated_at - running"; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          age=$(( $(date -u +%s) - $(date -u -d "$built" +%s) ))
+          echo "league_table_map.json generated at $built, ${age}s ago"
+          if [ "$age" -lt 900 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
   refresh:
+    needs: gate
+    if: always() && needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

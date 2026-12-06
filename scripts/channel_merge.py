@@ -472,8 +472,24 @@ def main():
             print('DISPUTED', k, json.dumps(b, ensure_ascii=False)[:300])
     # Owner 2026-12-07: the card reads platform, so an empty platform is filled from the alias table, and a
     # row whose platform was filled and would go empty is refused instead of published.
+    # owner 2026-12-07: the merge rewrote broadcasts with platform null (66 -> 158 on the published file).
+    # A platform the sources do not carry is taken from the published row for the same channel, matched by
+    # match_key+name first and by channel name alone second, before the alias table is asked.
+    prev_by_name = {}
+    for _m in rows:
+        for _b in _m.get('broadcasts') or []:
+            if _b.get('platform') and _b.get('channel'):
+                prev_by_name.setdefault((_m['match_key'], norm(_b['channel'])), _b['platform'])
+                prev_by_name.setdefault((None, norm(_b['channel'])), _b['platform'])
     plats = platform_names()
     filled = 0
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            if not b.get('platform'):
+                got = (prev_by_name.get((r['match_key'], norm(b.get('channel'))))
+                       or prev_by_name.get((None, norm(b.get('channel')))))
+                if got:
+                    b['platform'] = got
     for r in rows:
         for b in r.get('broadcasts') or []:
             if not b.get('platform'):

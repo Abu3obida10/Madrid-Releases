@@ -1,0 +1,50 @@
+name: refresh-live-news
+# The ticker behind live_news.json: public Telegram previews (t.me/s/<channel>) and news RSS feeds.
+# The source list is data/news_sources.json - a channel is added there, nothing else changes.
+# GitHub fires this about once an hour whatever the cron says (see docs/publishing-rules.md); the
+# app reads the worker, so the cadence here only decides how fresh the repo copy is.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: refresh-live-news
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the ticker
+        # never fatal: a dead or throttled source is skipped for this cycle and retried next time,
+        # and the published items stay in the file
+        run: python3 scripts/build_live_news.py
+      - name: State, check, commit, push
+        run: |
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          # one line, no continuation, and only this lane's files: 'git add -A' once pulled the
+          # live_job working files into a commit and the rebase then conflicted on dozens of them
+          git add live_news.json state.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -qm "news: live_news.json rebuilt from telegram previews and RSS"
+          for i in 1 2 3; do
+            git fetch -q origin main
+            if ! git rebase -q origin/main 2>/dev/null; then
+              git rebase --abort 2>/dev/null || true
+              echo "rebase conflicted, retrying in $((i*5))s"
+              sleep $((i*5))
+              continue
+            fi
+            python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add state.json && (git diff --cached --quiet || git commit --amend --no-edit)
+            if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
+            echo "push raced, retrying in $((i*5))s"
+            sleep $((i*5))
+          done
+          echo "::error::could not land the news build after 3 pushes"
+          exit 1

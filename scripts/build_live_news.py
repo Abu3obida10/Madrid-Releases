@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Rebuild live_news.json from public Telegram previews and news RSS feeds.
+
+Reads data/news_sources.json, fetches every source independently, and merges what came back
+over the items already published, so one dead source can never empty the ticker.
+
+Rules
+  - A source that fails (timeout, 403, preview turned off, unparsable) is skipped for this
+    cycle and retried next time. It is never fatal, and it never delays the other sources.
+  - Nothing is guessed: an item with no usable text or no link is dropped, not filled in.
+  - text is single-line plain text (tags stripped, entities decoded, whitespace collapsed).
+  - Every field the file already carried is kept: id, channel, channel_title,
+    post_time_utc, text, link, raw_date. This adds one field, kind ('sport' or 'world').
+  - If nothing new came back and the previous file already has items, the file is left
+    byte-identical so the lane publishes nothing.
+
+Usage: build_live_news.py [--root DIR] [--dry-run]
+Exit code is always 0 unless the file itself cannot be written.
+"""
+import argparse, datetime as dt, email.utils, html, json, os, re, sys, urllib.request
+import xml.etree.ElementTree as ET
+
+UA = {'User-Agent': 'MadridTV-personal-app (personal, polite)', 'Accept-Language': 'ar,en;q=0.8'}
+TIMEOUT = 12
+KEEP_HOURS = 48
+CAP = {'sport': 60, 'world': 60}
+PER_CHANNEL = 8
+TG_TEXT = re.compile(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', re.S)
+TG_TIME = re.compile(r'<time[^>]*datetime="([^"]+)"')
+TG_BLOCK = re.compile(r'data-post="([^"]+)"(.*?)(?=data-post="|\Z)', re.S)
+TAG = re.compile(r'<[^>]+>')
+URL = re.compile(r'https?://\S+|t\.me/\S+|www\.\S+')
+
+
+def clean(raw):
+    t = html.unescape(TAG.sub(' ', raw or ''))
+    return re.sub(r'\s+', ' ', t).strip()
+
+
+def one_line(t, limit=140):
+    t = clean(URL.sub(' ', clean(t)))
+    if len(t) <= limit:
+        return t
+    cut = t[:limit]
+    sp = cut.rfind(' ')
+    return (cut[:sp] if sp > 60 else cut).rstrip(' ،,.') + '…'
+
+
+def iso(value):
+    if not value:
+        return None
+    v = value.strip()
+    try:
+        d = email.utils.parsedate_to_datetime(v)
+    except Exception:
+        try:
+            d = dt.datetime.fromisoformat(v.replace('Z', '+00:00'))
+        except Exception:
+            return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+
+
+def fetch(url):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return r.read()
+
+
+def telegram(src):
+    user = src['user']
+    body = fetch('https://t.me/s/' + user).decode('utf-8', 'replace')
+    out = []
+    for post, block in TG_BLOCK.findall(body):
+        m = TG_TEXT.search(block)
+        if not m:
+            continue
+        text = one_line(m.group(1))
+        if not text:
+            continue
+        t = TG_TIME.search(block)
+        when = iso(t.group(1)) if t else None
+        if not when:
+            continue
+        out.append({
+            'id': 'tg:%s:%s' % (user, post),
+            'channel': user,
+            'channel_title': src.get('title') or user,
+            'post_time_utc': when,
+            'text': text,
+            'link': 'https://t.me/' + post,
+            'raw_date': t.group(1) if t else None,
+            'kind': src.get('kind') or 'sport',
+        })
+    if not out:
+        raise ValueError('no public preview (channel page returned, no messages)')
+    return out
+
+
+def rss(src):
+    body = fetch(src['url'])
+    # feeds in the wild arrive with a BOM, leading blank lines or a stray doctype; cut to the first
+    # '<' so ElementTree is not asked to parse whitespace
+    body = body.lstrip(b'\xef\xbb\xbf \r\n\t')
+    if body[:1] != b'<':
+        body = body[body.find(b'<'):]
+    # youm7 sends two concatenated <rss> documents; keep the first, it is the one with the items
+    end = body.find(b'</rss>')
+    if end != -1:
+        body = body[:end + 6]
+    root = ET.fromstring(body)
+    out = []
+    for el in root.iter():
+        tag = el.tag.split('}')[-1]
+        if tag not in ('item', 'entry'):
+            continue
+        fields = {}
+        for ch in el:
+            fields.setdefault(ch.tag.split('}')[-1], (ch.text or '').strip())
+        link = fields.get('link') or ''
+        if not link:
+            for ch in el:
+                if ch.tag.split('}')[-1] == 'link' and ch.get('href'):
+                    link = ch.get('href')
+                    break
+        text = one_line(fields.get('title') or fields.get('description') or '')
+        when = iso(fields.get('pubDate') or fields.get('date') or fields.get('published')
+                   or fields.get('updated'))
+        if not text or not link or not when:
+            continue
+        out.append({
+            'id': 'rss:%s:%s' % (src.get('slug') or re.sub(r'\W+', '_', src.get('title') or 'src'), link),
+            'channel': src.get('slug') or re.sub(r'\W+', '_', src.get('title') or 'src'),
+            'channel_title': src.get('title') or '',
+            'post_time_utc': when,
+            'text': text,
+            'link': link,
+            'raw_date': fields.get('pubDate') or fields.get('date') or None,
+            'kind': src.get('kind') or 'world',
+        })
+    if not out:
+        raise ValueError('feed parsed but carried no usable item')
+    return out
+
+
+def load_previous(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    ap.add_argument('--dry-run', action='store_true')
+    a = ap.parse_args()
+
+    with open(os.path.join(a.root, 'data', 'news_sources.json'), encoding='utf-8') as f:
+        cfg = json.load(f)
+    prev = load_previous(os.path.join(a.root, 'live_news.json'))
+    prev_items = prev.get('items') or []
+
+    # which kind each channel is, straight from the source list - used to fill kind on items
+    # published before this lane existed. Never a guess: an unknown channel falls back to 'sport',
+    # which is what every channel in the old file was.
+    kind_of = {}
+    for src in cfg.get('telegram') or []:
+        kind_of[src['user']] = src.get('kind') or 'sport'
+    for src in cfg.get('rss') or []:
+        kind_of[src.get('slug') or re.sub(r'\W+', '_', src.get('title') or 'src')] = src.get('kind') or 'world'
+
+    fresh, failed, per_source = [], [], []
+    for src in cfg.get('telegram') or []:
+        try:
+            got = telegram(src)
+            fresh += got
+            per_source.append('tg:%s=%d' % (src['user'], len(got)))
+        except Exception as e:
+            failed.append('tg:%s (%s)' % (src['user'], type(e).__name__))
+            per_source.append('tg:%s=0' % src['user'])
+    for src in cfg.get('rss') or []:
+        try:
+            got = rss(src)
+            fresh += got
+            per_source.append('rss:%s=%d' % (src.get('title'), len(got)))
+        except Exception as e:
+            failed.append('rss:%s (%s)' % (src.get('title'), type(e).__name__))
+            per_source.append('rss:%s=0' % src.get('title'))
+
+    print('sources:', ' '.join(per_source))
+    if failed:
+        print('skipped this cycle (retried next time):', '; '.join(failed))
+
+    now = dt.datetime.now(dt.timezone.utc)
+    cutoff = (now - dt.timedelta(hours=KEEP_HOURS)).strftime('%Y-%m-%dT%H:%M:%S')
+    merged = {}
+    for it in prev_items + fresh:
+        key = it.get('id')
+        when = it.get('post_time_utc') or ''
+        if not key or when < cutoff:
+            continue
+        # an item already published keeps every field exactly as it was, including its kind:
+        # the old builder classified some as announcement/injury and the app may branch on it.
+        # Only a missing kind is filled, from the source list.
+        if not it.get('kind'):
+            it['kind'] = kind_of.get(it.get('channel')) or 'sport'
+        merged[key] = it
+    items = sorted(merged.values(), key=lambda i: i.get('post_time_utc') or '', reverse=True)
+
+    # a ticker fed by one chatty channel reads like that channel, so each source is capped too
+    kept, per_kind, per_chan = [], {}, {}
+    for it in items:
+        k = it.get('kind') or 'sport'
+        ch = it.get('channel') or '?'
+        if per_kind.get(k, 0) >= CAP.get(k, 60):
+            continue
+        if per_chan.get(ch, 0) >= PER_CHANNEL:
+            continue
+        per_kind[k] = per_kind.get(k, 0) + 1
+        per_chan[ch] = per_chan.get(ch, 0) + 1
+        kept.append(it)
+
+    stamp = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+    doc = {
+        'schema': prev.get('schema') or 1,
+        'generated_utc': stamp,
+        'built_at': stamp,
+        'read_at': prev.get('read_at'),
+        'items': kept,
+    }
+    print('items: %d (sport %d, world %d) | new this cycle %d | skipped sources %d'
+          % (len(kept), per_kind.get('sport', 0), per_kind.get('world', 0), len(fresh), len(failed)))
+
+    if not kept:
+        print('nothing to publish: no items from any source and no previous items')
+        return 0
+    if not fresh and prev_items:
+        print('every source failed this cycle: leaving the published file untouched')
+        return 0
+    if a.dry_run:
+        print(json.dumps(kept[:2], ensure_ascii=False, indent=1))
+        return 0
+    with open(os.path.join(a.root, 'live_news.json'), 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+        f.write('\n')
+    print('wrote live_news.json', stamp)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

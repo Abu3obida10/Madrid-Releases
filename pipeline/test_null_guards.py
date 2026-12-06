@@ -8,7 +8,7 @@ named, and the build must still produce a map.
 This test injects the shapes that have actually been seen or are queued to happen, runs the real chain in
 a scratch directory, and asserts the build survives and the injected rows are handled rather than lost.
 
-INPUTS IT NEEDS BESIDE IT (16 files: 8 source files and 8 files under out/). It copies them into a
+INPUTS IT NEEDS IN testdata/ (16 files: 8 source files and 8 files under testdata/out/). It copies them into a
 scratch directory and never writes over them, and it makes no network calls, so it is safe to run at any
 moment, including mid-pass.
   beside the scripts: fg_all2.json, mc_live3.json, channel_fill.json, ak_days.json, ml_live.json,
@@ -30,6 +30,13 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# 2026-12-06 15:30Z: the recorded inputs live in testdata/, not beside the scripts. The build
+# (cycle_all.py) rewrites mc_live3.json, ml_live.json, fg_all2.json and out/*.json in place and the
+# kickoff-map lane commits them, so the "recorded snapshot" this test judges was replaced by live build
+# state at every publish: commit 5b362ff dropped the two 2026-12-05 postponed fixtures the guarded
+# checks inject into, and the lane then failed on a tree where that row no longer exists. A guard has to
+# run against bytes nothing else writes. The assertions are unchanged.
+TESTDATA = os.path.join(HERE, 'testdata')
 SCRIPTS = ['build_merge.py', 'dedupe.py', 'unk.py', 'reconcile_live.py', 'kickmap.py', 'window.py']
 INPUTS = ['fg_all2.json', 'mc_live3.json', 'channel_fill.json', 'ak_days.json', 'ml_live.json',
           'ys_list_links2.json', 'ys_check1.jsonl', 'ys_check2.jsonl']
@@ -47,8 +54,9 @@ def check(cond, label):
 
 
 def main():
-    missing = [f for f in SCRIPTS + INPUTS if not os.path.exists(os.path.join(HERE, f))]
-    missing += [f for f in OUT_INPUTS if not os.path.exists(os.path.join(HERE, 'out', f))]
+    missing = [f for f in SCRIPTS if not os.path.exists(os.path.join(HERE, f))]
+    missing += [f for f in INPUTS if not os.path.exists(os.path.join(TESTDATA, f))]
+    missing += [f for f in OUT_INPUTS if not os.path.exists(os.path.join(TESTDATA, 'out', f))]
     if missing:
         print('cannot run, missing inputs:', missing)
         print('(this test needs one real pass of inputs beside it; it does not touch the network)')
@@ -59,10 +67,12 @@ def main():
 
     tmp = tempfile.mkdtemp(prefix='nullguards-')
     os.makedirs(os.path.join(tmp, 'out'), exist_ok=True)
-    for f in SCRIPTS + INPUTS:
+    for f in SCRIPTS:
         shutil.copyfile(os.path.join(HERE, f), os.path.join(tmp, f))
+    for f in INPUTS:
+        shutil.copyfile(os.path.join(TESTDATA, f), os.path.join(tmp, f))
     for f in OUT_INPUTS:
-        shutil.copyfile(os.path.join(HERE, 'out', f), os.path.join(tmp, 'out', f))
+        shutil.copyfile(os.path.join(TESTDATA, 'out', f), os.path.join(tmp, 'out', f))
 
     # ---- inject the shapes -------------------------------------------------
     mc = json.load(open(os.path.join(tmp, 'mc_live3.json')))

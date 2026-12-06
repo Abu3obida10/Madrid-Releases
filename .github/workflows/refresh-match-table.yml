@@ -11,6 +11,12 @@ on:
   # six hours (02:25, 04:23, 06:16) against an hourly cron, the same failure refresh-stats documents. So the
   # lane also runs when the publisher writes the match list. The gate below keeps that to one build per 50
   # minutes; the cron stays as a second line.
+  # 2026-12-06 (06:50Z): a push is not enough on its own. The publisher commits with the workflow's own
+  # GITHUB_TOKEN, and GitHub does not start new workflow runs for those pushes, so the lane also runs when
+  # the workflow that writes the match list finishes. The cron stays as a third line.
+  workflow_run:
+    workflows: [refresh-live]
+    types: [completed]
   push:
     paths: [match_center.json, cycle_stamp.json]
   workflow_dispatch:
@@ -21,11 +27,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   gate:
-    # only a push needs the gate; a scheduled or manual run always proceeds.
+    # a push or a finished publisher run needs the gate; a scheduled or manual run always proceeds.
     # The gate reads match_table.json's own updated_at, not the run list: a run whose build was skipped
     # still shows up as a success, so a run-list window slides forward on every push and the lane would
     # never build again. The build rewrites updated_at on every run, so the file's own stamp is the truth.
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.check.outputs.skip }}

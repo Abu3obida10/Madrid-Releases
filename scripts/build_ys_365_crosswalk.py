@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Build ys team id -> 365scores competitor id, one proven pair at a time.
+
+Why (parent 2026-12-06 05:39Z): the live mapper compares team NAMES, but after the key migration a
+match key carries ids (date|HH:MM|ys:101745|ys:101667). The two id spaces are different - ys:281467
+appears nowhere in the 365 payload - so a name match can never fire and map_log reads need 42,
+mapped 0. This builds the crosswalk once, from evidence, instead of guessing at request time.
+
+A pair is accepted only when ALL of these hold:
+  1. the Arabic name matches exactly one 365 competitor at that kickoff (two candidates = rejected),
+  2. kickoff_utc matches that game within 60 seconds (a name alone is not evidence),
+  3. no conflict: one ys id never maps to two competitors and one competitor never maps to two ys ids.
+Rejected candidates are written too, with the reason, so the misses are auditable and not silent.
+
+usage: build_ys_365_crosswalk.py [--write] [--days N]
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.request
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'ys_365_crosswalk.json')
+UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+P = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1'
+ALLSCORES = 'https://webws.365scores.com/web/games/allscores/?' + P + '&startDate=%s&endDate=%s'
+
+
+def norm(s):
+    if not s:
+        return ''
+    s = unicodedata.normalize('NFKC', str(s))
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = re.sub(r'[أإآ]', 'ا', s)
+    s = s.replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
+    return re.sub(r'[^\w]+', '', s).lower()
+
+
+def get(url):
+    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
+def games_for(date_iso, cache):
+    if date_iso in cache:
+        return cache[date_iso]
+    y, m, d = date_iso.split('-')
+    ds = '%s/%s/%s' % (d, m, y)
+    try:
+        j = get(ALLSCORES % (ds, ds))
+        cache[date_iso] = j.get('games') or []
+    except Exception as e:
+        print('  365 fetch failed for %s: %s' % (date_iso, e))
+        cache[date_iso] = []
+    time.sleep(0.6)
+    return cache[date_iso]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--write', action='store_true')
+    ap.add_argument('--days', type=int, default=0, help='only matches within N days of now')
+    a = ap.parse_args()
+    ch = json.load(open(os.path.join(ROOT, 'match_channels.json'), encoding='utf-8'))
+    canon = {}
+    try:
+        tc = json.load(open(os.path.join(ROOT, 'team_canon.json'), encoding='utf-8'))
+        for t in tc.get('teams') or []:
+            if str(t.get('cid', '')).startswith('ys:'):
+                canon[t['cid']] = [n for n in (t.get('names_ar') or []) if n]
+    except Exception as e:
+        print('team_canon not used:', e)
+    rows = [m for m in (ch.get('matches') or []) if '|ys:' in str(m.get('match_key')) and m.get('kickoff_utc')]
+    print('channel rows with ys ids and a kickoff: %d' % len(rows))
+
+    cache = {}
+    votes = {}
+    rejected = []
+    now = datetime.datetime.now(datetime.timezone.utc)
+    for m in rows:
+        key = m['match_key']
+        parts = key.split('|')
+        if len(parts) != 4:
+            continue
+        hid, aid = parts[2], parts[3]
+        if not (hid.startswith('ys:') and aid.startswith('ys:')):
+            continue
+        try:
+            ko = datetime.datetime.fromisoformat(m['kickoff_utc'].replace('Z', '+00:00'))
+        except Exception:
+            rejected.append({'match_key': key, 'reason': 'unparsable kickoff_utc %r' % m.get('kickoff_utc')})
+            continue
+        if a.days and abs((ko - now).total_seconds()) > a.days * 86400:
+            continue
+        day = ko.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d')
+        nxt = (ko.astimezone(datetime.timezone.utc) + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
+        near = list(games_for(day, cache))
+        if nxt != day:
+            near.extend(games_for(nxt, cache))
+        for side, ys_id, name in (('home', hid, m.get('home_name_ar') or m.get('home')),
+                                  ('away', aid, m.get('away_name_ar') or m.get('away'))):
+            wants = {norm(n) for n in ([name] + canon.get(ys_id, [])) if norm(n)}
+            cands = []
+            for g in near:
+                try:
+                    gk = datetime.datetime.fromisoformat(str(g.get('startTime')).replace('Z', '+00:00'))
+                except Exception:
+                    continue
+                if abs((gk - ko).total_seconds()) > 60:
+                    continue
+                c = g.get('homeCompetitor' if side == 'home' else 'awayCompetitor') or {}
+                if not c.get('id'):
+                    continue
+                cnames = {norm(c.get('name')), norm(c.get('shortName'))}
+                if wants & cnames:
+                    cands.append((str(c['id']), c.get('name'), str(g.get('id'))))
+            seen = {}
+            for cid, cname, gid in cands:
+                seen.setdefault(cid, (cid, cname, gid))
+            cands = list(seen.values())
+            if len(cands) == 1:
+                votes.setdefault((ys_id, cands[0][0]), []).append({
+                    'match_key': key, 'side': side, 'ys_name': name, 'c365_name': cands[0][1],
+                    'game_id': cands[0][2], 'kickoff_utc': m['kickoff_utc']})
+            elif not cands:
+                rejected.append({'match_key': key, 'side': side, 'ys_id': ys_id, 'ys_name': name,
+                                 'reason': 'no 365 competitor with this name at this kickoff'})
+            else:
+                rejected.append({'match_key': key, 'side': side, 'ys_id': ys_id, 'ys_name': name,
+                                 'reason': '%d candidates at this kickoff' % len(cands),
+                                 'candidates': [{'c365': c[0], 'name': c[1]} for c in cands]})
+
+    by_ys, by_c = {}, {}
+    for (ys_id, c365) in votes:
+        by_ys.setdefault(ys_id, set()).add(c365)
+        by_c.setdefault(c365, set()).add(ys_id)
+    pairs, conflicts = [], []
+    for (ys_id, c365), ev in sorted(votes.items()):
+        if len(by_ys[ys_id]) > 1 or len(by_c[c365]) > 1:
+            conflicts.append({'ys_id': ys_id, 'c365': c365,
+                              'reason': 'conflicting pairs: ys maps to %d, competitor maps to %d'
+                                        % (len(by_ys[ys_id]), len(by_c[c365]))})
+            continue
+        pairs.append({'ys_id': ys_id, 'c365': c365, 'evidence': ev[0],
+                      'votes': len(ev), 'names': sorted({e['c365_name'] for e in ev})})
+    doc = {
+        'schema': 1,
+        'note': ('ys team id -> 365scores competitor id, built only from pairs where the Arabic name matched '
+                 'exactly one competitor at a kickoff within 60s and nothing conflicted. Rejected candidates are '
+                 'kept so the misses stay auditable.'),
+        'generated_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'pairs': pairs, 'conflicts': conflicts, 'rejected': rejected,
+        'stats': {'pairs': len(pairs), 'conflicts': len(conflicts), 'rejected': len(rejected),
+                  'ys_ids': len(by_ys), 'c365_ids': len(by_c)},
+    }
+    print('pairs %d | conflicts %d | rejected %d | ys ids seen %d'
+          % (len(pairs), len(conflicts), len(rejected), len(by_ys)))
+    for r in rejected[:5]:
+        print('  REJECT %s: %s' % (r.get('ys_id'), r.get('reason')))
+    if a.write:
+        tmp = OUT + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, OUT)
+        print('written', OUT)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

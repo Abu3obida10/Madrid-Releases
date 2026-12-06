@@ -50,3 +50,18 @@ source is not in this repo. The counts in the table above are what the published
 * **Do not re-key `match_stats.json` alone.** `match_center.json` and `match_live.json` still carry the
   old shape, so a stats-only re-key drops the join for every fixture the app resolves through them.
   Re-key stats + center + live in the same window, or ship the consumer that walks all four steps first.
+
+## ys team id -> 365 competitor id (`ys_365_crosswalk.json`)
+
+A match key can carry team ids (`2026-12-06|16:00|ys:10014|ys:10011`) instead of names. Those `ys:` ids are
+not 365scores `competitor.id`s - they are different id spaces (`ys:101745` against `365:8200`) - so any code
+that compares the two directly never matches. `ys_365_crosswalk.json` is the bridge, built by
+`scripts/build_ys_365_crosswalk.py`.
+
+A pair is accepted only when the Arabic name matches exactly one 365 competitor at that kickoff, the kickoff
+matches that game within 60 seconds, and neither side of the pair appears in another accepted pair.
+Rejected candidates are written to the file with their reason, so a miss stays auditable instead of silent.
+
+Build of 2026-12-06: 298 accepted pairs over 305 ys ids, 9 conflicting pairs dropped, 224 candidates rejected
+for no exact name match at the kickoff. The worker reads this file to translate a key's ids before comparing
+them with the feed; the raw id stays as the fallback when no pair exists.

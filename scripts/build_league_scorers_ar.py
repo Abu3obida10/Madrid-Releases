@@ -75,6 +75,13 @@ def resolve(name, index):
     try:
         d = get(SEARCH % urllib.parse.quote(name))
         for c in d.get('competitions') or []:
+            # 2026-12-06: only football. The search answers with every sport, and the same Arabic name is
+            # also a volleyball league (الدوري المصري id 8935) and a basketball cup (كأس إيطاليا id 24) - a
+            # match there would fill a football table with another sport's rows. Adding &sports=1 to the
+            # query filters those, but it also makes كأس ملك إسبانيا (id 13, the right competition) vanish
+            # from the answer entirely, so the filter is applied to what comes back instead.
+            if str(c.get('sportId')) != '1':
+                continue
             if norm(c.get('name')) == k and c.get('id'):
                 return c.get('id'), c.get('name')
     except Exception:

@@ -224,5 +224,19 @@ class ChannelRanks(unittest.TestCase):
         self.assertEqual((r['channel_primary'], r['channel_alt'], r['channel_others']), (None, None, []))
 
 
+class YsReferee(unittest.TestCase):
+    """Owner 2026-12-07: the referee the ysscores page carries fills a row only where nothing else gave one."""
+
+    def test_an_empty_referee_is_filled(self):
+        rec = centre_row()
+        self.assertEqual(B.apply_ys_ref(rec, 'دانييلي دوفيري'), 1)
+        self.assertEqual(rec['referee_ar'], 'دانييلي دوفيري')
+
+    def test_a_referee_from_another_source_is_never_overwritten(self):
+        rec = centre_row(referee_ar='حكم من مصدر تاني')
+        self.assertEqual(B.apply_ys_ref(rec, 'دانييلي دوفيري'), 0)
+        self.assertEqual(rec['referee_ar'], 'حكم من مصدر تاني')
+
+
 if __name__ == '__main__':
     unittest.main()

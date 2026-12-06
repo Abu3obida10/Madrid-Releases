@@ -42,6 +42,7 @@ CENTER = os.path.join(ROOT, 'match_center.json')
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
+YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 LIVE_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/match_live.json'
@@ -385,6 +386,34 @@ def load_venue_ref():
         return {}
 
 
+def load_ys_ref():
+    """The referee the ysscores match page carries, from the channel lane's own layer.
+
+    Owner 2026-12-07: the referee comes from the page we already read for the channels, and it fills a row only
+    where nothing else gave one. Keyed by the current match_key and every older key the layer keeps for it.
+    """
+    out = {}
+    try:
+        for m in load(YS_LAYER).get('matches') or []:
+            ref = (m.get('referee') or '').strip()
+            if not ref:
+                continue
+            for k in [m.get('match_key')] + list(m.get('key_history') or []):
+                if k:
+                    out.setdefault(k, ref)
+    except Exception:  # noqa: BLE001 - no layer is not an error, it fills nothing
+        return {}
+    return out
+
+
+def apply_ys_ref(rec, ys_ref):
+    """Fill an empty referee_ar from the page. Never overwrites a referee another source already gave."""
+    if ys_ref and not rec.get('referee_ar'):
+        rec['referee_ar'] = ys_ref
+        return 1
+    return 0
+
+
 def apply_venue_ref(rec, vr):
     """Fill an empty stadium_ar / referee_ar. Never overwrites one the live lane or the channel layer gave."""
     if not vr:
@@ -429,7 +458,15 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
                       | {'channel_primary', 'channel_alt', 'channel_others'})
 
     vr_rows = load_venue_ref()
+    ys_rows = load_ys_ref()
     venue_filled = [0]
+    ys_ref_filled = [0]
+
+    def ys_of(rec):
+        for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+            if k and k in ys_rows:
+                return ys_rows[k]
+        return None
 
     def vr_of(rec):
         for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
@@ -456,6 +493,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
             rec['status'] = ch['match_state']
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
+        ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         out.append(rec)
 
     for ch in added_from_channels:
@@ -484,6 +522,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
         rec['scorers'] = {'home': [], 'away': []}
         rec['legacy_keys'] = [a for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])) if a] or None
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
+        ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         out.append(rec)
 
     # every row carries the three channel fields explicitly, whatever path built it: a row with no channel has
@@ -506,7 +545,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
     doc['updated_at'] = stamp
     summary = dict(rows=len(out), previous_rows=len(prev_rows), added=len(added_from_channels),
                    live_matched=len(live_for), scorers_matched=len(sc_for),
-                   ticks=len(ticks), venue_filled=venue_filled[0], venue_layer=len(vr_rows))
+                   ticks=len(ticks), venue_filled=venue_filled[0], venue_layer=len(vr_rows),
+                   referee_from_ys=ys_ref_filled[0], ys_layer=len(ys_rows))
     return doc, summary
 
 

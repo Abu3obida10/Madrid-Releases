@@ -53,6 +53,8 @@ STALE_H = 30
 LOOKBACK_H = 2    # keep filling rows whose kickoff just passed
 LOOKAHEAD_H = 40  # and the next day and a half
 REFRESH_H = 6     # re-check a page at most this often when it named no channel yet
+CLOSE_MIN = 0.88      # a close-name join needs at least this similarity
+CLOSE_MARGIN = 0.08   # ... and at least this much daylight over the next candidate
 SOON_H = 12       # ... but every run once the match is this close
 
 
@@ -186,6 +188,34 @@ def fetch(args):
         sys.exit('match_channels.json not found next to this script')
     layer = load(LAYER, {'schema': 1, 'matches': []})
     have = {r['match_key']: r for r in layer.get('matches', [])}
+
+    # Parent 2026-12-06 08:14Z: a layer row's key is copied from the published row at fetch time, so when the
+    # publisher migrates a key every stored row keeps the old one and the key join can never succeed again -
+    # that is why 0 of 38 keys matched. Re-key the stored rows against today's published file here, where it
+    # costs no network, instead of paying for the same repair inside --apply on every cycle.
+    pub_by_key = {r.get('match_key'): r for r in pub['matches']}
+    pub_by_legacy = {}
+    for r in pub['matches']:
+        for lk in r.get('legacy_keys') or []:
+            pub_by_legacy.setdefault(lk, []).append(r)
+    rekeyed = 0
+    new_have = {}
+    for k, rec in have.items():
+        target = pub_by_key.get(k)
+        if target is None:
+            old = pub_by_legacy.get(k) or []
+            if len(old) == 1:
+                target = old[0]
+        if target is not None and target.get('match_key') and target['match_key'] != rec.get('match_key'):
+            hist = set(rec.get('key_history') or [])
+            hist.add(rec['match_key'])
+            rec['key_history'] = sorted(hist)[-6:]
+            rec['match_key'] = target['match_key']
+            rekeyed += 1
+        new_have[rec['match_key']] = rec
+    if rekeyed:
+        print('layer keys re-keyed to the published form: %d' % rekeyed)
+    have = new_have
 
     t0 = now()
     todo = []
@@ -436,13 +466,27 @@ def apply_layer(args):
         hits = by_fixture.get((rec.get('kickoff_utc'), norm(rec.get('home')), norm(rec.get('away')))) or []
         if len(hits) == 1:
             return hits[0], 'fixture'
-        # Close names: same kickoff AND same competition, ratio >= 0.80, and exactly one candidate.
-        # Parent 2026-12-06 01:49Z: a similarity rule is only safe when it cannot pick between two
-        # fixtures, so the competition has to agree too and a second candidate rejects the whole tier.
+        # Close names: same kickoff AND same competition, and the winner has to be unambiguous.
+        # Parent 2026-12-06 01:49Z: the competition has to agree and a second candidate rejects the tier.
+        # Parent 2026-12-06 08:14Z: a channel matched by name similarity to the wrong fixture is worse than a
+        # missing channel - an empty footer is honest, a wrong broadcaster is a quiet lie nobody can catch by
+        # looking. So the tier is now closed unless the best candidate clears CLOSE_MIN and beats the runner-up
+        # by CLOSE_MARGIN. Anything else is left unmatched and counted, with both names printed.
         scored = name_candidates(rec)
-        if len(scored) == 1:
-            return scored[0][1], 'names'
-        return None, None
+        if not scored:
+            return None, None
+        best_ratio, best_row = scored[0]
+        runner = scored[1][0] if len(scored) > 1 else 0.0
+        if best_ratio < CLOSE_MIN or (best_ratio - runner) < CLOSE_MARGIN:
+            ambiguous.append({'fixture': '%s - %s' % (rec.get('home'), rec.get('away')),
+                              'kickoff_utc': rec.get('kickoff_utc'),
+                              'competition': rec.get('competition'),
+                              'best': '%s - %s' % (best_row.get('home_name_ar') or best_row.get('home'),
+                                                   best_row.get('away_name_ar') or best_row.get('away')),
+                              'best_ratio': round(best_ratio, 3), 'runner_up_ratio': round(runner, 3),
+                              'reason': 'ambiguous close-name match, left unmatched'})
+            return None, None
+        return best_row, 'names'
 
     def name_candidates(rec):
         a = norm((rec.get('home') or '') + (rec.get('away') or ''))
@@ -489,6 +533,7 @@ def apply_layer(args):
 
     added = pairs_added = comm_added = migrated = 0
     name_hits = []
+    ambiguous = []
     joined_by = {'key': 0, 'legacy': 0, 'fixture': 0, 'names': 0, 'missed': 0}
     # every pair in the file carries a scope, not only the ones this run touched: the app sorts on it
     scoped = 0
@@ -511,7 +556,8 @@ def apply_layer(args):
             # so legacy_keys is a one-cycle bridge instead of a permanent dependency.
             old = rec.get('match_key')
             if how == 'names':
-                name_hits.append({'from': old, 'to': row['match_key'],
+                name_hits.append({'ratio': round((name_candidates(rec) or [(0, None)])[0][0], 3),
+                                  'from': old, 'to': row['match_key'],
                                   'fixture': '%s - %s' % (rec.get('home'), rec.get('away')),
                                   'candidate': '%s - %s' % (row.get('home_name_ar') or row.get('home'),
                                                             row.get('away_name_ar') or row.get('away')),
@@ -608,6 +654,11 @@ def apply_layer(args):
     if total_joined and joined_by['key'] == 0:
         print('!! KEY JOIN FAILED: 0 of %d layer rows matched the published key. The layer is riding a fallback '
               'path; if this is not the cycle that migrates the keys, the layer is silently detached.' % total_joined)
+    if ambiguous:
+        print('close-name ambiguous, left unmatched: %d' % len(ambiguous))
+        for a in ambiguous:
+            print('  LEFT UNMATCHED %s  ~  %s  (%s; best %.3f vs runner-up %.3f)' % (
+                a['fixture'], a['best'], a['competition'], a['best_ratio'], a['runner_up_ratio']))
     if name_hits:
         log = load(NAME_LOG, {'schema': 1, 'matches': []})
         log['matches'] = (log.get('matches') or []) + name_hits
@@ -616,7 +667,8 @@ def apply_layer(args):
         os.makedirs(os.path.dirname(NAME_LOG), exist_ok=True)
         write(NAME_LOG, log)
         for h in name_hits:
-            print('  close-name join: %s  ->  %s  (%s)' % (h['fixture'], h['candidate'], h['competition']))
+            print('  close-name join: %s  ->  %s  (%s, ratio %s)' % (
+                h['fixture'], h['candidate'], h['competition'], h.get('ratio')))
     if not added and not scoped and not migrated and not collapsed:
         print('layer already applied - no change')
         return 0

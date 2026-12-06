@@ -23,7 +23,10 @@ MAIN = {
     "channel_alias_ar.json": "aliases",
     "match_satellite_verified.json": "matches",
     "league_scorers_eg.json": "competitions",  # Egyptian scorers lane (colleague, 2026-12-06): without this the state build fails for everyone
-    "league_table_map.json": "competitions",  # table link layer (colleague lane, 2026-12-06): without this the state build fails
+    "league_table_map.json": "competitions",
+    "competition_standings.json": "competitions",  # per-competition standings incl. group tables (2026-12-06)
+    "competition_scorers.json": "competitions",  # per-competition scorers + assists, Arabic first (2026-12-06)
+  # table link layer (colleague lane, 2026-12-06): without this the state build fails
     "team_name_map.json": "resolved",  # team name -> id layer (colleague lane, 2026-12-06)
     "ys_365_crosswalk.json": "pairs",  # 365scores<->ys crosswalk (colleague lane, 2026-12-06): it blocked the
     # channels cycle at 04:35Z before it was registered, the third root file to stall the publish that way

@@ -1,0 +1,39 @@
+name: refresh-competition-tables
+# competition_standings.json (league and group tables per competition, keyed by the feed's own
+# competition string) and competition_scorers.json (scorers + assists, Arabic names first).
+# 365scores web/standings: one GET per competition, one second apart, honest UA; every id is
+# verified against the name 365 answers with before a row is used. The scorers file is merged
+# from the three published scorer files (league_scorers.json, league_scorers_ar.json,
+# league_scorers_eg.json) - this workflow never writes those.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: refresh-competition-tables
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build both files
+        run: python3 scripts/build_competition_tables.py --write
+      - name: State, check, commit, push
+        run: |
+          set -euo pipefail
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "tables: competition standings (groups kept) and scorers/assists per competition"
+          for i in 1 2 3; do
+            git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0
+            sleep 5
+          done
+          exit 1

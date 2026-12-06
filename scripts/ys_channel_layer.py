@@ -47,6 +47,9 @@ FETCH_LOG = os.path.join(ROOT, 'pipeline', 'ys_fetch_log.json')
 LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 BASE = 'https://www.ysscores.com'
+# owner 2026-12-07: some match pages come back empty on the main domain and work on this mirror with the
+# same content, so it is the fallback for a page that yielded nothing (never a second source of truth).
+FALLBACK = 'https://api.madplay.app/scores/_ys/ar/match/%s'
 TODAY_PAGES = ['/ar/today_matches', '/ar/tomorrow_matches']
 GAP = 62          # seconds between two ysscores GETs
 PLACEHOLDERS = ('غير مدرج', 'غير متوفر', 'غير معروف', 'غير محدد', 'لا يوجد', 'بدون معلق', '-')
@@ -370,6 +373,15 @@ def fetch(args):
         got += 1
         LAST_FETCH['pages'] = got
         info = extract(page)
+        if not info:
+            alt = FALLBACK % mid
+            try:
+                alt_info = extract(get(alt))
+                if alt_info:
+                    info, url = alt_info, alt
+                    print('  empty on the main domain, read from the fallback: %s' % alt)
+            except Exception as e:  # noqa: BLE001
+                print('  fallback GET failed %s: %s' % (alt, e))
         rec = {'match_key': row.get('match_key'), 'ys_match_id': mid, 'url': url,
                'home': home, 'away': away, 'competition': row.get('competition'),
                'kickoff_utc': row.get('kickoff_utc'), 'fetched_at': stamp(),

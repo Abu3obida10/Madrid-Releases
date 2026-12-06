@@ -21,7 +21,10 @@ import os
 import re
 import sys
 
-MC = '/downloads/match_channels.json'
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MC = os.path.join(ROOT_DIR, 'match_channels.json')
+if not os.path.exists(MC):
+    MC = '/downloads/match_channels.json'
 ALIAS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'channel_alias_ar.json')
 
 

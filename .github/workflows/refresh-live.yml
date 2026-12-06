@@ -100,6 +100,7 @@ jobs:
             if [ -f /tmp/fetch_state.json ]; then cp /tmp/fetch_state.json pipeline/ys_fetch_state.json; fi
             if [ -f /tmp/name_log.json ]; then cp /tmp/name_log.json pipeline/ys_name_match_log.json; fi
             python3 scripts/ys_channel_layer.py --apply >/dev/null 2>&1
+            python3 scripts/build_broadcasts.py --write
             python3 scripts/make_state.py >/dev/null 2>&1
             git add match_channels.json channel_ys_layer.json state.json 2>/dev/null || true
             git add pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || true

@@ -1,0 +1,47 @@
+name: refresh-channels-15
+# Owner 2026-12-06: channels and commentators every ~15 minutes, as the Madrid TV spec asks.
+# This workflow runs the channels step only. refresh-live keeps its hourly schedule for cards and stadiums.
+# It shares refresh-live's concurrency group, so there is never a second writer on match_channels.json.
+# ysscores etiquette is unchanged: one GET per page, 62 s apart, stop on 403/429 - the lane rotates its
+# pages through pipeline/ys_fetch_state.json, so a 15-minute cadence spreads over fixtures instead of
+# re-reading the same ones. If a source starts refusing, slow this schedule down rather than let it drift.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: refresh-live
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  channels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest tests.test_refresh_channels tests.test_build_broadcasts
+      - name: Channels
+        run: |
+          python3 scripts/refresh_channels.py
+          python3 scripts/build_broadcasts.py --write
+      - name: State, check, commit, push
+        run: |
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "channels: 15-minute channels/commentators refresh"
+          for i in 1 2 3 4; do
+            if [ "$i" -gt 1 ]; then sleep $((i*5)); fi
+            git pull --rebase -X theirs -q origin main || true
+            python3 scripts/make_state.py >/dev/null 2>&1
+            git add -A
+            git commit -q --amend --no-edit || true
+            if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
+          done
+          echo "::error::channels lane could not push after 4 attempts"
+          exit 1

@@ -26,29 +26,35 @@ ESH = {'satellite': "Es'hail 2", 'position': '26.0E'}
 BADR8 = {'satellite': 'Badr 8', 'position': '26.0E'}
 
 
-def sat(base, freq, pol, sr=None, fec=None, encryption=None):
+def sat(base, freq, pol, sr=None, fec=None, encryption=None, standard=None):
+    """Only what is known: a value the owner did not give is absent, never null in the file."""
     d = dict(base)
-    d.update({'frequency_mhz': freq, 'polarity': pol, 'symbol_rate_ksps': sr, 'fec': fec,
-              'encryption': encryption})
+    d.update({'frequency_mhz': freq, 'polarity': pol, 'encryption': encryption})
+    if sr is not None:
+        d['symbol_rate_ksps'] = sr
+    if fec is not None:
+        d['fec'] = fec
+    if standard is not None:
+        d['standard'] = standard
     return d
 
 
 # label -> (kind, [satellite rows]) ; label is the Arabic name the card shows
 MAP = [
-    ('بي إن سبورت 1', 'tv', [sat(E8W, 11013, 'H', 27500, '2/3', 'subscription')]),
-    ('بي إن سبورت 2', 'tv', [sat(E8W, 11013, 'H', 27500, '2/3', 'subscription')]),
-    ('بي إن سبورت 3', 'tv', [sat(E8W, 11013, 'H', 27500, '2/3', 'subscription')]),
-    ('بي إن سبورت 4', 'tv', [sat(E8W, 11054, 'H', None, None, 'subscription')]),
-    ('بي إن سبورت 6', 'tv', [sat(E8W, 11054, 'H', None, None, 'subscription')]),
-    ('بي إن سبورت 8', 'tv', [sat(E8W, 11054, 'H', None, None, 'subscription')]),
+    ('بي إن سبورت 1', 'tv', [sat(E8W, 11013, 'H', 27500, '2/3', 'subscription', 'DVB-S2 8PSK')]),
+    ('بي إن سبورت 2', 'tv', [sat(E8W, 11013, 'H', 27500, '2/3', 'subscription', 'DVB-S2 8PSK')]),
+    ('بي إن سبورت 3', 'tv', [sat(E8W, 11013, 'H', 27500, '2/3', 'subscription', 'DVB-S2 8PSK')]),
+    ('بي إن سبورت 4', 'tv', [sat(E8W, 11054, 'H', 27500, '2/3', 'subscription', 'DVB-S2 8PSK')]),
+    ('بي إن سبورت 6', 'tv', [sat(E8W, 11054, 'H', 27500, '2/3', 'subscription', 'DVB-S2 8PSK')]),
+    ('بي إن سبورت 8', 'tv', [sat(E8W, 11054, 'H', 27500, '2/3', 'subscription', 'DVB-S2 8PSK')]),
     ('بي إن سبورت 5', 'tv', [sat(E7W, 12245, 'V', None, None, 'subscription')]),
     ('بي إن سبورت 7', 'tv', [sat(E7W, 12245, 'V', None, None, 'subscription')]),
     ('بي إن سبورت 9', 'tv', [sat(E7W, 12245, 'V', None, None, 'subscription')]),
-    ('beIN MAX 1', 'tv', [sat(E8W, 12604, 'H', None, None, 'subscription')]),
-    ('beIN MAX 4', 'tv', [sat(E8W, 12604, 'H', None, None, 'subscription')]),
+    ('beIN MAX 1', 'tv', [sat(E8W, 12604, 'H', 27500, '2/3', 'subscription', 'DVB-S2 8PSK')]),
+    ('beIN MAX 4', 'tv', [sat(E8W, 12604, 'H', 27500, '2/3', 'subscription', 'DVB-S2 8PSK')]),
     ('beIN MAX 2', 'tv', [sat(E8W, 11013, 'H', None, None, 'subscription')]),
     ('beIN MAX 3', 'tv', [sat(E8W, 11013, 'H', None, None, 'subscription')]),
-    ('beIN MAX 5', 'tv', [sat(E8W, 11054, 'H', None, None, 'subscription')]),
+    ('beIN MAX 5', 'tv', [sat(E8W, 11054, 'H', 27500, '2/3', 'subscription', 'DVB-S2 8PSK')]),
     ('beIN MAX 6', 'tv', [sat(E7W, 12245, 'V', None, None, 'subscription')]),
     ('الكأس 5', 'tv', [sat(ESH, 10770, 'H', 27500, '3/4', 'subscription')]),
     ('الكأس 6', 'tv', [sat(ESH, 10770, 'H', 27500, '3/4', 'subscription')]),
@@ -80,6 +86,9 @@ def main():
         if cid in seen:
             continue
         seen.add(cid)
+        if not label or '-' in label or label == cid:
+            # a card must never render an internal slug as a channel name
+            raise SystemExit('refusing to emit %r as a channel name' % label)
         rows.append({
             'channel_id': cid,
             'channel_ar': label,

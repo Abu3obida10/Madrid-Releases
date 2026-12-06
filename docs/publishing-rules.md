@@ -100,3 +100,32 @@ Order inside `refresh_channels.py` (load-bearing, do not reorder):
 A cycle that runs these steps in any other order can publish a file with the layer missing or with a pair whose
 kind is null. `run_channels.sh` keeps an explicit `ys_channel_layer.py --apply` line after the refresh as a
 visible safety net; it is idempotent and prints `applied: 0 rows` when the in-process step already merged it.
+
+## The live lane has two URLs, and only one of them is live
+
+`live_ticks.json` is served by two different routes on the worker, and they do not agree:
+
+* `https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json` - the live route. It is
+  generated per request, so `generated_utc` moves on every call and a match appears in it as soon as
+  it is being ticked. **This is the URL to read.** `scripts/live_from_lane.py` already uses it.
+* `https://madrid-live.mostafahassan1582000.workers.dev/v1/file/live_ticks.json` - a cached copy.
+  Measured 2026-12-06 11:24Z: the live route returned `generated_utc 11:24:00Z`, 99 matches and one
+  `LIVE` row (sc-heerenveen x sc-cambuur-leeuwarden, minute 6); this route still returned
+  `generated_utc 10:35:10Z`, 98 matches and no `LIVE` row. Reading it makes a working lane look
+  frozen, which is exactly the false alarm it produced that morning.
+
+The file's shape, as of 2026-12-06: `schema`, `generated_utc`, `stale_ms`, `paused`, `matches`.
+`matches` is a **dict** keyed `date|time|slug|slug`, not a list. `updated_at` is no longer emitted;
+`generated_utc` is the stamp. Nothing in this repo reads `updated_at` from this file.
+
+## A scheduled workflow fires about once an hour here, whatever its cron says
+
+Measured 2026-12-06 across this repo's workflows: `live-lane-mirror` (`*/5`), `refresh-stats`
+(`17,47 * * * *`), `refresh-satellite` (`13,43 * * * *`) and `kickoff-map` (`37 * * * *`) all fired
+at roughly 50-60 minute intervals, all with `event: schedule`. Every workflow is `active`; GitHub's
+scheduler is collapsing them, so a `*/5` cron buys nothing over an hourly one in this repo.
+
+Consequence: a lane that must be fresh every few minutes cannot rely on its own cron. The app reads
+the worker directly for live data, so the repo mirror lagging by an hour does not reach the user -
+but do not read the repo copy as the current state of the lane, and do not treat a stale repo copy
+as a broken lane.

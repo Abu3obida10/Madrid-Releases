@@ -4,7 +4,7 @@ Usage: make_state.py            rewrite state.json
        make_state.py --check    exit 1 if state.json does not match the files on disk
 Row count = length of the file's main collection (see MAIN). A file with no known collection is an error,
 so a new data file cannot be published without being counted."""
-import hashlib, json, os, sys, glob
+import hashlib, json, os, sys, glob, subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = {
@@ -38,6 +38,55 @@ SKIP = {
 }
 STAMPS = ("updated", "updated_at", "generated_at", "generated", "read_at_utc", "heartbeat_at")
 
+def branch():
+    """The branch the check runs on. A branch is someone's work in progress; main is the published line."""
+    b = os.environ.get("GITHUB_REF_NAME") or os.environ.get("GITHUB_HEAD_REF") or ""
+    if not b:
+        try:
+            b = subprocess.run(["git", "-C", ROOT, "rev-parse", "--abbrev-ref", "HEAD"],
+                               capture_output=True, text=True).stdout.strip()
+        except Exception:
+            b = ""
+    return b or "unknown"
+
+
+def lane_of(name):
+    """Which lane added the file: the tail of the commit that first added it, plus that commit."""
+    try:
+        out = subprocess.run(["git", "-C", ROOT, "log", "--diff-filter=A", "--format=%h\x09%s", "--", name],
+                             capture_output=True, text=True).stdout.strip().splitlines()
+    except Exception:
+        out = []
+    if not out:
+        return "unknown lane (no commit adds this file yet)"
+    sha, _, msg = out[-1].partition("\t")
+    lane = msg.split(" - ")[-1] if " - " in msg else msg
+    return "%s (added in %s)" % (lane.strip(), sha.strip())
+
+
+def fallback_entry(name, raw, prev):
+    """An unregistered root file: warn loudly and count it in the FALLBACK group instead of blocking every lane.
+
+    Owner 2026-12-06 07:14Z: three runs were lost tonight because one lane added a root JSON that MAIN did not know,
+    and this check exits for every lane that runs it. The guard is right; its blast radius was not. On main the file
+    lands in the fallback group with a warning that names the file and the lane, so it gets registered properly
+    instead of quietly living there. On a branch it still fails hard, because that is where it should be caught.
+    """
+    br = branch()
+    if br not in ("main", "master"):
+        sys.exit("no row collection known for %s (branch %s): add it to MAIN" % (name, br))
+    lane = lane_of(name)
+    print("WARNING unregistered root file %s (lane: %s) LANDED IN THE FALLBACK GROUP - no row collection is known "
+          "for it, so its rows are not counted. Register it in MAIN." % (name, lane))
+    sha = hashlib.sha256(raw).hexdigest()
+    old = prev.get(name, {})
+    stamp = old.get("updated_at") if old.get("sha256") == sha else None
+    if stamp is None:
+        import datetime
+        stamp = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"sha256": sha, "updated_at": stamp, "rows": None, "group": "fallback", "lane": lane}
+
+
 def entry(name, prev):
     p = os.path.join(ROOT, name)
     raw = open(p, "rb").read()
@@ -47,10 +96,10 @@ def entry(name, prev):
         # a stamp file carries no rows: it is one cycle, and its own stamp is what it reports
         return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": d.get("cycle_at"), "rows": 1}
     if key is None or key not in d:
-        # strict on purpose (parent 2026-12-06 01:05Z): a data file with no MAIN entry fails the build
-        # instead of being counted by a guessed collection. The audit proved all 47 root data files are
-        # registered, so nothing needs a fallback - and a fallback would hide the next one that isn't.
-        sys.exit("no row collection known for %s: add it to MAIN" % name)
+        # strict on a branch, a loud fallback on main (owner 2026-12-06 07:14Z): the strict exit is right, but it
+        # stopped every lane tonight when one lane added a file MAIN did not know yet. The warning names the file
+        # and the lane and says it landed in the fallback group, so it gets registered instead of quietly living there.
+        return fallback_entry(name, raw, prev)
     rows = len(d[key])
     stamp = next((d[k] for k in STAMPS if isinstance(d.get(k), str)), None)
     if isinstance(stamp, str) and not stamp.endswith("Z"):
@@ -69,7 +118,7 @@ def entry(name, prev):
     if stamp is None:
         import datetime
         stamp = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
-    return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": stamp, "rows": rows}
+    return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": stamp, "rows": rows, "group": "main"}
 
 def build():
     sp = os.path.join(ROOT, "state.json")

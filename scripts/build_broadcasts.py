@@ -297,7 +297,34 @@ def main():
             _prev_null = sum(1 for _m in (_prev.get('matches') or [])
                              for _b in (_m.get('broadcasts') or []) if not _b.get('platform'))
         except Exception:  # noqa: BLE001
+            _prev = None
             _prev_null = None
+        # Owner 2026-12-07 19:35: the alias table is not the only place the file already knows a platform.
+        # channel_merge.py has carried a platform from the published row for the same channel since this morning,
+        # matched on match_key+name first and name alone second; this build only ever asked the aliases, so a
+        # channel the published file already places could come out null here and push the guard below over its
+        # limit. Same carry-forward, same order of preference, and the guard keeps its full strength: it still
+        # refuses the day a platform the file carries really disappears.
+        # Measured 2026-12-07 19:35 on main: it carried 0 and changed no number, because the build had already
+        # fallen from 92 nulls to 79 (the file carried 109). It is a net for the next time a channel loses its
+        # alias, not the explanation of the 92.
+        if _prev is not None:
+            _prev_plat = {}
+            for _m in (_prev.get('matches') or []):
+                for _b in (_m.get('broadcasts') or []):
+                    if _b.get('platform') and _b.get('channel'):
+                        _prev_plat.setdefault((_m.get('match_key'), norm(_b['channel'])), _b['platform'])
+                        _prev_plat.setdefault((None, norm(_b['channel'])), _b['platform'])
+            carried = 0
+            for _m in (doc.get('matches') or []):
+                for _b in (_m.get('broadcasts') or []):
+                    if not _b.get('platform') and _b.get('channel'):
+                        got = (_prev_plat.get((_m.get('match_key'), norm(_b['channel'])))
+                               or _prev_plat.get((None, norm(_b['channel']))))
+                        if got:
+                            _b['platform'] = got
+                            carried += 1
+            stats['platform_carried_from_file'] = carried
         _new_null = sum(1 for _m in (doc.get('matches') or [])
                         for _b in (_m.get('broadcasts') or []) if not _b.get('platform'))
         if _prev_null is not None and _new_null > _prev_null:

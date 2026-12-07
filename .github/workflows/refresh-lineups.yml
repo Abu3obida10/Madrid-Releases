@@ -67,7 +67,11 @@ jobs:
           python3 scripts/build_expected_lineups.py --days 2 --limit 200
           python3 scripts/index_lineups_window.py --write --window 2
           python3 scripts/build_lineups_day.py --window 2
-          KEEP="lineups lineups_index.json data/match_venue_ref.json"
+          # Owner 2026-12-07: lineups_index.json is deliberately NOT in KEEP. Restoring it after a reset put a
+          # copy built from an older base back on top of the publisher's commit, which is how this lane replaced
+          # 486 entries carrying oldest_checked_at with 471 that had none. The index is rebuilt below against the
+          # base we are actually pushing onto, so it only adds its own entries.
+          KEEP="lineups data/match_venue_ref.json"
           SHARDS=$(ls lineups_*.json 2>/dev/null || true)
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           cp --parents -r $KEEP $SHARDS /tmp/keep/
@@ -77,6 +81,9 @@ jobs:
               git fetch -q origin main
               git reset -q --hard FETCH_HEAD
               cp -r /tmp/keep/. .
+              # the index was not restored: rebuild it on this base so the publisher's entries, its aggregate
+              # fields and its checked_at values survive this lane's push
+              python3 scripts/index_lineups_window.py --write --window 2
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check

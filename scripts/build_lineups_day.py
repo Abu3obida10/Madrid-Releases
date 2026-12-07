@@ -119,12 +119,23 @@ def build(date, photos=True, root=None, predicted_path=None):
     root = root or ROOT
     idx = json.load(open(os.path.join(root, "lineups_index.json")))
     feed = json.load(open(os.path.join(root, "match_center.json")))
-    feed_keys = {m.get("match_key") for m in feed.get("matches") or [] if m.get("match_key")}
-    feed_status = {m.get("match_key"): (m.get("status") or "").strip().lower() for m in feed.get("matches") or []}
+    feed_rows = {m.get("match_key"): m for m in feed.get("matches") or [] if m.get("match_key")}
+    feed_keys = set(feed_rows)
+    feed_status = {k: (m.get("status") or "").strip().lower() for k, m in feed_rows.items()}
+
+    def day_of(key):
+        """The day a fixture belongs to, from the row rather than from the key.
+
+        Owner 2026-12-07 (parent): a postponed fixture is keyed `postponed|ys:HOME|ys:AWAY`, which names no date,
+        so reading the day off the key's first ten characters dropped it out of every shard and its lineups never
+        attached - a dead key in the gate and nothing on the screen for that match. The row's own date is the
+        fact; the key is only the fallback for a row that carries none.
+        """
+        return str((feed_rows.get(key) or {}).get("date") or key[:10])
     pred = load_predicted(predicted_path or os.path.join(root, "expected_lineups.json"))
     ent = idx["matches"]
     matches = {}
-    for key in sorted(k for k in feed_keys if k[:10] == date):
+    for key in sorted(k for k in feed_keys if day_of(k) == date):
         m = ent.get(key) or {}
         st = state_of(m)
         if feed_status.get(key) in CLOSED:

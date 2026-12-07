@@ -278,3 +278,21 @@ class MakeStateTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PostponedRowLandsInItsOwnDay(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a postponed fixture is keyed postponed|ys:HOME|ys:AWAY, which names no date, so
+    the shard has to be chosen from the row's own date. Read off the key, that fixture sat in no shard at all and
+    the gate reported its old key as dead."""
+
+    def test_the_postponed_key_lands_in_the_shard_of_its_date(self):
+        with Repo() as r:
+            centre = json.load(open(os.path.join(r.d, 'match_center.json')))
+            centre['matches'].append({'match_key': 'postponed|ys:7866|ys:207873', 'date': '2026-12-08',
+                                      'status': 'postponed', 'kickoff_time_unknown': True})
+            json.dump(centre, open(os.path.join(r.d, 'match_center.json'), 'w'))
+            doc = B.build('2026-12-08', photos=False, root=r.d)
+            self.assertIn('postponed|ys:7866|ys:207873', doc['matches'])
+            self.assertEqual(doc['matches']['postponed|ys:7866|ys:207873']['state'], 'postponed')
+            other = B.build('2026-12-07', photos=False, root=r.d)
+            self.assertNotIn('postponed|ys:7866|ys:207873', other['matches'])

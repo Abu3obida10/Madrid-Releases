@@ -101,3 +101,39 @@ class Merge(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.lineups, "new.json")))
         self.assertEqual(st["sheets_before"], 0)
         self.assertEqual(st["sheets_after"], 1)
+
+
+class TheCountersDescribeTheFileTheyAreIn(unittest.TestCase):
+    """Owner 2026-12-07 (parent): counts said fixtures: 64 in a file that carried 101, because they were the old
+    builder's numbers and the merge never recomputed them. A counter that describes a file it is no longer is the
+    same defect as a stamp that lies."""
+
+    def doc(self):
+        return {
+            'fixtures': [
+                {'state': 'predicted', 'home': {'status': 'predicted', 'starters': [{'photo': 'p'}], 'bench': []},
+                 'away': {'status': 'predicted', 'starters': [], 'bench': [1, 2]}},
+                {'state': 'none', 'home': {'status': None, 'starters': [], 'bench': []},
+                 'away': {'status': None, 'starters': [], 'bench': []}},
+            ],
+            'unmapped': [{'reason': 'no_365_game'}],
+            'counts': {'fixtures': 64, 'both_sides': 6},
+            'fill': {'starter_slots': 132},
+            'oldest_checked_at': '2026-12-06T21:22:18Z',
+        }
+
+    def test_every_counter_is_the_file_in_front_of_it(self):
+        doc = M.recount_predicted(self.doc())
+        self.assertEqual(doc['counts']['fixtures'], 2)
+        self.assertEqual(doc['counts']['both_sides'], 0)
+        self.assertEqual(doc['counts']['none'], 1)
+        self.assertEqual(doc['counts']['by_state'], {'none': 1, 'predicted': 1})
+        self.assertEqual(doc['counts']['sides_predicted'], 2)
+        self.assertEqual(doc['counts']['unmapped'], 1)
+        self.assertEqual(doc['fill']['starter_slots'], 1)
+        self.assertEqual(doc['fill']['bench_sides'], 1)
+        self.assertEqual(doc['fill']['bench_max'], 2)
+
+    def test_the_age_of_the_document_is_not_a_count_and_is_left_alone(self):
+        doc = M.recount_predicted(self.doc())
+        self.assertEqual(doc['oldest_checked_at'], '2026-12-06T21:22:18Z')

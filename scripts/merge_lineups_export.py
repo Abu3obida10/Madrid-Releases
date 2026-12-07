@@ -44,6 +44,63 @@ INDEX_FIELDS = ('file', 'lineup_type', 'source', 'source_by_side', 'status_by_si
                 'read_mode', 'read_age_s')
 
 
+def recount_predicted(doc):
+    """Every counter in the document is computed from the document, in the same write.
+
+    Owner 2026-12-07 (parent): counts said `fixtures: 64` in a file that carried 101, because they were the old
+    builder's numbers and the merge never recomputed them. A counter describing a file it is no longer is the same
+    defect as a stamp that lies. `oldest_checked_at` is not a count and is left exactly as it stands.
+    """
+    fixtures = doc.get('fixtures') or []
+    sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if isinstance(s, dict)]
+    starters = [p for s in sides for p in (s.get('starters') or [])]
+    benches = [len(s.get('bench') or []) for s in sides]
+    by_state = {}
+    for f in fixtures:
+        state = f.get('state') or 'unknown'
+        by_state[state] = by_state.get(state, 0) + 1
+    unmapped = doc.get('unmapped') or []
+    counts = {
+        'fixtures': len(fixtures),
+        'mapped_to_source': len(fixtures) - by_state.get('not_read', 0),
+        'both_sides': by_state.get('both', 0),
+        'one_side': by_state.get('one_side', 0),
+        'none': by_state.get('none', 0),
+        # the state vocabulary is not three words: a lane entry says `predicted`, and a counter that leaves it out
+        # is a counter that does not add up to the file it describes.
+        'by_state': dict(sorted(by_state.items())),
+        'unmapped': len(unmapped),
+        'sides_predicted': sum(1 for s in sides if s.get('status') == 'predicted'),
+        'sides_confirmed': sum(1 for s in sides if s.get('status') == 'confirmed'),
+        'counted_from': 'the fixtures in this file, at this write',
+    }
+    reasons = {}
+    for u in unmapped:
+        r = (u or {}).get('reason') or (u or {}).get('reason_ar') or 'unknown'
+        reasons[r] = reasons.get(r, 0) + 1
+    if reasons:
+        counts['unmapped_by_reason'] = dict(sorted(reasons.items()))
+    resolved = {}
+    for f in fixtures:
+        r = f.get('resolved_by')
+        if r:
+            resolved[r] = resolved.get(r, 0) + 1
+    if resolved:
+        counts['resolved_by'] = dict(sorted(resolved.items()))
+    doc['counts'] = counts
+    doc['fill'] = {
+        'starter_slots': len(starters),
+        'photo': sum(1 for p in starters if p.get('photo')),
+        'name_ar': sum(1 for p in starters if p.get('name_ar')),
+        'position': sum(1 for p in starters if p.get('position')),
+        'shirt_number': sum(1 for p in starters if p.get('shirt_number') is not None),
+        'bench_sides': sum(1 for n in benches if n),
+        'bench_min': min(benches) if benches else 0,
+        'bench_max': max(benches) if benches else 0,
+    }
+    return doc
+
+
 def local_path(root, rel):
     """The index's `file` is `lineups/<name>`, and the export uses the same form: joining the two must not nest."""
     rel = str(rel or '').lstrip('/')
@@ -313,6 +370,7 @@ def main(argv=None):
     st['entries_without_checked_at'] = index['entries_without_checked_at']
     st['index_entries'] = len(index.get('matches') or {})
     if a.write:
+        recount_predicted(predicted)
         feed_stamp.save_feed(a.index, index)
         feed_stamp.save_feed(a.predicted, predicted)
     print(json.dumps(st, ensure_ascii=False, indent=1))

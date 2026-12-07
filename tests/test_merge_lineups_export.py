@@ -137,3 +137,56 @@ class TheCountersDescribeTheFileTheyAreIn(unittest.TestCase):
     def test_the_age_of_the_document_is_not_a_count_and_is_left_alone(self):
         doc = M.recount_predicted(self.doc())
         self.assertEqual(doc['oldest_checked_at'], '2026-12-06T21:22:18Z')
+
+
+class AConfirmedSheetIsNotAnAbsentOne(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a `standard` entry is a sheet the source published and confirmed. It lands in
+    expected_lineups.json as `confirmed`, it creates the row when there is none, it beats an older predicted row, and
+    it is never itself replaced by a prediction. `none` says "no XI published" and saying that about a match with a
+    confirmed sheet is a false statement on a served file."""
+
+    def standard(self, key='k1', checked='2026-12-07T20:32:55+00:00'):
+        return {'match_key': key, 'lineup_type': 'standard', 'source': '365scores', 'checked_at': checked,
+                'file': None, 'status_by_side': {'home': 'confirmed', 'away': 'confirmed'},
+                'sides': {'home': {'status': 'confirmed', 'starters': [{'player_id': 1}]},
+                          'away': {'status': 'confirmed', 'starters': [{'player_id': 2}]}}}
+
+    def merge(self, fixtures, entries):
+        predicted = {'fixtures': fixtures}
+        index = {'matches': {}}
+        M.merge({'matches': entries, 'generated_at_utc': '2026-12-07T20:32:11Z'}, index, predicted, '/tmp', '/tmp',
+                write=False)
+        return predicted, index
+
+    def test_a_confirmed_sheet_creates_the_row_when_there_is_none(self):
+        predicted, _ = self.merge([], {'k1': self.standard()})
+        self.assertEqual(predicted['fixtures'][0]['state'], 'confirmed')
+        self.assertEqual(predicted['fixtures'][0]['checked_at'], '2026-12-07T20:32:55+00:00')
+
+    def test_a_confirmed_sheet_replaces_an_older_predicted_row(self):
+        old = {'match_key': 'k1', 'state': 'predicted', 'checked_at': '2026-12-07T15:08:16+00:00'}
+        predicted, _ = self.merge([old], {'k1': self.standard()})
+        self.assertEqual(predicted['fixtures'][0]['state'], 'confirmed')
+
+    def test_a_confirmed_sheet_replaces_a_none_row_from_the_morning(self):
+        old = {'match_key': 'k1', 'state': 'none', 'checked_at': '2026-12-07T07:53:25.176593+00:00'}
+        predicted, _ = self.merge([old], {'k1': self.standard()})
+        self.assertEqual(predicted['fixtures'][0]['state'], 'confirmed')
+
+    def test_a_confirmed_row_is_never_replaced_by_a_newer_prediction(self):
+        cur = {'match_key': 'k1', 'state': 'confirmed', 'checked_at': '2026-12-07T19:00:00+00:00'}
+        entry = self.standard(checked='2026-12-07T20:32:55+00:00')
+        entry['lineup_type'] = 'predicted'
+        predicted, _ = self.merge([cur], {'k1': entry})
+        self.assertEqual(predicted['fixtures'][0]['state'], 'confirmed')
+
+    def test_a_confirmed_sheet_never_writes_the_word_none(self):
+        predicted, _ = self.merge([], {'k1': self.standard()})
+        self.assertNotEqual(predicted['fixtures'][0]['state'], 'none')
+
+    def test_the_counters_carry_confirmed_and_add_up(self):
+        predicted, _ = self.merge([], {'k1': self.standard()})
+        M.recount_predicted(predicted)
+        self.assertEqual(predicted['counts']['by_state'].get('confirmed'), 1)
+        self.assertEqual(sum(predicted['counts']['by_state'].values()), predicted['counts']['fixtures'])
+        self.assertEqual(predicted['counts']['sides_confirmed'], 2)

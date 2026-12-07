@@ -161,13 +161,18 @@ def index_entry(e, files_dir, lineups_dir=None):
     return out
 
 
-def fixture_entry(e):
-    """The same read in expected_lineups.json's shape, which is what the day shard's `predicted` block reads."""
+def fixture_entry(e, state='predicted'):
+    """The same read in expected_lineups.json's shape, which is what the day shard reads.
+
+    Owner 2026-12-07 (parent): `standard` is a sheet the source published and confirmed, so it lands as `confirmed`
+    and never as `none`. `none` says "no XI published", and saying it about a match with a confirmed sheet is a false
+    statement on a served file, whoever draws it.
+    """
     sides = e.get('sides') or {}
     out = {'match_key': e['match_key'], 'kickoff_utc': e.get('kickoff_utc'),
            'competition_ar': e.get('competition_ar'),
            'home_name_ar': e.get('home_name_ar'), 'away_name_ar': e.get('away_name_ar'),
-           'state': 'predicted', 'checked_at': e.get('checked_at'),
+           'state': state, 'checked_at': e.get('checked_at'),
            'source': e.get('source'), 'source_by_side': e.get('source_by_side'),
            'status_by_side': e.get('status_by_side'), 'name_script': e.get('name_script'),
            'read_mode': e.get('read_mode'), 'read_age_s': e.get('read_age_s'),
@@ -201,7 +206,7 @@ def carries_a_sheet(entry, paths):
 
 def merge(export, index, predicted, files_dir, lineups_dir, write):
     st = {'incoming': 0, 'not_lane_source': 0, 'merged_index': 0, 'kept_existing_newer': 0,
-          'predicted_merged': 0, 'predicted_kept_newer': 0, 'files_copied': 0, 'files_unchanged': 0,
+          'predicted_merged': 0, 'predicted_kept_newer': 0, 'confirmed_merged': 0, 'files_copied': 0, 'files_unchanged': 0,
           'docs_written': 0, 'docs_unchanged': 0,
           'sheets_before': 0, 'sheets_after': 0}
     matches = index.setdefault('matches', {})
@@ -243,18 +248,66 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
                 st['docs_unchanged'] += 1
         matches[key] = index_entry(e, files_dir, lineups_dir)
         st['merged_index'] += 1
-        if e.get('lineup_type') == 'predicted':
+        kind = e.get('lineup_type')
+        if kind in ('predicted', 'standard'):
+            # Owner 2026-12-07 (parent): a confirmed sheet belongs in this file too, as `confirmed`. It is written
+            # whether or not a row already exists - a fixture with no row at all used to stay absent for ever - it
+            # replaces an older predicted row for the same key, and it is never itself replaced by a prediction,
+            # because a sheet the source confirmed outranks one it guessed. Nothing is deleted: a predicted row for
+            # a match that has not started stays a predicted row.
+            state = 'confirmed' if kind == 'standard' else 'predicted'
             i = fixtures.get(key)
-            if i is not None and not newer(e.get('checked_at'), (predicted['fixtures'][i] or {}).get('checked_at')):
-                st['predicted_kept_newer'] += 1
-                continue
-            entry = fixture_entry(e)
+            cur = predicted['fixtures'][i] if i is not None else None
+            cur_state = (cur or {}).get('state')
+            if cur is not None:
+                if cur_state == 'confirmed' and state != 'confirmed':
+                    st['predicted_kept_newer'] += 1
+                    continue
+                if not newer(e.get('checked_at'), cur.get('checked_at')):
+                    st['predicted_kept_newer'] += 1
+                    continue
+            entry = fixture_entry(e, state)
             if i is None:
                 predicted['fixtures'].append(entry)
                 fixtures[key] = len(predicted['fixtures']) - 1
             else:
                 predicted['fixtures'][i] = entry
-            st['predicted_merged'] += 1
+            if state == 'confirmed':
+                st['confirmed_merged'] = st.get('confirmed_merged', 0) + 1
+            else:
+                st['predicted_merged'] += 1
+    # Owner 2026-12-07 (parent): the export carries the current window, so a fixture it does not mention kept a
+    # `none` row for ever - five of them still said "no XI published" while the index held a confirmed sheet read
+    # hours earlier. The index is the same lane's own record, so a row that is not confirmed there is upgraded from
+    # it: same data, same owner, no second source. Nothing is deleted and a predicted row for a match that has not
+    # started is left as it is unless the index proves it was confirmed.
+    upgraded = 0
+    for i, f in enumerate(predicted.get('fixtures') or []):
+        sides_now = [f.get(s) for s in ('home', 'away') if isinstance(f.get(s), dict)]
+        already = ((f or {}).get('state') == 'confirmed'
+                   and all(s.get('status') == 'confirmed' for s in sides_now) and len(sides_now) == 2)
+        if already:
+            continue
+        e = matches.get((f or {}).get('match_key')) or {}
+        sides = e.get('status_by_side') or {}
+        if e.get('lineup_type') != 'standard' or not e.get('checked_at'):
+            continue
+        if not all(sides.get(s) == 'confirmed' for s in ('home', 'away')):
+            continue
+        if (f or {}).get('state') != 'confirmed' and not newer(e.get('checked_at'), f.get('checked_at')):
+            continue
+        f['state'] = 'confirmed'
+        f['checked_at'] = e['checked_at']
+        f['confirmed_from'] = 'lineups_index.json'
+        # the sides say what the sheet is, or the counter that counts them disagrees with the row that carries
+        # them: sides_confirmed must be the number of confirmed sides actually present, not a separate opinion.
+        f['status_by_side'] = {side: 'confirmed' for side in ('home', 'away')}
+        for side in ('home', 'away'):
+            if isinstance(f.get(side), dict):
+                f[side]['status'] = 'confirmed'
+        predicted['fixtures'][i] = f
+        upgraded += 1
+    st['confirmed_from_index'] = upgraded
     st['sheets_after'] = sum(1 for e in matches.values()
                              if carries_a_sheet(e, sheet_paths(e, lineups_dir, files_dir)))
     # Owner 2026-12-07 (parent): "Stamp what it merged: the export's own generated time and the number of entries it

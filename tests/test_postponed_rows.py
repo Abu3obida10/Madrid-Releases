@@ -62,7 +62,11 @@ class Applied(unittest.TestCase):
             self.assertIsNone(rec["kickoff_utc"], "a postponed fixture must not render a time it does not have")
             self.assertTrue(rec["match_key"], "the key is the identity and it is never dropped")
             self.assertEqual(rec["date"], was, "the date stays the originally scheduled day")
-            self.assertEqual(rec["status_note"], "مؤجلة")
+            # 2026-12-07 (owner): this line used to assert the note was the word مؤجلة. The note now says why and
+            # who said so, and the label is what the status already prints - the test moves with the behaviour.
+            self.assertNotEqual((rec["status_note"] or "").strip(), "مؤجلة")
+            self.assertIn((rec.get("postponed_reason_ar") or "").strip(), rec["status_note"])
+            self.assertIn((rec.get("postponed_source_label") or "").strip(), rec["status_note"])
             self.assertTrue((rec.get("postponed_reason_ar") or "").strip())
             self.assertTrue((rec.get("postponed_source_label") or "").strip())
 
@@ -83,3 +87,64 @@ class Applied(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class Note(unittest.TestCase):
+    """The note says why and who said so; the label is not a reason. Owner 2026-12-07."""
+
+    def test_the_note_is_the_reason_and_the_source(self):
+        recs = [row(r["match_key"]) for r in record()["rows"]]
+        centre.apply_postponements(recs)
+        for rec, entry in zip(recs, record()["rows"]):
+            self.assertEqual(rec["status"], "postponed")
+            self.assertIn(entry["reason_ar"], rec["status_note"])
+            self.assertIn(entry["source_label"], rec["status_note"])
+            self.assertNotEqual(rec["status_note"].strip(), "مؤجلة")
+
+    def test_no_note_is_the_label_alone(self):
+        recs = [row(r["match_key"]) for r in record()["rows"]]
+        centre.apply_postponements(recs)
+        self.assertEqual([r["match_key"] for r in recs if (r.get("status_note") or "").strip() == "مؤجلة"], [])
+
+
+class Support(unittest.TestCase):
+    """postponed requires a reason from a named source; without one the status is null. Owner 2026-12-07."""
+
+    def test_a_postponement_with_no_reason_and_source_is_refused(self):
+        rec = row("postponed|ys:1|ys:2", status="postponed")
+        rec["status_note"] = None
+        n = centre.enforce_postponed_support([rec])
+        self.assertEqual(n, 1)
+        self.assertIsNone(rec["status"])
+        self.assertTrue(rec.get("postponed_unsupported"))
+        self.assertTrue((rec.get("status_note") or "").strip())
+        self.assertNotEqual((rec.get("status_note") or "").strip(), "مؤجلة")
+        self.assertEqual(rec["match_key"], "postponed|ys:1|ys:2", "the row keeps its key")
+
+    def test_a_channel_seeded_row_says_what_it_actually_is(self):
+        rec = row("postponed|ys:3|ys:4", status="postponed")
+        rec["state"] = "seeded_from_channel"
+        centre.enforce_postponed_support([rec])
+        self.assertIsNone(rec["status"])
+        self.assertIn("صف قناة", rec["status_note"])
+
+    def test_a_supported_postponement_is_left_alone(self):
+        rec = row("postponed|ys:5|ys:6", status="postponed")
+        rec["postponed_reason_ar"] = "تأجيل بقرار الاتحاد"
+        rec["postponed_source_label"] = "المصدر الرسمي"
+        n = centre.enforce_postponed_support([rec])
+        self.assertEqual(n, 0)
+        self.assertEqual(rec["status"], "postponed")
+        self.assertFalse(rec.get("postponed_unsupported"))
+
+    def test_a_reason_without_a_named_source_is_not_enough(self):
+        rec = row("postponed|ys:7|ys:8", status="postponed")
+        rec["postponed_reason_ar"] = "تأجيل"
+        n = centre.enforce_postponed_support([rec])
+        self.assertEqual(n, 1)
+        self.assertIsNone(rec["status"])
+
+    def test_a_row_that_is_not_postponed_is_never_touched(self):
+        rec = row("2026-12-07|17:00|ys:9|ys:10", status="not_started")
+        self.assertEqual(centre.enforce_postponed_support([rec]), 0)
+        self.assertEqual(rec["status"], "not_started")
+

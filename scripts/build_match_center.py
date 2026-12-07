@@ -1759,7 +1759,12 @@ def apply_postponements(rows):
         if not p:
             continue
         rec['status'] = 'postponed'
-        rec['status_note'] = 'مؤجلة'
+        # Owner 2026-12-07: the note says why and who said so. It used to repeat the label the card already prints,
+        # which told a reader nothing the status had not already said. Both halves come from the record; a note is
+        # never invented and never falls back to the word postponed.
+        _reason = (p.get('reason_ar') or '').strip()
+        _label = (p.get('source_label') or '').strip()
+        rec['status_note'] = ('%s - %s' % (_reason, _label)) if (_reason and _label) else (_reason or _label or None)
         rec['kickoff_utc'] = None
         rec['postponed_reason_ar'] = p.get('reason_ar')
         rec['postponed_source_label'] = p.get('source_label')
@@ -1767,6 +1772,34 @@ def apply_postponements(rows):
         rec['postponed_source_date'] = p.get('source_date')
         rec['postponed_announced_date'] = p.get('announced_date')
         rec['postponed_recorded_at'] = p.get('recorded_at')
+        n += 1
+    return n
+
+
+def enforce_postponed_support(rows):
+    """postponed requires a reason from a named source, or the row is not postponed.
+
+    Owner 2026-12-07: the rule is the status's own condition, not a note style. A row can reach this file with
+    status postponed from a tick status word or from a channel row's match_state, with nothing behind it that says
+    who postponed the fixture or why - and a card that says مؤجلة about a match tomorrow, on no source at all, is
+    the file asserting something nobody published. Those rows keep their key, their identity and their place; only
+    the unsupported status goes, and the note says what the row actually is.
+
+    Runs on every row at the end of the build, so no later path can write the status past it.
+    """
+    n = 0
+    for rec in rows:
+        if (rec.get('status') or '') != 'postponed':
+            continue
+        reason = (rec.get('postponed_reason_ar') or '').strip()
+        label = (rec.get('postponed_source_label') or '').strip()
+        if reason and label:
+            continue
+        seeded = str(rec.get('state') or '').startswith('seeded_from_channel')
+        rec['status'] = None
+        rec['postponed_unsupported'] = True
+        rec['status_note'] = ('صف قناة بلا صف مركز ولا مصدر يذكر التأجيل' if seeded
+                              else 'لا يوجد مصدر يذكر التأجيل')
         n += 1
     return n
 
@@ -2115,6 +2148,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     else:
         for rec in out:  # off: the row carries exactly the fields it publishes today
             rec.pop('channels', None)
+
+    # Owner 2026-12-07: the postponed condition is checked on every row at the end of the build, after every path
+    # that can set a status, so a tick word or a channel match_state cannot publish a postponement with no source.
+    _unsup = enforce_postponed_support(out)
+    if _unsup:
+        print('postponed status refused: no reason and source behind the row (%d)' % _unsup)
 
     doc = dict(prev_doc)
     doc['matches'] = out

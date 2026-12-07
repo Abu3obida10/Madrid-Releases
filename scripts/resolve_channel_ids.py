@@ -54,6 +54,16 @@ def kind_of(by_id, cid):
     return (by_id.get(cid) or {}).get('kind')
 
 
+def hollow(by_id, cid):
+    """A registry row that is only a name: no satellite line and no platform.
+
+    Owner 2026-12-07: a source naming a package is not a channel. Resolving "beIN Sports" or "MBC" to a row like
+    that published a name with no frequency and no way to watch, which reads as a channel rather than as a gap.
+    """
+    row = by_id.get(cid) or {}
+    return not (row.get('satellites') or []) and not row.get('platform')
+
+
 def resolve(entry, by_name, by_id):
     """(channel_id, basis) when exactly one registry row matches the entry's own name and kind, else (None, reason)."""
     names = [entry.get('channel'), entry.get('channel_id'), entry.get('channel_name')]
@@ -67,6 +77,9 @@ def resolve(entry, by_name, by_id):
             if want_kind and kind_of(by_id, cid) and kind_of(by_id, cid) != want_kind:
                 wrong_kind.append(cid)
                 continue
+            if hollow(by_id, cid):
+                wrong_kind.append(cid)
+                continue
             hits.setdefault(cid, norm(n))
     if len(hits) == 1:
         cid = next(iter(hits))
@@ -74,7 +87,11 @@ def resolve(entry, by_name, by_id):
     if len(hits) > 1:
         return None, 'the name matches %d registry channels (%s)' % (len(hits), ', '.join(sorted(hits)))
     if wrong_kind:
-        return None, 'only a %s row matches, and the entry is %s' % (sorted(set(wrong_kind))[0], want_kind)
+        only = sorted(set(wrong_kind))[0]
+        if hollow(by_id, only):
+            return None, ('the registry row %r is only a name: no satellite line and no platform, so it names no '
+                          'channel a viewer can watch' % only)
+        return None, 'only a %s row matches, and the entry is %s' % (only, want_kind)
     return None, 'no registry row publishes this name'
 
 

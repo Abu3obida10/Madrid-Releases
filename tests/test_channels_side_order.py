@@ -1,0 +1,150 @@
+import copy
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+import channels_side_order as S
+
+# The two fixtures this rule was written for, copied from the served files on 2026-12-07: the channels rows
+# carry the return leg's side order against the first leg's date and kickoff. Two independent sources per leg
+# put the centre's side at home (ysscores 95647530 and filgoal 379301 for the 16:00 fixture; ysscores 91488347
+# and 365scores game 4886730 for the 19:00 one).
+CHANNEL_ROWS = [
+    {'date': '2026-11-29', 'kickoff_utc': '2026-11-29T16:00:00Z', 'competition': 'CAF Confederation Cup',
+     'home': 'بلاك بولز', 'away': 'الصفاقسي', 'home_name_ar': 'بلاك بولز', 'away_name_ar': 'الصفاقسي',
+     'home_slug': 'black-bulls', 'away_slug': 'cs-sfaxien', 'fotmob_home_id': None, 'fotmob_away_id': None,
+     'match_key': '2026-11-29|16:00|ys:1379116|ys:102106',
+     'canon': '2026-11-29T16:00:00|ys:1379116|ys:102106', 'status': 'confirmed',
+     'legacy_keys': ['2026-11-29|16:00|black-bulls|cs-sfaxien', '2026-11-29|16:00|hdfc1025c|hc101c7bb']},
+    {'date': '2026-11-29', 'kickoff_utc': '2026-11-29T19:00:00Z', 'competition': 'CAF Confederation Cup',
+     'home': 'ريال باماكو', 'away': 'اتحاد العاصمة', 'home_name_ar': 'ريال باماكو',
+     'away_name_ar': 'اتحاد العاصمة', 'home_slug': 'real-bamako', 'away_slug': 'usma',
+     'fotmob_home_id': None, 'fotmob_away_id': None,
+     'match_key': '2026-11-29|19:00|ys:1426272|ys:101628',
+     'canon': '2026-11-29T19:00:00|ys:1426272|ys:101628', 'status': 'confirmed',
+     'legacy_keys': ['2026-11-29|19:00|real-bamako|usma']},
+]
+
+CENTRE_ROWS = [
+    {'match_key': '2026-11-29|16:00|ys:102106|ys:1379116', 'date': '2026-11-29',
+     'home_team_id': 102106, 'away_team_id': 1379116, 'home_ar': 'الصفاقسي', 'away_ar': 'بلاك بولز',
+     'status': 'finished'},
+    {'match_key': '2026-11-29|19:00|ys:101628|ys:1426272', 'date': '2026-11-29',
+     'home_team_id': 101628, 'away_team_id': 1426272, 'home_ar': 'اتحاد العاصمة', 'away_ar': 'ريال باماكو',
+     'status': 'finished'},
+    # a second leg on another date, same clubs: it must not be used to order the first leg
+    {'match_key': '2027-01-15|17:00|ys:1379116|ys:102106', 'date': '2027-01-15',
+     'home_team_id': 1379116, 'away_team_id': 102106, 'home_ar': 'بلاك بولز', 'away_ar': 'الصفاقسي',
+     'status': 'not_started'},
+]
+
+
+def feed(rows):
+    return {'matches': copy.deepcopy(rows)}
+
+
+class T(unittest.TestCase):
+    def setUp(self):
+        self.channels = feed(CHANNEL_ROWS)
+        self.report = S.run(self.channels, CENTRE_ROWS, {'102049', '101667'})
+
+    def test_both_legs_come_out_matching_the_centre(self):
+        rows = self.channels['matches']
+        self.assertEqual(self.report['counts'].get('swapped'), 2)
+        for row, centre in zip(rows, CENTRE_ROWS[:2]):
+            self.assertEqual(row['match_key'], centre['match_key'])
+            self.assertEqual(row['home'], centre['home_ar'])
+            self.assertEqual(row['away'], centre['away_ar'])
+            self.assertEqual(row['home_name_ar'], centre['home_ar'])
+            self.assertEqual(row['away_name_ar'], centre['away_ar'])
+            self.assertEqual(row['sides_from_centre'], centre['match_key'])
+
+    def test_the_key_and_canon_both_carry_the_centre_order(self):
+        row = self.channels['matches'][0]
+        self.assertEqual(row['match_key'], '2026-11-29|16:00|ys:102106|ys:1379116')
+        self.assertEqual(row['canon'], '2026-11-29T16:00:00|ys:102106|ys:1379116')
+        self.assertEqual(row['home_slug'], 'cs-sfaxien')
+        self.assertEqual(row['away_slug'], 'black-bulls')
+
+    def test_the_old_key_survives_in_legacy_keys(self):
+        row = self.channels['matches'][0]
+        self.assertIn('2026-11-29|16:00|ys:1379116|ys:102106', row['legacy_keys'])
+        self.assertIn('2026-11-29|16:00|black-bulls|cs-sfaxien', row['legacy_keys'])
+
+    def test_a_second_leg_on_another_date_is_not_used(self):
+        # the 2027-01-15 centre row has the reversed pair; the 2026-11-29 row must take the same-date one
+        row = self.channels['matches'][0]
+        self.assertNotEqual(row['sides_from_centre'], '2027-01-15|17:00|ys:1379116|ys:102106')
+
+    def test_a_row_that_already_agrees_is_left_alone(self):
+        channels = feed([dict(CHANNEL_ROWS[0], match_key='2026-11-29|16:00|ys:102106|ys:1379116',
+                              canon='2026-11-29T16:00:00|ys:102106|ys:1379116',
+                              home='الصفاقسي', away='بلاك بولز')])
+        before = copy.deepcopy(channels)
+        report = S.run(channels, CENTRE_ROWS, set())
+        self.assertEqual(report['counts'].get('already_agrees'), 1)
+        self.assertEqual(channels, before)
+
+    def test_no_centre_row_keeps_the_listing_order_and_marks_the_row(self):
+        channels = feed([{'date': '2026-12-08', 'kickoff_utc': '2026-12-08T16:00:00Z',
+                          'home': 'أ', 'away': 'ب', 'match_key': '2026-12-08|16:00|ys:900001|ys:900002',
+                          'canon': '2026-12-08T16:00:00|ys:900001|ys:900002'}])
+        report = S.run(channels, CENTRE_ROWS, set())
+        row = channels['matches'][0]
+        self.assertEqual(report['counts'].get('marked_unchecked'), 1)
+        self.assertEqual(row['match_key'], '2026-12-08|16:00|ys:900001|ys:900002')
+        self.assertTrue(row['sides_unchecked'])
+        self.assertIn('no centre row', row['sides_note'])
+
+    def test_a_row_with_no_id_pair_is_not_touched(self):
+        fm = {'date': '2026-12-06', 'kickoff_utc': '2026-12-06T16:00:00Z', 'home': 'ويلييتي سبورت',
+              'away': 'بترو أتلتيكو', 'fotmob_home_id': '1799393', 'fotmob_away_id': '101668',
+              'match_key': '2026-12-06|16:00|fm:1799393|fm:101668',
+              'canon': '2026-12-06T16:00:00|fm:1799393|fm:101668',
+              'legacy_keys': ['2026-12-06|16:00|x4303bb|xad3bd7']}
+        channels = feed([fm])
+        before = copy.deepcopy(channels)
+        report = S.run(channels, CENTRE_ROWS, {'102049'})
+        self.assertEqual(report['counts'].get('no_id_pair'), 1)
+        self.assertEqual(channels, before, 'the fm row is a test fixture for the key builder; leave it exactly as it is')
+
+    def test_a_lying_canon_tag_is_derived_from_the_id_space(self):
+        row = {'date': '2026-12-05', 'home': 'بريميرو دي أجوستو', 'away': 'الرجاء البيضاوي',
+               'match_key': '2026-12-05|16:00|ys:101667|ys:102049',
+               'canon': '2026-12-05T16:00:00|ys:101667|fm:102049'}
+        channels = feed([row])
+        report = S.run(channels, [], {'102049'})
+        self.assertEqual(channels['matches'][0]['canon'], '2026-12-05T16:00:00|ys:101667|ys:102049')
+        self.assertEqual(channels['matches'][0]['canon_previous'], '2026-12-05T16:00:00|ys:101667|fm:102049')
+        self.assertEqual(report['counts'].get('canon_tag_fixed'), 1)
+
+    def test_an_fm_tag_on_a_number_the_feed_does_not_know_stays(self):
+        canon, changed = S.canon_tag('2026-12-06T16:00:00|fm:1799393|fm:101668', {'102049'})
+        self.assertFalse(changed)
+        self.assertEqual(canon, '2026-12-06T16:00:00|fm:1799393|fm:101668')
+
+    def test_id_universe_reads_both_tables(self):
+        ids = S.ys_id_universe({'teams': [{'cid': 'ys:102049'}, {'cid': 'fm:101668'}, {'cid': 'n:اياكس'}]},
+                               {'teams': [{'ys_team_id': 101667}, {'ys_team_id': None}]})
+        self.assertEqual(ids, {'102049', '101667'})
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+class CanonTagFallback(unittest.TestCase):
+    """scripts/build_canon.py: the tag comes from the id space, not from the field the number arrived in."""
+
+    def test_a_known_ys_number_is_tagged_ys_even_when_it_came_from_a_fotmob_field(self):
+        import build_canon as B
+        self.assertEqual(B.tag_fallback('102049', {}, {'ys:102049': {}}), 'ys:102049')
+
+    def test_a_real_fotmob_hit_still_wins(self):
+        import build_canon as B
+        self.assertEqual(B.tag_fallback('1799393', {'1799393': 'ys:999'}, {'ys:102049': {}}), 'ys:999')
+
+    def test_an_unknown_number_keeps_its_fm_tag(self):
+        import build_canon as B
+        self.assertEqual(B.tag_fallback('1799393', {}, {'ys:102049': {}}), 'fm:1799393')

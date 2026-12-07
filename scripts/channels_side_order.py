@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""A channels row gets its sides from the centre row for the same fixture, not from the listing.
+
+Owner 2026-12-07: the centre is what the app draws, and a channel that disagrees with the row it decorates is
+wrong by definition. The case that produced this: a listing published a return leg's side order against a first
+leg's date, so 2026-11-29|16:00 carried بلاك بولز at home while the centre, ysscores and filgoal all put
+الصفاقسي there. A swapped pair is not cosmetic - the channel picked for "home" then belongs to the other team.
+
+The rule:
+  1. resolve the row's two team ids in the centre's id space;
+  2. find the centre row for that fixture (same pair, same date; a single row within DAYS_TOLERANCE when the
+     kickoff was corrected);
+  3. order the row's sides, its key and its canon to match the centre;
+  4. when the centre has no row for the fixture, or two candidates disagree, keep the listing's order and mark
+     the row, so the disagreement is visible instead of silent.
+
+A row with no ys id pair is left completely untouched: there is nothing to match it on, and a name never
+decides a side. That is deliberate - the one `fm:` row in the file is a test fixture for the key builder.
+
+The second rule, same builder: a canon tag is derived from the id space, never carried from the field the number
+arrived in. `fm:102049` was الرجاء's own ys id under a lying tag, and a tag that lies is how a resolver picks a
+foreign namesake. `canon_tag` below rewrites a lying tag when the number is a known ys team id.
+
+Writes nothing by itself. `--check` reports, `--write` applies; the lane that owns match_channels.json writes it.
+
+Usage: channels_side_order.py [--check|--write] [--channels P] [--centre P] [--canon-table P] [--crests P]
+"""
+import argparse
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DAYS_TOLERANCE = 3
+
+# a side is a (field on the row, mirrored field on the other side)
+SIDE_FIELDS = [
+    ('home', 'away'),
+    ('home_name_ar', 'away_name_ar'),
+    ('home_slug', 'away_slug'),
+    ('fotmob_home_id', 'fotmob_away_id'),
+    ('home_crest', 'away_crest'),
+    ('home_team_id', 'away_team_id'),
+]
+
+
+def load(path):
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def row_date(row):
+    d = (row.get('date') or '').strip()
+    if len(d) == 10 and d[4] == '-':
+        return d
+    head = (row.get('match_key') or '').split('|')[0]
+    return head if len(head) == 10 and head[4] == '-' else None
+
+
+def id_pair(row):
+    """The row's two team ids in order, or None when either side is not a plain numeric id.
+
+    canon is asked first because it is the field the builder derives from the id space; the key is the
+    fallback for a row whose canon is absent or stale.
+    """
+    for field in ('canon', 'match_key'):
+        raw = row.get(field) or ''
+        parts = raw.split('|')
+        if len(parts) < 3:
+            continue
+        ids = []
+        for p in parts[-2:]:
+            if p.isdigit():
+                ids.append(p)
+            elif p.startswith('ys:') and p[3:].isdigit():
+                ids.append(p[3:])
+            else:
+                ids = []
+                break
+        if len(ids) == 2:
+            return ids[0], ids[1]
+    return None
+
+
+def swap_sides(row):
+    for a, b in SIDE_FIELDS:
+        if a in row or b in row:
+            row[a], row[b] = row.get(b), row.get(a)
+
+
+def swap_id_order(value):
+    """Swap the last two `|`-separated segments of a key or a canon, keeping everything before them."""
+    if not value:
+        return value
+    parts = value.split('|')
+    if len(parts) < 3:
+        return value
+    parts[-2], parts[-1] = parts[-1], parts[-2]
+    return '|'.join(parts)
+
+
+def build_index(centre_rows):
+    """(home_id, away_id) -> [centre rows], for both orientations of the pair."""
+    idx = {}
+    for m in centre_rows:
+        h, a = m.get('home_team_id'), m.get('away_team_id')
+        if not h or not a:
+            continue
+        idx.setdefault((str(h), str(a)), []).append(m)
+        idx.setdefault((str(a), str(h)), []).append(m)
+    return idx
+
+
+def pick_centre(row, candidates):
+    """The one centre row this fixture is, or (None, reason)."""
+    if not candidates:
+        return None, 'no_centre_row'
+    d = row_date(row)
+    same_day = [c for c in candidates if row_date(c) == d]
+    if len(same_day) == 1:
+        return same_day[0], 'date'
+    if len(same_day) > 1:
+        return None, 'ambiguous'
+    near = []
+    for c in candidates:
+        cd = row_date(c)
+        if not d or not cd:
+            continue
+        try:
+            delta = abs((_daynum(cd) - _daynum(d)))
+        except ValueError:
+            continue
+        if delta <= DAYS_TOLERANCE:
+            near.append(c)
+    if len(near) == 1:
+        return near[0], 'near_date'
+    return None, 'ambiguous' if near else 'no_centre_row'
+
+
+def _daynum(iso):
+    y, m, d = (int(x) for x in iso.split('-'))
+    # days since epoch, without pulling datetime into the pure path
+    return (y * 372) + (m * 31) + d
+
+
+def reconcile(row, idx):
+    """Order one channels row's sides from the centre. Returns (action, centre_key)."""
+    pair = id_pair(row)
+    if not pair:
+        return 'no_id_pair', None
+    centre, why = pick_centre(row, idx.get(pair))
+    if centre is None:
+        if row.get('sides_unchecked') is not True:
+            row['sides_unchecked'] = True
+            row['sides_note'] = ('no centre row for this fixture (%s); sides kept in the listing order'
+                                 % why)
+            return 'marked_unchecked', None
+        return 'marked_unchecked_again', None
+    row.pop('sides_unchecked', None)
+    row.pop('sides_note', None)
+    ch, ca = str(centre.get('home_team_id')), str(centre.get('away_team_id'))
+    if (ch, ca) == pair:
+        # already in the centre's order: nothing to swap, and a marker set by an earlier run is kept as the
+        # provenance of the swap rather than cleared on the next cycle
+        return 'already_agrees', centre.get('match_key')
+    old_key = row.get('match_key')
+    row['sides_from_key'] = old_key
+    swap_sides(row)
+    row['match_key'] = swap_id_order(row.get('match_key'))
+    if row.get('canon'):
+        row['canon'] = swap_id_order(row['canon'])
+    if old_key and old_key != row.get('match_key'):
+        legacy = row.setdefault('legacy_keys', [])
+        if old_key not in legacy:
+            legacy.append(old_key)
+    row['sides_from_centre'] = centre.get('match_key')
+    row['sides_note'] = 'sides ordered from the centre row for this fixture (%s)' % why
+    return 'swapped', centre.get('match_key')
+
+
+def ys_id_universe(team_canon, crests):
+    """Every numeric id the feed knows as a ys team id."""
+    ids = set()
+    for t in (team_canon or {}).get('teams') or []:
+        cid = str(t.get('cid') or '')
+        if cid.startswith('ys:') and cid[3:].isdigit():
+            ids.add(cid[3:])
+    for t in (crests or {}).get('teams') or []:
+        ys = t.get('ys_team_id')
+        if ys not in (None, ''):
+            ids.add(str(ys))
+    return ids
+
+
+def canon_tag(canon, ys_ids, pair=None):
+    """Rewrite an fm tag that sits on one of this row's own ys ids.
+
+    The number has to be a known ys team id AND one of the two ids this row is identified by. Without the second
+    half, a number that belongs to a different club would be relabelled as if it were this row's club - the same
+    foreign-namesake trap the tag was hiding in the first place. A row with no ys id pair keeps its canon as it is.
+    """
+    if not canon or not pair:
+        return canon, False
+    parts = canon.split('|')
+    changed = False
+    for i, p in enumerate(parts):
+        if p.startswith('fm:') and p[3:].isdigit() and p[3:] in ys_ids and p[3:] in pair:
+            parts[i] = 'ys:' + p[3:]
+            changed = True
+    return '|'.join(parts), changed
+
+
+def run(channels, centre_rows, ys_ids, write=False):
+    idx = build_index(centre_rows)
+    counts, swapped, tagged = {}, [], []
+    for row in channels.get('matches') or []:
+        new_canon, changed = canon_tag(row.get('canon'), ys_ids, id_pair(row))
+        if changed:
+            row['canon_previous'] = row.get('canon')
+            row['canon'] = new_canon
+            tagged.append({'match_key': row.get('match_key'), 'canon': new_canon})
+            counts['canon_tag_fixed'] = counts.get('canon_tag_fixed', 0) + 1
+        action, centre_key = reconcile(row, idx)
+        counts[action] = counts.get(action, 0) + 1
+        if action == 'swapped':
+            swapped.append({'from_key': row.get('sides_from_key'), 'match_key': row.get('match_key'),
+                            'centre_key': centre_key,
+                            'home': row.get('home'), 'away': row.get('away')})
+    return {'counts': counts, 'swapped': swapped, 'canon_tagged': tagged}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--write', action='store_true')
+    ap.add_argument('--check', action='store_true')
+    ap.add_argument('--channels', default=os.path.join(ROOT, 'match_channels.json'))
+    ap.add_argument('--centre', default=os.path.join(ROOT, 'match_center.json'))
+    ap.add_argument('--canon-table', default=os.path.join(ROOT, 'team_canon.json'))
+    ap.add_argument('--crests', default=os.path.join(ROOT, 'team_crests.json'))
+    args = ap.parse_args(argv)
+    channels = load(args.channels)
+    centre_rows = load(args.centre).get('matches') or []
+    ys_ids = ys_id_universe(load(args.canon_table) if os.path.exists(args.canon_table) else {},
+                            load(args.crests) if os.path.exists(args.crests) else {})
+    report = run(channels, centre_rows, ys_ids)
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    if args.write:
+        tmp = args.channels + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(channels, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, args.channels)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

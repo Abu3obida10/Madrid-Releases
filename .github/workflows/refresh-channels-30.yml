@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry
+        run: python3 -m unittest tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order
       - name: Channels
         run: |
           python3 scripts/refresh_channels.py
@@ -34,6 +34,12 @@ jobs:
           python3 scripts/merge_channel_fill.py --write
           python3 scripts/build_broadcasts.py --write
           python3 scripts/channel_merge.py --write
+          # 2026-12-07: a channels row does not get its sides from the listing. The centre is what the app draws,
+          # and a channel that disagrees with the row it decorates is wrong by definition: a listing published a
+          # return leg's order against a first leg's date and put the channel for "home" on the other team's row.
+          # This orders each row's sides, key and canon from the centre row for the same fixture, marks a row it
+          # cannot match instead of guessing, and derives a canon tag from the id space (fm:102049 -> ys:102049).
+          python3 scripts/channels_side_order.py --write
       - name: Channel id gate
         # Owner 2026-12-07: the gate runs on the file the build just produced, before anything is committed,
         # so a channel_id outside the registry or a name carrying two ids that disagree fails the publish and
@@ -56,6 +62,7 @@ jobs:
               python3 scripts/merge_channel_fill.py --write
               python3 scripts/build_broadcasts.py --write
               python3 scripts/channel_merge.py --write
+              python3 scripts/channels_side_order.py --write
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check

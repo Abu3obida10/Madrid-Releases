@@ -39,6 +39,21 @@ PREV = '/downloads/team_canon_prev.json'
 norm = match_identity.norm_team
 
 
+def tag_fallback(fm, fot, teams):
+    """The id space decides the tag, never the field the number arrived in.
+
+    Owner 2026-12-07: `fm:102049` was الرجاء's own ys id under a lying tag. The feed's convention makes the two
+    id spaces coincide - fotmob ids equal ys ids in 248 of the 249 rows that carry both - so a number that came
+    in through a fotmob field is still a ys team id, and tagging it fm is how a resolver ends up picking a
+    foreign namesake. A tag that lies is worse than no tag.
+    """
+    if str(fm) in fot:
+        return fot[str(fm)]
+    if ('ys:%s' % fm) in teams:
+        return 'ys:%s' % fm
+    return 'fm:%s' % fm
+
+
 def key_lat(s):
     return re.sub(r'[^a-z0-9]+', '', (s or '').lower())
 
@@ -168,9 +183,7 @@ def main():
         if lat and key_lat(lat) in slugs:
             return slugs[key_lat(lat)]
         if fm not in (None, '', 'None'):
-            if str(fm) in fot:
-                return fot[str(fm)]
-            return 'fm:%s' % fm
+            return tag_fallback(fm, fot, teams)
         return 'n:%s' % norm(ar) if ar else None
 
     def ce_slugs(m):

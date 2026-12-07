@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_refresh_channels
+        run: python3 -m unittest tests.test_refresh_channels tests.test_channels_side_order
       - name: Refresh, state, commit, push (re-runs on top of the latest main if the push races)
         run: |
           git config user.name "madrid-live-bot"
@@ -37,6 +37,8 @@ jobs:
           # 20 ysscores GETs each time and still lost the work: run 47602312769 fetched 18+10+10 pages and
           # every push was rejected because main moved while it was fetching (2026-12-06 03:55Z).
           python3 scripts/refresh_channels.py
+          # sides, keys and canon tags come from the centre row for the same fixture (see the script docstring)
+          python3 scripts/channels_side_order.py --write
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           # the fetch round writes the layer and its own log/state; without them staged the round runs and

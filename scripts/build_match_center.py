@@ -258,6 +258,16 @@ def channel_ranks(ch, fallback=None):
         if k and k not in seen:
             seen.add(k)
             ordered.append(c)
+    if len(ordered) < 2:
+        # owner 2026-12-07 (parent): the alternative broadcaster is recorded on the broadcast/pair the card prints
+        # (الكأس 5 beside بي إن سبورت 3 on the AFC rows) and was never ranked, so the card lost its second line.
+        for src in list(ch.get('broadcasts') or []) + list(ch.get('pairs') or []):
+            alt = src.get('alternative_channel')
+            k = norm_channel(alt or '')
+            if alt and k and k not in seen:
+                seen.add(k)
+                ordered.append(alt)
+                break
     return (ordered[0] if ordered else None,
             ordered[1] if len(ordered) > 1 else None,
             ordered[2:])
@@ -366,7 +376,13 @@ def apply_channels(rec, ch):
         if listed and listed != rec['channel_ar']:
             rec['channel_as_listed'] = listed
     if not rec.get('commentator_ar'):
-        rec['commentator_ar'] = ch.get('commentator_ar')
+        # owner 2026-12-07 (parent): the card said «لم يعلن المعلق بعد» on every fixture while the pair record and
+        # broadcasts[] carried the name. A blank that means "we have it and do not serve it" is the same defect as a
+        # wrong value, so the row takes the commentator from the broadcast the card prints, then from the pair.
+        rec['commentator_ar'] = (
+            ch.get('commentator_ar')
+            or next((b.get('commentator_ar') for b in ch.get('broadcasts') or [] if b.get('commentator_ar')), None)
+            or next((p.get('commentator') for p in ch.get('pairs') or [] if p.get('commentator')), None))
     if not rec.get('broadcast_scope'):
         rec['broadcast_scope'] = channel_scope(ch)
     # Owner 2026-12-07: the source is authoritative for the channel line, so the ranks are recomputed on

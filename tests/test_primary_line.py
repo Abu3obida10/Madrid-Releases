@@ -94,7 +94,24 @@ class ServedRegistry(unittest.TestCase):
                 bad.append((c.get('channel_id'), n))
         self.assertEqual(bad, [])
 
-    def test_the_primary_is_the_one_the_rule_names(self):
+    # A source that names a transponder outranks the position rule. The rule orders lines by position and,
+    # inside one position, by source count then lower frequency; it is a default, not a verdict. When a
+    # broadcaster's own page names a channel on a transponder the rule would not pick, the flag moves and the
+    # reason is recorded here by channel id, never as a count or a pattern.
+    STATED_PRIMARY = {
+        'beinsports5': "beIN's own frequencies page names beIN 5 on 26.0E 10810 H and has no 7.3W section "
+                       '(registry_patch_2026-12-07-dc2f04e4); its 7.3W 12245 V line keeps four sources against '
+                       'three on 26.0E, so the source-count tiebreak still ranks 7.3W first',
+        'beinsports7': "beIN's own frequencies page names beIN 7 on 26.0E 10850 V and has no 7.3W section "
+                       '(registry_patch_2026-12-07-dc2f04e4); the rule ranks 7.3W ahead of 26.0E on position alone',
+        'beinsports9': "beIN's own frequencies page names beIN 9 on 26.0E 10850 V and has no 7.3W section "
+                       '(registry_patch_2026-12-07-dc2f04e4); the rule ranks 7.3W ahead of 26.0E on position alone',
+        'beinsportsxtra2': "beIN's own frequencies page names beIN SPORTS XTRA 2 on 26.0E 10850 H and has no "
+                           '7.3W section (registry_patch_2026-12-07-dc2f04e4); the rule ranks 7.3W ahead of 26.0E '
+                           'on position alone',
+    }
+
+    def test_the_primary_is_the_one_the_rule_names_or_a_stated_override(self):
         bad = []
         for c in self.doc['channels']:
             live = P.publishable(c)
@@ -102,9 +119,23 @@ class ServedRegistry(unittest.TestCase):
                 continue
             want = sorted(live, key=P.order_key)[0]
             got = [s for s in live if s.get('primary_line') is True]
-            if len(got) != 1 or got[0] is not want:
-                bad.append((c.get('channel_id'), want.get('frequency'), [g.get('frequency') for g in got]))
+            if len(got) != 1:
+                bad.append((c.get('channel_id'), 'primaries', len(got)))
+            elif got[0] is not want and c.get('channel_id') not in self.STATED_PRIMARY:
+                bad.append((c.get('channel_id'), want.get('frequency'), got[0].get('frequency')))
         self.assertEqual(bad, [])
+
+    def test_every_stated_override_still_overrides(self):
+        """An override the rule now agrees with is a stale note, not a decision, and it has to leave."""
+        stale = []
+        for cid in self.STATED_PRIMARY:
+            c = next((x for x in self.doc['channels'] if x.get('channel_id') == cid), None)
+            live = P.publishable(c) if c else []
+            got = [s for s in live if s.get('primary_line') is True]
+            want = sorted(live, key=P.order_key)[0] if live else None
+            if not got or got[0] is want:
+                stale.append(cid)
+        self.assertEqual(stale, [])
 
     def test_a_run_changes_no_stored_value(self):
         before = P.values(json.loads(json.dumps(self.doc)))

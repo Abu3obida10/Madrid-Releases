@@ -1,0 +1,598 @@
+#!/usr/bin/env python3
+"""Build the deep per-match dataset the details screen reads: one file per match plus an index.
+
+One file per match for the same reason the lineups use one: the screen opens one match, and a single
+multi-megabyte document would be read by every screen on a 1 GB device.
+
+Rules this builder keeps, because a wrong value on this screen is worse than an empty one:
+
+* Nothing is invented, derived or averaged. Every value carries the source that stated it, its URL
+  and the time it was read, field by field - not only row by row.
+* A field no source published is written as absent with the reason it is absent:
+    not_probed   - no source page has been read for this fixture
+    probed_empty - a page was read for this fixture and it did not carry the field
+* Two sources that disagree are both written, with both sources, in `conflicts`. Nothing picks a
+  winner. A difference that is only a spelling of the same name, where one side was built by rule,
+  goes in `renderings` instead and says so.
+* The channel, commentator and satellite half belongs to the channel lane and is deliberately not
+  here.
+
+Sources read here: FotMob match page (venue, city, capacity, referee), FotMob team page (form,
+coach), FotMob h2h block, filgoal match page (Arabic venue, country, round, coaches, referee when it
+prints one), ysscores match page (Arabic stadium, referee, round), and the files the other lanes
+already publish (stats, events, h2h).
+
+Usage: build_match_details_feed.py [--write] [--limit N] [--only-match KEY]
+"""
+import difflib
+import json
+import os
+import re
+import sys
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT_DIR = 'match_details'
+INDEX = 'match_details/index.json'   # inside the served match_details/ path: fetched by path, no worker change
+
+S_FOTMOB_MATCH = 'FotMob match page'
+S_FOTMOB_TEAM = 'FotMob team page'
+S_FOTMOB_H2H = 'FotMob match page (head-to-head block)'
+S_FILGOAL = 'filgoal match page'
+S_YS = 'ysscores match page'
+S_CENTRE = 'published match_center.json'
+S_STATS = 'match_stats.json'
+S_EVENTS = 'match_events.json'
+S_H2H = 'match_h2h.json'
+
+
+def load(name, default=None):
+    try:
+        with open(os.path.join(ROOT, name), encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def norm(s):
+    """Compare Arabic spellings without rewriting either one."""
+    if not s:
+        return ''
+    s = re.sub(r'[\u0640\u064B-\u0652\u0670\u06D6-\u06ED]', '', str(s))
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
+        s = s.replace(a, b)
+    s = re.sub(r'^(ال)?استاد\s+', '', s)
+    return re.sub(r'\s+', ' ', s).strip().lower()
+
+
+def same_name(a, b):
+    """True when two spellings are the same name. A rule-built transliteration and a source-stated
+    Arabic name rarely match character for character, so similarity decides, not equality."""
+    na, nb = norm(a), norm(b)
+    if not na or not nb:
+        return False
+    if na == nb:
+        return True
+    return difflib.SequenceMatcher(None, na, nb).ratio() >= 0.8
+
+
+def same_competition(a, b):
+    """'الدوري السعودي' and 'الدوري السعودي للمحترفين' name one competition; 'كأس الرابطة المصرية'
+    and 'الدوري المصري' do not. Containment or strong token overlap decides, never equality."""
+    na, nb = norm(a), norm(b)
+    if not na or not nb:
+        return True
+    if na in nb or nb in na:
+        return True
+    ta, tb = set(na.split()), set(nb.split())
+    if not ta or not tb:
+        return True
+    return len(ta & tb) / float(len(ta | tb)) >= 0.5
+
+
+def pv(source, url=None, read=None, **extra):
+    d = {'source': source, 'source_url': url, 'read_at_utc': read}
+    d.update({k: v for k, v in extra.items() if v not in (None, '')})
+    return d
+
+
+def slug(key):
+    s = re.sub(r'[^A-Za-z0-9\u0600-\u06FF]+', '_', str(key)).strip('_').lower()
+    return s[:150] or 'match'
+
+
+def canon_stat_key(rec):
+    """match_stats is keyed `date|HH:MM|ys:<id>|ys:<id>`; the centre's `canon` is that identity in ISO."""
+    c = rec.get('canon') or ''
+    m = re.match(r'(\d{4}-\d\d-\d\d)T(\d\d:\d\d)', c)
+    if not m:
+        return None
+    parts = c.split('|')
+    if len(parts) < 3:
+        return None
+    return '%s|%s|%s' % (m.group(1), m.group(2), '|'.join(parts[1:]))
+
+
+def round_from_filgoal(header):
+    """'الدوري الإنجليزي الممتاز - الأسبوع 14' -> ('الدوري الإنجليزي الممتاز', 'الأسبوع 14')."""
+    if not header:
+        return None, None
+    parts = [p.strip() for p in header.split(' - ')]
+    if len(parts) == 1:
+        return parts[0], None
+    return parts[0], ' - '.join(parts[1:])
+
+
+def build_venue(rec, lu, vr, fg):
+    """Venue from every source that stated a part of it, each part with its own provenance."""
+    v = {}
+    prov = {}
+    sources = []
+    # FotMob: Latin name, city, capacity, country
+    fm = lu.get('venue') or vr or None
+    if fm:
+        url = lu.get('source_url') or vr.get('source_url')
+        read = lu.get('read_at_utc') or vr.get('read_at_utc')
+        if fm.get('name') or fm.get('stadium'):
+            v['name_latin'] = fm.get('name') or fm.get('stadium')
+            prov['name_latin'] = pv(S_FOTMOB_MATCH, url, read)
+        if fm.get('name_ar') or fm.get('stadium_ar'):
+            v['name_ar'] = fm.get('name_ar') or fm.get('stadium_ar')
+            v['name_ar_source'] = fm.get('name_ar_source') or fm.get('stadium_ar_source')
+            prov['name_ar'] = pv(S_FOTMOB_MATCH, url, read)
+        if fm.get('city'):
+            v['city'] = fm['city']
+            prov['city'] = pv(S_FOTMOB_MATCH, url, read)
+        if fm.get('country'):
+            v['country'] = fm['country']
+            prov['country'] = pv(S_FOTMOB_MATCH, url, read)
+        if fm.get('capacity'):
+            v['capacity'] = fm['capacity']
+            prov['capacity'] = pv(S_FOTMOB_MATCH, url, read)
+        sources.append({'source': S_FOTMOB_MATCH, 'source_url': url, 'read_at_utc': read})
+    # filgoal: source-stated Arabic venue + its country
+    if fg.get('venue_ar'):
+        ar = fg['venue_ar']
+        if v.get('name_ar') and v.get('name_ar_source') != 'generated' and not same_name(ar, v['name_ar']):
+            pass  # a real disagreement: left for the conflicts list by the caller
+        elif not v.get('name_ar') or v.get('name_ar_source') == 'generated':
+            v['name_ar'] = ar
+            v['name_ar_source'] = 'source'
+            prov['name_ar'] = pv(S_FILGOAL, fg.get('source_url'), fg.get('read_at_utc'))
+        if fg.get('venue_country_ar') and not v.get('country'):
+            v['country'] = fg['venue_country_ar']
+            prov['country'] = pv(S_FILGOAL, fg.get('source_url'), fg.get('read_at_utc'))
+        sources.append({'source': S_FILGOAL, 'source_url': fg.get('source_url'),
+                        'read_at_utc': fg.get('read_at_utc')})
+    if not v and rec.get('stadium_ar'):
+        v = {'name_ar': rec['stadium_ar'], 'name_ar_source': 'source'}
+        prov['name_ar'] = pv(S_CENTRE, None, None,
+                             note='the page this name came from is not recorded in the centre')
+        sources.append({'source': S_CENTRE, 'source_url': None, 'read_at_utc': None})
+    if not v:
+        return None
+    for k in ('name_latin', 'name_ar', 'name_ar_source', 'city', 'country', 'capacity'):
+        v.setdefault(k, None)
+    v['provenance'] = prov
+    v['sources'] = sources
+    return v
+
+
+def referee_facts(lu, vr):
+    """Two shapes: the lineup page gives a referee object, the staged venue read gives flat fields."""
+    r = lu.get('referee')
+    if isinstance(r, dict) and (r.get('name') or r.get('name_ar')):
+        return {'name_latin': r.get('name') or r.get('name_latin'), 'name_ar': r.get('name_ar'),
+                'name_ar_source': r.get('name_ar_source'), 'country': r.get('country'),
+                'source_url': lu.get('source_url'), 'read_at_utc': lu.get('read_at_utc')}
+    if isinstance(vr, dict) and (vr.get('referee') or vr.get('referee_ar')):
+        return {'name_latin': vr.get('referee') if isinstance(vr.get('referee'), str) else None,
+                'name_ar': vr.get('referee_ar'), 'name_ar_source': vr.get('referee_ar_source'),
+                'country': None, 'source_url': vr.get('source_url'), 'read_at_utc': vr.get('read_at_utc')}
+    return None
+
+
+def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
+    r, prov, sources = {}, {}, []
+    fm = referee_facts(lu, vr)
+    if fm:
+        if fm.get('name_latin'):
+            r['name_latin'] = fm['name_latin']
+            prov['name_latin'] = pv(S_FOTMOB_MATCH, fm.get('source_url'), fm.get('read_at_utc'))
+        if fm.get('name_ar'):
+            r['name_ar'] = fm['name_ar']
+            r['name_ar_source'] = fm.get('name_ar_source')
+            prov['name_ar'] = pv(S_FOTMOB_MATCH, fm.get('source_url'), fm.get('read_at_utc'))
+        if fm.get('country'):
+            r['country'] = fm['country']
+            prov['country'] = pv(S_FOTMOB_MATCH, fm.get('source_url'), fm.get('read_at_utc'))
+        sources.append({'source': S_FOTMOB_MATCH, 'source_url': fm.get('source_url'),
+                        'read_at_utc': fm.get('read_at_utc')})
+    if (fg.get('aux') or {}).get('referee'):
+        if not r.get('name_ar') or r.get('name_ar_source') == 'generated':
+            r['name_ar'] = fg['aux']['referee']
+            r['name_ar_source'] = 'source'
+            prov['name_ar'] = pv(S_FILGOAL, fg.get('source_url'), fg.get('read_at_utc'))
+        sources.append({'source': S_FILGOAL, 'source_url': fg.get('source_url'),
+                        'read_at_utc': fg.get('read_at_utc')})
+    if not r.get('name_ar') and yp.get('referee'):
+        r['name_ar'] = yp['referee']
+        r['name_ar_source'] = 'source'
+        prov['name_ar'] = pv(S_YS, 'https://www.ysscores.com/ar/match/%s/x' % ymid, ys_read)
+        sources.append({'source': S_YS, 'read_at_utc': ys_read})
+    if not r and rec.get('referee_ar'):
+        r = {'name_ar': rec['referee_ar'], 'name_ar_source': 'source'}
+        prov['name_ar'] = pv(S_CENTRE, None, None,
+                             note='the page this name came from is not recorded in the centre')
+        sources.append({'source': S_CENTRE, 'source_url': None, 'read_at_utc': None})
+    if not r:
+        return None
+    # NAMING RULE (parent 2026-12-07): for a person, Arabic only when a source states it. A
+    # rule-built spelling ("ميتشايل أوليفير" for Michael Oliver) is an invented value, so it is kept
+    # out of name_ar and left on the record as name_ar_generated for anyone who wants to see it.
+    if r.get('name_ar') and r.get('name_ar_source') == 'generated':
+        r['name_ar_generated'] = r.pop('name_ar')
+        r['name_ar_absent'] = 'not_published'
+        prov.pop('name_ar', None)
+        prov['name_ar_generated'] = pv(S_FOTMOB_MATCH, fm.get('source_url') if fm else None,
+                                       fm.get('read_at_utc') if fm else None,
+                                       note='rule-built spelling, never shown as the name')
+    r['provenance'] = prov
+    r['sources'] = sources
+    return r
+
+
+def build_coach(fg_name, fg, tb_coach, tb, photos=None):
+    """The coach named for this match beats the team page's, and Arabic stated by a source beats
+    Arabic built by rule. Both stay on the record."""
+    out = {}
+    if fg_name:
+        out['name_ar'] = fg_name
+        out['name_ar_source'] = 'source'
+        out['provenance'] = {'name_ar': pv(S_FILGOAL, fg.get('source_url'), fg.get('read_at_utc'))}
+        out['sources'] = [{'source': S_FILGOAL, 'source_url': fg.get('source_url'),
+                           'read_at_utc': fg.get('read_at_utc')}]
+    if tb_coach and (tb_coach.get('name_latin') or tb_coach.get('name_ar')):
+        out['name_latin'] = tb_coach.get('name_latin')
+        out.setdefault('provenance', {})['name_latin'] = pv(
+            S_FOTMOB_TEAM, tb.get('source_url'), tb.get('read_at_utc'))
+        out.setdefault('sources', []).append({'source': S_FOTMOB_TEAM, 'source_url': tb.get('source_url'),
+                                              'read_at_utc': tb.get('read_at_utc')})
+        if not out.get('name_ar'):
+            if tb_coach.get('name_ar_source') == 'generated':
+                # same rule as the referee: a person's Arabic name is never rule-built
+                out['name_ar_generated'] = tb_coach.get('name_ar')
+                out['name_ar_absent'] = 'not_published'
+            else:
+                out['name_ar'] = tb_coach.get('name_ar')
+                out['name_ar_source'] = tb_coach.get('name_ar_source')
+                out['provenance']['name_ar'] = pv(S_FOTMOB_TEAM, tb.get('source_url'), tb.get('read_at_utc'))
+        else:
+            out['name_ar_alternate'] = {'value': tb_coach.get('name_ar'),
+                                        'name_ar_source': tb_coach.get('name_ar_source'),
+                                        'source': S_FOTMOB_TEAM}
+    # the photo comes from the team page read that also gave us the coach's id, and only when the
+    # image answered 200 - a URL that renders a broken tile is not a photo
+    if photos:
+        ph = photos.get('photo')
+        if ph and photos.get('photo_ok'):
+            out['photo'] = ph
+            out.setdefault('provenance', {})['photo'] = pv(S_FOTMOB_TEAM, photos.get('source_url'),
+                                                           photos.get('read_at_utc'))
+            out.setdefault('sources', []).append({'source': S_FOTMOB_TEAM,
+                                                  'source_url': photos.get('source_url'),
+                                                  'read_at_utc': photos.get('read_at_utc')})
+    return out or None
+
+
+def form_block(form, source_url, read_at, team_ar):
+    if not form:
+        return None
+    rows = []
+    for f in form[:5]:
+        home, away = f.get('home'), f.get('away')
+        rows.append({
+            'date': f.get('date'),
+            'result': f.get('result'),
+            'score': f.get('score'),
+            'opponent': away if norm(home) == norm(team_ar) else home,
+            'venue': 'home' if norm(home) == norm(team_ar) else 'away',
+            'competition': f.get('tournament'),
+            'source_url': f.get('match_url'),
+        })
+    if not rows:
+        return None
+    return {'last5': rows, 'source': S_FOTMOB_TEAM, 'source_url': source_url, 'read_at_utc': read_at}
+
+
+def h2h_block(h):
+    if not h or h.get('state') != 'ok' or not h.get('matches'):
+        return None
+    rows = [{'utc': m.get('utc'), 'home_ar': m.get('home_ar'), 'away_ar': m.get('away_ar'),
+             'score_home': m.get('score_home'), 'score_away': m.get('score_away'),
+             'competition_ar': m.get('league_ar')} for m in h['matches'][:10]]
+    out = {'matches': rows, 'finished_matches': h.get('finished_matches'), 'source': S_H2H}
+    if h.get('summary_published') and h.get('summary'):
+        out['summary'] = h['summary']
+    return out
+
+
+def goals_block(events, scorers):
+    out = []
+    for e in (events or []):
+        if (e.get('type') or '') not in ('goal', 'penalty_goal', 'own_goal'):
+            continue
+        out.append({'minute': e.get('minute'), 'team': e.get('team'), 'player_ar': e.get('player_ar'),
+                    'player_photo': e.get('player_photo'), 'type': e.get('type'),
+                    'assist_ar': e.get('assist_ar'), 'state': e.get('state'),
+                    'source_urls': e.get('source_urls') or []})
+    if out:
+        return out
+    for side in ('home', 'away'):
+        for s in ((scorers or {}).get(side) or []):
+            out.append({'minute': s.get('minute'), 'team': side, 'player_ar': s.get('player'),
+                        'player_photo': s.get('photo'), 'type': s.get('type'), 'assist_ar': None,
+                        'state': None, 'source_urls': []})
+    return out or None
+
+
+def stats_block(st):
+    if not st or not st.get('stats'):
+        return None
+    rows = [{'key': s.get('key'), 'label_ar': s.get('label_ar'), 'home': s.get('home'),
+             'away': s.get('away'), 'state': s.get('status'),
+             'sources': [{'source': x.get('source'), 'url': x.get('url'),
+                          'read_at_utc': x.get('read_at_utc'), 'home': x.get('home'),
+                          'away': x.get('away')} for x in (s.get('sources') or [])]}
+            for s in st['stats']]
+    return {'rows': rows, 'source': S_STATS, 'read_at_utc': st.get('updated_at')}
+
+
+def main():
+    write = '--write' in sys.argv
+    limit = None
+    only = None
+    for i, a in enumerate(sys.argv):
+        if a == '--limit':
+            limit = int(sys.argv[i + 1])
+        if a == '--only-match':
+            only = sys.argv[i + 1]
+
+    center = load('match_center.json') or {}
+    rows = center.get('matches') or []
+    venue_ref = (load('data/match_venue_ref.json') or {}).get('matches') or {}
+    fg_pages = (load('data/filgoal_match_pages.json') or {}).get('matches') or {}
+    h2h = {v['match_key']: v for v in (load('match_h2h.json') or {}).get('fixtures') or [] if v.get('match_key')}
+    stats = {v['match_key']: v for v in (load('match_stats.json') or {}).get('matches') or []}
+    events = {v['match_key']: v for v in (load('match_events.json') or {}).get('matches') or []}
+    ys_doc = load('ys_match_page.json') or {}
+    ys_pages = ys_doc.get('pages') or {}
+    ys_read = ys_doc.get('ingested_at')
+    live = {r['match_key']: r for r in (load('match_live.json') or {}).get('rows') or [] if r.get('match_key')}
+    stats_key_map = {v: k for k, v in ((load('match_stats.json') or {}).get('key_map') or {}).items()}
+    coach_photos = (load('data/coach_photos.json') or {}).get('teams') or {}
+    team_blocks = {}
+    for tid, meta in ((load('team_blocks_index.json') or {}).get('teams') or {}).items():
+        b = load(meta.get('file') or os.path.join('team_blocks', '%s.json' % tid))
+        if b:
+            team_blocks[str(tid)] = b
+    lineups = {}
+    ldir = os.path.join(ROOT, 'lineups')
+    if os.path.isdir(ldir):
+        for fn in os.listdir(ldir):
+            if fn.endswith('.json'):
+                d = load(os.path.join('lineups', fn))
+                if d and d.get('match_key'):
+                    lineups[d['match_key']] = d
+
+    docs, index_rows, publication = {}, {}, {}
+    conflicts_total = 0
+
+    for rec in rows:
+        mk = rec['match_key']
+        if only and mk != only:
+            continue
+        if limit and len(docs) >= limit:
+            break
+        comp = rec.get('competition_ar')
+        pub = publication.setdefault(comp, {})
+        lu = lineups.get(mk) or {}
+        vr = venue_ref.get(mk) or {}
+        fg = fg_pages.get(mk) or {}
+        if fg.get('error'):
+            fg = {}
+        ymid = str((live.get(mk) or {}).get('ys_match_id') or '')
+        yp = ys_pages.get(ymid) or {}
+        probed = bool(lu or vr or yp or fg)
+
+        doc = {'schema': 'match-details/2', 'match_key': mk, 'kickoff_utc': rec.get('kickoff_utc'),
+               'competition_ar': comp, 'competition_full_ar': rec.get('competition_full_ar'),
+               'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
+               'status': rec.get('status'), 'score': rec.get('score'),
+               'absent': {}, 'conflicts': [], 'renderings': []}
+
+        # ---- competition and round: filgoal states both in one header
+        fg_comp, fg_round = round_from_filgoal(fg.get('competition_round_ar'))
+        if fg_round:
+            doc['round'] = {'value': fg_round, **pv(S_FILGOAL, fg.get('source_url'), fg.get('read_at_utc'))}
+        elif yp.get('round'):
+            doc['round'] = {'value': yp['round'], **pv(S_YS, 'https://www.ysscores.com/ar/match/%s/x' % ymid, ys_read)}
+        elif rec.get('round_ar'):
+            doc['round'] = {'value': rec['round_ar'], **pv(S_CENTRE, None, center.get('updated_at'),
+                                                           note='the page this round came from is not recorded in the centre')}
+        if fg_comp and rec.get('competition_ar') and not same_competition(fg_comp, rec['competition_ar']):
+            doc['conflicts'].append({'field': 'competition_ar', 'values': [
+                {'value': rec['competition_ar'], 'source': S_CENTRE, 'read_at_utc': center.get('updated_at')},
+                {'value': fg_comp, 'source': S_FILGOAL, 'source_url': fg.get('source_url'),
+                 'read_at_utc': fg.get('read_at_utc')}]})
+        elif fg_comp and rec.get('competition_ar') and fg_comp != rec['competition_ar']:
+            doc['renderings'].append({'field': 'competition_ar', 'values': [
+                {'value': rec['competition_ar'], 'source': S_CENTRE},
+                {'value': fg_comp, 'source': S_FILGOAL, 'source_url': fg.get('source_url')}]})
+
+        # ---- venue
+        venue = build_venue(rec, lu, vr, fg)
+        if venue:
+            doc['venue'] = venue
+            fm_ar = (lu.get('venue') or vr or {}).get('name_ar') or (lu.get('venue') or vr or {}).get('stadium_ar')
+            fm_ar_src = (lu.get('venue') or vr or {}).get('name_ar_source') or (lu.get('venue') or vr or {}).get('stadium_ar_source')
+            if fg.get('venue_ar') and fm_ar and not same_name(fg['venue_ar'], fm_ar) and fm_ar_src == 'generated':
+                doc['renderings'].append({'field': 'venue.name_ar', 'values': [
+                    {'value': fm_ar, 'name_ar_source': 'generated', 'source': S_FOTMOB_MATCH,
+                     'source_url': lu.get('source_url') or vr.get('source_url'),
+                     'read_at_utc': lu.get('read_at_utc') or vr.get('read_at_utc')},
+                    {'value': fg['venue_ar'], 'name_ar_source': 'source', 'source': S_FILGOAL,
+                     'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]})
+            elif fg.get('venue_ar') and fm_ar and not same_name(fg['venue_ar'], fm_ar):
+                doc['conflicts'].append({'field': 'venue.name_ar', 'values': [
+                    {'value': fm_ar, 'name_ar_source': (lu.get('venue') or vr or {}).get('name_ar_source') or (lu.get('venue') or vr or {}).get('stadium_ar_source'),
+                     'source': S_FOTMOB_MATCH, 'source_url': lu.get('source_url') or vr.get('source_url'),
+                     'read_at_utc': lu.get('read_at_utc') or vr.get('read_at_utc')},
+                    {'value': fg['venue_ar'], 'name_ar_source': 'source', 'source': S_FILGOAL,
+                     'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]})
+
+        # ---- referee
+        ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read)
+        if ref:
+            doc['referee'] = ref
+            _fm = referee_facts(lu, vr) or {}
+            fm_ref = _fm.get('name_ar')
+            fg_ref = (fg.get('aux') or {}).get('referee')
+            fm_ref_src = _fm.get('name_ar_source')
+            if fm_ref and fg_ref and not same_name(fm_ref, fg_ref) and fm_ref_src == 'generated':
+                doc['renderings'].append({'field': 'referee.name_ar', 'values': [
+                    {'value': fm_ref, 'name_ar_source': 'generated', 'source': S_FOTMOB_MATCH,
+                     'source_url': lu.get('source_url') or vr.get('source_url'),
+                     'read_at_utc': lu.get('read_at_utc') or vr.get('read_at_utc')},
+                    {'value': fg_ref, 'name_ar_source': 'source', 'source': S_FILGOAL,
+                     'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]})
+            elif fm_ref and fg_ref and not same_name(fm_ref, fg_ref):
+                doc['conflicts'].append({'field': 'referee.name_ar', 'values': [
+                    {'value': fm_ref, 'name_ar_source': fm_ref_src, 'source': S_FOTMOB_MATCH,
+                     'source_url': _fm.get('source_url'), 'read_at_utc': _fm.get('read_at_utc')},
+                    {'value': fg_ref, 'name_ar_source': 'source', 'source': S_FILGOAL,
+                     'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]})
+
+        # ---- coaches: filgoal names them for this match; the team page names the team's
+        fg_coaches = {c['side']: c['name_ar'] for c in (fg.get('coaches') or [])}
+        for side, tid in (('home', rec.get('home_fotmob_id')), ('away', rec.get('away_fotmob_id'))):
+            tb = team_blocks.get(str(tid)) if tid else None
+            tb_coach = (tb or {}).get('coach')
+            c = build_coach(fg_coaches.get(side), fg, tb_coach, tb or {},
+                            coach_photos.get(str(tid)) if tid else None)
+            if c:
+                doc.setdefault('coaches', {})[side] = c
+                if c.get('name_ar') and c.get('name_latin') and c.get('name_ar_alternate'):
+                    alt = c['name_ar_alternate']['value']
+                    if alt and not same_name(c['name_ar'], alt) and c['name_ar_alternate'].get('name_ar_source') == 'generated':
+                        doc['renderings'].append({'field': 'coaches.%s.name_ar' % side, 'values': [
+                            {'value': c['name_ar'], 'name_ar_source': 'source', 'source': S_FILGOAL,
+                             'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')},
+                            {'value': alt, 'name_ar_source': 'generated', 'source': S_FOTMOB_TEAM,
+                             'source_url': (tb or {}).get('source_url'), 'read_at_utc': (tb or {}).get('read_at_utc')}]})
+                    elif alt and not same_name(c['name_ar'], alt):
+                        doc['conflicts'].append({'field': 'coaches.%s.name_ar' % side, 'values': [
+                            {'value': c['name_ar'], 'name_ar_source': 'source', 'source': S_FILGOAL,
+                             'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')},
+                            {'value': alt, 'name_ar_source': c['name_ar_alternate'].get('name_ar_source'),
+                             'source': S_FOTMOB_TEAM, 'source_url': (tb or {}).get('source_url'),
+                             'read_at_utc': (tb or {}).get('read_at_utc')}]})
+
+        # ---- form, h2h, stats, goals
+        for side, tid in (('home', rec.get('home_fotmob_id')), ('away', rec.get('away_fotmob_id'))):
+            tb = team_blocks.get(str(tid)) if tid else None
+            if tb and tb.get('form'):
+                team_ar = rec.get('home_ar') if side == 'home' else rec.get('away_ar')
+                fb = form_block(tb['form'], tb.get('source_url'), tb.get('read_at_utc'), team_ar)
+                if fb:
+                    doc.setdefault('form', {})[side] = fb
+        hb = h2h_block(h2h.get(mk))
+        if hb:
+            doc['h2h'] = hb
+        sb = stats_block(stats.get(mk) or stats.get(canon_stat_key(rec) or '') or
+                         stats.get(stats_key_map.get(mk) or ''))
+        if sb:
+            doc['stats'] = sb
+        gb = goals_block((events.get(mk) or {}).get('events'), rec.get('scorers'))
+        if gb:
+            doc['goals'] = gb
+
+        # ---- absence, with the reason
+        for fname in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals'):
+            pub.setdefault(fname, {'pages_read': 0, 'pages_with': 0})
+            if probed:
+                pub[fname]['pages_read'] += 1
+            if doc.get(fname):
+                pub[fname]['pages_with'] += 1
+            else:
+                doc['absent'][fname] = 'probed_empty' if probed else 'not_probed'
+        city = (doc.get('venue') or {}).get('city')
+        pub.setdefault('venue.city', {'pages_read': 0, 'pages_with': 0})
+        if probed:
+            pub['venue.city']['pages_read'] += 1
+        if city:
+            pub['venue.city']['pages_with'] += 1
+        if not city:
+            doc['absent']['venue.city'] = doc['absent'].get('venue', 'probed_empty' if probed else 'not_probed')
+        if not doc['conflicts']:
+            doc.pop('conflicts')
+        if not doc['renderings']:
+            doc.pop('renderings')
+        conflicts_total += len(doc.get('conflicts') or [])
+
+        index_rows[mk] = {
+            'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
+            'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),
+            'has': {f: bool(doc.get(f)) for f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')},
+            'has_city': bool(city),
+            'absent': doc['absent'],
+            'conflicts': len(doc.get('conflicts') or []),
+            'probed': probed,
+        }
+        docs[mk] = doc
+
+    pub_summary = {}
+    for comp, fields in publication.items():
+        pub_summary[comp] = {}
+        for f, c in fields.items():
+            state = 'published' if c['pages_with'] else ('probed_empty' if c['pages_read'] else 'not_probed')
+            pub_summary[comp][f] = {'fixtures': c['pages_read'], 'with_field': c['pages_with'], 'state': state}
+
+    counts = {f: sum(1 for r in index_rows.values() if r['has'][f]) for f in
+              ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
+    counts['city'] = sum(1 for r in index_rows.values() if r['has_city'])
+    counts['probed'] = sum(1 for r in index_rows.values() if r['probed'])
+    index = {
+        'schema': 'match-details-index/2',
+        'block': 'match_details',
+        'updated_at': center.get('updated_at'),
+        'note': 'One file per match under match_details/. Every value carries its own source, source_url '
+                'and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no '
+                'source page read for this fixture) or probed_empty (a page was read and did not carry it). '
+                '`conflicts` holds both values with both sources; nothing is averaged or silently picked. '
+                '`renderings` holds the same name spelled two ways where one side was built by rule. '
+                'For a person (referee, coach) the Arabic is written only when a source states it: a '
+                'rule-built spelling is kept out of name_ar and left as name_ar_generated, with '
+                'name_ar_absent=not_published. A venue name may be rule-built and says so. The '
+                'channel, commentator and satellite half belongs to the channel lane and is not here. '
+                'source_publication is measured: fixtures probed vs fixtures where the field was found.',
+        'counts': dict(counts, matches=len(index_rows), conflicts=conflicts_total,
+                       renderings=sum(len(d.get('renderings') or []) for d in docs.values())),
+        'source_publication': pub_summary,
+        'matches': index_rows,
+    }
+
+    if write:
+        out = os.path.join(ROOT, OUT_DIR)
+        os.makedirs(out, exist_ok=True)
+        for mk, doc in docs.items():
+            with open(os.path.join(out, slug(mk) + '.json'), 'w', encoding='utf-8') as f:
+                json.dump(doc, f, ensure_ascii=False, indent=1)
+        with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
+            json.dump(index, f, ensure_ascii=False, indent=1)
+        print('wrote %d match files + %s' % (len(docs), INDEX))
+    print('counts', json.dumps(index['counts'], ensure_ascii=False))
+    return index
+
+
+if __name__ == '__main__':
+    main()

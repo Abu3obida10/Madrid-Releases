@@ -727,6 +727,13 @@ cov_doc = {
     'competitions': [{'competition_canonical_ar': c, 'fixtures': v['fixtures'],
                       'fixtures_with_a_channel': 0, 'reason': 'competition_not_carried'}
                      for c, v in sorted(NOT_CARRIED.items(), key=lambda x: -x[1]['fixtures'])],
+    # The other side of the same distinction, kept in the file and not only in the code: a competition with no
+    # channel on any fixture whose fixtures are all still ahead is pending, not uncarried. "Nobody carries the
+    # Iraqi first division" and "nobody has announced the Iraqi first division yet" are different claims.
+    'pending_competitions': [{'competition_canonical_ar': c, 'fixtures': v['fixtures'],
+                              'fixtures_with_a_channel': 0, 'reason': 'coverage_not_announced_yet'}
+                             for c, v in sorted(_comp.items(), key=lambda x: -x[1]['fixtures'])
+                             if v['with_channel'] == 0 and v['past'] == 0],
 }
 
 # ---------------- supplement: fixtures the served fixture table does not carry ----------------
@@ -844,7 +851,10 @@ def _write_if_changed(path, doc):
     # regenerated timestamp cannot leave the tree dirty on every cycle.
     try:
         old = json.load(open(path, encoding='utf-8'))
-        if old.get('rows') == doc.get('rows') and old.get('rule') == doc.get('rule'):
+        # Compare the whole document except its stamp. Keying on 'rows' alone silently skipped the
+        # competition file, which has no rows field, so a regenerated list never reached the repo.
+        if ({k: v for k, v in old.items() if k != 'generated_at'}
+                == {k: v for k, v in doc.items() if k != 'generated_at'}):
             return
     except Exception:
         pass
@@ -858,7 +868,9 @@ _write_if_changed(_out('family_only_rows.json'), fam_doc)
 
 # ---------------- the competitions we do not carry, written once each ----------------
 cov_doc['generated_at'] = doc['generated_at']
-_write_if_changed(_out('data/competition_coverage.json'), cov_doc)
+# A repo data file, written where it is read from, not where the table goes: it is the competition-level
+# record the builder itself consumes next run, and it belongs beside channel_check_log.json.
+_write_if_changed(_in('data/competition_coverage.json'), cov_doc)
 print('competitions not carried: %d (fixtures inheriting none_available: %d)'
       % (len(NOT_CARRIED), sum(v['fixtures'] for v in NOT_CARRIED.values())))
 _write_if_changed(os.path.join(ROOT, 'data', 'family_only_rows.json'), fam_doc)

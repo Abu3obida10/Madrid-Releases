@@ -1097,6 +1097,45 @@ def rebuild_citations(block, proven_id):
     return block, block['citations']
 
 
+def apply_ys_citation_reads(block, reads):
+    """A ysscores citation stands only when the page it resolves to was read and carries this fixture.
+
+    Owner 2026-12-08 (parent): every ysscores url in the served set was fetched and read against the fixture. A
+    page whose own title names both teams and the file's score is proof that the url is this match, and the read
+    is recorded beside the source entry so the citation is no longer a url that was built from an id and never
+    read. A page that resolves to another match drops the entry, and the block says which url went and why.
+    """
+    if not block:
+        return block, None
+    proven = 0
+    dropped = []
+    for row in block.get('rows') or []:
+        kept = []
+        for s in row.get('sources') or []:
+            u = str(s.get('url') or '')
+            if 'ysscores.com' not in u:
+                kept.append(s)
+                continue
+            rec = (reads or {}).get(u) or {}
+            if rec.get('result') == 'proven':
+                s = dict(s, read_verified={'read_at_utc': rec.get('read_at_utc'),
+                                           'test': rec.get('test') or 'the page names both teams and the score',
+                                           'page_title': rec.get('title')})
+                proven += 1
+                kept.append(s)
+            elif rec.get('result') == 'failed':
+                dropped.append({'url': u, 'why': rec.get('why')})
+            else:
+                kept.append(s)
+        row['sources'] = kept
+    if not proven and not dropped:
+        return block, None
+    block['ys_citations_proven'] = proven
+    if dropped:
+        block['ys_citations_dropped'] = dropped
+    return block, {'proven': proven, 'dropped': dropped}
+
+
 def main():
     write = '--write' in sys.argv
     limit = None
@@ -1127,6 +1166,14 @@ def main():
     # a page that carries both of this fixture's teams but a round-wide placeholder date is not proof:
     # the teams say which match it is, the date says nothing about when this fixture kicks off
     fotmob_placeholder = fotmob_map_doc.get('team_match_date_placeholder') or {}
+    # Owner 2026-12-08 (parent): the ysscores urls were fetched and read one by one; this file is the record of
+    # what each page said, so a citation is proven by a read rather than by having been built from an id.
+    ys_reads_doc = load('data/ys_citation_reads.json') or {}
+    ys_reads = {}
+    for _g in (ys_reads_doc.get('groups') or {}).values():
+        for _p in _g.get('pages') or []:
+            if _p.get('url'):
+                ys_reads[_p['url']] = dict(_p, read_at_utc=ys_reads_doc.get('read_at_utc'))
     cited_audit = (load('data/fotmob_cited_ids.json') or {}).get('fixtures') or {}
     ys_doc = load('ys_match_page.json') or {}
     ys_pages = ys_doc.get('pages') or {}
@@ -1381,6 +1428,7 @@ def main():
                                            'effect': 'rows that said verified now say id_mismatch'}
                 doc['stats_flagged_fields_dropped'] = wrong_page_fields(doc, fl.get('cited_id'))
             doc['stats'], _cit = rebuild_citations(doc['stats'], _map_id)
+            doc['stats'], _ysc = apply_ys_citation_reads(doc['stats'], ys_reads)
         gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
         gb, merged_rows = goals_merge(gb)
         kept, goals_absent_reason = goals_reconcile(gb, rec.get('score'))
@@ -1457,6 +1505,11 @@ def main():
         # a flagged stats block is a correction, not a loss: the rows changed state on purpose
         if (doc.get('stats') or {}).get('flagged') or (doc.get('stats') or {}).get('unverified_reason'):
             allow.append('stats')
+        # a venue or referee dropped because it was read from another match's page is a correction too: the
+        # value is known wrong, not lost, so the row publishes instead of stopping and keeping it one more cycle
+        for _f in (doc.get('stats_flagged_fields_dropped') or ()):
+            if _f not in allow:
+                allow.append(_f)
         allow = tuple(allow)
         stopped, allowed = note_dropped(doc, prev_row, allow=allow)
         # Owner 2026-12-07 (parent): the same rule at any depth, from the file this build replaces.

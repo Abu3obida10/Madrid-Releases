@@ -666,3 +666,31 @@ class TheCitationComesFromTheMap(unittest.TestCase):
         out, cit = b.rebuild_citations(self._block('5795543'), '5795543')
         self.assertIsNone(cit)
         self.assertNotIn('citations', out)
+
+
+class AYsscoresCitationStandsOnARead(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a url built from an id is not a citation until the page it resolves to is read."""
+
+    def _block(self):
+        return {'rows': [{'key': 'possession', 'state': 'verified', 'sources': [
+            {'source': 'FotMob', 'url': 'https://www.fotmob.com/match/6050109'},
+            {'source': 'YSscores', 'url': 'https://www.ysscores.com/ar/match/4818353/x'}]}]}
+
+    def test_a_page_that_names_the_fixture_marks_the_entry(self):
+        reads = {'https://www.ysscores.com/ar/match/4818353/x':
+                 {'result': 'proven', 'title': 'نتيجة مباراة', 'read_at_utc': '2026-12-08T01:40:00Z'}}
+        out, r = b.apply_ys_citation_reads(self._block(), reads)
+        self.assertEqual(out['rows'][0]['sources'][1]['read_verified']['read_at_utc'], '2026-12-08T01:40:00Z')
+        self.assertEqual(r['proven'], 1)
+
+    def test_a_page_that_is_another_match_drops_the_entry_with_its_reason(self):
+        reads = {'https://www.ysscores.com/ar/match/4818353/x':
+                 {'result': 'failed', 'why': 'the page resolves to another match'}}
+        out, _ = b.apply_ys_citation_reads(self._block(), reads)
+        self.assertEqual([x['source'] for x in out['rows'][0]['sources']], ['FotMob'])
+        self.assertEqual(out['ys_citations_dropped'][0]['why'], 'the page resolves to another match')
+
+    def test_an_unread_url_is_left_alone(self):
+        out, r = b.apply_ys_citation_reads(self._block(), {})
+        self.assertIsNone(r)
+        self.assertEqual(len(out['rows'][0]['sources']), 2)

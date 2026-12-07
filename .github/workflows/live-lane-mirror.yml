@@ -66,9 +66,12 @@ jobs:
           # 2026-12-07 06:54Z: this loop merged on a lost race, so a mangled merge was amended in and published.
           # A generated file has no merge: a lost race throws the build away and re-reads the worker lane, which is
           # what this step mirrors, on the new base.
-          for i in 1 2 3; do
+          # Owner 2026-12-07 19:40: 98 commits an hour on main and the dispatcher is about to fire three times as
+          # often, so a lost race is the normal case, not the exception. Six attempts with the 5/10/20/30/60 backoff
+          # refresh-centre uses, and the last line names what the remote said instead of a bare exit 1.
+          for i in 1 2 3 4 5 6; do
+            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
             if [ "$i" -gt 1 ]; then
-              sleep 5
               git fetch -q origin main && git reset -q --hard origin/main
               python3 scripts/live_from_lane.py
             fi
@@ -78,9 +81,13 @@ jobs:
             git add match_live.json live_ticks.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"
-            if git push origin HEAD:main; then
+            if git push origin HEAD:main > /tmp/push.out 2>&1; then
+              cat /tmp/push.out
               python3 scripts/push_verify.py --files match_live.json live_ticks.json state.json
               exit 0
             fi
+            echo "push raced; discarding this build and re-reading the lane on the new base"
+            echo "   the last push said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
           done
+          echo "::error::live lane could not push after 6 attempts: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1

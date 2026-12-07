@@ -21,7 +21,10 @@
   "final_score_missing": 0.1
  },
  "allow": {
-  "_note": "A known backlog can be acknowledged here by count, per file and per check, e.g. {\"competition_standings.json\": {\"points_arithmetic\": 11}}. It still fails when the count grows past the allowance. Empty on purpose: the gate is red today and should stay red until the errors in health.json are fixed or explicitly accepted.",
-  "_example": {"competition_standings.json": {"points_arithmetic": 11}}
+  "match_channels_entries": {
+   "channel_entry_no_id": 332,
+   "channel_entry_no_platform": 310
+  },
+  "_note": "Baseline measured 2026-12-07 after the fill commit 73ed534, on distinct channel-bearing entries (pairs and broadcasts deduped: 620 distinct of 632 rows, 12 identical). 332 name a channel with no id channels_frequencies.json holds; 310 with no platform. A publish that grows either count fails; lowering them is the point."
  }
 }

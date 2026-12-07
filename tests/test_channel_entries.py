@@ -1,0 +1,69 @@
+"""A channel entry is all of it or none of it: a registry id and a platform, or the gate says so.
+
+Owner 2026-12-07. In one publish one entry kept its name and id but lost its platform, and another kept a Latin platform
+and lost its id; the same channel was spelled three ways. Across the file, 297 entries carried the Arabic name in the id
+field and 322 had no platform, so for nearly half of it the app had no id to resolve.
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts', 'feed_gate'))
+import validate_feeds as V  # noqa: E402
+
+REG = {'channels': [{'channel_id': 'thmanyah1', 'channel_ar': 'ثمانية 1', 'kind': 'tv'}]}
+
+
+def run(matches):
+    with tempfile.TemporaryDirectory() as d:
+        json.dump({'matches': matches}, open(os.path.join(d, 'match_channels.json'), 'w'))
+        res = V.check_channel_entries(d, {'channels': V.channels_index(REG)})
+    return res, {e['check']: e['count'] for e in res['errors']}
+
+
+class Entries(unittest.TestCase):
+    def test_a_complete_entry_is_clean(self):
+        res, errs = run([{'match_key': 'k', 'pairs': [
+            {'channel': 'ثمانية 1', 'channel_id': 'thmanyah1', 'platform': 'Thmanyah'}]}])
+        self.assertEqual(errs, {})
+        self.assertEqual(res['records'], 1)
+
+    def test_an_id_that_is_the_channel_name_is_not_an_id(self):
+        _, errs = run([{'match_key': 'k', 'pairs': [
+            {'channel': 'ثمانية 1', 'channel_id': 'ثمانية 1', 'platform': 'Thmanyah'}]}])
+        self.assertEqual(errs, {'channel_entry_no_id': 1})
+
+    def test_a_name_with_no_platform_is_counted(self):
+        _, errs = run([{'match_key': 'k', 'pairs': [
+            {'channel': 'ثمانية 1', 'channel_id': 'thmanyah1'}]}])
+        self.assertEqual(errs, {'channel_entry_no_platform': 1})
+
+    def test_broadcasts_count_too_because_the_app_reads_both(self):
+        _, errs = run([{'match_key': 'k', 'pairs': [],
+                        'broadcasts': [{'channel': 'ثمانية 1', 'channel_id': 'thmanyah1', 'platform': None}]}])
+        self.assertEqual(errs, {'channel_entry_no_platform': 1})
+
+    def test_an_entry_with_no_channel_name_is_a_different_check(self):
+        res, errs = run([{'match_key': 'k', 'pairs': [{'channel': None, 'platform': None}]}])
+        self.assertEqual((errs, res['records']), ({}, 0))
+
+    def test_the_backlog_is_acknowledged_by_count_and_a_growth_fails(self):
+        import json as J
+        limits = J.load(open(os.path.join(ROOT, 'scripts', 'feed_gate', 'limits.json')))
+        allow = (limits.get('allow') or {}).get('match_channels_entries') or {}
+        self.assertIn('channel_entry_no_platform', allow)
+        res = {'status': 'ok', 'errors': [{'check': 'channel_entry_no_platform', 'count': 5, 'detail': '', 'sample': []}],
+               'warnings': []}
+        V.apply_allowances(res, allow)
+        self.assertEqual(res['errors'], [])                 # within the backlog: a warning
+        res2 = {'status': 'ok', 'errors': [{'check': 'channel_entry_no_platform', 'count': allow['channel_entry_no_platform'] + 1,
+                                            'detail': '', 'sample': []}], 'warnings': []}
+        V.apply_allowances(res2, allow)
+        self.assertEqual(len(res2['errors']), 1)            # one more than the backlog: the publish fails
+
+
+if __name__ == '__main__':
+    unittest.main()

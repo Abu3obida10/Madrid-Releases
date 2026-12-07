@@ -1028,6 +1028,56 @@ def check_match_scorers(res, rows, ctx):
                "row carries no final score (expected only before kickoff)", no_score)
 
 
+def check_channel_entries(directory, ctx):
+    """Every entry that names a channel carries a registry id and a platform, or it is counted here.
+
+    Owner 2026-12-07: 297 entries had the Arabic channel name in the id field and 322 had a null platform, so for nearly
+    half the file the app had no id to resolve - the channel column was half-filled all along. The population is every
+    channel-bearing entry, pairs and broadcasts both, because that is what the app reads. The backlog is acknowledged by
+    count in limits.json and the gate fails the moment a publish grows it."""
+    by_name, by_id = (ctx.get("channels") or ({}, {}))[:2]
+    path = os.path.join(directory, "match_channels.json")
+    if not os.path.exists(path):
+        return None
+    res = {"status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
+           "fields": {}, "metrics": {}, "errors": [], "warnings": []}
+    try:
+        doc = json.load(open(path))
+    except Exception as exc:               # noqa: BLE001
+        add_error(res, "parse", 1, "match_channels.json does not parse: %s" % str(exc)[:120], [])
+        res["status"] = "fail"
+        return res
+    rows = [(m.get("match_key") or str(i), m) for i, m in enumerate(doc.get("matches") or [])]
+    no_id, no_platform, entries, seen = [], [], 0, set()
+    for key, m in rows:
+        for e in (m.get("pairs") or []) + (m.get("broadcasts") or []):
+            if not isinstance(e, dict) or not e.get("channel"):
+                continue
+            # pairs and broadcasts overlap (12 identical entries on 2026-12-07): the count is of distinct entries,
+            # because a raw row count double-counts the same fact and would let one entry's repair look like two
+            ident = (key, e.get("channel"), e.get("channel_id"), e.get("platform"))
+            if ident in seen:
+                continue
+            seen.add(ident)
+            entries += 1
+            cid = e.get("channel_id")
+            if not cid or cid not in by_id:
+                no_id.append("%s %s %s" % (key, e.get("channel"), cid))
+            if not (e.get("platform") or "").strip():
+                no_platform.append("%s %s" % (key, e.get("channel")))
+    res["records"] = entries
+    res["complete"] = entries
+    res["fields"] = {"entries": entries, "id_resolvable": entries - len(no_id),
+                     "platform_present": entries - len(no_platform)}
+    add_error(res, "channel_entry_no_id", len(no_id),
+              "an entry names a channel with no id channels_frequencies.json holds", no_id)
+    add_error(res, "channel_entry_no_platform", len(no_platform),
+              "an entry names a channel with no platform value", no_platform)
+    if res["errors"]:
+        res["status"] = "fail"
+    return res
+
+
 CUSTOM = {
     "match_center.json": [check_match_center, check_crest_coverage],
     "match_stats.json": [check_match_stats],
@@ -1407,6 +1457,10 @@ def main(argv=None):
     shards = check_lineup_shards(a.dir, ctx["now"])
     if shards is not None:
         results["lineups_shards"] = shards
+    ch_entries = check_channel_entries(a.dir, ctx)
+    if ch_entries is not None:
+        apply_allowances(ch_entries, (limits.get("allow") or {}).get("match_channels_entries") or {})
+        results["match_channels_entries"] = ch_entries
 
     # A file whose bytes moved while its stamp stood still lies about its age, and every freshness
     # check downstream inherits that lie: a frozen updated_at made a rebuilt file look untouched on

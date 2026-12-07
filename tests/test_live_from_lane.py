@@ -45,3 +45,41 @@ class ResolveNames(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertEqual((e[0]['player'], e[0]['assist_name']), ('Cunha', 'Bruno'))
         self.assertEqual(e[1]['player'], 'Arabic')
+
+
+class VoidAndMinusOne(unittest.TestCase):
+    """Owner 2026-12-07 (gate): a postponed fixture was mirrored as FT with -1 goals, and match_live folded the -1
+    into its score. The mirror is the last writer before the file is served, so it refuses both."""
+
+    def test_postponed_text_beats_the_folded_ft(self):
+        from scripts.live_from_lane import sanitise_lane, apply_lane
+        lane = {'matches': {'a': {'status': 'FT', 'status_text': 'Postponed',
+                                  'home_goals': -1, 'away_goals': -1,
+                                  'score_365_folded': {'home': -1, 'away': -1, 'note': 'raw'},
+                                  'confidence': {'score': 'single'}}}}
+        self.assertEqual(sanitise_lane(lane), 4)          # two goal counts and the two folded values
+        m = lane['matches']['a']
+        self.assertEqual(m['status'], 'POSTPONED')
+        self.assertIsNone(m['home_goals'])
+        self.assertIsNone(m['score_365_folded']['home'])
+        self.assertEqual(m['score_rejected'], {'home_goals': -1, 'away_goals': -1})
+        live = {'rows': [{'match_key': 'a', 'status': 'live', 'minute': "12'", 'score_home': None, 'score_away': None}]}
+        apply_lane(live, lane, 'N')
+        self.assertEqual(live['rows'][0]['status'], 'postponed')
+        self.assertIsNone(live['rows'][0]['score_home'])
+        self.assertFalse(live['rows'][0]['score_is_current'])
+
+    def test_a_real_score_still_lands(self):
+        from scripts.live_from_lane import sanitise_lane, apply_lane
+        lane = {'matches': {'a': {'status': 'FT', 'status_text': 'Ended', 'home_goals': 2, 'away_goals': 0,
+                                  'confidence': {'score': 'confirmed'}}}}
+        self.assertEqual(sanitise_lane(lane), 0)
+        live = {'rows': [{'match_key': 'a', 'status': 'live', 'minute': None, 'score_home': None, 'score_away': None}]}
+        apply_lane(live, lane, 'N')
+        self.assertEqual((live['rows'][0]['status'], live['rows'][0]['score_home']), ('finished', 2))
+
+    def test_sanitise_is_idempotent(self):
+        from scripts.live_from_lane import sanitise_lane
+        lane = {'matches': {'a': {'status': 'FT', 'status_text': 'Postponed', 'home_goals': -1, 'away_goals': -1}}}
+        sanitise_lane(lane)
+        self.assertEqual(sanitise_lane(lane), 0)

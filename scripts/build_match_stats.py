@@ -244,6 +244,59 @@ def pct_int(v):
     return None
 
 
+def key_has_time(match_key):
+    """True when the key's second field is a real HH:MM.
+
+    Owner 2026-12-07 (gate): one fixture was keyed `2026-12-05|NA|...` in the centre and `2026-12-08|NA|...` here,
+    and the app splits match_key on the pipe, so the row was unusable in both files. A row whose key carries no
+    time is not dropped: it goes to orphans[] with its reason and walks back in when the time is announced.
+    """
+    parts = str(match_key or '').split('|')
+    return len(parts) >= 2 and bool(re.match(r'^\d{1,2}:\d{2}$', parts[1].strip()))
+
+
+def canon_value(key, v):
+    """One type per stat key, whatever the source printed.
+
+    Owner 2026-12-07 (gate): possession was 34 in one row and "59%" in another, shots 10 and "10", fouls 12 and
+    "12" - one stat drawn by the app as two different types. A count is an int and xg is a float; a percentage a
+    source prints beside a count belongs in home_pct/away_pct, not in the count's own field.
+    """
+    n = num(v)
+    if n is None:
+        return None
+    if key == 'xg':
+        return round(float(n), 2)
+    return int(round(n))
+
+
+def printed_pct(v):
+    """The percentage a value printed beside its count, or None. '244 (81%)' -> 81, '59%' -> 59, '34' -> None."""
+    m = re.search(r'(\d+(?:\.\d+)?)\s*%', str(v))
+    return int(float(m.group(1))) if m else None
+
+
+def normalise_stat_types(row):
+    """Rewrite a row's stat values into one type per key. Returns the number of values whose type changed."""
+    changed = 0
+    for s in row.get('stats') or []:
+        k = s.get('key')
+        raw = {side: s.get(side) for side in ('home', 'away')}
+        for side in ('home', 'away'):
+            before = s.get(side)
+            after = canon_value(k, before)
+            if type(before) is not type(after) or (isinstance(before, str) and before != str(after)):
+                changed += 1
+            s[side] = after
+        pcts = {side: printed_pct(raw[side]) for side in ('home', 'away')}
+        if all(v is not None for v in pcts.values()) and any(pcts[side] != s.get(side) for side in ('home', 'away')):
+            s['home_pct'], s['away_pct'] = pcts['home'], pcts['away']
+        else:
+            s.pop('home_pct', None)
+            s.pop('away_pct', None)
+    return changed
+
+
 def build_rows(fot, ys, fm_url, ys_url, read_at):
     # pass_accuracy: FotMob prints it beside accurate passes ("280 (81%)"), YSscores prints it
     # as its own row. Take FotMob's own percentage first, and compare with the ys row when there
@@ -562,6 +615,16 @@ def main():
                 ch_by_fm.setdefault(fmid, ck)
         for k in sorted(have):
             m = have[k]
+            if not key_has_time(k):
+                orphans.append({
+                    'match_key': k,
+                    'reason': ('match_key carries no kickoff time: the app splits the key on the pipe and reads the '
+                               'second field as a time, so the row is unplaceable until the time is announced'),
+                    'superseded_by': None,
+                    'stats_rows': len(m.get('stats') or []),
+                    'row': m,
+                })
+                continue
             if k in channels:
                 # match_channels is the truth for the schedule: follow its kickoff, keep what we had
                 cko = channels[k].get('kickoff_utc')
@@ -665,6 +728,9 @@ def main():
         dropped_dups.append('%s (kept %s)' % (lkey, wkey))
     for line in dropped_dups:
         print('DEDUP_DROPPED %s' % line)
+
+    type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))
+    print('STATS_TYPES rows normalised to one type per key: %d' % type_fixed)
 
     key_map = {}
     prev_km = prev.get('key_map') or {}

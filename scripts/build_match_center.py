@@ -257,12 +257,46 @@ def apply_channels(rec, ch):
     rec['legacy_keys'] = legacy or None
 
 
+def no_negative(v):
+    """A goal count, or None. A source prints -1 for 'no score', and a served card must never show minus one.
+
+    Owner 2026-12-07 (gate): a postponed fixture reached the centre with -1 folded into its score. Refused here
+    as well as at the mirror writer, because this file is also built from a published copy.
+    """
+    if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+        return v
+    return None
+
+
+POSTPONED_WORDS = ('postponed', 'postponement', 'مؤجل', 'مؤجلة', 'تأجيل', 'تأجلت', 'تم التأجيل')
+CANCELLED_WORDS = ('cancelled', 'canceled', 'abandoned', 'ملغاة', 'ملغي', 'ألغيت', 'إلغاء')
+
+
+def tick_void_state(tick):
+    """postponed / cancelled when the tick's own status text says so, else None.
+
+    Owner 2026-12-07 (gate): the lane's `status` read FT while its status text read Postponed, so the card said
+    finished for a match that never kicked off. The text is the source's own word and it wins over the folded
+    status, because a folded status has no value for 'did not happen'.
+    """
+    if not isinstance(tick, dict):
+        return None
+    text = str(tick.get('status_text') or '').strip().lower()
+    for w in POSTPONED_WORDS:
+        if w in text:
+            return 'postponed'
+    for w in CANCELLED_WORDS:
+        if w in text:
+            return 'cancelled'
+    return None
+
+
 def merge_score(rec, lv):
     """Keep the published snapshot when the live row has no score; keep the proof fields either way."""
     old = rec.get('score') if isinstance(rec.get('score'), dict) else {}
     new = lv.get('score') if isinstance(lv.get('score'), dict) else {}
-    home = new.get('home', lv.get('score_home'))
-    away = new.get('away', lv.get('score_away'))
+    home = no_negative(new.get('home', lv.get('score_home')))
+    away = no_negative(new.get('away', lv.get('score_away')))
     if home is None and away is None:
         return
     s = dict(old)
@@ -276,13 +310,22 @@ def merge_score(rec, lv):
 
 
 def apply_live(rec, lv, tick):
-    if lv.get('status'):
+    void = tick_void_state(tick)
+    if void:
+        rec['status'] = void
+        rec['minute'] = None
+        text = str((tick or {}).get('status_text') or '').strip()
+        if text:
+            rec['status_note'] = text
+    elif lv.get('status'):
         rec['status'] = lv['status']
-    if lv.get('score_home') is not None:
-        rec['score_home'] = lv['score_home']
-    if lv.get('score_away') is not None:
-        rec['score_away'] = lv['score_away']
-    merge_score(rec, lv)
+    if not void:
+        h, a = no_negative(lv.get('score_home')), no_negative(lv.get('score_away'))
+        if h is not None:
+            rec['score_home'] = h
+        if a is not None:
+            rec['score_away'] = a
+        merge_score(rec, lv)
     if lv.get('state'):
         rec['state'] = lv['state']
     if lv.get('referee_ar'):
@@ -298,7 +341,7 @@ def apply_live(rec, lv, tick):
     if not rec.get('commentator_ar'):
         rec['commentator_ar'] = lv.get('commentator_ar')
     # the minute belongs on a match that is being played: a finished row keeps its own display text
-    playing = isinstance(tick, dict) and tick.get('status') in ('LIVE', 'HT')
+    playing = (not void) and isinstance(tick, dict) and tick.get('status') in ('LIVE', 'HT')
     minute = tick.get('minute') if playing else None
     if isinstance(minute, int):
         rec['minute'] = minute
@@ -394,18 +437,33 @@ def apply_scorers(rec, sc_row, tick):
         rec['scorers'] = finalise_scorers(sort_scorers(chosen), score)
 
 
-def guard_rows(out, prev_rows, merged=()):
-    """The file never publishes fewer rows than the one already published - one exception, proved row by row.
+def key_has_time(match_key):
+    """True when the key's second field is a real HH:MM.
+
+    Owner 2026-12-07 (gate): one fixture was keyed `2026-12-05|NA|...` in the centre and `2026-12-08|NA|...` in
+    match_stats, and the app splits match_key on the pipe, so the row was unusable in both files.
+    """
+    parts = str(match_key or '').split('|')
+    return len(parts) >= 2 and bool(re.match(r'^\d{1,2}:\d{2}$', parts[1].strip()))
+
+
+def guard_rows(out, prev_rows, merged=(), held=()):
+    """The file never publishes fewer rows than the one already published - two exceptions, proved row by row.
 
     Owner 2026-12-07: the canon layer registers one team under both the ys: and the fm: id, so the same match was
     published twice. Merging those is not a shrink, and it is allowed only when every dropped key is now on the
     surviving row's legacy_keys, so nothing disappears without a key that still finds it.
+
+    Owner 2026-12-07 (gate): a row whose match_key carries no kickoff time is unusable - the app splits the key on
+    the pipe and reads the second field as a time. Such a row is held out of matches[] and kept whole in held[],
+    and that is allowed only for keys that still carry no time at all, never as a way to drop a real row.
     """
     lost = len(prev_rows) - len(out)
     if lost <= 0:
         return
     kept_keys = {k for r in out for k in (r.get('legacy_keys') or [])}
-    if lost <= len(merged) and all(k in kept_keys for k in merged):
+    if (lost <= len(merged) + len(held) and all(k in kept_keys for k in merged)
+            and all(not key_has_time(k) for k in held)):
         return
     raise ValueError('refusing to publish %d rows over the published %d' % (len(out), len(prev_rows)))
 
@@ -821,7 +879,22 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     corrections_applied = sum(apply_corrections(rec, corr) for rec in out)
     out, merged_keys, merged_rows = dedupe_matches(out)
 
-    guard_rows(out, prev_rows, merged_keys)
+    # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
+    # serving a row the app cannot place. A row comes back on its own once its key carries a time.
+    held = [dict(h) for h in (prev_doc.get('held') or [])]
+    usable = []
+    for rec in out:
+        if key_has_time(rec.get('match_key')):
+            usable.append(rec)
+            continue
+        held = [h for h in held if h.get('match_key') != rec.get('match_key')]
+        held.append({'match_key': rec.get('match_key'),
+                     'reason': 'match_key carries no kickoff time (the source has not announced one)',
+                     'row': rec})
+    held_keys = [h['match_key'] for h in held if not any(r.get('match_key') == h['match_key'] for r in usable)]
+    out = usable
+
+    guard_rows(out, prev_rows, merged_keys, held_keys)
     guard_fields(out, prev_rows, merged_rows)
 
     if channels_array:
@@ -840,6 +913,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
 
     doc = dict(prev_doc)
     doc['matches'] = out
+    if held:
+        doc['held'] = held
+    else:
+        doc.pop('held', None)
     doc['schema'] = prev_doc.get('schema') or 4
     doc['block'] = prev_doc.get('block') or 'match_center'
     doc['updated_at'] = stamp
@@ -847,7 +924,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    live_matched=len(live_for), scorers_matched=len(sc_for),
                    ticks=len(ticks), venue_filled=venue_filled[0], venue_layer=len(vr_rows),
                    referee_from_ys=ys_ref_filled[0], ys_layer=len(ys_rows),
-                   corrections=corrections_applied, merged=len(merged_keys))
+                   corrections=corrections_applied, merged=len(merged_keys), held=len(held_keys))
     return doc, summary
 
 

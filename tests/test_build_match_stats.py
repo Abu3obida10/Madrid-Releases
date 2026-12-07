@@ -121,3 +121,47 @@ class Merge(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OneTypePerKey(unittest.TestCase):
+    """Owner 2026-12-07 (gate): possession, shots, fouls and offsides came back as ints in some rows and as
+    strings like "59%" or "244 (81%)" in others, so the same stat had two types."""
+
+    def row(self, stats):
+        return {'stats': stats}
+
+    def test_a_percent_string_becomes_the_count_its_key_means(self):
+        r = self.row([{'key': 'possession', 'home': '59%', 'away': '41%'}])
+        bms.normalise_stat_types(r)
+        self.assertEqual((r['stats'][0]['home'], r['stats'][0]['away']), (59, 41))
+
+    def test_a_numeric_string_becomes_an_int(self):
+        r = self.row([{'key': 'shots', 'home': '10', 'away': '7'}])
+        bms.normalise_stat_types(r)
+        self.assertEqual((r['stats'][0]['home'], r['stats'][0]['away']), (10, 7))
+
+    def test_a_percentage_printed_beside_a_count_gets_its_own_field(self):
+        r = self.row([{'key': 'accurate_passes', 'home': '244 (81%)', 'away': '198 (74%)'}])
+        bms.normalise_stat_types(r)
+        s = r['stats'][0]
+        self.assertEqual((s['home'], s['away']), (244, 198))
+        self.assertEqual((s['home_pct'], s['away_pct']), (81, 74))
+
+    def test_xg_is_a_float_and_not_a_string(self):
+        r = self.row([{'key': 'xg', 'home': '2.55', 'away': '0.84'}])
+        bms.normalise_stat_types(r)
+        self.assertEqual((r['stats'][0]['home'], r['stats'][0]['away']), (2.55, 0.84))
+
+    def test_every_key_ends_with_one_type(self):
+        r = self.row([{'key': 'possession', 'home': '59%', 'away': 41},
+                      {'key': 'fouls', 'home': '12', 'away': 9},
+                      {'key': 'offsides', 'home': '2', 'away': 3},
+                      {'key': 'pass_accuracy', 'home': '81%', 'away': '74%'}])
+        bms.normalise_stat_types(r)
+        for s in r['stats']:
+            self.assertIsInstance(s['home'], int, s['key'])
+            self.assertIsInstance(s['away'], int, s['key'])
+
+    def test_a_key_with_no_time_is_recognised(self):
+        self.assertTrue(bms.key_has_time('2026-12-08|15:00|had607ef5|h7070a0d7'))
+        self.assertFalse(bms.key_has_time('2026-12-08|NA|had607ef5|h7070a0d7'))

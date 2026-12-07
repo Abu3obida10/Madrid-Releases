@@ -362,3 +362,53 @@ class FinaliseScorers(unittest.TestCase):
                                 {'player_name_ar': None, 'side': 'home', 'minute': 20, 'type': 'normal'}]}
         B.apply_scorers(rec, file_row, None)
         self.assertEqual([(x['player'], x['minute']) for x in rec['scorers']['home']], [('أ', 10)])
+
+
+class VoidAndTimeless(unittest.TestCase):
+    """Owner 2026-12-07 (gate): a postponed match was served as finished with -1 goals, and one fixture was keyed
+    with NA where the app reads a kickoff time."""
+
+    def row(self, **kw):
+        rec = {'match_key': '2026-12-06|15:45|ado-den-haag|excelsior-rotterdam', 'status': 'not_started',
+               'score': None, 'score_home': None, 'score_away': None, 'minute': None, 'status_note': None}
+        rec.update(kw)
+        return rec
+
+    def test_a_postponed_tick_does_not_make_the_row_finished(self):
+        rec = self.row()
+        lv = {'status': 'finished', 'score_home': -1, 'score_away': -1, 'score': {'home': -1, 'away': -1}}
+        B.apply_live(rec, lv, {'status': 'FT', 'status_text': 'Postponed', 'minute_text': None})
+        self.assertEqual(rec['status'], 'postponed')
+        self.assertIsNone(rec['score'])
+        self.assertIsNone(rec['score_home'])
+        self.assertIsNone(rec['score_away'])
+
+    def test_minus_one_is_never_written_whatever_the_tick_says(self):
+        rec = self.row()
+        B.apply_live(rec, {'status': 'finished', 'score_home': -1, 'score_away': -1}, None)
+        self.assertIsNone(rec['score_home'])
+        self.assertIsNone(rec['score_away'])
+        self.assertIsNone(rec['score'])
+
+    def test_a_real_score_still_lands(self):
+        rec = self.row()
+        B.apply_live(rec, {'status': 'finished', 'score_home': 2, 'score_away': 1}, {'status': 'FT'})
+        self.assertEqual((rec['status'], rec['score_home'], rec['score_away']), ('finished', 2, 1))
+
+    def test_a_cancelled_tick_is_named_as_such(self):
+        rec = self.row()
+        B.apply_live(rec, {'status': 'finished'}, {'status': 'FT', 'status_text': 'Cancelled'})
+        self.assertEqual(rec['status'], 'cancelled')
+
+    def test_a_key_needs_a_real_time(self):
+        self.assertTrue(B.key_has_time('2026-12-06|15:45|ado-den-haag|excelsior-rotterdam'))
+        self.assertTrue(B.key_has_time('2026-12-06|9:05|a|b'))
+        self.assertFalse(B.key_has_time('2026-12-05|NA|had607ef5|h7070a0d7'))
+        self.assertFalse(B.key_has_time('postponed|2026-12-05|orlando-pirates|stellenbosch'))
+        self.assertFalse(B.key_has_time(None))
+
+    def test_holding_a_timeless_row_is_allowed_and_only_for_that_reason(self):
+        prev = [self.row(match_key='2026-12-05|NA|had607ef5|h7070a0d7')]
+        B.guard_rows([], prev, (), ['2026-12-05|NA|had607ef5|h7070a0d7'])
+        with self.assertRaises(ValueError):
+            B.guard_rows([], prev, (), ['2026-12-06|15:45|ado-den-haag|excelsior-rotterdam'])

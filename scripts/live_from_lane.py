@@ -22,6 +22,69 @@ GAME_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=1&timezone
 UA = {'User-Agent': 'MadridTV-personal-app (personal, polite)'}
 MAX_DETAIL_FETCHES = 80
 
+# A source says "no score" two ways: by printing nothing, and by printing -1. Neither is a goal count, and a
+# postponement is not an FT. Owner 2026-12-07 (gate): a postponed Eredivisie fixture was mirrored as FT with
+# home_goals -1 and away_goals -1, and match_live folded that -1 into its score, so any screen printing goals
+# printed minus one. The lane is copied byte for byte here, so this is the last writer that can refuse it.
+POSTPONED_WORDS = ('postponed', 'postponement', 'مؤجل', 'مؤجلة', 'تأجيل', 'تأجلت', 'تم التأجيل')
+CANCELLED_WORDS = ('cancelled', 'canceled', 'abandoned', 'ملغاة', 'ملغي', 'ألغيت', 'إلغاء')
+
+
+def void_state(t):
+    """postponed / cancelled when the lane's own status text says so, else None.
+
+    The lane's `status` comes from the score field, which prints FT for a fixture that never kicked off; the
+    status text beside it is the only place the postponement is said out loud.
+    """
+    text = str((t or {}).get('status_text') or '').strip().lower()
+    for w in POSTPONED_WORDS:
+        if w in text:
+            return 'postponed'
+    for w in CANCELLED_WORDS:
+        if w in text:
+            return 'cancelled'
+    return None
+
+
+def goals(v):
+    """A goal count, or None. -1 is the source's 'no score' and can never be a number of goals."""
+    if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+        return v
+    return None
+
+
+def sanitise_lane(lane):
+    """Make -1 impossible in the file this mirrors, and stop calling a postponed match FT.
+
+    Returns the number of values refused. The raw print is kept beside the null (`score_rejected`, and
+    `source_printed` on the folded field) so nothing about the source's own output is lost.
+    """
+    refused = 0
+    for m in (lane.get('matches') or {}).values():
+        if not isinstance(m, dict):
+            continue
+        for f in ('home_goals', 'away_goals'):
+            v = m.get(f)
+            if isinstance(v, int) and not isinstance(v, bool) and v < 0:
+                m[f] = None
+                m.setdefault('score_rejected', {})[f] = v
+                refused += 1
+        fold = m.get('score_365_folded')
+        if isinstance(fold, dict):
+            for f in ('home', 'away'):
+                v = fold.get(f)
+                if isinstance(v, int) and not isinstance(v, bool) and v < 0:
+                    fold[f] = None
+                    fold.setdefault('source_printed', {})[f] = v
+                    refused += 1
+            if fold.get('home') is None and fold.get('away') is None:
+                fold['note'] = (fold.get('note') or 'source printed no score') + '; refused: no score carried'
+        st = void_state(m)
+        if st:
+            m.setdefault('status_read', m.get('status'))
+            m['status'] = st.upper()
+    return refused
+
 
 def fetch_game(gid):
     req = urllib.request.Request(GAME_URL + str(gid), headers=UA)
@@ -104,6 +167,14 @@ def apply_lane(live, lane, now_iso):
             continue
         before = json.dumps(row, sort_keys=True)
         st = t.get('status')
+        if st in ('POSTPONED', 'CANCELLED'):
+            # not FT and not live: the fixture did not happen as scheduled, so the row says that and keeps
+            # no minute and no score from it
+            row['status'], row['minute'] = st.lower(), None
+            row['score_is_current'] = False
+            if json.dumps(row, sort_keys=True) != before:
+                changed += 1
+            continue
         if st == 'FT':
             row['status'], row['minute'] = 'finished', None
         elif st in ('LIVE', 'HT'):
@@ -112,8 +183,8 @@ def apply_lane(live, lane, now_iso):
         else:
             continue
         conf = (t.get('confidence') or {}).get('score')
-        h, a = t.get('home_goals'), t.get('away_goals')
-        if conf in ('confirmed', 'single') and isinstance(h, int) and isinstance(a, int):
+        h, a = goals(t.get('home_goals')), goals(t.get('away_goals'))
+        if conf in ('confirmed', 'single') and h is not None and a is not None:
             row['score_home'], row['score_away'] = h, a
             row['score'] = {'home': h, 'away': a, 'source': 'live-lane/' + str(t.get('status_source')),
                             'side_basis': 'match_key', 'as_of': t.get('minute_at') or lane.get('generated_utc'),
@@ -153,6 +224,9 @@ def main():
                 raw = json.dumps(lane, ensure_ascii=False).encode('utf8')
         except Exception as e:
             print('name resolve skipped:', e)
+    refused = sanitise_lane(lane)
+    if refused:
+        print('refused %d negative goal value(s) at the writer' % refused)
     now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     p = os.path.join(a.root, 'match_live.json')
     live = json.load(open(p, encoding='utf8'))
@@ -174,8 +248,9 @@ def main():
           % (len(live.get('rows') or []) - no_id, no_id))
     with open(p, 'w', encoding='utf8') as f:
         json.dump(live, f, ensure_ascii=False, indent=1)
-    with open(os.path.join(a.root, 'live_ticks.json'), 'wb') as f:
-        f.write(raw)
+    # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file
+    with open(os.path.join(a.root, 'live_ticks.json'), 'w', encoding='utf8') as f:
+        json.dump(lane, f, ensure_ascii=False, indent=1)
     print('rows changed:', n, 'lane generated', lane.get('generated_utc'))
     return 0
 

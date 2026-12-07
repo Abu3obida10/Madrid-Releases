@@ -56,6 +56,34 @@ def has_channel(m):
     return bool(m.get('broadcasts')) or bool(m.get('channel')) or any(p.get('channel') for p in m.get('pairs') or [])
 
 
+def _ids_on(m, channel):
+    """Every registry id this row already carries for a channel name."""
+    out = set()
+    for p in m.get('pairs') or []:
+        if p.get('channel') and norm(p.get('channel')) == norm(channel) and p.get('channel_id'):
+            out.add(p['channel_id'])
+    for b in m.get('broadcasts') or []:
+        if b.get('channel') and norm(b.get('channel')) == norm(channel) and b.get('channel_id'):
+            out.add(b['channel_id'])
+    if m.get('channel_id') and norm(m.get('channel_ar')) == norm(channel):
+        out.add(m['channel_id'])
+    return out
+
+
+def _same_channel(m, cur, offered, offered_id, ids):
+    """Owner 2026-12-07 (parent): the resolved registry id decides, and the name only when either side has no id.
+
+    «أون سبورت» and «ON Sport» are one channel and the registry says so on both sides; comparing display strings
+    called that a dispute and put a doubt on a card that has none. A rename is not a disagreement, and a name
+    comparison can never see one. An id the registry does not hold is a name wearing an id's clothes, so it never
+    decides anything and the name comparison still gets its turn.
+    """
+    cur_ids = {i for i in _ids_on(m, cur) if i in ids}
+    if cur_ids and offered_id and offered_id in ids:
+        return offered_id in cur_ids
+    return norm(cur) == norm(offered)
+
+
 def current_channel(m):
     for b in m.get('broadcasts') or []:
         if b.get('channel'):
@@ -72,6 +100,23 @@ def alternative_of(r):
         return {}
     return {'alternative_channel': ch, 'alternative_channel_id': r.get('alternative_channel_id') or None,
             'alternative_channel_kind': r.get('alternative_channel_kind') or 'tv'}
+
+
+def _same_page(m, url):
+    """True when this row already carries a value read from the same page the fill row names.
+
+    One ysscores match page lists every channel carrying the fixture (beIN 7 with its commentator, الكأس 8 with
+    another). Two rows from one page are two lines of one answer, not two sources disagreeing.
+    """
+    if not url:
+        return False
+    for p in m.get('pairs') or []:
+        if (p.get('source_url') or '') == url:
+            return True
+    for b in m.get('broadcasts') or []:
+        if (b.get('source_url') or '') == url:
+            return True
+    return False
 
 
 def attach_alternative(m, alt):
@@ -130,6 +175,10 @@ def main():
         if state not in FILLABLE or not ch:
             # a name too vague to join, or no name at all: a note, never a channel
             m['channel_note'] = '%s%s' % (ch + ': ' if ch else '', r.get('note') or state or '')
+            if r.get('commentator_state') and not m.get('commentator_ar'):
+                # owner 2026-12-07 (parent): «غير مدرج» is not a name. The read happened and found nobody, and that
+                # finding is worth serving as a state, so a card can say "no commentator listed" instead of "yet".
+                m['commentator_state'] = r['commentator_state']
             if r.get('network_ar'):
                 m['channel_note'] += ' (network only: %s)' % r['network_ar']
             noted += 1
@@ -139,12 +188,27 @@ def main():
         if cur:
             if attach_alternative(m, alt):
                 alternatives += 1
-            if norm(cur) == norm(ch):
+            if _same_channel(m, cur, ch, r.get('channel_id'), ids):
                 for p in m.get('pairs') or []:
                     if p.get('channel') == cur and (src['source'] or 'yla shoot') not in p.setdefault('sources', []):
                         p['sources'].append(src['source'] or 'yla shoot')   # idempotent: a re-run adds nothing
                 agreed += 1
                 idfix += fix_ids(m, cur, r.get('channel_id'), ids, r.get('channel_id_source') or src['source'])
+            elif _same_page(m, src['url']) and attach_alternative(
+                    m, {'alternative_channel': ch, 'alternative_channel_id': r.get('channel_id') or None,
+                        'alternative_channel_kind': r.get('channel_kind') or 'tv'}):
+                # owner 2026-12-07: the same page listed a second channel for this fixture, each with its own
+                # commentator. Both are true, so the second becomes the alternative instead of a dispute - a
+                # disputed card would say the channel is in doubt when the source names two.
+                alternatives += 1
+                for p in m.get('pairs') or []:
+                    if p.get('channel') == cur and (src['source'] or 'yla shoot') not in p.setdefault('sources', []):
+                        p['sources'].append(src['source'] or 'yla shoot')
+                m['channel_second_line'] = {'primary': cur, 'second': ch, 'source': src['source'],
+                                            'source_url': src['url'], 'checked_at': src['checked_at'],
+                                            'rule': 'one page named both; the row keeps the channel it already served '
+                                                    'and records the other as the alternative'}
+                agreed += 1
             else:
                 m['channel_disputed'] = True
                 m['channel_conflict'] = {'kept': cur, 'offered': ch, 'source': src['source'],
@@ -157,7 +221,9 @@ def main():
                 'platform': None, 'tags': [{'origin': 'yla_shoot', 'source': src['source']}],
                 'origin': 'yla_shoot', 'origin_set': ['yla_shoot'], 'source_label': src['source'],
                 'channel_id': r.get('channel_id') or None, 'channel_id_source': r.get('channel_id_source') or None,
-                'source_url': src['url'], 'checked_at': src['checked_at'], 'channel_kind': kind}
+                'source_url': src['url'], 'checked_at': src['checked_at'], 'channel_kind': kind,
+                'commentator_state': ('announced' if (r.get('commentator_ar') or '').strip()
+                                      else (r.get('commentator_state') or None))}
         pair.update(alt)
         m.setdefault('pairs', []).append(pair)
         m.setdefault('broadcasts', []).append({'platform': None, 'channel': ch, 'channel_id': r.get('channel_id') or None,
@@ -165,8 +231,14 @@ def main():
                                                'channel_kind': kind, 'broadcast_scope': None, 'region': None,
                                                'state': 'single', 'origin': 'yla_shoot',
                                                'source': src['source'], 'source_url': src['url'],
-                                               'checked_at': src['checked_at'], **alt})
+                                               'checked_at': src['checked_at'],
+                                               'commentator_state': ('announced' if (r.get('commentator_ar') or '').strip()
+                                                                     else (r.get('commentator_state') or None)), **alt})
         m['channel_state'] = 'announced'
+        if (r.get('commentator_ar') or '').strip():
+            m['commentator_state'] = 'announced'
+        elif r.get('commentator_state'):
+            m['commentator_state'] = r['commentator_state']
         filled += 1
         if pair.get('channel_id') and pair['channel_id'] not in ids:
             m['channel_id_note'] = 'fill offered an id channels_frequencies.json does not hold; kept as channel_id_unresolved'

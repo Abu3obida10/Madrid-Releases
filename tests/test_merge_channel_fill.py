@@ -117,6 +117,42 @@ class Fill(unittest.TestCase):
         self.run_fill([dict(ROW)], json.loads(first)['matches'])
         self.assertEqual(open(M.CH, 'rb').read(), first)
 
+    def test_a_renamed_display_name_still_agrees(self):
+        """Owner 2026-12-07 (parent): the resolved registry id decides, and the name only when either side has none.
+        «أون سبورت» and «ON Sport» are one channel, and a name comparison called that a dispute on a card that has
+        no doubt on it. This is the deliverable; the branch is three lines."""
+        json.dump({'channels': [{'channel_id': 'onsport', 'channel_ar': 'أون سبورت', 'kind': 'tv'}]},
+                  open(M.REGISTRY, 'w'))
+        m = self.blank(pairs=[{'channel': 'أون سبورت', 'channel_id': 'onsport', 'sources': ['ys'],
+                               'source_url': 'https://ys.example/9'}])
+        _, out = self.run_fill([dict(ROW, channel_ar='ON Sport', channel_id='onsport',
+                                     source_url='https://ys.example/9')], [m])
+        self.assertFalse(out[0].get('channel_disputed'))
+        self.assertNotIn('channel_conflict', out[0])
+        self.assertEqual(out[0]['pairs'][0]['channel'], 'أون سبورت')
+        self.assertIn('flysat', out[0]['pairs'][0]['sources'])
+
+    def test_a_second_channel_from_the_same_page_is_the_alternative_not_a_dispute(self):
+        """One match page names every channel carrying the fixture, each with its own commentator. Two rows from one
+        page are two lines of one answer, so the second becomes the alternative and the card is not marked in doubt."""
+        m = self.blank(pairs=[{'channel': 'بي إن سبورت 7', 'channel_id': 'beinsports7', 'sources': ['ys'],
+                               'source_url': 'https://ys.example/7'}])
+        _, out = self.run_fill([dict(ROW, channel_ar='الكأس 8', channel_id='alkass8',
+                                     source_url='https://ys.example/7')], [m])
+        self.assertFalse(out[0].get('channel_disputed'))
+        self.assertEqual(out[0]['channel_second_line']['second'], 'الكأس 8')
+        self.assertEqual(out[0]['pairs'][0].get('alternative_channel'), 'الكأس 8')
+
+    def test_a_different_source_naming_another_channel_is_still_a_dispute(self):
+        """The same-page rule must not swallow a real disagreement: a different page offering a different channel is
+        exactly the case the row keeps its value and records the conflict for."""
+        m = self.blank(pairs=[{'channel': 'بي إن سبورت 7', 'channel_id': 'beinsports7', 'sources': ['ys'],
+                               'source_url': 'https://ys.example/7'}])
+        _, out = self.run_fill([dict(ROW, channel_ar='الكأس 8', channel_id='alkass8',
+                                     source_url='https://other.example/7')], [m])
+        self.assertTrue(out[0].get('channel_disputed'))
+        self.assertEqual(out[0]['channel_conflict']['offered'], 'الكأس 8')
+
 
 class WiredTest(unittest.TestCase):
     def test_the_channels_workflow_runs_the_fill_before_it_builds_broadcasts(self):

@@ -383,6 +383,13 @@ def apply_channels(rec, ch):
             ch.get('commentator_ar')
             or next((b.get('commentator_ar') for b in ch.get('broadcasts') or [] if b.get('commentator_ar')), None)
             or next((p.get('commentator') for p in ch.get('pairs') or [] if p.get('commentator')), None))
+    # owner 2026-12-07: the row served an empty commentator with no word on why, so a card could not tell "nobody
+    # listed one" from "not announced yet". The state travels with the pair that was read; a row that has a name has
+    # an announced commentator whatever the pair said before.
+    if rec.get('commentator_ar'):
+        rec['commentator_state'] = 'announced'
+    elif not rec.get('commentator_state'):
+        rec['commentator_state'] = ch.get('commentator_state') or None
     if not rec.get('broadcast_scope'):
         rec['broadcast_scope'] = channel_scope(ch)
     # Owner 2026-12-07: the source is authoritative for the channel line, so the ranks are recomputed on

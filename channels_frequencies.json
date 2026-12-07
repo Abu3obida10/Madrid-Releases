@@ -1,6 +1,6 @@
 {
  "schema": "channels-frequencies/1",
- "updated_at": "2026-12-07T11:32:45Z",
+ "updated_at": "2026-12-07T13:48:15Z",
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
@@ -952,13 +952,14 @@
       "reference.org",
       "tarddat.com"
      ],
-     "status": "recorded",
+     "status": "broadcaster_confirmed",
      "conflict_id": "C5",
      "verified_in_round": true,
      "frequency_tune_mhz": 10770,
      "frequency_tune_kind": "measured",
      "primary_line": true,
-     "source_count": 2
+     "source_count": 2,
+     "note": "Broadcaster's own frequency page (alkass.net/frequencies) names the exact channel set on this carrier, five through eight on 26.0E 10770 H; the label rests on the operator's page, which is stronger than an aggregator row. The two aggregator listings already recorded on this line stay recorded. Do not relabel as two-source and do not drop it for standing on the operator alone."
     }
    ],
    "ledger_name": "Alkass 7",
@@ -2441,12 +2442,13 @@
      "sources": [
       "KingOfSat transponder listing (42.0E 11385 V, checked 2026-12-07)"
      ],
-     "status": "recorded",
-     "verified_in_round": true,
+     "status": "contradicted_by_listing",
+     "verified_in_round": false,
      "frequency_tune_mhz": 11385,
      "frequency_tune_kind": "measured",
-     "primary_line": true,
-     "source_count": 2
+     "primary_line": false,
+     "source_count": 2,
+     "note": "Unverified 2026-12-07. Two candidate carriers named so tomorrow starts from the disagreement: KingOfSat says Turksat 5B 11385 V 30000 3/4 (this line); Flysat says Turksat 4A 12073 V 27500 3/4, and Flysat's 5B page does not carry 11385 V at all. No primary line for this channel until the broadcaster or a third listing settles it."
     },
     {
      "satellite": "Turksat 4A",
@@ -2460,12 +2462,13 @@
      "sources": [
       "KingOfSat transponder listing (42.0E 12073 V, checked 2026-12-07)"
      ],
-     "status": "recorded",
-     "verified_in_round": true,
+     "status": "unconfirmed_alt_candidate",
+     "verified_in_round": false,
      "frequency_tune_mhz": 12073,
      "frequency_tune_kind": "measured",
      "primary_line": false,
-     "source_count": 2
+     "source_count": 2,
+     "note": "Flysat places beIN Sports 1 Turkiye on this carrier (Digiturk package); KingOfSat confirms the carrier exists but lists the channel on 11385 V instead. Candidate, not primary."
     }
    ],
    "ledger_name": "beIN Sports 1 Turkey",
@@ -3293,5 +3296,5 @@
   }
  ],
  "verification_note": "verified_in_round means a source in this round corroborates the line as a transponder: position, polarity, frequency, symbol rate and FEC. Encryption is not part of that check and stays as the line recorded it. The 33 lines carried from the earlier corrected ledger round were matched one by one against KingOfSat 26E, 7W, 8W and 42E transponder listings on 2026-12-07: every one matched a transponder at the same position, polarity and frequency with the same symbol rate and FEC, and each now carries that transponder system.",
- "updated": "2026-12-07T11:32:45Z"
+ "updated": "2026-12-07T13:48:15Z"
 }

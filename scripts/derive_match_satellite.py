@@ -124,12 +124,22 @@ def main():
     sat_lines = {}
     channel_meta = {}
     unsourced = []
+    not_printed = []
     for ch in freq.get("channels", []):
         cid = ch.get("channel_id")
         channel_meta[cid] = ch
         lines = []
         for s in ch.get("satellites") or []:
             if s.get("frequency") in (None, "", 0):
+                continue
+            if s.get("status") in NOT_PRINTED:
+                # Owner 2026-12-07 (parent): the registry recorded this carrier and named why it cannot be
+                # printed - two candidate carriers, or one listing alone. The card shows the channel with no
+                # tuning numbers rather than a number that may point at a dead transponder. Recorded, not lost:
+                # the line stays in the registry and is listed under not_printed_lines.
+                not_printed.append({"channel_id": cid, "satellite": s.get("satellite"),
+                                    "position": s.get("position"), "frequency": s.get("frequency"),
+                                    "status": s.get("status")})
                 continue
             if not (s.get("sources") or []):
                 unsourced.append({"channel_id": cid, "satellite": s.get("satellite"),
@@ -567,6 +577,7 @@ def main():
         "channels_published_as_unknown": sorted(unknown_published),
         "channels_without_satellite_line": dropped,
         "unsourced_lines_not_published": unsourced,
+        "not_printed_lines": not_printed,
         "change_against_previous_build": stale_compared,
         "matches": out_matches,
     }
@@ -608,6 +619,7 @@ def main():
         "channels_published_as_app": sorted(app_only_published),
         "channels_published_as_unknown": sorted(unknown_published),
         "unsourced_lines_not_published": unsourced,
+        "not_printed_lines": not_printed,
         "channels_whose_lines_changed": len(stale_compared),
     }, ensure_ascii=False, indent=1))
     return 0

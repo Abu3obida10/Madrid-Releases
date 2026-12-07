@@ -44,14 +44,30 @@ def order_key(line):
             float(line.get('frequency') or line.get('frequency_mhz') or 0))
 
 
+# A line the registry has recorded but declared unfit to print: two carriers are named for the channel and neither
+# is settled (contradicted_by_listing), or a listing puts the channel on a carrier no other listing carries
+# (unconfirmed_alt_candidate). Owner 2026-12-07 (parent), beIN Sports 1 Turkey: a card that prints a number on the
+# wrong carrier sends the viewer to a dead transponder, and a blank is the honest answer until the broadcaster or a
+# third listing settles it. Such a line stays in the registry with its sources and its reason; it just does not
+# reach a card, so it is not a candidate for the primary flag either.
+NOT_PRINTED = ('contradicted_by_listing', 'unconfirmed_alt_candidate')
+
+
+def not_printed(channel):
+    return [s for s in channel.get('satellites') or [] if s.get('status') in NOT_PRINTED]
+
+
 def publishable(channel):
     """The lines the layer publishes: any line that carries a source, whatever its verification stamp.
 
     The derive publishes a line on its sources, not on status - a single_source line reaches a card - so the flag
-    has to choose among the same lines, or it would name a primary the card never shows.
+    has to choose among the same lines, or it would name a primary the card never shows. The one exception is a
+    line whose status says it is unfit to print at all (NOT_PRINTED): the card never shows it, so it cannot be
+    the primary. A channel whose every line is in that state carries no primary flag, and that is the point.
     """
     return [s for s in channel.get('satellites') or []
-            if (s.get('sources') or []) and s.get('frequency') not in (None, '', 0)]
+            if (s.get('sources') or []) and s.get('frequency') not in (None, '', 0)
+            and s.get('status') not in NOT_PRINTED]
 
 
 def stated_primaries(doc):

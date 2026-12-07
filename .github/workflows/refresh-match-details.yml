@@ -66,6 +66,11 @@ jobs:
           set -euo pipefail
           git config user.name "madrid-details-bot"
           git config user.email "madrid-details-bot@users.noreply.github.com"
+          # Owner 2026-12-07 (parent): the first attempt built on the checkout from job start, which can be many
+          # minutes old by the time this step runs, and every retry then reset to FETCH_HEAD. Start from origin's head
+          # so what this run publishes is built on the base it is actually pushing onto.
+          git fetch -q origin main
+          git reset -q --hard FETCH_HEAD
           python3 scripts/fetch_filgoal_pages.py
           python3 scripts/build_match_details_feed.py --write
           # Owner 2026-12-07: the seven day shards (lineups_YYYYMMDD.json, today + 6) are what the app asks for,
@@ -85,7 +90,10 @@ jobs:
           # expensive part is the read and the rebuild, not the commit, and these files are this lane's own, so
           # the built files are kept and put back on the new base after a rejection. No generated file is merged;
           # the rule the old comment protects still holds. Five attempts, then a red run that says why.
-          KEEP="data/filgoal_match_pages.json match_details lineups_index.json state.json"
+          # Owner 2026-12-07 (parent): lineups_index.json is deliberately NOT in KEEP. It is rebuilt below on the new
+          # base, so restoring a copy built from an older base would replace the publisher's entries, its aggregate
+          # fields and its checked_at values - the same clobber refresh-lineups was cured of tonight.
+          KEEP="data/filgoal_match_pages.json match_details state.json"
           SHARDS=$(ls lineups_*.json 2>/dev/null || true)
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           cp -r $KEEP $SHARDS /tmp/keep/
@@ -95,6 +103,10 @@ jobs:
               git fetch -q origin main
               git reset -q --hard FETCH_HEAD
               cp -r /tmp/keep/. .
+              # the index and the shards are not kept: they are rebuilt here on this base, so the publisher's
+              # entries, aggregate fields and checked_at values survive this lane's push instead of being replaced
+              python3 scripts/index_lineups_window.py --write
+              python3 scripts/build_lineups_day.py --window 7
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check

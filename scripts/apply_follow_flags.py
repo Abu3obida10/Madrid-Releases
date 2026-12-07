@@ -6,8 +6,10 @@ The decision order is the club file's own: favourite, competition, followed_club
 followed club - the three he named outrank everything, and the other clubs on his list only rescue a fixture the
 competition rule would have hidden. The reason code says which rule fired, so that distinction stays visible.
 
-The two inputs are versioned by their own schema and content hash, and the stamp names both. Nothing older is
-accepted: the build refuses to stamp a pair it was not given.
+The two inputs are versioned by their own schema and content hash, and the stamp names both under one spelling
+(alias_table_*, clubs_*) plus the stamp's own `schema`. Nothing older is accepted: the build refuses to stamp a pair
+it was not given. The counts are stated once, under `counts`, as rows / followed / not_followed / unclassified /
+reasons: a second spelling of the same number is how a reader ends up trusting the wrong one.
 
 Exact match only on the competition string. 'الدوري الإنجليزي' is a prefix of 'الدوري الإنجليزي | الدرجة الأولى'
 and the two are different competitions, so a substring test would put the Championship on his list.
@@ -26,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALIAS_TABLE = os.path.join(ROOT, 'data', 'competition_alias_table.json')
 ALIAS_SCHEMA = 'competition-alias-table/5'
 CLUBS = os.path.join(ROOT, 'data', 'follow_filter_clubs.json')
+STAMP_SCHEMA = 'follow-filter/1'
 
 FAVOURITE = 'favourite'
 COMPETITION = 'competition'
@@ -135,22 +138,21 @@ def apply(doc, alias_path=ALIAS_TABLE, clubs_path=CLUBS):
         raise ValueError('counts do not reconcile: %d shown + %d hidden != %d rows'
                          % (shown, counts[HIDDEN], rows))
     stamp = {
+        # Owner 2026-12-07 (parent): one spelling per fact. The verifier tolerated club_file_* beside clubs_* and
+        # shown/hidden beside followed/not_followed and said which it used; two names for one fact is how a reader
+        # ends up trusting the wrong one, so this emits the canonical names and the stamp's own schema, and the
+        # verifier's tolerance goes away. The nested alias_table/club_file objects are gone with them: the flat
+        # fields carry the same facts, and the counts are stated once, under counts.
+        'schema': STAMP_SCHEMA,
         'decided_at': doc.get('updated_at') or doc.get('generated_at'),
-        'alias_table': {'schema': alias.get('schema'), 'sha256': sha_of(alias_path),
-                        'competitions_followed': len(followed_comps)},
-        'club_file': {'schema': club_file.get('schema'), 'sha256': sha_of(clubs_path),
-                      'favourites': len(favourites), 'followed_clubs': len(clubs)},
-        'rows': rows, 'shown': shown, 'hidden': counts[HIDDEN], 'unclassified': counts[UNCLASSIFIED],
-        'reasons': counts,
-        # Owner 2026-12-07 (parent): the stamp was nested while the contract the verifier reads is flat, so every
-        # field it looked for was None and it fell back to "client trust false, show every row" - a trust gate that
-        # silently decides to trust nothing, which is the worst failure available. These flat fields are the
-        # contract; the nested detail above stays beside them because it names the same two inputs in full.
         'alias_table_schema': alias.get('schema'),
         'alias_table_sha256': sha_of(alias_path),
-        'club_file_schema': club_file.get('schema'),
-        'club_file_sha256': sha_of(clubs_path),
-        'counts': {'rows': rows, 'shown': shown, 'hidden': counts[HIDDEN],
+        'alias_table_competitions_followed': len(followed_comps),
+        'clubs_schema': club_file.get('schema'),
+        'clubs_sha256': sha_of(clubs_path),
+        'clubs_favourites': len(favourites),
+        'clubs_followed': len(clubs),
+        'counts': {'rows': rows, 'followed': shown, 'not_followed': counts[HIDDEN],
                    'unclassified': counts[UNCLASSIFIED], 'reasons': counts},
     }
     doc['follow_filter'] = stamp
@@ -169,6 +171,7 @@ def main():
     if a.write:
         with open(a.centre, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
+            f.write('\n')          # a rewrite must not strip the file's last newline; that is a diff nobody meant
     print(json.dumps(stamp, ensure_ascii=False, indent=1))
     return 0
 

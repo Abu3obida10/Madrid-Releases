@@ -57,7 +57,7 @@ class Decision(unittest.TestCase):
         stamp = ff.apply(d, ALIAS, CLUBS)
         self.assertEqual(d["matches"][0]["follow_reason"], ff.FAVOURITE)
         self.assertTrue(d["matches"][0]["followed"])
-        self.assertEqual(stamp["reasons"][ff.FAVOURITE], 1)
+        self.assertEqual(stamp["counts"]["reasons"][ff.FAVOURITE], 1)
 
     def test_a_competition_on_his_list_shows(self):
         d = doc(row("k", "الدوري الإنجليزي"))
@@ -91,35 +91,47 @@ class Decision(unittest.TestCase):
         stamp = ff.apply(d, ALIAS, CLUBS)
         self.assertEqual(len(d["matches"]), 1)
         self.assertFalse(d["matches"][0]["followed"])
-        self.assertEqual(stamp["hidden"], 1)
+        self.assertEqual(stamp["counts"]["not_followed"], 1)
 
 
 class Stamp(unittest.TestCase):
-    def test_the_stamp_carries_the_flat_fields_the_verifier_reads(self):
-        # the nested shape made every flat lookup None, and the verifier's fallback was "trust nothing, show
-        # every row" - so the flat fields are the contract and the nested detail stays beside them
+    def test_the_stamp_carries_the_fields_the_verifier_reads(self):
+        # Owner 2026-12-07 (parent): the contract is schema at the stamp level, alias_table_* and clubs_* for the two
+        # inputs, and counts{followed, not_followed}. The verifier tolerated the older spellings and said which it
+        # used, which is how a stamp passes while carrying two names for one fact.
         d = doc(row("k", "الدوري الإنجليزي"), row("j", "دوري غير متابع"))
         stamp = ff.apply(d, ALIAS, CLUBS)
+        self.assertEqual(stamp["schema"], "follow-filter/1")
         self.assertEqual(stamp["alias_table_schema"], "competition-alias-table/5")
         with open(ALIAS, "rb") as f:
             self.assertEqual(stamp["alias_table_sha256"], hashlib.sha256(f.read()).hexdigest())
-        self.assertEqual(stamp["club_file_schema"], "follow-filter-clubs/2")
+        self.assertEqual(stamp["clubs_schema"], "follow-filter-clubs/2")
+        with open(CLUBS, "rb") as f:
+            self.assertEqual(stamp["clubs_sha256"], hashlib.sha256(f.read()).hexdigest())
         self.assertEqual(stamp["counts"]["rows"], 2)
-        self.assertEqual(stamp["counts"]["shown"], 1)
-        self.assertEqual(stamp["counts"]["hidden"], 1)
+        self.assertEqual(stamp["counts"]["followed"], 1)
+        self.assertEqual(stamp["counts"]["not_followed"], 1)
         self.assertEqual(stamp["counts"]["unclassified"], 0)
         self.assertEqual(stamp["counts"]["reasons"]["competition"], 1)
-        self.assertEqual(stamp["counts"]["shown"] + stamp["counts"]["hidden"], stamp["counts"]["rows"])
+        self.assertEqual(stamp["counts"]["followed"] + stamp["counts"]["not_followed"], stamp["counts"]["rows"])
+
+    def test_the_stamp_has_one_spelling_per_fact(self):
+        # Fails on the stamp that carried club_file_* beside clubs_*, shown/hidden beside followed/not_followed and
+        # the counts both flat and under counts. Two names for one number is the defect, not a compatibility aid.
+        d = doc(row("k", "الدوري الإنجليزي"), row("j", "دوري غير متابع"))
+        stamp = ff.apply(d, ALIAS, CLUBS)
+        for retired in ("club_file_schema", "club_file_sha256", "club_file", "alias_table",
+                        "shown", "hidden", "rows", "unclassified", "reasons"):
+            self.assertNotIn(retired, stamp, "%s is a second spelling of a fact the stamp already carries" % retired)
+        self.assertEqual(set(stamp["counts"]), {"rows", "followed", "not_followed", "unclassified", "reasons"})
 
     def test_the_stamp_names_both_inputs_and_reconciles(self):
         d = doc(row("k", "الدوري الإنجليزي"), row("j", "دوري غير متابع"))
         stamp = ff.apply(d, ALIAS, CLUBS)
-        self.assertEqual(stamp["alias_table"]["schema"], "competition-alias-table/5")
-        self.assertEqual(stamp["club_file"]["schema"], "follow-filter-clubs/2")
-        self.assertEqual(stamp["alias_table"]["sha256"][:12], "d615c48be61b")
-        self.assertEqual(stamp["club_file"]["sha256"][:12], "1490c31b199a")
-        self.assertEqual(stamp["shown"] + stamp["hidden"], stamp["rows"])
-        self.assertEqual(stamp["unclassified"], 0)
+        self.assertEqual(stamp["alias_table_sha256"][:12], "d615c48be61b")
+        self.assertEqual(stamp["clubs_sha256"][:12], "1490c31b199a")
+        self.assertEqual(stamp["counts"]["followed"] + stamp["counts"]["not_followed"], stamp["counts"]["rows"])
+        self.assertEqual(stamp["counts"]["unclassified"], 0)
 
     def test_every_row_gets_a_boolean_and_a_reason(self):
         d = doc(row("a", "الدوري الإنجليزي"), row("b", "دوري غير متابع"))

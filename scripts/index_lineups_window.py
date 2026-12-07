@@ -56,6 +56,28 @@ def main(argv):
     except Exception:                      # noqa: BLE001 - no predicted source is not an error
         pred = {}
 
+    # A fixture whose centre key moved keeps its index entry. The centre keeps the old key in legacy_keys, so the
+    # entry follows the row instead of being stranded under a key nothing serves any more: a shard built from the
+    # new key would otherwise lose the lineup the old entry already knew about. Owner 2026-12-07 (277-row rekey).
+    centre_keys = {m.get('match_key') for m in feed.get('matches') or [] if m.get('match_key')}
+    moved_from = {}
+    for m in feed.get('matches') or []:
+        for old in m.get('legacy_keys') or []:
+            if old and old not in centre_keys:
+                moved_from[old] = m.get('match_key')
+    followed = 0
+    for old in list(entries):
+        if old in centre_keys or old not in moved_from:
+            continue
+        new = moved_from[old]
+        if new in entries:
+            del entries[old]
+        else:
+            entries[new] = entries.pop(old)
+        followed += 1
+    if followed:
+        print('index entries followed a moved centre key: %d' % followed)
+
     added = {'predicted': 0, 'unavailable': 0}
     per_day = {}
     now = dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')

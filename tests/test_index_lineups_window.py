@@ -54,6 +54,22 @@ class Window(unittest.TestCase):
         idx = json.load(open(os.path.join(self.d, 'lineups_index.json')))
         self.assertEqual(idx['matches']['2026-12-07|17:00|ys:1|ys:2']['lineup_type'], 'predicted')
 
+    def test_an_entry_follows_a_centre_key_that_moved(self):
+        # the centre rekeyed 277 rows on 2026-12-07 and keeps the old key in legacy_keys: an entry under the old
+        # key must move with the row, or the shard built from the new key loses a lineup the index already knew.
+        json.dump({'matches': [{'match_key': '2026-12-07|19:00|ys:3|ys:4',
+                                'legacy_keys': ['2026-12-07|19:00|old-slug|old-slug']}]},
+                  open(os.path.join(self.d, 'match_center.json'), 'w'))
+        json.dump({'schema': 1, 'counts': {'matches': 1},
+                   'matches': {'2026-12-07|19:00|old-slug|old-slug':
+                               {'file': 'lineups/x.json', 'lineup_type': 'standard'}}},
+                  open(os.path.join(self.d, 'lineups_index.json'), 'w'))
+        r = run(self.script, '--window', '1', '--today', '2026-12-07', '--write')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        idx = json.load(open(os.path.join(self.d, 'lineups_index.json')))['matches']
+        self.assertNotIn('2026-12-07|19:00|old-slug|old-slug', idx)
+        self.assertEqual(idx['2026-12-07|19:00|ys:3|ys:4']['lineup_type'], 'standard')
+
     def test_dry_run_writes_nothing(self):
         before = open(os.path.join(self.d, 'lineups_index.json')).read()
         r = run(self.script, '--window', '1', '--today', '2026-12-07')

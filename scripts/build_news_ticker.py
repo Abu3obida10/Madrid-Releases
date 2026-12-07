@@ -127,9 +127,15 @@ FEEDS = [
     # the first one was "إيران تعلن احتراق أربع ناقلات نفط في هرمز" - the address serves the general Arabic
     # feed. With filter_sport on it published nothing, run after run, while source_health said ok:true, which
     # is a source that lies. It is out; the four desks below take its place, each measured live today.
-    # الجزيرة رياضة - its own sport feed, 25 rows, dated within the hour.
+    # الجزيرة رياضة. Owner 2026-12-07: https://www.aljazeera.net/rss/sport is NOT a sport feed - measured
+    # live, its channel title is «الجزيرة نت» and its 25 rows were the dollar and AI, Ukrainian wheat, a US
+    # carrier and the Iraqi PM on displaced people. That path soft-404s into the front page, the same fault as
+    # bbc_arabic_sport. The Google News mirror of the /sport section was measured instead: 100 rows, every one
+    # of them sport, with «شاهد» and «(فيديو)» items in it, which is what the desk should have been reading.
+    # Re-check this address in a week: a soft-404 is how the last one died.
     {'name': 'aljazeera_sport', 'name_ar': 'الجزيرة - رياضة',
-     'url': 'https://www.aljazeera.net/rss/sport', 'lang': 'ar', 'publish': True},
+     'url': 'https://news.google.com/rss/search?q=site:aljazeera.net/sport&hl=ar&gl=EG&ceid=EG:ar',
+     'lang': 'ar', 'publish': True, 'host': 'aljazeera.net', 'strip_suffix': True, 'filter_sport': True},
     # العربي الجديد - sport section feed, 25 rows, dated within the hour.
     {'name': 'alaraby_sport', 'name_ar': 'العربي الجديد - رياضة',
      'url': 'https://www.alaraby.co.uk/rss/sport', 'lang': 'ar', 'publish': True},
@@ -401,6 +407,23 @@ def latin_clean(title):
     return t, kept
 
 
+# Owner 2026-12-07 (parent): «(فيديو)» on the end of a real headline is the word the owner complained about, not
+# the story. The tag comes off the text. The video drop rule is untouched and still removes actual clips, so
+# this must never become a way back in for them: it edits the words, it does not decide what enters the file.
+_VIDEO_TAG = re.compile(r'\s*[\(\[]\s*(?:ب?الفيديو|فيديو)\s*[\)\]]\s*$')
+VIDEO_TAGS_STRIPPED = [0]
+
+
+def strip_video_tag(title):
+    """The title without a trailing parenthetical video tag. Counts how many came off in this run."""
+    text = (title or '').strip()
+    out = _VIDEO_TAG.sub('', text).strip()
+    if out and out != text:
+        VIDEO_TAGS_STRIPPED[0] += 1
+        return out
+    return title
+
+
 def headline(text):
     """One line from the post, in the post's own words, never cut for length.
 
@@ -430,7 +453,7 @@ def headline(text):
     cleaned = strip_teasers(title)
     if cleaned != title and not reads_as_sentence(cleaned):
         return ''
-    return latin_clean(cleaned)[0]
+    return latin_clean(strip_video_tag(cleaned))[0]
 
 
 # Owner 2026-12-07 (parent): matching a sport word as a substring let a maritime-port story into the ticker
@@ -444,6 +467,28 @@ SPORT_CONTEXT = ('مباراة', 'مباريات', 'الدوري', 'دوري', '
                  'لاعب', 'لاعبين', 'مدرب', 'ملعب', 'جولة', 'تصفيات', 'أبطال', 'تشكيل', 'تشكيلة',
                  'ميركاتو', 'انتقال', 'إصابة', 'الليغا', 'البريميرليغ', 'الهدافين', 'الترتيب',
                  'مونديال', 'العالم', 'الناشئين', 'الأولمبياد', 'أولمبياد')
+
+
+# Injury words are sport words - a squad loses a player to injury every day - but on a general desk they are
+# also how a casualty story reads. So injury alone is not context: it needs a second signal, or a non-sport
+# event in the line kills it. The event list lives in data/news_nonsport_events.json so it grows without a
+# code change.
+INJURY_CONTEXT = ('إصابة',)
+
+
+def _load_nonsport_events():
+    """The non-sport event words, read from data/news_nonsport_events.json, or empty if the file is missing."""
+    path = os.path.join(ROOT, 'data', 'news_nonsport_events.json')
+    try:
+        with open(path, encoding='utf-8') as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return ()
+    rows = data.get('events') if isinstance(data, dict) else data
+    return tuple(str(x).strip() for x in (rows or []) if str(x).strip())
+
+
+NONSPORT_EVENTS = _load_nonsport_events()
 
 
 def _sport_word(t, word):
@@ -460,7 +505,12 @@ def is_sport(text, strict=False):
     if not any(_sport_word(t, w) for w in SPORT):
         return False
     if strict:
-        return any(_sport_word(t, w) for w in SPORT_CONTEXT)
+        context = [w for w in SPORT_CONTEXT if _sport_word(t, w)]
+        if not context:
+            return False
+        if all(w in INJURY_CONTEXT for w in context) and any(e in t for e in NONSPORT_EVENTS):
+            return False
+        return True
     return True
 
 
@@ -715,7 +765,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if re.match(r'^د\s*\d', text.strip()) or re.search(r'([\u0600-\u06ff])\1{5,}', text):
                 continue
             title = headline(text)
-            reason = clip_reason(title)
+            reason = clip_reason(title) or _raw_pointer_reason(text)
             if reason:
                 # Owner 2026-12-07 (parent): counted, never silent. A filter that removes a fifth of the file
                 # without saying so looks exactly like a quiet afternoon on the screen below.
@@ -763,7 +813,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if src.get('filter_sport') and not is_sport(text, strict=True):
                 continue
             title = headline(text)
-            reason = clip_reason(title)
+            reason = clip_reason(title) or _raw_pointer_reason(text)
             if reason:
                 if clips is not None:
                     clips[name] = clips.get(name, 0) + 1
@@ -806,6 +856,8 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         # Owner 2026-12-07 (parent): the filter also runs on what is already on the file. Without this a clip
         # that shipped before the filter existed would sit on the screen for the whole six-hour window, and a
         # channel dropped from the list would keep publishing through the carry-forward.
+        if old.get('title_ar'):
+            old['title_ar'] = strip_video_tag(old['title_ar'])
         reason = clip_reason(old.get('title_ar') or '')
         if reason:
             if clips is not None:
@@ -840,6 +892,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     items, story_dupes = dedupe_stories(items, {src['name'] for src in (feeds or [])})
     if stats is not None:
         stats['story_dupes'] = story_dupes
+        stats['video_tags_stripped'] = VIDEO_TAGS_STRIPPED[0]
     # the dedupe orders by trust to decide which line ships; the file is still newest first
     items.sort(key=lambda it: it['published_at'], reverse=True)
     items = items[:MAX_ITEMS]
@@ -1208,6 +1261,13 @@ ORDINALS = frozenset(('الأول', 'الاول', 'أول', 'اول', 'الثا�
                       'التاسع', 'العاشر'))
 PHASES = ('بداية المباراة', 'بداية المباراتين', 'بداية الشوط', 'نهاية المباراة', 'نهاية المباراتين',
           'نهاية الشوط', 'انتهاء المباراة', 'انتهاء الشوط', 'بداية المباراه', 'نهاية المباراه')
+# Owner 2026-12-07 (parent): the owner's own words - "لا شاهد ولا فيديو ولا الحوارات". «شاهد» opens a pointer
+# at a clip, so it is not a headline. The exception is the eyewitness phrase, which is a person, not a video.
+_SHAHED_POINTER = re.compile(
+    r'(?<![\u0600-\u06ff])(?:و|ف|ب|ل)?شاهد(?:وا(?![\u0600-\u06ff])'
+    r'|(?=\s*(?:\.\.|\.|:|،|\||[-–—]))'
+    r'|(?=\s+(?:الفيديو|بالفيديو|الآن|الان|هنا|المباراة|المباراه)))')
+_EYEWITNESS = re.compile(r'شاهد\s+عيان|شهود\s+عيان')
 WATCH = ('بث مباشر', 'بث المباراة', 'القنوات الناقلة', 'القنوات الناقله', 'القناة الناقلة', 'القناه الناقله',
          'كيف تشاهد', 'كيفية مشاهدة', 'كيفية مشاهده', 'شاهد المباراة', 'مشاهدة المباراة', 'اون لاين',
          'أونلاين', 'روابط اليوم', 'بث اليوم', 'مباشر مباراة')
@@ -1315,6 +1375,19 @@ def _year_reads_as_archive(t):
     return False
 
 
+def _raw_pointer_reason(text):
+    """A pointer that the teaser strip already took out of the headline.
+
+    headline() deletes a leading «شاهد..» as decoration, so by the time clip_reason sees the line the word is
+    gone and a «شاهد» post would publish as a plain headline. The owner said those items should not be in the
+    file at all, so the raw line is checked before the decoration comes off.
+    """
+    t = ' '.join(_bare(re.sub(r'[\u200b-\u200f\u061c\u202a-\u202e\ufeff]', ' ', text or '')).split())
+    if _SHAHED_POINTER.search(t) and not _EYEWITNESS.search(t):
+        return 'watch'
+    return None
+
+
 def clip_reason(title):
     """Why this line is a pointer at a clip or a stream rather than a headline, or None.
 
@@ -1332,6 +1405,8 @@ def clip_reason(title):
         return 'clip'
     if any(p in t for p in PHASES):
         return 'phase'
+    if _SHAHED_POINTER.search(t) and not _EYEWITNESS.search(t):
+        return 'watch'
     if any(w in t for w in WATCH) or _LIVE_WORD.search(t):
         return 'watch'
     if any(w in t for w in LISTINGS):

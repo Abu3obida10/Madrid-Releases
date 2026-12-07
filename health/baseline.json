@@ -1,16 +1,16 @@
 {
  "schema": 1,
- "accepted_at": "2026-12-07T00:59:13Z",
- "accepted_commit": "c20b2017f6c8c53417c38bdee07d6e19e8e3b81a",
- "note": "coverage of the run that was accepted as the reference; a drop beyond the margins in limits.json fails the gate",
+ "accepted_at": "2026-12-07T01:12:21Z",
+ "accepted_commit": "d35b6925acd707f761b2e62c89f3a5232243c927",
+ "note": "coverage of the run that was accepted as the reference; a drop beyond the margins in limits.json fails the gate. Every change of meaning is recorded in changes[] with the number it replaced, so a lowered bar is visible as a decision rather than as a quiet edit.",
  "files": {
   "match_center.json": {
-   "records": 405,
-   "complete_ratio": 0.9407,
+   "records": 404,
+   "complete_ratio": 0.9431,
    "fields": {
-    "channel_ar": 0.6765,
-    "score_home": 0.5975,
-    "scorers": 0.6938
+    "channel_ar": 0.6931,
+    "score_home": 0.8416,
+    "scorers": 0.6733
    },
    "metrics": {
     "past_match_without_score": 0.2924,
@@ -161,5 +161,15 @@
     "final_score_missing": 0.2588
    }
   }
- }
+ },
+ "changes": [
+  {
+   "at": "2026-12-07",
+   "file": "match_center.json",
+   "field": "scorers",
+   "was": 0.6938,
+   "now": 0.6733,
+   "reason": "The metric's meaning changed, not the data. A row whose score we fill but whose scorers nobody reported used to count as covered because it carried an empty scorers list, which read as 'there were no goals'. It now carries null, meaning unknown, and counts as not covered. The 2.1 points are rows that were never covered and were being counted. Same change raises score_home 0.5975 -> 0.8416, which is the 98 past scores the backfill filled."
+  }
+ ]
 }

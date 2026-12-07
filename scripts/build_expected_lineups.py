@@ -151,7 +151,18 @@ def fold(s):
 
 
 def alias(name):
-    """A recorded spelling of a club, keyed on the source's own name, with the competitor id that proves it."""
+    """A recorded spelling of a club, keyed on the source's own name, with the competitor id that proves it.
+
+    READ THIS BEFORE ADDING AN ENTRY. The obvious candidates are not all the same club. 365scores prints the senior
+    name for the under-17 sides: إيطاليا, إسبانيا, البرازيل and مالي all appeared as candidates for the centre's
+    "إيطاليا تحت 17" and friends. Recording those spellings would merge a youth team into the senior team and the
+    card would show the wrong squad under the right badge - a wrong club, not a spelling difference. Four of them
+    were refused on 2026-12-07 for exactly this reason.
+
+    An entry needs the id proof: the ys id resolves through ys_365_crosswalk to a competitor id and that competitor
+    prints this name. A similarity, a fixture that looks right, or a name that reads the same is not proof. If you
+    cannot prove it, leave the fixture unresolved - an unresolved fixture is a missing sheet, a merged one is a lie.
+    """
     return ALIASES.get(str(name or '').strip())
 
 

@@ -129,3 +129,18 @@ class Folding(unittest.TestCase):
         rows = [member(i, 2, "Starting") for i in range(1, 12)]
         s = builder.side(competitor(name="تراکتورسازي", rows=rows), members(*range(1, 12)), None)
         self.assertEqual(s["team_name_ar"], "تراکتورسازي")
+
+
+class Aliases(unittest.TestCase):
+    """A recorded alias is proof of one club, and a youth side is never merged into a senior one."""
+
+    def test_no_alias_points_at_a_youth_side(self):
+        # 365scores prints the senior name for under-17 sides; recording one would merge a youth team into the
+        # senior team, which is a wrong club rather than a spelling difference
+        bad = [(k, v) for k, v in builder.ALIASES.items() if 'تحت' in str(v)]
+        self.assertEqual(bad, [])
+
+    def test_the_refusal_is_written_down_in_the_record(self):
+        doc = builder.json.load(open(builder.ALIAS_PATH, encoding='utf-8'))
+        self.assertIn('under-17', doc.get('refused_on_purpose') or '')
+        self.assertIn('youth', doc.get('refused_on_purpose') or '')

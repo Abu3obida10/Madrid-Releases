@@ -581,6 +581,13 @@ One owner per `lineup_type`: an index entry carrying `source: 365scores` is the 
 `build_match_details.py` leaves it alone (`is_owned`, counted as `kept_owned_by_365`) instead of resetting it to
 `lastStarting11` / `not_read` on the next FotMob refresh. A real change of state goes through the owner.
 
+A predicted XI is read from `expected_lineups.json`, written by `scripts/build_expected_lineups.py`. A fixture
+that cannot be resolved to a 365scores game is written with state `not_mapped` and a reason, never skipped: a
+fixture with no sheet has to say there is no sheet yet, not that there are no lineups today. A source spelling
+is recorded as an alias only with the competitor id that proves the club, and never for a youth side: 365scores
+prints the senior name for the under-17 teams, and an alias there would merge a youth team into the senior one.
+An unresolved fixture is a missing sheet; a merged one is a wrong club.
+
 Provenance is inside the file: `index_updated_at` (the `lineups_index.json` it was built from), `generated_at` and
 `updated_at` (when these bytes were written) and `counts` (matches by state). A reader can tell a stale shard from a
 quiet day without trusting a filename.

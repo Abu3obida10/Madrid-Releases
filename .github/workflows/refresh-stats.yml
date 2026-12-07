@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_stats
+        run: python3 scripts/run_tests.py tests.test_build_match_stats tests.test_workflow_build_once
       # 2026-12-06 (parent 05:37Z): crests_by_id.json sat in the repo and 404'd on the worker for as long as
       # nobody looked. This fails the cycle when the repo carries a data file the worker does not serve.
       - name: Every repo data file is served by the worker
@@ -77,7 +77,7 @@ jobs:
       # a row was written. This fails the build if that derivation ever regresses to a stored flag.
       - name: canon_unresolved is derived, not remembered
         run: python3 scripts/run_tests.py tests.test_canon_unresolved_flag
-      - name: Refresh, state, commit, push (re-runs on top of the latest main if the push races)
+      - name: Refresh, state, commit, push (builds once, then only replays the commit if the push races)
         env:
           N_STATS: '18'
           STATS_SPACING: '4'
@@ -86,42 +86,48 @@ jobs:
           set -euo pipefail
           git config user.name "madrid-stats-bot"
           git config user.email "madrid-stats-bot@users.noreply.github.com"
+          # 2026-12-08 (parent 01:44 EET): this loop used to rebuild inside itself. One rebuild is ~75s
+          # (18 fixtures x two reads + 4s spacing) while main takes a commit every 17-60s, so every
+          # attempt lost the race again and the step exited 1 - runs 47925665121 and 47937346192 failed
+          # here with match_stats.json frozen at 2026-12-07T20:39:45Z, and match_events.json (20:50) and
+          # match_satellite_verified.json (21:04) froze with it because they ride this same step.
+          # A generated file still has no merge, so the fix is not to merge on retry: the build happens
+          # once, its bytes are kept, and a lost race only re-applies those same bytes on the new head,
+          # regenerates state.json for that head's file set, and pushes again. Coverage is unchanged
+          # (N_STATS stays 18); only the wasted rebuild leaves the loop.
+          BUILT=/tmp/stats-built
+          rm -rf "$BUILT" && mkdir -p "$BUILT"
+          git fetch -q origin main && git reset -q --hard origin/main
+          python3 scripts/build_match_stats.py
+          python3 scripts/stats_guard.py
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          # 2026-12-07 (owner): match_events.json and match_satellite_verified.json had a builder each and nothing
+          # to run it, so both froze and went stale silently. They ride this lane rather than a new one: one
+          # pipeline that already runs on a cadence beats a second thing to babysit. The satellite derive runs
+          # after the stats build and reads the frequencies file from this checkout, so the verified flags can
+          # never be older than the frequencies the repo carries.
+          cp -f match_events.json /tmp/match_events_prev.json 2>/dev/null || true
+          python3 scripts/build_match_events.py --existing /tmp/match_events_prev.json --center match_center.json \
+            --out ./match_events.json --report /tmp/match_events_report.json --limit 400
+          python3 scripts/derive_match_satellite.py --matches match_satellite_verified.json \
+            --frequencies channels_frequencies.json --out /tmp/msv.json
+          mv -f /tmp/msv.json match_satellite_verified.json
+          cp -f match_stats.json state.json match_events.json match_satellite_verified.json "$BUILT"/
           for i in 1 2 3 4; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
             git fetch -q origin main && git reset -q --hard origin/main
-            python3 scripts/build_match_stats.py
-            python3 scripts/stats_guard.py
+            cp -f "$BUILT"/match_stats.json "$BUILT"/match_events.json "$BUILT"/match_satellite_verified.json .
+            # state.json is regenerated for THIS head, never replayed: other lanes add root files, and a
+            # state.json built against an older file set would under-report them.
             python3 scripts/make_state.py
-            python3 scripts/make_state.py --check
-            # 2026-12-07 (owner): match_events.json and match_satellite_verified.json had a builder each and nothing
-            # to run it, so both froze and went stale silently. They ride this lane rather than a new one: one
-            # pipeline that already runs on a cadence beats a second thing to babysit. The satellite derive runs
-            # after the stats build and reads the frequencies file from this checkout, so the verified flags can
-            # never be older than the frequencies the repo carries.
-            cp -f match_events.json /tmp/match_events_prev.json 2>/dev/null || true
-            python3 scripts/build_match_events.py --existing /tmp/match_events_prev.json --center match_center.json \
-              --out ./match_events.json --report /tmp/match_events_report.json --limit 400
-            python3 scripts/derive_match_satellite.py --matches match_satellite_verified.json \
-              --frequencies channels_frequencies.json --out /tmp/msv.json
-            mv -f /tmp/msv.json match_satellite_verified.json
             git add match_stats.json state.json match_events.json match_satellite_verified.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "match_stats cycle $(date -u +%H:%MZ): rebuilt two-source verified (FotMob + YSscores)"
-            # 2026-12-06 03:35 EET: the rebuild above spends ~75s (18 fixtures x two reads + spacing), and main
-            # moves faster than that, so rebuilding per attempt lost the race every time (run 47591966153:
-            # 3 attempts, 3 rejections, match_stats stayed at 2026-12-05T23:48Z). Retry the push itself:
-            # fetch, replay this one commit on top of the new main, push. No rebuild inside the retry.
-            # 2026-12-07 06:54Z: this loop used to rebase the commit onto the new main with -X theirs. That
-            # merges two whole-file rebuilds of the same JSON array, and it pushed a valid match_center.json with
-            # 165 rows instead of 407 while this lane's twin pushed a truncated match_stats.json. A generated file
-            # has no merge: a lost push race now throws the commit away and the outer loop rebuilds from the new
-            # base, which is the only way to get a whole correct file back.
             if git push origin HEAD:main; then
               python3 scripts/push_verify.py --files match_stats.json state.json match_events.json match_satellite_verified.json
               exit 0
             fi
-            echo "push raced; discarding this build and rebuilding on the new base"
-            git reset -q --hard HEAD^
-            sleep 5
+            echo "push raced; replaying the same build on the new head (no rebuild)"
           done
           exit 1

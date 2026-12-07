@@ -124,14 +124,11 @@ jobs:
             # surprise anywhere else: print what it was, what it is, and the difference
             OLD_ROWS=$(git show origin/main:kickoff_map.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('rows'))" 2>/dev/null || echo none)
             echo "rows: was ${OLD_ROWS}, now ${ROWS}"
-            python3 - "$OLD_ROWS" "$ROWS" <<'PY'
-            import sys
-            old, new = sys.argv[1], sys.argv[2]
-            try:
-                print('row delta: %+d' % (int(new) - int(old)))
-            except ValueError:
-                print('row delta: unknown (no previous build on main)')
-            PY
+            # Owner 2026-12-07 (parent): this was a heredoc whose terminator `PY` sat at the step's own
+            # indentation, and a plain `<<` heredoc needs its terminator in column 0 - which a YAML block scalar
+            # cannot give it. Bash swallowed the rest of the script, reported "unexpected end of file from `for'"
+            # and the map stopped publishing at 11:43Z while every guard stayed green. One command, no heredoc.
+            python3 -c 'import sys; old, new = sys.argv[1], sys.argv[2]; print("row delta: %+d" % (int(new) - int(old)) if old.isdigit() and new.isdigit() else "row delta: unknown (no previous build on main)")' "$OLD_ROWS" "$ROWS"
             # 2026-12-06 (owner): the manifest travels with the data. A kickoff_map push without a rebuilt
             # state.json leaves the manifest behind the file and fails the next lane's post-push verify.
             python3 scripts/make_state.py

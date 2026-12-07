@@ -266,10 +266,18 @@ def main():
         notes = {}
     moved = 0
 
+    # Owner 2026-12-07 (parent): the note is what the card shows, and it was being moved off the row into a
+    # sidecar the worker never serves - a sentence written for the screen that reached nothing. The three
+    # served sentences carry no source name, so they stay on the row; every other note is still moved, which
+    # is what the rule below is actually protecting.
+    from merge_channel_fill import SERVED_NOTES
+
     def strip(node, path, got):
         """Every copy, not just the row: merged_duplicates carry their own note, and one of those named a source."""
         if isinstance(node, dict):
             for f in ('channel_note', 'commentator_note'):
+                if f == 'channel_note' and node.get(f) in SERVED_NOTES:
+                    continue
                 v = node.pop(f, None)
                 if v:
                     got[path + f] = v

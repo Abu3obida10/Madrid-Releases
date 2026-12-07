@@ -177,6 +177,33 @@ def fix_ids(m, ch, fill_id, ids, src):
     return fixed
 
 
+NOTE_PENDING = '\u0627\u0644\u0642\u0646\u0627\u0629 \u0644\u0633\u0647 \u0645\u0627 \u0627\u062a\u0639\u0644\u0646\u062a\u0634'
+NOTE_NO_CHANNEL = '\u0627\u0644\u0645\u0635\u062f\u0631 \u0627\u0644\u0644\u064a \u0642\u0631\u064a\u0646\u0627\u0647 \u0645\u0627\u0644\u0648\u0634 \u0642\u0646\u0627\u0629 \u0644\u0644\u0645\u0627\u062a\u0634 \u062f\u0647'
+NOTE_NOT_IN_SOURCE = '\u0627\u0644\u0645\u0627\u062a\u0634 \u0645\u0634 \u0645\u0648\u062c\u0648\u062f \u0641\u064a \u0627\u0644\u0645\u0635\u062f\u0631'
+SERVED_NOTES = (NOTE_PENDING, NOTE_NO_CHANNEL, NOTE_NOT_IN_SOURCE)
+
+
+def channel_note_for(row, ch=''):
+    """The sentence the card shows when a source was read and produced no channel, or None.
+
+    Owner 2026-12-07 (parent): four cases, and they are not the same defect. "The source says it is not
+    announced yet" is something the user can wait for; "the source carries no channel for this match" is a
+    fact about the match; "the match is not in the source" is a fact about the source. A read that FAILED is
+    none of them - it is our fault, and a note would tell the user there is no channel when there may be one.
+    So a failed read returns None and the row carries no note at all.
+    """
+    state = str(row.get('channel_state') or '').strip().lower()
+    if not state or state in ('not_read', 'read_error', 'error', 'failed'):
+        return None
+    if state in ('pending', 'pending_announcement', 'not_announced', 'for_announcement'):
+        return NOTE_PENDING
+    if state in ('not_in_source', 'match_absent', 'absent'):
+        return NOTE_NOT_IN_SOURCE
+    if state == 'source_has_none' or not ch:
+        return NOTE_NO_CHANNEL
+    return NOTE_NO_CHANNEL
+
+
 def main():
     write = '--write' in sys.argv
     fill = json.load(open(FILL, encoding='utf-8'))
@@ -199,7 +226,11 @@ def main():
         ch = (r.get('channel_ar') or '').strip()
         if state not in FILLABLE or not ch:
             # a name too vague to join, or no name at all: a note, never a channel
-            m['channel_note'] = '%s%s' % (ch + ': ' if ch else '', r.get('note') or state or '')
+            note = channel_note_for(r, ch)
+            if note:
+                m['channel_note'] = note
+            elif m.get('channel_note') in SERVED_NOTES:
+                m.pop('channel_note', None)
             if r.get('commentator_state') and not m.get('commentator_ar'):
                 # owner 2026-12-07 (parent): «غير مدرج» is not a name. The read happened and found nobody, and that
                 # finding is worth serving as a state, so a card can say "no commentator listed" instead of "yet".

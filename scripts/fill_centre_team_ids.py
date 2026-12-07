@@ -31,15 +31,47 @@ def norm(s):
 
 
 def build_index(rows):
+    """key -> every channels row that answers to it. A list, not one row.
+
+    The old index kept the first row it saw for a key, so two rows sharing a legacy key silently
+    resolved to whichever came first in the file. On 2026-12-07 that shape landed entries on rows they
+    were not written for, so the ambiguity is now carried to the caller, which refuses it.
+    """
     idx = {}
     for m in rows:
         for k in [m.get('match_key') or ''] + list(m.get('legacy_keys') or []):
             if k:
-                idx.setdefault(k, m)
+                idx.setdefault(k, []).append(m)
         c = (m.get('canon') or '').split('|')
         if len(c) == 3:
-            idx.setdefault('c|%s|%s' % (c[1], c[2]), m)
+            idx.setdefault('c|%s|%s' % (c[1], c[2]), []).append(m)
     return idx
+
+
+def resolve(idx, r):
+    """(row, None) or (None, reason). The row's own key wins; a legacy key must be unambiguous."""
+    own = idx.get(r.get('match_key') or '') or []
+    if len(own) == 1:
+        return own[0], None
+    if len(own) > 1:
+        return None, 'two channels rows carry the same match_key %s' % r.get('match_key')
+    seen = {}
+    for k in list(r.get('legacy_keys') or []):
+        for m in idx.get(k) or []:
+            seen[m.get('match_key')] = m
+    if len(seen) == 1:
+        return list(seen.values())[0], None
+    if len(seen) > 1:
+        return None, ('a retired key resolves to %d rows (%s); refusing to pick one'
+                      % (len(seen), ', '.join(sorted(str(x) for x in list(seen)[:3]))))
+    c = (r.get('canon') or '').split('|')
+    if len(c) == 3:
+        pair = idx.get('c|%s|%s' % (c[1], c[2])) or []
+        if len(pair) == 1:
+            return pair[0], None
+        if len(pair) > 1:
+            return None, 'the canon pair matches %d channels rows' % len(pair)
+    return None, None
 
 
 def main(argv):
@@ -61,15 +93,11 @@ def main(argv):
             continue
         if only and not any(k in only for k in [r.get('match_key') or ''] + list(r.get('legacy_keys') or [])):
             continue
-        cand = None
-        for k in [r.get('match_key') or ''] + list(r.get('legacy_keys') or []):
-            if k in idx:
-                cand = idx[k]
-                break
-        if cand is None:
-            c = (r.get('canon') or '').split('|')
-            if len(c) == 3:
-                cand = idx.get('c|%s|%s' % (c[1], c[2]))
+        cand, why = resolve(idx, r)
+        if cand is None and why:
+            left['ambiguous: %s' % why.split(' (')[0]] += 1
+            still.append((r.get('home_ar'), r.get('away_ar'), 'both', why))
+            continue
         c = (cand.get('canon') or '').split('|') if cand else []
         held = r.get('canon_suspect') or (cand or {}).get('canon_suspect')
         for side, pos in (('home', 1), ('away', 2)):

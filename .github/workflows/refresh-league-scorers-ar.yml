@@ -26,8 +26,23 @@ jobs:
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -m "scorers: Arabic scorer tables from 365scores"
-          for i in 1 2 3; do git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0; sleep 5; done
+          # 2026-12-07: this loop merged on a lost race while the builder had already run once, so a mangled merge
+          # was amended into the commit and published. A generated file has no merge: a lost race now throws the
+          # build away and re-runs the builder on the new base.
+          for i in 1 2 3; do
+            if [ "$i" -gt 1 ]; then
+              git fetch -q origin main && git reset -q --hard origin/main
+            python3 scripts/build_league_scorers_ar.py --write
+            fi
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            git add -A
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "scorers: Arabic scorer tables from 365scores"
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files league_scorers_ar.json state.json
+              exit 0
+            fi
+            sleep 5
+          done
           exit 1

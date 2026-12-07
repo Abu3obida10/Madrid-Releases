@@ -321,3 +321,46 @@ enters the file. And because the baseline lived in an older commit rather than i
 went stale: six rows were added without a platform on 7 December and every run afterwards was refused, so the
 served file stopped updating at 00:14 while each run reported a healthy refusal. A guard that compares today's
 candidate against history can drift out of date and freeze the lane. A property of the file cannot.
+
+## Answering it for a team id: the correction file, and why the key moves with the id
+
+Owner 2026-12-07 06:46Z settled the question above for the one field where a wrong value puts a wrong crest on a
+fixture: publishing null instead of a wrong id is correct when the choice is between null and a guess, and it is not
+correct when a source resolves the question. The refusal path in `build_match_center` stays exactly as it is, and
+`data/team_id_corrections.json` is the exception. `scripts/apply_team_id_correction.py` applies it. That is the third
+of the three options above - a hand-written correction row - and it is chosen because it is the only one that cannot
+let a bad read silently overwrite a verified value.
+
+An entry carries three things, and if any of them cannot be established no entry is written and the null stays:
+
+* **the page that shows the club.** For `2026-11-29|19:00|ys:102769|ys:164919` that is the ysscores canonical slug
+  `Al-Hilal-Club-(Omdurman)`, whose page header reads الهلال - السودان and whose fixture list carries
+  `Al-Hilal-Club-(Omdurman)-vs-Horoya-AC`; `ys:2529`'s canonical slug is `Al-Hilal-SFC`, its header reads
+  الهلال - السعودية, and its page does not mention Horoya at all. The 365 game page for the same fixture names the
+  home side الهلال السوداني. A canonical slug is authored by the site, not by us, so it carries weight even where the
+  visible title is generic.
+* **the canon it corrects, on the `match_channels` row as well as the centre row.** The canon is copied from
+  `match_channels` into `match_center` on every build and `fill_centre_team_ids` reads it back, so patching only the
+  centre is undone within ten minutes. That is what made this a code change rather than an edit.
+* **the stats key the app will compute.** Binding the id alone leaves the stats row on the old key, and the app builds
+  StatsBook.key from the centre's two team ids, so the card gets a crest with no stats. The row is rekeyed in the same
+  change, and the retired key stays in `rekeyed_from` and `key_map`.
+
+Where the existing key names a different club the entry is a correction, not a fill, and the row says so in
+`team_id_note`, with the page on `<side>_team_id_source`. The applier refuses to touch a row whose state is not the
+one the entry says it is correcting, so a second run changes nothing and a row that moved under us stops that entry
+instead of being overwritten. Each entry is applied whole or not at all, and a refused entry does not stop the ones
+after it: a drifted row is a finding to report, not a reason to abandon the rest. The other 45 bindings the matcher holds were not taken: their only support is that two
+served files agree, no page names the club, and none of them moves a stats key.
+
+## A refusal gets one retry with a browser user agent before it becomes a limitation
+
+Owner 2026-12-07 06:48Z, after the ysscores pages: "a 403 to one client is not a 403 to all", and it became a
+limitation in the record only because nobody retried with a different client. Two reads a minute apart on the same
+URLs: the matcher got 403 behind a Cloudflare challenge at 04:46Z and wrote it down as a page that could not be read;
+a plain fetch with a browser user agent got 200 at 04:47Z, with the canonical link, the country header and the
+fixture list.
+
+So when a source refuses a lane, retry once with a browser user agent before the refusal is recorded as a source
+limitation, and record the limitation with the client that hit it and the minute it was hit. A limitation carried
+into the record outlives the condition that caused it, and the next person reads it as a fact about the source.

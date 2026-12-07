@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "block": "team-id-corrections",
+ "rule": "owner 2026-12-07 06:46Z: publishing null instead of a wrong id is correct when the choice is between null and a guess, and it is not correct when a source resolves the question. An entry here is that exception. It must carry the page that shows the club, the canon it corrects, and the stats key the app will compute, because binding the id alone leaves the stats row on the old key and the card gets a crest with no stats. Where the existing key names a different club the entry is a correction, not a fill. If any of the three cannot be established, no entry is written and the null stays.",
+ "applier": "scripts/apply_team_id_correction.py",
+ "corrections": [
+  {
+   "patch": "centre_stats_fix.caf_hilal",
+   "match_key": "2026-11-29|19:00|ys:102769|ys:164919",
+   "kickoff_utc": "2026-11-29T19:00:00Z",
+   "side": "home",
+   "team_id": 102769,
+   "canon_from": "2026-11-29T19:00:00|ys:2529|ys:164919",
+   "canon_to": "2026-11-29T19:00:00|ys:102769|ys:164919",
+   "stats_from": "2026-11-29|19:00|ys:2529|ys:164919",
+   "stats_to": "2026-11-29|19:00|ys:102769|ys:164919",
+   "source_url": "https://www.ysscores.com/ar/team/102769/Al-Hilal-Club-(Omdurman)",
+   "note": "correction, not a fill: ys:2529 is Al Hilal of Saudi Arabia (ysscores canonical slug Al-Hilal-SFC) and ys:102769 is Al Hilal Omdurman (slug Al-Hilal-Club-(Omdurman), page header الهلال - السودان, domestic league الدوري السوداني الممتاز). The row's own match_key already carried ys:102769 while only the canon and the id field said ys:2529, in a CAF Champions League group fixture against حوريا at Stade Amahoro, a competition the Saudi club cannot enter. The canon is moved on the match_channels row as well, because it is copied into match_center on every build.",
+   "evidence": {
+    "ys_pages_captured_0100Z": [
+     {
+      "id": 102769,
+      "url": "https://www.ysscores.com/ar/team/102769/Al-Hilal-Club-(Omdurman)",
+      "title": "الهلال: المباريات والنتائج والأخبار | يلا شووت",
+      "note": "the parentheses are part of the slug"
+     },
+     {
+      "id": 2529,
+      "url": "https://www.ysscores.com/ar/team/2529/Al-Hilal-SFC",
+      "title": "الهلال: المباريات والنتائج والأخبار | يلا شووت"
+     },
+     {
+      "id": 157194,
+      "url": "https://www.ysscores.com/ar/team/157194/Al-Hilal-SC",
+      "title": "الهلال الليبي: المباريات والنتائج والأخبار | يلا شووت",
+      "note": "the same site does name a club in visible text when the distinction matters, which is why an identical generic title on 2529 and 102769 leaves the canonical slug as the separating signal"
+     }
+    ],
+    "ys_pages_read_again_0447Z": {
+     "http": 200,
+     "url_102769": "https://www.ysscores.com/ar/team/102769/Al-Hilal-Club-(Omdurman)",
+     "canonical_slug_102769": "Al-Hilal-Club-(Omdurman)",
+     "header_102769": "الهلال - السودان",
+     "league_102769": "الدوري السوداني الممتاز",
+     "fixture_slug_on_page_102769": "Al-Hilal-Club-(Omdurman)-vs-Horoya-AC",
+     "url_2529": "https://www.ysscores.com/ar/team/2529/Al-Hilal-SFC",
+     "canonical_slug_2529": "Al-Hilal-SFC",
+     "header_2529": "الهلال - السعودية",
+     "league_2529": "الدوري السعودي للمحترفين",
+     "horoya_on_page_2529": false,
+     "note": "the matcher's 403 at 04:46Z did not reproduce for this client a minute later: the page answered 200 with its canonical link, its country header and the Horoya fixture slug. The challenge is client-dependent, so the read is recorded with the minute it was taken."
+    },
+    "365": {
+     "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886686",
+     "home_competitor": "الهلال السوداني",
+     "home_competitor_id": 12778,
+     "away_competitor": "حوريا",
+     "competition": "أفريقيا, دوري أبطال أفريقيا - المجموعات",
+     "start": "2026-11-29T21:00:00+02:00",
+     "note": "21:00+02:00 is 19:00Z, the kickoff this row carries"
+    },
+    "the_key_is_the_strongest_signal": "the row's own match_key already carried ys:102769 while only the canon and the id field said ys:2529. Whoever built that key from the ysscores game had the Omdurman id, so the key was right and the canon was wrong. That is what makes this a correction rather than a judgement call.",
+    "competition_context": "دوري أبطال أفريقيا group stage, at ستادي أماهورو in Kigali, against حوريا of Guinea. The Saudi Al Hilal plays in the AFC Champions League and cannot appear in this competition."
+   }
+  }
+ ]
+}

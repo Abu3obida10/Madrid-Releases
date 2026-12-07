@@ -25,11 +25,12 @@ DOC = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))
 ROWS = DOC.get('matches') or []
 TIME = re.compile(r'^\d{1,2}:\d{2}$')
 
-# the two rows the owner named for the finished-fixture state, 2026-12-07
-NAMED_FINISHED_UNKNOWN_TIME = {
-    '2026-11-29|NA|ys:1379116|ys:101628',
-    '2026-11-29|NA|ys:1426272|ys:102106',
-}
+# The finished arm of the rule has no legitimate instances. The two rows it was opened for on 2026-12-07 were
+# duplicates of fixtures the centre already carried on 2026-12-06 with real kickoffs, scores and canon, so the owner
+# removed them. The state stays in the rule and in the gate, because the failure mode it guards is real: a finished
+# match whose kickoff was never published must not be silently dropped. An empty set here is the honest statement that
+# nothing currently needs the excuse, and a new row still needs a decision, not an edit to this file.
+NAMED_FINISHED_UNKNOWN_TIME = set()
 
 
 def key_time(row):

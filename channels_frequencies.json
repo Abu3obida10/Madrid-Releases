@@ -1,11 +1,12 @@
 {
  "schema": "channels-frequencies/1",
- "updated_at": "2026-12-07T00:31:40Z",
+ "updated_at": "2026-12-07T00:32:19Z",
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
- "source": "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07): 26E first, polarity part of the frequency identity",
+ "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
-  "channels": 60,
-  "with_frequency": 44,
+  "channels": 70,
+  "lines": 99,
+  "with_frequency": 54,
   "app_only": 8,
   "terrestrial": 6,
   "in_our_data": 15,
@@ -22,24 +23,35 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10810,
+     "frequency": 10810,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11013,
+     "frequency": 11013,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat",
+      "LyngSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports MENA 1",
@@ -59,24 +71,35 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10810,
+     "frequency": 10810,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11013,
+     "frequency": 11013,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat",
+      "LyngSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports MENA 2",
@@ -93,24 +116,50 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10810,
+     "frequency": 10810,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11013,
+     "frequency": 11013,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat",
+      "LyngSat"
+     ],
+     "status": "recorded",
+     "conflict_id": "C1"
+    },
+    {
+     "satellite": "Eutelsat 8 West B",
+     "position": "8.0W",
+     "frequency": 12245,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "2/3",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [],
+     "status": "open_alternative",
+     "conflict_id": "C1",
+     "note": "Unattributed aggregator claim; no recorded source. Held open beside the recorded 11013 H value."
     }
    ],
    "ledger_name": "beIN Sports MENA 3",
@@ -130,24 +179,34 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 11390,
+     "frequency": 11390,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11054,
+     "frequency": 11054,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports MENA 4",
@@ -164,24 +223,34 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 11390,
+     "frequency": 11390,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11054,
+     "frequency": 11054,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports MENA 6",
@@ -198,24 +267,33 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10810,
+     "frequency": 10810,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11054,
+     "frequency": 11054,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports MENA 8",
@@ -232,24 +310,51 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10810,
+     "frequency": 10810,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
-     "position": "7.0W",
-     "frequency_mhz": 12245,
+     "position": "7.3W",
+     "frequency": 12245,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat",
+      "LyngSat"
+     ],
+     "status": "recorded",
+     "conflict_id": "C2",
+     "note": "an unattributed listing puts beIN 5 on 12188 H instead; both values in C2."
+    },
+    {
+     "satellite": "Eutelsat 7 West A",
+     "position": "7.3W",
+     "frequency": 12188,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "2/3",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [],
+     "status": "open_alternative",
+     "conflict_id": "C2",
+     "note": "Unattributed aggregator claim; no recorded source. Held open beside the recorded 12245 V value."
     }
    ],
    "ledger_name": "beIN Sports MENA 5",
@@ -269,24 +374,50 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10850,
+     "frequency": 10850,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
-     "position": "7.0W",
-     "frequency_mhz": 12245,
+     "position": "7.3W",
+     "frequency": 12245,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded",
+     "conflict_id": "C3",
+     "note": "an unattributed listing puts beIN 7 on 12188 H instead; both values in C3."
+    },
+    {
+     "satellite": "Eutelsat 7 West A",
+     "position": "7.3W",
+     "frequency": 12188,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "2/3",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [],
+     "status": "open_alternative",
+     "conflict_id": "C3",
+     "note": "Unattributed aggregator claim; no recorded source. Held open beside the recorded 12245 V value."
     }
    ],
    "ledger_name": "beIN Sports MENA 7",
@@ -306,24 +437,34 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10850,
+     "frequency": 10850,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
-     "position": "7.0W",
-     "frequency_mhz": 12245,
+     "position": "7.3W",
+     "frequency": 12245,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports MENA 9",
@@ -340,24 +481,33 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10810,
+     "frequency": 10810,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 12604,
+     "frequency": 12604,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports Max 1",
@@ -374,24 +524,34 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10850,
+     "frequency": 10850,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 12604,
+     "frequency": 12604,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports Max 4",
@@ -408,24 +568,34 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10850,
+     "frequency": 10850,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11013,
+     "frequency": 11013,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports Max 2",
@@ -442,24 +612,34 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10850,
+     "frequency": 10850,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11013,
+     "frequency": 11013,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports Max 3",
@@ -476,24 +656,34 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10850,
+     "frequency": 10850,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11054,
+     "frequency": 11054,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports Max 5",
@@ -510,24 +700,32 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10810,
+     "frequency": 10810,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
-     "position": "7.0W",
-     "frequency_mhz": 12245,
+     "position": "7.3W",
+     "frequency": 12245,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 2
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports Max 6",
@@ -544,13 +742,20 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10770,
+     "frequency": 10770,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "disputed",
-     "source_count": 2
+     "sources": [
+      "alkass.net/frequencies",
+      "reference.org",
+      "tarddat.com",
+      "koraplus.com"
+     ],
+     "status": "recorded",
+     "conflict_id": "C5"
     }
    ],
    "ledger_name": "Alkass 5",
@@ -567,13 +772,19 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10770,
+     "frequency": 10770,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "disputed",
-     "source_count": 2
+     "sources": [
+      "alkass.net/frequencies",
+      "reference.org",
+      "tarddat.com"
+     ],
+     "status": "recorded",
+     "conflict_id": "C5"
     }
    ],
    "ledger_name": "Alkass 6",
@@ -590,13 +801,19 @@
     {
      "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10770,
+     "frequency": 10770,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "disputed",
-     "source_count": 2
+     "sources": [
+      "alkass.net/frequencies",
+      "reference.org",
+      "tarddat.com"
+     ],
+     "status": "recorded",
+     "conflict_id": "C5"
     }
    ],
    "ledger_name": "Alkass 7",
@@ -613,13 +830,35 @@
     {
      "satellite": "Arabsat Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 11919,
+     "frequency": 11919,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "ask.thmanyah.com",
+      "sporsat.com",
+      "tarddat.com"
+     ],
+     "status": "recorded",
+     "conflict_id": "C4"
+    },
+    {
+     "satellite": "Arabsat Badr 8",
+     "position": "26.0E",
+     "frequency": 12016,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "KingOfSat"
+     ],
+     "status": "recorded",
+     "conflict_id": "C4",
+     "note": "Tracker entry that disagrees with Thmanyah's own announcement. Recorded, not printed."
     }
    ],
    "ledger_name": "Thmanyah.1",
@@ -639,13 +878,18 @@
     {
      "satellite": "Arabsat Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 11919,
+     "frequency": 11919,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "ask.thmanyah.com",
+      "sporsat.com",
+      "tarddat.com"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Thmanyah.2",
@@ -665,13 +909,18 @@
     {
      "satellite": "Arabsat Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 11919,
+     "frequency": 11919,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "ask.thmanyah.com",
+      "sporsat.com",
+      "tarddat.com"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Thmanyah.3",
@@ -706,15 +955,49 @@
    "app_only": false,
    "satellites": [
     {
-     "satellite": "Badr 8",
+     "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 12246.3,
+     "frequency": 10770,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "alkass.net/frequencies",
+      "cne-eg.com beIN tuning page"
+     ],
+     "status": "recorded"
+    },
+    {
+     "satellite": "Arabsat Badr 4",
+     "position": "26.0E",
+     "frequency": 12245,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "alkass.net/frequencies"
+     ],
+     "status": "recorded"
+    },
+    {
+     "satellite": "Nilesat 201",
+     "position": "7.0W",
+     "frequency": 11919,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "alkass.net/frequencies",
+      "cne-eg.com beIN tuning page",
+      "tarddat.com"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Alkass One",
@@ -729,26 +1012,34 @@
    "app_only": false,
    "satellites": [
     {
-     "satellite": "Badr 8",
+     "satellite": "Arabsat Badr 4",
      "position": "26.0E",
-     "frequency_mhz": 12246.3,
+     "frequency": 12245,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "alkass.net/frequencies"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Nilesat 201",
      "position": "7.0W",
-     "frequency_mhz": 11919.1,
+     "frequency": 11919,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
-     "encryption": "subscription",
-     "source_count": 1
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "alkass.net/frequencies",
+      "cne-eg.com beIN tuning page",
+      "tarddat.com"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Alkass Three",
@@ -763,15 +1054,20 @@
    "app_only": false,
    "satellites": [
     {
-     "satellite": "Es'hail 2",
+     "satellite": "Es'hail-2",
      "position": "26.0E",
-     "frequency_mhz": 10770.0,
+     "frequency": 10770,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "alkass.net/frequencies",
+      "reference.org",
+      "tarddat.com"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Alkass Eight",
@@ -788,35 +1084,44 @@
     {
      "satellite": "Es'hail 2",
      "position": "26.0E",
-     "frequency_mhz": 10770.0,
+     "frequency": 10770.0,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 12169.6,
+     "frequency": 12169.6,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
      "position": "7.0W",
-     "frequency_mhz": 10834.3,
+     "frequency": 10834.3,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Alkass Nine",
@@ -833,24 +1138,30 @@
     {
      "satellite": "Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 12523.9,
+     "frequency": 12523.9,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11054.3,
+     "frequency": 11054.3,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "HD-KTV Sports",
@@ -865,26 +1176,50 @@
    "app_only": false,
    "satellites": [
     {
-     "satellite": "Badr 8",
+     "satellite": "Arabsat Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 12131.2,
+     "frequency": 12130,
      "polarity": "V",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "dubaisports.ae official frequencies page",
+      "KingOfSat",
+      "tarddat.com (checked 2026-11-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
-     "position": "7.0W",
-     "frequency_mhz": 12417.7,
+     "position": "7.3W",
+     "frequency": 12418,
      "polarity": "H",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S2 8PSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "dubaisports.ae official frequencies page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
+    },
+    {
+     "satellite": "Eutelsat 8 West A",
+     "position": "8.0W",
+     "frequency": 11096,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S",
+     "encryption": "clear",
+     "sources": [
+      "dubaisports.ae official frequencies page"
+     ],
+     "status": "recorded",
+     "note": "SD variant of the same channel, listed on Dubai Sports' own page."
     }
    ],
    "ledger_name": "Dubai Sports 1",
@@ -904,24 +1239,30 @@
     {
      "satellite": "Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 12131.2,
+     "frequency": 12131.2,
      "polarity": "V",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
      "position": "7.0W",
-     "frequency_mhz": 12417.7,
+     "frequency": 12417.7,
      "polarity": "H",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Dubai Sports 2",
@@ -938,24 +1279,30 @@
     {
      "satellite": "Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 11805.1,
+     "frequency": 11805.1,
      "polarity": "H",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
      "position": "7.0W",
-     "frequency_mhz": 11410.9,
+     "frequency": 11410.9,
      "polarity": "H",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Abu Dhabi Sports",
@@ -975,24 +1322,30 @@
     {
      "satellite": "Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 11805.1,
+     "frequency": 11805.1,
      "polarity": "H",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
      "position": "7.0W",
-     "frequency_mhz": 11410.9,
+     "frequency": 11410.9,
      "polarity": "H",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Abu Dhabi Sports 2",
@@ -1012,24 +1365,30 @@
     {
      "satellite": "Nilesat 201",
      "position": "7.0W",
-     "frequency_mhz": 11976.8,
+     "frequency": 11976.8,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Nilesat 201",
      "position": "7.0W",
-     "frequency_mhz": 12015.0,
+     "frequency": 12015.0,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "ON Sport",
@@ -1046,24 +1405,30 @@
     {
      "satellite": "Nilesat 201",
      "position": "7.0W",
-     "frequency_mhz": 11976.8,
+     "frequency": 11976.8,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Nilesat 201",
      "position": "7.0W",
-     "frequency_mhz": 12015.0,
+     "frequency": 12015.0,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "ON Sport Max",
@@ -1080,24 +1445,35 @@
     {
      "satellite": "Nilesat 201",
      "position": "7.0W",
-     "frequency_mhz": 11976.8,
+     "frequency": 11977,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S QPSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "KingOfSat",
+      "sporsat.com (citing Nilesat's own channel list)",
+      "storesat.org (2026-11-16)"
+     ],
+     "status": "recorded",
+     "note": "DVB-S QPSK, older receivers can tune it. ON Sport changed frequencies in 2026: the current value is 11977, the older 11862 still circulates on stale pages."
     },
     {
      "satellite": "Nilesat 201",
      "position": "7.0W",
-     "frequency_mhz": 12015.0,
+     "frequency": 12015,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": "DVB-S QPSK",
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "KingOfSat",
+      "storesat.org (2026-11-16)"
+     ],
+     "status": "recorded",
+     "note": "SD/duplicate feed of ON Sport Plus alongside 11977."
     }
    ],
    "ledger_name": "ON Sport Plus",
@@ -1114,24 +1490,30 @@
     {
      "satellite": "Es'hail 2",
      "position": "26.0E",
-     "frequency_mhz": 10810.0,
+     "frequency": 10810.0,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 12604.5,
+     "frequency": 12604.5,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "subscription",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports Xtra 1",
@@ -1152,24 +1534,30 @@
     {
      "satellite": "Es'hail 2",
      "position": "26.0E",
-     "frequency_mhz": 10850.0,
+     "frequency": 10850.0,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
      "position": "7.0W",
-     "frequency_mhz": 12245.2,
+     "frequency": 12245.2,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "subscription",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports Xtra 2",
@@ -1190,24 +1578,30 @@
     {
      "satellite": "Es'hail 2",
      "position": "26.0E",
-     "frequency_mhz": 10810.0,
+     "frequency": 10810.0,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "encrypted",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11054.2,
+     "frequency": 11054.2,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "2/3",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "subscription",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports Xtra 3",
@@ -1228,24 +1622,30 @@
     {
      "satellite": "Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 12283.5,
+     "frequency": 12283.5,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 7 West A",
      "position": "7.0W",
-     "frequency_mhz": 11553.9,
+     "frequency": 11553.9,
      "polarity": "V",
-     "symbol_rate_ksps": 29949,
+     "symbol_rate": 29949,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "MBC Action",
@@ -1262,13 +1662,16 @@
     {
      "satellite": "Eutelsat 7 West A",
      "position": "7.0W",
-     "frequency_mhz": 11470.9,
+     "frequency": 11470.9,
      "polarity": "V",
-     "symbol_rate_ksps": 29950,
+     "symbol_rate": 29950,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Arriadia",
@@ -1285,13 +1688,16 @@
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 12563.0,
+     "frequency": 12563.0,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Iraqia Sport",
@@ -1308,13 +1714,16 @@
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 12563.0,
+     "frequency": 12563.0,
      "polarity": "H",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Iraqia Syriac",
@@ -1331,24 +1740,30 @@
     {
      "satellite": "Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 11823.9,
+     "frequency": 11823.9,
      "polarity": "V",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11012.8,
+     "frequency": 11012.8,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Sharjah Sport",
@@ -1365,24 +1780,30 @@
     {
      "satellite": "Badr 8",
      "position": "26.0E",
-     "frequency_mhz": 11823.9,
+     "frequency": 11823.9,
      "polarity": "V",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Eutelsat 8 West B",
      "position": "8.0W",
-     "frequency_mhz": 11012.8,
+     "frequency": 11012.8,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "5/6",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "clear",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "Sharjah Sport 2",
@@ -1467,24 +1888,30 @@
     {
      "satellite": "Turksat 5B",
      "position": "42.0E",
-     "frequency_mhz": 11385.0,
+     "frequency": 11385.0,
      "polarity": "V",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "subscription",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     },
     {
      "satellite": "Türksat 4A",
      "position": "42.0E",
-     "frequency_mhz": 12073.0,
+     "frequency": 12073.0,
      "polarity": "V",
-     "symbol_rate_ksps": 27500,
+     "symbol_rate": 27500,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "subscription",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports 1 Turkey",
@@ -1504,13 +1931,16 @@
     {
      "satellite": "Turksat 5B",
      "position": "42.0E",
-     "frequency_mhz": 11265.0,
+     "frequency": 11265.0,
      "polarity": "V",
-     "symbol_rate_ksps": 30000,
+     "symbol_rate": 30000,
      "fec": "3/4",
-     "standard": "DVB-S2 8PSK",
+     "system": null,
      "encryption": "subscription",
-     "source_count": 2
+     "sources": [
+      "sat_frequencies_ledger.json (corrected owner ledger 2026-12-07)"
+     ],
+     "status": "recorded"
     }
    ],
    "ledger_name": "beIN Sports 2 Turkey",
@@ -1621,7 +2051,538 @@
    "aliases_ar": [],
    "satellites": [],
    "platform": null
+  },
+  {
+   "channel_id": "beinsportsfta",
+   "channel_ar": "بي إن سبورت المفتوحة",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "beIN Sports (FTA)",
+   "aliases_ar": [
+    "beIN Sports (FTA)"
+   ],
+   "satellites": [
+    {
+     "satellite": "Es'hail-2",
+     "position": "26.0E",
+     "frequency": 10850,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "2/3",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
+    },
+    {
+     "satellite": "Eutelsat 8 West B",
+     "position": "8.0W",
+     "frequency": 11054,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "2/3",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
+  },
+  {
+   "channel_id": "bein4k",
+   "channel_ar": "بي إن 4K",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "beIN 4K",
+   "aliases_ar": [
+    "beIN 4K"
+   ],
+   "satellites": [
+    {
+     "satellite": "Es'hail-2",
+     "position": "26.0E",
+     "frequency": 11310,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "2/3",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
+    },
+    {
+     "satellite": "Eutelsat 8 West B",
+     "position": "8.0W",
+     "frequency": 12604,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "2/3",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com beIN tuning page",
+      "KingOfSat"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
+  },
+  {
+   "channel_id": "alkassfour",
+   "channel_ar": "الكأس 4",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "Alkass 4",
+   "aliases_ar": [
+    "Alkass 4"
+   ],
+   "satellites": [
+    {
+     "satellite": "Es'hail-2",
+     "position": "26.0E",
+     "frequency": 10770,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "alkass.net/frequencies",
+      "cne-eg.com beIN tuning page"
+     ],
+     "status": "recorded"
+    },
+    {
+     "satellite": "Arabsat Badr 4",
+     "position": "26.0E",
+     "frequency": 12245,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "alkass.net/frequencies"
+     ],
+     "status": "recorded"
+    },
+    {
+     "satellite": "Nilesat 201",
+     "position": "7.0W",
+     "frequency": 11919,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "alkass.net/frequencies",
+      "cne-eg.com beIN tuning page",
+      "tarddat.com"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
+  },
+  {
+   "channel_id": "alkasstwo",
+   "channel_ar": "الكأس 2",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "Alkass 2",
+   "aliases_ar": [
+    "Alkass 2"
+   ],
+   "satellites": [
+    {
+     "satellite": "Arabsat Badr 4",
+     "position": "26.0E",
+     "frequency": 12245,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "alkass.net/frequencies"
+     ],
+     "status": "recorded"
+    },
+    {
+     "satellite": "Nilesat 201",
+     "position": "7.0W",
+     "frequency": 11919,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "sources": [
+      "alkass.net/frequencies",
+      "cne-eg.com beIN tuning page",
+      "tarddat.com"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
+  },
+  {
+   "channel_id": "thmanyah4",
+   "channel_ar": "ثمانية 4",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "Thmanyah 4",
+   "aliases_ar": [
+    "Thmanyah 4"
+   ],
+   "satellites": [
+    {
+     "satellite": "Arabsat Badr 8",
+     "position": "26.0E",
+     "frequency": 12208,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "KingOfSat",
+      "tarddat.com"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
+  },
+  {
+   "channel_id": "thmanyah5",
+   "channel_ar": "ثمانية 5",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "Thmanyah 5",
+   "aliases_ar": [
+    "Thmanyah 5"
+   ],
+   "satellites": [
+    {
+     "satellite": "Arabsat Badr 8",
+     "position": "26.0E",
+     "frequency": 12208,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "KingOfSat",
+      "tarddat.com"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
+  },
+  {
+   "channel_id": "thmanyah6",
+   "channel_ar": "ثمانية 6",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "Thmanyah 6",
+   "aliases_ar": [
+    "Thmanyah 6"
+   ],
+   "satellites": [
+    {
+     "satellite": "Arabsat Badr 8",
+     "position": "26.0E",
+     "frequency": 12208,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "KingOfSat",
+      "tarddat.com"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
+  },
+  {
+   "channel_id": "thmanyah7",
+   "channel_ar": "ثمانية 7",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "Thmanyah 7",
+   "aliases_ar": [
+    "Thmanyah 7"
+   ],
+   "satellites": [
+    {
+     "satellite": "Arabsat Badr 8",
+     "position": "26.0E",
+     "frequency": 12208,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "KingOfSat",
+      "tarddat.com"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
+  },
+  {
+   "channel_id": "thmanyah8",
+   "channel_ar": "ثمانية 8",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "Thmanyah 8",
+   "aliases_ar": [
+    "Thmanyah 8"
+   ],
+   "satellites": [
+    {
+     "satellite": "Arabsat Badr 8",
+     "position": "26.0E",
+     "frequency": 12208,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "KingOfSat",
+      "tarddat.com"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
+  },
+  {
+   "channel_id": "thmanyah4k",
+   "channel_ar": "ثمانية 4K",
+   "kind": "tv",
+   "app_only": false,
+   "in_our_data": false,
+   "source_count": 1,
+   "ledger_name": "Thmanyah 4K",
+   "aliases_ar": [
+    "Thmanyah 4K"
+   ],
+   "satellites": [
+    {
+     "satellite": "Arabsat Badr 8",
+     "position": "26.0E",
+     "frequency": 12208,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "encrypted",
+     "sources": [
+      "KingOfSat",
+      "tarddat.com"
+     ],
+     "status": "recorded"
+    }
+   ],
+   "platform": null
   }
  ],
- "name_matching": "ledger_name is the name this channel carries in sat_frequencies_ledger.json. Where our name and the ledger name differ only by the word \"Sports\" (beIN MAX 1 vs beIN Sports Max 1) the match was made on the name with that word removed; every such pair is visible as ledger_name next to channel_ar."
+ "name_matching": "ledger_name is the name this channel carries in sat_frequencies_ledger.json. Where our name and the ledger name differ only by the word \"Sports\" (beIN MAX 1 vs beIN Sports Max 1) the match was made on the name with that word removed; every such pair is visible as ledger_name next to channel_ar.",
+ "generated_at": "2026-12-07T02:35:00+02:00",
+ "file_owner": "feed lane",
+ "shape_note": "Feed-builder input. One object per channel, satellites[] per channel, each entry carrying satellite, position, frequency, polarity, symbol_rate, fec, system, encryption and its recorded sources. status=recorded for sourced values, status=open_alternative for a value held open with no recorded source (sources is empty for those). Conflicts are never collapsed to one resolved value. The platform field and the terrestrial kind are the feed lane's to add; they are absent here on purpose.",
+ "source_policy": "Recorded sources only: beIN's own frequencies page, the CNE beIN tuning page, KingOfSat, LyngSat, Al Kass's own page, Thmanyah's own FAQ, dubaisports.ae, sporsat, reference.org, tarddat, storesat. Unattributed aggregators never appear in a sources field and are never printed on a card.",
+ "position_note": "7.0W is Nilesat 201; 7.3W is Eutelsat 7 West A. Two distinct spacecraft 0.3 degrees apart, confirmed as separate pages on LyngSat (Nilesat 201 at 7.0W, Eutelsat 7 West A at 7.3W), both in the Nilesat 201/301 & Eutelsat 7 West A cluster. They stay as separate sections; one dish covers both. This is not the same-position-spelled-two-ways case.",
+ "recent_changes": [
+  "Thmanyah left Nilesat entirely and now broadcasts exclusively on Arabsat Badr 8 from August 2026 (Thmanyah's own FAQ). Any Nilesat frequency for Thmanyah is dead.",
+  "ON Sport changed frequency in 2026: current 11977 V (and 12015 V), older 11862 still appears on stale pages (koraplus 2026-03-26, migosat 2026-04-22).",
+  "No frequency change found for beIN MENA in 2026: 11013 H / 11054 H / 12604 H / 12245 V all current in KingOfSat's 2026-11-23 transport-stream refresh, and 26E values match beIN's own live page.",
+  "Al Kass 5-8 on 10770 H has not changed since monitoring began (tarddat, since 2026-09-16)."
+ ],
+ "ip_only": [
+  {
+   "platform": "stc tv",
+   "note": "OTT only, no satellite feed. Confirmed by stc.com.sa and multiple secondary sources."
+  },
+  {
+   "platform": "TOD",
+   "note": "beIN streaming app, no satellite feed of its own."
+  },
+  {
+   "platform": "Shahid / StarzPlay / شاشة / الوان",
+   "note": "streaming platforms; some rebroadcast rights-holder commentary. No satellite frequency."
+  }
+ ],
+ "excluded": {
+  "biss_keys": "Not collected, not stored, not printed. Feed pages that display control words were not read for that content."
+ },
+ "conflicts": [
+  {
+   "id": "C1",
+   "channel": "beIN Sports MENA 3",
+   "satellite_group": "7/8W",
+   "values": [
+    {
+     "value": "11013 H 27500 2/3",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com",
+      "KingOfSat"
+     ]
+    },
+    {
+     "value": "12245 V 27500",
+     "sources": [],
+     "status": "open_alternative"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "channel": "beIN Sports MENA 5",
+   "satellite_group": "7/8W",
+   "values": [
+    {
+     "value": "12245 V 27500 2/3",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com",
+      "KingOfSat"
+     ]
+    },
+    {
+     "value": "12188 H 27500",
+     "sources": [],
+     "status": "open_alternative"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "channel": "beIN Sports MENA 7",
+   "satellite_group": "7/8W",
+   "values": [
+    {
+     "value": "12245 V 27500 2/3",
+     "sources": [
+      "bein.com/en/frequencies",
+      "cne-eg.com",
+      "KingOfSat"
+     ]
+    },
+    {
+     "value": "12188 H 27500",
+     "sources": [],
+     "status": "open_alternative"
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "channel": "Thmanyah.1 (Thmanyah 1)",
+   "satellite_group": "26E",
+   "note": "Official Thmanyah announcement wins for the card per parent decision; KingOfSat value recorded, not printed.",
+   "values": [
+    {
+     "value": "11919 H 27500 3/4 (Badr 8)",
+     "sources": [
+      "ask.thmanyah.com (2026-10-21)",
+      "sporsat.com (2026-10-27)",
+      "tarddat.com (2026-12-06)"
+     ]
+    },
+    {
+     "value": "12016 V 27500 3/4 (Badr 8)",
+     "sources": [
+      "KingOfSat (entry 2026-11-14)"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "channel": "Alkass 5 / 6 / 7 encryption",
+   "note": "Not a tie: the encrypted observation is 2026-12-03, the open claim is 2025-09-17, about 15 months older. The newer observation leads, the older claim stays recorded, and alkass.net itself states no encryption status.",
+   "values": [
+    {
+     "value": "Alkass 5, 6, 7 encrypted (Alkass 8 clear)",
+     "date": "2026-12-03",
+     "sources": [
+      "tarddat.com automated twice-daily check, 2026-12-03"
+     ]
+    },
+    {
+     "value": "Alkass 5 reported open / free",
+     "date": "2025-09-17",
+     "sources": [
+      "sabaharabi.com 2025-09-17",
+      "almashhad.news 2025-09-17"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "C6",
+   "channel": "Alkass 5 / 6 / 7 presence on AFC Champions League Elite rows",
+   "note": "Unresolved. Neither side is treated as truth until the match feed or Al Kass's own announcement settles it. Al Kass holds AFC rights in its territories, so absence from a European-facing schedule is weak evidence against.",
+   "values": [
+    {
+     "value": "present: الكأس 5، 6، 7 listed as broadcasters",
+     "sources": [
+      "kooora.com Monday 7 Dec table"
+     ]
+    },
+    {
+     "value": "absent: the same AFC rows list only beIN Sports MENA 1 and 2",
+     "sources": [],
+     "status": "open_alternative"
+    }
+   ]
+  }
+ ]
 }

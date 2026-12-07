@@ -251,7 +251,7 @@ def annotate(ours, side):
             if rec:
                 for e in rec.get('entries') or []:
                     if (e['position'] == s.get('position') and e['polarity'] == s.get('polarity')
-                            and abs(float(e['frequency_mhz']) - float(s.get('frequency_mhz'))) <= TOL_MHZ):
+                            and abs(float(e['frequency_mhz']) - float(s.get('frequency_mhz', s.get('frequency')))) <= TOL_MHZ):
                         hit = e
                         break
             s['source_count'] = 2 if (hit and hit.get('confirmed_by')) else 1

@@ -139,6 +139,27 @@ class Guard(unittest.TestCase):
     def test_a_row_that_had_no_array_is_not_constrained(self):
         bmc.guard_channels_array([dict(row(), channels=[])], [dict(row())])
 
+    def test_losing_one_of_two_transponders_is_refused(self):
+        prev = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+            {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10810},
+            {'position': '8.0W', 'polarity': 'H', 'frequency_mhz': 11013}]}])]
+        with self.assertRaises(ValueError):
+            bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+                {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10810}]}])], prev)
+
+    def test_the_seven_slot_spelled_two_ways_is_one_transponder(self):
+        prev = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+            {'position': '7.0W', 'polarity': 'V', 'frequency_mhz': 12245}]}])]
+        bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+            {'position': '7.3W', 'polarity': 'V', 'frequency_mhz': 12245}]}])], prev)
+
+    def test_a_transponder_that_moves_more_than_one_mhz_is_refused(self):
+        prev = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+            {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10810}]}])]
+        with self.assertRaises(ValueError):
+            bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+                {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10850}]}])], prev)
+
     def test_a_grown_row_passes(self):
         bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [{'position': '26.0E'}]},
                                                           {'name': 'الكأس 6', 'satellites': []},

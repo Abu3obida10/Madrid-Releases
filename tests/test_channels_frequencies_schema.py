@@ -1,16 +1,21 @@
-"""The served channel registry: every row says what it is, and only a platform prints a service name.
+"""The served channel registry: every row says what it is, and every line says where it came from.
 
-Owner 2026-12-07: the card reads name, kind and platform from here. A row with no kind renders as neither
-satellite nor platform, and a platform row with no service name is a name with nothing behind it.
+Owner 2026-12-07: the registry now carries one line per satellite, each with its own recorded sources, merged with
+the platform and terrestrial fields the card needs. Two rules hold it together: a line reaches a card only when a
+source recorded it, and a disagreement is never collapsed into one value.
 """
 import json
 import os
+import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = json.load(open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8'))
 CHANNELS = DOC['channels']
 KINDS = {'tv', 'app', 'terrestrial'}
+POSITIONS = {'26.0E', '7.0W', '7.3W', '8.0W', '42.0E'}
+LINE_FIELDS = ('satellite', 'position', 'frequency', 'polarity', 'symbol_rate', 'fec', 'system',
+               'encryption', 'sources', 'status')
 
 
 class Registry(unittest.TestCase):
@@ -33,14 +38,36 @@ class Registry(unittest.TestCase):
         ids = [c['channel_id'] for c in CHANNELS]
         self.assertEqual(len(ids), len(set(ids)))
 
-    def test_one_orbital_position_one_spelling(self):
+    def test_a_position_is_one_of_the_recorded_slots(self):
         bad = [(c['channel_ar'], s['position']) for c in CHANNELS for s in c.get('satellites') or []
-               if s.get('position') not in ('26.0E', '7.0W', '8.0W', '42.0E')]
+               if s.get('position') not in POSITIONS]
         self.assertEqual(bad, [])
+
+    def test_every_line_carries_the_whole_shape(self):
+        bad = [(c['channel_ar'], k) for c in CHANNELS for s in c.get('satellites') or []
+               for k in LINE_FIELDS if k not in s]
+        self.assertEqual(bad, [])
+
+    def test_a_recorded_line_has_a_source_and_an_open_one_has_none(self):
+        self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
+                          if s['status'] == 'recorded' and not s['sources']], [])
+        self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
+                          if s['status'] == 'open_alternative' and s['sources']], [])
+
+    def test_no_verification_only_listing_is_cited_anywhere(self):
+        text = json.dumps(DOC, ensure_ascii=False).lower()
+        self.assertNotIn('live-feed', text)
+        self.assertNotIn('liveonsat', text)
+
+    def test_a_conflict_keeps_both_values(self):
+        ids = [c['id'] for c in DOC.get('conflicts') or []]
+        self.assertEqual(ids, ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'])
+        self.assertEqual([c['id'] for c in DOC['conflicts'] if len(c['values']) != 2], [])
 
     def test_the_counts_block_describes_the_file(self):
         c = DOC['counts']
         self.assertEqual(c['channels'], len(CHANNELS))
+        self.assertEqual(c['lines'], sum(len(x.get('satellites') or []) for x in CHANNELS))
         self.assertEqual(c['with_frequency'], sum(1 for x in CHANNELS if x.get('satellites')))
         self.assertEqual(c['app_only'], sum(1 for x in CHANNELS if x.get('app_only')))
         self.assertEqual(c['terrestrial'], sum(1 for x in CHANNELS if x.get('kind') == 'terrestrial'))

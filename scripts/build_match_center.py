@@ -501,11 +501,17 @@ def load_freq_index():
         return {}
     out = {}
     for c in doc.get('channels') or []:
+        # Owner 2026-12-07: the registry now carries one line per satellite with its own recorded sources.
+        # Only a recorded line reaches the card: a value held open beside a conflict has no source and stays in
+        # the registry, where the conflict is visible, rather than on a card as if it were confirmed.
         sats = [{'satellite': s.get('satellite'), 'position': s.get('position'),
-                 'frequency_mhz': s.get('frequency_mhz'), 'polarity': s.get('polarity'),
-                 'symbol_rate_ksps': s.get('symbol_rate_ksps'), 'fec': s.get('fec'),
-                 'encryption': s.get('encryption'), 'source_count': s.get('source_count')}
-                for s in c.get('satellites') or []]
+                 'frequency_mhz': s.get('frequency_mhz', s.get('frequency')),
+                 'polarity': s.get('polarity'),
+                 'symbol_rate_ksps': s.get('symbol_rate_ksps', s.get('symbol_rate')),
+                 'fec': s.get('fec'),
+                 'encryption': s.get('encryption'),
+                 'source_count': len(s.get('sources') or []) if 'sources' in s else s.get('source_count')}
+                for s in c.get('satellites') or [] if (s.get('status') or 'recorded') == 'recorded']
         rec = {'channel_id': c.get('channel_id'), 'kind': c.get('kind'), 'platform': c.get('platform'),
                'app_only': bool(c.get('app_only')), 'satellites': sats}
         for n in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
@@ -574,6 +580,23 @@ def channels_for(rec, sat_by_ident, freq_idx):
     return entries
 
 
+# Two satellites 0.3 degrees apart share one dish, and the matching layer already treats the 7 slot as one
+# position. The guard compares the same way: a transponder that moves between those two spellings is the same
+# transponder, but one that disappears is a loss.
+POS_SAME = {'7.3W': '7.0W'}
+
+
+def same_transponder(a, b):
+    if a.get('polarity') != b.get('polarity'):
+        return False
+    if POS_SAME.get(a.get('position'), a.get('position')) != POS_SAME.get(b.get('position'), b.get('position')):
+        return False
+    fa, fb = a.get('frequency_mhz'), b.get('frequency_mhz')
+    if fa is None or fb is None:
+        return a.get('satellite') == b.get('satellite')
+    return abs(float(fa) - float(fb)) <= 1
+
+
 def guard_channels_array(out, prev_rows):
     """A row never loses a broadcaster it already published, and an entry never loses its transponder.
 
@@ -605,9 +628,12 @@ def guard_channels_array(out, prev_rows):
             cur = by_name.get(e.get('name'))
             if cur is None:
                 raise ValueError('refusing to drop the broadcaster %r on %s' % (e.get('name'), r.get('match_key')))
-            if (e.get('satellites') or []) and not (cur.get('satellites') or []):
-                raise ValueError('refusing to drop the transponder of %r on %s'
-                                 % (e.get('name'), r.get('match_key')))
+            cur_sats = cur.get('satellites') or []
+            for sat in e.get('satellites') or []:
+                if not any(same_transponder(sat, t) for t in cur_sats):
+                    raise ValueError('refusing to drop the transponder %s %s of %r on %s'
+                                     % (sat.get('position'), sat.get('frequency_mhz'), e.get('name'),
+                                        r.get('match_key')))
 
 
 def load_venue_ref():

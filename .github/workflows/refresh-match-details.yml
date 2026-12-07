@@ -58,6 +58,8 @@ jobs:
         # This is the guard that caught crests_by_id.json. The index lives inside match_details/, which the worker
         # already serves by path, so no worker list has to change; the guard stays here to catch a root file that
         # nobody registered.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/file_manifest_guard.py
       - name: Read filgoal pages, rebuild the deep dataset, commit
         run: |

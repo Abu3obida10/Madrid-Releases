@@ -61,6 +61,10 @@ jobs:
       # 2026-12-06 (parent 05:37Z): crests_by_id.json sat in the repo and 404'd on the worker for as long as
       # nobody looked. This fails the cycle when the repo carries a data file the worker does not serve.
       - name: Every repo data file is served by the worker
+        # The token is what keeps this check honest: unauthenticated, api.github.com answers 403 rate limit from a
+        # shared runner address and the step fails for a reason that has nothing to do with the files.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/file_manifest_guard.py
       # 2026-12-07 03:50Z (verifier's bytecode read): the app computes its own stats key and compares it to
       # match_stats[].match_key with exact string equality. This runs that format over the published files.

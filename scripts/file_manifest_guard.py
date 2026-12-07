@@ -13,6 +13,7 @@ usage: file_manifest_guard.py [--base URL] [--repo OWNER/NAME] [--ref main]
 """
 import argparse
 import json
+import os
 import sys
 import urllib.request
 
@@ -21,7 +22,15 @@ DEFAULT_REPO = 'Abu3obida10/Madrid-Releases'
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'MadridTV-personal-app'})
+    # api.github.com allows 60 requests an hour without a credential and the runner's addresses are shared, so an
+    # unauthenticated listing fails with 403 rate limit and takes the whole cycle with it (refresh-stats, 2026-12-07
+    # 06:35Z, on a commit that changed nothing this guard checks). The workflow passes GITHUB_TOKEN in; when it is
+    # absent the call is still made, unauthenticated, exactly as before.
+    headers = {'User-Agent': 'MadridTV-personal-app'}
+    tok = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
+    if tok:
+        headers['Authorization'] = 'Bearer ' + tok
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 

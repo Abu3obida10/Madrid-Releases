@@ -44,16 +44,26 @@ jobs:
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -q -m "channels: backfill run, ysscores match pages read for the past fixtures"
+          # 2026-12-07 06:54Z: this loop merged on a lost race, so a mangled merge was amended in and published.
+          # A generated file has no merge. This lane cannot simply rebuild either: channel_ys_layer.json is the only
+          # copy of the pages it read (one GET per page, 62s apart, so re-reading is not an option inside a retry),
+          # so the layer is carried across the reset by hand and the rest is rebuilt on the new base.
           for i in 1 2 3 4; do
-            if [ "$i" -gt 1 ]; then sleep $((i*5)); fi
-            git pull --rebase -X theirs -q origin main || true
-            python3 scripts/make_state.py >/dev/null 2>&1
+            if [ "$i" -gt 1 ]; then
+              sleep $((i*5))
+              cp channel_ys_layer.json /tmp/layer_ours.json
+              git fetch -q origin main && git reset -q --hard origin/main
+              cp /tmp/layer_ours.json channel_ys_layer.json
+            fi
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
             git add -A
-            git commit -q --amend --no-edit || true
-            if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "channels: backfill run, ysscores match pages read for the past fixtures"
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files channel_ys_layer.json state.json
+              exit 0
+            fi
           done
           echo "::error::channel backfill could not push after 4 attempts"
           exit 1

@@ -104,26 +104,33 @@ LINK = [
     ('كأس السوبر السعودي', '6164', 'كأس السوبر السعودي', 'knockout'),
 ]
 
+# Owner 2026-12-07: every id below was verified one at a time against 365scores' own competition record and standings
+# response - the name it answers with has to be the competition the feed names, and the country has to be the one it
+# belongs to. A competition 365 has but serves no table for is linked anyway, so it publishes as no_table with a reason
+# instead of looking like a miss. This file is the only place a new id comes from; nothing here is a guess by name.
+VERIFIED_IDS = os.path.join(ROOT, 'data', 'competition_ids_verified.json')
+VERIFIED = {}
+if os.path.exists(VERIFIED_IDS):
+    for _e in (json.load(open(VERIFIED_IDS, encoding='utf-8')).get('entries') or []):
+        VERIFIED[_e['feed_name']] = _e
+        LINK.append((_e['feed_name'], str(_e['competition_id']), _e['answered_name_ar'],
+                     'verified 2026-12-07: %s' % (_e.get('note') or '')))
+
 # competitions with no 365 competition we could verify: published as unreachable, not guessed
-UNREACHABLE = {
-    'كأس ألمانيا': '365 has no men\'s DFB-Pokal competition with standings (only the women\'s cup)',
-    'كأس الاتحاد الإنجليزي': '365 carries no standings table for the FA Cup (only the women\'s and preliminary rounds)',
-    'كأس الرابطة الإنجليزية': 'no 365 competition found by that name',
-    'كأس السوبر الأوروبي': 'no 365 competition found by that name',
-    'كأس السوبر الإيطالي': 'no 365 competition found by that name',
-    'كأس السوبر الألماني': 'no 365 competition found by that name',
-    'كأس السوبر الإنجليزي': 'no 365 competition found by that name',
-    'كأس السوبر التركي': 'no 365 competition found by that name',
-    'كأس الأمم الأوروبية': 'no 365 competition found by that name',
-    'كأس السوبر الأفريقي': 'no 365 competition found by that name',
-    'كأس الأرجنتين': 'no 365 competition found by that name',
-    'كأس البرازيل': '365 has the competition but publishes no standings for it',
-    'دوري جنوب إفريقيا الممتاز': 'no 365 competition found by that name',
-    'دوري الدرجة الثانية المصري': 'no 365 competition found by that name',
-    'الدوري الإماراتي': 'no 365 competition found by that name',
-    'الدوري البحريني': 'no 365 competition found by that name',
-    'الرابطة الجزائرية المحترفة لكرة القدم': 'no 365 competition found by that name',
-}
+# A competition the feed carries that no id has been verified for yet: published as unreachable with a reason, never
+# dropped and never guessed. Computed from the canonical map so a new competition cannot slip out of the tables file.
+UNREACHABLE = {}
+try:
+    _canon = json.load(open(os.path.join(ROOT, 'data', 'competition_canonical.json'), encoding='utf-8'))
+    _linked = {_row[0] for _row in LINK}
+    for _c in (_canon.get('competitions') or []):
+        _n = _c.get('name_ar')
+        if _n and _n not in _linked:
+            UNREACHABLE[_n] = ('no verified 365 id yet: it stays name-only until someone confirms one against 365s '
+                               'own competition record')
+except (IOError, OSError, ValueError):
+    pass
+
 
 # scorers file competition names -> the feed's competition string
 # Two competitions have no scorer stats page at all. The English list once carried rows under their keys

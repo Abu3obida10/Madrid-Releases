@@ -189,7 +189,7 @@ SPECS = {
         "enum_paths": [],
         "kickoff_fields": [],
         "max_age_min": 240,
-        "required_present": False,   # announced 2026-12-07, not published yet: reported as absent
+        "required_present": True,    # served 2026-12-07 (200, 59 fixtures, 59 complete): a missing file is fatal
     },
     "match_details/index.json": {
         "records": "matches",

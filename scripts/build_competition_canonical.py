@@ -81,6 +81,23 @@ def build():
                 if sid:
                     e['c365_id'], e['id'] = sid, 'c365:%s' % sid
                     break
+    # Owner 2026-12-07: a name-only competition gets an id only from the hand-verified file, where each id was checked
+    # against 365's own competition record and standings response for that id. A competition absent from it stays
+    # name-only and stays in `unresolved`, so a missing id never turns into a guess by name similarity.
+    try:
+        _ver = json.load(open(os.path.join(ROOT, 'data', 'competition_ids_verified.json'), encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        _ver = {}
+    _by_name = {e['feed_name']: e for e in (_ver.get('entries') or [])}
+    for _e in comps.values():
+        _v = _by_name.get(_e['name_ar'])
+        if _v and not _e.get('c365_id'):
+            _e['c365_id'] = str(_v['competition_id'])
+            _e['id'] = 'c365:%s' % _e['c365_id']
+            _e['identity_source'] = '365scores id verified by hand 2026-12-07 against 365 own competition record'
+    _resolved = {_e['name_ar'] for _e in comps.values() if _e.get('c365_id')}
+    unresolved = [u for u in unresolved
+                  if not (u['id'].startswith('name:') and u['id'][5:] in _resolved)]
     comps = sorted(comps.values(), key=lambda e: (e['id'].startswith('name:'), e['name_ar']))
     return {'schema': 'competition-canonical/1',
             'note': ('One id per competition. Every competition_ar in match_center resolves to exactly one entry here '

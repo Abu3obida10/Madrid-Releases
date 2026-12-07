@@ -32,6 +32,28 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'news.json')
 REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
 LOG = os.path.join(ROOT, 'pipeline', 'news_ticker_log.json')
+# Owner 2026-12-07 (parent): bylines and outlets these channels actually use, built from their own posts.
+# An exact match strips the head; anything else keeps its pipe. A rule cannot tell "جون كروس |" from
+# "ريال مدريد | يفوز على إشبيلية", and dropping the first would cut the subject off the second.
+BYLINES_PATH = os.path.join(ROOT, 'data', 'news_bylines.json')
+
+
+def load_bylines(path=None):
+    """The exact-match set. A missing or broken file means no list, never a crash and never a guess."""
+    try:
+        with open(path or BYLINES_PATH, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return frozenset()
+    keys = set()
+    for row in doc.get('bylines') or []:
+        key = ' '.join((row.get('key') or '').split())
+        if key:
+            keys.add(key)
+    return frozenset(keys)
+
+
+BYLINES = load_bylines()
 
 # The owner's channel list (2026-12-07): the eight the channels lane already reads, plus the news channels
 # he sent for the ticker. A channel that does not resolve is a failed source in the log, never an empty one.
@@ -87,6 +109,22 @@ def _bare(tok):
     return _DIACRITIC.sub('', tok or '').replace(TATWEEL, '')
 
 
+_BRACKET = re.compile(r'^[\(\[].*[\)\]]$')
+
+
+def _is_attribution(tok):
+    """A person, a role, an outlet: the card in front of the story, never the story itself.
+
+    "ستيف بيرسون (Team Talk) |" is the same shape as "خافي هيرارز (صحفي) |", so a bracketed group and a
+    Latin-only word both count here. A Latin run at the head of a post is already gone by the time a title
+    reaches this point, because the Arabic half is taken from its first Arabic letter.
+    """
+    bare = _bare(tok)
+    if ROLE_RE.match(bare) or _BRACKET.match(bare):
+        return True
+    return bool(re.search('[A-Za-z]', bare)) and not AR_RE.search(bare)
+
+
 def _is_label_word(tok):
     t = _bare(tok).strip('()[]').strip()
     if t in LABEL_WORDS:
@@ -129,9 +167,12 @@ def _drop_decoration_head(t):
     head, tail = t[:at], t[at + 1:]
     head_tokens = head.split()
     tail_clean = ' '.join(tail.split())
-    words = [x for x in head_tokens if not _is_decoration(x) and not ROLE_RE.match(_bare(x))]
+    words = [x for x in head_tokens if not _is_decoration(x) and not _is_attribution(x)]
     label = bool(head_tokens) and (not words or all(_is_label_word(x) for x in words))
-    if not label and any(ROLE_RE.match(_bare(x)) for x in head_tokens):
+    if ' '.join(_bare(x) for x in words) in BYLINES:
+        # a byline or an outlet from the list: exact match, evidence in data/news_bylines.json
+        label = True
+    if not label and any(_is_attribution(x) for x in head_tokens):
         # a name card: a person, a role in brackets, then the story after the separator
         label = len(words) <= 3 and not any(v in ' '.join(words) for v in VERBS)
     if not label and len(head_tokens) <= 2:

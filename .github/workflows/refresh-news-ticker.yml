@@ -63,6 +63,10 @@ jobs:
               git fetch -q origin main && git reset -q --hard origin/main
               python3 scripts/build_news_ticker.py --write
               python3 scripts/write_news_status.py --write
+              # 2026-12-07: reset --hard deletes a generated file that only existed in the discarded commit, and
+              # this loop rebuilt two of the three generated files, so pipeline/news_queue_en.json vanished on a
+              # retried attempt while every step reported success. Rebuild all three here.
+              python3 scripts/build_news_queue_en.py --write || true
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check

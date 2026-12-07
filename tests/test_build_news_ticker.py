@@ -187,6 +187,25 @@ class Decoration(unittest.TestCase):
         self.assertEqual(B.tidy('خافي هيرارز (صحفي) | ⤵ في المواسم الثلاث، اشتكى المدرب من التحكيم'),
                          'في المواسم الثلاث، اشتكى المدرب من التحكيم')
 
+    def test_a_bracketed_outlet_head_is_stripped(self):
+        # the byline that was leaking in the served file: a name, then the outlet in brackets
+        text = 'ستيف بيرسون (Team Talk) | نادي أرسنال مهتم بالتعاقد مع فينيسيوس جونيور في يناير، مستعد لدفع 130 مليون يورو.'
+        self.assertEqual(B.tidy(text),
+                         'نادي أرسنال مهتم بالتعاقد مع فينيسيوس جونيور في يناير، مستعد لدفع 130 مليون يورو.')
+
+    def test_a_latin_outlet_head_is_stripped(self):
+        self.assertEqual(B.tidy('The Athletic | ريال مدريد يستعد لمواجهة أرسنال في دوري أبطال أوروبا'),
+                         'ريال مدريد يستعد لمواجهة أرسنال في دوري أبطال أوروبا')
+
+    def test_a_name_with_a_bracketed_role_is_stripped(self):
+        self.assertEqual(B.tidy('بن فيرنانديز (صحفي) | مورينيو، وكل ما يحيط به، عاد إلى سابق عهده'),
+                         'مورينيو، وكل ما يحيط به، عاد إلى سابق عهده')
+
+    def test_an_unlisted_name_before_a_pipe_is_kept(self):
+        # why this is a rule about cards, not about names: a name alone is not a card
+        text = 'محمد صلاح | سجل هدفا رائعا في الدوري المصري'
+        self.assertEqual(B.tidy(text), text)
+
     def test_a_label_word_inside_the_sentence_is_kept(self):
         text = 'الاتحاد يعلن رسميا تعيين الحكم لمباراة الأهلي'
         self.assertEqual(B.tidy(text), text)
@@ -373,3 +392,36 @@ class LatinOnTheBarTests(unittest.TestCase):
         title = B.headline('رسميا | #UCL تعيين الحكم الألماني سفين يابلونسكي حكماً لمباراة آرسنال ضد ريال مدريد يوم الأربعاء .')
         self.assertTrue(title, 'the headline must survive the cleaning')
         self.assertFalse(B.LATIN_WORD.search(title), title)
+
+
+class Bylines(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a byline list, exact match, built from the channels' own posts.
+
+    A rule cannot tell "جون كروس |" from "ريال مدريد | يفوز": dropping the first would cut the subject off the
+    second. So the input is a list, every entry carries the channel and post it came from, and a head that is
+    not in the list keeps its pipe.
+    """
+
+    def test_a_listed_byline_is_stripped(self):
+        self.assertEqual(B.tidy('ميكيل ارتيتا | قلت للاعبين إنني لا أعلم ما إذا كنت سأظل على المقعد'),
+                         'قلت للاعبين إنني لا أعلم ما إذا كنت سأظل على المقعد')
+
+    def test_an_unlisted_name_keeps_its_pipe(self):
+        text = 'محمد صلاح | سجل هدفا رائعا في الدوري المصري'
+        self.assertEqual(B.tidy(text), text)
+
+    def test_a_subject_before_a_pipe_is_never_stripped(self):
+        text = 'ريال مدريد | يفوز على إشبيلية بثلاثية في الليغا'
+        self.assertEqual(B.tidy(text), text)
+
+    def test_every_entry_carries_its_evidence(self):
+        doc = json.load(open(B.BYLINES_PATH, encoding='utf-8'))
+        self.assertTrue(doc['bylines'])
+        for row in doc['bylines']:
+            self.assertTrue(row.get('key'))
+            self.assertTrue(str(row.get('channel') or ''))
+            self.assertTrue(str(row.get('post') or '').startswith('https://t.me/'))
+            self.assertIn(row.get('kind'), ('byline', 'outlet', 'section'))
+
+    def test_a_missing_list_is_an_empty_set_not_a_crash(self):
+        self.assertEqual(B.load_bylines('/tmp/definitely-not-here.json'), frozenset())

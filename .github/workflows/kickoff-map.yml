@@ -2,7 +2,7 @@ name: kickoff-map
 
 # Builds kickoff_map.json and publishes it, with no relay and no other writer.
 #
-# Cadence: hourly at :17. The data changes a few times a day - fixtures appear on the day pages once,
+# Cadence: hourly at :37. The data changes a few times a day - fixtures appear on the day pages once,
 # kickoffs move rarely (three changes in the whole of 2026-12-05, two of them real), and status/score
 # come from the publisher's match_live.json, not from this build. The loop this replaces committed with
 # a median gap of 51 seconds, which was never a cadence the data needed. Hourly also matches the
@@ -94,22 +94,36 @@ jobs:
         if: steps.changed.outputs.same != 'true'
         run: |
           set -eu
-          cp pipeline/out/kickoff_map.json kickoff_map.json
-          cp pipeline/out/kickoff_map.sha256 kickoff_map.sha256
-          GEN=$(python3 -c "import json;print(json.load(open('kickoff_map.json'))['generated_at'])")
-          UPD=$(python3 -c "import json;print(json.load(open('kickoff_map.json'))['updated_at'])")
-          SHA=$(sha256sum kickoff_map.json | cut -d' ' -f1)
-          ROWS=$(python3 -c "import json;print(json.load(open('kickoff_map.json'))['rows'])")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # 2026-12-06 (owner): the manifest travels with the data. A kickoff_map push without a rebuilt
-          # state.json leaves the manifest behind the file and fails the next lane's post-push verify.
-          python3 scripts/make_state.py
-          python3 scripts/make_state.py --check
-          git add kickoff_map.json kickoff_map.sha256 pipeline state.json
-          if git diff --cached --quiet; then
-            echo "nothing staged; not committing"
-            exit 0
-          fi
-          git commit -m "kickoff_map: build ${GEN} sha256 ${SHA}, ${ROWS} rows, updated_at ${UPD}"
-          git push
+          # 2026-12-07 (owner): this step lost a push race at 09:54Z with every guard green and the map already
+          # built and committed locally, so a correct build failed silently to a lane that pushed a minute
+          # earlier. A generated file has no merge: a lost race throws the build away and re-runs it on the new
+          # base, the same loop refresh-competition-tables has carried since 38bb684.
+          for i in 1 2 3; do
+            if [ "$i" -gt 1 ]; then
+              sleep $((i*5))
+              git fetch -q origin main && git reset -q --hard origin/main
+              ( cd pipeline && MAP_WINDOW_START_OFFSET=-1 python3 cycle_all.py )
+            fi
+            cp pipeline/out/kickoff_map.json kickoff_map.json
+            cp pipeline/out/kickoff_map.sha256 kickoff_map.sha256
+            GEN=$(python3 -c "import json;print(json.load(open('kickoff_map.json'))['generated_at'])")
+            UPD=$(python3 -c "import json;print(json.load(open('kickoff_map.json'))['updated_at'])")
+            SHA=$(sha256sum kickoff_map.json | cut -d' ' -f1)
+            ROWS=$(python3 -c "import json;print(json.load(open('kickoff_map.json'))['rows'])")
+            # 2026-12-06 (owner): the manifest travels with the data. A kickoff_map push without a rebuilt
+            # state.json leaves the manifest behind the file and fails the next lane's post-push verify.
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            git add kickoff_map.json kickoff_map.sha256 pipeline state.json
+            if git diff --cached --quiet; then
+              echo "nothing staged; not committing"
+              exit 0
+            fi
+            git commit -m "kickoff_map: build ${GEN} sha256 ${SHA}, ${ROWS} rows, updated_at ${UPD}"
+            if git push; then
+              exit 0
+            fi
+          done
+          exit 1

@@ -121,6 +121,21 @@ def main():
         'channels': rows,
     }
     if write:
+        # Owner 2026-12-07 (parent): a guard so the next person cannot fire this by accident. This script emits the
+        # MAP seed rows, not the live registry, so a write over a bigger file is a deletion with a build's name on
+        # it. It refuses, names both counts and the flag, and exits non-zero so a workflow step stops instead of
+        # publishing a thinner registry.
+        try:
+            live = json.load(open(OUT, encoding='utf-8')).get('channels') or []
+        except (OSError, ValueError):
+            live = []
+        if len(rows) < len(live) and '--replace-registry' not in sys.argv:
+            print('refusing to write: this script emits %d channels and %s holds %d, so writing would drop %d '
+                  'channels and every frequency of theirs. It is not the writer of the live registry - '
+                  'build_kingofsat_channels.py maintains that file in place. Pass --replace-registry only if '
+                  'replacing the registry really is the intent.'
+                  % (len(rows), os.path.basename(OUT), len(live), len(live) - len(rows)))
+            return 2
         json.dump(doc, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('written', OUT)
     print(' '.join('%s=%s' % (k, v) for k, v in doc['counts'].items()))

@@ -191,6 +191,36 @@ def recount(index):
     return counts
 
 
+def backfill_read_times(index, lineups_dir=LINEUPS):
+    """Give every entry the time of the read that produced it, from its own fixture file.
+
+    Owner 2026-12-07 (parent): over half the served index carried no checked_at, so the card's آخر تحديث could not say
+    when the lineup was read, and 407 of the entries written here had none. The read time exists: every fixture file
+    under lineups/ records read_at_utc, and the export states checked_at per fixture. An entry is filled from its own
+    file, never from the build clock and never inherited from a neighbour; an entry whose file states no read time is
+    left without one, so entries_without_checked_at stays honest instead of going to zero by invention.
+    """
+    filled = 0
+    for e in (index.get('matches') or {}).values():
+        if not isinstance(e, dict) or e.get('checked_at'):
+            continue
+        rel = e.get('file')
+        if not rel:
+            continue
+        got = None
+        for p in (os.path.join(ROOT, rel), os.path.join(lineups_dir, os.path.basename(rel))):
+            try:
+                got = load(p).get('read_at_utc')
+            except Exception:              # noqa: BLE001 - a missing file is an entry with no read time
+                got = None
+            if got:
+                break
+        if got:
+            e['checked_at'] = got
+            filled += 1
+    return filled
+
+
 def restamp(index):
     """The document says how old its oldest entry is, instead of implying it is as fresh as its own write."""
     times = [ts(e.get('checked_at')) for e in (index.get('matches') or {}).values()]
@@ -216,6 +246,7 @@ def main(argv=None):
     files_dir = a.files_dir or os.path.dirname(os.path.abspath(a.export))
     index, predicted = load(a.index), load(a.predicted)
     st = merge(export, index, predicted, files_dir, a.lineups, a.write)
+    st['read_times_filled'] = backfill_read_times(index, a.lineups)
     oldest = restamp(index)
     st['counts'] = recount(index)
     st['oldest_checked_at'] = oldest

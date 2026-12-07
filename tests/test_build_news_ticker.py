@@ -308,3 +308,46 @@ class ServedSourceHealth(unittest.TestCase):
         self.assertEqual(len(self.doc['sources']), h['channels_total'])
         self.assertEqual(h['channels_read'], sum(1 for s in self.doc['sources'] if s.get('ok')))
         self.assertEqual(h['failed'], sorted(s['name'] for s in self.doc['sources'] if not s.get('ok')))
+
+
+class LatinOnTheBarTests(unittest.TestCase):
+    """Owner 2026-12-07 (parent): no Latin reaches the bar except a name the source gave in Latin.
+
+    A hashtag is a tag and goes entirely; a term the sentence needs is written in its Arabic name; any other
+    Latin token is dropped rather than left on screen. A capitalised Latin word is a name and stays.
+    """
+
+    def test_a_hashtag_never_reaches_the_title(self):
+        t, _ = B.latin_clean('رسميا | #RMA ريال مدريد مرشح لجائزة غلوب سوكر')
+        self.assertNotIn('#', t)
+        self.assertNotIn('RMA', t)
+        self.assertIn('ريال مدريد', t)
+
+    def test_var_is_written_in_arabic_even_attached_to_a_prefix(self):
+        t, _ = B.latin_clean('الحكم لم يتدخل والVAR لم يعمل في اللعبة')
+        self.assertNotIn('VAR', t)
+        self.assertIn('والفار', t)
+
+    def test_the_named_terms_are_translated_not_transliterated(self):
+        for raw, want in (('لجائزة Globe Soccer لأفضل لاعب', 'غلوب سوكر'),
+                          ('صحيفة MD نشرت الخبر', 'ماركا'),
+                          ('موقع Okdiario قال', 'أوكدياريو')):
+            t, _ = B.latin_clean(raw)
+            self.assertIn(want, t, raw)
+            self.assertFalse(B.LATIN_WORD.search(t), t)
+
+    def test_an_unknown_tag_is_dropped_and_the_sentence_survives(self):
+        t, kept = B.latin_clean('هدف رائع في الدقيقة 90 BBC')
+        self.assertNotIn('BBC', t)
+        self.assertEqual(kept, [])
+        self.assertIn('هدف رائع', t)
+
+    def test_a_name_the_source_gave_in_latin_is_kept(self):
+        t, kept = B.latin_clean('هدف Cristiano الرائع في الدقيقة 90')
+        self.assertIn('Cristiano', t)
+        self.assertEqual(kept, ['Cristiano'])
+
+    def test_headline_applies_the_cleaning(self):
+        title = B.headline('رسميا | #UCL تعيين الحكم الألماني سفين يابلونسكي حكماً لمباراة آرسنال ضد ريال مدريد يوم الأربعاء .')
+        self.assertTrue(title, 'the headline must survive the cleaning')
+        self.assertFalse(B.LATIN_WORD.search(title), title)

@@ -193,6 +193,46 @@ def norm(s):
     return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
 
 
+# Owner 2026-12-07 (parent): the bar shows Arabic, and a hashtag inside an Arabic sentence is still Latin on
+# the screen. A hashtag is a tag, not a headline, so it goes entirely. A Latin term the sentence needs is written
+# in the Arabic name the reader knows, from this table and only this table: an unknown token is dropped rather
+# than left in Latin. A capitalised Latin word is a name (player, club, outlet) and is kept, because a missing
+# name is false data while an untranslated one is not; the count of those is what the run reports.
+LATIN_TERMS = (
+    # «والVAR» has to become «والفار», not «والالفار»: the proclitic that is already there is kept and only the
+    # noun is replaced, so the Arabic reads as one word.
+    (r'(?<![A-Za-z])((?:[وفبلك])?ال)?VAR(?![A-Za-z])', lambda m: (m.group(1) or 'ال') + 'فار'),
+    (r'(?<![A-Za-z])Globe\s+Soccer(?![A-Za-z])', 'غلوب سوكر'),
+    (r'(?<![A-Za-z])Okdiario(?![A-Za-z])', 'أوكدياريو'),
+    (r'(?<![A-Za-z])MD(?![A-Za-z])', 'ماركا'),
+)
+HASHTAG = re.compile(r'#[\w\u0600-\u06ff]+')
+LATIN_WORD = re.compile(r'[A-Za-z][A-Za-z0-9_.+\-]*')
+LATIN_NAME = re.compile(r'^[A-Z][a-z]+$')
+EDGE_SEPARATORS = re.compile(r'^[\s|\u2022\-\u2013\u2014:/]+|[\s|\u2022\-\u2013\u2014:/]+$')
+
+
+def latin_clean(title):
+    """The headline as it can appear on an Arabic bar: no hashtags, known Latin terms in Arabic, names kept."""
+    t = HASHTAG.sub(' ', title or '')
+    for pat, rep in LATIN_TERMS:
+        t = re.sub(pat, rep, t)
+    kept = []
+
+    def _drop(m):
+        tok = m.group(0)
+        if LATIN_NAME.match(tok):
+            kept.append(tok)
+            return tok
+        return ' '
+
+    t = LATIN_WORD.sub(_drop, t)
+    t = re.sub(r'\s+([\u060c.:!\u061f])', r'\1', t)
+    t = re.sub(r'\s{2,}', ' ', t).strip()
+    t = EDGE_SEPARATORS.sub('', t).strip()
+    return t, kept
+
+
 def headline(text):
     """One line from the post, in the post's own words, never cut for length.
 
@@ -218,7 +258,7 @@ def headline(text):
     cleaned = strip_teasers(title)
     if cleaned != title and not reads_as_sentence(cleaned):
         return ''
-    return cleaned
+    return latin_clean(cleaned)[0]
 
 
 def is_sport(text):

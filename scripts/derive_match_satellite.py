@@ -292,6 +292,17 @@ def main():
             resolved_by = "match row" if cid and cid in channel_meta else None
             shown = nm
             kind_conflict = None
+            id_conflict = None
+            # The name decides when the row carries an id that belongs to a different channel than the name it
+            # published. The card shows the name, so the name is what the row must resolve to; the id stays in
+            # the evidence so the channel layer can fix its assignment instead of the layer hiding it.
+            if resolved_by:
+                ncid, nhow = _resolve_by_name(nm)
+                if ncid and ncid != cid:
+                    id_conflict = ("the row carries channel_id %s (%s) but its name is %s (%s); the name decides"
+                                   % (cid, (channel_meta.get(cid) or {}).get("channel_ar"), ncid,
+                                      (channel_meta.get(ncid) or {}).get("channel_ar")))
+                    cid, resolved_by, shown = ncid, nhow, nm
             # A row can carry a ready id and a channel_kind that contradicts that id's kind in the registry.
             # Taking the id silently is how an app listing ends up wearing a television channel's transponder.
             # The kind decides what the row IS, so it is resolved to the app entry the name belongs to, and the
@@ -356,6 +367,7 @@ def main():
                 "channel_id": cid,
                 "resolved_by": resolved_by,
                 "kind_conflict": kind_conflict,
+                "id_conflict": id_conflict,
                 "encryption": b.get("encryption"),
                 "commentator_ar": b.get("commentator_ar"),
             }
@@ -407,6 +419,7 @@ def main():
                     "note_ar": note,
                     "channel_id_source": meta[cid].get("resolved_by") or "unresolved",
                     "channel_kind_conflict": meta[cid].get("kind_conflict"),
+                    "channel_id_conflict": meta[cid].get("id_conflict"),
                     "frequency_source": None,
                 })
                 if access == "app":
@@ -442,6 +455,7 @@ def main():
                     "access_evidence": "channels_frequencies.json: satellite line with recorded sources",
                     "channel_id_source": meta[cid].get("resolved_by") or "match row",
                     "channel_kind_conflict": meta[cid].get("kind_conflict"),
+                    "channel_id_conflict": meta[cid].get("id_conflict"),
                     "satellite": ln["satellite"],
                     "position": ln["position"],
                     "frequency_mhz": ln["frequency_mhz"],

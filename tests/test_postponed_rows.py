@@ -41,20 +41,27 @@ class Record(unittest.TestCase):
         self.assertIn("excluded from day lists by its status", text)
         self.assertIn("never by losing its date", text)
 
-    def test_seven_rows_are_recorded(self):
-        self.assertEqual(len(record()["rows"]), 7)
+    def test_nine_rows_are_recorded(self):
+        self.assertEqual(len(record()["rows"]), 9)
+
+    def test_the_two_older_postponed_rows_are_named_too(self):
+        keys = {r["match_key"] for r in record()["rows"]}
+        self.assertIn("2026-12-06|15:45|ys:10217|ys:10218", keys)
+        self.assertIn("2026-12-23|18:00|ys:8638|ys:8563", keys)
 
 
 class Applied(unittest.TestCase):
     def test_a_postponed_row_keeps_its_key_and_date_and_loses_its_kickoff(self):
         keys = [r["match_key"] for r in record()["rows"]]
-        rows = [row(k) for k in keys]
+        rows = [row(k, date=k.split("|")[0], kickoff=k.split("|")[0] + "T" + k.split("|")[1] + ":00Z")
+                for k in keys]
+        before = [r["date"] for r in rows]
         self.assertEqual(centre.apply_postponements(rows), len(keys))
-        for rec in rows:
+        for rec, was in zip(rows, before):
             self.assertEqual(rec["status"], "postponed")
             self.assertIsNone(rec["kickoff_utc"], "a postponed fixture must not render a time it does not have")
             self.assertTrue(rec["match_key"], "the key is the identity and it is never dropped")
-            self.assertEqual(rec["date"], "2026-12-07", "the date stays the originally scheduled day")
+            self.assertEqual(rec["date"], was, "the date stays the originally scheduled day")
             self.assertEqual(rec["status_note"], "مؤجلة")
             self.assertTrue((rec.get("postponed_reason_ar") or "").strip())
             self.assertTrue((rec.get("postponed_source_label") or "").strip())

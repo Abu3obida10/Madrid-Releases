@@ -310,20 +310,22 @@ def apply_live(rec, lv, tick):
 
 
 def tick_scorers(tick):
-    """Goal events with a name for every goal the tick reports, or nothing."""
+    """Every goal the tick reports, named where the tick knows the name.
+
+    Owner 2026-12-07: a partially named tick is better than nothing on the card. This used to return nothing unless
+    every event carried a player name AND the event count matched the score, so one unnamed goal threw away the
+    named ones beside it. A goal the tick cannot name keeps player None - never a placeholder - and the row still
+    shows its minute.
+    """
     if not isinstance(tick, dict):
         return None
     events = [e for e in (tick.get('events') or []) if e.get('type') == 'goal']
     if not events:
         return None
-    named = [e for e in events if e.get('player_name')]
-    total = (tick.get('home_goals') or 0) + (tick.get('away_goals') or 0)
-    if not total or len(named) != len(events) or len(events) != total:
-        return None
     out = {'home': [], 'away': []}
     for e in events:
         side = 'away' if e.get('team') == 'away' else 'home'
-        out[side].append({'player': e['player_name'], 'minute': e.get('minute'),
+        out[side].append({'player': e.get('player_name') or None, 'minute': e.get('minute'),
                           'type': 'goal', 'photo': e.get('player_photo')})
     return out
 
@@ -353,17 +355,21 @@ def sort_scorers(sc):
     return sc
 
 
+def named_goal_count(sc):
+    return sum(1 for side in ('home', 'away') for e in (sc.get(side) or []) if e.get('player'))
+
+
 def apply_scorers(rec, sc_row, tick):
-    """Prefer the scorer file when it agrees with the tick on the count: it keeps own goals and penalties
-    apart, which a tick goal event does not. When the tick has more goals than the file, the tick is the
-    fresher truth and wins."""
+    """The named goals never go backwards.
+
+    Whichever source names more goals wins; on a tie the file wins, because it keeps own goals and penalties apart
+    and a tick goal event does not. Owner 2026-12-07: a tick may now be partial, so counting its entries instead of
+    its names would let a longer but nameless tick replace named scorers.
+    """
     from_file = scorer_file_scorers(sc_row)
     from_tick = tick_scorers(tick)
-    chosen = None
     if from_file and from_tick:
-        n_file = len(from_file['home']) + len(from_file['away'])
-        n_tick = len(from_tick['home']) + len(from_tick['away'])
-        chosen = from_file if n_file >= n_tick else from_tick
+        chosen = from_tick if named_goal_count(from_tick) > named_goal_count(from_file) else from_file
     else:
         chosen = from_tick or from_file
     if chosen:

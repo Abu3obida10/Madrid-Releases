@@ -283,3 +283,49 @@ class CanonDuplicate(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TickScorers(unittest.TestCase):
+    """Owner 2026-12-07: a partially named tick is better than nothing on the card, and the named goals never go
+    backwards."""
+
+    def tick(self, events, hg, ag):
+        return {'status': 'LIVE', 'home_goals': hg, 'away_goals': ag, 'events': events}
+
+    def test_a_partially_named_tick_keeps_the_goals_it_has(self):
+        sc = B.tick_scorers(self.tick([{'type': 'goal', 'team': 'home', 'player_name': 'بيلينغهام', 'minute': 12},
+                                       {'type': 'goal', 'team': 'home', 'player_name': None, 'minute': 44}], 2, 0))
+        self.assertEqual([(e['player'], e['minute']) for e in sc['home']], [('بيلينغهام', 12), (None, 44)])
+        self.assertEqual(sc['away'], [])
+
+    def test_a_tick_short_of_the_score_still_returns_its_goals(self):
+        sc = B.tick_scorers(self.tick([{'type': 'goal', 'team': 'away', 'player_name': 'فينيسيوس',
+                                        'minute': 70}], 1, 2))
+        self.assertEqual(sc['away'][0]['player'], 'فينيسيوس')
+
+    def test_no_goal_event_still_returns_nothing(self):
+        self.assertIsNone(B.tick_scorers(self.tick([{'type': 'card', 'team': 'home'}], 0, 0)))
+        self.assertIsNone(B.tick_scorers(None))
+
+    def test_a_longer_but_nameless_tick_does_not_replace_named_scorers(self):
+        rec = {'scorers': None}
+        file_row = {'scorers': [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'},
+                                {'player_name_ar': 'ب', 'side': 'home', 'minute': 20, 'type': 'normal'},
+                                {'player_name_ar': 'ج', 'side': 'away', 'minute': 30, 'type': 'penalty'}]}
+        tick = self.tick([{'type': 'goal', 'team': 'home', 'player_name': None, 'minute': 5},
+                          {'type': 'goal', 'team': 'home', 'player_name': None, 'minute': 15},
+                          {'type': 'goal', 'team': 'home', 'player_name': 'س', 'minute': 60},
+                          {'type': 'goal', 'team': 'away', 'player_name': None, 'minute': 80}], 3, 1)
+        B.apply_scorers(rec, file_row, tick)
+        named = [e['player'] for side in ('home', 'away') for e in rec['scorers'][side] if e['player']]
+        self.assertEqual(len(named), 3)
+        self.assertEqual([e['type'] for e in rec['scorers']['away']], ['penalty_goal'])
+
+    def test_a_tick_that_names_more_goals_still_wins(self):
+        rec = {'scorers': None}
+        file_row = {'scorers': [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'}]}
+        tick = self.tick([{'type': 'goal', 'team': 'home', 'player_name': 'س', 'minute': 5},
+                          {'type': 'goal', 'team': 'away', 'player_name': 'ص', 'minute': 60}], 1, 1)
+        B.apply_scorers(rec, file_row, tick)
+        self.assertEqual([e['player'] for e in rec['scorers']['home']], ['س'])
+        self.assertEqual([e['player'] for e in rec['scorers']['away']], ['ص'])

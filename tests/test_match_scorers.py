@@ -1,0 +1,170 @@
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+import build_match_scorers as M
+
+PAGE = '''
+<div
+class="match-event-item has_video  goal  for-team-a">
+<object class="video-icon"><a href="https://x.com/beINSPORTS/status/1"><svg></svg></a></object>
+<a role="button" tabindex="0" class="t-side team-a comm_pop"
+event_name="هدف" event_id="1" status="1"
+player_a="محمد أسامة" player_a_image="https://imgs.ysscores.com/player/48/11.png"
+player_s="ديوغو دالوت" min="30">
+</div>
+<div
+class="match-event-item    goal  for-team-b">
+<a role="button" tabindex="0" class="t-side team-b comm_pop"
+event_name="ضربة جزاء" event_id="2" status="1"
+player_a="جاك رودوني" player_a_image="https://imgs.ysscores.com/player/48/default.png" min="53">
+</div>
+<div
+class="match-event-item for-team-b">
+<a role="button" tabindex="0" class="t-side team-b comm_pop"
+event_name="هدف في مرماه" event_id="3" status="1" player_a="ريان أستلي" min="76">
+</div>
+<div
+class="match-event-item    goal-x for-team-a">
+<a role="button" tabindex="0" class="t-side team-a comm_pop"
+event_name="هدف ملغي" event_id="4" status="7" player_a="بريان مبويمو" min="43">
+</div>
+<div
+class="match-event-item    goal-x for-team-b">
+<a role="button" tabindex="0" class="t-side team-b comm_pop"
+event_name="ضربة جزاء ضائعة" event_id="5" status="7" player_a="فيدات موريكي" min="16">
+</div>
+<div
+class="match-event-item    goal  for-team-a">
+<a role="button" tabindex="0" class="t-side team-a comm_pop"
+event_name="هدف" event_id="1" status="1" player_a="محمد أسامة" min="30">
+</div>
+<div
+class="match-event-item for-team-a">
+<a role="button" tabindex="0" class="t-side team-a comm_pop"
+event_name="تبديل لاعب" event_id="6" status="1" player_a="لوك شاو" min="46">
+</div>
+'''
+
+
+def row(scorers, final=(3, 1), ys='123'):
+    return {'match_key': 'k', 'ys_match_id': ys, 'final_score': list(final), 'scorers': scorers}
+
+
+class Parser(unittest.TestCase):
+    def test_goals_reads_side_minute_type_name_and_assist(self):
+        gs = M.goals(PAGE)
+        self.assertEqual([(g['side'], g['minute'], g['type'], g['player']) for g in gs],
+                         [('home', 30, 'normal', 'محمد أسامة'), ('home', 43, 'disallowed', 'بريان مبويمو'),
+                          ('away', 53, 'penalty', 'جاك رودوني'), ('away', 76, 'own', 'ريان أستلي')])
+
+    def test_a_video_link_before_the_event_does_not_hide_the_goal(self):
+        gs = [g for g in M.goals(PAGE) if g['minute'] == 30]
+        self.assertEqual(len(gs), 1)
+        self.assertEqual(gs[0]['assist'], 'ديوغو دالوت')
+
+    def test_the_default_photo_is_not_a_photo(self):
+        pen = [g for g in M.goals(PAGE) if g['type'] == 'penalty'][0]
+        self.assertIsNone(pen['photo'])
+
+    def test_a_missed_penalty_and_a_substitution_are_not_goals(self):
+        self.assertEqual(len(M.goals(PAGE)), 4)
+
+    def test_a_page_without_goals_returns_nothing(self):
+        self.assertEqual(M.goals('<div class="match-event-item start-end-match"></div>'), [])
+
+
+class Merge(unittest.TestCase):
+    def test_a_goal_the_file_lacks_is_added(self):
+        new, rep = M.merge_row(row([{'player_name_ar': 'محمد أسامة', 'side': 'home', 'minute': 30,
+                                     'type': 'normal', 'state': 'single_source_ysscores'}]), M.goals(PAGE))
+        self.assertEqual(rep['added'], 3)          # penalty, own goal and disallowed goal are new
+        self.assertEqual(rep['named'], 0)
+        self.assertEqual(M.goal_count(new['scorers'], 'home'), 1)
+
+    def test_a_goal_without_a_name_gets_the_page_name(self):
+        new, rep = M.merge_row(row([{'player_name_ar': None, 'side': 'away', 'minute': 53, 'type': 'normal',
+                                     'state': 'live_ticks_365'}]), M.goals(PAGE))
+        pen = [e for e in new['scorers'] if e['minute'] == 53][0]
+        self.assertEqual(pen['player_name_ar'], 'جاك رودوني')
+        self.assertEqual(pen['state'], 'two_source_agree')
+        self.assertEqual(rep['named'], 1)
+
+    def test_the_same_goal_in_another_script_is_not_added_twice(self):
+        # the file has the player in Latin, the page in Arabic, at the same minute: one goal, not two
+        new, rep = M.merge_row(row([{'player_name_ar': 'Matheus Cunha', 'side': 'home', 'minute': 30,
+                                     'type': 'normal', 'state': 'live_ticks_365'}]), M.goals(PAGE))
+        self.assertEqual(len([e for e in new['scorers'] if e['side'] == 'home' and e['minute'] == 30]), 1)
+        self.assertEqual(rep['added'], 3)
+
+    def test_an_exact_duplicate_is_one_goal(self):
+        dup = [{'player_name_ar': 'محمد أسامة', 'side': 'home', 'minute': 30, 'type': 'normal', 'state': 'a'},
+               {'player_name_ar': 'محمد أسامة', 'side': 'home', 'minute': 30, 'type': 'normal', 'state': 'b'}]
+        self.assertEqual(len(M.dedupe(dup)), 1)
+
+    def test_a_row_that_would_lose_a_goal_is_reported(self):
+        # the file has one home goal but the score proves two: a page that only knows one may not thin the row
+        sc = [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'}]
+        doc = {'rows': [row(sc, (1, 0))]}
+        page = ('<div class="match-event-item goal for-team-a"><a event_name="هدف" event_id="9" '
+                'player_a="أ" min="10"></div>')
+        out, st = M.build(doc, fetch=lambda url: page)
+        self.assertEqual(st['refused'], [])               # nothing was lost: one goal in, one goal out
+        self.assertEqual(out['rows'][0]['scorers'], sc)
+        dup = [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'},
+               {'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'}]
+        out, st = M.build({'rows': [row(dup, (2, 0))]}, fetch=lambda url: page)
+        self.assertEqual(len(st['refused']), 1)           # 2 -> 1 is below the score, so it is refused
+        self.assertEqual(out['rows'][0]['scorers'], dup)
+
+
+class PublishedFile(unittest.TestCase):
+    """The file the worker serves."""
+
+    def setUp(self):
+        root = os.path.join(os.path.dirname(__file__), '..')
+        self.rows = json.load(open(os.path.join(root, 'match_scorers.json'), encoding='utf-8'))['rows']
+        self.centre = json.load(open(os.path.join(root, 'match_center.json'), encoding='utf-8'))['matches']
+
+    def test_every_row_carries_a_list_and_a_known_side(self):
+        for r in self.rows:
+            self.assertIsInstance(r.get('scorers'), list, r.get('match_key'))
+            for e in r['scorers']:
+                self.assertIn(e.get('side'), ('home', 'away'), r.get('match_key'))
+                self.assertIn(e.get('type') or 'normal', ('normal', 'penalty', 'own', 'disallowed'),
+                              r.get('match_key'))
+
+    def test_one_goal_is_never_listed_twice(self):
+        for r in self.rows:
+            named = [(e.get('side'), M.norm(e.get('player_name_ar')), e.get('minute'), e.get('type') or 'normal')
+                     for e in r['scorers'] if e.get('player_name_ar')]
+            self.assertEqual(len(named), len(set(named)), r.get('match_key'))
+
+    def test_the_file_does_not_shrink(self):
+        self.assertGreaterEqual(len(self.rows), 255)
+
+    def test_the_card_keeps_its_named_goals(self):
+        # a ratchet: the share of finished matches whose scorer count equals the score may not fall. A build that
+        # drops goals, or a file that stops being refreshed while matches finish, goes red here.
+        FLOOR = 0.84
+        by_key = dict((r['match_key'], r) for r in self.rows)
+        exact = total = 0
+        for c in self.centre:
+            if c.get('status') != 'finished':
+                continue
+            sc = c.get('score') or {}
+            if sc.get('home') is None or sc.get('away') is None:
+                continue
+            total += 1
+            s = c.get('scorers') or {}
+            if len(s.get('home') or []) == sc['home'] and len(s.get('away') or []) == sc['away']:
+                exact += 1
+        self.assertTrue(total >= 200, total)
+        self.assertGreaterEqual(exact / total, FLOOR, '%d of %d finished rows carry a count equal to the score'
+                                % (exact, total))
+
+
+if __name__ == '__main__':
+    unittest.main()

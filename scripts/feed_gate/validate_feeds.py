@@ -1046,6 +1046,7 @@ def validate_file(name, path, spec, ctx):
             stamp = parse_iso(doc.get(f))
             if stamp:
                 res["stamp"] = doc.get(f)
+                res["stamp_field"] = f
                 break
     if stamp:
         age = (ctx["now"] - stamp).total_seconds() / 60.0
@@ -1126,6 +1127,8 @@ def write_history(path, health, keep=50):
         "files": {n: {"records": r.get("records", 0),
                       "complete": r.get("complete", 0),
                       "ratio": r.get("complete_ratio", 0.0),
+                      "sha": r.get("sha256"),
+                      "stamp": r.get("stamp"),
                       "metrics": {k: v.get("ratio", 0.0) for k, v in (r.get("metrics") or {}).items()}}
                   for n, r in health["files"].items() if r["status"] != "absent"},
     })
@@ -1195,6 +1198,9 @@ def main(argv=None):
                     help="history file to append to (default: history.json beside --health)")
     ap.add_argument("--update-baseline", action="store_true",
                     help="accept this run's coverage as the new baseline")
+    ap.add_argument("--force-baseline", action="store_true",
+                    help="write the baseline even when this run is not green: only for a defect that "
+                         "has been accepted on purpose, and the baseline note records that it was")
     ap.add_argument("--commit", default=os.environ.get("GITHUB_SHA", ""), help="commit being checked")
     ap.add_argument("--ref", default=os.environ.get("GITHUB_REF_NAME", ""), help="ref being checked")
     ap.add_argument("--margin", type=float, default=None, help="coverage drop allowed (ratio)")
@@ -1259,6 +1265,32 @@ def main(argv=None):
                 regressions.append(r)
         results[name] = res
 
+    # A file whose bytes moved while its stamp stood still lies about its age, and every freshness
+    # check downstream inherits that lie: a frozen updated_at made a rebuilt file look untouched on
+    # 2026-12-07 and cost two wrong conclusions. The previous run is the witness: history.json keeps
+    # each file's sha256 and stamp, so a rebuild that forgot to bump the stamp shows up here.
+    hist_path = a.history or os.path.join(os.path.dirname(os.path.abspath(a.health)) or ".", "history.json")
+    prev_files = {}
+    if os.path.exists(hist_path):
+        try:
+            runs = json.load(open(hist_path)).get("runs") or []
+            prev_files = (runs[-1].get("files") or {}) if runs else {}
+        except Exception:                  # noqa: BLE001 - a damaged history must not stop the gate
+            prev_files = {}
+    for name, res in results.items():
+        before = prev_files.get(name) or {}
+        if res["status"] == "absent" or not before.get("sha") or not res.get("sha256"):
+            continue                       # nothing to compare: first run for this file
+        if before["sha"] == res["sha256"]:
+            continue                       # same bytes, nothing to say
+        if not res.get("stamp") or before.get("stamp") != res.get("stamp"):
+            continue                       # the bytes moved and the stamp moved with them
+        add_error(res, "stamp_frozen", 1,
+                  "content changed since the previous run but %s still reads %s"
+                  % (res.get("stamp_field") or "the stamp", res.get("stamp")),
+                  [res.get("stamp"), (before["sha"] or "")[:12], res["sha256"][:12]])
+        res["status"] = "fail"
+
     reasons = []
     for name, res in results.items():
         for e in sorted(res["errors"], key=lambda x: -x["count"]):
@@ -1302,17 +1334,32 @@ def main(argv=None):
         fh.write("\n")
 
     if a.update_baseline:
-        os.makedirs(os.path.dirname(os.path.abspath(a.baseline)), exist_ok=True)
-        with open(a.baseline, "w", encoding="utf-8") as fh:
-            json.dump({"schema": 1,
-                       "accepted_at": health["generated_at"],
-                       "accepted_commit": health["commit"],
-                       "note": "coverage of the run that was accepted as the reference; a drop "
-                               "beyond the margins in limits.json fails the gate",
-                       "files": {n: coverage_of(r) for n, r in results.items()
-                                 if r["status"] != "absent"}},
-                      fh, ensure_ascii=False, indent=1)
-            fh.write("\n")
+        # Owner rule 2026-12-07: never re-baseline a run that is not green, because that is how a bad
+        # state becomes the reference. --force-baseline exists for a defect that has been accepted on
+        # purpose, and the note says so, so the next reader can tell the two apart.
+        if not ok and not a.force_baseline:
+            if not a.quiet:
+                print("feed gate: baseline NOT written - this run is not green (%d errors). "
+                      "Fix the errors, or pass --force-baseline to accept a known defect state."
+                      % health["summary"]["errors"])
+        else:
+            summary = health["summary"]
+            note = ("coverage of the run that was accepted as the reference: %d files, %d errors, "
+                    "%d warnings, %d regressions at commit %s%s; a drop beyond the margins in "
+                    "limits.json fails the gate"
+                    % (summary["files"], summary["errors"], summary["warnings"],
+                       summary["regressions"], (health["commit"] or "unknown")[:10],
+                       "" if ok else " - accepted with --force-baseline on a run that was not green"))
+            os.makedirs(os.path.dirname(os.path.abspath(a.baseline)), exist_ok=True)
+            with open(a.baseline, "w", encoding="utf-8") as fh:
+                json.dump({"schema": 1,
+                           "accepted_at": health["generated_at"],
+                           "accepted_commit": health["commit"],
+                           "note": note,
+                           "files": {n: coverage_of(r) for n, r in results.items()
+                                     if r["status"] != "absent"}},
+                          fh, ensure_ascii=False, indent=1)
+                fh.write("\n")
 
     if not a.quiet:
         print("feed gate: %s" % ("OK" if ok else "NOT OK"))

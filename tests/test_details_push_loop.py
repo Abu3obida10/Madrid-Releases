@@ -1,0 +1,121 @@
+"""The commit-and-push step of refresh-match-details, run against a remote that keeps moving.
+
+Owner 2026-12-07 (parent): four runs in a row lost the push race between 08:18Z and 12:35Z, and this lane had no
+retry at all, so today's lineup shard went three hours stale while the first fixture had already kicked off. The
+step now keeps its built files and puts them back on the new base after a rejection. This runs the workflow's own
+step against a bare remote another lane pushes to: it must publish, and it must not go back to re-reading the
+sources inside the loop, which is what makes a lost race cost a whole cycle.
+"""
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'refresh-match-details.yml')
+STEP = 'Read filgoal pages, rebuild the deep dataset, commit'
+BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json', 'lineups_20261207.json')
+STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py', 'build_lineups_day.py')
+
+
+def step_script():
+    text = open(WORKFLOW, encoding='utf-8').read()
+    pat = r'- name: %s\n\s+run: \|\n((?:\s{10,}.*\n|\s*\n)+)' % re.escape(STEP)
+    m = re.search(pat, text)
+    if not m:
+        raise AssertionError('the commit-and-push step is not in the workflow in the shape this test reads')
+    lines = [ln[10:] if ln.startswith(' ' * 10) else ln.strip() for ln in m.group(1).splitlines()]
+    return '\n'.join(lines) + '\n'
+
+
+def git(cwd, *args):
+    return subprocess.run(('git',) + args, cwd=cwd, capture_output=True, text=True, check=False)
+
+
+class DetailsPushLoop(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='details-loop-')
+        self.origin = os.path.join(self.tmp, 'origin.git')
+        self.work = os.path.join(self.tmp, 'work')
+        self.racer = os.path.join(self.tmp, 'racer')
+        subprocess.run(['git', 'init', '-q', '--bare', self.origin], check=True)
+        for repo in (self.work, self.racer):
+            subprocess.run(['git', 'clone', '-q', self.origin, repo], check=True, capture_output=True)
+        for repo in (self.work, self.racer):
+            git(repo, 'config', 'user.name', 'bot')
+            git(repo, 'config', 'user.email', 'bot@example.invalid')
+        os.makedirs(os.path.join(self.work, 'scripts'))
+        os.makedirs(os.path.join(self.work, 'data'))
+        os.makedirs(os.path.join(self.work, 'match_details'))
+        noop = 'import sys\nsys.exit(0)\n'
+        for name in STUBS:
+            with open(os.path.join(self.work, 'scripts', name), 'w', encoding='utf-8') as fh:
+                fh.write(noop)
+        with open(os.path.join(self.work, 'scripts', 'make_state.py'), 'w', encoding='utf-8') as fh:
+            fh.write('import json, os, sys, time\n'
+                     'p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "state.json")\n'
+                     'if "--check" in sys.argv:\n'
+                     '    sys.exit(0 if os.path.exists(p) else 1)\n'
+                     'time.sleep(0.3)\n'
+                     'json.dump({"generated_at": "x"}, open(p, "w"))\n')
+        with open(os.path.join(self.work, 'scripts', 'push_verify.py'), 'w', encoding='utf-8') as fh:
+            fh.write(noop)
+        with open(os.path.join(self.work, 'data', 'filgoal_match_pages.json'), 'w', encoding='utf-8') as fh:
+            fh.write('{"pages": []}\n')
+        with open(os.path.join(self.work, 'match_details', 'm1.json'), 'w', encoding='utf-8') as fh:
+            fh.write('{"built": "match_details"}\n')
+        with open(os.path.join(self.work, 'lineups_index.json'), 'w', encoding='utf-8') as fh:
+            fh.write('{"built": "lineups_index"}\n')
+        with open(os.path.join(self.work, 'lineups_20261207.json'), 'w', encoding='utf-8') as fh:
+            fh.write('{"built": "lineups_20261207"}\n')
+        with open(os.path.join(self.work, 'unrelated.json'), 'w', encoding='utf-8') as fh:
+            fh.write('{}\n')
+        git(self.work, 'add', '-A')
+        git(self.work, 'commit', '-qm', 'base')
+        git(self.work, 'push', '-q', 'origin', 'HEAD:main')
+        git(self.racer, 'pull', '-q', 'origin', 'main')
+
+    def tearDown(self):
+        subprocess.run(['pkill', '-f', os.path.join(self.tmp, 'racer')], capture_output=True)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def racer_commits(self, count, gap=0.2):
+        cmd = ('i=0; while [ "$i" -lt %d ]; do i=$((i+1)); '
+               'git pull -q --rebase origin main >/dev/null 2>&1 || true; '
+               'echo "{\\"race\\": $i}" > race-$i.json && git add -A && git commit -qm "race $i" && '
+               'git push -q origin HEAD:main || true; sleep %s; done' % (count, gap))
+        return subprocess.Popen(['bash', '-c', cmd], cwd=self.racer,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def test_the_step_publishes_through_a_remote_that_keeps_moving(self):
+        racer = self.racer_commits(12)
+        try:
+            run = subprocess.run(['bash', '-c', step_script()], cwd=self.work, capture_output=True, text=True,
+                                 timeout=180)
+        finally:
+            racer.wait(timeout=30)
+        self.assertEqual(run.returncode, 0, 'the step gave up instead of publishing:\n%s\n%s'
+                         % (run.stdout[-3000:], run.stderr[-3000:]))
+        check = os.path.join(self.tmp, 'check')
+        subprocess.run(['git', 'clone', '-q', '-b', 'main', self.origin, check], check=True, capture_output=True)
+        for name in BUILT:
+            path = os.path.join(check, name)
+            self.assertTrue(os.path.exists(path), '%s did not survive the race' % name)
+        self.assertTrue([f for f in os.listdir(check) if f.startswith('race-')],
+                        'the test proved nothing: the racer never landed a commit')
+
+    def test_the_loop_does_not_read_the_sources_again(self):
+        body = step_script()
+        loop = body[body.index('for i in'):]
+        for name in STUBS:
+            self.assertNotIn(name, loop, 'the loop re-reads the sources: %s is the slow part, and rebuilding it '
+                                         'inside the loop is the whole cycle this fix exists to save' % name)
+        self.assertIn('git reset', loop, 'the loop must move onto the new base, not merge into it')
+        self.assertIn('cp -r /tmp/keep', loop, 'the loop must put the built files back on the new base')
+
+
+if __name__ == '__main__':
+    unittest.main()

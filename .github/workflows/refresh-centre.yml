@@ -10,6 +10,10 @@ name: refresh-centre
 # (status, score, minute, goals), match_scorers.json (scorer names), and the previous match_center.json,
 # which is the base of every row so the curation fields and the score proof fields survive.
 #
+# Before the build, scripts/backfill_scores.py re-reads the score of a finished fixture that the live window
+# left behind (parent 2026-12-07: 100 of 342 past fixtures carried none) and writes data/score_backfill.json;
+# the builder applies it to rows with no score and nothing else. A reader failure does not fail the run.
+#
 # The cron below is a request, not a promise: this repo's scheduled runs have fired about hourly. A push of
 # match_channels.json or a finished live-lane run wakes the lane too, and the gate keeps that to one run per
 # 8 minutes. A failing source does not fail the run: the builder keeps the published state for the rows that
@@ -60,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_build_match_center
+        run: python3 -m unittest tests.test_build_match_center tests.test_backfill_scores
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
         run: |
           set -euo pipefail
@@ -69,10 +73,11 @@ jobs:
           for i in 1 2 3; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; esac; fi
             git fetch -q origin main && git reset -q --hard origin/main
+            python3 scripts/backfill_scores.py || echo "score backfill: reader failed, the published scores stand"
             python3 scripts/build_match_center.py
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add match_center.json state.json
+            git add match_center.json state.json data/score_backfill.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"
             for p in 1 2 3 4 5 6; do

@@ -134,3 +134,25 @@ Consequence: a lane that must be fresh every few minutes cannot rely on its own 
 the worker directly for live data, so the repo mirror lagging by an hour does not reach the user -
 but do not read the repo copy as the current state of the lane, and do not treat a stale repo copy
 as a broken lane.
+
+## A finished fixture's score is re-read, and the reader is not a second writer
+
+`match_center.json` has one writer (`scripts/build_match_center.py`). A score that was never read - because
+the fixture entered the list after its matchday, or the live window closed before the lane saw it - is not
+filled by a second script editing the file. `scripts/backfill_scores.py` reads the source pages and writes
+`data/score_backfill.json`; the builder applies it (`load_score_backfill` / `apply_score_backfill`).
+
+The rules that reader keeps, and that the builder enforces again on the way in:
+
+* a row that already carries a score is never touched;
+* a postponed, cancelled or abandoned fixture is never filled;
+* a score with no page URL and read time is not written at all, and the builder drops any row that has one
+  of the two missing;
+* two sources that disagree leave the fixture open - in the file and in the report - instead of being
+  averaged or picked;
+* a filled score does not claim the goals: an empty `scorers` object becomes `null` (genuinely unknown), so a
+  2-2 never reaches the card with no goalscorer under it.
+
+`data/score_backfill.json` is the reader's report as well as its output: `rows` are the fills, `open` is every
+fixture it could not confirm with the reason, and `competitions` is the before-count per competition, so the
+next run can be read without re-deriving the numbers.

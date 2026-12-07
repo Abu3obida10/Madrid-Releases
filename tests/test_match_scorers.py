@@ -157,6 +157,12 @@ class PublishedFile(unittest.TestCase):
             sc = c.get('score') or {}
             if sc.get('home') is None or sc.get('away') is None:
                 continue
+            if c.get('scorers') is None:
+                # A score the backfill reader took off a page that does not print the goals says 'unknown', not
+                # 'none' (scripts/backfill_scores.py; apply_score_backfill turns an empty object into null). An
+                # unknown scorer list is not a lost goal, so it does not belong in this ratchet - which measures
+                # the rows that do carry a scorer list.
+                continue
             total += 1
             s = c.get('scorers') or {}
             if len(s.get('home') or []) == sc['home'] and len(s.get('away') or []) == sc['away']:

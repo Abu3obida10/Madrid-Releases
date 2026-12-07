@@ -1,0 +1,748 @@
+#!/usr/bin/env python3
+"""Fill the score of a finished fixture that was never scored.
+
+Why this exists (parent 2026-12-07 02:59): the published centre carries 342 past fixtures and 100 of them
+have no score. 34 of those sit in 11 competitions where no past fixture has a score at all - a source
+coverage question, not a defect here. The other 66 sit in competitions whose sibling fixtures do have
+scores, and the cause is structural: nothing in this repo re-reads a finished match's score once it has
+left the live window. A score arrives from the live lane, from a correction, or from the filgoal/ysscores
+read that happens around kickoff, so a fixture added to the list after its matchday never gets one.
+
+What it does: reads the published centre, selects the past fixtures with no score, groups them by
+competition so a competition with no coverage is told apart from a genuine gap, reads the score from the
+sources this repo already reads, and writes data/score_backfill.json. scripts/build_match_center.py is the
+only writer of match_center.json and consumes that file (load_score_backfill / apply_score_backfill).
+
+Where a score may come from - and every one of them keeps its page URL and read time:
+  filgoal match page    the page id the repo already recorded for that fixture (data/filgoal_match_pages.json)
+  ysscores match page   the match id match_stats.json already resolved for that fixture
+  365scores day listing the listing the live lane is built from (langId=27, Arabic names), one request per
+                        Cairo date, matched by the ys->365 crosswalk pair when it exists, else by both team
+                        names at that kickoff
+
+What it will not do:
+  * overwrite a score a row already carries;
+  * fill a postponed, cancelled or abandoned fixture;
+  * write a score with no page URL and read time behind it;
+  * write a score two sources disagree on - that row stays open with both values in the report;
+  * guess a fixture onto a page: a page is attached on the fixture's own page id, or on both team names at
+    that kickoff, or on the crosswalk pair, and nothing else.
+
+Usage: backfill_scores.py [--centre URL|FILE] [--out FILE] [--report FILE] [--max-pages N] [--refresh]
+                          [--now ISO]
+Exit 0 always when the centre was readable; 2 when it was not (nothing written).
+"""
+import argparse
+import datetime as dt
+import difflib
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
+CENTRE_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/match_center.json'
+CENTRE_FILE = os.path.join(ROOT, 'match_center.json')
+FG_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
+STATS = os.path.join(ROOT, 'match_stats.json')
+CROSSWALK = os.path.join(ROOT, 'ys_365_crosswalk.json')
+OUT = os.path.join(ROOT, 'data', 'score_backfill.json')
+CACHE = os.path.join(ROOT, '.score_cache')
+
+UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+DELAY = 0.6                 # one GET per page, polite spacing
+MAX_PAGES = 120             # per run; a backfill is not urgent enough to hammer a source
+KICK_WINDOW_MIN = 45        # a 365 listing row is only a candidate this close to our kickoff
+NAME_MIN = 0.85             # both team names must score at least this against the listing's names
+NAME_MARGIN = 0.08          # and beat the runner-up by this much, or the fixture is ambiguous
+SIDE_MIN = 0.80             # a page's two names must match ours one way round at least this well
+COMP_MIN = 0.65             # a name-matched game must play in a competition whose name resembles ours
+C365 = ('appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1')
+ALLSCORES = 'https://webws.365scores.com/web/games/allscores/?' + C365 + '&startDate=%s&endDate=%s'
+YS_MATCH = 'https://www.ysscores.com/ar/match/%s/x'
+FG_MATCH = 'https://www.filgoal.com/matches/%s'
+
+VOID_STATUSES = ('postponed', 'cancelled', 'canceled', 'abandoned', 'suspended')
+VOID_WORDS = ('postponed', 'postponement', 'cancelled', 'canceled', 'abandoned', 'suspended',
+              'مؤجل', 'مؤجلة', 'تأجيل', 'تأجلت', 'تم التأجيل', 'ملغاة', 'ملغي', 'ألغيت', 'إلغاء', 'الغيت',
+              'متوقّف', 'متوقف', 'توقف', 'تركت')
+ENDED_WORDS = ('ended', 'full time', 'after extra time', 'after penalties',
+               'انتهت', 'انتهى', 'نهاية المباراة', 'بعد التمديد', 'بعد الوقت الإضافي', 'بعد ركلات الترجيح',
+               'ركلات الترجيح', 'فوز تقني')
+
+
+def now_utc():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def iso(t):
+    return t.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def parse_iso(s):
+    if not s:
+        return None
+    try:
+        return dt.datetime.fromisoformat(str(s).replace('Z', '+00:00')).astimezone(dt.timezone.utc)
+    except ValueError:
+        return None
+
+
+# ------------------------------------------------------------------ names
+def norm_name(s):
+    """Same folding the crosswalk builder uses, so 'إشتريلا أمادورا' and 'إستريلا دا أمادورا' meet."""
+    if not s:
+        return ''
+    s = unicodedata.normalize('NFKC', str(s))
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = re.sub(r'[أإآ]', 'ا', s)
+    s = s.replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
+    return re.sub(r'[^\w]+', '', s).lower()
+
+
+def name_sim(a, b):
+    """How much two names are the same string. A source spells a club its own way; the kickoff decides the
+    rest, so this only has to separate two clubs playing at the same minute."""
+    na, nb = norm_name(a), norm_name(b)
+    if not na or not nb:
+        return 0.0
+    if na == nb:
+        return 1.0
+    if na in nb or nb in na:
+        return 0.93
+    return difflib.SequenceMatcher(None, na, nb).ratio()
+
+
+STOPWORDS = ('ال', 'نادي', 'فريق', 'كلوب', 'اف', 'سي', 'fc', 'club', 'sc')
+
+
+def name_tokens(s):
+    t = unicodedata.normalize('NFKC', str(s or '')).lower()
+    t = re.sub(r'[\u064b-\u0652\u0640]', '', t)
+    t = re.sub(r'[أإآ]', 'ا', t).replace('ى', 'ي').replace('ة', 'ه')
+    out = []
+    for w in re.split(r'[^\w]+', t):
+        if len(w) > 1 and w not in STOPWORDS:
+            out.append(w)
+    return out
+
+
+def token_sim(a, b):
+    """The share of the shorter name's words that the other name carries, either way round.
+
+    'نجم المتلوي' against 'النجم الرياضي بالمتلوي', or 'جل فيسنتي' against 'جيل فيسنتي بارسيلوش', are the
+    same club spelled at different lengths - a character ratio cannot see that, the words can.
+    """
+    ta, tb = name_tokens(a), name_tokens(b)
+    if not ta or not tb:
+        return 0.0
+    short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    hit = sum(1 for t in short
+              if any(t in x or x in t or difflib.SequenceMatcher(None, t, x).ratio() >= 0.75 for x in long_))
+    return hit / float(len(short))
+
+
+def team_sim(a, b):
+    """A club name score that ranks an exact or contained name above word agreement, and word agreement above
+    a loose character ratio."""
+    return max(name_sim(a, b), 0.92 * token_sim(a, b))
+
+
+def script_of(s):
+    """arabic | latin | other - two names in different scripts cannot be compared as strings."""
+    t = str(s or '')
+    if re.search(r'[\u0600-\u06ff]', t):
+        return 'arabic'
+    if re.search(r'[A-Za-z]', t):
+        return 'latin'
+    return 'other'
+
+
+def competition_agrees(ours, theirs):
+    """(ok, note). A competition name is a second check on a name-matched game, but only when both names are
+    in one script: the centre carries a few competitions in Latin ('CAF Confederation Cup') that 365 names in
+    Arabic, and that is a naming difference, not a contradiction."""
+    if script_of(ours) != script_of(theirs) or script_of(ours) == 'other':
+        return True, 'competition unverified (names in different scripts)'
+    s = team_sim(ours, theirs)
+    return (s >= COMP_MIN), 'competition %.2f' % s
+
+
+def words_in(text, words):
+    t = str(text or '').strip().lower()
+    return any(w in t for w in words)
+
+
+def void_state(*texts):
+    for t in texts:
+        if words_in(t, VOID_WORDS):
+            for w in ('ملغاة', 'ملغي', 'ألغيت', 'إلغاء', 'cancel', 'abandon', 'suspend'):
+                if w in str(t).lower():
+                    return 'cancelled'
+            return 'postponed'
+    return None
+
+
+# ------------------------------------------------------------------ fetching
+class FetchFailed(Exception):
+    """A page that could not be read. Cached, so a re-run does not ask for the same 404 again."""
+
+    def __init__(self, code, url):
+        super().__init__('%s %s' % (code, url))
+        self.code = code
+        self.url = url
+
+
+def get(url, key, refresh=False):
+    os.makedirs(CACHE, exist_ok=True)
+    p = os.path.join(CACHE, key)
+    err = p + '.err'
+    if not refresh:
+        if os.path.exists(p):
+            with open(p, encoding='utf-8') as f:
+                return f.read()
+        if os.path.exists(err):
+            with open(err, encoding='utf-8') as f:
+                raise FetchFailed(int((f.read() or '0').strip() or 0), url)
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            body = r.read().decode('utf-8', 'ignore')
+    except urllib.error.HTTPError as e:
+        with open(err, 'w', encoding='utf-8') as f:
+            f.write(str(e.code))
+        raise FetchFailed(e.code, url)
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(body)
+    time.sleep(DELAY)
+    return body
+
+
+def get_json(url, key, refresh=False):
+    return json.loads(get(url, key, refresh))
+
+
+# ------------------------------------------------------------------ reading a page
+def strip_tags(s):
+    return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', s or '')).strip()
+
+
+def as_goals(v):
+    """A goal count, or None. The sources print -1 for 'no score' and that is not a number of goals."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v if v >= 0 else None
+    if isinstance(v, float):
+        return int(v) if v >= 0 and v == int(v) else None
+    s = str(v if v is not None else '').strip()
+    if not s:
+        return None
+    try:
+        n = int(s)
+    except ValueError:
+        return None
+    return n if n >= 0 else None
+
+
+def parse_filgoal(body, fid):
+    """The two score blocks, the status span and the two team names the page prints beside them.
+
+    filgoal prints the goals inside <b class=home-score>, and the names in the two team blocks (div.f /
+    div.s), which is what lets a page be read the right way round when it lists the fixture the other way.
+    """
+    out = {'source': 'filgoal', 'url': FG_MATCH % fid, 'read_at_utc': iso(now_utc()), 'names': [None, None]}
+    for side in ('home', 'away'):
+        m = re.search(r'<b class="%s-score"[^>]*>(.*?)</b>' % side, body, re.S)
+        out['home' if side == 'home' else 'away'] = as_goals(strip_tags(m.group(1))) if m else None
+        blk = re.search(r'<div class="%s">(.*?)</div>' % ('f' if side == 'home' else 's'), body, re.S)
+        if blk:
+            n = re.search(r'<strong>(.*?)</strong>', blk.group(1), re.S)
+            out['names'][0 if side == 'home' else 1] = strip_tags(n.group(1)) if n else None
+    st = re.search(r'<span class="status[^"]*"[^>]*>(.*?)</span>', body, re.S)
+    out['status_text'] = strip_tags(st.group(1)) if st else None
+    return out
+
+
+def parse_ysscores(body, mid):
+    """The ysscores match page.
+
+    The page's own title is the one place that carries both team names and the result together:
+    'نتيجة مباراة <home> و<away> 2-1 | <competition>'. The id-keyed score elements live_job.py reads are not
+    on these pages any more (0 of 65 pages read on 2026-12-07 carried one), so the title is read first and the
+    id-keyed elements stay as the fallback.
+    """
+    out = {'source': 'ysscores', 'url': YS_MATCH % mid, 'read_at_utc': iso(now_utc()), 'names': [None, None]}
+    t = re.search(r'<title>(.*?)</title>', body, re.S)
+    title = strip_tags(t.group(1)) if t else ''
+    m = re.search(r'نتيجة مباراة\s+(.+?)\s+و\s*(.+?)\s+(\d+)\s*-\s*(\d+)', title)
+    if m:
+        out['names'] = [m.group(1).strip(), m.group(2).strip()]
+        out['home'], out['away'] = int(m.group(3)), int(m.group(4))
+        out['status_text'] = title
+        out['ended_hint'] = True
+    else:
+        for side in ('home', 'away'):
+            mm = re.search(r'id="%s-score-%s"[^>]*>(\d+)<' % (side, mid), body)
+            out[side] = as_goals(mm.group(1)) if mm else None
+        st = re.search(r'id="between-time-%s"[^>]*>(.*?)</span>' % mid, body, re.S) or \
+            re.search(r'id="match-detail-status-end-%s"[^>]*>(.*?)</span>' % mid, body, re.S)
+        out['status_text'] = strip_tags(st.group(1)) if st else None
+    if 'مباشر' in title or 'لم تبدأ' in title:
+        out['live_hint'] = True
+    return out
+
+
+def parse_365(g):
+    """One game row out of the day listing. statusGroup 4 is the listing's own 'ended'."""
+    h = g.get('homeCompetitor') or {}
+    a = g.get('awayCompetitor') or {}
+    return {'source': '365scores',
+            'url': 'https://webws.365scores.com/web/game/?gameId=%s' % g.get('id'),
+            'read_at_utc': iso(now_utc()),
+            'home': as_goals(h.get('score')),
+            'away': as_goals(a.get('score')),
+            'status_text': g.get('statusText'),
+            'status_group': g.get('statusGroup'),
+            'game_id': g.get('id'),
+            'names': [h.get('name'), a.get('name')],
+            'competition': g.get('competitionDisplayName'),
+            'start_utc': g.get('startTime')}
+
+
+def read_status(read):
+    """ended | postponed | cancelled | live | not_started | unknown - what the source says the state is."""
+    v = void_state(read.get('status_text'))
+    if v:
+        return v
+    if read.get('live_hint'):
+        return 'live'
+    if read.get('ended_hint'):
+        return 'ended'
+    if words_in(read.get('status_text'), ENDED_WORDS):
+        return 'ended'
+    if read.get('source') == '365scores' and read.get('status_group') == 4:
+        return 'ended'
+    if read.get('source') == '365scores' and read.get('status_group') == 3:
+        return 'live'
+    return 'unknown'
+
+
+def score_pair(read):
+    h, a = as_goals(read.get('home')), as_goals(read.get('away'))
+    if h is None or a is None:
+        return None
+    return (h, a)
+
+
+def orient(read, row):
+    """Put a source's goal counts on our sides, or say the page is not this fixture.
+
+    A page can print the fixture the other way round: filgoal listed كربلاء - غاز الشمال with 0-1 for a row
+    whose home side is غاز الشمال, so the result agreed with 365scores (غاز الشمال 1-0) and a naive side-by-side
+    comparison called it a disagreement. The two team names decide which way round a page is, and a page whose
+    names match neither way is not this fixture and is thrown away.
+    """
+    names = read.get('names') or [None, None]
+    pair = score_pair(read)
+    if pair is None:
+        return dict(read, side_order=None), 'no score on the page'
+    if not names[0] and not names[1]:
+        return dict(read, side_order=None), 'page carries no team names'
+    straight = min(team_sim(row.get('home_ar'), names[0]), team_sim(row.get('away_ar'), names[1]))
+    crossed = min(team_sim(row.get('home_ar'), names[1]), team_sim(row.get('away_ar'), names[0]))
+    if max(straight, crossed) < SIDE_MIN:
+        return None, 'page teams do not match this fixture (%.2f straight / %.2f crossed)' % (straight, crossed)
+    if crossed > straight:
+        out = dict(read)
+        out['home'], out['away'] = pair[1], pair[0]
+        out['side_order'] = 'flipped'
+        return out, 'the page prints the fixture the other way round'
+    return dict(read, side_order='straight'), 'straight'
+
+
+# ------------------------------------------------------------------ selecting what to read
+def kickoff(row):
+    return parse_iso(row.get('kickoff_utc'))
+
+
+def has_score(row):
+    s = row.get('score') if isinstance(row.get('score'), dict) else {}
+    return isinstance(s.get('home'), int) and isinstance(s.get('away'), int) and \
+        not isinstance(s.get('home'), bool) and not isinstance(s.get('away'), bool)
+
+
+def select(rows, now):
+    """(candidates, skipped). A candidate is a fixture that has kicked off, carries no score, and is not a
+    void fixture. Everything else is skipped with the reason it was skipped."""
+    cands, skipped = [], []
+    for r in rows:
+        k = kickoff(r)
+        if not k:
+            skipped.append({'match_key': r.get('match_key'), 'reason': 'no kickoff time'})
+            continue
+        if k > now:
+            skipped.append({'match_key': r.get('match_key'), 'reason': 'kickoff is in the future'})
+            continue
+        if has_score(r):
+            skipped.append({'match_key': r.get('match_key'), 'reason': 'already has a score'})
+            continue
+        st = str(r.get('status') or '').strip().lower()
+        if st in VOID_STATUSES:
+            skipped.append({'match_key': r.get('match_key'), 'reason': 'status is %s' % st})
+            continue
+        cands.append(r)
+    return cands, skipped
+
+
+def competition_table(rows, now):
+    """Per competition: past fixtures, how many carry a score, how many do not, and whether the competition
+    has any coverage at all. This is the difference between a whole competition nobody covers and a gap."""
+    past = [r for r in rows if kickoff(r) and kickoff(r) <= now]
+    out = {}
+    for r in past:
+        c = r.get('competition_ar') or '(no competition)'
+        e = out.setdefault(c, {'competition_ar': c, 'past': 0, 'scored': 0, 'missing': 0})
+        e['past'] += 1
+        if has_score(r):
+            e['scored'] += 1
+        else:
+            e['missing'] += 1
+    for e in out.values():
+        e['coverage'] = 'none' if e['scored'] == 0 else ('gap' if e['missing'] else 'full')
+    return sorted(out.values(), key=lambda e: (-e['missing'], -e['past'], e['competition_ar']))
+
+
+# ------------------------------------------------------------------ resolving a fixture to a page
+def keys_of(row):
+    return [k for k in [row.get('match_key')] + list(row.get('legacy_keys') or []) if k]
+
+
+def canon_ids(row):
+    parts = str(row.get('canon') or '').split('|')
+    if len(parts) == 3:
+        return parts[1], parts[2]
+    return None, None
+
+
+def filgoal_id(row, fg_pages):
+    for k in keys_of(row):
+        rec = fg_pages.get(k) or {}
+        if rec.get('filgoal_match_id'):
+            return str(rec['filgoal_match_id'])
+    for field in ('source_url', 'verified_url'):
+        m = re.search(r'filgoal\.com/matches/(\d+)', str(row.get(field) or '') or
+                      str((row.get('score') or {}).get(field) or ''))
+        if m:
+            return m.group(1)
+    return None
+
+
+def ys_match_id(row, stats_ids):
+    for k in keys_of(row):
+        if stats_ids.get(k):
+            return str(stats_ids[k])
+    m = re.search(r'ysscores\.com/ar/match/(\d+)', str(row.get('source_url') or ''))
+    return m.group(1) if m else None
+
+
+def game_utc(g):
+    return parse_iso(g.get('startTime'))
+
+
+def pick_game(row, games, crosswalk):
+    """The one game in the day listing that is this fixture, or (None, reason, evidence).
+
+    Exact evidence first: both sides' ys ids resolve through ys_365_crosswalk to competitor ids and one game
+    carries that pair. Otherwise the kickoff narrows the listing to the games played at that minute and both
+    team names have to agree - a name alone is never evidence, and two candidates is not a choice.
+    """
+    t = kickoff(row)
+    window = dt.timedelta(minutes=KICK_WINDOW_MIN)
+    near = [g for g in games if game_utc(g) and abs((game_utc(g) - t).total_seconds()) <= window.total_seconds()]
+    if not near:
+        return None, 'no game in the day listing within %d minutes of the kickoff' % KICK_WINDOW_MIN, None
+    h, a = canon_ids(row)
+    ch, ca = crosswalk.get(h), crosswalk.get(a)
+    if ch and ca:
+        exact = [g for g in near
+                 if str((g.get('homeCompetitor') or {}).get('id')) == str(ch)
+                 and str((g.get('awayCompetitor') or {}).get('id')) == str(ca)]
+        if len(exact) == 1:
+            g = exact[0]
+            ev = {'how': 'crosswalk pair', 'ys': [h, a], 'competitor_ids': [ch, ca],
+                  'names': [(g.get('homeCompetitor') or {}).get('name'),
+                            (g.get('awayCompetitor') or {}).get('name')]}
+            return g, 'crosswalk pair', ev
+    scored = []
+    for g in near:
+        hn = (g.get('homeCompetitor') or {}).get('name')
+        an = (g.get('awayCompetitor') or {}).get('name')
+        straight = min(team_sim(row.get('home_ar'), hn), team_sim(row.get('away_ar'), an))
+        crossed = min(team_sim(row.get('home_ar'), an), team_sim(row.get('away_ar'), hn))
+        comp = name_sim(row.get('competition_ar'), g.get('competitionDisplayName'))
+        scored.append((max(straight, crossed), g, 'straight' if straight >= crossed else 'crossed', comp))
+    scored.sort(key=lambda x: -x[0])
+    best = scored[0]
+    if best[0] < NAME_MIN:
+        return None, 'no game at that kickoff with both names matching (best %.2f)' % best[0], None
+    ok_comp, comp_note = competition_agrees(row.get('competition_ar'), best[1].get('competitionDisplayName'))
+    if not ok_comp:
+        return None, ('the game at that kickoff plays in %r, which is not %r'
+                      % ((best[1].get('competitionDisplayName') or ''), row.get('competition_ar'))), None
+    if len(scored) > 1 and (best[0] - scored[1][0]) < NAME_MARGIN:
+        return None, 'two games at that kickoff match equally well (%.2f vs %.2f)' % (best[0], scored[1][0]), None
+    g = best[1]
+    ev = {'how': 'names at that kickoff', 'score': round(best[0], 2), 'orientation': best[2],
+          'competition': comp_note,
+          'names': [(g.get('homeCompetitor') or {}).get('name'), (g.get('awayCompetitor') or {}).get('name')],
+          'runner_up': round(scored[1][0], 2) if len(scored) > 1 else None}
+    return g, 'names at that kickoff (%.2f, %s)' % (best[0], best[2]), ev
+
+
+# ------------------------------------------------------------------ the run
+def load_centre(src, refresh=False):
+    """The published centre. A URL is read live and falls back to the repo copy; a path is read as a file."""
+    if re.match(r'https?://', src or ''):
+        try:
+            body = get(src, 'centre.json', refresh)
+            doc = json.loads(body)
+            return doc, src
+        except Exception as e:  # noqa: BLE001 - the repo copy is the same file, one cycle behind
+            print('centre: %s unreadable (%s), reading %s' % (src, e, CENTRE_FILE))
+            src = CENTRE_FILE
+    with open(src, encoding='utf-8') as f:
+        return json.load(f), src
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--centre', default=CENTRE_URL, help='the published centre: URL or path')
+    ap.add_argument('--out', default=OUT)
+    ap.add_argument('--report', default=None, help='write the per-competition report here (markdown)')
+    ap.add_argument('--max-pages', type=int, default=MAX_PAGES)
+    ap.add_argument('--refresh', action='store_true', help='ignore the page cache')
+    ap.add_argument('--now', default=None)
+    a = ap.parse_args(argv)
+    now = parse_iso(a.now) if a.now else now_utc()
+
+    doc, src = load_centre(a.centre, a.refresh)
+    rows = doc.get('matches') or []
+    print('centre: %d rows from %s (updated_at %s)' % (len(rows), src, doc.get('updated_at')))
+
+    cands, skipped = select(rows, now)
+    table = competition_table(rows, now)
+    print('past fixtures with no score: %d (skipped %d)' % (len(cands), len(skipped)))
+    for e in table:
+        if e['missing']:
+            print('  %-34s past %3d  scored %3d  missing %3d  %s'
+                  % (e['competition_ar'][:34], e['past'], e['scored'], e['missing'], e['coverage']))
+
+    fg_pages = {}
+    try:
+        fg_pages = json.load(open(FG_PAGES, encoding='utf-8')).get('matches') or {}
+    except Exception as e:  # noqa: BLE001 - no page ids is a smaller backfill, not a failure
+        print('filgoal page ids: %s' % e)
+    stats_ids = {}
+    try:
+        st = json.load(open(STATS, encoding='utf-8'))
+        for row in st.get('matches') or []:
+            if row.get('match_key') and row.get('fotmob_match_id'):
+                stats_ids[row['match_key']] = str(row['fotmob_match_id'])
+        for old, new in (st.get('key_map') or {}).items():
+            if old in stats_ids and new not in stats_ids:
+                stats_ids[new] = stats_ids[old]
+    except Exception as e:  # noqa: BLE001
+        print('match_stats ids: %s' % e)
+    crosswalk = {}
+    try:
+        for p in json.load(open(CROSSWALK, encoding='utf-8')).get('pairs') or []:
+            if p.get('ys_id') and p.get('c365'):
+                crosswalk[p['ys_id']] = str(p['c365'])
+    except Exception as e:  # noqa: BLE001
+        print('crosswalk: %s' % e)
+
+    days = {}
+    pages = 0
+    filled, open_rows = {}, []
+    notes = {}          # match_key -> reasons gathered on the way, emitted only if the fixture stays open
+    stopped = {}        # source -> the code that stopped it (403/429); that source is not read again this run
+
+    def note(row, reason):
+        notes.setdefault(row.get('match_key'), []).append(reason)
+    for row in cands:
+        t = kickoff(row)
+        cairo = (t + dt.timedelta(hours=2)).date().isoformat()
+        reads = []
+
+        # 1. filgoal: the page this repo already bound to this fixture
+        fid = filgoal_id(row, fg_pages)
+        if fid and pages < a.max_pages and 'filgoal' not in stopped:
+            try:
+                reads.append(parse_filgoal(get(FG_MATCH % fid, 'fg_%s.html' % fid, a.refresh), fid))
+                pages += 1
+            except FetchFailed as e:
+                if e.code in (403, 429):
+                    stopped['filgoal'] = e.code
+                else:
+                    note(row, '%s unreadable: %s' % (FG_MATCH % fid, e))
+
+        # 2. ysscores: the match id match_stats already resolved for this fixture
+        mid = ys_match_id(row, stats_ids)
+        if mid and pages < a.max_pages and 'ysscores' not in stopped:
+            try:
+                reads.append(parse_ysscores(get(YS_MATCH % mid, 'ys_%s.html' % mid, a.refresh), mid))
+                pages += 1
+            except FetchFailed as e:
+                if e.code in (403, 429):
+                    stopped['ysscores'] = e.code
+                else:
+                    note(row, '%s unreadable: %s' % (YS_MATCH % mid, e))
+
+        # 3. the 365 day listing, one request per Cairo date, shared by every fixture of that day
+        y, m, d = cairo.split('-')
+        ds = '%s/%s/%s' % (d, m, y)
+        if cairo not in days and '365scores' not in stopped:
+            try:
+                days[cairo] = get_json(ALLSCORES % (ds, ds), 'day_%s.json' % cairo, a.refresh).get('games') or []
+            except FetchFailed as e:
+                days[cairo] = []
+                if e.code in (403, 429):
+                    stopped['365scores'] = e.code
+                print('365 %s: %s' % (cairo, e))
+        elif cairo not in days:
+            days[cairo] = []
+        g, why, ev = pick_game(row, days.get(cairo) or [], crosswalk)
+        if g:
+            r365 = parse_365(g)
+            r365['match_evidence'] = ev or why
+            r365['match_evidence']['listing'] = ALLSCORES % (ds, ds)
+            reads.append(r365)
+        else:
+            note(row, 'no 365 game: %s' % why)
+
+        # decide from what was read
+        oriented = []
+        for r in reads:
+            o, side_note = orient(r, row)
+            if o is None:
+                note(row, '%s: %s' % (r['source'], side_note))
+                continue
+            o['side_note'] = side_note
+            oriented.append(o)
+        reads = oriented
+        ended = [r for r in reads if read_status(r) == 'ended' and score_pair(r)]
+        voided = [r for r in reads if read_status(r) in ('postponed', 'cancelled')]
+        if voided:
+            note(row, 'source says %s' % read_status(voided[0]))
+            continue
+        if not ended:
+            states = ', '.join('%s=%s' % (r['source'], read_status(r)) for r in reads) or 'no source page found'
+            note(row, 'no source says the match ended (%s)' % states)
+            continue
+        pairs = {score_pair(r) for r in ended}
+        if len(pairs) > 1:
+            note(row, 'sources disagree: %s' % '; '.join('%s %d-%d' % (r['source'], score_pair(r)[0], score_pair(r)[1])
+                                                          for r in ended))
+            continue
+        home, away = pairs.pop()
+        primary = ended[0]
+        rec = {'home': home, 'away': away,
+               'source': primary['source'],
+               'state': 'two_source_agree' if len(ended) > 1 else 'single_source_%s' % primary['source'],
+               'source_url': primary['url'],
+               'read_at_utc': primary['read_at_utc'],
+               'status': 'finished',
+               'sources': [{'source': r['source'], 'url': r['url'], 'read_at_utc': r['read_at_utc'],
+                            'score': list(score_pair(r)), 'status_text': r.get('status_text'),
+                            'side_order': r.get('side_order'), 'competition': r.get('competition'),
+                            'match_evidence': r.get('match_evidence')}
+                           for r in ended]}
+        if len(ended) > 1:
+            rec['verified_url'] = ended[1]['url']
+            rec['verified_at'] = ended[1]['read_at_utc']
+        filled[row['match_key']] = rec
+
+    # one entry per fixture that is still open: a fixture can miss on one source and again on another, and
+    # every one of those is the same unanswered question. A fixture that got a score is not open, whatever
+    # a secondary source did on the way.
+    merged = {}
+    for k, reasons in notes.items():
+        if k in filled:
+            continue
+        merged[k] = {'match_key': k, 'reasons': reasons}
+    comp_of = {r.get('match_key'): r.get('competition_ar') for r in rows}
+    for k, e in merged.items():
+        e['competition_ar'] = comp_of.get(k)
+        e['reason'] = '; '.join(e.pop('reasons'))
+    open_rows = sorted(merged.values(), key=lambda e: (e.get('competition_ar') or '', e['match_key']))
+
+    # ---- the file the centre builder consumes
+    out = {'schema': 'score-backfill/1',
+           'generated_at': iso(now),
+           'centre_source': src,
+           'centre_updated_at': doc.get('updated_at'),
+           'rule': ('A row is written only when a source page says the match ended and both goal counts are '
+                    'numbers, and every row keeps the page URL and the read time it came from. A score a row '
+                    'already carries is never touched, a postponed or cancelled fixture is never filled, and '
+                    'a disagreement between two sources stays open instead of being averaged or picked.'),
+           'rows': filled,
+           'open': open_rows,
+           'competitions': table,
+           'counts': {'candidates': len(cands), 'filled': len(filled), 'open': len(open_rows),
+                      'skipped': len(skipped), 'pages_read': pages, 'days_read': len(days)},
+           'stopped_sources': stopped}
+    with open(a.out, 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+        f.write('\n')
+    print('wrote %s: filled %d of %d, %d open, %d pages read'
+          % (a.out, len(filled), len(cands), len(open_rows), pages))
+
+    if a.report:
+        with open(a.report, 'w', encoding='utf-8') as f:
+            f.write(report_md(out, rows, now))
+        print('wrote %s' % a.report)
+    return 0
+
+
+def report_md(out, rows, now):
+    """Before and after, per competition, plus why each open fixture is still open."""
+    filled = out['rows']
+    lines = ['# Score backfill', '',
+             'Centre: %s (updated_at %s). Read at %s.' % (out['centre_source'], out['centre_updated_at'],
+                                                         out['generated_at']), '',
+             '| competition | past | had a score | no score before | filled | still open | coverage |',
+             '| --- | ---: | ---: | ---: | ---: | ---: | --- |']
+    per_comp_filled, per_comp_open = {}, {}
+    key_comp = {r.get('match_key'): (r.get('competition_ar') or '(no competition)') for r in rows}
+    for k in filled:
+        c = key_comp.get(k, '(unknown)')
+        per_comp_filled[c] = per_comp_filled.get(c, 0) + 1
+    for o in out['open']:
+        c = key_comp.get(o.get('match_key'), '(unknown)')
+        per_comp_open[c] = per_comp_open.get(c, 0) + 1
+    tot = {'past': 0, 'scored': 0, 'missing': 0, 'filled': 0, 'open': 0}
+    for e in out['competitions']:
+        c = e['competition_ar']
+        f, o = per_comp_filled.get(c, 0), per_comp_open.get(c, 0)
+        tot['past'] += e['past']; tot['scored'] += e['scored']; tot['missing'] += e['missing']
+        tot['filled'] += f; tot['open'] += o
+        if not (e['missing'] or f):
+            continue
+        lines.append('| %s | %d | %d | %d | %d | %d | %s |'
+                     % (c, e['past'], e['scored'], e['missing'], f, o, e['coverage']))
+    lines.append('| **all** | **%d** | **%d** | **%d** | **%d** | **%d** | |'
+                 % (tot['past'], tot['scored'], tot['missing'], tot['filled'], tot['open']))
+    lines += ['', '## Still open', '']
+    for o in out['open']:
+        lines.append('- `%s` - %s' % (o.get('match_key'), o.get('reason') or o.get('error') or o.get('stage')))
+    return '\n'.join(lines) + '\n'
+
+
+if __name__ == '__main__':
+    sys.exit(main())

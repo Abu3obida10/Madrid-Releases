@@ -46,6 +46,7 @@ CHANNELS = os.path.join(ROOT, 'match_channels.json')
 VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
+SCORE_BACKFILL = os.path.join(ROOT, 'data', 'score_backfill.json')
 CORRECTIONS = os.path.join(ROOT, 'data', 'channel_corrections.json')
 SAT_LAYER = os.path.join(ROOT, 'match_satellite_verified.json')
 FREQ = os.path.join(ROOT, 'channels_frequencies.json')
@@ -773,6 +774,74 @@ def load_ys_ref():
     return out
 
 
+def load_score_backfill():
+    """Scores read off a source page for fixtures the live window left behind, from scripts/backfill_scores.py.
+
+    Why (parent 2026-12-07): 100 of the 342 past fixtures on the centre had no score. A score arrives from the
+    live lane, from a correction, or from the filgoal/ysscores read around kickoff, so a fixture added after its
+    matchday never got one. That reader goes back to the page and writes what it read here, with the page URL and
+    the read time; this builder is still the only writer of match_center.json. Keyed by the row's own key.
+    """
+    out = {}
+    try:
+        doc = load(SCORE_BACKFILL)
+    except Exception:  # noqa: BLE001 - no backfill is not an error, it fills nothing
+        return {}
+    for k, r in (doc.get('rows') or {}).items():
+        if not isinstance(r, dict):
+            continue
+        if not (isinstance(r.get('home'), int) and isinstance(r.get('away'), int)):
+            continue
+        if not r.get('source_url') or not r.get('read_at_utc'):
+            continue        # a score with no page behind it is not evidence and is not applied
+        out[k] = r
+    return out
+
+
+def apply_score_backfill(rec, sb):
+    """Fill a score that no lane gave. Never overwrites one, never fills a void fixture, and keeps the proof.
+
+    The row keeps the page URL and the read time the score came from, in the same fields a live-lane score uses
+    (source_url / read_at_utc on the row, verified_url / verified_at on score), so a reader cannot tell a
+    backfilled score from any other proved score - and can still find the page it came from.
+    """
+    if not sb:
+        return 0
+    old = rec.get('score') if isinstance(rec.get('score'), dict) else {}
+    if isinstance(old.get('home'), int) and isinstance(old.get('away'), int):
+        return 0
+    if isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int):
+        return 0
+    if str(rec.get('status') or '').strip().lower() in ('postponed', 'cancelled', 'canceled', 'abandoned'):
+        return 0
+    rec['score_home'] = sb['home']
+    rec['score_away'] = sb['away']
+    score = dict(old)
+    score['home'] = sb['home']
+    score['away'] = sb['away']
+    score['source'] = sb.get('source')
+    score['side_basis'] = sb.get('side_basis') or 'page_side_order'
+    score['as_of'] = sb['read_at_utc']
+    score['verified_url'] = sb.get('verified_url') or sb['source_url']
+    score['verified_at'] = sb.get('verified_at') or sb['read_at_utc']
+    if 'ticks_agree' not in score:
+        score['ticks_agree'] = None
+    rec['score'] = score
+    rec['source_url'] = sb['source_url']
+    rec['read_at_utc'] = sb['read_at_utc']
+    # A score filled here did not read the goals. An empty scorers object says 'there were none' on a finished
+    # row, which would put a 2-2 on the card with no goalscorer under it - so an empty one becomes unknown
+    # (null), the value the file already uses for 'genuinely unknown'.
+    sc = rec.get('scorers')
+    if isinstance(sc, dict) and not (sc.get('home') or sc.get('away')):
+        rec['scorers'] = None
+    rec['state'] = sb.get('state') or rec.get('state')
+    if sb.get('status') == 'finished' and str(rec.get('status') or '').strip().lower() not in ('finished', 'live'):
+        rec['status'] = 'finished'
+        rec['minute'] = None
+    return 1
+
+
 def apply_ys_ref(rec, ys_ref):
     """Fill an empty referee_ar from the page. Never overwrites a referee another source already gave."""
     if ys_ref and not rec.get('referee_ar'):
@@ -826,8 +895,16 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
 
     vr_rows = load_venue_ref()
     ys_rows = load_ys_ref()
+    sb_rows = load_score_backfill()
     venue_filled = [0]
     ys_ref_filled = [0]
+    score_filled = [0]
+
+    def sb_of(rec):
+        for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+            if k and k in sb_rows:
+                return sb_rows[k]
+        return None
 
     def ys_of(rec):
         for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
@@ -861,6 +938,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
+        score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         out.append(rec)
 
     for ch in added_from_channels:
@@ -890,6 +968,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['legacy_keys'] = [a for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])) if a] or None
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
+        score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         out.append(rec)
 
     # every row carries the three channel fields explicitly, whatever path built it: a row with no channel has
@@ -961,6 +1040,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    live_matched=len(live_for), scorers_matched=len(sc_for),
                    ticks=len(ticks), venue_filled=venue_filled[0], venue_layer=len(vr_rows),
                    referee_from_ys=ys_ref_filled[0], ys_layer=len(ys_rows),
+                   score_backfilled=score_filled[0], score_backfill_rows=len(sb_rows),
                    corrections=corrections_applied, merged=len(merged_keys), held=len(held_keys),
                    ids_refused=refused_ids)
     return doc, summary

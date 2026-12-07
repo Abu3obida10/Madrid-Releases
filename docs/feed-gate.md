@@ -90,6 +90,15 @@ carries none), and the first run after a fresh history has nothing to compare ag
 starts on the second run. Re-fetching is still the only honest answer to a file you do not trust:
 this catches a frozen stamp after the fact, it does not prevent one.
 
+## The lineup shards
+
+`lineups_YYYYMMDD.json` is checked as one group, `lineups_shards`, for the seven days from today (Africa/Cairo). It fails
+on `shard_window_missing` (a day in the window has no file), `shard_behind_index` (the shard's `index_updated_at` is older
+than `lineups_index.json`'s `updated_at`, so it was built from a stale index), `shard_state` (a `standard` match with no
+lineup, or any other state carrying one), `shard_counts` (the counts do not equal the matches by state) and `shard_date`
+(the date inside the file is not the one in its name), `shard_dead_key` (a match whose key `match_center.json` no longer carries). `shard_state` also fails a `predicted` match whose `predicted` block carries no XI, and any other state carrying one. Past days are not checked. The check lives in
+`check_lineup_shards` and is covered by `tests/test_lineup_shards.py`.
+
 ## The fail lines, and where they come from
 
 Every number in `limits.json` was measured against the last six commits of each file

@@ -180,11 +180,11 @@ curl -sS https://madrid-live.mostafahassan1582000.workers.dev/v1/file/<name>.jso
 git show <commit>:<name> | sha256sum
 ```
 
-and pull it after the cache has aged out (about a minute), not in the seconds after the push. If the two shas match,
+and pull it after the cache has aged out (about two minutes, measured 2026-12-07: a new root name answered unknown_file at +20s, +50s and +80s and 200 at about +110s; a deleted name kept answering 200 for 90s and was 404 by 4 minutes), not in the seconds after the push. If the two shas match,
 the publish landed, whatever the headers say.
 
 What this is not: there is no publish job to wait for. The worker reads the repo on demand (`x-source: repo-fresh`) and
-serves the root file it finds, so a commit to a served data file reaches the app within about a minute.
+serves the root file it finds, so a commit to a served data file reaches the app in about two minutes (see the measurement above).
 
 **Serving is not the same as registering.** The worker keeps its own list of servable names, and a file it has never
 heard of answers `{"ok":false,"error":"unknown_file"}` (35 bytes) - which is what `match_details_index.json` and every
@@ -509,3 +509,57 @@ What is not affected: live scores. The app polls the worker's own live_ticks end
 itself, so a live score never waits for a GitHub run. The cadence touches the static files only - fixtures,
 channels, stats, tables, news - which is why the honest fallback on a quiet evening is to say the card may be
 behind rather than to paper over it.
+
+## A new root file needs no deploy, and the listing is not the truth
+
+Measured 2026-12-07 with a throwaway root file (`_probe_serving.json`, 62 bytes, pushed and removed in one script): the
+worker's registry reads names from the repo, so a new root name is served without a redeploy. Timing: unknown_file at
++20s, +50s and +80s, 200 with the committed bytes at about +110s. A name under a subdirectory (`lineups/x.json`) has no
+handler at all; `/v1/raw`, `/v1/repo`, `/v1/data`, `/v1/files/<path>` and `/v1/file/<dir>/<name>` all miss.
+
+Two traps for whoever reads the worker at 2am:
+
+* **`/v1/files` keeps names it has seen.** After the probe file was deleted, the listing still named it (`served: repo`,
+  `dyn_only`) and `count` stayed one higher, while `/v1/file/_probe_serving.json` was 404 unknown_file by about four
+  minutes. The listing is a diagnostic of what the worker has registered; only `/v1/file/<name>` says what is served.
+* **A deleted name keeps answering for a couple of minutes.** Check removal after the cache has aged out, not at once.
+
+## Lineups are served as one root file per matchday
+
+`lineups_YYYYMMDD.json`, for today plus the next six days (seven files), dated in Africa/Cairo, which is the date in every
+match key. The app knows the date it is showing, so it builds the name and needs no index first. A day with no fixtures is
+still a file with zero matches, so a screen that was off for two days never asks for a missing name. History is not built.
+
+Size, measured on the data that existed: 2026-12-05, 78 matches (69 with an XI), 825,285 bytes with photo URLs (128,843
+gzipped); 2026-12-06, 66 matches, 485,356 bytes. A shard for a day with no announced XI is about 1.4 KB. The bundle of all
+266 per-match files would have been 4.6 MB, which is why this is per day.
+
+The contract, and it is not negotiable because it is the defect the night was spent on: every match carries an explicit
+`state` (`standard`, `predicted`, `predicted_not_carried`, `lastStarting11`, `unavailable`, `none`, `no_starters` (the source says announced but lists nobody), `not_read`, `read_error`), and `lineup` is
+`null` unless the state is `standard`. An empty array is never written, because it reads as an answer.
+
+A predicted XI is data, not a team sheet. It rides in a separate `predicted` object on the match (checked_at, first_seen_utc,
+source, both sides with formation, `status_label_ar` متوقعة, starters, bench and photos); `lineup` stays announced-only, so
+a predicted XI can never render as a team sheet and the app still gets the players. The first version of the builder
+hard-nulled every state but `standard` and threw a fetched XI away at the last step. The source is `expected_lineups.json`
+(or `--predicted PATH`); a predicted match with no source row is `predicted_not_carried`, never `predicted` with nothing in it,
+and the gate fails `predicted` without its XI.
+
+The fixture list is the feed's (`match_center.json`), not the index's. An index entry whose key the feed no longer uses (old
+team-id forms left by an identity correction inflated 2026-12-07 from 12 to 16 matches) cannot reach a shard; it is counted
+in `dropped_index_keys`, and the gate fails a shard match whose key the feed lacks (`shard_dead_key`). A feed fixture the
+index has never seen is `not_read`.
+
+One owner per `lineup_type`: an index entry carrying `source: 365scores` is the 365scores lane's, and
+`build_match_details.py` leaves it alone (`is_owned`, counted as `kept_owned_by_365`) instead of resetting it to
+`lastStarting11` / `not_read` on the next FotMob refresh. A real change of state goes through the owner.
+
+Provenance is inside the file: `index_updated_at` (the `lineups_index.json` it was built from), `generated_at` and
+`updated_at` (when these bytes were written) and `counts` (matches by state). A reader can tell a stale shard from a
+quiet day without trusting a filename.
+
+Writer: `scripts/build_lineups_day.py --window`, run as the LAST step of the lane that owns `lineups/` and
+`lineups_index.json`, never as a second job racing it. It rewrites only a shard whose content changed (the write stamps
+do not count), so a quiet cycle commits nothing. `scripts/make_state.py` registers the day files by pattern, covered by
+`tests/test_lineup_shards.py`. The feed gate fails the run on a missing day in the window, on a shard built from an older
+index than the one in the tree, and on a lineup that does not match its state (see `docs/feed-gate.md`).

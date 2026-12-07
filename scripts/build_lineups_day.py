@@ -8,20 +8,74 @@ Honest about what it does not know: every match carries an explicit `state`. Onl
 lineup; predicted / lastStarting11 / unavailable / none / not_read / read_error carry `lineup: null`, never an empty
 array that reads like a real answer.
 
-usage: build_lineups_day.py YYYY-MM-DD [--out PATH] [--no-photos]
+Provenance lives inside the file: `index_updated_at` (the lineups_index.json this was built from), `generated_at` /
+`updated_at` (when these bytes were written) and `counts` (matches by state). A reader, and the feed gate, can tell a
+stale shard from a quiet day without trusting a filename.
+
+The served window is today plus the next six days, seven files, dated in Africa/Cairo (the date in every match key).
+A day with no fixtures is still a file with zero matches, so a TV that has been off for two days never asks for a
+missing name. History is not built: a shard for a past day is left as it was.
+
+A predicted XI is data worth keeping and a team sheet it is not. It rides in a separate `predicted` object per match
+(checked_at, first_seen_utc, source, both sides with formation, status_label_ar, starters, bench, photos), while `lineup`
+stays announced-only, so a predicted XI can never render as a team sheet. The predicted source is expected_lineups.json
+(a `fixtures` list keyed by match_key, written by the 365scores lane); `--predicted PATH` points at another copy. When a
+match is predicted and no source row is available the state is `predicted_not_carried`, never `predicted` with nothing in
+it: throwing the XI away at the last step and still calling it predicted is the defect this prevents.
+
+The fixture list is the feed's (match_center.json), not the index's: an index entry whose key the feed no longer uses
+(old team-id forms left by an identity correction) cannot reach a shard, and is counted in `dropped_index_keys`. A
+feed fixture the index has never seen is `not_read`.
+
+usage: build_lineups_day.py --window [N] [--today YYYY-MM-DD] [--predicted PATH]     the lane's last step; rewrites only shards that changed
+       build_lineups_day.py YYYY-MM-DD [--out PATH] [--no-photos]    one day
 """
-import json, os, sys
+import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import publish_stamp
+import publish_stamp  # noqa: F401  (stamps follow publish_stamp.now_z)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def state_of(m):
     lt = m.get("lineup_type")
+    if lt == "standard" and not m.get("file"):
+        return "no_starters"  # the source says announced but carries no starters (the index note says so): not an XI
     if lt in ("standard", "predicted", "lastStarting11", "unavailable", "none"):
         return lt
     return "read_error" if m.get("error") else "not_read"
+
+
+def predicted_block(row):
+    def side(s):
+        s = s or {}
+        return {
+            "team_name_ar": s.get("team_name_ar"), "status": s.get("status"),
+            "status_label_ar": s.get("status_label_ar") or "متوقعة", "status_source_ar": s.get("status_source_ar"),
+            "formation": s.get("formation"), "single_source": s.get("single_source"), "sources_seen": s.get("sources_seen"),
+            "starters": [{k: p.get(k) for k in ("player_id", "shirt_number", "name_ar", "name_latin", "position",
+                                                 "position_ar", "photo", "x", "y")} for p in s.get("starters") or []],
+            "bench": [{k: p.get(k) for k in ("player_id", "shirt_number", "name_ar", "name_latin", "position", "photo")}
+                      for p in s.get("bench") or []],
+        }
+    h, a = row.get("home") or {}, row.get("away") or {}
+    return {"checked_at": row.get("checked_at"), "first_seen_utc": h.get("first_seen_utc") or a.get("first_seen_utc"),
+            "source": "365scores", "source_url": h.get("source_url") or a.get("source_url"),
+            "note": "predicted XI, not the team sheet: it can change on the same source hours before kickoff",
+            "home": side(h), "away": side(a)}
+
+
+def load_predicted(path):
+    """match_key -> source row, only rows that carry starters. Missing file: empty (and the state says so)."""
+    try:
+        doc = json.load(open(path))
+    except Exception:                      # noqa: BLE001
+        return {}
+    out = {}
+    for r in doc.get("fixtures") or []:
+        if r.get("match_key") and ((r.get("home") or {}).get("starters") or (r.get("away") or {}).get("starters")):
+            out[r["match_key"]] = r
+    return out
 
 
 def slim_side(side, photos):
@@ -39,41 +93,101 @@ def slim_side(side, photos):
     return out
 
 
-def build(date, photos=True):
-    idx = json.load(open(os.path.join(ROOT, "lineups_index.json")))
+def build(date, photos=True, root=None, predicted_path=None):
+    root = root or ROOT
+    idx = json.load(open(os.path.join(root, "lineups_index.json")))
+    feed = json.load(open(os.path.join(root, "match_center.json")))
+    feed_keys = {m.get("match_key") for m in feed.get("matches") or [] if m.get("match_key")}
+    pred = load_predicted(predicted_path or os.path.join(root, "expected_lineups.json"))
+    ent = idx["matches"]
     matches = {}
-    for key, m in sorted(idx["matches"].items()):
-        if key[:10] != date:
-            continue
+    for key in sorted(k for k in feed_keys if k[:10] == date):
+        m = ent.get(key) or {}
         st = state_of(m)
         rec = {"state": st, "lineup": None, "source": None, "read_at_utc": None}
         if st == "standard" and m.get("file"):
-            d = json.load(open(os.path.join(ROOT, m["file"])))
+            d = json.load(open(os.path.join(root, m["file"])))
             rec["source"] = {"name": d.get("lineup_source"), "url": d.get("source_url")}
             rec["read_at_utc"] = d.get("read_at_utc")
             rec["fotmob_match_id"] = d.get("fotmob_match_id")
             rec["lineup"] = {"home": slim_side(d["home"], photos), "away": slim_side(d["away"], photos)}
+        elif st == "predicted":
+            if key in pred:
+                rec["predicted"] = predicted_block(pred[key])
+            else:
+                rec["state"] = st = "predicted_not_carried"
+                rec["note"] = "the index says predicted but no predicted XI was available to this build"
+        elif st == "no_starters":
+            rec["note"] = m.get("note")
         elif st == "read_error":
             rec["error"] = m.get("error")
         matches[key] = rec
-    doc = {"schema": "lineups-day/1", "date": date, "updated_at": None,
+    dropped = sorted(k for k in ent if k[:10] == date and k not in feed_keys)
+    doc = {"schema": "lineups-day/1", "date": date, "updated_at": None, "generated_at": None,
            "index_updated_at": idx.get("updated_at"),
-           "note": "state is the source value; only standard carries a lineup. null lineup = unknown, not empty.",
-           "counts": {}, "matches": matches}
+           "note": "state is the source value; only standard carries a lineup (`lineup`). A predicted XI rides in "
+                   "`predicted`, never in `lineup`. null lineup = unknown, not empty.",
+           "counts": {}, "dropped_index_keys": len(dropped), "matches": matches}
     c = {}
     for r in matches.values():
         c[r["state"]] = c.get(r["state"], 0) + 1
     doc["counts"] = {"matches": len(matches), **c}
-    doc["updated_at"] = publish_stamp.now_z()
-    publish_stamp.touch(doc)
+    doc["generated_at"] = doc["updated_at"] = publish_stamp.now_z()
     return doc
 
 
+def cairo_today():
+    from zoneinfo import ZoneInfo
+    return datetime.datetime.now(ZoneInfo("Africa/Cairo")).date()
+
+
+def shard_name(date):
+    return "lineups_%s.json" % date.replace("-", "")
+
+
+def window_dates(today, days=7):
+    d0 = datetime.date.fromisoformat(today)
+    return [(d0 + datetime.timedelta(days=i)).isoformat() for i in range(days)]
+
+
+def same_content(a, b):
+    """Equal ignoring only the write stamps: a rebuild that changed nothing must not rewrite the file."""
+    strip = lambda d: {k: v for k, v in d.items() if k not in ("updated_at", "generated_at")}
+    return strip(a) == strip(b)
+
+
+def write_window(today, days=7, root=ROOT, predicted_path=None):
+    changed = []
+    for date in window_dates(today, days):
+        path = os.path.join(root, shard_name(date))
+        doc = build(date, root=root, predicted_path=predicted_path)
+        if os.path.exists(path):
+            try:
+                if same_content(json.load(open(path)), doc):
+                    continue
+            except Exception:
+                pass                      # unreadable shard: rewrite it
+        with open(path, "w") as f:
+            json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+        changed.append(path)
+        print(path, os.path.getsize(path), doc["counts"])
+    return changed
+
+
 if __name__ == "__main__":
+    if "--window" in sys.argv:
+        i = sys.argv.index("--window")
+        days = int(sys.argv[i + 1]) if i + 1 < len(sys.argv) and sys.argv[i + 1].isdigit() else 7
+        today = sys.argv[sys.argv.index("--today") + 1] if "--today" in sys.argv else cairo_today().isoformat()
+        pp = sys.argv[sys.argv.index("--predicted") + 1] if "--predicted" in sys.argv else None
+        ch = write_window(today, days, predicted_path=pp)
+        print("window %s +%d: %d shard(s) written" % (today, days, len(ch)))
+        sys.exit(0)
     date = sys.argv[1]
     photos = "--no-photos" not in sys.argv
-    out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(ROOT, "lineups_%s.json" % date.replace("-", ""))
-    doc = build(date, photos)
+    out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(ROOT, shard_name(date))
+    pp = sys.argv[sys.argv.index("--predicted") + 1] if "--predicted" in sys.argv else None
+    doc = build(date, photos, predicted_path=pp)
     with open(out, "w") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     print(out, os.path.getsize(out), doc["counts"])

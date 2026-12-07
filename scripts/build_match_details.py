@@ -32,6 +32,11 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 LINEUP_DIR = 'lineups'
 TEAM_DIR = 'team_blocks'
 INDEX = 'lineups_index.json'
+def is_owned(ent):
+    return bool(ent) and ent.get('source') == OWNED_SOURCE
+
+
+OWNED_SOURCE = '365scores'  # lineup_type/file entries written by the 365scores lane; this builder refuses to overwrite them
 TEAM_INDEX = 'team_blocks_index.json'
 
 # ---------------------------------------------------------------- transliteration
@@ -699,7 +704,14 @@ def main():
         idx['matches'].update(prev.get('matches') or {})
     except Exception:  # noqa: BLE001 - a first run has no previous index
         pass
+    kept_owned = 0
     for k in keys:
+        # one owner per lineup_type: an entry the 365scores lane wrote (source == OWNED_SOURCE) is not overwritten
+        # by a FotMob refresh, which would reset it to lastStarting11 / not_read and silently empty the day shard.
+        # A real change of state goes through the owner.
+        if is_owned(idx['matches'].get(k)):
+            kept_owned += 1
+            continue
         ent = {'file': None, 'lineup_type': None}
         doc = lineups.get(k)
         if doc is None and slug(k) in present and k not in empty_standard:
@@ -722,6 +734,7 @@ def main():
             continue  # this run did not look at the match: keep what the previous index said
         idx['matches'][k] = ent
     idx['counts']['errors'] = sum(1 for v in idx['matches'].values() if v.get('error'))
+    idx['counts']['kept_owned_by_365'] = kept_owned
     # the app reads the index and never tries a file that is not there: every entry says whether the file
     # exists and how many bytes it is
     for ent in idx['matches'].values():

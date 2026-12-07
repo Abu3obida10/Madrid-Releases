@@ -1,0 +1,62 @@
+name: mirror-alerts
+
+# The app reads match_alerts.json from raw.githubusercontent.com on main, and nothing in this repo wrote
+# it: the fresh document is computed by the data worker's live route, which cannot commit. On 2026-12-08
+# the app was polling a file frozen at 2026-12-05T23:58:40Z while the worker served 283 alerts in window.
+#
+# This lane copies the worker's document into the repo unchanged, on the normal cadence, so the app's
+# read path stays exactly as it is. A failed or empty read writes nothing and fails the run - the last
+# good file stays on the branch rather than being replaced by an empty one.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-alerts
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Read the worker alerts route
+        run: python3 scripts/mirror_alerts.py --check
+
+      - name: Write, state, commit, push
+        run: |
+          set -uo pipefail
+          git config user.name "madrid-alerts-bot"
+          git config user.email "madrid-alerts-bot@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 15;; 4) sleep 30;; esac; fi
+            if [ "$i" -gt 1 ]; then git fetch -q origin main && git reset -q --hard origin/main; fi
+            if ! python3 scripts/mirror_alerts.py --write; then
+              echo "::error::the worker alerts route could not be published; the last good match_alerts.json is unchanged"
+              exit 1
+            fi
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            # named files, never -A: this lane publishes the alerts document and the state that counts it
+            git add match_alerts.json state.json
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "alerts: match_alerts.json mirrored from the worker route"
+            if git push origin HEAD:main > /tmp/push.out 2>&1; then
+              cat /tmp/push.out
+              python3 scripts/push_verify.py --files match_alerts.json state.json
+              exit 0
+            fi
+            echo "push raced; re-reading the worker on the new base"
+            echo "   the last push said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
+          done
+          echo "::error::alerts mirror could not push after 4 attempts: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
+          exit 1

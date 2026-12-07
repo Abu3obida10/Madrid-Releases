@@ -21,6 +21,9 @@ Usage: build_canon.py [--write] [--stubs]
 import hashlib
 import difflib, json, os, re, sys, datetime
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import match_identity  # noqa: E402
+
 MC = '/downloads/match_channels.json'
 CE = '/downloads/match_center.json'
 CRESTS = '/downloads/team_crests.json'
@@ -31,10 +34,9 @@ OUT = '/downloads/team_canon.json'
 PREV = '/downloads/team_canon_prev.json'
 
 
-def norm(s):
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s or '')
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    return re.sub(r'[^\w]+', '', s.lower())
+# One normalisation for a club name across the build: scripts/match_identity.py. The local copy folded exactly the
+# same characters, and the equivalence is a test (tests/test_canon_uses_shared_identity.py), not a reading.
+norm = match_identity.norm_team
 
 
 def key_lat(s):

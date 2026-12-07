@@ -11,6 +11,7 @@ the next session does not rediscover the list.
 | build_match_center | 10548cd | match_center.json rebuilds identical apart from a live score timestamp |
 | project_center_from_channels | 10548cd | same run, centre 414 -> 414 rows, added 10 |
 | centre_guard | 10548cd | same six centre-only rows before and after |
+| build_canon (name folding) | this commit | every Arabic name in the canon and channel tables folds identically under the old local norm and the shared one (316 tests) |
 | match_stats | reverted, see below | it moved a row off the centre key, so it is not landed |
 
 ## Reverted, with the reason
@@ -23,8 +24,9 @@ joining on the centre key cannot find. It is reverted until the two rows that no
 
 ## Remaining, in blast-radius order
 
-1. `build_canon.py` `canon_of` - first, because it feeds the id every crest and every join downstream depends on, and
-   it is what put the Saudi badge on an African fixture.
+1. `build_canon.py` `canon_of` - the name folding is switched to the shared one. What is NOT switched is the kickoff
+   string `canon_of` builds its key from (kickoff[0:19] plus the two cids): that is the next piece, and it needs the
+   builder run against its own /downloads inputs rather than the repo copies, so its output can be compared.
 2. `channel_merge.py` and `fill_channels_from_centre.py` - both decide whether a broadcast reaches a card.
 3. `merge_same_identity.py` and `merge_postponed_duplicates.py` - a wrong merge here duplicates or loses a fixture.
 4. `ys_channel_layer.py` and `live_job.py` - last, both are fed by the others.

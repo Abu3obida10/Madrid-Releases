@@ -81,7 +81,7 @@ def newer(incoming, current):
     return a >= b
 
 
-def index_entry(e, files_dir):
+def index_entry(e, files_dir, lineups_dir=None):
     """The entry in the index's shape: the per-match file carries the sides, the index carries where it is."""
     out = {k: e.get(k) for k in INDEX_FIELDS if e.get(k) is not None}
     sides = e.get('sides') or {}
@@ -89,9 +89,18 @@ def index_entry(e, files_dir):
         tid = (sides.get(side) or {}).get('team_id')
         if tid is not None:
             out[side + '_team_id'] = tid
-    src = local_path(files_dir, e.get('file'))
-    if e.get('file') and os.path.exists(src):
-        out['bytes'] = os.path.getsize(src)
+    # the published file is the one the index should measure: the repo's lineups/ first, because a document written
+    # from the export lands there and nowhere else, then the export root. Owner 2026-12-07 (parent): "set bytes from
+    # what was written" - a size taken from a file that was never published describes nothing.
+    cands = []
+    if e.get('file'):
+        if lineups_dir:
+            cands.append(local_path(lineups_dir, e['file']))
+        cands.append(local_path(files_dir, e['file']))
+    for path in cands:
+        if os.path.exists(path):
+            out['bytes'] = os.path.getsize(path)
+            break
     return out
 
 
@@ -136,6 +145,7 @@ def carries_a_sheet(entry, paths):
 def merge(export, index, predicted, files_dir, lineups_dir, write):
     st = {'incoming': 0, 'not_lane_source': 0, 'merged_index': 0, 'kept_existing_newer': 0,
           'predicted_merged': 0, 'predicted_kept_newer': 0, 'files_copied': 0, 'files_unchanged': 0,
+          'docs_written': 0, 'docs_unchanged': 0,
           'sheets_before': 0, 'sheets_after': 0}
     matches = index.setdefault('matches', {})
     st['sheets_before'] = sum(1 for e in matches.values()
@@ -160,7 +170,21 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
                     st['files_copied'] += 1
                 else:
                     st['files_unchanged'] += 1
-        matches[key] = index_entry(e, files_dir)
+        if write and e.get('file') and isinstance(e.get('lineup_doc'), dict):
+            # Owner 2026-12-07 (parent): the lane has no push rights, so the per-match document it built exists only in
+            # its clone while the index already carries the path. That is a dangling pointer, and it is why three
+            # confirmed sheets read predicted_not_carried. The export now carries the document itself; write it where
+            # the index says it is, and measure bytes from the file that was actually written.
+            doc_dst = local_path(lineups_dir, e['file'])
+            os.makedirs(os.path.dirname(doc_dst), exist_ok=True)
+            blob = json.dumps(e['lineup_doc'], ensure_ascii=False, indent=1) + '\n'
+            if not os.path.exists(doc_dst) or open(doc_dst, encoding='utf-8').read() != blob:
+                with open(doc_dst, 'w', encoding='utf-8') as f:
+                    f.write(blob)
+                st['docs_written'] += 1
+            else:
+                st['docs_unchanged'] += 1
+        matches[key] = index_entry(e, files_dir, lineups_dir)
         st['merged_index'] += 1
         if e.get('lineup_type') == 'predicted':
             i = fixtures.get(key)

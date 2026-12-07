@@ -133,7 +133,18 @@ def build(date, photos=True, root=None, predicted_path=None):
             st = "not_indexed"                # the index never saw this fixture: a disagreement, not an empty read
         rec = {"state": st, "lineup": None, "source": None, "read_at_utc": None}
         if st == "standard" and m.get("file"):
-            d = json.load(open(os.path.join(root, m["file"])))
+            # a per-match file the index points at but the tree does not carry is a state this builder has to
+            # say, not die on. One missing file raised out of the whole 7-day window, so that shard could never
+            # be rebuilt with a newer index stamp and the gate reported it as behind forever.
+            try:
+                d = json.load(open(os.path.join(root, m["file"])))
+            except (OSError, ValueError):
+                d = None
+            if d is None:
+                rec["state"] = st = "unavailable"
+                rec["note"] = "the index points at %s, which is not in the tree" % m["file"]
+                matches[key] = rec
+                continue
             rec["source"] = {"name": d.get("lineup_source"), "url": d.get("source_url")}
             rec["read_at_utc"] = d.get("read_at_utc")
             rec["fotmob_match_id"] = d.get("fotmob_match_id")

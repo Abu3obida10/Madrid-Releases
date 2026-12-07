@@ -78,7 +78,7 @@ jobs:
             python3 scripts/merge_lineups_export.py --export data/expected_lineups_export.json --write
           fi
           python3 scripts/index_lineups_window.py --write --window 2
-          python3 scripts/build_lineups_day.py --window 2
+          python3 scripts/build_lineups_day.py --window 7
           # Owner 2026-12-07: lineups_index.json is deliberately NOT in KEEP. Restoring it after a reset put a
           # copy built from an older base back on top of the publisher's commit, which is how this lane replaced
           # 486 entries carrying oldest_checked_at with 471 that had none. The index is rebuilt below against the
@@ -96,7 +96,7 @@ jobs:
               # nothing generated is copied back: the index and the shards are rebuilt on this base, so the
               # publisher's entries, its aggregate fields and its checked_at values survive this lane's push
               python3 scripts/index_lineups_window.py --write --window 2
-              python3 scripts/build_lineups_day.py --window 2
+              python3 scripts/build_lineups_day.py --window 7
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check

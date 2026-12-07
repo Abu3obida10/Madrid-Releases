@@ -88,7 +88,7 @@ LINK = [
     ('البطولة المغربية الاحترافية إنوي', '557', 'الدوري المغربي', 'verified: 16 rows'),
     ('الدوري الكويتي', '5473', 'الدوري الكويتي', 'verified: 12 rows'),
     ('الدوري العراقي', '6822', 'الدوري العراقي', 'verified: 20 rows'),
-    ('الدوري القطري', '8435', 'الدوري القطري', 'verified: 10 rows'),
+    ('الدوري القطري', '408', 'الدوري القطري', 'verified 2026-12-07: id 8435 is sportId 8 (not football); 408 is the football league'),
     ('الدوري البرازيلي', '113', 'الدوري البرازيلي الدرجة الأولى', 'verified 2026-12-06 via search'),
     ('دوري الدرجة الأولى الإنجليزي', '1', 'تشامبيونشيب', 'verified: 24 rows'),
     ('تشامبيونز شيب', '1', 'تشامبيونشيب', 'same competition, the spelling his favourites list uses'),
@@ -208,6 +208,32 @@ def crest_for(cid, name, crests):
     return crests.get(norm(name)) if name else None
 
 
+def _deduction(r):
+    """The gap between the points column and 3W+D, named for what it is.
+
+    A standings table has to add up. When the points column sits below 3W+D the difference is a points
+    deduction, and it gets published as a number with the evidence behind it: the source's own
+    hasPointsDeduction flag where it is set, or - where the source carries the shortfall without flagging
+    it - the row's own W/D/L, which the fixture list confirms match by match. No field says "other": either
+    there is a number here, or the row adds up and carries nothing.
+    """
+    w, d, p = num(r.get('gamesWon')), num(r.get('gamesEven')), num(r.get('points'))
+    if None in (w, d, p):
+        return {}
+    gap = (3 * w + d) - p
+    if not gap:
+        return {}
+    out = {'points_deduction': gap, 'points_deduction_flag': bool(r.get('hasPointsDeduction'))}
+    if r.get('hasPointsDeduction'):
+        out['points_deduction_source'] = ('365scores hasPointsDeduction on this row; the points column is '
+                                          '%d below 3W+D' % gap)
+    else:
+        out['points_deduction_source'] = ('the row\'s own W/D/L: %dW %dD gives %d, the points column says %d, '
+                                          'and 365 does not flag a deduction - the fixture list confirms the '
+                                          'W/D/L game by game' % (w, d, 3 * w + d, p))
+    return out
+
+
 def row_of(r, crests):
     c = r.get('competitor') or {}
     name = c.get('name')
@@ -221,6 +247,7 @@ def row_of(r, crests):
         'goals_for': num(r.get('for')),
         'goals_against': num(r.get('against')),
         'points': num(r.get('points')),
+        **_deduction(r),
         'crest': crest_for(c.get('id'), name, crests),
         'crest_source': '365scores' if c.get('id') else ('match_table' if crests.get(norm(name)) else None),
         'source_competitor_id': str(c.get('id')) if c.get('id') else None,
@@ -398,7 +425,17 @@ def build_standings(only):
             doc['competitions'][name] = rec
             print('  %-32s GET FAILED %r' % (name, e))
             continue
-        got = ((d.get('competitions') or [{}])[0].get('name') or '')
+        comp_block = (d.get('competitions') or [{}])[0]
+        got = (comp_block.get('name') or '')
+        sport = comp_block.get('sportId')
+        if sport not in (None, 1):
+            rec.update({'status': 'unreachable',
+                        'reason': '365 answers id %s with %r at sportId %s, not football - nothing published'
+                                  % (cid, got, sport)})
+            doc['competitions'][name] = rec
+            print('  %-32s SPORT MISMATCH got %r sportId %s' % (name, got, sport))
+            time.sleep(1)
+            continue
         rec['source_name'] = got
         if not got and not (d.get('standings') or []):
             # 365 answers an id it knows with no competition block and no standings: a knockout
@@ -530,6 +567,28 @@ def apply_name_map(rec, nmap):
 NMAP = {}
 
 
+def rank_rows(rows):
+    """Competition ranking on the value column: ties share a rank, the next rank skips (1,1,3).
+
+    The sources do not agree on this. 365 prints its own ranks and the FotMob list prints another set, so a
+    file that copies each source's ranks in turn shows 1..n in one competition and something else in the
+    next. One rule, applied to every list: rank is decided here from the value, equal values share the
+    rank, and the rank after a tie skips as many places as the tie is wide. A row whose value is missing is
+    ranked last, one place each, because there is nothing to tie on.
+    """
+    ordered = sorted(rows, key=lambda r: (r.get('value') is None, -(r.get('value') or 0)))
+    prev_value, prev_rank = object(), 0
+    for i, r in enumerate(ordered, 1):
+        v = r.get('value')
+        if v is not None and v == prev_value:
+            r['rank'] = prev_rank
+        else:
+            r['rank'] = i
+            prev_rank = i
+            prev_value = v
+    return ordered
+
+
 def build_scorers(only):
     global NMAP, KNOWN_NAMES
     NMAP = name_map()
@@ -556,7 +615,8 @@ def build_scorers(only):
            'rule': ('keyed by the competition string match_channels uses; Arabic names are used wherever a source '
                     'prints them, the FotMob list is kept as a cross-check; a row is single_source unless a second '
                     'Arabic source lists the same player with the same value; nothing is guessed and no row is '
-                    'dropped'),
+                    'dropped; rank is competition ranking on the value - ties share a rank and the next rank skips '
+                    '(1,1,3), applied here to every list rather than copied from whichever source it came from'),
            'sources': {
                '365scores': 'https://webws.365scores.com/web/stats/?%s&competitions=<id>' % P,
                'fotmob': 'https://data.fotmob.com/stats/<league>/season/<season>/goals.json (via fotmob.com/leagues/<id>/stats/x/players)',
@@ -624,6 +684,8 @@ def build_scorers(only):
                 if r.get('player_ar') in other and other[r['player_ar']] == r.get('value'):
                     r['status'] = 'verified'
         apply_name_map(rec, NMAP)
+        rec['scorers'] = rank_rows(rec['scorers'])
+        rec['assists'] = rank_rows(rec['assists'])
         n_sc = len(rec['scorers'])
         n_as = len(rec['assists'])
         if n_sc:

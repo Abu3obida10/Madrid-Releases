@@ -22,8 +22,14 @@ What this build does with a page:
   * a row whose goal count would go DOWN is left exactly as it was and reported as refused, never quietly thinned;
   * a page with no goal events leaves the row alone (the source may simply not have them).
 
-The file is never rebuilt from scratch: it starts from the published file, so a match this run does not reach keeps
-what it has.
+The merge is additive on purpose, and that must not be "simplified" later: the page is INCOMPLETE. Verified
+2026-12-07 on basaksehir 2-2, where the page carries two away goals and one home own goal and does not carry the 61'
+home goal the file has. Rebuilding a side from the page therefore loses real goals, so the page may only add a goal
+or name one, never remove one. The single exception is one event recorded twice: an exact duplicate, or an own goal
+that appears on both sides (see one_own_goal), which belongs to the side that benefits.
+
+The file is never rebuilt from scratch either: it starts from the published file, so a match this run does not reach
+keeps what it has.
 
 Usage: build_match_scorers.py [--write] [--only MATCH_KEY] [--limit N] [--pace SECONDS] [--budget SECONDS]
 """
@@ -127,6 +133,38 @@ def dedupe(scorers):
     return out
 
 
+def one_own_goal(scorers, page_goals, final=None):
+    """An own goal recorded on both sides is one goal: it belongs to the side that benefits.
+
+    Owner 2026-12-07: dropping one blindly can leave the card crediting an own goal to the team that conceded it, so
+    the side kept is the one the page names for that own goal; when the page has no own goal for the player, the side
+    whose count is still short of its score keeps it. Returns (scorers, dropped).
+    """
+    by_player = {}
+    for i, e in enumerate(scorers):
+        if (e.get('type') or '') == 'own' and e.get('player_name_ar'):
+            by_player.setdefault(norm(e['player_name_ar']), []).append(i)
+    drop = set()
+    for name, idxs in by_player.items():
+        sides = set(scorers[i].get('side') for i in idxs)
+        if len(sides) < 2:
+            continue
+        page_side = [g['side'] for g in (page_goals or []) if g['type'] == 'own' and norm(g['player']) == name]
+        if page_side:
+            keep = page_side[0]
+        elif isinstance(final, list) and len(final) == 2:
+            short = {'home': final[0] - goal_count(scorers, 'home'), 'away': final[1] - goal_count(scorers, 'away')}
+            keep = max(('home', 'away'), key=lambda s: (short[s], s == scorers[idxs[0]].get('side')))
+        else:
+            keep = scorers[idxs[0]].get('side')
+        for i in idxs:
+            if scorers[i].get('side') != keep:
+                drop.add(i)
+    if not drop:
+        return scorers, 0
+    return [e for i, e in enumerate(scorers) if i not in drop], len(drop)
+
+
 def merge_row(row, page_goals):
     """Add what the page has and the file does not, name what the file has but could not name. Returns (row, report)."""
     scorers = [dict(e) for e in (row.get('scorers') or [])]
@@ -172,6 +210,7 @@ def merge_row(row, page_goals):
         elif e.get('minute') is None and g['minute'] is not None:
             e['minute'] = g['minute']
     scorers = dedupe(scorers)
+    scorers, _own_dropped = one_own_goal(scorers, page_goals, row.get('final_score'))
     scorers.sort(key=lambda e: (e.get('minute') is None, e.get('minute') or 0, e.get('side') or ''))
     after = {'home': goal_count(scorers, 'home'), 'away': goal_count(scorers, 'away')}
     out = dict(row)

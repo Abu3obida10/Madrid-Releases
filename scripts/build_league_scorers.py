@@ -14,6 +14,11 @@ except for four things the publisher had to change to run it safely outside the 
      file and carries every competition it did not reach, so a partial run can never shrink the file.
   4. NO SILENT LOSS: if a refetch comes back empty and the previous build had data for that competition, the
      previous row is kept and marked with refresh_note, instead of being overwritten with an empty list.
+  5. ATTRIBUTION (owner 2026-12-07): a table is published only when the row names the stats file it came from and
+     that file belongs to the row's own league, and two competitions may not carry the same rows at the same
+     updated time. Resuming from the published file made a wrong body permanent - 139 was carrying the Egyptian
+     league's rows, 10074 the Conference League's - so the rules live in league_scorers_guard.py and refuse the
+     write. A league id with no stats page keeps status no_source instead of inheriting a neighbour's table.
 
 The league map and the Arabic names are derived from the published file itself (league_map2.json,
 league_names_ar.json), so losing those two inputs no longer blocks the build.
@@ -30,6 +35,9 @@ PACE = float(os.environ.get('FOTMOB_PACE', '62'))          # fotmob.com HTML pag
 CDN_PACE = float(os.environ.get('FOTMOB_CDN_PACE', '5'))   # data.fotmob.com static json
 BUDGET = float(os.environ.get('LS_BUDGET', '300'))
 WRITE = '--write' in sys.argv
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from league_scorers_guard import (league_of, body_is_sourced, pick_stats_urls, repair_unsourced,  # noqa: E402
+                                  guard_no_copies)
 
 now = datetime.datetime.now(datetime.timezone.utc)
 nows = now.strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -38,6 +46,9 @@ try:
     cache = json.load(open(CK))
 except Exception:
     cache = {}
+# a cached body that cannot be attributed to its own league is another competition's table: drop it here too, or
+# the next run would republish it before any fetch gets a chance to correct it
+cache = dict((k, v) for k, v in cache.items() if body_is_sourced((v or {}).get('row') or {}))
 try:
     prev_doc = json.load(open(OUT))
     prev = {c.get('fotmob_league_id'): c for c in prev_doc.get('competitions') or []}
@@ -53,8 +64,12 @@ LAST = [0.0]
 STATS = {'requests': 0, 'budget_stop': False, 'carried': 0, 'kept_on_empty': 0, 'assists_kept': 0}
 
 
-def get(url):
-    """One paced request. Returns bytes or None; stops the run on 403/429."""
+def get(url, follow=False):
+    """One paced request. Returns bytes or None; stops the run on 403/429.
+
+    follow=True follows redirects, which is how a league with no stats page tells us so: its stats URL lands on the
+    league overview. Without it the 308 reads as a failed request and the row silently keeps its old table.
+    """
     global stop
     if stop:
         return None
@@ -67,8 +82,8 @@ def get(url):
         time.sleep(wait)
     LAST[0] = time.time()
     STATS['requests'] += 1
-    p = subprocess.run(['curl', '-s', '-A', UA, '--max-time', '30', '-w', '\n%{http_code}', '-o', '/tmp/_ls.bin', url],
-                       capture_output=True, text=True)
+    p = subprocess.run(['curl', '-s', '-A', UA, '--max-time', '30', '-w', '\n%{http_code}', '-o', '/tmp/_ls.bin']
+                       + (['-L'] if follow else []) + [url], capture_output=True, text=True)
     code = p.stdout.strip().split('\n')[-1]
     if code in ('403', '429'):
         stop = True
@@ -110,6 +125,7 @@ for comp, m in lm.items():
     row = {'competition_ar': m.get('competition_ar'), 'competition_en': m.get('competition_en'),
            'fotmob_league_id': lid, 'slug': None, 'scorers': [], 'assists': [],
            'status': 'no_source', 'source': None, 'updated': None}
+    absent = False   # the source has no stats page for this league at all, as opposed to a failed request
     if m.get('skip'):
         row['status'] = 'skipped_not_meaningful'
         res.append(row)
@@ -127,6 +143,8 @@ for comp, m in lm.items():
         # no fotmob.com HTML page is needed at all when the previous build recorded its source URL. If the
         # constructed URL is gone (a new season), fall back to the page and rediscover.
         src = (old or {}).get('source') or ''
+        if league_of(src) != str(lid):
+            src = ''   # a URL that names another league is not a source for this row
         g = a = gd = ad = None
         s = ''
         m2 = re.search(r'(https://data\.fotmob\.com/stats/(\d+)/season/(\d+)/)goals\.json', src)
@@ -138,14 +156,14 @@ for comp, m in lm.items():
             if not gd:
                 g = a = None
         if not g:
-            h = get('https://www.fotmob.com/leagues/%s/stats/x/players' % lid) if lid else None
+            h = get('https://www.fotmob.com/leagues/%s/stats/x/players' % lid, follow=True) if lid else None
         else:
             h = None
         if True:
             if h:
                 s = h.decode('utf-8', 'replace')
-                urls = dict((k, u) for u, k in re.findall(
-                    r'(https://data\.fotmob\.com/stats/\d+/season/\d+/([a-z_]+)\.json)', s))
+                urls = pick_stats_urls(s, lid)   # only this league's links: a page can carry other leagues'
+                absent = not urls
                 g = urls.get('goals')
                 a = urls.get('goal_assist')
                 gd = get(g) if g else None
@@ -171,7 +189,14 @@ for comp, m in lm.items():
         row['assists'] = old['assists']
         row['refresh_note'] = 'assists not returned by the source at %s; the previous assists are kept' % nows
         STATS['assists_kept'] = STATS.get('assists_kept', 0) + 1
-    if not row['scorers'] and not row['assists'] and old and (old.get('scorers') or old.get('assists')):
+    if absent and not row['scorers'] and not row['assists']:
+        # the source has no stats page for this competition, so no table for it can be checked. Say that, and never
+        # inherit a neighbour's table in its place.
+        row['status'] = 'no_source'
+        row['updated'] = nows
+        row['refresh_note'] = ('no stats page for this league id at %s: the stats URL lands on the league overview and '
+                               'carries no stats files. Nothing is guessed.' % nows)
+    if not absent and not row['scorers'] and not row['assists'] and old and (old.get('scorers') or old.get('assists')):
         row = dict(old)
         row['refresh_note'] = ('refetch produced nothing at %s; the previous build is kept' % nows)
         STATS['kept_on_empty'] += 1
@@ -201,6 +226,12 @@ for r in res:
         r['scorers'] = []
         r['assists'] = []
 res = [r for r in res if r['fotmob_league_id'] != 1000004282]
+# a table with no source of its own is another competition's rows wearing this one's name (owner 2026-12-07):
+# drop it on the row, then refuse the write outright if two competitions still carry the same rows at one stamp
+res, _repaired = repair_unsourced(res, nows)
+if _repaired:
+    print('REPAIRED', [(r['fotmob_league_id'], r['competition_ar']) for r in _repaired])
+guard_no_copies(res)
 doc = {'schema': 1, 'updated': nows,
        'note': 'Top 15 scorers (with penalties, null if no SubStatValue) and assists per competition from FotMob '
                'static stats files. Names are English as the source writes them (no guessed Arabic); team_ar from '

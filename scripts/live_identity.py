@@ -11,6 +11,7 @@ None and is counted. A guessed identity is worse than none.
 import re
 
 _YS = re.compile(r'ys:(\d+)')
+_KO = re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})')
 _HASH = re.compile(r'\|([xh][0-9a-f]{6})\|([xh][0-9a-f]{6})')
 
 
@@ -40,3 +41,19 @@ def row_ids(row, feed_row=None):
     if m:
         return 'x%s' % m.group(1)[1:], 'x%s' % m.group(2)[1:]
     return h, a
+
+
+def row_canon(row, home_id, away_id):
+    """The canon this row's own data supports: the kickoff it states, and the two ids it carries.
+
+    Owner 2026-12-07: fourteen served live rows carried both ids and no canon, so the centre could not derive their
+    ids (build_match_center.py:348 reads canon when the id is null). That is the hole the Orlando row had, fourteen
+    times over. A canon is only ever built from a kickoff the row already states and ids the row already carries: a
+    postponed row has no kickoff, so it gets no canon here rather than a guessed one.
+    """
+    if not (home_id and away_id):
+        return None
+    m = _KO.match(str((row or {}).get('kickoff_utc') or (row or {}).get('kickoff') or ''))
+    if not m:
+        return None
+    return '%s|%s|%s' % (m.group(1), home_id, away_id)

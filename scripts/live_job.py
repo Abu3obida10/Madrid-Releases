@@ -11,7 +11,7 @@ Usage: live_job.py [--max-pages N] [--pause SECONDS] [--now ISO] [--offline] [--
 import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 from feed_stamp import save_feed
-from live_identity import row_ids
+from live_identity import row_canon, row_ids
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST_URL = 'https://www.ysscores.com/ar/fixtures'
@@ -112,6 +112,7 @@ def row_from_feed(m):
     return {
         'match_key': m.get('match_key'), 'ys_match_id': str(m.get('ys_match_id')), 'date': m.get('date'),
         'home_id': hid, 'away_id': aid,
+        'canon': row_canon({'kickoff_utc': m.get('kickoff_utc')}, hid, aid),
         'kickoff_utc': m.get('kickoff_utc'), 'home_ar': m.get('home_name_ar') or m.get('home'),
         'away_ar': m.get('away_name_ar') or m.get('away'), 'competition_ar': m.get('competition'),
         'status': 'not_started', 'minute': None, 'score_home': None, 'score_away': None,

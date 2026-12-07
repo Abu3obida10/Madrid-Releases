@@ -15,7 +15,7 @@ Exit 0 always when the lane is readable; 2 when the lane is unreadable or paused
 import argparse, datetime as dt, json, os, sys, time, urllib.request
 
 from feed_stamp import save_feed
-from live_identity import row_ids
+from live_identity import row_canon, row_ids
 
 DEFAULT_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
 
@@ -252,6 +252,11 @@ def main():
     for r in live.get('rows') or []:
         hid, aid = row_ids(r, feed_by.get(r.get('match_key')))
         r['home_id'], r['away_id'] = hid, aid
+        # a row that states a kickoff and carries both ids can name its own canon; an existing canon is never rewritten
+        if not r.get('canon'):
+            c = row_canon(r, hid, aid)
+            if c:
+                r['canon'] = c
         r['date'] = r.get('date') or (str(r.get('kickoff_utc') or '')[:10] or None)
         if not (r['home_id'] and r['away_id']):
             no_id += 1

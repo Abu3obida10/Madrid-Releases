@@ -50,6 +50,7 @@ def main(argv):
     feed = json.load(open(CENTER, encoding='utf-8'))
     index = json.load(open(INDEX, encoding='utf-8'))
     entries = index['matches']
+    orig = json.dumps(index, sort_keys=True)  # the content as it was read, to tell a real change from a rerun
     try:
         pred = {r['match_key']: r for r in (json.load(open(PREDICTED, encoding='utf-8')).get('fixtures') or [])
                 if r.get('match_key')}
@@ -112,10 +113,17 @@ def main(argv):
               % (day, len(keys), per_day[day]['indexed'], with_lineup, predicted, empty, unavailable))
     print('added entries: %d predicted, %d unavailable' % (added['predicted'], added['unavailable']))
     if write:
-        index['updated_at'] = now
         counts = index.setdefault('counts', {})
         counts['matches'] = len(entries)
         counts['indexed_from_center'] = counts.get('indexed_from_center', 0) + added['predicted'] + added['unavailable']
+        # Owner 2026-12-07 (parent): the marker is the content, not the clock. This file carried the build second on
+        # every run, and the day shard copies it as index_updated_at - so a lane that rebuilds the shard every 15
+        # minutes restamped it every quarter of an hour while nothing in it had changed. Nothing added, nothing
+        # written, marker untouched.
+        if json.dumps(index, sort_keys=True) == orig:
+            print('nothing added: lineups_index.json is unchanged, marker kept')
+            return 0
+        index['updated_at'] = now
         with open(INDEX, 'w', encoding='utf-8') as fh:
             json.dump(index, fh, ensure_ascii=False, indent=1)
             fh.write('\n')

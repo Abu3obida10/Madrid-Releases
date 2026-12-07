@@ -1,0 +1,77 @@
+name: refresh-lineups
+# Every 15 minutes: today's and tomorrow's lineup shards, and nothing else.
+#
+# Why a lane of its own (owner 2026-12-07, parent): refresh-match-details fires about every 75 minutes in
+# practice, not every 30, and an XI lands 44-49 minutes before kickoff - باختاكور v تراكتور had both sides
+# confirmed 49 minutes before kickoff, and the Saudi fixture at 15:40 flipped from predicted to confirmed 44
+# minutes before. On a 75-minute cycle the shard for the day is rebuilt after the match has started, or not at
+# all. This lane asks one question before it does anything: is a fixture inside three hours of kickoff? If not, it
+# prints one line and stops, so most fires cost a checkout and a second of python.
+#
+# What it owns: lineups_YYYYMMDD.json for today and tomorrow, the per-match files under lineups/ for the fixtures
+# it re-read, lineups_index.json, and the venue/referee staging that same read produces. It never rebuilds the
+# centre and never touches match_details/, data/filgoal_match_pages.json, or any other lane's file.
+#
+# A shard is not restamped when nothing changed: feed_stamp decides each shard's marker from its content, and the
+# index marker a shard carries now moves only when the index entries do.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: lineups-near-kickoff
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  shards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is a fixture inside three hours of kickoff?
+        id: gate
+        run: |
+          set -euo pipefail
+          python3 scripts/lineups_near_kickoff.py --hours 3 --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
+      - name: Unit tests
+        if: steps.gate.outputs.count != '0'
+        run: python3 -m unittest tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window
+      - name: Read those XIs, rebuild today and tomorrow, commit
+        if: steps.gate.outputs.count != '0'
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-lineups-bot"
+          git config user.email "madrid-lineups-bot@users.noreply.github.com"
+          # The read is the only part that needs the network and the only expensive part: do it once, keep what it
+          # wrote, and put those files back on the new base if the push is rejected. No generated file is merged.
+          while read -r key; do
+            [ -n "$key" ] || continue
+            python3 scripts/build_match_details.py --write --only-match "$key" --skip-teams
+          done < /tmp/near.txt
+          python3 scripts/index_lineups_window.py --write --window 2
+          python3 scripts/build_lineups_day.py --window 2
+          KEEP="lineups lineups_index.json data/match_venue_ref.json"
+          SHARDS=$(ls lineups_*.json 2>/dev/null || true)
+          rm -rf /tmp/keep && mkdir -p /tmp/keep
+          cp --parents -r $KEEP $SHARDS /tmp/keep/
+          for i in 1 2 3 4 5; do
+            if [ "$i" -gt 1 ]; then
+              sleep $((i*3))
+              git fetch -q origin main
+              git reset -q --hard FETCH_HEAD
+              cp -r /tmp/keep/. .
+            fi
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            git add lineups lineups_index.json lineups_*.json data/match_venue_ref.json state.json
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ))"
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files lineups_index.json state.json
+              exit 0
+            fi
+            echo "push raced; keeping the built shards and putting them on the new base"
+          done
+          echo "::error::refresh-lineups lost five races on main; the shards were built but not published"
+          exit 1

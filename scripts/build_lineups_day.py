@@ -179,9 +179,14 @@ def window_dates(today, days=7):
 
 
 def same_content(a, b):
-    """Equal ignoring only the write stamps: a rebuild that changed nothing must not rewrite the file."""
-    strip = lambda d: {k: v for k, v in d.items() if k not in ("updated_at", "generated_at")}
-    return strip(a) == strip(b)
+    """Equal ignoring only the write stamps: a rebuild that changed nothing must not rewrite the file.
+
+    Owner 2026-12-07 (parent): this stripped `updated_at` and `generated_at` by hand and missed `updated`, the third
+    name the marker carries. So every run compared a file that had it against a document that did not, decided the
+    content had changed, and rewrote the shard - a diff every quarter of an hour with nothing in it. The stamps are
+    now stripped by feed_stamp.body(), the one place that knows which fields are markers.
+    """
+    return feed_stamp.body(a) == feed_stamp.body(b)
 
 
 def write_window(today, days=7, root=ROOT, predicted_path=None):

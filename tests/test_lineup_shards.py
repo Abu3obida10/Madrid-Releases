@@ -226,6 +226,39 @@ class OwnershipTest(unittest.TestCase):
         self.assertIn("if is_owned(idx['matches'].get(k)):", src)
 
 
+class NoRestampTest(unittest.TestCase):
+    """A rebuild that changed nothing must not rewrite the shard.
+
+    Owner 2026-12-07 (parent): the 15-minute lane rebuilds today and tomorrow every quarter of an hour, so a no-op
+    that still rewrites the file is a diff every fifteen minutes with nothing in it. same_content() stripped
+    updated_at and generated_at but not updated - the third name the marker carries - so the check always said the
+    content had moved. This runs the real writer twice and proves the second run writes nothing and leaves the
+    bytes alone.
+    """
+
+    def test_a_second_identical_run_writes_no_shard_and_changes_no_byte(self):
+        with Repo() as r:
+            first = B.write_window('2026-12-07', 7, root=r.d)
+            self.assertEqual(len(first), 7, 'the first run has to write the shards')
+            before = {n: open(os.path.join(r.d, n), 'rb').read()
+                      for n in os.listdir(r.d) if n.startswith('lineups_2')}
+            second = B.write_window('2026-12-07', 7, root=r.d)
+            self.assertEqual(second, [], 'a run that changed nothing rewrote the shards: %s' % second)
+            after = {n: open(os.path.join(r.d, n), 'rb').read()
+                     for n in os.listdir(r.d) if n.startswith('lineups_2')}
+            self.assertEqual(before, after, 'the shard bytes moved without a content change')
+
+    def test_a_real_change_still_rewrites_the_shard(self):
+        with Repo() as r:
+            B.write_window('2026-12-07', 7, root=r.d)
+            idx = json.load(open(os.path.join(r.d, 'lineups_index.json'), encoding='utf-8'))
+            idx['matches']['2026-12-07|12:00|c|d'] = {'file': None, 'lineup_type': 'unavailable'}
+            json.dump(idx, open(os.path.join(r.d, 'lineups_index.json'), 'w', encoding='utf-8'))
+            changed = B.write_window('2026-12-07', 7, root=r.d)
+            self.assertTrue(any(n.endswith('20261207.json') for n in changed),
+                            'a real change did not reach the shard: %s' % changed)
+
+
 class MakeStateTest(unittest.TestCase):
     def test_day_files_are_registered_by_pattern(self):
         src = open(os.path.join(ROOT, 'scripts', 'make_state.py')).read()

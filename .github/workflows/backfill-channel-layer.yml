@@ -1,0 +1,56 @@
+name: backfill-channel-layer
+# Owner 2026-12-07: the channel gap is a backfill problem for the past, not a cycle problem. The published file carries
+# 343 past fixtures with 83 of them still showing no channel; live-feed.net is a single-day page with no history, so it
+# can only reach the future ones, and liveonsat.com answers 403 to every non-browser request. The one thing that can move
+# the past 83 is reading the ysscores match pages that were never read, which is what ys_channel_layer.py --backfill does,
+# one GET per page 62 s apart, nearest first.
+#
+# Manual only, and it stays manual: this is a single backfill run, not a cadence. It is never scheduled and never woken by
+# a push, because 83 pages is about 86 minutes of fetches and the cycle must not spend that. Run it once, watch the count
+# it prints, and run it again only if the count says pages are still unread.
+#
+# It writes channel_ys_layer.json and nothing else. match_channels.json has one writer (refresh_channels.py with --apply),
+# and this workflow shares that lane's concurrency group so the two can never be running against the published file at the
+# same time. The layer reaches match_channels.json on the next channels refresh, which is the normal path.
+on:
+  workflow_dispatch:
+    inputs:
+      max_pages:
+        description: 'how many unread match pages to fetch (one GET each, 62 s apart)'
+        required: false
+        default: '100'
+concurrency:
+  group: refresh-live
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest tests.test_ys_channel_layer
+      - name: Read the match pages that were never read
+        run: |
+          python3 scripts/ys_channel_layer.py --backfill --max-pages "${{ inputs.max_pages }}"
+      - name: State, check, commit, push
+        run: |
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "channels: backfill run, ysscores match pages read for the past fixtures"
+          for i in 1 2 3 4; do
+            if [ "$i" -gt 1 ]; then sleep $((i*5)); fi
+            git pull --rebase -X theirs -q origin main || true
+            python3 scripts/make_state.py >/dev/null 2>&1
+            git add -A
+            git commit -q --amend --no-edit || true
+            if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
+          done
+          echo "::error::channel backfill could not push after 4 attempts"
+          exit 1

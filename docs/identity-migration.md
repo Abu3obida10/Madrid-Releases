@@ -57,4 +57,11 @@ empties because commits were made.
    function explains them and the docstring becomes true, or the docstring is wrong and should say so.
 3. The feed gate's sportId assertion, so a table from another sport cannot pass every schema check under a football name.
 4. `match_scorers.json`: 19 goals with no name (17 live_ticks_365, 1 official_confirmed, 1 audit_disputed_name) and 5
-   with no type, all official_confirmed.
+   with no type, all official_confirmed. The gate's rule is in place (null name allowed and counted, empty refused, an
+   empty scorers list on a scored match refused), so those 19 will land as null rather than as a lie.
+5. The channel gap, measured properly: 406 fixtures, 133 with no channel, 117 not_yet. By date, past 343 with 83
+   missing, today 10 with none missing, future 53 with 50 missing. The "203" we had been quoting was the row count of
+   match_satellite_verified.json, not a channel count. The 83 past ones are a backfill: `.github/workflows/
+   backfill-channel-layer.yml` runs `ys_channel_layer.py --backfill` manually (one GET per page, 62 s apart, about 86
+   minutes for 83 pages) and writes channel_ys_layer.json only; the next channels refresh applies it.
+6. `channel_not_in_frequency_file` on match_center (1 row), the same class as the satellite layer's 30.

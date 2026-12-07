@@ -53,7 +53,7 @@ jobs:
           key: fg-cache-${{ github.run_id }}
           restore-keys: fg-cache-
       - name: Unit tests
-        run: python3 -m unittest tests.test_build_match_details_feed
+        run: python3 -m unittest tests.test_build_match_details_feed tests.test_index_lineups_window
       - name: Every repo data file is served by the worker
         # This is the guard that caught crests_by_id.json. The index lives inside match_details/, which the worker
         # already serves by path, so no worker list has to change; the guard stays here to catch a root file that
@@ -72,10 +72,14 @@ jobs:
           # and nothing in the repo rebuilt them: they were made by hand once and then went stale while the
           # per-match files under lineups/ kept moving. Built here, right after the lane that owns those files,
           # so a shard can never describe an older index than the one this run just wrote.
+          # Owner 2026-12-07: the index is built from the fixtures the app serves, not from what was indexed
+          # historically. 47 of the 68 matches in the next three days had no entry, so they read not_indexed: a
+          # screen that says that for two thirds of today is the same as no lineup screen.
+          python3 scripts/index_lineups_window.py --write
           python3 scripts/build_lineups_day.py --window 7
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
-          git add data/filgoal_match_pages.json match_details state.json lineups_*.json
+          git add data/filgoal_match_pages.json match_details state.json lineups_*.json lineups_index.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"
           # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs. That merges

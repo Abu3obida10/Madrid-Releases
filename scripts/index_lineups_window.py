@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Every fixture the app serves for today, tomorrow and the day after gets a lineups_index.json entry.
+
+Owner 2026-12-07: the day shards were honest and useless at the same time. 47 of the 68 matches in the next
+three days were absent from lineups_index.json, so every one of them read not_indexed: a screen that says "not
+indexed" for two thirds of today's matches is the same as no lineup screen at all.
+
+The index is built from the fixture list the app serves (match_center.json), not from whatever was indexed
+historically. A fixture with no published XI is indexed with the state that says so, so the three sentences the
+app has to draw stay three different sentences:
+
+  unavailable   the XI is not published yet (the honest default for a fixture with no read and no prediction)
+  no_starters   the source said announced but carried no starters (published but empty)
+  predicted     a predicted XI exists and rides in the shard's own `predicted` object, never in `lineup`
+
+An existing entry is never overwritten: this only fills a gap, and it says which state it filled it with.
+
+Usage: index_lineups_window.py [--window 3] [--write] [--today YYYY-MM-DD]
+"""
+import datetime as dt
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CENTER = os.path.join(ROOT, 'match_center.json')
+INDEX = os.path.join(ROOT, 'lineups_index.json')
+PREDICTED = os.path.join(ROOT, 'expected_lineups.json')
+
+
+def cairo_today():
+    return (dt.datetime.utcnow() + dt.timedelta(hours=2)).date()
+
+
+def has_prediction(row):
+    for side in ('home', 'away'):
+        if ((row or {}).get(side) or {}).get('starters'):
+            return True
+    return False
+
+
+def main(argv):
+    write = '--write' in argv
+    days = 3
+    if '--window' in argv:
+        days = int(argv[argv.index('--window') + 1])
+    today = (dt.date.fromisoformat(argv[argv.index('--today') + 1]) if '--today' in argv else cairo_today())
+    window = [(today + dt.timedelta(days=i)).isoformat() for i in range(days)]
+
+    feed = json.load(open(CENTER, encoding='utf-8'))
+    index = json.load(open(INDEX, encoding='utf-8'))
+    entries = index['matches']
+    try:
+        pred = {r['match_key']: r for r in (json.load(open(PREDICTED, encoding='utf-8')).get('fixtures') or [])
+                if r.get('match_key')}
+    except Exception:                      # noqa: BLE001 - no predicted source is not an error
+        pred = {}
+
+    added = {'predicted': 0, 'unavailable': 0}
+    per_day = {}
+    now = dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+    for day in window:
+        keys = sorted(m.get('match_key') for m in feed.get('matches') or []
+                      if (m.get('match_key') or '')[:10] == day)
+        with_lineup = predicted = unavailable = empty = 0
+        for key in keys:
+            if key not in entries:
+                if has_prediction(pred.get(key)):
+                    entries[key] = {'file': None, 'lineup_type': 'predicted', 'error': None, 'bytes': None,
+                                    'note': 'indexed from match_center on %s: a predicted XI exists, no published XI yet' % now}
+                    added['predicted'] += 1
+                else:
+                    entries[key] = {'file': None, 'lineup_type': 'unavailable', 'error': None, 'bytes': None,
+                                    'note': 'indexed from match_center on %s: no XI published yet, nothing read' % now}
+                    added['unavailable'] += 1
+            e = entries[key]
+            lt = (e.get('lineup_type') or '')
+            if lt == 'standard' and e.get('file'):
+                with_lineup += 1
+            elif lt == 'predicted':
+                predicted += 1
+            elif lt == 'no_starters':
+                empty += 1
+            else:
+                unavailable += 1
+        per_day[day] = {'fixtures': len(keys), 'indexed': sum(1 for k in keys if k in entries),
+                        'with_lineup': with_lineup, 'predicted': predicted, 'published_empty': empty,
+                        'not_published': unavailable}
+        print('%s fixtures %d | indexed %d | with a lineup %d | predicted %d | published but empty %d | not published yet %d'
+              % (day, len(keys), per_day[day]['indexed'], with_lineup, predicted, empty, unavailable))
+    print('added entries: %d predicted, %d unavailable' % (added['predicted'], added['unavailable']))
+    if write:
+        index['updated_at'] = now
+        counts = index.setdefault('counts', {})
+        counts['matches'] = len(entries)
+        counts['indexed_from_center'] = counts.get('indexed_from_center', 0) + added['predicted'] + added['unavailable']
+        with open(INDEX, 'w', encoding='utf-8') as fh:
+            json.dump(index, fh, ensure_ascii=False, indent=1)
+            fh.write('\n')
+        print('written %s (%d entries)' % (INDEX, len(entries)))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

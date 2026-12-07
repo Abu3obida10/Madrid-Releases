@@ -435,6 +435,19 @@ def apply_lane(live, lane, now_iso):
             continue
         conf = (t.get('confidence') or {}).get('score')
         h, a = goals(t.get('home_goals')), goals(t.get('away_goals'))
+        # 2026-12-07 (owner via parent 19:05Z): the final score is written once and never replaced. A later read that
+        # reports a different number is recorded on the row and ignored - a score that changes after the final whistle
+        # cannot be checked by anyone looking at a card that already said something else.
+        # Hand-applied 2026-12-07 against a667b908: the supplied patch was cut before that commit and its second hunk
+        # no longer matched ('confidence': conf vs conf or 'none'). Same semantics, tests below prove both halves.
+        _final_now = str(t.get('status') or '').upper() in ('FT', 'AET', 'AP', 'PEN', 'ENDED', 'WO', 'AWD')
+        _held = row.get('score_final') if isinstance(row.get('score_final'), dict) else None
+        if _held and h is not None and a is not None and (_held.get('home'), _held.get('away')) != (h, a):
+            row['score_final_refused'] = {'home': h, 'away': a, 'source': t.get('status_source'),
+                                          'at': lane.get('generated_utc'),
+                                          'note': 'the final score is recorded as %s-%s and is never replaced'
+                                                  % (_held.get('home'), _held.get('away'))}
+            h = a = None
         der = derived_score(t, row)
         if der:
             # the score is a subtraction, not a score: nothing is written over what the row already carries, the
@@ -459,6 +472,9 @@ def apply_lane(live, lane, now_iso):
                             'verified_at': None}
             row['score_as_of_utc'] = lane.get('generated_utc')
             row['score_is_current'] = not t.get('stale', False)
+            if _final_now and not _held:
+                row['score_final'] = {'home': h, 'away': a, 'source': t.get('status_source'),
+                                      'at': lane.get('generated_utc')}
         elif row.get('score_home') is not None:
             row['score_is_current'] = False
         if shot:

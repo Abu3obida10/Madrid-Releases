@@ -1,0 +1,27 @@
+# Channel logos
+
+One file per channel in `channels_frequencies.json` that carries a satellite line and has a logo we could ground.
+`provenance.json` is the record the sources screen reads: for every file here it names the channel, the surface the
+logo came from, the page and image URL, what the source calls the channel, and the evidence that ties them together.
+`provenance.md` is the same record for reading.
+
+## What the statuses mean
+
+- `verified_official` - the logo came from the channel's or the broadcaster's own surface (official site, press or
+  brand kit, official app listing, official social avatar) and that surface names the channel.
+- `verified_licensed_distributor` - the rights holder or an officially licensed distributor publishes the logo for
+  this channel.
+- `unverified` - no grounded source was found. These channels carry no file here; nothing was invented to fill the gap.
+- `verified_company_wordmark` - on `extra_assets` only: the parent company's wordmark, not a channel logo. It is not
+  attributed to any channel.
+
+Aggregators, fan sites and reseller playlists were never used as a source. A channel with no file is a channel whose
+logo is still unknown, not a channel that has no logo.
+
+## Numbers
+
+54 channels in scope (of 70 in the frequencies file; 16 carry no satellite line). 31 `verified_official`,
+9 `verified_licensed_distributor`, 14 `unverified` with no file. 41 PNG + 1 SVG on disk, plus the Thmanyah wordmark.
+
+`beinsports1turkey.png` and `beinsports2turkey.png` are 83x64, the smallest files here; they are the broadcaster's own
+published marks at the size its site serves, not thumbnails of a larger asset.

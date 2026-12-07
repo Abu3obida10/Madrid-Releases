@@ -404,6 +404,12 @@ def apply_lane(live, lane, now_iso):
             # the lane said the kick-off is delayed: the fixture is scheduled and the source's own word is kept
             row['status'], row['minute'] = lane_status(st)[0], None
             row['status_note'] = lane_status(st)[1]
+            # a fixture that has not kicked off has no score to take: the lane prints 0-0 for it and that 0-0 is not
+            # a result. It stops here rather than falling through to the score block below.
+            if json.dumps(row, sort_keys=True) != before:
+                row['read_at_utc'] = now_iso
+                changed += 1
+            continue
         else:
             # a status this mirror has no mapping for still gets the shootout rule, and nothing else
             if shot:
@@ -426,11 +432,17 @@ def apply_lane(live, lane, now_iso):
                            % (der['folded']['home'], der['folded']['away'], der['shootout']['home'],
                               der['shootout']['away'])))
             row['score_is_current'] = False
-        elif conf in ('confirmed', 'single') and h is not None and a is not None:
+        elif h is not None and a is not None and conf != 'disputed':
+            # Owner 2026-12-07 (parent 20:52): a score the lane prints for a match that has started is that match's
+            # score, whatever the corroboration label says. 'none' means the two sources did not agree on it, not that
+            # the number is absent - and refusing it published live cards with no result, which is the complaint the
+            # whole day was about. The label rides on the block, so a reader can see the basis; the source is the one
+            # the lane names. Only a fixture that has not kicked off is refused a score, and that is handled above.
             row['score_home'], row['score_away'] = h, a
-            row['score'] = {'home': h, 'away': a, 'source': 'live-lane/' + str(t.get('status_source')),
+            row['score'] = {'home': h, 'away': a, 'source': 'live-lane/' + str(t.get('status_source') or 'unstated'),
                             'side_basis': 'match_key', 'as_of': t.get('minute_at') or lane.get('generated_utc'),
-                            'confidence': conf, 'ticks_agree': None, 'verified_url': None, 'verified_at': None}
+                            'confidence': conf or 'none', 'ticks_agree': None, 'verified_url': None,
+                            'verified_at': None}
             row['score_as_of_utc'] = lane.get('generated_utc')
             row['score_is_current'] = not t.get('stale', False)
         elif row.get('score_home') is not None:

@@ -574,6 +574,13 @@ def merge_score(rec, lv):
     for f in PROOF_FIELDS:
         if s.get(f) is None and new.get(f) is not None:
             s[f] = new[f]
+    # Owner 2026-12-07 (parent 20:52): a published score has to name who published it, and source is a proof field.
+    # A live row that carries numbers but no proof block was landing as a score with an empty source. The numbers are
+    # the live lane's, so the block names the lane - and the source the lane itself names when it names one - rather
+    # than publishing a result nobody can check or dropping a result the card needs.
+    if not s.get('source'):
+        _src = str(lv.get('status_source') or '').strip()
+        s['source'] = 'live-lane/' + (_src or 'unstated')
     rec['score'] = s
 
 

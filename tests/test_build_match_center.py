@@ -684,3 +684,21 @@ class DelayedFromTheLiveRow(unittest.TestCase):
         rec = {'match_key': 'k', 'status': 'not_started'}
         B.apply_live(rec, {'status': None}, None)
         self.assertEqual(rec.get('status'), 'not_started')
+
+
+class NoScoreWithoutASource(unittest.TestCase):
+    """A published score names who published it; numbers with no source are not published."""
+
+    def test_a_live_row_with_numbers_and_no_source_names_the_lane(self):
+        # the numbers are the live lane's, so the block says so instead of publishing an empty source
+        rec = {'match_key': 'k'}
+        B.apply_live(rec, {'status': 'live', 'score_home': 1, 'score_away': 0}, None)
+        self.assertEqual(rec['score']['source'], 'live-lane/unstated')
+        self.assertEqual((rec.get('score_home'), rec.get('score_away')), (1, 0))
+
+    def test_a_live_row_that_names_its_source_keeps_the_score(self):
+        rec = {'match_key': 'k'}
+        B.apply_live(rec, {'status': 'live', 'score_home': 1, 'score_away': 0,
+                           'score': {'home': 1, 'away': 0, 'source': 'live-lane/365scores'}}, None)
+        self.assertEqual(rec['score']['source'], 'live-lane/365scores')
+        self.assertEqual((rec.get('score_home'), rec.get('score_away')), (1, 0))

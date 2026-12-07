@@ -270,3 +270,42 @@ class DelayedIsAState(unittest.TestCase):
         self.assertEqual(r.get('status'), 'scheduled')
         self.assertEqual(r.get('status_note'), 'delayed')
         self.assertNotIn('no mapping', r.get('note') or '')
+
+
+class AStartedMatchCarriesItsScore(unittest.TestCase):
+    """Owner 2026-12-07 (parent 20:52): a live card with no result is the complaint the day was about.
+
+    'none' in the lane's confidence means the two sources did not agree on the number, not that the number is
+    absent. A match that has kicked off carries the score the lane prints, with the label that says how sure it is;
+    a fixture that has not kicked off still carries no score at all.
+    """
+
+    def test_a_live_tick_with_an_uncorroborated_score_is_written(self):
+        live = {'rows': [row('a', status='live', minute="61'")]}
+        lane = {'generated_utc': 'Z', 'matches': {'a': {'status': 'LIVE', 'home_goals': 1, 'away_goals': 1,
+                                                        'confidence': {'score': 'none'},
+                                                        'status_source': '365scores'}}}
+        apply_lane(live, lane, 'N')
+        r = live['rows'][0]
+        self.assertEqual((r.get('score_home'), r.get('score_away')), (1, 1))
+        self.assertEqual(r['score']['source'], 'live-lane/365scores')
+        self.assertEqual(r['score']['confidence'], 'none')
+
+    def test_a_finished_tick_with_an_uncorroborated_score_is_written(self):
+        live = {'rows': [row('a', status='live', minute="90+2'")]}
+        lane = {'generated_utc': 'Z', 'matches': {'a': {'status': 'FT', 'home_goals': 2, 'away_goals': 1,
+                                                        'confidence': {'score': 'none'},
+                                                        'status_source': '365scores'}}}
+        apply_lane(live, lane, 'N')
+        r = live['rows'][0]
+        self.assertEqual((r.get('status'), r.get('score_home'), r.get('score_away')), ('finished', 2, 1))
+
+    def test_a_delayed_tick_still_writes_no_score(self):
+        live = {'rows': [row('a', status=None, minute=None)]}
+        lane = {'generated_utc': 'Z', 'matches': {'a': {'status': 'delayed', 'home_goals': 0, 'away_goals': 0,
+                                                        'confidence': {'score': 'none'}}}}
+        apply_lane(live, lane, 'N')
+        r = live['rows'][0]
+        self.assertEqual(r.get('status'), 'scheduled')
+        self.assertIsNone(r.get('score_home'))
+        self.assertIsNone(r.get('score'))

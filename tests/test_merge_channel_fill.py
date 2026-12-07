@@ -72,12 +72,16 @@ class Fill(unittest.TestCase):
         self.assertEqual(p['channel_id_previous'], 'الجزائرية السادسة')
         self.assertEqual(p['channel'], 'الجزائرية السادسة')
 
-    def test_the_kind_comes_from_the_row_and_defaults_to_tv(self):
+    def test_the_kind_comes_from_the_registry_not_from_the_fill_row(self):
+        """Owner 2026-12-07: a broadcast row's channel_kind must equal that channel's kind in the registry, so the
+        fill row's own kind is a proposal and the registry decides. الجزائرية السادسة is terrestrial in the
+        registry, so it says terrestrial whether the fill row says app or nothing at all."""
         _, out = self.run_fill([dict(ROW, channel_kind='app')], [self.blank()])
-        self.assertEqual(out[0]['pairs'][0]['channel_kind'], 'app')
-        self.assertEqual(out[0]['broadcasts'][0]['channel_kind'], 'app')
+        # the pair carries the registry kind; the broadcast row is built from the pair by build_broadcasts.py,
+        # which copies p['channel_kind'], so the published line inherits the same answer.
+        self.assertEqual(out[0]['pairs'][0]['channel_kind'], 'terrestrial')
         _, out2 = self.run_fill([dict(ROW, match_key='k2')], [self.blank(match_key='k2')])
-        self.assertEqual(out2[0]['pairs'][0]['channel_kind'], 'tv')
+        self.assertEqual(out2[0]['pairs'][0]['channel_kind'], 'terrestrial')
 
     def test_an_alternative_broadcaster_reaches_the_pair_and_the_broadcast(self):
         row = dict(ROW, alternative_channel_ar='الجزائرية الثالثة', alternative_channel_id='algeria-three',

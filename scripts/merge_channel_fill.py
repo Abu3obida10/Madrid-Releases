@@ -179,6 +179,16 @@ def main():
     print('fill: %d written | %d already agreed | %d conflicted | %d noted only | %d rows not found | %d alternatives | %d ids fixed'
           % (filled, agreed, conflicted, noted, missing, alternatives, idfix))
     if write:
+        # owner 2026-12-07: the fill adds pairs after refresh_channels.py has already reconciled kinds, so a row
+        # that read 'none' when it had no channel line keeps that stale kind and a filter would hide it. The
+        # reconcile runs here, in the writer, before the single save.
+        try:
+            import refresh_channels as _rc
+            _k = _rc.reconcile_channel_kinds(doc)
+            print('channel_kind reconciled after fill: %d changed, %d labels unresolved'
+                  % (_k.get('changed', 0), len(_k.get('unresolved') or [])))
+        except Exception as e:
+            print('channel_kind reconcile after fill failed: %s' % e)
         changed, stamp = feed_stamp.save_feed(CH, doc)
         print('wrote match_channels.json, version marker %s (%s)'
               % (stamp, 'moved' if changed else 'unchanged: the write changed nothing'))

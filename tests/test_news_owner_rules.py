@@ -219,3 +219,21 @@ class EmptyBracketTest(unittest.TestCase):
     def test_a_real_parenthesis_is_kept(self):
         self.assertEqual(B.drop_empty_brackets('ميسي (الأرجنتين) يصل إلى 800 هدف'),
                          'ميسي (الأرجنتين) يصل إلى 800 هدف')
+
+
+class GlyphlessSeparatorTest(unittest.TestCase):
+    """Owner 2026-12-08 (parent): the data should not carry a character the app's font may not have a glyph for."""
+
+    def test_the_pipe_and_the_dash_become_a_comma(self):
+        self.assertEqual(
+            B.safe_separators('مباراة فريقي سوانزي سيتي و بولتون واندررز في بطولة الدوري الإنجليزي | الدرجة الأولى - الأسبوع 20'),
+            'مباراة فريقي سوانزي سيتي و بولتون واندررز في بطولة الدوري الإنجليزي، الدرجة الأولى، الأسبوع 20')
+        self.assertEqual(B.safe_separators('رسميََا - قائمة فريق الطائرة بالأهلي'), 'رسميََا، قائمة فريق الطائرة بالأهلي')
+        self.assertEqual(B.safe_separators('مسعود أوزيل ||: أتمنى لكريستيانو كل التوفيق'), 'مسعود أوزيل: أتمنى لكريستيانو كل التوفيق')
+
+    def test_numbers_are_not_touched(self):
+        self.assertEqual(B.safe_separators('فوز ريال مدريد 2-1 على برشلونة'), 'فوز ريال مدريد 2-1 على برشلونة')
+        self.assertEqual(B.safe_separators('نتائج قرعة الدور الثالث موسم 2026/27'), 'نتائج قرعة الدور الثالث موسم 2026/27')
+
+    def test_a_slash_between_words_becomes_a_comma(self):
+        self.assertEqual(B.safe_separators('مباشر/هذا هو الزلزولي'), 'مباشر، هذا هو الزلزولي')

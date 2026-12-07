@@ -445,6 +445,28 @@ def drop_empty_brackets(text):
     return ' '.join(t.split()).strip()
 
 
+# Owner 2026-12-08 (parent, reading the render): "that box is a «|» in the title that your render font has no
+# glyph for... the app draws Arabic with a font that isn't yours to assume either, so the data shouldn't carry
+# them." Noto Sans Arabic has no glyph for | . x - - / (bullets and dashes): a separator the data cannot
+# guarantee a glyph for is not a separator, it is a box on his screen. They become a comma here, in the same
+# place as the Latin strip. Nothing numeric is touched: a slash between two digits is a season (2026/27), and a
+# dash with no spaces is a score (2-1), so both survive.
+_GLYPHLESS_SEP = re.compile(r'\s*(?:\|+|\u2022|\u00b7|\u2027)\s*')
+_DASH_SEP = re.compile(r'\s+[\u2013\u2014-]\s+')
+_SLASH_SEP = re.compile(r'(?<!\d)\s*/\s*(?!\d)')
+
+
+def safe_separators(text):
+    """Separators that may have no glyph in the app's font become a comma; numbers are left alone."""
+    t = _GLYPHLESS_SEP.sub('، ', text or '')
+    t = _DASH_SEP.sub('، ', t)
+    t = _SLASH_SEP.sub('، ', t)
+    t = re.sub(r'،\s*(?=[:،.؛])', '', t)
+    t = re.sub(r'(?:،\s*){2,}', '، ', t)
+    t = re.sub(r'\s+', ' ', t).strip(' ،')
+    return t
+
+
 TITLE_MAX = 120
 
 
@@ -489,7 +511,7 @@ def headline(text):
     cleaned = strip_teasers(title)
     if cleaned != title and not reads_as_sentence(cleaned):
         return ''
-    return cap_title(drop_empty_brackets(latin_clean(strip_video_tag(cleaned))[0]))
+    return cap_title(drop_empty_brackets(safe_separators(latin_clean(strip_video_tag(cleaned))[0])))
 
 
 # Owner 2026-12-07 (parent): matching a sport word as a substring let a maritime-port story into the ticker
@@ -931,7 +953,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         # Owner 2026-12-08: a carried line is the same line, so it gets the same cleanup - otherwise a fix
         # only reaches the strip once the old copy ages out of the window, and the hole stays on screen.
         carried.append(dict(old, carried_at=now.strftime('%Y-%m-%dT%H:%M:%SZ'),
-                            title_ar=cap_title(drop_empty_brackets(old.get('title_ar') or ''))))
+                            title_ar=cap_title(drop_empty_brackets(safe_separators(old.get('title_ar') or '')))))
         have.add(old.get('id'))
         if key:
             seen_keys.add(key)

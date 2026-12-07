@@ -226,7 +226,7 @@ class Decoration(unittest.TestCase):
     def test_a_subject_on_its_own_line_keeps_its_pipe(self):
         # the reason this is a rule about labels: a subject before the pipe is not a label
         text = 'ريال مدريد |\nيفوز على إشبيلية بثلاثية في الليغا'
-        self.assertEqual(B.headline(text), 'ريال مدريد | يفوز على إشبيلية بثلاثية في الليغا')
+        self.assertEqual(B.headline(text), 'ريال مدريد، يفوز على إشبيلية بثلاثية في الليغا')
 
     def test_a_label_word_inside_the_sentence_is_kept(self):
         text = 'الاتحاد يعلن رسميا تعيين الحكم لمباراة الأهلي'
@@ -433,7 +433,7 @@ class Bylines(unittest.TestCase):
         self.assertEqual(B.tidy(text), text)
 
     def test_a_subject_before_a_pipe_is_never_stripped(self):
-        text = 'ريال مدريد | يفوز على إشبيلية بثلاثية في الليغا'
+        text = 'ريال مدريد، يفوز على إشبيلية بثلاثية في الليغا'
         self.assertEqual(B.tidy(text), text)
 
     def test_every_entry_carries_its_evidence(self):

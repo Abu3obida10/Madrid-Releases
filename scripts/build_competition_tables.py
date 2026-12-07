@@ -515,6 +515,147 @@ def build_standings(only):
     return doc
 
 
+STATS_Q = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
+
+# Competitions 365 serves a goals and an assists list for, whose list this build could not reach because the Arabic
+# carrier file it reads (league_scorers_ar.json, another lane) does not carry their id. Measured 2026-12-07 one id at
+# a time: the competition record answers hasStats true and /web/stats/?competitions=<id> answers table id 1 (الأهداف)
+# and table id 3 (صناعة) with rows. A direct read here is a pipe to a list that exists, not a new source.
+DIRECT_365 = {
+    'دوري الأمم الأوروبية': '7016',
+    'كأس آسيا': '6196',
+    'كأس العالم': '5930',
+    'كأس السوبر الإسباني': '15',
+    'كأس السوبر الإيطالي': '23',
+    'كأس السوبر السعودي': '6164',
+    'كأس السوبر المصري': '5595',
+}
+
+
+def stats_365(cid):
+    """365's athlete tables for one competition, in either shape the endpoint answers with.
+
+    athletesStats comes back as a list of tables on some competitions and as {'tables': [...], 'filters': [...]} on
+    others. Reading only the list shape is what made ids 15 and 23 look empty on 2026-12-07 when both carry a list.
+    """
+    url = 'https://webws.365scores.com/web/stats/?%s&competitions=%s' % (STATS_Q, cid)
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        d = json.loads(r.read().decode('utf-8', 'replace'))
+    a = (d.get('stats') or {}).get('athletesStats')
+    if isinstance(a, dict):
+        a = a.get('tables') or []
+    comps = {}
+    for c in d.get('competitors') or []:
+        if isinstance(c, dict) and c.get('id') is not None:
+            comps[c['id']] = c.get('name')
+    return (a or []), comps, url
+
+
+GOALS_TABLE = ('الأهداف',)
+ASSISTS_TABLE = ('صناعة',)
+
+
+def direct_rows(tables, names, comps, stat_type_id):
+    """One table's rows as scorer rows, selected by the table's name and read by the stat's own type id.
+
+    Neither number is stable: table ids shift with whichever tables a competition has (on كأس السوبر المصري, 2 is
+    صناعة and 3 is أهداف + صناعة, while on دوري الأمم الأوروبية 3 is صناعة), and the value is a separate numbering
+    where 1 is goals and 2 is assists. Reading by table id returned an empty assists list on every competition on
+    2026-12-07, which would have published goals with no assists and looked like a source gap.
+    """
+    for t in tables:
+        if (t.get('name') or '').strip() not in names:
+            continue
+        out = []
+        for i, row in enumerate(t.get('rows') or []):
+            ent = row.get('entity') or {}
+            val = None
+            for st in row.get('stats') or []:
+                if st.get('typeId') == stat_type_id:
+                    val = st.get('value')
+                    break
+            try:
+                val = int(float(val))
+            except (TypeError, ValueError):
+                continue
+            if not ent.get('name'):
+                continue
+            out.append({'rank': i + 1, 'player_ar': ent.get('name'), 'player_en': ent.get('shortName'),
+                        'team_ar': comps.get(ent.get('competitorId')), 'value': val, 'penalties': None,
+                        'matches': None, 'photo': None})
+        return out
+    return []
+
+
+def alias_groups():
+    """The only place a spelling is tied to a competition: the two data files, read here and never written.
+
+    data/competition_canonical.json carries one id per competition and the spellings that mean it;
+    data/competition_alias_table.json carries the centre string -> his own name mapping. A spelling is never
+    hardcoded in this build and the key set is never derived from whatever spelling an upstream file used this hour:
+    that is how five feed keys fell out of the file on 2026-12-07 and took 61 values with them.
+    """
+    groups = []
+    try:
+        d = json.load(open(os.path.join(ROOT, 'data', 'competition_canonical.json'), encoding='utf-8'))
+        for c in d.get('competitions') or []:
+            n = c.get('name_ar')
+            if n:
+                groups.append((n, [n] + [a for a in (c.get('aliases') or []) if a]))
+    except (IOError, OSError, ValueError):
+        pass
+    try:
+        d = json.load(open(os.path.join(ROOT, 'data', 'competition_alias_table.json'), encoding='utf-8'))
+        for e in d.get('entries') or []:
+            cs, mt = e.get('centre_string'), e.get('maps_to')
+            if cs and mt and mt != cs:
+                groups.append((cs, [cs, mt]))
+    except (IOError, OSError, ValueError):
+        pass
+    return groups
+
+
+def mirror_aliases(sc):
+    """Every spelling the canonical data ties to a competition carries that competition's rows.
+
+    Owner 2026-12-07 (parent): nine of the nineteen no_source entries were one competition under another name, and an
+    alias must never create a key with nothing behind it - a spelling whose competition has no rows gets no key.
+    Returns (created, filled).
+    """
+    comps = sc.get('competitions') or {}
+    created = filled = 0
+    for base, spellings in alias_groups():
+        # the rows may be filed under any spelling in the group, not under the canonical name: on 2026-12-07 the
+        # canonical name of c365:627 is كأس الكونفدرالية الإفريقية while the only entry with rows was
+        # كأس الكونفدرالية, so requiring the canonical name found nothing and left both other spellings empty
+        holder = None
+        for sp in [base] + list(spellings):
+            cur = comps.get(sp)
+            if cur and cur.get('status') == 'ok' and (cur.get('scorers') or cur.get('assists')):
+                holder = sp
+                break
+        if holder is None:
+            continue
+        src = comps[holder]
+        for sp in spellings:
+            if sp == holder:
+                continue
+            cur = comps.get(sp)
+            if cur and cur.get('status') == 'ok' and (cur.get('scorers') or cur.get('assists')):
+                continue
+            copy = json.loads(json.dumps(src))
+            copy['alias_of'] = holder
+            copy['note'] = ('this spelling means %s; the rows are that competition\'s own list, carried under this '
+                            'key so a screen reading it gets the competition instead of an empty entry' % holder)
+            comps[sp] = copy
+            if cur is None:
+                created += 1
+            else:
+                filled += 1
+    return created, filled
+
+
 def scorers_rows(rows, source, arabic=True):
     out = []
     for r in rows or []:
@@ -733,7 +874,63 @@ def build_scorers(only):
         doc['competitions'][feed] = rec
         print('  %-32s %-8s scorers=%-2d assists=%-2d names_ar=%s primary=%s' % (
             feed, rec['status'], n_sc, n_as, rec['names_ar'], primary))
+    direct_365(doc, NMAP)
     return doc
+
+
+def direct_365(doc, nmap):
+    """Read the competitions in DIRECT_365 from 365 itself when no carrier file reaches them.
+
+    A fetch that fails carries the previous publish forward rather than emptying the entry: an entry that had rows
+    yesterday must not become no_source because one request timed out, which is the same thinning the guard refuses.
+    """
+    prev = {}
+    try:
+        prev = (json.load(open(OUT_SCORERS, encoding='utf-8')).get('competitions') or {})
+    except (IOError, OSError, ValueError):
+        pass
+    for feed, cid in DIRECT_365.items():
+        cur = doc['competitions'].get(feed) or {}
+        if cur.get('status') == 'ok' and (cur.get('scorers') or cur.get('assists')):
+            continue
+        err = None
+        sc_rows = as_rows = []
+        url = STATS % cid
+        try:
+            tables, comps, url = stats_365(cid)
+            sc_rows = direct_rows(tables, GOALS_TABLE, comps, 1)
+            as_rows = direct_rows(tables, ASSISTS_TABLE, comps, 2)
+        except Exception as e:                      # noqa: BLE001  (a fetch failure is carried forward, not fatal)
+            err = '%s: %s' % (type(e).__name__, e)
+        if sc_rows:
+            rec = {'status': 'ok' if as_rows else 'partial', 'scorers': scorers_rows(sc_rows, '365scores'),
+                   'assists': scorers_rows(as_rows, '365scores'),
+                   'sources': [{'name': '365scores', 'competition': feed, 'url': url, 'names_ar': True,
+                                'fetched_at': stamp()}],
+                   'names_ar': True, 'primary_source': '365scores'}
+            apply_name_map(rec, nmap)
+            rec['scorers'] = rank_rows(rec['scorers'])
+            rec['assists'] = rank_rows(rec['assists'])
+            rec['row_counts'] = {'scorers': len(rec['scorers']), 'assists': len(rec['assists'])}
+            doc['competitions'][feed] = rec
+            print('  %-32s %-8s scorers=%-2d assists=%-2d names_ar=True primary=365scores (direct)' % (
+                feed, rec['status'], len(rec['scorers']), len(rec['assists'])))
+            continue
+        old = prev.get(feed) or {}
+        if old.get('status') == 'ok' and (old.get('scorers') or old.get('assists')):
+            carry = dict(old)
+            carry['carried_forward'] = True
+            carry['carry_note'] = ('365 could not be read this run (%s); these are the rows from the last publish, '
+                                   'kept rather than emptied' % (err or 'no rows in the response'))
+            doc['competitions'][feed] = carry
+            print('  %-32s carried forward %d/%d (fetch failed: %s)' % (
+                feed, len(carry.get('scorers') or []), len(carry.get('assists') or []), err or 'no rows'))
+            continue
+        doc['competitions'][feed] = {
+            'status': 'no_source', 'scorers': [], 'assists': [], 'sources': [],
+            'no_source_reason': ('365 answers no goals or assists list for this competition at %s (%s), and no carrier '
+                                 'file reaches it' % (url, err or 'no rows in the response')),
+            'row_counts': {'scorers': 0, 'assists': 0}, 'names_ar': False, 'primary_source': None}
 
 
 
@@ -912,7 +1109,7 @@ def fill_scorers_scope(sc, st):
                     'names_ar': False, 'primary_source': None}
     # a reason that was measured beats a reason that was assumed, on every entry, new or already there
     for h, reason in SCORER_LIST_NOT_SERVED.items():
-        if h in comps:
+        if h in comps and comps[h].get('status') == 'no_source':
             comps[h]['no_source_reason'] = reason
     return sc
 
@@ -951,6 +1148,8 @@ def main():
     sc = build_scorers(only)
     annotate([st], fill_missing=True)
     annotate([sc])
+    made, filled = mirror_aliases(sc)
+    print('aliases: %d spelling(s) given a competition\'s rows, %d empty entry(ies) filled' % (made, filled))
     fill_scorers_scope(sc, st)
     annotate([sc])
     ok = True

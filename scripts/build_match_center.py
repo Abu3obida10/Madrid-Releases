@@ -1227,6 +1227,49 @@ def apply_name_corrections(rows):
     return fixed
 
 
+def apply_team_ids(rows):
+    """Write a team id the source's own competitor record established, and keep the evidence on the row.
+
+    Owner 2026-12-07 (parent): a blank side on a past fixture keeps its score and says the team could not be
+    identified; it is never filled from a name that looks close. Each id here comes from a record read at a stated
+    URL, bound by the exact club name and by the club's main competition matching the fixture's competition.
+    """
+    try:
+        corr = json.load(open(os.path.join(ROOT, 'data', 'team_ids.json'), encoding='utf-8')).get('rows') or []
+    except (OSError, ValueError):
+        return 0
+    by = {c['match_key']: c for c in corr if c.get('match_key')}
+    canons = {}
+    for r in rows:
+        if r.get('canon'):
+            canons.setdefault(r['canon'], set()).add(r.get('match_key'))
+    fixed = 0
+    for r in rows:
+        c = by.get(r.get('match_key'))
+        if not c:
+            continue
+        for side in ('home', 'away'):
+            tid = c.get(side + '_id')
+            if tid and r.get(side + '_team_id') in (None, ''):
+                r[side + '_team_id'] = tid
+                r.setdefault('team_id_sources', {})[side] = {'id': tid, 'name': (c.get('names') or {}).get(side),
+                                                             'source': c.get('source'), 'url': c.get('url'),
+                                                             'checked_at': c.get('checked_at'),
+                                                             'method': c.get('method')}
+                fixed += 1
+        h, a = r.get('home_team_id'), r.get('away_team_id')
+        ko = r.get('kickoff_utc') or ''
+        if h and a and ko:
+            want = '%s|ys:%s|ys:%s' % (ko, h, a)
+            owners = canons.get(want) or set()
+            if r.get('canon') != want and not (owners - {r.get('match_key')}):
+                if r.get('canon'):
+                    r['canon_previous'] = r['canon']
+                r['canon'] = want
+                fixed += 1
+    return fixed
+
+
 def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False):
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
@@ -1356,6 +1399,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             rec['channel_alt'] = None
         if not isinstance(rec.get('channel_others'), list):
             rec['channel_others'] = []
+
+    # ids from data/team_ids.json are written before the refusal pass, so the refusal judges them and the rekey
+    # below computes the app's key from them in the same build that the stats lane aligns to.
+    _ids = apply_team_ids(out)
+    if _ids:
+        print('team ids written from data/team_ids.json: %d' % _ids)
 
     # an id is written only where the key and the canon agree about which club the side is
     refused_ids = 0

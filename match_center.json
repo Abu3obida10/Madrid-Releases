@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T10:24:32Z",
+ "updated_at": "2026-12-07T10:25:32Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -31675,7 +31675,8 @@
    "commentator_ar": null,
    "source": "match_channels_projection",
    "legacy_keys": [
-    "2026-12-05|14:20|ys:150412|ys:101713"
+    "2026-12-05|14:20|ys:150412|ys:101713",
+    "2026-12-05|14:20|ys:101916|ys:101713"
    ],
    "home_team_id_source": "canon ys:150412 (ysscores team page: Al-Shabab, Kuwaiti league)",
    "away_team_id_source": "canon ys:101713",
@@ -32179,7 +32180,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T09:59:59.903Z"
+    "as_of": "2026-12-07T10:25:31.580Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -32193,7 +32194,7 @@
    "referee_ar": "توري هانسن",
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T09:59:59.903Z",
+   "read_at_utc": "2026-12-07T10:25:31.580Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -33268,7 +33269,8 @@
      "key": "2026-12-27|15:00|ys:101754|ys:687954",
      "why": "retired by a kickoff correction to 2026-12-27T18:00:00Z; the old key names the old time"
     }
-   ]
+   ],
+   "legacy_keys": null
   },
   {
    "match_key": "2026-12-27|15:00|ys:101757|ys:316504",
@@ -33367,7 +33369,8 @@
      "key": "2026-12-27|15:00|ys:797212|ys:101762",
      "why": "retired by a kickoff correction to 2026-12-27T18:00:00Z; the old key names the old time"
     }
-   ]
+   ],
+   "legacy_keys": null
   },
   {
    "match_key": "2026-12-28|18:00|ys:517894|ys:80591",
@@ -33404,7 +33407,8 @@
      "key": "2026-12-28|15:00|ys:517894|ys:80591",
      "why": "retired by a kickoff correction to 2026-12-28T18:00:00Z; the old key names the old time"
     }
-   ]
+   ],
+   "legacy_keys": null
   },
   {
    "match_key": "2026-12-28|15:00|ys:585662|ys:205189",
@@ -33472,7 +33476,8 @@
      "key": "2026-12-29|15:00|ys:101747|ys:608449",
      "why": "retired by a kickoff correction to 2026-12-29T18:00:00Z; the old key names the old time"
     }
-   ]
+   ],
+   "legacy_keys": null
   },
   {
    "match_key": "2026-12-29|15:00|ys:205190|ys:139526",
@@ -36739,6 +36744,207 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source"
+  },
+  {
+   "alias_patch": null,
+   "away_ar": "زد",
+   "away_fotmob_id": null,
+   "away_team_id": 585662,
+   "away_team_id_refused": null,
+   "away_team_id_source": null,
+   "broadcast_scope": null,
+   "canon": "2026-12-24T15:00:00Z|ys:101766|ys:585662",
+   "canon_suspect_resolved": null,
+   "channel_alt": null,
+   "channel_ar": null,
+   "channel_disputed": null,
+   "channel_line_previous": null,
+   "channel_others": [],
+   "channel_primary": null,
+   "commentator_ar": null,
+   "commentators": null,
+   "competition_ar": "الدوري المصري",
+   "competition_full_ar": null,
+   "competition_note": null,
+   "date": "2026-12-24",
+   "fix": null,
+   "home_ar": "الاتحاد السكندري",
+   "home_fotmob_id": null,
+   "home_team_id": 101766,
+   "home_team_id_refused": null,
+   "home_team_id_source": null,
+   "kickoff_conflict": null,
+   "kickoff_conflict_source": null,
+   "kickoff_source": null,
+   "kickoff_state": null,
+   "kickoff_time_unknown": null,
+   "kickoff_utc": "2026-12-24T15:00:00Z",
+   "legacy_keys": [
+    "2026-12-24|15:00|ys:101766|ys:585662"
+   ],
+   "match_key": "2026-12-24|15:00|ys:101766|ys:585662",
+   "match_key_previous": null,
+   "merged_keys": null,
+   "minute": null,
+   "minute_stale": null,
+   "note": null,
+   "opponent_conflict": null,
+   "read_at_utc": null,
+   "referee_ar": null,
+   "rekeyed_from": null,
+   "round_ar": "الجولة 12",
+   "score": null,
+   "score_away": null,
+   "score_home": null,
+   "scorers": {
+    "home": [],
+    "away": []
+   },
+   "side_correction": null,
+   "source": "match_channels_projection",
+   "source_url": null,
+   "stadium_ar": null,
+   "state": "not_started",
+   "stats": null,
+   "stats_gap": null,
+   "status": "not_started",
+   "status_note": null,
+   "status_raw": null,
+   "team_id_note": null
+  },
+  {
+   "alias_patch": null,
+   "away_ar": "زد",
+   "away_fotmob_id": null,
+   "away_team_id": 585662,
+   "away_team_id_refused": null,
+   "away_team_id_source": null,
+   "broadcast_scope": null,
+   "canon": "2026-12-10T15:00:00Z|ys:139526|ys:585662",
+   "canon_suspect_resolved": null,
+   "channel_alt": null,
+   "channel_ar": null,
+   "channel_disputed": null,
+   "channel_line_previous": null,
+   "channel_others": [],
+   "channel_primary": null,
+   "commentator_ar": null,
+   "commentators": null,
+   "competition_ar": "الدوري المصري",
+   "competition_full_ar": null,
+   "competition_note": null,
+   "date": "2026-12-10",
+   "fix": null,
+   "home_ar": "بترول أسيوط",
+   "home_fotmob_id": null,
+   "home_team_id": 139526,
+   "home_team_id_refused": null,
+   "home_team_id_source": null,
+   "kickoff_conflict": null,
+   "kickoff_conflict_source": null,
+   "kickoff_source": null,
+   "kickoff_state": null,
+   "kickoff_time_unknown": null,
+   "kickoff_utc": "2026-12-10T15:00:00Z",
+   "legacy_keys": [
+    "2026-12-10|15:00|ys:139526|ys:585662"
+   ],
+   "match_key": "2026-12-10|15:00|ys:139526|ys:585662",
+   "match_key_previous": null,
+   "merged_keys": null,
+   "minute": null,
+   "minute_stale": null,
+   "note": null,
+   "opponent_conflict": null,
+   "read_at_utc": null,
+   "referee_ar": null,
+   "rekeyed_from": null,
+   "round_ar": "الجولة 10",
+   "score": null,
+   "score_away": null,
+   "score_home": null,
+   "scorers": {
+    "home": [],
+    "away": []
+   },
+   "side_correction": null,
+   "source": "match_channels_projection",
+   "source_url": null,
+   "stadium_ar": null,
+   "state": "not_started",
+   "stats": null,
+   "stats_gap": null,
+   "status": "not_started",
+   "status_note": null,
+   "status_raw": null,
+   "team_id_note": null
+  },
+  {
+   "alias_patch": null,
+   "away_ar": "سموحة",
+   "away_fotmob_id": null,
+   "away_team_id": 205189,
+   "away_team_id_refused": null,
+   "away_team_id_source": null,
+   "broadcast_scope": null,
+   "canon": "2026-12-10T18:00:00Z|ys:316504|ys:205189",
+   "canon_suspect_resolved": null,
+   "channel_alt": null,
+   "channel_ar": null,
+   "channel_disputed": null,
+   "channel_line_previous": null,
+   "channel_others": [],
+   "channel_primary": null,
+   "commentator_ar": null,
+   "commentators": null,
+   "competition_ar": "الدوري المصري",
+   "competition_full_ar": null,
+   "competition_note": null,
+   "date": "2026-12-10",
+   "fix": null,
+   "home_ar": "أبو قير للأسمدة",
+   "home_fotmob_id": null,
+   "home_team_id": 316504,
+   "home_team_id_refused": null,
+   "home_team_id_source": null,
+   "kickoff_conflict": null,
+   "kickoff_conflict_source": null,
+   "kickoff_source": null,
+   "kickoff_state": null,
+   "kickoff_time_unknown": null,
+   "kickoff_utc": "2026-12-10T18:00:00Z",
+   "legacy_keys": [
+    "2026-12-10|18:00|ys:316504|ys:205189"
+   ],
+   "match_key": "2026-12-10|18:00|ys:316504|ys:205189",
+   "match_key_previous": null,
+   "merged_keys": null,
+   "minute": null,
+   "minute_stale": null,
+   "note": null,
+   "opponent_conflict": null,
+   "read_at_utc": null,
+   "referee_ar": null,
+   "rekeyed_from": null,
+   "round_ar": "الجولة 10",
+   "score": null,
+   "score_away": null,
+   "score_home": null,
+   "scorers": {
+    "home": [],
+    "away": []
+   },
+   "side_correction": null,
+   "source": "match_channels_projection",
+   "source_url": null,
+   "stadium_ar": null,
+   "state": "not_started",
+   "stats": null,
+   "stats_gap": null,
+   "status": "not_started",
+   "status_note": null,
+   "status_raw": null,
+   "team_id_note": null
   }
  ],
  "commentators_checked_at": "2026-12-05T23:01:56Z",

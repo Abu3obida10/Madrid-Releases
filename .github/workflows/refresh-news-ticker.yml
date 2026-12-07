@@ -40,6 +40,10 @@ jobs:
       - name: English queue, held untranslated and never served
         # Owner 2026-12-07 (parent): English items wait here until a translation step exists. This file is not
         # served, and nothing Latin may enter news.json, so a dead feed costs a queue row and never the ticker.
+        # The file's one address is
+        # https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/pipeline/news_queue_en.json
+        # (200, checked 12:43Z). The root path 404s and stays 404ing: a second copy at the root would be two
+        # queues, and one of them would go stale without saying so.
         continue-on-error: true
         run: python3 scripts/build_news_queue_en.py --write
       - name: News status, written even when the build failed

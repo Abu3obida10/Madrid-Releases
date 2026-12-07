@@ -33,7 +33,7 @@ OUT = os.path.join(ROOT, 'pipeline', 'kingofsat_channels.json')
 FREQ = os.path.join(ROOT, 'channels_frequencies.json')
 OPERATOR = os.path.join(ROOT, 'data', 'operator_confirmations.json')
 
-POSITIONS = ('26E', '7W', '8W')
+POSITIONS = ('26E', '7W', '8W', '42E')
 URL = 'https://en.kingofsat.net/pos-%s'
 UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/120.0 Safari/537.36')

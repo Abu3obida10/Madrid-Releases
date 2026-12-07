@@ -1,0 +1,43 @@
+{
+ "schema": "channel-check-log/1",
+ "rule": "A fixture inside a competition we do carry, whose page was read at the source and carried no channel. The read and its time are the evidence: an empty row that has been checked is not the same as an empty row that has not. Only a page actually read goes in here; nothing is inferred. The builder turns a no_broadcast entry into channel_state none_available with reason source_checked_no_broadcast and puts checked_at on the row.",
+ "method": "GET the ysscores match page and look for a channel anchor (channel_id=... with a name) and a commentator link. A fixture that carries a channel has both; one with no anchor and no commentator link has nothing published on that page. The control entry below was read the same way and does carry a channel, which is what makes an empty result mean something.",
+ "checks": [
+  {
+   "match_key": "2026-12-01|18:30|ys:96925|ys:7732",
+   "date": "2026-12-01",
+   "competition_ar": "كأس ملك إسبانيا",
+   "home_ar": "هويسكا",
+   "away_ar": "جيرونا",
+   "source": "ysscores",
+   "url": "https://www.ysscores.com/ar/match/6757994/SD-Huesca-vs-Girona-FC",
+   "checked_at": "2026-12-07T15:09:38Z",
+   "result": "no_broadcast",
+   "note": "no channel anchor and no commentator link on the page; the channel tab is titled but empty"
+  },
+  {
+   "match_key": "2026-12-05|12:30|ys:8427|ys:10003",
+   "date": "2026-12-05",
+   "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+   "home_ar": "بريستول",
+   "away_ar": "سوانزي",
+   "source": "ysscores",
+   "url": "https://www.ysscores.com/ar/match/5836971/x",
+   "checked_at": "2026-12-07T15:10:03Z",
+   "result": "no_broadcast",
+   "note": "no channel anchor and no commentator link on the page"
+  },
+  {
+   "match_key": "2026-12-01|18:00|ys:161849|ys:8581",
+   "date": "2026-12-01",
+   "competition_ar": "كأس ملك إسبانيا",
+   "home_ar": "أنتقيرة",
+   "away_ar": "ليفانتي",
+   "source": "ysscores",
+   "url": "https://www.ysscores.com/ar/match/6757984/Antequera-CF-vs-Levante-UD",
+   "checked_at": "2026-12-07T15:09:49Z",
+   "result": "channel_present",
+   "note": "control, same competition and round: the page carries channel_id 180 with the channel name and a commentator link, so an empty page above is a fact about the fixture and not about the reader"
+  }
+ ]
+}

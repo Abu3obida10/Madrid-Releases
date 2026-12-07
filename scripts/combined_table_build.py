@@ -464,6 +464,16 @@ for row in cen['matches']:
                 'access_evidence': 'no channel: the only channel claim was a broadcaster family',
                 'satellite_layer': None, 'frequencies': [], 'family_only_commentator': True})
 
+    # The served centre takes a channel's Arabic name from the registry on every build (repo f9bc843), so
+    # the same channel_id reads «بي إن سبورت 1» there and «beIN SPORTS 1» here. One row, two spellings: the
+    # card is built from one of them. This table shows the registry name for the same id, and keeps the
+    # lane's own listing label beside it so nothing upstream is lost.
+    for b in bcs:
+        reg_name = (cf.get(b.get('channel_id') or '') or {}).get('channel_ar')
+        if reg_name and reg_name != b.get('channel'):
+            b['channel_listing_label'] = b.get('channel')
+            b['channel'] = reg_name
+
     # ---------------- duplicate gate ----------------
     def regname(b):
         c = cf.get(b.get('channel_id') or '')
@@ -642,14 +652,82 @@ for row in cen['matches']:
         'competition_ar': row.get('competition_ar'),
         'competition_canonical_ar': competition_canonical(row.get('competition_ar')),
         'home_ar': row.get('home_ar'), 'away_ar': row.get('away_ar'),
-        'channel_state': ('family_only' if row_ch == 'family_only'
-                          else ((m or {}).get('channel_state') or row.get('channel_state'))),
+        # Filled in the post-pass below, once every row exists: a competition-level fact cannot be
+        # decided one row at a time. The lane's own value is kept beside it, never overwritten.
+        'channel_state': None,
+        'channel_state_reason': None,
+        'channel_checked_at': None,
+        'channel_state_upstream': ((m or {}).get('channel_state') or row.get('channel_state')),
         'channel_record_only': record_only,
         'channel_family_leads': family_leads,
         'commentator_state': row_c, 'frequency_state': row_f,
         'data_source': src, 'coverage': label,
         'states': {'channel': row_ch, 'commentator': row_c, 'frequency': row_f},
         'broadcasts': bcs})
+
+# ---------------- channel status: four states at the row ----------------
+# Owner rule 2026-12-07. The lane's own vocabulary could not tell "nobody shows this match" from "nobody has
+# said yet": `not_yet` was the catch-all, the documented `none` was never written, and `expected` was a guess
+# about which clubs are interesting (it landed on exactly the fifteen fixtures involving Real Madrid or
+# Manchester United). The four states below are derived from evidence the table already holds, and every row
+# carries its reason. `expected` is gone.
+try:
+    _checkdoc = json.load(open(_in('data/channel_check_log.json'), encoding='utf-8'))
+except Exception:
+    _checkdoc = {'checks': []}
+CHECK_LOG = {c['match_key']: c for c in (_checkdoc.get('checks') or []) if c.get('match_key')}
+
+TODAY = datetime.date.today().isoformat()
+
+# A competition we do not carry is a fact about the competition, written once and inherited by its fixtures.
+# Evidence: no fixture in it carries a channel in any lane we read, and at least one of its fixtures has
+# already been played - a competition whose fixtures are all still ahead is not "not carried", it is pending.
+_comp = collections.defaultdict(lambda: {'fixtures': 0, 'with_channel': 0, 'past': 0})
+for _r in out:
+    _c = _comp[_r['competition_canonical_ar']]
+    _c['fixtures'] += 1
+    if any(b.get('channel') for b in _r['broadcasts']):
+        _c['with_channel'] += 1
+    if (_r.get('date') or '') < TODAY:
+        _c['past'] += 1
+NOT_CARRIED = {c: v for c, v in _comp.items() if v['with_channel'] == 0 and v['past'] > 0}
+
+
+def channel_status(r):
+    """announced | not_yet_published | none_available | not_checked, plus family_only, plus the reason."""
+    if r.get('channel_state_upstream') == 'family_only' or r.get('channel_family_leads'):
+        return 'family_only', 'family_only_no_channel', None
+    if any(b.get('channel') for b in r['broadcasts']):
+        return 'announced', None, None
+    if r['competition_canonical_ar'] in NOT_CARRIED:
+        return 'none_available', 'competition_not_carried', None
+    if (r.get('date') or '') >= TODAY:
+        return 'not_yet_published', None, None
+    chk = CHECK_LOG.get(r['match_key'])
+    if chk and chk.get('result') == 'no_broadcast':
+        return 'none_available', 'source_checked_no_broadcast', chk.get('checked_at')
+    return 'not_checked', None, None
+
+
+for _r in out:
+    _st, _reason, _at = channel_status(_r)
+    _r['channel_state'] = _st
+    _r['channel_state_reason'] = _reason
+    _r['channel_checked_at'] = _at
+    _r['states']['channel'] = _st
+
+cstate4 = collections.Counter(r['channel_state'] for r in out)
+cov_doc = {
+    'schema': 1,
+    'generated_at': None,  # filled from doc once the doc exists
+    'rule': ('A competition is not carried in the lanes we read when none of its fixtures carries a channel '
+             'and at least one of them has already been played. The fact belongs to the competition; every '
+             'fixture in it inherits channel_state none_available with reason competition_not_carried. '
+             'Regenerated with the table so the two cannot drift.'),
+    'competitions': [{'competition_canonical_ar': c, 'fixtures': v['fixtures'],
+                      'fixtures_with_a_channel': 0, 'reason': 'competition_not_carried'}
+                     for c, v in sorted(NOT_CARRIED.items(), key=lambda x: -x[1]['fixtures'])],
+}
 
 # ---------------- supplement: fixtures the served fixture table does not carry ----------------
 try:
@@ -710,10 +788,16 @@ doc = {
             'channel_number_unpublished': 'a channel named without its number, so no transponder can be looked up',
             'no_channel': 'no channel published'},
         'channel': {
-            'present': 'a channel is named',
-            'family_only': 'a source names the broadcaster family and no channel, so no channel renders and the family is kept as a lead; it constrains the channel only, so a commentator named alongside it is still shown',
-            'no_channel_read': 'the channel lane has a row for this fixture and no source names a channel',
-            'no_channel_not_read': 'the channel lane has no row for this fixture, so no page was read for a channel'}},
+            'announced': 'a source names a channel for this fixture',
+            'not_yet_published': 'nobody has announced coverage yet and the fixture has not started',
+            'none_available': 'no channel is available for this fixture; channel_state_reason says whether the competition is not carried at all or the page was read and had none',
+            'not_checked': 'nobody has looked at this fixture yet, so nothing is known either way',
+            'family_only': 'a source names the broadcaster family and no channel, so no channel renders and the family is kept as a lead; it constrains the channel only, so a commentator named alongside it is still shown'}},
+    'channel_state_reasons': {
+        'competition_not_carried': 'no fixture in this competition carries a channel in any lane we read, and at least one of its fixtures has been played. Written once per competition in data/competition_coverage.json; every fixture in it inherits none_available',
+        'source_checked_no_broadcast': 'the page was read for this fixture and carried no channel. channel_checked_at is when it was read; an empty row that has been checked is not the same as an empty row that has not',
+        'family_only_no_channel': 'the only coverage claim was a broadcaster family, not a channel'},
+    'channel_state_upstream': "the channel lane's own value (announced | not_yet | expected), kept verbatim beside the four states so nothing upstream is lost. expected is never a state of this table: it was a guess about which clubs are interesting, and it landed on exactly the fifteen fixtures involving Real Madrid or Manchester United",
     'sources': {
         'fixtures': 'match_center.json @ %s' % cen.get('updated_at'),
         'channels': 'match_channels.json @ %s' % mcdoc.get('updated_at'),
@@ -728,6 +812,7 @@ doc = {
     'resolution_counts': dict(res),
     'coverage_counts': dict(cov),
     'commentator_state_counts': dict(cstate),
+    'channel_state_counts': dict(cstate4),
     'frequency_state_counts': dict(fstate),
     'flags': dict(flags),
     'matches': out}
@@ -770,9 +855,15 @@ def _write_if_changed(path, doc):
 
 
 _write_if_changed(_out('family_only_rows.json'), fam_doc)
+
+# ---------------- the competitions we do not carry, written once each ----------------
+cov_doc['generated_at'] = doc['generated_at']
+_write_if_changed(_out('data/competition_coverage.json'), cov_doc)
+print('competitions not carried: %d (fixtures inheriting none_available: %d)'
+      % (len(NOT_CARRIED), sum(v['fixtures'] for v in NOT_CARRIED.values())))
 _write_if_changed(os.path.join(ROOT, 'data', 'family_only_rows.json'), fam_doc)
 print('family_only rows: %d' % len(fam_rows))
-print(json.dumps({'resolution': dict(res), 'coverage': dict(cov),
+print(json.dumps({'resolution': dict(res), 'coverage': dict(cov), 'channel_state': dict(cstate4),
                   'commentator': dict(cstate), 'broadcast_frequency': dict(fstate),
                   'flags': dict(flags),
                   'gate': {'status': doc['gate']['status'],

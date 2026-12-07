@@ -14,7 +14,7 @@ import validate_feeds as V  # noqa: E402
 
 
 def run(rows):
-    res = {'errors': [], 'warnings': [], 'metrics': []}
+    res = {'errors': [], 'warnings': [], 'metrics': {}}
     V.check_match_scorers(res, [(str(i), r) for i, r in enumerate(rows)], {})
     return {e['check']: e['count'] for e in res['errors']}
 

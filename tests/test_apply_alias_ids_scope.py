@@ -34,44 +34,44 @@ def entry(key, side, from_cid, to_cid):
 
 class Scope(unittest.TestCase):
     def test_a_shared_legacy_key_does_not_pull_in_another_row(self):
-        target = row('K1', 'ys:1|n:القادسية', 'ys:2|n:الشمال', legacy=['K0'])
-        other = row('K9', 'ys:3|n:القادسية', 'ys:4|n:الاخرى', legacy=['K1'])
+        target = row('K1', 'n:القادسية', 'n:الشمال', legacy=['K0'])
+        other = row('K9', 'n:الكويتية', 'n:الاخرى', legacy=['K1'])
         rows = [target, other]
         applied, already, absent, refused, why = app.apply_to_rows(
-            rows, entry('K1', 'home', 'ys:1', 'ys:101714'), centre=True)
+            rows, entry('K1', 'home', 'n:القادسية', 'ys:101714'), centre=True)
         self.assertEqual((applied, already, absent, refused), (1, 0, 0, 0), why)
         self.assertEqual(target['canon'].split('|')[1], 'ys:101714')
-        self.assertEqual(other['canon'].split('|')[1], 'ys:3', 'the other row must not move')
+        self.assertEqual(other['canon'].split('|')[1], 'n:الكويتية', 'the other row must not move')
         self.assertIsNone(other['home_team_id'])
 
     def test_a_key_that_exists_only_as_a_legacy_key_is_absent_not_a_hit(self):
-        other = row('K9', 'ys:3|n:القادسية', 'ys:4|n:الاخرى', legacy=['K1'])
+        other = row('K9', 'n:القادسية', 'n:الاخرى', legacy=['K1'])
         applied, already, absent, refused, why = app.apply_to_rows(
-            [other], entry('K1', 'home', 'ys:3', 'ys:101714'), centre=True)
+            [other], entry('K1', 'home', 'n:القادسية', 'ys:101714'), centre=True)
         self.assertEqual((applied, already, absent, refused), (0, 0, 1, 0), why)
-        self.assertEqual(other['canon'].split('|')[1], 'ys:3')
+        self.assertEqual(other['canon'].split('|')[1], 'n:القادسية')
 
     def test_two_rows_reading_the_same_name_refuse_instead_of_picking_one(self):
-        a = row('K1', 'ys:1|n:النصر', 'ys:2|n:الجهراء')
-        b = row('K2', 'ys:1|n:النصر', 'ys:4|n:شباب')
+        a = row('K1', 'n:النصر', 'n:الجهراء')
+        b = row('K2', 'n:النصر', 'n:شباب')
         applied, already, absent, refused, why = app.apply_to_rows(
-            [a, b], entry('K1', 'home', 'ys:1', 'ys:101710'), centre=True)
+            [a, b], entry('K1', 'home', 'n:النصر', 'ys:101710'), centre=True)
         self.assertEqual((applied, already, absent, refused), (0, 0, 0, 1), why)
         self.assertIn('same name', why)
-        self.assertEqual(a['canon'].split('|')[1], 'ys:1', 'nothing may be written on a refusal')
-        self.assertEqual(b['canon'].split('|')[1], 'ys:1')
+        self.assertEqual(a['canon'].split('|')[1], 'n:النصر', 'nothing may be written on a refusal')
+        self.assertEqual(b['canon'].split('|')[1], 'n:النصر')
 
     def test_a_row_not_in_the_named_state_refuses(self):
-        a = row('K1', 'ys:7|n:النصر', 'ys:2|n:الجهراء')
+        a = row('K1', 'n:النصر', 'n:الجهراء')
         applied, already, absent, refused, why = app.apply_to_rows(
-            [a], entry('K1', 'home', 'ys:1', 'ys:101710'), centre=True)
+            [a], entry('K1', 'home', 'n:الاتحاد', 'ys:101710'), centre=True)
         self.assertEqual((applied, already, absent, refused), (0, 0, 0, 1), why)
         self.assertIn('expects', why)
 
     def test_a_row_already_carrying_the_target_is_already(self):
-        a = row('K1', 'ys:101710|n:النصر', 'ys:2|n:الجهراء', home_id=101710)
+        a = row('K1', 'ys:101710', 'n:الجهراء', home_id=101710)
         applied, already, absent, refused, why = app.apply_to_rows(
-            [a], entry('K1', 'home', 'ys:1', 'ys:101710'), centre=True)
+            [a], entry('K1', 'home', 'n:النصر', 'ys:101710'), centre=True)
         self.assertEqual((applied, already, absent, refused), (0, 1, 0, 0), why)
 
 

@@ -92,7 +92,7 @@ class Registry(unittest.TestCase):
                           if s['verified_in_round'] is True and s['status'] == 'recorded'
                           and not s['sources']], [])
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
-                          if s.get('system') is None and s['verified_in_round'] is not False], [])
+                          if not s.get('system')], [])
 
     def test_no_verification_only_listing_is_cited_anywhere(self):
         text = json.dumps(DOC, ensure_ascii=False).lower()

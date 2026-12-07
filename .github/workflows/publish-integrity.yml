@@ -1,0 +1,45 @@
+name: publish-integrity
+# Outside check on the served files, once a day. It does not trust any lane's own guard: it asks the worker what
+# it serves, parses every one of those files, counts rows and compares with yesterday. On 2026-12-07 06:54Z a
+# 165-row match_center.json and an unparseable match_stats.json were both published by lanes that believed they
+# had published what they built, and nothing noticed from the outside for twenty minutes.
+on:
+  schedule:
+    - cron: '20 3 * * *'
+  workflow_dispatch:
+concurrency:
+  group: publish-integrity
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read every served file and compare with yesterday
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-integrity-bot"
+          git config user.email "madrid-integrity-bot@users.noreply.github.com"
+          # A lost race discards the run and re-reads the served files on the new base. Nothing here is merged.
+          for i in 1 2 3; do
+            if [ "$i" -gt 1 ]; then sleep $((i*10)); fi
+            git fetch -q origin main && git reset -q --hard origin/main
+            status=0
+            python3 scripts/publish_integrity.py || status=$?
+            git add health/publish_integrity.json
+            if git diff --cached --quiet; then
+              echo "no change to the integrity record"
+              exit "$status"
+            fi
+            git commit -qm "integrity: served files read from the worker, $(date -u +%H:%MZ)"
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files health/publish_integrity.json
+              exit "$status"
+            fi
+            echo "push raced; re-reading the served files on the new base"
+          done
+          echo "::error::integrity check could not push after 3 attempts"
+          exit 1

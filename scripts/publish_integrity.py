@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Read every published file the worker serves, from the outside, and fail when one is damaged.
+
+Why this exists (parent 2026-12-07 07:0xZ): at 06:54Z the pipeline published a 165-row match_center.json (407
+the run before) and a match_stats.json that was not valid JSON. Both were valid commits pushed by lanes that
+believed they had published what they built. Nothing looked at the served files as a whole, so the damage was
+found twenty minutes later by a second lane, not by a check.
+
+This is that check, and it is deliberately outside the lanes: it asks the worker for the list it serves, fetches
+each file, parses it, counts its rows, and compares the count with the previous day. It fails on
+  - a file that does not parse,
+  - a file that lost more than --max-drop of its rows,
+  - a file that was served yesterday and is not served now.
+
+usage: publish_integrity.py [--base URL] [--state health/publish_integrity.json] [--max-drop 0.25] [--no-write]
+"""
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.request
+
+DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
+ROW_KEYS = ('matches', 'rows', 'items', 'files', 'events', 'data', 'competitions', 'teams', 'fixtures')
+
+
+def fetch(url, timeout=45):
+    # The worker serves some files with cache-control max-age=60 through a passthrough that has been seen twenty
+    # minutes stale, so ask the edge not to reuse a copy and add a cache buster of our own.
+    req = urllib.request.Request(url, headers={
+        'User-Agent': 'MadridTV-personal-app',
+        'Cache-Control': 'no-cache',
+        'Pragma': 'no-cache',
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def rows_of(doc):
+    if isinstance(doc, list):
+        return len(doc)
+    if isinstance(doc, dict):
+        for k in ROW_KEYS:
+            v = doc.get(k)
+            if isinstance(v, list):
+                return len(v)
+        return len(doc)
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--base', default=DEFAULT_BASE)
+    ap.add_argument('--state', default='health/publish_integrity.json')
+    ap.add_argument('--max-drop', type=float, default=0.25)
+    ap.add_argument('--no-write', action='store_true')
+    a = ap.parse_args()
+
+    listing = json.loads(fetch(a.base + '/v1/files'))
+    served = sorted(f['file'] for f in listing.get('files') or [])
+    prev = {}
+    if os.path.exists(a.state):
+        try:
+            prev = (json.load(open(a.state)) or {}).get('files') or {}
+        except Exception as e:
+            print('publish_integrity: cannot read %s: %s (treating this as the first run)' % (a.state, e))
+
+    now, bad, dropped, gone = {}, [], [], []
+    stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    for name in served:
+        url = '%s/v1/file/%s?cb=%d' % (a.base, name, int(time.time()))
+        try:
+            raw = fetch(url)
+        except Exception as e:
+            bad.append((name, 'fetch failed: %s' % str(e)[:60]))
+            continue
+        sha = hashlib.sha256(raw).hexdigest()
+        try:
+            doc = json.loads(raw)
+        except Exception as e:
+            bad.append((name, 'not valid JSON: %s' % str(e)[:60]))
+            now[name] = {'rows': None, 'bytes': len(raw), 'sha256': sha}
+            continue
+        rows = rows_of(doc)
+        now[name] = {'rows': rows, 'bytes': len(raw), 'sha256': sha}
+        old = (prev.get(name) or {}).get('rows')
+        if isinstance(rows, int) and isinstance(old, int) and old > 0:
+            if rows < old * (1.0 - a.max_drop):
+                dropped.append((name, old, rows))
+    for name in prev:
+        if name not in now:
+            gone.append(name)
+
+    print('publish_integrity %s: served %d files, parsed %d, %d damaged, %d dropped, %d no longer served'
+          % (stamp, len(served), len(served) - len(bad), len(bad), len(dropped), len(gone)))
+    for name, why in bad:
+        print('  DAMAGED  %-28s %s' % (name, why))
+    for name, old, new in dropped:
+        print('  DROPPED  %-28s %d -> %d rows' % (name, old, new))
+    for name in gone:
+        print('  GONE     %-28s served yesterday, not today' % name)
+
+    if not a.no_write:
+        os.makedirs(os.path.dirname(a.state) or '.', exist_ok=True)
+        json.dump({'checked_at': stamp, 'base': a.base, 'max_drop': a.max_drop, 'files': now},
+                  open(a.state, 'w'), indent=1, sort_keys=True)
+        print('publish_integrity: wrote %s' % a.state)
+
+    return 1 if (bad or dropped or gone) else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

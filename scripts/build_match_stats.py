@@ -33,6 +33,9 @@ import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import match_identity  # noqa: E402
 import time
 import urllib.error
 import urllib.request
@@ -757,7 +760,7 @@ def main():
     centre_keys, ambiguous = {}, set()
     try:
         for r in (json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8')).get('matches') or []):
-            nk = (r.get('kickoff_utc'), str(r.get('home_ar') or '').strip(), str(r.get('away_ar') or '').strip())
+            nk = match_identity.fixture_key_of(r)
             if not all(nk) or not r.get('match_key'):
                 continue
             if nk in centre_keys:
@@ -770,8 +773,7 @@ def main():
     rekeyed_centre = 0
     for old in list(kept):
         m = kept[old]
-        nk = centre_keys.get((m.get('kickoff_utc'), str(m.get('home_name_ar') or '').strip(),
-                              str(m.get('away_name_ar') or '').strip()))
+        nk = centre_keys.get(match_identity.fixture_key_of(m))
         if not nk or nk == old or nk in kept:
             continue
         olds = ([m['rekeyed_from']] if isinstance(m.get('rekeyed_from'), str)

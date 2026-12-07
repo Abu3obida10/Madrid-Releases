@@ -1630,9 +1630,24 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     row_share = 2.5 / max(1, b_rec) if b_rec else 0.0
     allowed_cov = max(margin_ratio, row_share)
     if b_cr and n_cr < b_cr - allowed_cov:
-        out.append({"check": "complete_ratio_dropped",
-                    "detail": "complete %.1f%% -> %.1f%% (baseline %.1f%%, allowance %.1f pts)"
-                              % (b_cr * 100, n_cr * 100, b_cr * 100, allowed_cov * 100)})
+        # Owner 2026-12-07 (parent): "Treat the scorers drop as dilution... Fix the check, not the data." A file
+        # that grows with entries which are legitimately not complete dilutes the ratio without losing one: on
+        # 2026-12-07 competition_scorers went 36 entries at 75.0% to 51 entries at 52.9%, and the complete count
+        # stayed at 27 because the 15 new entries are 14 no_source and one marker. The count is the thing a reader
+        # sees, so a ratio that fell while the count held is reported. A count that fell still fails below, which is
+        # the condition that keeps this a fix rather than a loosening.
+        b_cc = int(round(b_cr * b_rec))
+        n_cc = int(round(n_cr * n_rec))
+        if n_cc >= b_cc:
+            reports.append({"check": "complete_ratio_diluted",
+                            "detail": "complete %.1f%% -> %.1f%% with records %d -> %d and complete count %d -> %d: "
+                                      "the ratio fell, the count did not"
+                                      % (b_cr * 100, n_cr * 100, b_rec, n_rec, b_cc, n_cc)})
+        else:
+            out.append({"check": "complete_ratio_dropped",
+                        "detail": "complete %.1f%% -> %.1f%% (baseline %.1f%%, allowance %.1f pts) with complete "
+                                  "count %d -> %d"
+                                  % (b_cr * 100, n_cr * 100, b_cr * 100, allowed_cov * 100, b_cc, n_cc)})
     for f, b in (base_cov.get("fields") or {}).items():
         if f not in now_cov["fields"]:
             continue

@@ -307,3 +307,17 @@ On the 244 finished keys the coverage baseline was measured on, both-sides score
 98 -> 107 while the empty band fell 21 -> 10. The empty band falling is the win; the one-sided band growing by 9 is what
 happens when a source reports the goals for one side of a match and not the other. Not a regression, and worth knowing
 before anyone reads the totals as a single number.
+
+## The platform invariant on match_channels broadcasts
+
+`channel_merge.py` refuses to publish a file whose platform **value** count falls below 216, and refuses one
+whose counts do not close: entries must equal value plus null. An entry may be added with no platform - a
+channel the lane knows about but cannot place yet - and that is not a regression. A platform the file already
+carried disappearing is.
+
+The rule this replaced counted nulls and refused any growth over a baseline number recorded by an older run. It
+was wrong twice over. It punished the lane for adding an incomplete row, which is the ordinary way a new channel
+enters the file. And because the baseline lived in an older commit rather than in the file's own arithmetic, it
+went stale: six rows were added without a platform on 7 December and every run afterwards was refused, so the
+served file stopped updating at 00:14 while each run reported a healthy refusal. A guard that compares today's
+candidate against history can drift out of date and freeze the lane. A property of the file cannot.

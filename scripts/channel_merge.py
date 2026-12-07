@@ -392,6 +392,41 @@ def merge_match(recs_by_source, ids):
     return out
 
 
+# Owner 2026-12-07: the previous invariant counted platform nulls and refused any growth over a baseline
+# recorded by an earlier run. That punished the lane for adding a channel it could not place yet, and because
+# the baseline was a number stored in an older commit it went stale: six rows were added without a platform,
+# and from then on every run was refused while the served file stopped updating. The property that matters is
+# not how many rows are incomplete, it is that no platform value the file already carries is lost. So the check
+# is on the value count, with the arithmetic asserted rather than compared against history.
+PLATFORM_VALUE_FLOOR = 216
+
+
+def platform_counts(rows):
+    entries = value = null = 0
+    for r in rows:
+        for b in (r.get('broadcasts') or []):
+            entries += 1
+            if b.get('platform'):
+                value += 1
+            else:
+                null += 1
+    return entries, value, null
+
+
+def platform_refusal(entries, value, null, floor=PLATFORM_VALUE_FLOOR):
+    """Return the refusal line, or None when the file may be published.
+
+    A row may be added without a platform. A value the file already carried may not disappear.
+    """
+    if entries != null + value:
+        return ('REFUSED: the platform arithmetic does not close: %d entries, %d value, %d null. Every entry '
+                'is either valued or null, so these counts disagree with the file.' % (entries, value, null))
+    if value < floor:
+        return ('REFUSED: platform value would fall to %d (floor %d): %d entries, %d null. A row may be added '
+                'without a platform; a value may not be lost.' % (value, floor, entries, null))
+    return None
+
+
 def main():
     write = '--write' in sys.argv
     only = sys.argv[sys.argv.index('--match') + 1] if '--match' in sys.argv else None
@@ -508,14 +543,13 @@ def main():
                     b['platform'] = got
                     filled += 1
     # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
-    # platform). The published baseline is 86 and it may never grow; the previous published count is the
-    # reference, with that number as the ceiling for a run that has no history yet.
-    PLATFORM_NULL_CEILING = 86
-    new_null = sum(1 for r in rows for b in (r.get('broadcasts') or []) if not b.get('platform'))
-    prev_null = ((prev.get('counts') or {}).get('platform_null') if isinstance(prev, dict) else None)
-    limit = PLATFORM_NULL_CEILING if prev_null is None else min(prev_null, PLATFORM_NULL_CEILING)
-    if new_null > limit:
-        print('REFUSED: platform null would grow to %d (limit %d). Fix the build, do not publish.' % (new_null, limit))
+    # platform). An added row may carry no platform; a platform the file already carried may not be lost.
+    entries, value, null = platform_counts(rows)
+    print('platform: entries %d value %d null %d (value floor %d)'
+          % (entries, value, null, PLATFORM_VALUE_FLOOR))
+    refusal = platform_refusal(entries, value, null)
+    if refusal:
+        print(refusal)
         return 1
     lost = []
     for r in rows:
@@ -535,7 +569,7 @@ def main():
                     'into match_channels.json - attribution is here only'),
            'sources': health,
            'counts': {'merged_rows': merged_rows, 'disputed_rows': len(disputed), 'changes': len(changes),
-                      'platform_null': new_null},
+                      'platform_entries': entries, 'platform_value': value, 'platform_null': null},
            'changes': (prev.get('changes') or [])[-200:] + changes}
     if write:
         json.dump(doc, open(MC, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

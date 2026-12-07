@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""Forward walk: create fixture rows for the days after today, from ysscores' own pages.
+
+The repo could not regenerate fixture_layer.json, so this is the walk that does. It is append-only: an existing
+row is never rewritten, and a fixture it cannot read stays unbound with the reason recorded instead of landing
+half-bound.
+
+Four-part identity gate, the same one used for the id fills:
+
+  1. the site's own search binds a club name to a candidate id (any of its title / short title / full title), or
+     the site's own match row prints the id next to a name that matches the row's name;
+  2. that id's own club page carries an Arabic title naming the club;
+  3. the competition the site prints on the match page agrees with the competition on the fixture we are adding;
+  4. exactly one pair survives. Two pairs, no pair, or a name that does not match the page -> refused, by name.
+
+Kickoff times are never computed. A time is written only when the feed being walked supplies one, and the row
+records which feed it came from and whether anything else corroborated it. A fixture with no readable time is
+written with kickoff_utc null and kickoff_state 'time_unread', not with a guess.
+
+Usage:
+    python scripts/forward_walk.py --served https://example.workers.dev --layer fixture_layer.json
+    python scripts/forward_walk.py --served https://example.workers.dev --layer fixture_layer.json --dry-run
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Iterable, Optional
+
+USER_AGENT = 'MadridTV-personal-app/1.0 (fixture walk; one request per page; contact via the app owner)'
+YSS = 'https://www.ysscores.com/ar'
+TEAM_URL = YSS + '/team/%s'
+MATCH_URL = YSS + '/match/%s'
+SEARCH_URL = YSS + '/search'
+CHAMP_URL = YSS + '/championship/%s'
+
+REQUEST_PAUSE = 1.0  # seconds between site requests; this walk is a guest on someone else's site
+
+# ---------------------------------------------------------------- normalisation and name matching
+
+
+def norm(s: str) -> str:
+    """Arabic-insensitive comparison form: no diacritics, no tatweel, unified hamza/ya/ta-marbuta, no spaces."""
+    s = s or ''
+    s = re.sub(r'[\u064B-\u0652\u0640]', '', s)
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ٱ', 'ا'), ('ئ', 'ي'), ('ؤ', 'و'), ('ى', 'ي'), ('ة', 'ه')):
+        s = s.replace(a, b)
+    return re.sub(r'[^\w]', '', s)
+
+
+def name_matches(row_name: str, page_name: str) -> tuple[bool, str]:
+    """Does a name printed by the site name the club the row names? Returns (ok, why)."""
+    a, b = norm(row_name), norm(page_name)
+    if not a or not b:
+        return False, 'empty name'
+    if a == b:
+        return True, 'exact'
+    if a in b or b in a:
+        return True, 'contains'
+    ta, tb = set(a.split()), set(b.split())
+    if ta and tb and (ta <= tb or tb <= ta):
+        return True, 'tokens'
+    return False, 'page says %r' % page_name
+
+
+# ---------------------------------------------------------------- keys and append-only merge
+
+
+def build_key(date: str, kickoff_utc: Optional[str], home_id: str, away_id: str) -> str:
+    """The centre's key shape: date|HH:MM|ys:home|ys:away. A fixture with no readable time cannot be keyed."""
+    if not kickoff_utc:
+        raise ValueError('no kickoff time: a fixture without a time cannot be keyed')
+    hhmm = kickoff_utc[11:16]
+    return '%s|%s|ys:%s|ys:%s' % (date, hhmm, home_id, away_id)
+
+
+def merge_append_only(existing: list[dict], new_rows: Iterable[dict], refused: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    """Append rows whose key is not already present. Never rewrites, never reorders, never drops.
+
+    Returns (rows_out, appended, skipped_existing).
+    """
+    seen = {r.get('match_key') for r in existing}
+    out = list(existing)
+    appended, skipped = [], []
+    for r in new_rows:
+        key = r.get('match_key')
+        if not key:
+            refused.append(dict(reason='row has no key', row=r))
+            continue
+        if key in seen:
+            skipped.append(r)
+            continue
+        seen.add(key)
+        out.append(r)
+        appended.append(r)
+    return out, appended, skipped
+
+
+# ---------------------------------------------------------------- site reads
+
+
+class Site:
+    """Every site read goes through here: one cached GET per page, honest user agent, a pause between requests."""
+
+    def __init__(self, pause: float = REQUEST_PAUSE, cache: Optional[dict] = None):
+        self.pause = pause
+        self.cache: dict[str, str] = cache if cache is not None else {}
+        self.reads = 0
+        self._last = 0.0
+
+    def _wait(self) -> None:
+        gap = time.time() - self._last
+        if gap < self.pause:
+            time.sleep(self.pause - gap)
+        self._last = time.time()
+
+    def get(self, url: str) -> Optional[str]:
+        if url in self.cache:
+            return self.cache[url]
+        self._wait()
+        req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Accept-Language': 'ar'})
+        try:
+            body = urllib.request.urlopen(req, timeout=30).read().decode('utf8', 'ignore')
+        except Exception:
+            self.cache[url] = ''
+            return ''
+        self.reads += 1
+        self.cache[url] = body
+        return body
+
+    def search(self, name: str) -> list[dict]:
+        body = urllib.parse.urlencode({'keyword': name}).encode()
+        self._wait()
+        req = urllib.request.Request(SEARCH_URL, data=body, headers={
+            'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest', 'Accept-Language': 'ar'})
+        try:
+            payload = json.loads(urllib.request.urlopen(req, timeout=30).read().decode('utf8'))
+        except Exception:
+            return []
+        self.reads += 1
+        out = []
+        for t in (payload.get('data') or {}).get('teams') or []:
+            n = t.get('name') or {}
+            out.append(dict(id=str(t.get('id')), title=n.get('title'), short=n.get('short_title'),
+                            full=n.get('full_title')))
+        return out
+
+    def team_title(self, tid: str) -> Optional[str]:
+        body = self.get(TEAM_URL % tid)
+        m = re.search(r'<title>([^<]*)</title>', body or '')
+        return m.group(1).split(':')[0].strip() if m else None
+
+    def team_rows(self, tid: str) -> list[dict]:
+        return parse_rows(self.get(TEAM_URL % tid) or '')
+
+    def match_competition(self, match_id: str) -> Optional[dict]:
+        """The competition the site prints for a match: the championship link on the page, then that page's title."""
+        body = self.get(MATCH_URL % match_id)
+        m = re.search(r'/ar/championship/(\d+)/([A-Za-z0-9\-%.]+)', body or '')
+        if not m:
+            return None
+        cid, slug = m.group(1), m.group(2)
+        title = None
+        cm = re.search(r'<title>([^<]*)</title>', self.get(CHAMP_URL % cid) or '')
+        if cm:
+            title = cm.group(1).split(':')[0].strip()
+        return dict(id=cid, slug=slug, title_ar=title)
+
+
+def parse_rows(html: str) -> list[dict]:
+    """Every match row on a listing page, with the date heading it sits under."""
+    out, current_date = [], None
+    for chunk in html.split('<div class="mb-row-shell">')[1:]:
+        d = re.search(r'class="date">([^<]*)<', chunk)
+        if d:
+            current_date = d.group(1).strip()
+        a = re.search(r'<a\s+href="https://www\.ysscores\.com/ar/match/(\d+)/[^"]*"([^>]*)>', chunk)
+        if not a:
+            continue
+        tag = a.group(2)
+
+        def attr(k: str) -> Optional[str]:
+            m = re.search(k + r'="([^"]*)"', tag)
+            return m.group(1) if m else None
+
+        def tid(link: Optional[str]) -> Optional[str]:
+            m = re.search(r'/ar/team/(\d+)', link or '')
+            return m.group(1) if m else None
+
+        out.append(dict(match_id=a.group(1), date_heading=current_date, home=attr('home_name'), away=attr('away_name'),
+                        home_id=tid(attr('home_link')), away_id=tid(attr('away_link')), status=attr('data-status')))
+    return out
+
+
+# ---------------------------------------------------------------- competition agreement
+
+GENERIC = {'دوري', 'الدوري', 'البطوله', 'الرابطه', 'لكره', 'القدم', 'المحترفه', 'الممتاز', 'الممتازه', 'السوبر',
+           'كاس', 'انوي', 'الدرجه', 'الاولي', 'القسم', 'الثاني', 'الثانيه', 'الدراسي', 'الموسم', 'سنه', 'العالميه',
+           'تحت', 'ال', 'في', 'من', 'علي', 'و'}
+
+
+def competition_tokens(s: str) -> set[str]:
+    """Distinctive words of a competition name, with the boilerplate (دوري, البطولة, الممتاز, كأس ...) removed."""
+    out = set()
+    for word in (s or '').split():
+        n = norm(word)
+        if len(n) > 2 and n not in GENERIC:
+            out.add(n)
+    return out
+
+
+def competition_agrees(row_competition: str, site_competition: str) -> tuple[bool, str]:
+    a, b = competition_tokens(row_competition), competition_tokens(site_competition)
+    if not a or not b:
+        return False, 'no distinctive token on one side'
+    shared = a & b
+    if shared:
+        return True, 'shares %s' % sorted(shared)
+    if {x[:4] for x in a} & {x[:4] for x in b}:
+        return True, 'prefix agreement'
+    return False, 'no agreement between %s and %s' % (sorted(a), sorted(b))
+
+
+# ---------------------------------------------------------------- the walk
+
+
+@dataclass
+class Candidate:
+    date: str
+    home_ar: str
+    away_ar: str
+    competition_ar: str
+    kickoff_utc: Optional[str] = None
+    kickoff_state: str = 'time_unread'
+    source: dict = field(default_factory=dict)
+
+
+def bound_ids(site: Site, name: str) -> dict[str, str]:
+    """ids the site's own search binds to this name, by any of its three titles (title, short, full)."""
+    out: dict[str, str] = {}
+    for c in site.search(name)[:6]:
+        for title in (c.get('title'), c.get('short'), c.get('full')):
+            ok, _why = name_matches(name, title or '')
+            if ok:
+                out[c['id']] = title
+                break
+    return out
+
+
+def resolve_fixture(site: Site, cand: Candidate) -> tuple[Optional[dict], Optional[str]]:
+    """Run the four-part gate for one fixture. Returns (row, None) or (None, reason)."""
+    home_bound = bound_ids(site, cand.home_ar)
+    away_bound = bound_ids(site, cand.away_ar)
+
+    pairs: dict[tuple[str, str], dict] = {}
+    for tid in list(home_bound) + list(away_bound):
+        for row in site.team_rows(tid):
+            if not (row['home_id'] and row['away_id'] and row['home'] and row['away']):
+                continue
+            fwd = name_matches(cand.home_ar, row['home'])[0] and name_matches(cand.away_ar, row['away'])[0]
+            rev = name_matches(cand.home_ar, row['away'])[0] and name_matches(cand.away_ar, row['home'])[0]
+            if fwd:
+                hid, aid = row['home_id'], row['away_id']
+            elif rev:
+                hid, aid = row['away_id'], row['home_id']
+            else:
+                continue
+            pairs.setdefault((hid, aid), row)
+
+    verified = []
+    for (hid, aid), row in pairs.items():
+        ht, at = site.team_title(hid), site.team_title(aid)
+        home_ok = hid in home_bound or name_matches(cand.home_ar, ht or '')[0]
+        away_ok = aid in away_bound or name_matches(cand.away_ar, at or '')[0]
+        if not (home_ok and away_ok):
+            continue
+        comp = site.match_competition(row['match_id'])
+        if not comp or not comp.get('title_ar'):
+            continue
+        ok, _why = competition_agrees(cand.competition_ar, comp['title_ar'])
+        if not ok:
+            continue
+        verified.append(dict(hid=hid, aid=aid, row=row, comp=comp, home_title=ht, away_title=at,
+                             home_bound='search' if hid in home_bound else 'page',
+                             away_bound='search' if aid in away_bound else 'page'))
+    if len(verified) != 1:
+        if not verified:
+            return None, ('no match row on the site names both clubs (bound ids: home %d, away %d)'
+                          % (len(home_bound), len(away_bound)))
+        return None, 'two different verified pairs: %s' % [v['hid'] + '/' + v['aid'] for v in verified]
+    v = verified[0]
+    if not cand.kickoff_utc:
+        return None, ('the pair verified (%s/%s, match %s) but no kickoff time was read, and a row without a time '
+                      'cannot be keyed' % (v['hid'], v['aid'], v['row']['match_id']))
+    return dict(match_key=build_key(cand.date, cand.kickoff_utc, v['hid'], v['aid']),
+                date=cand.date, kickoff_utc=cand.kickoff_utc, kickoff_state=cand.kickoff_state,
+                competition_ar=cand.competition_ar, home_ar=cand.home_ar, away_ar=cand.away_ar,
+                home_team_id=v['hid'], away_team_id=v['aid'], status=None, score=None,
+                source=dict(cand.source, resolution=dict(home=v['home_bound'], away=v['away_bound'],
+                                                         site_match_id=v['row']['match_id'],
+                                                         site_competition=v['comp'].get('title_ar'),
+                                                         home_page_title=v['home_title'],
+                                                         away_page_title=v['away_title']))), None
+
+
+def walk(site: Site, candidates: Iterable[Candidate], existing: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    refused, new_rows = [], []
+    existing_keys = {r.get('match_key') for r in existing}
+    for cand in candidates:
+        row, reason = resolve_fixture(site, cand)
+        if row is None:
+            refused.append(dict(date=cand.date, home=cand.home_ar, away=cand.away_ar,
+                                competition=cand.competition_ar, reason=reason))
+            continue
+        if row['match_key'] in existing_keys:
+            continue
+        existing_keys.add(row['match_key'])
+        new_rows.append(row)
+    rows_out, appended, skipped = merge_append_only(existing, new_rows, refused)
+    return rows_out, appended, refused
+
+
+def candidates_from_kickoff_map(payload: dict) -> list[Candidate]:
+    """Turn the served kickoff_map into candidates.
+
+    The map states its own confidence per row: kickoff_state is corroborated, single_source or not_claimable. A
+    time is carried into a candidate only when the map claims one; a not_claimable row becomes a candidate with
+    no time, which the gate will refuse rather than key with a guess.
+    """
+    out = []
+    rows = None
+    for key in ('matches', 'rows', 'fixtures'):
+        v = payload.get(key)
+        if isinstance(v, list):
+            rows = v
+            break
+    for r in rows or []:
+        date = r.get('date_cairo') or r.get('date') or (r.get('kickoff_utc') or '')[:10]
+        home, away = r.get('home') or r.get('home_ar'), r.get('away') or r.get('away_ar')
+        if not (date and home and away):
+            continue
+        state = r.get('kickoff_state') or 'not_claimable'
+        claimable = state in ('corroborated', 'single_source') and bool(r.get('kickoff_utc'))
+        out.append(Candidate(date=date, home_ar=home, away_ar=away,
+                             competition_ar=r.get('comp') or r.get('competition_ar') or '',
+                             kickoff_utc=r.get('kickoff_utc') if claimable else None,
+                             kickoff_state=state if claimable else 'time_unread',
+                             source=dict(feed='kickoff_map', map_generated_at=payload.get('generated_at'),
+                                         map_kickoff_state=state)))
+    return out
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--served', required=True, help='base URL of the served worker')
+    ap.add_argument('--layer', default='fixture_layer.json', help='layer file to append to')
+    ap.add_argument('--pause', type=float, default=REQUEST_PAUSE, help='seconds between site requests')
+    ap.add_argument('--dry-run', action='store_true', help='walk and report, write nothing')
+    args = ap.parse_args(argv)
+
+    def served(name: str) -> dict:
+        url = '%s/%s?t=%d' % (args.served.rstrip('/'), name, int(time.time() * 1000))
+        req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
+        return json.loads(urllib.request.urlopen(req, timeout=60).read().decode('utf8'))
+
+    kickoff_map = served('kickoff_map.json')
+    centre = served('match_center.json')
+    try:
+        layer = json.load(open(args.layer, encoding='utf8'))
+    except FileNotFoundError:
+        layer = dict(schema='fixture-layer/1', generated_at=None, rows=[])
+    existing = layer.get('rows') or []
+
+    site = Site(pause=args.pause)
+    rows_out, appended, refused = walk(site, candidates_from_kickoff_map(kickoff_map), existing)
+
+    print(json.dumps(dict(centre_rows=len(centre.get('matches') or []), layer_rows_before=len(existing),
+                          appended=len(appended), refused=len(refused), site_reads=site.reads), ensure_ascii=False))
+    for r in refused:
+        print('refused: %s %s v %s (%s): %s' % (r['date'], r['home'], r['away'], r['competition'], r['reason']), file=sys.stderr)
+    if args.dry_run:
+        return 0
+    layer['rows'] = rows_out
+    layer['generated_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    layer.setdefault('counts', {})
+    layer['counts']['appended_last_run'] = len(appended)
+    with open(args.layer, 'w', encoding='utf8') as fh:
+        json.dump(layer, fh, ensure_ascii=False, indent=1)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

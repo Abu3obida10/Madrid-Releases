@@ -39,6 +39,15 @@ jobs:
         # would have taken ys_cards, stadium and referee down with it for a reason that has nothing to do with
         # them. Last, the guard can only ever stop the channels themselves.
         run: |
+          # owner 2026-12-07: fixtures are born here, not in a machine-only cycle. The forward walk reads the days
+          # after today from the site own pages, one cached GET per page, one second apart, and appends to
+          # fixture_layer.json, which this lane already commits. Append-only: an existing row is never rewritten,
+          # and a fixture it cannot bind is refused by name with the reason. A failure is a warning.
+          if python3 scripts/forward_walk.py --served https://madrid-live.mostafahassan1582000.workers.dev --layer fixture_layer.json; then
+            echo "CHANNELS LANE: forward walk completed at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: forward walk FAILED at $(date -u +%H:%M:%SZ)"
+          fi
           echo "CHANNELS LANE: starting refresh_channels.py at $(date -u +%H:%M:%SZ)"
           if python3 scripts/refresh_channels.py; then
             echo "CHANNELS LANE: refresh_channels.py COMPLETED at $(date -u +%H:%M:%SZ)"

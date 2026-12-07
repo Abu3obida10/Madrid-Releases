@@ -28,24 +28,11 @@ CONSUMERS = ('match_channels.json', 'match_stats.json', 'favorites_fixtures.json
 # so those nine stat rows are unreachable - a centre key-shape defect, not a stats one, and it is the owner's call
 # whether the centre rekeys them. Recorded here by exact key rather than as a count: a number would let a fixed row
 # and a new broken one cancel out. A fixed entry makes this guard complain too, so the list cannot go stale.
+# Owner 2026-12-07: recorded by exact key, never as a count - a count would let a fixed row and a new broken one
+# cancel out. A fixed entry fails this guard too, so the list cannot go stale.
 KNOWN_FOREIGN = {
-    ('match_stats.json', '2026-12-04|12:30|ys:1786755|ys:2097026'): '2026-12-04|12:30|masar|mega-sport',
-    ('match_stats.json', '2026-12-05|16:00|ys:101667|ys:102049'): '2026-12-05|16:00|xce514a|xbff703',
-    ('match_stats.json', '2026-12-06|13:00|ys:102104|ys:405958'): '2026-12-06|13:00|xca3c15|x922f62',
-    ('match_stats.json', '2026-12-06|13:00|ys:102109|ys:102105'): '2026-12-06|13:00|xe2c2d6|x9a4fd0',
-    ('match_stats.json', '2026-12-06|13:00|ys:316413|ys:102107'): '2026-12-06|13:00|x445bde|x28a0d2',
-    ('match_stats.json', '2026-12-06|13:00|ys:9931|ys:9777'): '2026-12-06|13:00|x530e34|x0f0753',
-    ('match_stats.json', '2026-12-06|16:00|ys:950070|ys:102050'): '2026-12-06|16:00|x98f117|x29e774',
-    ('match_stats.json', '2026-12-06|18:00|ys:101630|ys:1531341'): '2026-12-06|18:00|x74dea5|xb61d53',
-    ('match_stats.json', '2026-12-06|20:00|ys:102036|ys:316657'): '2026-12-06|20:00|xcf27ad|xb2e0c1',
-    # أولمبياكوس x أيك أثينا: the centre carries it at 2026-12-05 18:00 and both lanes keep the 12-23 date they
-    # read from the source. A date disagreement, not a key-format one, and it is the owner's call which is right.
-    ('match_channels.json', '2026-12-23|18:00|ys:8638|ys:8563'): '2026-12-05|18:00|ys:8638|ys:8563',
-    ('match_stats.json', '2026-12-23|18:00|ys:8638|ys:8563'): '2026-12-05|18:00|ys:8638|ys:8563',
-    # بوكا جونيورز x بلاتينسي: the channels lane keys it off its own `date` field (12-03) while its kickoff is
-    # 2026-12-02T23:00Z, which is the centre's date. The lane's date field and its kickoff disagree.
     ('match_channels.json', '2026-12-03|23:00|ys:10077|ys:10089'):
-        '2026-12-02|23:00|ca-boca-juniors|club-atlético-platense',
+        '2026-12-02|23:00|ys:10077|ys:10089',
 }
 
 

@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T09:39:13Z",
+ "updated_at": "2026-12-07T09:41:29Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -9405,7 +9405,7 @@
    "kickoff_state": "single_source"
   },
   {
-   "match_key": "2026-12-02|23:00|ca-boca-juniors|club-atlético-platense",
+   "match_key": "2026-12-02|23:00|ys:10077|ys:10089",
    "date": "2026-12-03",
    "kickoff_utc": "2026-12-02T23:00:00Z",
    "competition_ar": "كأس الأرجنتين",
@@ -9534,6 +9534,7 @@
    "commentators": null,
    "canon": "2026-12-02T23:00:00Z|ys:10077|ys:10089",
    "legacy_keys": [
+    "2026-12-02|23:00|ca-boca-juniors|club-atlético-platense",
     "2026-12-02|23:00|ys:10077|ys:10089"
    ],
    "source": "filgoal_only",
@@ -25974,7 +25975,7 @@
    "kickoff_state": "single_source"
   },
   {
-   "match_key": "2026-12-04|12:30|masar|mega-sport",
+   "match_key": "2026-12-04|12:30|ys:1786755|ys:2097026",
    "date": "2026-12-04",
    "kickoff_utc": "2026-12-04T12:30:00Z",
    "competition_ar": "دوري الدرجة الثانية المصري",
@@ -26095,6 +26096,7 @@
    },
    "canon": "2026-12-04T12:30:00Z|ys:1786755|n:ميجاسبورت",
    "legacy_keys": [
+    "2026-12-04|12:30|masar|mega-sport",
     "2026-12-04|12:30|ys:1786755|n:ميجاسبورت"
    ],
    "broadcast_scope": null,
@@ -26103,7 +26105,7 @@
    "channel_others": []
   },
   {
-   "match_key": "2026-12-05|16:00|xce514a|xbff703",
+   "match_key": "2026-12-05|16:00|ys:101667|ys:102049",
    "canon": "2026-12-05T16:00:00Z|ys:101667|ys:102049",
    "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T16:00:00Z",
@@ -26168,6 +26170,7 @@
    "broadcast_scope": "arabic",
    "legacy_keys": [
     "2026-12-05|16:00|hd31a93e4|h442c7524",
+    "2026-12-05|16:00|xce514a|xbff703",
     "2026-12-05|16:00|ys:101667|fm:102049"
    ],
    "home_team_id_source": "canon ys:101667",
@@ -26292,7 +26295,7 @@
    "kickoff_state": "single_source"
   },
   {
-   "match_key": "2026-12-06|13:00|x445bde|x28a0d2",
+   "match_key": "2026-12-06|13:00|ys:316413|ys:102107",
    "canon": "2026-12-06T13:00:00Z|ys:316413|ys:102107",
    "date": "2026-12-06",
    "kickoff_utc": "2026-12-06T13:00:00Z",
@@ -26348,7 +26351,8 @@
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|13:00|h02920606|h28a0d2de",
-    "2026-12-06|13:00|n:اتحادبنقردان|n:البنزرتي"
+    "2026-12-06|13:00|n:اتحادبنقردان|n:البنزرتي",
+    "2026-12-06|13:00|x445bde|x28a0d2"
    ],
    "home_team_id_source": "alias patch ys:316413",
    "away_team_id_source": "alias patch ys:102107",
@@ -26360,7 +26364,7 @@
    "kickoff_state": "single_source"
   },
   {
-   "match_key": "2026-12-06|13:00|x530e34|x0f0753",
+   "match_key": "2026-12-06|13:00|ys:9931|ys:9777",
    "canon": "2026-12-06T13:00:00Z|ys:9931|ys:9777",
    "date": "2026-12-06",
    "kickoff_utc": "2026-12-06T13:00:00Z",
@@ -26416,7 +26420,8 @@
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|13:00|h530e3466|h0f075396",
-    "2026-12-06|13:00|n:بازل|n:سيرفيت"
+    "2026-12-06|13:00|n:بازل|n:سيرفيت",
+    "2026-12-06|13:00|x530e34|x0f0753"
    ],
    "home_team_id_source": "alias patch ys:9931",
    "away_team_id_source": "alias patch ys:9777",
@@ -26427,7 +26432,7 @@
    "alias_patch": "canon n:سيرفيت -> ys:9777 (ysscores team page https://www.ysscores.com/ar/team/9777/Servette-FC - h1 'سيرفيت  - سويسرا' (exact match to 'سيرفيت'))"
   },
   {
-   "match_key": "2026-12-06|13:00|xca3c15|x922f62",
+   "match_key": "2026-12-06|13:00|ys:102104|ys:405958",
    "canon": "2026-12-06T13:00:00Z|ys:102104|ys:405958",
    "date": "2026-12-06",
    "kickoff_utc": "2026-12-06T13:00:00Z",
@@ -26469,7 +26474,8 @@
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|13:00|hfb99b429|h964b2619",
-    "2026-12-06|13:00|n:الاولمبيالباجي|n:نجمالمتلوي"
+    "2026-12-06|13:00|n:الاولمبيالباجي|n:نجمالمتلوي",
+    "2026-12-06|13:00|xca3c15|x922f62"
    ],
    "home_team_id_source": "alias patch ys:102104",
    "away_team_id_source": "alias patch ys:405958",
@@ -26481,7 +26487,7 @@
    "status_raw": "scheduled"
   },
   {
-   "match_key": "2026-12-06|13:00|xe2c2d6|x9a4fd0",
+   "match_key": "2026-12-06|13:00|ys:102109|ys:102105",
    "canon": "2026-12-06T13:00:00Z|ys:102109|ys:102105",
    "date": "2026-12-06",
    "kickoff_utc": "2026-12-06T13:00:00Z",
@@ -26549,7 +26555,8 @@
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|13:00|h25ddeeaa|he6f7ae88",
-    "2026-12-06|13:00|n:الاتحادالمنستيري|n:مستقبلالمرسي"
+    "2026-12-06|13:00|n:الاتحادالمنستيري|n:مستقبلالمرسي",
+    "2026-12-06|13:00|xe2c2d6|x9a4fd0"
    ],
    "home_team_id_source": "alias patch ys:102109",
    "away_team_id_source": "alias patch ys:102105",
@@ -26899,7 +26906,7 @@
    "status_raw": "scheduled"
   },
   {
-   "match_key": "2026-12-06|16:00|x98f117|x29e774",
+   "match_key": "2026-12-06|16:00|ys:950070|ys:102050",
    "canon": "2026-12-06T16:00:00Z|ys:950070|ys:102050",
    "date": "2026-12-06",
    "kickoff_utc": "2026-12-06T16:00:00Z",
@@ -26967,7 +26974,8 @@
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|16:00|h6cf1212e|ha73d11d9",
-    "2026-12-06|16:00|n:نهضهالزمامره|n:الودادالرياضي"
+    "2026-12-06|16:00|n:نهضهالزمامره|n:الودادالرياضي",
+    "2026-12-06|16:00|x98f117|x29e774"
    ],
    "home_team_id_source": "alias patch ys:950070",
    "away_team_id_source": "alias patch ys:102050",
@@ -27035,7 +27043,7 @@
    "status_raw": "scheduled"
   },
   {
-   "match_key": "2026-12-06|18:00|x74dea5|xb61d53",
+   "match_key": "2026-12-06|18:00|ys:101630|ys:1531341",
    "canon": "2026-12-06T18:00:00Z|ys:101630|ys:1531341",
    "date": "2026-12-06",
    "kickoff_utc": "2026-12-06T18:00:00Z",
@@ -27096,7 +27104,8 @@
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|18:00|he3c32c0d|h23465887",
-    "2026-12-06|18:00|n:شبيبهالقبايل|n:نجمبنعكنون"
+    "2026-12-06|18:00|n:شبيبهالقبايل|n:نجمبنعكنون",
+    "2026-12-06|18:00|x74dea5|xb61d53"
    ],
    "home_team_id_source": "alias patch ys:101630",
    "away_team_id_source": "alias patch ys:1531341",
@@ -27343,7 +27352,7 @@
    "channel_others": []
   },
   {
-   "match_key": "2026-12-06|20:00|xcf27ad|xb2e0c1",
+   "match_key": "2026-12-06|20:00|ys:102036|ys:316657",
    "canon": "2026-12-06T20:00:00Z|ys:102036|ys:316657",
    "date": "2026-12-06",
    "kickoff_utc": "2026-12-06T20:00:00Z",
@@ -27384,7 +27393,8 @@
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|20:00|h1bb3d0ac|h43b69891",
-    "2026-12-06|20:00|n:الفتحالرباطي|n:اتحادطنجه"
+    "2026-12-06|20:00|n:الفتحالرباطي|n:اتحادطنجه",
+    "2026-12-06|20:00|xcf27ad|xb2e0c1"
    ],
    "home_team_id_source": "alias patch ys:102036",
    "away_team_id_source": "alias patch ys:316657",
@@ -32160,7 +32170,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T09:39:13.145Z"
+    "as_of": "2026-12-07T09:41:28.911Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -32174,7 +32184,7 @@
    "referee_ar": "توري هانسن",
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T09:39:13.145Z",
+   "read_at_utc": "2026-12-07T09:41:28.911Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -32733,7 +32743,7 @@
    "kickoff_state": "single_source"
   },
   {
-   "match_key": "2026-12-05|18:00|ys:8638|ys:8563",
+   "match_key": "2026-12-23|18:00|ys:8638|ys:8563",
    "date": "2026-12-23",
    "kickoff_utc": "2026-12-23T18:00:00Z",
    "competition_ar": "الدوري اليوناني",
@@ -32758,7 +32768,7 @@
    "home_team_id_source": "canon ys:8638",
    "away_team_id_source": "canon ys:8563",
    "legacy_keys": [
-    "2026-12-05|18:00|olympiacos-piraeus|aek-athens"
+    "2026-12-23|18:00|ys:8638|ys:8563"
    ],
    "canon": "2026-12-23T18:00:00Z|ys:8638|ys:8563",
    "stadium_ar": "ستاديو غيورغيوس كارايسكاكيس",
@@ -32771,8 +32781,12 @@
    "channel_others": [],
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-23|18:00|ys:8638|ys:8563",
-     "why": "kickoff 2026-12-23 18:00 is not the row's 2026-12-05 18:00"
+     "key": "2026-12-05|18:00|olympiacos-piraeus|aek-athens",
+     "why": "kickoff 2026-12-05 18:00 is not the row's 2026-12-23 18:00"
+    },
+    {
+     "key": "2026-12-05|18:00|ys:8638|ys:8563",
+     "why": "kickoff 2026-12-05 18:00 is not the row's 2026-12-23 18:00"
     }
    ]
   },

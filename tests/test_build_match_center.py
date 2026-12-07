@@ -98,7 +98,11 @@ class T(unittest.TestCase):
         out, s = self.build([centre_row()])
         self.assertEqual(s['rows'], 1)
         self.assertEqual(s['added'], 0)
-        self.assertEqual(out['matches'][0]['match_key'], '2026-12-06|15:15|athletic-club|real-madrid')
+        # Owner 2026-12-07: a row carrying both team ids is keyed by them, because that is the key the app
+        # computes for its stats join. The slug key it used to carry stays on the row as a legacy key.
+        self.assertEqual(out['matches'][0]['match_key'], '2026-12-06|15:15|ys:8315|ys:8633')
+        self.assertIn('2026-12-06|15:15|athletic-club|real-madrid',
+                      out['matches'][0].get('legacy_keys') or [])
 
     def test_a_fixture_the_centre_never_had_is_added_with_the_channels_key(self):
         extra = channels_row(match_key='2026-12-06|19:00|ys:1|ys:2', home_name_ar='أ', away_name_ar='ب',
@@ -143,7 +147,7 @@ class T(unittest.TestCase):
         ch = channels_row(kickoff_utc='2026-12-06T17:30:00Z', canon='2026-12-06T17:30:00Z|ys:8315|ys:8633')
         out, _ = self.build([centre_row()], ch=[ch])
         row = out['matches'][0]
-        self.assertEqual(row['match_key'], '2026-12-06|17:30|athletic-club|real-madrid')
+        self.assertEqual(row['match_key'], '2026-12-06|17:30|ys:8315|ys:8633')
         self.assertEqual(row['match_key_previous'], '2026-12-06|15:15|athletic-club|real-madrid')
         self.assertNotIn('2026-12-06|15:15|athletic-club|real-madrid', row.get('legacy_keys') or [])
         self.assertIn('2026-12-06|15:15|athletic-club|real-madrid',
@@ -178,7 +182,7 @@ class T(unittest.TestCase):
         out, s = B.build(prev, [channels_row()], [], [], {}, STAMP)
         self.assertEqual(s['rows'], 2)
         self.assertEqual([m['match_key'] for m in out['matches']],
-                         ['2026-12-06|15:15|athletic-club|real-madrid', '2026-12-07|15:15|a|b'])
+                         ['2026-12-06|15:15|ys:8315|ys:8633', '2026-12-07|15:15|a|b'])
 
     def test_the_shrink_guard_is_armed(self):
         with self.assertRaises(ValueError):

@@ -659,6 +659,30 @@ def key_kickoff(key):
     return first, ''
 
 
+
+def rekey_to_id_pair(rows):
+    """A row that carries both team ids is keyed by them. Returns the number of keys that moved.
+
+    Owner 2026-12-07 (parent): the app builds its stats key from the kickoff and the two ys ids and compares it to
+    matches[].match_key as a plain string. A fixture the centre keys by slug therefore opens a detail screen with
+    no numbers - nine of them did. The slug key moves to legacy_keys, so a reader still holding it finds the row,
+    and the row now carries the key the app computes.
+    """
+    moved = 0
+    taken = {r.get('match_key') for r in rows}
+    for rec in rows:
+        want = match_identity.app_stats_key(rec)
+        old = rec.get('match_key')
+        if not want or not old or want == old or want in taken:
+            continue
+        rec['legacy_keys'] = sorted(set(rec.get('legacy_keys') or []) | {old})
+        rec['match_key'] = want
+        taken.discard(old)
+        taken.add(want)
+        moved += 1
+    return moved
+
+
 def split_legacy_keys(rows):
     """A legacy key must name the same kickoff as the row that carries it. Returns (kept, rejected).
 
@@ -1238,6 +1262,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     corr = load_corrections()
     corrections_applied = sum(apply_corrections(rec, corr) for rec in out)
     out, merged_keys, merged_rows = dedupe_matches(out)
+    # the id pair is the identity the app computes; a slug key is a legacy key on the same row
+    rekeyed_to_ids = rekey_to_id_pair(out)
     legacy_kept, legacy_rejected = split_legacy_keys(out)
 
     # the served vocabulary is the app's four values, applied last so no path can write another word into it
@@ -1308,7 +1334,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    corrections=corrections_applied, merged=len(merged_keys), held=len(held_keys),
                    ids_refused=refused_ids, kickoff_labels_moved=statuses['labels_moved'],
                    status_unresolved=len(statuses['unresolved']),
-                   legacy_keys_kept=legacy_kept, legacy_keys_rejected=legacy_rejected)
+                   legacy_keys_kept=legacy_kept, legacy_keys_rejected=legacy_rejected,
+                   rekeyed_to_ids=rekeyed_to_ids)
     return doc, summary
 
 

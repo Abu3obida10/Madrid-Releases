@@ -30,9 +30,38 @@ class Seed(unittest.TestCase):
         self.assertEqual(n, 1)
         row = [r for r in doc['rows'] if r['match_key'].startswith('2026-12-07')][0]
         self.assertEqual(row['final_score'], [2, 1])
-        self.assertEqual(row['ys_match_id'], '1')
+        # Owner 2026-12-07: 'ys:1' in the match key is a TEAM id, not a match id. Writing it into ys_match_id is what
+        # sent 340 seeded rows to /ar/match/<team id>/x and made a live source look dead. The row keeps null.
+        self.assertIsNone(row['ys_match_id'])
         self.assertEqual(row['scorers'], [])
+        self.assertEqual(row['scorers_state'], 'not_parsed')
         self.assertIn('match_center', row['note'])
+
+    def test_the_goals_the_centre_carries_are_seeded_rather_than_dropped(self):
+        row = fin('2026-11-29|16:00|ys:101745|ys:101667', h=4, a=0)
+        row['scorers'] = {'home': [{'player': 'محمود صلاح', 'minute': 15, 'type': 'goal', 'photo': 'p1'},
+                                   {'player': 'طاهر محمد طاهر', 'minute': 46, 'type': 'penalty_goal', 'photo': 'p2'},
+                                   {'player': 'أشرف بنشرقي', 'minute': 32, 'type': 'goal', 'photo': 'p3'},
+                                   {'player': 'محمد شريف', 'minute': 84, 'type': 'goal', 'photo': 'p4'}],
+                         'away': []}
+        doc, _ = B.seed_from_centre({'rows': []}, 'now', centre(row))
+        seeded = doc['rows'][0]
+        self.assertEqual(seeded['scorers_state'], 'parsed')
+        self.assertEqual(seeded['scorers_source'], 'match_center')
+        self.assertEqual([g['player_name_ar'] for g in seeded['scorers']],
+                         ['محمود صلاح', 'طاهر محمد طاهر', 'أشرف بنشرقي', 'محمد شريف'])
+        self.assertEqual(seeded['scorers'][1]['type'], 'penalty')
+        self.assertEqual([g['side'] for g in seeded['scorers']], ['home'] * 4)
+
+    def test_a_centre_list_that_disagrees_with_its_own_score_is_held_for_review(self):
+        row = fin('k2', h=2, a=1)
+        row['scorers'] = {'home': [{'player': 'أ', 'minute': 10, 'type': 'goal'}], 'away': []}
+        doc, _ = B.seed_from_centre({'rows': []}, 'now', centre(row))
+        seeded = doc['rows'][0]
+        self.assertEqual(seeded['scorers_state'], 'needs_review')
+        self.assertEqual(seeded['scorers'], [])
+        self.assertNotIn('scorers_source', seeded)
+        self.assertIn('disagrees', seeded['note'])
 
     def test_a_fixture_that_has_not_finished_is_not_seeded(self):
         doc = {'rows': []}

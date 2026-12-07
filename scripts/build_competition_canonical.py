@@ -33,6 +33,12 @@ OWNER_VARIANTS = [
      'why': 'owner 2026-12-07: one competition under two spellings; البرتغالي الممتاز has no standings table of its own'},
     {'keys': ['الدوري الأمريكي لكرة القدم', 'الدوري الأمريكي'], 'canonical': 'الدوري الأمريكي لكرة القدم',
      'why': 'MLS; the short form has no standings table of its own'},
+    {'keys': ['تشامبيونز شيب', 'دوري الدرجة الأولى الإنجليزي', 'الدوري الإنجليزي | الدرجة الأولى'],
+     'canonical': 'تشامبيونز شيب',
+     'why': ('owner 2026-12-07: data/competition_alias_table.json rule 5 says تشامبيون شيب owns both centre strings '
+             '(دوري الدرجة الأولى الإنجليزي and الدوري الإنجليزي | الدرجة الأولى) and neither is preferred. 12 live '
+             'matches carry the pipe spelling, and with no entry here the standings and scorers lookups found nothing '
+             'under it while the same competition was served under the other two spellings')},
 ]
 
 

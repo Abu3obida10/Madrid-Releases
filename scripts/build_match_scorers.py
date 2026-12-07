@@ -68,6 +68,7 @@ REASON_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timez
               '&userCountryId=21&sports=1&gameId=%s')
 DISALLOWED_EVENT_ID = 11
 CENTRE = os.path.join(ROOT, 'match_center.json')
+LIVE = os.path.join(ROOT, 'match_live.json')
 TICKS = os.path.join(ROOT, 'live_ticks.json')
 
 
@@ -383,6 +384,41 @@ def needs_work(row):
     return True
 
 
+CENTRE_GOAL_TYPE = {'goal': 'normal', 'penalty_goal': 'penalty', 'own_goal': 'own'}
+
+
+def centre_scorer_rows(m, h, a):
+    """The goals the centre already carries for a finished fixture, in this file's own flat shape.
+
+    Owner 2026-12-07: the seed copied the score and dropped the goals, so 342 rows sat not_parsed while
+    match_center.json - the very file the seed reads - already carried every scorer's name, minute and photo.
+    Nothing is inferred here: a row is parsed only when the goals the centre lists add up to the score it lists, and
+    a fixture whose lists disagree with its own score is left for a person (needs_review) instead of published.
+    """
+    sc = m.get('scorers')
+    if not isinstance(sc, dict):
+        if h + a == 0:
+            return {'rows': [], 'state': 'parsed',
+                    'note': 'the centre lists no goals and its score is 0-0, so the empty list is the answer'}
+        return {'rows': [], 'state': 'not_parsed',
+                'note': 'the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed'}
+    home = sc.get('home') or []
+    away = sc.get('away') or []
+    if len(home) != h or len(away) != a:
+        return {'rows': [], 'state': 'needs_review',
+                'note': ('the centre lists %d home and %d away goals against a %d-%d score, so its list disagrees '
+                         'with its own score and none of it is published' % (len(home), len(away), h, a))}
+    out = []
+    for side, goals in (('home', home), ('away', away)):
+        for g in goals:
+            out.append({'player_name_ar': g.get('player'), 'side': side, 'minute': g.get('minute'),
+                        'added': None, 'type': CENTRE_GOAL_TYPE.get(g.get('type'), 'normal'),
+                        'photo': g.get('photo'), 'assist_ar': None,
+                        'state': 'single_source_filgoal_only', 'unverified': False,
+                        'audit_possible_flattened': False})
+    return {'rows': out, 'state': 'parsed', 'note': 'the goals are the ones the centre already carried'}
+
+
 def seed_from_centre(doc, nows=None, centre=None):
     """Give the job a row for every finished fixture the centre carries and the file does not have.
 
@@ -409,28 +445,105 @@ def seed_from_centre(doc, nows=None, centre=None):
         if not isinstance(h, int) or not isinstance(a, int):
             continue
         parts = key.split('|')
-        ys = m.get('ys_match_id')
-        if not ys:
-            for side in parts[2:4]:
-                if side.startswith('ys:'):
-                    ys = side[3:]
-                    break
-        rows.append({'match_key': key, 'match_key_source': 'match_center',
-                     'date': m.get('date') or parts[0], 'kickoff_utc': m.get('kickoff_utc'),
-                     'competition': m.get('competition_ar'), 'home_name_ar': m.get('home_ar'),
-                     'away_name_ar': m.get('away_ar'),
-                     'home_slug': parts[2] if len(parts) > 2 else None,
-                     'away_slug': parts[3] if len(parts) > 3 else None,
-                     'filgoal_id': None, 'ys_match_id': ys, 'final_score': [h, a],
-                     # [] with scorers_state=not_parsed, never null: scorers is a list on every row, and a fixture
-                     # nobody has parsed yet says so in scorers_state rather than by changing the field's type.
-                     # Owner 2026-12-07: 342 rows carried null while the file's own note said never null.
-                     'scorers': [], 'scorers_state': 'not_parsed',
-                     'note': ('seeded from match_center at %s: the centre had this fixture finished and the file had '
-                              'no row, so the job could never reach it' % nows)})
+        # Owner 2026-12-07: the centre carries no ysscores match id, and this used to fall back to the first 'ys:'
+        # part of the match key - which is a TEAM id, not a match id. 340 of the 342 seeded rows therefore asked for
+        # /ar/match/<team id>/x and got a 404 that read like a dead source. The row keeps null instead, and the goals
+        # it can already have come from the centre's own scorer lists.
+        ys = m.get('ys_match_id') or None
+        got = centre_scorer_rows(m, h, a)
+        row = {'match_key': key, 'match_key_source': 'match_center',
+               'date': m.get('date') or parts[0], 'kickoff_utc': m.get('kickoff_utc'),
+               'competition': m.get('competition_ar'), 'home_name_ar': m.get('home_ar'),
+               'away_name_ar': m.get('away_ar'),
+               'home_slug': parts[2] if len(parts) > 2 else None,
+               'away_slug': parts[3] if len(parts) > 3 else None,
+               'filgoal_id': None, 'ys_match_id': ys, 'final_score': [h, a],
+               # scorers is a list on every row and is never null; scorers_state says which of the three answers a
+               # row carries: parsed (the goals are here), needs_review (the source disagrees with itself),
+               # not_parsed (no source has reached this match yet).
+               'scorers': got['rows'], 'scorers_state': got['state'],
+               'note': ('seeded from match_center at %s: the centre had this fixture finished and the file had no '
+                        'row, so the job could never reach it. %s' % (nows, got['note']))}
+        if got['state'] == 'parsed':
+            row['scorers_source'] = 'match_center'
+        rows.append(row)
         have.add(key)
         added += 1
     return doc, added
+
+
+def repair_from_centre(doc, centre=None, live=None):
+    """Fill the rows the file already carries from the centre, and drop a team id that was written as a match id.
+
+    Owner 2026-12-07: seed_from_centre never touches a row that exists, so the 342 rows already published stayed
+    empty even though match_center.json - the file this job reads - carried their goals all along. This is the same
+    reading as the seed, applied to the rows that are already there: a row is parsed when the centre's goals add up
+    to the centre's score, held for review when they do not, and left not_parsed when the centre has nothing.
+
+    It also clears the ys_match_id that the old seed filled with the home team's id: 340 of the 342 carried one, and
+    /ar/match/<team id>/x answers 404, which read as a dead source when the id was simply the wrong kind of id.
+    """
+    if centre is None:
+        try:
+            centre = json.load(open(CENTRE, encoding='utf-8'))
+        except Exception:                  # noqa: BLE001 - no centre, nothing to repair
+            return doc, {'parsed': 0, 'needs_review': 0, 'team_id_cleared': 0, 'match_id_recovered': 0,
+                         'untouched': 0}
+    if live is None:
+        try:
+            live = json.load(open(LIVE, encoding='utf-8'))
+        except Exception:                  # noqa: BLE001 - no live file, the team id is only cleared
+            live = {}
+    by = {m.get('match_key'): m for m in centre.get('matches') or []}
+    # match_center carries no ysscores match id at all; match_live carries the real one on the same match_key
+    # (6050016, 5795535 - the same seven-digit shape the rows that already parse use). Read it rather than leave the
+    # row with a cleared field: on 2026-12-07 that recovered a real id for 233 of the 342.
+    live_ids = {}
+    for m in (live.get('matches') or live.get('rows') or []):
+        if m.get('match_key') and m.get('ys_match_id'):
+            live_ids[m['match_key']] = str(m['ys_match_id'])
+    counts = {'parsed': 0, 'needs_review': 0, 'team_id_cleared': 0, 'match_id_recovered': 0, 'untouched': 0}
+    for row in doc.get('rows') or []:
+        key = row.get('match_key')
+        team_ids = set()
+        for side in ('home_slug', 'away_slug'):
+            v = row.get(side) or ''
+            if v.startswith('ys:'):
+                team_ids.add(v[3:])
+        if row.get('ys_match_id') and str(row['ys_match_id']) in team_ids:
+            real = live_ids.get(key)
+            row['ys_match_id'] = real
+            row['ys_match_id_note'] = (
+                '2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: '
+                'part of the match key, and match_live.json records that same number as ys_home_team_id. '
+                + ('It is replaced with the match id match_live carries for this fixture' if real else
+                   'match_live carries no match id for this fixture either, so the field is empty rather than wrong'))
+            counts['team_id_cleared'] += 1
+            if real:
+                counts['match_id_recovered'] += 1
+        if row.get('scorers_state') == 'parsed':
+            continue
+        m = by.get(key)
+        if not m:
+            counts['untouched'] += 1
+            continue
+        fs = row.get('final_score') or [0, 0]
+        got = centre_scorer_rows(m, fs[0], fs[1])
+        if got['state'] == 'parsed':
+            row['scorers'] = got['rows']
+            row['scorers_state'] = 'parsed'
+            row['scorers_source'] = 'match_center'
+            row['note'] = ('goals read from match_center.json at %s: the centre already carried them and the row had '
+                           'none' % now_utc())
+            counts['parsed'] += 1
+        elif got['state'] == 'needs_review' and row.get('scorers_state') != 'needs_review':
+            row['scorers'] = []
+            row['scorers_state'] = 'needs_review'
+            row['note'] = ('held for review at %s: %s' % (now_utc(), got['note']))
+            counts['needs_review'] += 1
+        else:
+            counts['untouched'] += 1
+    return doc, counts
 
 
 def normalize_scorers_lists(doc):
@@ -490,7 +603,11 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
             stats['no_page'] += 1
             out.append(row)
             continue
-        if stats.get('stop'):
+        # Owner 2026-12-07: a run that has spent its budget must stop reaching rows, not keep pacing through the
+        # ones it will never fetch. Before this line the loop paced 12 s per remaining row after budget_stop, which
+        # is why every scheduled run of refresh-match-scorers was killed by the 58-minute job timeout before it
+        # could commit: 342 rows at 12 s is 68 minutes of wall clock, and nothing was ever saved.
+        if stats.get('stop') or stats.get('budget_stop'):
             out.append(row)
             continue
         stats['reached'] += 1
@@ -557,6 +674,12 @@ def main():
     repaired = normalize_scorers_lists(doc)
     if repaired:
         print('repaired %d row(s) whose scorers was not a list (now [] with scorers_state kept)' % repaired)
+    doc, rep = repair_from_centre(doc)
+    if any(rep.values()):
+        print('centre repair: %d row(s) parsed, %d held for review, %d team id(s) cleared from ys_match_id '
+              '(%d replaced with the match id match_live carries), %d left alone'
+              % (rep['parsed'], rep['needs_review'], rep['team_id_cleared'], rep['match_id_recovered'],
+                 rep['untouched']))
     doc, seeded = seed_from_centre(doc)
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)

@@ -1175,7 +1175,9 @@ def check_satellites(res, rows, ctx):
 
 def check_match_scorers(res, rows, ctx):
     TYPES = ("normal", "penalty", "own", "disallowed")
-    SCORERS_STATES = ("parsed", "not_parsed")
+    # needs_review: the source lists goals that do not add up to its own score. Owner 2026-12-07: a wrong number
+    # on the card is worse than an empty row, so that fixture is held rather than published.
+    SCORERS_STATES = ("parsed", "not_parsed", "needs_review")
     bad_type, bad_side, bad_name, bad_score, no_score = [], [], [], [], []
     name_unknown, scorers_not_list, scorers_state_bad, awaiting_parse, empty_scorers = [], [], [], [], []
     for key, r in rows:
@@ -1227,7 +1229,7 @@ def check_match_scorers(res, rows, ctx):
               "scorers is not a list: the field is a list on every row and the unresolved state lives in scorers_state",
               scorers_not_list)
     add_error(res, "scorers_state", len(scorers_state_bad),
-              "scorers_state is neither parsed nor not_parsed", scorers_state_bad)
+              "scorers_state is not one of parsed / not_parsed / needs_review", scorers_state_bad)
     add_error(res, "scorers_empty", len(empty_scorers),
               "a parsed row on a match with goals carries an empty scorers list instead of the goals", empty_scorers)
     add_metric(res, "scorer_name_unknown", len(name_unknown), None,

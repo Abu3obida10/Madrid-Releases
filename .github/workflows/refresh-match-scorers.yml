@@ -32,7 +32,10 @@ jobs:
           B="${GITHUB_REF_NAME}"
           git config user.name "madrid-scorers-bot"
           git config user.email "madrid-scorers-bot@users.noreply.github.com"
-          python3 scripts/build_match_scorers.py --write --skip-done --pace 12 --budget 2400
+          # --limit 200 --budget 3000: 200 rows at the 12 s pace is about 42 minutes, inside the 58-minute job timeout,
+          # so every run reaches the commit. Measured 2026-12-07: a 342-row backlog at this pace is 68 minutes,
+          # which is why four runs in a row were killed at 58 minutes and the not_parsed count never fell.
+          python3 scripts/build_match_scorers.py --write --skip-done --pace 12 --limit 200 --budget 3000
           for i in 1 2 3 4; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
             cp match_scorers.json /tmp/ms.json

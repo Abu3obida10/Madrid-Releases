@@ -92,6 +92,11 @@ LINK = [
     ('الدوري البرازيلي', '113', 'الدوري البرازيلي الدرجة الأولى', 'verified 2026-12-06 via search'),
     ('دوري الدرجة الأولى الإنجليزي', '1', 'تشامبيونشيب', 'verified: 24 rows'),
     ('تشامبيونز شيب', '1', 'تشامبيونشيب', 'same competition, the spelling his favourites list uses'),
+    # Owner 2026-12-07: 12 live matches carry this spelling and the screen looked it up and found nothing, while
+    # the same competition was served under two other spellings. data/competition_alias_table.json rule 5 says
+    # تشامبيون شيب owns both centre strings, so this is the same competition under a third name, not a new one.
+    ('الدوري الإنجليزي | الدرجة الأولى', '1', 'تشامبيونشيب',
+     'alias: the alias table rule 5 says تشامبيون شيب owns both centre strings; 12 live matches carry it'),
     ('دوري الدرجة الأولى السعودي', '5502', 'دوري الدرجة الأولى السعودي', 'verified: 18 rows, the second tier'),
     ('تصفيات أمم أوروبا', '6071', 'تصفيات أمم أوروبا', 'verified 2026-12-06 via search'),
     ('كأس السوبر المصري', '5595', 'كأس السوبر المصري', 'verified 2026-12-06 via search'),
@@ -182,6 +187,7 @@ SCORERS_ALIAS = {
     'الدوري السعودي للمحترفين': 'الدوري السعودي',
     'كأس الكونفدرالية الأفريقية': 'كأس الكونفدرالية',
     'دوري البطولة الإنجليزي': 'دوري الدرجة الأولى الإنجليزي',
+    'الدوري الإنجليزي | الدرجة الأولى': 'دوري الدرجة الأولى الإنجليزي',
     'كأس السوبر الأفريقي': 'كأس السوبر الأفريقي',
 }
 
@@ -521,7 +527,18 @@ STATS_Q = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 # carrier file it reads (league_scorers_ar.json, another lane) does not carry their id. Measured 2026-12-07 one id at
 # a time: the competition record answers hasStats true and /web/stats/?competitions=<id> answers table id 1 (الأهداف)
 # and table id 3 (صناعة) with rows. A direct read here is a pipe to a list that exists, not a new source.
+# Owner 2026-12-07: the carrier files stop at 15 rows on these competitions while 365 answers 20, so the screen
+# showed 15 of a 20-row list. They are read from 365 itself, the same path the seven below already use, and
+# DIRECT_365_FORCE is what makes a competition that already has rows be re-read instead of skipped.
 DIRECT_365 = {
+    'الدوري الأوروبي': '573',
+    'دوري المؤتمر الأوروبي': '7685',
+    'كأس الكونفدرالية': '627',
+    'تصفيات كأس أمم أفريقيا': '588',
+    'كأس الرابطة المصرية': '7808',
+    'كأس الرابطة الإنجليزية': '9',
+    'كأس خادم الحرمين الشريفين': '5501',
+    'دوري أبطال أفريقيا': '624',
     'دوري الأمم الأوروبية': '7016',
     'كأس آسيا': '6196',
     'كأس العالم': '5930',
@@ -529,6 +546,13 @@ DIRECT_365 = {
     'كأس السوبر الإيطالي': '23',
     'كأس السوبر السعودي': '6164',
     'كأس السوبر المصري': '5595',
+}
+
+# A competition in DIRECT_365 whose carrier entry already has rows is normally skipped; these are the ones where the
+# carrier's list is shorter than 365's, so the 365 read is the better answer and must not be skipped.
+DIRECT_365_FORCE = {
+    'الدوري الأوروبي', 'دوري المؤتمر الأوروبي', 'كأس الكونفدرالية', 'تصفيات كأس أمم أفريقيا',
+    'كأس الرابطة المصرية', 'كأس الرابطة الإنجليزية', 'كأس خادم الحرمين الشريفين', 'دوري أبطال أفريقيا',
 }
 
 
@@ -878,6 +902,44 @@ def build_scorers(only):
     return doc
 
 
+CONFLICT_365 = {'كأس مصر': '553'}
+
+
+def mark_conflicts(doc):
+    """Competitions where two sources disagree: say so instead of presenting either count as confirmed.
+
+    Owner 2026-12-07: كأس مصر carries 15 goals and 15 assists from ysscores while 365 answers 20 and 9. One of them
+    is wrong and this build cannot say which, so the entry keeps the rows it already had, names both counts and
+    stops calling itself ok.
+    """
+    for feed, cid in CONFLICT_365.items():
+        rec = doc['competitions'].get(feed)
+        if not rec:
+            continue
+        try:
+            tables, comps, url = stats_365(cid)
+            other = {'scorers': len(direct_rows(tables, GOALS_TABLE, comps, 1)),
+                     'assists': len(direct_rows(tables, ASSISTS_TABLE, comps, 2))}
+        except Exception as e:                      # noqa: BLE001  (a failed check is reported, not fatal)
+            rec['conflict_check'] = '365 could not be read this run (%s: %s)' % (type(e).__name__, e)
+            continue
+        mine = {'scorers': len(rec.get('scorers') or []), 'assists': len(rec.get('assists') or [])}
+        fields = sorted(f for f in mine if mine[f] != other[f])
+        if not fields:
+            continue
+        rec['status'] = 'conflict'
+        rec['conflict'] = {
+            'fields': fields,
+            'this_file': mine,
+            '365scores': other,
+            'url_365': url,
+            'note': ('the two sources disagree on %s (%s here, %s at 365 on 2026-12-07). The rows published are the '
+                     'ones this file already carried; neither count is presented as confirmed'
+                     % (', '.join(fields), mine, other)),
+        }
+        print('  %-32s conflict on %s: this file %s / 365 %s' % (feed, ', '.join(fields), mine, other))
+
+
 def direct_365(doc, nmap):
     """Read the competitions in DIRECT_365 from 365 itself when no carrier file reaches them.
 
@@ -891,7 +953,8 @@ def direct_365(doc, nmap):
         pass
     for feed, cid in DIRECT_365.items():
         cur = doc['competitions'].get(feed) or {}
-        if cur.get('status') == 'ok' and (cur.get('scorers') or cur.get('assists')):
+        if (cur.get('status') == 'ok' and (cur.get('scorers') or cur.get('assists'))
+                and feed not in DIRECT_365_FORCE):
             continue
         err = None
         sc_rows = as_rows = []
@@ -1190,6 +1253,7 @@ def main():
     print('aliases: %d spelling(s) given a competition\'s rows, %d empty entry(ies) filled' % (made, filled))
     fold_level_keys(sc)
     fill_scorers_scope(sc, st)
+    mark_conflicts(sc)
     annotate([sc])
     ok = True
     if write_mode:

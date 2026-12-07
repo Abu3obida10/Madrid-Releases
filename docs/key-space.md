@@ -65,3 +65,13 @@ Rejected candidates are written to the file with their reason, so a miss stays a
 Build of 2026-12-06: 298 accepted pairs over 305 ys ids, 9 conflicting pairs dropped, 224 candidates rejected
 for no exact name match at the kickoff. The worker reads this file to translate a key's ids before comparing
 them with the feed; the raw id stays as the fallback when no pair exists.
+
+## One known duplicate in the channels layer, recorded so it is not re-reported as drift
+
+`match_channels.json` carries 66 rows for 2026-12-06 against the centre's 65. The extra row is not a missing
+fixture and not a postponed one: the same match, ويلييتي سبورت v بترو أتلتيكو at 16:00, is in the channels file
+twice because the source listed it under two id schemes, `2026-12-06|16:00|fm:1799393|fm:101668` and
+`2026-12-06|16:00|ys:1799393|ys:101668`. That is the same shape as الرجاء البيضاوي under `fm:102049` and
+`ys:102049`: one club, two id spaces, not two clubs. The centre keeps one row for the fixture, which is why the
+counts differ by one on that date and by zero on every other. Any future comparison should match a fixture by
+identity or through both id schemes rather than by counting rows per date.

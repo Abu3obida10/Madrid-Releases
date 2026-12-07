@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T06:13:26Z",
+ "updated_at": "2026-12-07T06:01:10Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -29913,8 +29913,14 @@
    "source_url": "https://www.ysscores.com/ar/match/45683522/x",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "canon_suspect": "canon held 2026-12-07: the canon named ys:102122 (الوحدة الإماراتي - الإمارات) and the stats key ys:102080 (الوحدة السوري - سوريا) on a Saudi first-division fixture. Neither page names a Saudi club, so neither value is supported and the canon side is left blank rather than letting the fill write a wrong id. Blank is better than wrong.",
-   "team_id_note": "correction: 101600 is a Bahraini club; page h1 النجمة السعودي - السعودية, read 2026-12-07"
+   "team_id_note": "correction: 101600 is a Bahraini club; page h1 النجمة السعودي - السعودية, read 2026-12-07",
+   "canon_suspect_resolved": {
+    "at": "2026-12-07",
+    "how": "both sides bound from their own team pages, canon and key moved with the ids",
+    "home": "https://www.ysscores.com/ar/team/6354/Al-Wehda-FC",
+    "away": "https://www.ysscores.com/ar/team/1523707/Al-Najma-SC",
+    "was": "canon held 2026-12-07 and resolved the same day: the canon named ys:102122 (الوحدة الإماراتي - الإمارات) and the stats key ys:102080 (الوحدة السوري - سوريا) on a Saudi first-division fixture, so the side was left blank rather than letting the fill write a wrong id. Resolved 2026-12-07 by reading both clubs own pages: home ys:6354 الوحدة السعودي - السعودية, away ys:1523707 النجمة السعودي - السعودية. Both ids are bound, the canon names the same pair and the key is the pair the ids give. This flag no longer means do-not-touch."
+   }
   },
   {
    "match_key": "2026-11-30|15:30|h2b6f445f|h51df82ec",
@@ -31451,7 +31457,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T06:13:25.801Z"
+    "as_of": "2026-12-07T06:00:59.920Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -31468,7 +31474,7 @@
    ],
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T06:13:25.801Z",
+   "read_at_utc": "2026-12-07T06:00:59.920Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {

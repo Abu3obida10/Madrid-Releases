@@ -42,7 +42,9 @@ class TickerTests(unittest.TestCase):
         self.assertEqual(len(items), 2)
         self.assertGreater(items[0]['published_at'], items[1]['published_at'])
         for it in items:
-            self.assertLessEqual(len(it['title_ar']), B.MAX_TITLE + 1)
+            # the data carries the whole title: no ellipsis added here, however long the post is
+            self.assertFalse(it['title_ar'].endswith('…'))
+            self.assertGreater(len(it['title_ar']), 110)
             self.assertTrue(it['id'])
 
     def test_item_carries_no_source_name(self):

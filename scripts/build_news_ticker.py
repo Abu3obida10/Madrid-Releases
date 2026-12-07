@@ -38,7 +38,6 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'matches_today2317260', 'inf
             'alnaassrr', 'ml3bcom1', 'MTVLauncher']
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
 MAX_ITEMS = 40
-MAX_TITLE = 110
 WINDOW_H = 24
 
 # a post is ticker news only when it names the sport itself; the words below are the ones these channels
@@ -83,7 +82,12 @@ def norm(s):
 
 
 def headline(text):
-    """One line that fits a ticker: the post's own words, cut at a word boundary."""
+    """One line from the post, in the post's own words, never cut for length.
+
+    Owner 2026-12-07: the data carries the real value and the surface decides how much fits. The ticker
+    renders one line at 15sp and ellipsizes on its own, so a title cut here could never be shown whole
+    anywhere and left the stored headline wrong for every other reader.
+    """
     lines = [re.sub(r'^[\s|•\-–—#*]+', '', l).strip() for l in (text or '').split('\n')]
     lines = [l for l in lines if l]
     if not lines:
@@ -93,12 +97,7 @@ def headline(text):
         if len(title) >= 30 and not title.endswith((':', '،')):
             break
         title = (title + ' ' + extra).strip()
-    title = ' '.join(title.split())
-    if len(title) > MAX_TITLE:
-        cut = title[:MAX_TITLE]
-        sp = cut.rfind(' ')
-        title = (cut[:sp] if sp > 40 else cut).rstrip(' ،.,') + '…'
-    return title
+    return ' '.join(title.split())
 
 
 def is_sport(text):

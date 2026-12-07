@@ -1075,8 +1075,34 @@ def check_channel_entries(directory, ctx):
     return res
 
 
+SOURCE_HOST = {"filgoal": "filgoal.com", "365scores": "365scores.com", "ysscores": "ysscores.com", "ys": "ysscores.com"}
+
+
+def check_score_provenance(res, rows, ctx):
+    """The source label and the host of verified_url must agree.
+
+    Owner 2026-12-07: 46 finished rows labelled filgoal pointed at a 365scores page (35 at ysscores), and that mismatch
+    is what let a 365scores page order be recorded as a filgoal fact - the two reversed Confederation Cup rows. A row
+    that says one site and points at another is a provenance hole whether or not the value happens to be right. The
+    backlog is acknowledged by count in limits.json; one more fails the publish."""
+    import urllib.parse
+    bad = []
+    for key, m in rows:
+        sc = m.get("score") or {}
+        src = (sc.get("source") or "").strip().lower()
+        url = sc.get("verified_url") or ""
+        want = SOURCE_HOST.get(src)
+        if not want or not url:
+            continue
+        host = urllib.parse.urlparse(url).netloc.lower()
+        if want not in host:
+            bad.append("%s says %s, points at %s" % (key, src, host))
+    add_error(res, "score_source_url_mismatch", len(bad),
+              "the score source label and the host of verified_url disagree", bad)
+
+
 CUSTOM = {
-    "match_center.json": [check_match_center, check_crest_coverage],
+    "match_center.json": [check_match_center, check_crest_coverage, check_score_provenance],
     "match_stats.json": [check_match_stats],
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],

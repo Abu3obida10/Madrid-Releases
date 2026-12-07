@@ -118,6 +118,16 @@ class Canonical(unittest.TestCase):
         self.assertEqual(self.doc['counts']['pinned'], len(B.PINNED_COMPETITIONS))
         self.assertLess(self.doc['counts']['pinned'], self.doc['counts']['competitions'])
 
+    def test_every_entry_holding_a_365_id_names_the_source_that_gave_it(self):
+        """Owner 2026-12-07 (parent): c365:627 carried a standings id while its identity_source said no standings table
+        named it. The row is not the bug - the branch that assigns an id without its sentence is - so this checks the
+        property for every entry: an id from 365 and an identity_source that names that source, never the placeholder."""
+        for e in self.doc['competitions']:
+            if not e.get('c365_id'):
+                continue
+            self.assertIn('365', e['identity_source'], e['name_ar'])
+            self.assertNotIn('no standings table', e['identity_source'], e['name_ar'])
+
 
 if __name__ == '__main__':
     unittest.main()

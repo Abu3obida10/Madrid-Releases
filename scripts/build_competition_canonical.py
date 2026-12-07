@@ -161,6 +161,10 @@ def build():
                 sid = (standings.get(a) or {}).get('competition_id')
                 if sid:
                     e['c365_id'], e['id'] = sid, 'c365:%s' % sid
+                    # Owner 2026-12-07 (parent): this branch gave the entry a standings id and left identity_source
+                    # saying no standings table names it, so c365:627 carried a table's id while claiming it had none.
+                    # An id and the sentence that explains where it came from are set together or not at all.
+                    e['identity_source'] = '365scores standings id'
                     break
     # Owner 2026-12-07: a name-only competition gets an id only from the hand-verified file, where each id was checked
     # against 365's own competition record and standings response for that id. A competition absent from it stays

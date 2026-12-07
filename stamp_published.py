@@ -18,16 +18,16 @@ def _content(data):
     return {k: v for k, v in data.items() if k not in STAMP_FIELDS}
 
 
-def _committed_content(path: str):
+def _committed_content(path: str, rev: str = "HEAD"):
     try:
-        raw = subprocess.run(["git", "show", "HEAD:" + path], capture_output=True, text=True, check=True).stdout
+        raw = subprocess.run(["git", "show", rev + ":" + path], capture_output=True, text=True, check=True).stdout
         data = json.loads(raw)
         return _content(data) if isinstance(data, dict) else None
     except Exception:
         return None
 
 
-def stamp(path: str, when: str) -> str:
+def stamp(path: str, when: str, against: str = "HEAD") -> str:
     """Returns "stamped", "unchanged" or "skipped".
 
     A commit that only rewrites a stamp is not evidence of anything, so a file whose content did not change is
@@ -43,7 +43,7 @@ def stamp(path: str, when: str) -> str:
             fresh[field] = when
     # the comparison is against what is committed, not against the file as it sits on disk: a delivered file
     # that differs from HEAD is new content and earns a stamp, and one that matches HEAD is left alone
-    previous = _committed_content(path)
+    previous = _committed_content(path, against)
     if previous is not None and _content(fresh) == previous:
         return "unchanged"
     with open(path, "w", encoding="utf-8") as f:
@@ -53,6 +53,15 @@ def stamp(path: str, when: str) -> str:
 
 if __name__ == "__main__":
     when = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    results = {p: stamp(p, when) for p in sys.argv[1:]}
+    argv = sys.argv[1:]
+    against = "HEAD"
+    # --against REV exists because a caller that has ALREADY committed compares against HEAD, where its own
+    # content sits, and every file reads as unchanged: the stamp step then runs with nothing to stamp, which is
+    # how match_channels and match_stats changed bytes while their updated_at stayed at 06:01 on 2026-12-07.
+    if "--against" in argv:
+        i = argv.index("--against")
+        against = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
+    results = {p: stamp(p, when, against) for p in argv}
     stamped = [p for p, r in results.items() if r == "stamped"]
     print(when + " stamped: " + (", ".join(stamped) if stamped else "nothing (no content changed)"))

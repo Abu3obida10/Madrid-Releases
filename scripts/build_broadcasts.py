@@ -59,6 +59,93 @@ def norm(s):
     return s
 
 
+def short_source(v):
+    """The machine-comparable key for a source string: 'btolat (list)' -> 'btolat', 'ysscores.com/ar/match/9' -> 'ysscores'.
+
+    Owner 2026-12-07: the field is there to be compared, so it carries the short key. Nothing is lost by shortening
+    it - the raw string stays in commentator_sources / commentator_evidence on the same pair. A string with no
+    obvious short form (two sources in one label, or a name with no domain) is kept as it is rather than given an
+    invented key.
+    """
+    raw = (v or '').strip()
+    if not raw:
+        return None
+    m = re.match(r'^([a-z0-9][a-z0-9-]*)\.([a-z]{2,6})(?:\b|/)', raw, re.I)
+    if m:
+        return m.group(1).lower()
+    s = raw.split('(')[0].split('/')[0].strip()
+    if '+' in s or ',' in s:
+        return raw
+    s = s.strip(' .:,-_').lower()
+    if not s or re.search(r'[\u0600-\u06ff]', s):
+        return raw
+    return s
+
+
+def commentator_source_of(pair):
+    """Which source supplied this pair's commentator name, read from provenance the pair already carries.
+
+    Owner 2026-12-07: only 29 of 308 pairs said where the name came from, so a wrong name could not be traced
+    back to the page that showed it. Two fields on the pair already record it and only those are read:
+    `commentator_sources` (the sources the name was seen in) and `commentator_evidence` (source -> the name
+    it showed, with url and read time). One recorded source is that source; several are left empty rather
+    than picked between.
+
+    `sources` and `source_label` are deliberately NOT read. They record where the row's channel came from, and
+    on the pairs that carry both they name a different source than the commentator's own record does (a row
+    whose sources are btolat carries a name read off the ysscores match page). Filling from them would invent
+    provenance, which is the one thing this field must not do.
+    """
+    if not (pair.get('commentator') or '').strip():
+        return None
+    seen = pair.get('commentator_sources')
+    if isinstance(seen, str):
+        seen = [seen]
+    seen = [s for s in (seen or []) if isinstance(s, str) and s.strip()]
+    if len(seen) == 1:
+        return seen[0].strip()
+    if seen:
+        return None
+    ev = pair.get('commentator_evidence')
+    if isinstance(ev, dict) and len(ev) == 1:
+        only = next(iter(ev))
+        if not (isinstance(only, str) and only.strip()):
+            return None
+        # the evidence has to show this pair's name: a source whose evidence carries a different name did
+        # not supply it, and saying it did would be a wrong source rather than a missing one.
+        shown = (ev[only] or {}).get('name') if isinstance(ev[only], dict) else None
+        if shown and norm(shown) != norm(pair.get('commentator')):
+            return None
+        return only.strip()
+    return None
+
+
+def fill_commentator_sources(rows):
+    """Write pairs[].commentator_source where the pair's own record names one source.
+
+    Additive only: a pair that already carries a value keeps it (the lane that wrote it knew the page it
+    read), the commentator itself is never touched here, and a pair with no single recorded source stays
+    empty instead of being given a plausible one.
+    """
+    filled = 0
+    for r in rows:
+        for p in r.get('pairs') or []:
+            if not isinstance(p, dict):
+                continue
+            cur = (p.get('commentator_source') or '').strip()
+            if cur:
+                # a pair that already names a source keeps naming it; only the key form is applied
+                key = short_source(cur)
+                if key and key != cur:
+                    p['commentator_source'] = key
+                continue
+            key = short_source(commentator_source_of(p))
+            if key:
+                p['commentator_source'] = key
+                filled += 1
+    return filled
+
+
 def build_platform_index(aliases):
     """platform -> normalised alias tokens, longest first so 'starz play' wins over 'stc'-style overlaps."""
     idx = []
@@ -160,6 +247,14 @@ def main():
             stats['entries'] += len(out)
             if len({norm(b['platform']) for b in out if b['platform']}) > 1:
                 stats['multi_platform_rows'] += 1
+    # Owner 2026-12-07: every pair that can say where its commentator name came from says it, and a pair that
+    # cannot says nothing. Runs before the write so the field reaches match_channels.json with the pairs.
+    stats['commentator_source_filled'] = fill_commentator_sources(rows)
+    # the size of the gap stays visible: a pair that carries a name and no source is honest, not finished
+    stats['commentator_source_empty'] = sum(
+        1 for r in rows for p in r.get('pairs') or []
+        if isinstance(p, dict) and (p.get('commentator') or '').strip()
+        and not (p.get('commentator_source') or '').strip())
     # 2026-12-07 (owner): nothing carrying a source name sits in a file the worker serves. The card is not
     # the only reader, so the two note fields leave match_channels.json for a sidecar under pipeline/ (not
     # served) instead of relying on the card not to print them.

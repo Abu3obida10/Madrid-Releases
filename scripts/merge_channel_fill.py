@@ -24,6 +24,7 @@ Usage: merge_channel_fill.py [--write]
 """
 import json
 import feed_stamp
+from build_broadcasts import short_source
 import os
 import sys
 import unicodedata
@@ -248,6 +249,15 @@ def main():
                 'source_url': src['url'], 'checked_at': src['checked_at'], 'channel_kind': kind,
                 'commentator_state': ('announced' if (r.get('commentator_ar') or '').strip()
                                       else (r.get('commentator_state') or None))}
+        if (r.get('commentator_ar') or '').strip() and src['source']:
+            # owner 2026-12-07: this row is the page the name was read off, so it is the one place the source is
+            # known for certain. The name was written down and where it came from was not, so a wrong name on a
+            # card could not be traced back. The field carries the short key; the raw string stays beside it on
+            # the pair, so nothing is lost by shortening. Provenance only: the name above is untouched.
+            pair['commentator_source'] = short_source(src['source'])
+            seen = pair.setdefault('commentator_sources', [])
+            if src['source'] not in seen:
+                seen.append(src['source'])
         pair.update(alt)
         m.setdefault('pairs', []).append(pair)
         m.setdefault('broadcasts', []).append({'platform': None, 'channel': ch, 'channel_id': r.get('channel_id') or None,

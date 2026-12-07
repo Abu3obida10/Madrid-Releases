@@ -83,6 +83,20 @@ class Fill(unittest.TestCase):
         _, out2 = self.run_fill([dict(ROW, match_key='k2')], [self.blank(match_key='k2')])
         self.assertEqual(out2[0]['pairs'][0]['channel_kind'], 'terrestrial')
 
+    def test_a_name_from_this_row_carries_the_source_that_supplied_it(self):
+        """Owner 2026-12-07: the source that supplied the commentator name is known at this write, and it was
+        being dropped - the pair kept the name and not where it came from. Provenance only, name unchanged."""
+        _, out = self.run_fill([dict(ROW, commentator_ar='حفيظ دراجي', source='btolat (list)')], [self.blank()])
+        p = out[0]['pairs'][0]
+        self.assertEqual(p['commentator'], 'حفيظ دراجي')
+        self.assertEqual(p['commentator_source'], 'btolat')
+        # the raw string is kept beside it, so shortening the field loses nothing
+        self.assertEqual(p['commentator_sources'], ['btolat (list)'])
+
+    def test_a_row_with_no_name_writes_no_commentator_source(self):
+        _, out = self.run_fill([dict(ROW)], [self.blank()])
+        self.assertNotIn('commentator_source', out[0]['pairs'][0])
+
     def test_an_alternative_broadcaster_reaches_the_pair_and_the_broadcast(self):
         row = dict(ROW, alternative_channel_ar='الجزائرية الثالثة', alternative_channel_id='algeria-three',
                    alternative_channel_kind='tv')

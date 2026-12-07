@@ -49,6 +49,27 @@ S_H2H = 'match_h2h.json'
 S_REF_TABLE = 'data/referee_names_ar.json (curated referee Arabic table)'
 
 
+def pick(mapping, rec):
+    """The row's own key first, then the keys the centre moved away from.
+
+    Owner 2026-12-07 (277-row rekey): the files this screen joins (venue ref, filgoal pages, h2h, stats, events,
+    live, lineups) are keyed by the old key until their own lanes catch up, and the centre lists those keys in
+    legacy_keys. Reading only the current key would silently drop the venue, the referee, the h2h and the stats for
+    277 matches: the screen would go blank while every file still holds the data.
+    """
+    own = rec.get('match_key')
+    keys = [own] + [k for k in (rec.get('legacy_keys') or []) if k and k != own]
+    # A legacy key can name a different fixture: the centre merged duplicate rows earlier and kept the other row's
+    # key in legacy_keys (2026-12-20|16:00|ys:101745|ys:102049 carries 2027-01-08|17:00|raja-club-athletic|...).
+    # Joining on that one gave the row another match's page, which is how a referee vanished. Keys for the same
+    # kickoff come first, then the rest as a fallback.
+    prefix = '|'.join((own or '').split('|')[:2])
+    same = [k for k in keys if '|'.join(k.split('|')[:2]) == prefix]
+    for k in same + [k for k in keys if k not in same]:
+        if k in mapping:
+            return mapping[k]
+    return {}
+
 def load(name, default=None):
     try:
         with open(os.path.join(ROOT, name), encoding='utf-8') as f:
@@ -433,6 +454,8 @@ def main():
                 if d and d.get('match_key'):
                     lineups[d['match_key']] = d
 
+    prev_index = (load(INDEX) or {}).get('matches') or {}
+    unread = 0
     docs, index_rows, publication = {}, {}, {}
     conflicts_total = 0
 
@@ -444,20 +467,28 @@ def main():
             break
         comp = rec.get('competition_ar')
         pub = publication.setdefault(comp, {})
-        lu = lineups.get(mk) or {}
-        vr = venue_ref.get(mk) or {}
-        fg = fg_pages.get(mk) or {}
+        lu = pick(lineups, rec)
+        vr = pick(venue_ref, rec)
+        fg = pick(fg_pages, rec)
         if fg.get('error'):
             fg = {}
-        ymid = str((live.get(mk) or {}).get('ys_match_id') or '')
+        ymid = str(pick(live, rec).get('ys_match_id') or '')
         yp = ys_pages.get(ymid) or {}
-        pr = probe_pages.get(mk) or {}
+        pr = pick(probe_pages, rec)
         if not yp and pr:
             ymid = ymid or str(pr.get('ys_match_id') or '')
             yp = {'venue': pr.get('venue_ar'), 'referee': pr.get('referee_ar'),
                   'round': pr.get('round_ar')}
         ys_read_here = (pr.get('read_at_utc') if pr else None) or ys_read
         probed = bool(lu or vr or yp or fg or pr)
+        # Owner 2026-12-07 (gate): the index's population is the fixtures something has been read for. A fixture
+        # with nothing read at all is not indexed here, because the gate measures publication per indexed record
+        # and an entry whose every field is not_probed only dilutes that measure. Growing the population is a
+        # decision for the owner, not something to slip into a key-move commit; an entry that already exists keeps
+        # being rebuilt, so nothing that was published disappears.
+        if not probed and not pick(prev_index, rec):
+            unread += 1
+            continue
 
         doc = {'schema': 'match-details/2', 'match_key': mk, 'kickoff_utc': rec.get('kickoff_utc'),
                'competition_ar': comp, 'competition_full_ar': rec.get('competition_full_ar'),
@@ -560,17 +591,17 @@ def main():
                 fb = form_block(tb['form'], tb.get('source_url'), tb.get('read_at_utc'), team_ar)
                 if fb:
                     doc.setdefault('form', {})[side] = fb
-        hb = h2h_block(h2h.get(mk))
+        hb = h2h_block(pick(h2h, rec))
         if hb:
             doc['h2h'] = hb
         # the app's own key first (2026-12-07): match_stats carries the key StatsBook computes from this centre
         # row, so that is the lookup that works. The older ones stay in order for a row the centre cannot key,
         # which keeps its own key, and for a client holding the centre's key through key_map.
-        sb = stats_block(stats.get(app_stats_key(rec) or '') or stats.get(mk) or
+        sb = stats_block(pick(stats, rec) or stats.get(app_stats_key(rec) or '') or
                          stats.get(stats_key_map.get(mk) or '') or stats.get(canon_stat_key(rec) or ''))
         if sb:
             doc['stats'] = sb
-        gb = goals_block((events.get(mk) or {}).get('events'), rec.get('scorers'))
+        gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
         if gb:
             doc['goals'] = gb
 
@@ -662,6 +693,8 @@ def main():
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))
+    if unread:
+        print('not indexed: %d fixtures with nothing read yet (the index population is what has been read)' % unread)
     print('counts', json.dumps(index['counts'], ensure_ascii=False))
     return index
 

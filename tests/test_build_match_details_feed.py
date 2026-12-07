@@ -199,3 +199,30 @@ class RefereeArabicTable(unittest.TestCase):
         self.assertEqual(r['name_ar'], 'ميكل أوليفر')
         self.assertEqual(r['provenance']['name_ar']['source_url'], 'https://www.filgoal.com/matches/2')
         self.assertNotIn('name_ar_via', r)
+
+class PickThroughALegacyKey(unittest.TestCase):
+    """A join must read the row's own key, and a legacy key only when it names the same fixture.
+
+    Owner 2026-12-07 (rekey): the sources this screen joins are keyed by the old key until their own lanes catch up,
+    so the row's legacy_keys are the way in. One of those keys named a different fixture (a duplicate the centre
+    merged), and taking it first gave the row another match's live page - which is how a referee disappeared.
+    """
+
+    def test_the_rows_own_key_wins(self):
+        rec = {'match_key': 'a', 'legacy_keys': ['b']}
+        self.assertEqual(b.pick({'a': {'v': 1}, 'b': {'v': 2}}, rec), {'v': 1})
+
+    def test_a_legacy_key_is_read_when_the_rows_key_is_absent(self):
+        rec = {'match_key': 'a', 'legacy_keys': ['b']}
+        self.assertEqual(b.pick({'b': {'v': 2}}, rec), {'v': 2})
+
+    def test_a_legacy_key_for_another_kickoff_does_not_shadow_the_right_one(self):
+        rec = {'match_key': '2026-12-20|16:00|ys:101745|ys:102049',
+               'legacy_keys': ['2027-01-08|17:00|raja|ahly', '2026-12-20|16:00|al-ahly|raja']}
+        m = {'2027-01-08|17:00|raja|ahly': {'ys_match_id': 'wrong'},
+             '2026-12-20|16:00|al-ahly|raja': {'ys_match_id': 'right'}}
+        self.assertEqual(b.pick(m, rec)['ys_match_id'], 'right')
+
+    def test_nothing_found_is_an_empty_mapping(self):
+        self.assertEqual(b.pick({}, {'match_key': 'a'}), {})
+

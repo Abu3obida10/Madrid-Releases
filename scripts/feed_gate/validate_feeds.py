@@ -29,6 +29,7 @@ A null is how this pipeline says "not announced"; a placeholder string or an emp
 
 import argparse
 import concurrent.futures
+import copy
 import datetime as dt
 import hashlib
 import json
@@ -2005,6 +2006,409 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     return {"regressions": out, "reports": reports}
 
 
+# ---------------------------------------------------------------- match_details baseline (per row)
+# The served details index carries one row per match, and each row says which of the eight blocks it can
+# restate. A counter can say that venue_missing went from 3 to 4; it cannot say which fixture lost the
+# venue, or whether that fixture is on a screen tonight or finished last week. This compares the served
+# index against the last known good snapshot row by row and names the fixture, because a drop on a live
+# fixture is a bug and the same drop on a finished one is noise. The schema and the first baseline belong
+# to the match-details lane (docs/feed-gate.md); this file only reads them.
+
+MD_BASELINE_RE = re.compile(r"^match_details_baseline_(\d{4})-(\d{2})-(\d{2})\.json$")
+MD_BASELINE_SCHEMA = "match_details_baseline/3"
+MD_BASELINE_KEEP_DAYS = 14
+MD_FIELDS = ("venue", "referee", "round", "coaches", "form", "h2h", "stats", "goals")
+MD_LIVE_BEFORE_MIN = 6 * 60          # a kickoff six hours ago is still on a screen
+MD_LIVE_AFTER_MIN = 36 * 60
+MD_SOURCE_URL = ("https://madrid-live.mostafahassan1582000.workers.dev/v1/file/"
+                 "match_details/index.json")
+MD_MAX_NAMED = 10                    # the report names fixtures; it does not print a thousand of them
+
+
+def md_baseline_files(data_dir):
+    """Every data/match_details_baseline_<date>.json, oldest first, ordered by the date in the name."""
+    found = []
+    try:
+        names = sorted(os.listdir(data_dir))
+    except OSError:
+        return found
+    for name in names:
+        m = MD_BASELINE_RE.match(name)
+        if not m:
+            continue
+        try:
+            day = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            continue
+        found.append((day, os.path.join(data_dir, name)))
+    found.sort(key=lambda p: (p[0], p[1]))
+    return found
+
+
+def md_window(kickoff, now):
+    """live is the only window that fails the gate: -6h to +36h around the run."""
+    if not kickoff:
+        return "unknown"
+    minutes = (kickoff - now).total_seconds() / 60.0
+    if minutes < -MD_LIVE_BEFORE_MIN:
+        return "finished"
+    if minutes > MD_LIVE_AFTER_MIN:
+        return "upcoming"
+    return "live"
+
+
+def md_fixture(row):
+    home = str((row or {}).get("home_ar") or "").strip()
+    away = str((row or {}).get("away_ar") or "").strip()
+    if home and away:
+        return "%s x %s" % (home, away)
+    return home or away
+
+
+def md_stopped(row):
+    """The field paths this row could not restate.
+
+    The index carries the block as {fields, reason, reasons}; the baseline carries the list. Both are read
+    here, so a shape change on one side shows up as a difference in the data and not as a crash in the gate.
+    """
+    stopped = (row or {}).get("stopped")
+    if not stopped:
+        return []
+    if isinstance(stopped, dict):
+        return [str(p) for p in (stopped.get("fields") or [])]
+    if isinstance(stopped, (list, tuple)):
+        return [str(p) for p in stopped]
+    return []
+
+
+def md_conflict_count(row):
+    value = (row or {}).get("conflicts")
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, (int, float)):
+        return int(value)
+    if isinstance(value, (list, tuple, dict)):
+        return len(value)
+    return 0
+
+
+def md_key_mismatch(row):
+    """The row's key_mismatch in its three states: None (not recorded), [] (checked, clean), or a list.
+
+    None is not a pass and not a failure: the build that published the row predates the field, so the gate
+    reports it as unknown and never reads it as "no foreign keys".
+    """
+    value = (row or {}).get("key_mismatch")
+    if value is None:
+        return None
+    if isinstance(value, (list, tuple)):
+        return [str(v) for v in value]
+    return [str(value)]           # a shape this gate does not know still counts as recorded
+
+
+def md_row_snapshot(row):
+    """One baseline row, from the served row. Only what the index states; nothing is inferred.
+
+    `stopped` is the index's own object, copied verbatim: the schema says the gate reads `.fields` and does
+    not flatten it, and `reasons[field] = null` there means no reason was recorded, which reads as a loss
+    and not as a correction.
+    """
+    stopped = (row or {}).get("stopped")
+    return {"has": {f: bool((row.get("has") or {}).get(f)) for f in MD_FIELDS},
+            "absent": sorted(str(k) for k in (row.get("absent") or {})),
+            "file": row.get("file") or None,
+            "stopped": copy.deepcopy(stopped) if stopped else None,
+            "key_mismatch": md_key_mismatch(row),
+            "probed": bool(row.get("probed")),
+            "conflicts": md_conflict_count(row)}
+
+
+def compare_match_details(directory, now):
+    """Compare the served details index against the newest data/match_details_baseline_*.json.
+
+    Returns (block, lines): the block is the JSON the report carries into health.json, the lines are the
+    human report. Nothing is written here. Only a run in which every check passed may become the next
+    reference, and that is not known until every check has reported.
+    """
+    from zoneinfo import ZoneInfo
+    cairo = ZoneInfo("Africa/Cairo")
+    block = {"check": "match_details_baseline", "baseline": "", "baseline_sha256": "",
+             "served_sha256": "", "served_updated_at": None, "down": {}, "up": {},
+             "missing_entries": [], "new_entries": [], "not_probed": {"count": 0, "keys": []},
+             "conflicts_up": [], "key_mismatch": [], "counts_delta": {}, "result": "pass"}
+    lines = []
+    index_path = os.path.join(directory, "match_details", "index.json")
+    if not os.path.exists(index_path):
+        block["result"] = "skip"
+        lines.append("match_details baseline: the served index is absent, comparison skipped")
+        return block, lines
+    try:
+        with open(index_path, "rb") as fh:
+            served_raw = fh.read()
+        served = json.loads(served_raw)
+    except Exception as exc:                  # noqa: BLE001 - the structural check reports the parse error
+        block["result"] = "skip"
+        lines.append("match_details baseline: the served index does not parse (%s), comparison skipped"
+                     % str(exc)[:120])
+        return block, lines
+    block["served_sha256"] = hashlib.sha256(served_raw).hexdigest()
+    block["served_updated_at"] = served.get("updated_at")
+    matches = served.get("matches") if isinstance(served.get("matches"), dict) else {}
+    # The served side of the probed count is a fact about this run, so it is reported even when there is no
+    # baseline to compare against: the number is visible before anyone can judge it.
+    probed_rows = sorted(k for k, r in matches.items()
+                         if isinstance(r, dict) and r.get("probed") is False)
+    block["not_probed"] = {"count": len(probed_rows), "keys": probed_rows}
+
+    files = md_baseline_files(os.path.join(directory, "data"))
+    if not files:
+        block["result"] = "skip"
+        lines.append("match_details baseline: none found, comparison skipped")
+        return block, lines
+    _day, base_path = files[-1]
+    rel = os.path.relpath(base_path, directory).replace(os.sep, "/")
+    block["baseline"] = rel
+    try:
+        with open(base_path, "rb") as fh:
+            base_raw = fh.read()
+        base = json.loads(base_raw)
+    except Exception as exc:                  # noqa: BLE001 - a broken baseline is reported, not guessed
+        block["result"] = "skip"
+        lines.append("match_details baseline: %s does not parse (%s), comparison skipped"
+                     % (rel, str(exc)[:120]))
+        return block, lines
+    block["baseline_sha256"] = hashlib.sha256(base_raw).hexdigest()
+    if base.get("schema") != MD_BASELINE_SCHEMA:
+        block["result"] = "skip"
+        lines.append("match_details baseline: %s carries schema %r and this gate reads %s - comparison "
+                     "skipped, not assumed" % (rel, base.get("schema"), MD_BASELINE_SCHEMA))
+        return block, lines
+
+    base_rows = base.get("rows") if isinstance(base.get("rows"), dict) else {}
+    down, up, missing, conflicts_up, key_mismatch = {}, {}, [], [], []
+    no_probed, unknown_km = 0, 0
+
+    def named(key, row):
+        kickoff = parse_iso(row.get("kickoff_utc"))
+        return {"key": key,
+                "fixture": md_fixture(row),
+                "kickoff_cairo": (kickoff.astimezone(cairo).strftime("%Y-%m-%dT%H:%M")
+                                  if kickoff else None),
+                "window": md_window(kickoff, now)}
+
+    for key in base_rows:
+        base_row = base_rows[key] if isinstance(base_rows[key], dict) else {}
+        row = matches.get(key)
+        if not isinstance(row, dict):
+            # A rebuild is never allowed to drop an entry. Its kickoff is not recoverable from the index
+            # that lost it, so the window is unknown and the key is the whole report.
+            missing.append({"key": key, "window": "unknown"})
+            continue
+        info = named(key, row)
+        base_has = base_row.get("has") or {}
+        now_has = row.get("has") or {}
+        for field in MD_FIELDS:
+            was, is_now = base_has.get(field) is True, now_has.get(field) is True
+            if was and not is_now:
+                down.setdefault(field, []).append(info)
+            elif is_now and not was:
+                up.setdefault(field, []).append(info)
+        was_stopped, now_stopped = set(md_stopped(base_row)), set(md_stopped(row))
+        for path in sorted(now_stopped - was_stopped):
+            down.setdefault(path, []).append(info)
+        for path in sorted(was_stopped - now_stopped):
+            up.setdefault(path, []).append(info)
+        if base_row.get("file") and not row.get("file"):
+            down.setdefault("file", []).append(info)
+        elif row.get("file") and not base_row.get("file"):
+            up.setdefault("file", []).append(info)
+        if "probed" in base_row:
+            # true -> false means every field on that row stopped being verified: the row still lists its
+            # blocks, and none of them were read this cycle.
+            was_probed, is_probed = base_row.get("probed") is True, row.get("probed") is True
+            if was_probed and not is_probed:
+                down.setdefault("probed", []).append(info)
+            elif is_probed and not was_probed:
+                up.setdefault("probed", []).append(info)
+        else:
+            no_probed += 1
+        base_km = base_row.get("key_mismatch")
+        now_km = md_key_mismatch(row)
+        if base_km is None:
+            # Not recorded before. A list now is news, not a drop: the gate cannot say the row got worse,
+            # only that it started recording.
+            if now_km:
+                key_mismatch.append(dict(info, keys=now_km, recorded=True))
+        elif isinstance(base_km, (list, tuple)):
+            if now_km and len(now_km) > len(base_km):
+                down.setdefault("key_mismatch", []).append(dict(info, keys=now_km))
+                key_mismatch.append(dict(info, keys=now_km))
+            elif base_km and not now_km:
+                up.setdefault("key_mismatch", []).append(info)
+        else:
+            unknown_km += 1
+        was_conflicts = base_row.get("conflicts")
+        now_conflicts = md_conflict_count(row)
+        if (isinstance(was_conflicts, int) and not isinstance(was_conflicts, bool)
+                and now_conflicts > was_conflicts):
+            # A source disagreement is not a missing field and does not fail the gate; it is named here so
+            # the number is visible.
+            conflicts_up.append({"key": key, "fixture": info["fixture"],
+                                 "from": was_conflicts, "to": now_conflicts})
+
+    block["down"], block["up"] = down, up
+    block["missing_entries"] = missing
+    block["new_entries"] = sorted(k for k in matches if k not in base_rows)
+    block["conflicts_up"] = conflicts_up
+    block["key_mismatch"] = key_mismatch
+    base_counts = base.get("counts") if isinstance(base.get("counts"), dict) else {}
+    served_counts = served.get("counts") if isinstance(served.get("counts"), dict) else {}
+    for field in sorted(set(base_counts) | set(served_counts)):
+        before, after = base_counts.get(field), served_counts.get(field)
+        if isinstance(before, int) and isinstance(after, int):
+            block["counts_delta"][field] = after - before
+
+    drops = [(field, item) for field in sorted(down) for item in down[field]]
+    live = [d for d in drops if d[1]["window"] == "live"]
+    block["result"] = "fail" if live else ("warn" if (drops or missing) else "pass")
+
+    windows = {w: sum(1 for _f, i in drops if i["window"] == w)
+               for w in ("live", "upcoming", "finished", "unknown")}
+    lines.append("match_details baseline: %d drop(s) - %d live, %d upcoming, %d finished, %d unknown; "
+                 "%d new entr(ies); result %s"
+                 % (len(drops), windows["live"], windows["upcoming"], windows["finished"],
+                    windows["unknown"], len(block["new_entries"]), block["result"]))
+    for field, item in drops[:MD_MAX_NAMED]:
+        row = matches.get(item["key"]) or {}
+        note = ""
+        if field in md_stopped(row):
+            stopped = row.get("stopped") if isinstance(row.get("stopped"), dict) else {}
+            why = (stopped.get("reasons") or {}).get(field)
+            # A null reason is not an explanation: the row says the field went and cannot say why.
+            note = ", reason %s" % why if why else ", no reason recorded"
+        lines.append("match_details baseline: %s lost %s (kickoff %s, window %s%s)"
+                     % (item["fixture"] or item["key"], field,
+                        item["kickoff_cairo"] or "unknown", item["window"], note))
+    for item in key_mismatch[:MD_MAX_NAMED]:
+        if item.get("recorded"):
+            lines.append("match_details baseline: %s now records key_mismatch %s (kickoff %s, window %s) - "
+                         "not recorded before, so not a drop"
+                         % (item["fixture"] or item["key"], ", ".join(item["keys"]),
+                            item["kickoff_cairo"] or "unknown", item["window"]))
+        else:
+            lines.append("match_details baseline: %s carries values from another fixture's page %s "
+                         "(kickoff %s, window %s)"
+                         % (item["fixture"] or item["key"], ", ".join(item["keys"]),
+                            item["kickoff_cairo"] or "unknown", item["window"]))
+    if unknown_km:
+        lines.append("match_details baseline: %d row(s) carry a key_mismatch shape this gate does not read, "
+                     "so they are not compared" % unknown_km)
+    if len(drops) > MD_MAX_NAMED:
+        lines.append("match_details baseline: %d more drops not named here"
+                     % (len(drops) - MD_MAX_NAMED))
+    if missing:
+        lines.append("match_details baseline: %d entr(ies) vanished from the index - %s"
+                     % (len(missing), ", ".join(m["key"] for m in missing[:MD_MAX_NAMED])))
+    if no_probed:
+        lines.append("match_details baseline: %s carries no probed on %d row(s), so a fixture that "
+                     "stopped being read is not compared this run" % (rel, no_probed))
+    base_probed = base_counts.get("probed")
+    base_not_probed = ((base.get("entries") or len(base_rows)) - base_probed
+                       if isinstance(base_probed, int) else None)
+    lines.append("match_details baseline: not_probed %d of %d rows now (baseline %s)"
+                 % (block["not_probed"]["count"], len(matches),
+                    base_not_probed if base_not_probed is not None else "not recorded"))
+    if conflicts_up:
+        lines.append("match_details baseline: conflicts up on %d row(s) - %s"
+                     % (len(conflicts_up),
+                        ", ".join("%s %d->%d" % (c["key"], c["from"], c["to"])
+                                  for c in conflicts_up[:MD_MAX_NAMED])))
+    return block, lines
+
+
+def md_should_write(ok, block, blocked_reason=""):
+    """Whether this run may become the next reference for the details index.
+
+    Three things stop it: a run that is not green, a run that did not check everything (part of the tree,
+    or with the network checks skipped), and any drop on a live fixture. A fourth stops it on its own even
+    when the run is green: a vanished entry. A baseline written over a lost entry makes that loss the
+    reference, and from then on the gate is green about it for ever.
+    """
+    if not ok or blocked_reason:
+        return False
+    if block.get("result") not in ("pass", "warn"):
+        return False
+    if block.get("missing_entries"):
+        return False
+    return bool(block.get("baseline"))
+
+
+def write_match_details_baseline(directory, now, block):
+    """Write data/match_details_baseline_<UTC date>.json from the bytes that just passed, then prune.
+
+    Returns the human line for the report, or "" when nothing was written. The first baseline belongs to
+    the match-details lane, so this only ever replaces one it finds: no baseline, nothing written.
+    """
+    if not block.get("baseline"):
+        return ""
+    data_dir = os.path.join(directory, "data")
+    if not os.path.isdir(data_dir):
+        return ("match_details baseline: not written - there is no data/ directory beside the served "
+                "files, so this tree is not the repo")
+    index_path = os.path.join(directory, "match_details", "index.json")
+    try:
+        with open(index_path, "rb") as fh:
+            raw = fh.read()
+        served = json.loads(raw)
+    except Exception:                          # noqa: BLE001
+        return "match_details baseline: not written - the served index could not be read again"
+    sha = hashlib.sha256(raw).hexdigest()
+    if sha != block.get("served_sha256"):
+        # The bytes moved between the comparison and the write, so this is not the index that passed.
+        return ("match_details baseline: not written - the served index changed after it was compared")
+    matches = served.get("matches") if isinstance(served.get("matches"), dict) else {}
+    day = now.astimezone(dt.timezone.utc).date()
+    name = "match_details_baseline_%04d-%02d-%02d.json" % (day.year, day.month, day.day)
+    path = os.path.join(data_dir, name)
+    doc = {"schema": MD_BASELINE_SCHEMA,
+           "taken_at_utc": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "source_url": MD_SOURCE_URL,
+           "index_sha256": sha,
+           "index_bytes": len(raw),
+           "index_updated_at": served.get("updated_at"),
+           "counts": served.get("counts") if isinstance(served.get("counts"), dict) else {},
+           "entries": len(matches),
+           "rows": {k: md_row_snapshot(r) for k, r in matches.items() if isinstance(r, dict)}}
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=1, sort_keys=True)
+        fh.write("\n")
+    pruned = prune_match_details_baselines(data_dir, day)
+    line = ("match_details baseline: written %s (%d rows, sha %s)"
+            % (os.path.relpath(path, directory).replace(os.sep, "/"), len(doc["rows"]), sha[:12]))
+    if pruned:
+        line += ", pruned %d older than %d days" % (len(pruned), MD_BASELINE_KEEP_DAYS)
+    return line
+
+
+def prune_match_details_baselines(data_dir, today):
+    """Delete baselines older than the keep window, always keeping the newest one."""
+    files = md_baseline_files(data_dir)
+    if not files:
+        return []
+    newest = files[-1]
+    cutoff = today - dt.timedelta(days=MD_BASELINE_KEEP_DAYS)
+    removed = []
+    for day, path in files:
+        if (day, path) == newest or day >= cutoff:
+            continue
+        try:
+            os.remove(path)
+            removed.append(path)
+        except OSError:
+            pass
+    return removed
+
+
 # ---------------------------------------------------------------- main
 
 def main(argv=None):
@@ -2121,6 +2525,10 @@ def main(argv=None):
     if ch_marker is not None:
         results["match_channels_version"] = ch_marker
 
+    # The per-row comparison runs on the same bytes the structural check just read. It writes nothing: only
+    # a run in which every check passed may become the next reference, and that is not known until here.
+    md_block, md_lines = compare_match_details(a.dir, ctx["now"])
+
     # A file whose bytes moved while its stamp stood still lies about its age, and every freshness
     # check downstream inherits that lie: a frozen updated_at made a rebuilt file look untouched on
     # 2026-12-07 and cost two wrong conclusions. The previous run is the witness: history.json keeps
@@ -2167,6 +2575,27 @@ def main(argv=None):
         reasons.append("%s: REGRESSION %s - %s" % (r["file"], r["check"], r["detail"]))
 
     ok = not any(r["errors"] for r in results.values()) and not regressions
+    # A field that left a fixture which is on a screen tonight is a bug that reaches the screen, so it fails
+    # the run. The same drop on a finished fixture only warns: the line names the fixture, the run stays green.
+    md_failed = md_block.get("result") == "fail"
+    if md_failed:
+        ok = False
+    # A run that checked part of the tree, or skipped the network checks, has not passed every check, so it
+    # cannot become the reference: a baseline is the state a full run vouched for.
+    md_write_blocked = ("the run checked only part of the tree (--only)" if a.only else
+                        "the run skipped the network checks (--no-http)" if a.no_http else "")
+    if md_should_write(ok, md_block, md_write_blocked):
+        wrote = write_match_details_baseline(a.dir, ctx["now"], md_block)
+        if wrote:
+            md_lines.append(wrote)
+    elif md_write_blocked and md_block.get("result") in ("pass", "warn"):
+        md_lines.append("match_details baseline: not written - %s" % md_write_blocked)
+    for line in md_lines:
+        reports.append({"file": "match_details/index.json", "check": "match_details_baseline",
+                        "detail": line})
+    if md_failed:
+        reasons.append("match_details/index.json: match_details_baseline - %s"
+                       % (md_lines[0] if md_lines else "a field dropped on a live fixture"))
     health = {
         "schema": 1,
         "generated_at": now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -2186,6 +2615,7 @@ def main(argv=None):
         "reasons": reasons[:40],
         "regressions": regressions,
         "reports": reports,
+        "match_details_baseline": md_block,
         # The key sets are the baseline's business. health.json is written and committed on every run, and
         # carrying every record key would turn a 35 KB file into a quarter of a megabyte per run.
         "files": {n: {k: v for k, v in r.items() if k != "sets"} for n, r in results.items()},
@@ -2247,7 +2677,11 @@ def main(argv=None):
             print("  ! %s" % line)
         for r in reports:
             print("  ~ %s: %s - %s" % (r["file"], r["check"], r["detail"]))
-    return 0 if ok else (2 if regressions and not any(r["errors"] for r in results.values()) else 1)
+    if ok:
+        return 0
+    if md_failed or any(r["errors"] for r in results.values()):
+        return 1
+    return 2
 
 
 if __name__ == "__main__":

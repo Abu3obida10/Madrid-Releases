@@ -233,6 +233,80 @@ Crest coverage is decided by the team ids rather than the count. `crest_lost` fa
 carried a crest in the baseline carries none now. A team that is new to the file with no crest yet
 is reported.
 
+## The details index, row by row
+
+Every other check in this file counts. A count is enough to know a number moved, and not enough to
+know what moved: on 2026-12-07 the details index lost one record's `stats` and the report said one
+more than the baseline, which is equally true of a fixture kicking off in two hours and of one that
+finished last week. Those are not the same problem.
+
+`match_details/index.json` is compared against the last known good snapshot, row by row:
+`data/match_details_baseline_<YYYY-MM-DD>.json`, schema `match_details_baseline/3`, the newest file
+by the date in its name and not by mtime. The schema and the first baseline belong to the
+match-details lane; the gate only reads them, and a file carrying a schema it does not know is
+skipped and says so, never guessed at.
+
+For every row the baseline carries, the gate compares:
+
+| what | a drop is | why it matters |
+| --- | --- | --- |
+| `has.<field>` | true in the baseline, not true now | the screen lost a block it used to draw |
+| a path in `stopped.fields` | not stopped in the baseline, stopped now | the row can no longer restate that field |
+| `file` | a path in the baseline, none now | the row cannot name its own page |
+| `probed` | true in the baseline, false now | nothing was read for that fixture, so every field on the row is unproven |
+| `key_mismatch` | a list where the baseline had `[]`, or a longer list than the baseline's | a value on this row came from another fixture's page |
+| the entry itself | a key the baseline has and the index does not | a rebuild dropped a match |
+
+An entry the index gains, a field that comes back, and a `probed: false` that becomes true are all
+UP: reported, never a failure.
+
+`key_mismatch` has three states and the gate keeps them apart. `null` means the build that published the
+row never recorded the field, so it is unknown: a list arriving against a `null` baseline is reported
+once as "now recorded" and is not a drop, and a `null` is never read as "no foreign keys". `[]` means
+checked and clean. A list names the keys whose pages supplied values, and a longer list than the
+baseline's is a drop, which fails on a live fixture and warns elsewhere. The builder writes the field
+from now on, so the `null` state drains within a cycle.
+
+`stopped` is the index's own object, copied into the baseline verbatim and read through `.fields`: the
+row-level `reason` and the per-field `reasons` are kept as they are, never flattened. `reasons[field] =
+null` means no reason was recorded, and the line says "no reason recorded" rather than letting a missing
+explanation read as a correction. A value that changes and stays present (`venue.capacity` 1000 -> 1500)
+is not a drop and is not reported here. `conflicts` is reported as its own line with the fixture and
+the before/after counts and never fails: two sources disagreeing is a different fact from a field
+going missing.
+
+The window decides what a finding is worth, measured from the fixture's kickoff against the run:
+
+* `live` - kickoff between six hours ago and thirty-six hours ahead. A drop here is a screen tonight
+  and fails the run.
+* `upcoming` - later than that. `finished` - earlier than six hours ago. A drop in either warns,
+  names the fixture, and leaves the exit code alone.
+* `unknown` - an entry that vanished. The index that lost it cannot say when it kicked off, so it is
+  reported by key alone.
+
+The line names the fixture rather than the count:
+
+    match_details baseline: 2 drop(s) - 1 live, 0 upcoming, 1 finished, 0 unknown; 0 new entr(ies); result fail
+    match_details baseline: ضمك x الجيل lost probed (kickoff 2026-11-29T14:30, window finished)
+    match_details baseline: طلائع الجيش x وادي دجلة lost venue.capacity (kickoff 2026-12-08T17:00, window live, no reason recorded)
+    match_details baseline: الأهلي x الزمالك carries values from another fixture's page 2026-12-02|20:15|ys:10261|ys:10260 (kickoff 2026-12-08T20:00, window live)
+    match_details baseline: 1 entr(ies) vanished from the index - 2027-01-27|20:00|ys:9728|ys:8633
+
+The baseline is written by a run in which every check passed, and by nothing else. A run that fails,
+a run with a live drop, and a run that reports a vanished entry all write nothing: a baseline taken
+over a lost entry makes that loss the reference, and the gate is then green about it for ever. The
+file is written from the bytes that just passed, `index_sha256` computed from them, one file per UTC
+day with a later passing run replacing the earlier one, and files older than fourteen days are
+deleted in the same commit while the newest is always kept.
+
+The first baseline is committed by the match-details lane. Until it exists the gate prints
+`match_details baseline: none found, comparison skipped` and does not invent one.
+
+The whole comparison travels in `health.json` under `match_details_baseline`: the baseline path and
+sha, the served sha and stamp, every drop and return with its fixture, kickoff and window, the
+vanished entries, the new ones, `not_probed` with its keys, `conflicts_up`, and `counts_delta` as a
+convenience line beside the names.
+
 ## Accepting a baseline or a backlog
 
 * Re-baseline only on a green run. A baseline taken from a run that is red makes that state the

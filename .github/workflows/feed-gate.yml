@@ -134,6 +134,12 @@ jobs:
           for i in 1 2 3 4 5; do
             if [ ! -f health/health.json ]; then echo "no health.json to publish"; exit 0; fi
             git add health/
+            # The gate writes a details baseline only on a run in which every check passed, and the job
+            # that validated it commits it: the file and the verdict travel in one commit, so a baseline
+            # nobody vouched for cannot be published by a second job.
+            if compgen -G "data/match_details_baseline_*.json" > /dev/null; then
+              git add -A data/
+            fi
             if git diff --cached --quiet; then echo "health unchanged"; exit 0; fi
             git commit -qm "feed-gate: health ${GITHUB_SHA:0:7} $([ "$RC" = "0" ] && echo ok || echo not-ok)"
             if git push origin HEAD:main; then exit 0; fi

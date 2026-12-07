@@ -528,3 +528,44 @@ class ChannelGaps(unittest.TestCase):
         B.label_channel_gaps(rows, True)
         self.assertEqual(rows[0]["channel_state"], "lookup_failed")
         self.assertEqual(rows[2]["channel_state"], "lookup_failed")
+    def test_a_listed_competition_with_one_fixture_today_is_not_published_yet(self):
+        # The file cannot tell here: the Greek league has one fixture today and no other row carrying a channel.
+        # This is the case the first attempt got wrong, so it is the one that has to stay proved.
+        rows = [{"match_key": "e", "competition_ar": "الدوري اليوناني", "channel_ar": None,
+                 "kickoff_utc": "2026-12-07T18:00:00Z"}]
+        B.label_channel_gaps(rows, False, now="2026-12-07T14:00:00Z")
+        self.assertEqual(rows[0]["channel_state"], "not_published_yet")
+
+    def test_a_box_that_never_came_is_visible_instead_of_waiting_forever(self):
+        rows = [{"match_key": "f", "competition_ar": "الدوري اليوناني", "channel_ar": None,
+                 "kickoff_utc": "2026-12-07T18:00:00Z"}]
+        B.label_channel_gaps(rows, False, now="2026-12-07T20:00:00Z")
+        self.assertEqual(rows[0]["channel_state"], "box_overdue")
+        self.assertIn("data/channel_boxes_by_competition.json", rows[0]["channel_state_note_ar"])
+
+    def test_a_listed_competition_before_kickoff_is_not_overdue(self):
+        rows = [{"match_key": "g", "competition_ar": "الدوري اليوناني", "channel_ar": None,
+                 "kickoff_utc": "2026-12-07T22:00:00Z"}]
+        B.label_channel_gaps(rows, False, now="2026-12-07T20:00:00Z")
+        self.assertEqual(rows[0]["channel_state"], "not_published_yet")
+
+    def test_an_unlisted_competition_past_kickoff_stays_no_broadcaster_named(self):
+        rows = [{"match_key": "h", "competition_ar": "الدوري السوداني الممتاز", "channel_ar": None,
+                 "kickoff_utc": "2026-12-07T15:00:00Z"}]
+        B.label_channel_gaps(rows, False, now="2026-12-07T20:00:00Z")
+        self.assertEqual(rows[0]["channel_state"], "no_broadcaster_named")
+
+    def test_the_hand_list_carries_its_evidence_and_does_not_grow_by_guesswork(self):
+        import json, os
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "data", "channel_boxes_by_competition.json")
+        raw = json.load(open(path, encoding="utf-8"))
+        entries = raw["competitions"]
+        self.assertTrue(entries)
+        for e in entries:
+            self.assertIsInstance(e, dict, "a bare name has no evidence: %r" % (e,))
+            self.assertTrue(e.get("competition"))
+            self.assertTrue(e.get("added_at"), e)
+            self.assertTrue(e.get("evidence"), e)
+            self.assertIn("page_checked_at", e, "an entry must say whether its own page was ever checked")
+        self.assertTrue(raw.get("rule") and raw.get("source") and raw.get("how_to_change"))

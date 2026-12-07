@@ -421,15 +421,33 @@ def apply_channels(rec, ch):
         rec['channel_ar'] = resolved
         if listed and listed != rec['channel_ar']:
             rec['channel_as_listed'] = listed
-    elif LATIN_RE.search(rec['channel_ar'] or '') and resolved and not LATIN_RE.search(resolved):
+    elif rec.get('channel_ar'):
         # owner 2026-12-07 (parent): the registry rename never reached a row that already had a name, because the
         # name was only ever written when the field was empty. A Latin label on an Arabic bar is a display defect,
         # so the row takes the registry's Arabic name for the channel it already resolves to, and keeps the label it
-        # replaced. Only a Latin name is touched: an Arabic name, including one a correction set, is left alone.
-        rec['channel_ar_previous'] = rec['channel_ar']
-        rec['channel_ar'] = resolved
-        if listed and listed != resolved:
-            rec['channel_as_listed'] = listed
+        # replaced.
+        #
+        # Owner 2026-12-07 (parent), same day: an Arabic name the registry lists as another spelling of a channel it
+        # has a canonical name for is the same defect in Arabic. The row printed «دبي الرياضية» where the registry's
+        # channel is «دبي الرياضية 1», and both spellings are the one channel, so the card printed a name the app's
+        # own registry does not use. The rule here is narrow on purpose: the row's own name is resolved through the
+        # registry, so the change is a spelling the registry itself declares, never a guess at which channel the row
+        # means. A name the registry does not know is left alone, and a name a correction set stays as corrected.
+        cur = rec['channel_ar']
+        own = registry_channel_name(cur)
+        target = None
+        if not rec.get('channel_ar_renamed_from'):
+            # a name data/name_corrections.json set is a written judgement, not a spelling the registry can
+            # overrule: the correction keeps the field and this rule leaves it alone
+            if own and own != cur:
+                target = own
+            elif LATIN_RE.search(cur) and resolved and not LATIN_RE.search(resolved):
+                target = resolved
+        if target:
+            rec['channel_ar_previous'] = cur
+            rec['channel_ar'] = target
+            if listed and listed != target:
+                rec['channel_as_listed'] = listed
     # owner 2026-12-07 (parent): the card said «لم يعلن المعلق بعد» on every fixture while the pair record and
     # broadcasts[] carried the name. A blank that means "we have it and do not serve it" is the same defect as a
     # wrong value, so the row takes the commentator from the broadcast the card prints, then from the pair.

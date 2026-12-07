@@ -62,6 +62,10 @@ jobs:
       # nobody looked. This fails the cycle when the repo carries a data file the worker does not serve.
       - name: Every repo data file is served by the worker
         run: python3 scripts/file_manifest_guard.py
+      # 2026-12-07 03:50Z (verifier's bytecode read): the app computes its own stats key and compares it to
+      # match_stats[].match_key with exact string equality. This runs that format over the published files.
+      - name: The stats key is the one the app computes
+        run: python3 -m unittest tests.test_stats_join_key
       # 2026-12-06 (owner 05:47Z): canon_unresolved is derived from the canon sides, not remembered from the moment
       # a row was written. This fails the build if that derivation ever regresses to a stored flag.
       - name: canon_unresolved is derived, not remembered

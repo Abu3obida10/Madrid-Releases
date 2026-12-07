@@ -13,6 +13,7 @@ club" are different questions and merging them is how one wrong club takes a fix
     fixture_key('2026-12-07', 'فينيسيا', 'ساسولو')  ->  ('2026-12-07', 'فينيسيا', 'ساسولو')
     fixture_key(None, 'فينيسيا', 'ساسولو')          ->  None   (no date, no identity)
 """
+import datetime
 import re
 import unicodedata
 
@@ -46,3 +47,29 @@ def fixture_key_of(row, date_field='date', kickoff_field='kickoff_utc',
         return None
     date = row.get(date_field) or (row.get(kickoff_field) or '')[:10]
     return fixture_key(date, first(home_fields), first(away_fields))
+
+
+def app_stats_key(centre_row):
+    """The key the app computes for a match_stats row, or None when it cannot compute one.
+
+    Owner 2026-12-07 (the verifier's read of the 0.1.24 bytecode, relayed 03:50Z). StatsBook.key(MatchInfo)
+    builds the key itself and StatsBook.parse compares it to matches[].match_key with exact string equality -
+    no map, no fallback, no normalisation. The sequence: pattern "yyyy-MM-dd|HH:mm", zone UTC, format the
+    kickoff, then append "|ys:" plus the home ysId, then "|ys:" plus the away ysId. MatchJson supplies those
+    ids from match_center's home_team_id/away_team_id, and the kickoff from its kickoff_utc.
+
+    So a stats row is reachable only when its match_key is exactly this string. None means the centre row
+    cannot produce it (no kickoff_utc, or a missing team id): the app cannot form the string either, so the
+    row stays unjoinable until match_center carries the id. That is a centre gap, not a stats one.
+    """
+    ko = str(centre_row.get('kickoff_utc') or '').strip()
+    home, away = centre_row.get('home_team_id'), centre_row.get('away_team_id')
+    if not ko or home in (None, '') or away in (None, ''):
+        return None
+    try:
+        dt = datetime.datetime.fromisoformat(ko.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    return '%s|ys:%s|ys:%s' % (dt.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d|%H:%M'), home, away)

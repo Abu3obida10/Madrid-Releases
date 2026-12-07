@@ -4,6 +4,21 @@ Owner 2026-12-07. The centre, its projection, the centre guard and match_stats e
 means, and two of them decided it differently. `scripts/match_identity.py` is now the one function. This note exists so
 the next session does not rediscover the list.
 
+**Which key does the app actually use?** Neither file's key field. In 0.1.24 `StatsBook.key(MatchInfo)` builds the
+key itself and `StatsBook.parse` compares it to `matches[].match_key` in `match_stats.json` with exact string equality -
+a linear scan, `areEqual`, no map, no fallback, no normalisation. The sequence is: pattern `yyyy-MM-dd|HH:mm`, zone UTC,
+format the kickoff, append `|ys:` plus the home ysId, then `|ys:` plus the away ysId. `MatchJson` supplies those ids
+from `match_center`'s `home_team_id`/`away_team_id` and the kickoff from its `kickoff_utc`. Across all 149 decompiled
+files there is not one reference to `key_map` or `rekeyed_from`, and the app never reads `match_channels.json` at all -
+its URL list is match_center, match_stats, team_crests, live_ticks, news, player_names_ar and channels_frequencies.
+
+Read off the 0.1.24 bytecode by the verifier, 2026-12-07 03:50. `StatsBook` is effectively identical in 0.1.22 and
+0.1.23, so this is not a 0.1.24 regression. It settles the question this note used to leave open: the app does not ask
+a file what a fixture is called, it computes the name itself and looks for that string, so the only thing that matters
+about a stats row's key is whether it is that exact string. Two consequences: a fixture whose match_center row carries
+no team id cannot be keyed at all, and match_channels' key scheme cannot break the app - it is a question for our own
+tooling only.
+
 ## Landed
 
 | consumer | commit | how it was checked |
@@ -70,23 +85,44 @@ empties because commits were made.
    `2026-12-06|18:00|x74dea5|xb61d53`. That is the identity problem landing in a second file: the goals are sourced and
    correct, but the key they hang on is an opaque pair no other lane can join by name.
 
-## The stats file's key space: 320 of 366 rows sit outside match_channels
+## The stats join: measured, fixed, and what is left
 
-Measured 2026-12-07 03:42 on main `0a89e5b`, joining `match_stats.json`'s `match_key` against `match_channels.json`:
+Measured on main `f84803e` before the fix:
 
-* 366 stat rows, **320 of them keyed to something match_channels does not carry** (87%);
-* 297 of those 320 are the same fixture under a key match_channels keeps in `legacy_keys`;
-* 11 more share a `fotmob_match_id` with a match_channels row;
-* 12 are explained by neither, all slug-form: `2026-12-05|15:00|manchester-united|coventry-city`,
-  `2026-12-06|12:00|al-jeel|al-anwar`, `2026-12-06|12:00|burnley-fc|preston-north-end`,
-  `2026-12-06|12:20|al-oruba|al-tai`, `2026-12-06|13:00|beşiktaş-jk|samsunspor`.
+* 366 rows in `match_stats.json`, and all 366 resolve to a `match_center` row;
+* the app's computed key found **46** of them, so **320 rows could never be joined**, and each of those fixtures showed
+  «لا توجد أرقام لهذه المباراة بعد» and «لا توجد مواجهات سابقة في التغذية» - a message saying the data is missing, not
+  a dash a reader would take as a design choice;
+* the failing 320 were 30 `h<hex>|h<hex>` keys, 279 plain team-name or `n:<arabic>` or raw-number keys, 8 `ys:|ys` keys
+  with no matching fixture, and 3 mixed (the verifier's corrected breakdown; an earlier pass said 309 hex rows and 313
+  misses, both wrong).
 
-Among the 320, the key shapes are 278 slug-form (`date|time|home-slug|away-slug`), 33 hash (`h........`) and 9 `ys:` ids.
-So this is mostly one key-shape difference rather than 320 different fixtures: the stats file was built on slug keys while
-the centre moved to id keys, and `legacy_keys` is the bridge that already exists. A normalisation that follows
-`legacy_keys` first and falls back to `fotmob_match_id` closes 308 of the 320; the 12 residuals need a look of their own,
-because nothing in match_channels claims them.
+Fixed here by deriving the app's key for every row from the `match_center` row it already resolves to, instead of
+translating one key shape into another:
 
-`stats_guard.py` reports this as a WARN ("identity gap, published anyway"), which is why it stayed invisible: a row keyed
-outside the match list can never join to a fixture card, so a match can carry full stats and show none, and neither file
-calls it an error. Read this before deciding the stats rekey.
+* `match_identity.app_stats_key(centre_row)` is that key, written from the bytecode sequence;
+* `build_match_stats.py` keys each row to it, replacing the block that copied the centre's own key;
+* `scripts/rekey_match_stats.py --write` applied it to the published rows, keeping the old key in `rekeyed_from` and
+  repointing `key_map` so anything that follows the map still lands on the row;
+* `tests/test_stats_join_key.py` writes the format out again from the bytecode, independently of the helper, and runs it
+  over the published files. It failed on 276 rows before the change and passes after;
+* `stats_guard.py` now fails a run when a row the centre can key carries any other string, instead of comparing keys to
+  another file. The old check compared against `match_channels`, where 320 of 366 rows sat outside and every one of
+  them was reachable: it could only get quieter, which is not a guard.
+
+Result: **322 of 366 rows carry the key the app computes**, verified by running the app's own format over the file.
+The remaining 44 are not a stats defect - see the next section.
+
+## The 46 match_center rows with no team id
+
+44 of the 366 stats rows belong to a `match_center` row with no `home_team_id` and/or no `away_team_id`. The app cannot
+form the key for those fixtures either, so no stats key can reach them: 14 rows miss an away id, 8 a home id, 22 both.
+46 centre rows are affected; two of them carry no stats row.
+
+They are not blank by accident. `build_match_center.py` leaves a team id empty on purpose when the id its `match_key`
+names and the id its `canon` names disagree - "nothing drawn beats the wrong badge" - and every affected row carries
+`home_team_id_source`/`away_team_id_source`, with a `*_refused` note on ten of them. The rest are `stub_channel_only`
+rows built from the channel list, where the canon never named either side.
+
+Reaching 366 of 366 means establishing those ids fixture by fixture. That is identity work, not a rekey, and nothing
+here invents an id to make the count go up.

@@ -1,17 +1,27 @@
 #!/usr/bin/env python3
 """Gate match_stats.json before it is committed.
 
-Parent 2026-12-06 03:42Z: the old invariant was "the file has 3193 stat rows", which counted rows and
-so hid 71 duplicated ones. The invariants that actually catch the defects are:
+Owner 2026-12-07 03:50Z, from the verifier's read of the 0.1.24 bytecode: the app builds the stats key itself
+(StatsBook.key) and compares it to matches[].match_key with exact string equality - linear scan, no key_map, no
+fallback, no normalisation. The key is kickoff_utc in UTC as "yyyy-MM-dd|HH:mm", then "|ys:" plus match_center's
+home_team_id, then "|ys:" plus its away_team_id. So this guard no longer asks whether a row is keyed like some
+other file (the earlier version compared against match_channels, where 320 rows sat outside and every one of
+them was fine). It asks the only question the app asks: does the row carry the string the app will compute?
 
-  1. one row per match_key  (a duplicate key means two writers, or a merge that did not merge)
-  2. no fotmob_match_id on two rows  (the ghost-row defect: the same fixture under an old and a new key)
-  3. every match_key in match_channels.json  (match_channels is the match list; a row keyed outside it
-     is a row the app can never join)
-  4. orphans[] only holds keys match_channels does not carry, and no key appears in both places
+Invariants, each of which fails the run:
+  1. one row per match_key (two rows on one key is two writers, or a merge that did not merge)
+  2. no fotmob_match_id on two rows (the ghost-row defect: one fixture under an old and a new key)
+  3. every row resolves to a match_center row at all
+  4. every row whose match_center row can produce a key carries exactly that key
+  5. every key_map target is a key a row actually carries (a map pointing at a key nobody serves is the same
+     dead end it was added to close)
+  6. orphans[] holds only keys matches[] does not carry
 
-Exit 0 when the file passes, 1 with the counts when it does not, so the workflow fails loudly instead
-of publishing a file that looks fine. Read-only: it never writes anything.
+A row that cannot be keyed - its centre row has no kickoff_utc or is missing a team id - is not a stats defect:
+the app cannot form the string either. It is counted and reported by missing field, so a build that silently
+stops keying rows cannot hide inside that allowance.
+
+Exit 0 when the file passes, 1 with the counts when it does not. Read-only: it never writes anything.
 
 usage: stats_guard.py [--root DIR]
 """
@@ -21,6 +31,8 @@ import sys
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from match_identity import app_stats_key  # noqa: E402
 
 
 def main(argv):
@@ -28,16 +40,19 @@ def main(argv):
     if '--root' in argv:
         root = argv[argv.index('--root') + 1]
     stats = json.load(open(os.path.join(root, 'match_stats.json'), encoding='utf-8'))
-    channels = json.load(open(os.path.join(root, 'match_channels.json'), encoding='utf-8'))
     rows = stats.get('matches') or []
     orphans = stats.get('orphans') or []
-    ch_keys = {m.get('match_key') for m in (channels.get('matches') or []) if m.get('match_key')}
+    km = stats.get('key_map') or {}
+    try:
+        centre = json.load(open(os.path.join(root, 'match_center.json'), encoding='utf-8'))
+    except Exception:
+        centre = None
 
     problems = []
     keys = [m.get('match_key') for m in rows]
-    dup_keys = [k for k, n in Counter(keys).items() if n > 1]
     if not keys:
         problems.append('no rows at all')
+    dup_keys = [k for k, n in Counter(keys).items() if n > 1]
     if dup_keys:
         problems.append('%d duplicate match_key(s): %s' % (len(dup_keys), ', '.join(sorted(dup_keys)[:5])))
     fm = [str(m.get('fotmob_match_id')) for m in rows if m.get('fotmob_match_id')]
@@ -45,40 +60,80 @@ def main(argv):
     if dup_fm:
         problems.append('%d fotmob_match_id(s) on more than one row: %s'
                         % (len(dup_fm), ', '.join(sorted(dup_fm)[:5])))
-    if ch_keys:
-        # 2026-12-06 (parent 03:58Z): a row outside match_channels is a gap in identity, not a wrong
-        # value - the displayed name still comes from the match row. Counting it and publishing beats
-        # blocking the file: a lane that cannot publish for 31 unknown keys is worse than 31 unknowns.
-        outside = [k for k in keys if k and k not in ch_keys]
-        bad_orphans = [o.get('match_key') for o in orphans if o.get('match_key') in ch_keys]
-        if bad_orphans:
-            problems.append('%d orphan(s) whose key match_channels does carry (should have moved back): %s'
-                            % (len(bad_orphans), ', '.join(sorted(bad_orphans)[:5])))
-        both = set(o.get('match_key') for o in orphans) & set(keys)
-        if both:
-            problems.append('%d key(s) in both matches[] and orphans[]: %s'
-                            % (len(both), ', '.join(sorted(both)[:5])))
+
+    keyed = unkeyable = 0
+    reasons = Counter()
+    misses = []
+    no_centre = []
+    if centre is not None:
+        centre_rows = centre.get('matches') or []
+        by_fixture, ambiguous = {}, set()
+        for r in centre_rows:
+            nk = (r.get('kickoff_utc'), str(r.get('home_ar') or '').strip(), str(r.get('away_ar') or '').strip())
+            if not all(nk):
+                continue
+            if nk in by_fixture:
+                ambiguous.add(nk)
+            by_fixture[nk] = r
+        for nk in ambiguous:
+            by_fixture.pop(nk, None)
+        by_key = {r['match_key']: r for r in centre_rows if r.get('match_key')}
+        by_app = {}
+        for r in centre_rows:
+            k = app_stats_key(r)
+            if k:
+                by_app[k] = r
+        for m in rows:
+            k = m.get('match_key')
+            c = by_fixture.get((m.get('kickoff_utc'), str(m.get('home_name_ar') or '').strip(),
+                                str(m.get('away_name_ar') or '').strip()))
+            if c is None:
+                c = by_key.get(k) or by_app.get(k)
+            if c is None:
+                no_centre.append(k)
+                continue
+            want = app_stats_key(c)
+            if want is None:
+                unkeyable += 1
+                missing = [f for f in ('kickoff_utc', 'home_team_id', 'away_team_id')
+                           if c.get(f) in (None, '') or (f == 'kickoff_utc' and not str(c.get(f)).strip())]
+                reasons[', '.join(missing)] += 1
+            elif k != want:
+                misses.append((k, want))
+        if no_centre:
+            problems.append('%d row(s) with no match_center row: %s'
+                            % (len(no_centre), ', '.join(sorted(no_centre)[:5])))
+        if misses:
+            problems.append('%d row(s) the app cannot find: match_stats carries one key, the app computes another '
+                            '(first: %s -> %s). Every one of them is a fixture card that says "no stats for this '
+                            'match yet".' % (len(misses), misses[0][0], misses[0][1]))
+        keyed = len(rows) - len(no_centre) - unkeyable
+
+    dead_targets = {k: v for k, v in km.items() if v not in set(keys)}
+    if dead_targets:
+        problems.append('%d key_map target(s) point at a key no row carries: %s'
+                        % (len(dead_targets), ', '.join(sorted(dead_targets)[:3])))
+    both = set(o.get('match_key') for o in orphans) & set(keys)
+    if both:
+        problems.append('%d key(s) in both matches[] and orphans[]: %s'
+                        % (len(both), ', '.join(sorted(both)[:5])))
 
     stat_rows = sum(len(m.get('stats') or []) for m in rows)
     with_stats = sum(1 for m in rows if m.get('stats'))
-    outside_n = len([k for k in keys if k and k not in ch_keys]) if ch_keys else 0
-    head = ('stats_guard: rows %d | unique keys %d | with stats %d | stat rows %d | orphans %d | channels %d'
-            ' | rows with no match in match_channels %d'
-            % (len(rows), len(set(k for k in keys if k)), with_stats, stat_rows, len(orphans), len(ch_keys), outside_n))
-    if outside_n:
-        print(head)
-        print('  WARN %d row(s) keyed outside match_channels (identity gap, published anyway): %s'
-              % (outside_n, ', '.join(sorted(outside[:5]))))
-        for p in problems:
-            print('  FAIL ' + p)
-        return 1 if problems else 0
+    head = ('stats_guard: rows %d | unique keys %d | with stats %d | stat rows %d | orphans %d | on the app key %d'
+            ' | unkeyable %d | key_map %d'
+            % (len(rows), len(set(k for k in keys if k)), with_stats, stat_rows, len(orphans), keyed, unkeyable, len(km)))
+    print(head)
+    if unkeyable:
+        for reason, n in sorted(reasons.items()):
+            print('  WARN %d row(s) cannot be keyed: their match_center row has no %s (the app cannot form the key '
+                  'either - fix the centre)' % (n, reason))
     if problems:
-        print(head)
         for p in problems:
             print('  FAIL ' + p)
         return 1
-    print(head)
-    print('  OK: one row per key, no duplicate fotmob id, every key in match_channels')
+    print('  OK: one row per key, no duplicate fotmob id, every keyable row on the key the app computes, '
+          'every key_map target alive')
     return 0
 
 

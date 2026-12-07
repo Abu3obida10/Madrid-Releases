@@ -37,6 +37,9 @@ import time
 import urllib.error
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from match_identity import app_stats_key  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
 CACHE = os.environ.get('STATS_CACHE') or os.path.join(ROOT, '.stats_cache')
@@ -781,7 +784,9 @@ def main():
                 continue
             if nk in centre_keys:
                 ambiguous.add(nk)
-            centre_keys[nk] = r['match_key']
+            # 2026-12-07 03:50Z (verifier's bytecode read): the app computes the key itself from this row's
+            # kickoff_utc and team ids, so the stats row has to carry that string and not the centre's own key.
+            centre_keys[nk] = app_stats_key(r)
     except Exception as e:
         print('WARN match_center.json unreadable (%s): rows keep their own keys' % e)
     for nk in ambiguous:
@@ -802,7 +807,7 @@ def main():
         kept[nk] = m
         kept.pop(old)
         rekeyed_centre += 1
-    print('REKEY_CENTRE rows moved onto the centre key: %d | ambiguous name pairs %d'
+    print('REKEY_APPKEY rows moved onto the app key: %d | ambiguous name pairs %d'
           % (rekeyed_centre, len(ambiguous)))
 
     type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))

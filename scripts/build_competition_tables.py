@@ -125,6 +125,21 @@ UNREACHABLE = {
 }
 
 # scorers file competition names -> the feed's competition string
+# The English fallback list (league_scorers.json) is only a cross-check unless nothing Arabic exists.
+# Two of its keys carry another competition's players, so a fallback row from them is not a row for this
+# competition at all: the key repeats a different league's list club for club, which is a defect upstream,
+# not a gap in our data. Publishing it would put the wrong players under a real competition name, so the
+# competition stays no_source and the reason travels with it. Delete an entry here once the upstream list
+# for that key is fixed.
+FALLBACK_REJECT = {
+    'كأس السوبر الإسباني': ('fotmob league 139 returns the Egyptian Premier League list club for club '
+                            '(مودرن سبورت 8، المصري البورسعيدي 5 - the same rows as league 519); '
+                            'the Spanish Super Cup has no row we can publish'),
+    'كأس السوبر السعودي': ('fotmob league 10074 returns the Conference League list club for club '
+                           '(بران 4، لوجانو 3 - the same rows as league 10216); '
+                           'the Saudi Super Cup has no row we can publish'),
+}
+
 SCORERS_ALIAS = {
     'الدوري الإنجليزي الممتاز': 'الدوري الإنجليزي',
     'الدوري المصري الممتاز': 'الدوري المصري',
@@ -429,7 +444,16 @@ def build_scorers(only):
             rec['sources'].append({'name': 'fotmob', 'competition': k,
                                    'url': 'https://www.fotmob.com/leagues/%s/stats/x/players' % (t.get('fotmob_league_id')),
                                    'updated': t.get('updated'), 'names_ar': False})
-            if not rec['scorers'] and t.get('scorers'):
+            if feed in FALLBACK_REJECT:
+                rec['no_source_reason'] = FALLBACK_REJECT[feed]
+                if t.get('scorers') and not rec['scorers']:
+                    # keep the rejected list in the file under its own key: nothing is dropped, it is just not
+                    # presented as this competition's scorers, so the published table shows no rows here
+                    rec['withheld'] = {'reason': FALLBACK_REJECT[feed], 'source': 'fotmob',
+                                       'fotmob_league_id': t.get('fotmob_league_id'),
+                                       'scorers': scorers_rows(t.get('scorers'), 'fotmob', arabic=False),
+                                       'assists': scorers_rows(t.get('assists'), 'fotmob', arabic=False)}
+            elif not rec['scorers'] and t.get('scorers'):
                 rec['scorers'] = scorers_rows(t.get('scorers'), 'fotmob', arabic=False)
                 rec['assists'] = scorers_rows(t.get('assists'), 'fotmob', arabic=False)
                 primary = 'fotmob'

@@ -487,3 +487,25 @@ rewriting the file. `apply_alias_ids` and `apply_team_id_correction` call `publi
 
 One file is exempt from `stamp_ahead` and says so in the gate next to the exemption: `live_ticks.json`, whose
 `generated_utc` is the lane's own generation time and whose repo copy is a mirror written later.
+
+## The cron is a request, not a guarantee
+
+Measured on 2026-12-07, not read off the workflow file. `refresh-centre.yml` asks for every ten minutes; GitHub
+delivered it every 50 to 87 minutes, median 55, over fourteen scheduled fires. The same holds for every other
+lane: `refresh-channels-30` asks for every thirty minutes and lands about hourly, and `live-lane-mirror` asks for
+every five minutes and fired once in the two hours before this was written.
+
+So what actually keeps the published files current is other lanes' pushes, not the schedule. A push of
+`match_channels.json`, a completed publisher run, a completed mirror run - each of those starts a rebuild within
+seconds. When nothing is pushing, the served centre can sit 40 to 90 minutes behind, and a served-file watch over
+two hours saw a median gap of 18 minutes and a worst gap of 44.
+
+Two things follow. Do not read a `*/10` in a workflow file as a freshness guarantee; it is a request the scheduler
+is free to honour late. And do not add a workaround that polls GitHub from somewhere else to fake a scheduler: if
+the answer needs a credential to dispatch a run, it needs the credential, and that is a decision for the owner of
+the account rather than something to route around.
+
+What is not affected: live scores. The app polls the worker's own live_ticks endpoint, which the worker refreshes
+itself, so a live score never waits for a GitHub run. The cadence touches the static files only - fixtures,
+channels, stats, tables, news - which is why the honest fallback on a quiet evening is to say the card may be
+behind rather than to paper over it.

@@ -10,6 +10,16 @@ on:
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+  # Owner 2026-12-07 (parent): the hourly cron is not an hourly clock. Its own record: 11:28:30Z, 13:49:19Z,
+  # 15:32:46Z - the 12:23 and 14:23 fires never happened and each of the three that did ran 5 to 26 minutes
+  # late. That is GitHub's scheduler dropping and delaying fires on a repo that pushes every minute, and no
+  # expression fixes it: refresh-stats, refresh-table-maps and refresh-news-ticker each hit the same thing and
+  # each was moved onto a trigger. refresh-centre fires every ten minutes from the worker's dispatcher, so its
+  # completion is a clock that actually ticks. The cron stays as a fallback, and the freshness guard below
+  # keeps this lane to at most one build every 40 minutes however often it is woken.
+  workflow_run:
+    workflows: [refresh-centre]
+    types: [completed]
 permissions:
   contents: write
 concurrency:
@@ -21,6 +31,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Freshness guard, so a ten-minute waker does not rebuild every ten minutes
+        # The tables move slowly; the clock that wakes this lane does not. If the file was committed inside the
+        # last 40 minutes, this run has nothing to do and says so instead of spending two minutes of GETs.
+        id: fresh
+        run: |
+          LAST=$(git log -1 --format=%ct -- competition_standings.json 2>/dev/null || echo 0)
+          NOW=$(date +%s)
+          AGE=$(( (NOW - LAST) / 60 ))
+          echo "competition_standings.json last committed ${AGE} minute(s) ago"
+          if [ "$LAST" -gt 0 ] && [ $((NOW - LAST)) -lt 2400 ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          fi
       - name: Start from origin's head
         # Owner 2026-12-07 (parent): "fetch and reset to origin's head before the build". The checkout is made when the
         # job starts and the builders can take minutes, so the first push was landing on a base that had already moved:
@@ -31,16 +55,32 @@ jobs:
           git fetch -q origin main
           git reset -q --hard FETCH_HEAD
       - name: Guard tests
+        if: steps.fresh.outputs.skip != '1'
         run: python3 -m unittest tests.test_competition_tables_guard
       # The name map is built first: the tables build reads it to put the Arabic name on a scorer row in
       # the same cycle, instead of a Latin name sitting in an Arabic row until the next hour. The map reads
       # competition_scorers.json from the checkout, so a Latin name that appears for the first time in this
       # cycle is resolved by the next cycle's run, not this one.
       - name: Build the player name map
+        if: steps.fresh.outputs.skip != '1'
         run: python3 scripts/build_player_names_ar.py --write
       - name: Build the two competition files
-        run: python3 scripts/build_competition_tables.py --write
+        # Owner 2026-12-07 (parent): one refused file must not take the other one down with it. The builder writes
+        # each output on its own and exits 1 when it refused any of them - here that means the standings are
+        # written and the scorers are refused. That exit code is recorded instead of aborting the job, so the
+        # files it did write are committed and published; the last step of the job still fails the run for it.
+        if: steps.fresh.outputs.skip != '1'
+        run: |
+          set +e
+          python3 scripts/build_competition_tables.py --write
+          rc=$?
+          echo "TABLES_BUILD_RC=$rc" >> "$GITHUB_ENV"
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::the tables build refused at least one file (exit $rc); the files it did write are still published"
+          fi
+          exit 0
       - name: State, check, commit, push
+        if: steps.fresh.outputs.skip != '1'
         run: |
           set -euo pipefail
           python3 scripts/make_state.py
@@ -74,4 +114,12 @@ jobs:
             fi
           done
           echo "::error::refresh-competition-tables lost five races on main; the tables were built but not published"
+          exit 1
+
+      - name: Fail the run when a file was refused
+        # The run must still be red when a builder refused something: green here would say the tables are current
+        # when one of them is not. The commit above is already published by this point.
+        if: always() && steps.fresh.outputs.skip != '1' && env.TABLES_BUILD_RC != '0'
+        run: |
+          echo "::error::the tables build refused a file this run (exit ${TABLES_BUILD_RC}); what it did write is committed"
           exit 1

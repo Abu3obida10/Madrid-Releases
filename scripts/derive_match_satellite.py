@@ -103,7 +103,12 @@ def main():
             lines.append({
                 "satellite": s.get("satellite"),
                 "position": s.get("position"),
-                "frequency_mhz": s.get("frequency"),
+                # the number a viewer types is the integer the second source publishes, recorded per line as
+                # frequency_tune; the two-decimal centre the transponder listing prints is kept beside it, because the
+                # two are not related by a constant offset and rounding picks the neighbouring integer on 7 of 21 lines
+                "frequency_mhz": s.get("frequency_tune") or s.get("frequency"),
+                "frequency_centre": s.get("frequency"),
+                "frequency_tune_source": s.get("frequency_tune_source"),
                 "polarity": s.get("polarity"),
                 "symbol_rate": s.get("symbol_rate"),
                 "fec": s.get("fec"),

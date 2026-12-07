@@ -19,7 +19,10 @@ stale shard from a quiet day without trusting a filename.
 
 The served window is today plus the next six days, seven files, dated in Africa/Cairo (the date in every match key).
 A day with no fixtures is still a file with zero matches, so a TV that has been off for two days never asks for a
-missing name. History is not built: a shard for a past day is left as it was.
+missing name. History is backfilled to 2026-11-29 (owner 2026-12-08) and otherwise left as it was: the window rewrites
+today plus six days, and --backfill writes the past days whose bytes would change.
+
+The coach is joined from match_details/ where the lineup source is silent (365scores carries none, 2026-12-08).
 
 A predicted XI is data worth keeping and a team sheet it is not. It rides in a separate `predicted` object per match
 (checked_at, first_seen_utc, source, both sides with formation, status_label_ar, starters, bench, photos), while `lineup`
@@ -100,6 +103,61 @@ def load_predicted(path):
     return out
 
 
+def load_coaches(root):
+    """match_key -> {home: coach, away: coach} from match_details/, for the fixtures a lineup sheet cannot name a coach for.
+
+    Owner 2026-12-08 (parent): the daily sheet is built from 365scores, which carries no coach at all (20 of 20 365
+    sheets, 0 coaches), while match_details/ holds the fixture's coach for 595 matches - 8 of the 20 published 365
+    fixtures and 23 of the 40 predicted ones. The field was not missing, it was unwired, and المدرب is a named block
+    on the screen. Filled only where the lineup source is silent, so a coach a lineup sheet did state is never replaced.
+    """
+    out = {}
+    folder = os.path.join(root, "match_details")
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return out                      # no match_details tree: every fixture keeps whatever its sheet said
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        try:
+            doc = json.load(open(os.path.join(folder, name), encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        key, found = doc.get("match_key"), doc.get("coaches") or {}
+        if not key or not isinstance(found, dict):
+            continue
+        sides = {}
+        for side in ("home", "away"):
+            c = found.get(side) or {}
+            if not (c.get("name_ar") or c.get("name_latin")):
+                continue                # a side match_details cannot name is left absent, never filled with a blank
+            coach = {k: c.get(k) for k in ("name_latin", "name_ar", "name_ar_source") if c.get(k)}
+            src = (c.get("sources") or [{}])[0]
+            if src.get("source_url"):
+                coach["source_url"] = src["source_url"]
+            if src.get("source"):
+                coach["source"] = src["source"]
+            sides[side] = coach
+        if sides:
+            out[key] = sides
+    return out
+
+
+def attach_coach(sides, found):
+    """Put the fixture's coach beside a side that names none. Never overwrites a coach the sheet itself stated."""
+    if not found or not isinstance(sides, dict):
+        return 0
+    filled = 0
+    for side in ("home", "away"):
+        c = found.get(side)
+        block = sides.get(side)
+        if c and isinstance(block, dict) and not block.get("coach"):
+            block["coach"] = c
+            filled += 1
+    return filled
+
+
 def slim_side(side, photos):
     out = {k: v for k, v in side.items() if k not in ("starters", "subs", "bench", "coach")}
     def strip(p):
@@ -133,6 +191,7 @@ def build(date, photos=True, root=None, predicted_path=None):
         """
         return str((feed_rows.get(key) or {}).get("date") or key[:10])
     pred = load_predicted(predicted_path or os.path.join(root, "expected_lineups.json"))
+    coaches = load_coaches(root)
     ent = idx["matches"]
     matches = {}
     for key in sorted(k for k in feed_keys if day_of(k) == date):
@@ -160,9 +219,11 @@ def build(date, photos=True, root=None, predicted_path=None):
             rec["read_at_utc"] = d.get("read_at_utc")
             rec["fotmob_match_id"] = d.get("fotmob_match_id")
             rec["lineup"] = {"home": slim_side(d["home"], photos), "away": slim_side(d["away"], photos)}
+            attach_coach(rec["lineup"], coaches.get(key))
         elif st == "predicted":
             if key in pred:
                 rec["predicted"] = predicted_block(pred[key])
+                attach_coach(rec["predicted"], coaches.get(key))
             else:
                 rec["state"] = st = "predicted_not_carried"
                 rec["note"] = "the index says predicted but no predicted XI was available to this build"
@@ -227,30 +288,62 @@ def same_content(a, b):
     return feed_stamp.body(a) == feed_stamp.body(b)
 
 
+def write_day(date, root=ROOT, predicted_path=None):
+    """Write one day's shard, or leave the file alone when its content would not change. Returns (path, changed)."""
+    path = os.path.join(root, shard_name(date))
+    doc = build(date, root=root, predicted_path=predicted_path)
+    if os.path.exists(path):
+        try:
+            if same_content(json.load(open(path)), doc):
+                return path, False
+        except Exception:
+            pass                          # unreadable shard: rewrite it
+    # owner 2026-12-07: the marker is the content, not the clock. same_content() above already refuses a no-op
+    # rewrite; save_feed decides the marker for the write that does happen, and generated_at mirrors it.
+    _changed_now, marker = feed_stamp.save_feed(path, doc)
+    if _changed_now:
+        doc["generated_at"] = marker
+        with open(path, "w") as f:
+            json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    print(path, os.path.getsize(path), doc["counts"])
+    return path, _changed_now
+
+
 def write_window(today, days=7, root=ROOT, predicted_path=None):
     changed = []
     for date in window_dates(today, days):
-        path = os.path.join(root, shard_name(date))
-        doc = build(date, root=root, predicted_path=predicted_path)
-        if os.path.exists(path):
-            try:
-                if same_content(json.load(open(path)), doc):
-                    continue
-            except Exception:
-                pass                      # unreadable shard: rewrite it
-        # owner 2026-12-07: the marker is the content, not the clock. same_content() above already refuses a no-op
-        # rewrite; save_feed decides the marker for the write that does happen, and generated_at mirrors it.
-        _changed_now, marker = feed_stamp.save_feed(path, doc)
-        if _changed_now:
-            doc["generated_at"] = marker
-            with open(path, "w") as f:
-                json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+        path, did = write_day(date, root=root, predicted_path=predicted_path)
+        if did:
             changed.append(path)
-        print(path, os.path.getsize(path), doc["counts"])
+    return changed
+
+
+def write_backfill(start, root=ROOT, predicted_path=None):
+    """Write a shard for every past day from start to yesterday, so a finished match's XI reaches the screen.
+
+    Owner 2026-12-08 (parent): the window only ever built today plus six days, so 266 finished matches that had a
+    full XI, formation, both coaches and both benches in the tree had no shard at all - a whole week of matches
+    invisible to the screen, and the gap followed the calendar rather than the competition. A day whose bytes would
+    not change is left alone, so running this again after a re-read only rewrites the days that really moved.
+    """
+    changed = []
+    day = datetime.date.fromisoformat(start)
+    stop = cairo_today()
+    while day < stop:
+        path, did = write_day(day.isoformat(), root=root, predicted_path=predicted_path)
+        if did:
+            changed.append(path)
+        day += datetime.timedelta(days=1)
     return changed
 
 
 if __name__ == "__main__":
+    if "--backfill" in sys.argv:
+        start = sys.argv[sys.argv.index("--backfill") + 1]
+        pp = sys.argv[sys.argv.index("--predicted") + 1] if "--predicted" in sys.argv else None
+        ch = write_backfill(start, predicted_path=pp)
+        print("backfill %s..yesterday: %d shard(s) written" % (start, len(ch)))
+        sys.exit(0)
     if "--window" in sys.argv:
         i = sys.argv.index("--window")
         days = int(sys.argv[i + 1]) if i + 1 < len(sys.argv) and sys.argv[i + 1].isdigit() else 7

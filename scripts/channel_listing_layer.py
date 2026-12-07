@@ -287,6 +287,15 @@ def channel_key(name):
     return ' '.join(out)
 
 
+# A bare platform label names a platform, not a channel: «ثمانية» alone could be the app or any of the numbered
+# channels, so it resolves to no id and the row says why. Same rule as channel_merge.PLATFORM_ONLY, whose fold is a
+# different function, so the labels are named here too (owner 2026-12-07).
+PLATFORM_LABELS = ('ثمانية', 'thmanyah')
+PLATFORM_LABEL_STATE = ('«ثمانية» alone names more than one channel (the app and the numbered channels), '
+                        'so no single id is claimed')
+NO_MATCH_STATE = 'no exact registry match for this channel name'
+
+
 def registry_index():
     """folded registry name -> channel_id, from the registry and nothing else.
 
@@ -307,6 +316,42 @@ def registry_index():
             continue
         for s in [cid, c.get('channel_ar'), c.get('ledger_name')] + list(c.get('aliases_ar') or []):
             k = channel_key(s)
+            if not k or k in {channel_key(x) for x in PLATFORM_LABELS}:
+                continue
+            if idx.get(k, cid) != cid:
+                clash.add(k)
+            else:
+                idx.setdefault(k, cid)
+    for k in clash:
+        idx.pop(k, None)
+    return idx
+
+
+def _exact_key(name):
+    """A name folded only as far as spelling: case, tatweel, diacritics and the Arabic letter variants.
+
+    This is the key for a name the registry already carries word for word, which is how «تطبيق ثمانية» reaches the
+    app's own row without the lossy fold that exists to compare names.
+    """
+    t = unicodedata.normalize('NFKC', name or '').strip().lower()
+    t = re.sub(r'[\u064b-\u0652\u0640]', '', t)
+    t = t.translate(str.maketrans('أإآىةؤئ٠١٢٣٤٥٦٧٨٩', 'ااايهوي0123456789'))
+    return re.sub(r'\s+', ' ', t).strip()
+
+
+def exact_index():
+    """exactly-spelled registry name -> channel_id. A name two rows claim is dropped rather than guessed."""
+    idx, clash = {}, set()
+    try:
+        rows = json.load(open(REGISTRY, encoding='utf-8')).get('channels') or []
+    except Exception:  # noqa: BLE001 - no registry, no id
+        return {}
+    for c in rows:
+        cid = c.get('channel_id')
+        if not cid:
+            continue
+        for s in [c.get('channel_ar'), c.get('ledger_name')] + list(c.get('aliases_ar') or []):
+            k = _exact_key(s)
             if not k:
                 continue
             if idx.get(k, cid) != cid:
@@ -316,6 +361,23 @@ def registry_index():
     for k in clash:
         idx.pop(k, None)
     return idx
+
+
+def resolve_channel(name, index=None):
+    """(channel_id, state) for a channel name: a registry id, or None with the reason it is None.
+
+    The order is exact spelling first, then the lossy fold, and a bare platform label never resolves.
+    """
+    exact = exact_index().get(_exact_key(name))
+    if exact:
+        return exact, None
+    k = channel_key(name)
+    if not k:
+        return None, NO_MATCH_STATE
+    if k in {channel_key(x) for x in PLATFORM_LABELS}:
+        return None, PLATFORM_LABEL_STATE
+    cid = (registry_index() if index is None else index).get(k)
+    return (cid, None) if cid else (None, NO_MATCH_STATE)
 
 
 def channel_ar(name):
@@ -603,7 +665,7 @@ def apply_layer(args=None):
             missed += 1
             continue
         incumbent, inc_source = incumbent_of(row)
-        cid = ids.get(channel_key(ch))
+        cid, cid_state = resolve_channel(ch, ids)
         pair = {'channel': ch, 'commentator': rec.get('commentator') or None,
                 'sources': ['%s (read %s)' % (SOURCE_NAME, rec.get('read_at'))], 'platform': None,
                 'tags': [{'origin': 'tvguide', 'source': SOURCE_NAME}],
@@ -612,7 +674,7 @@ def apply_layer(args=None):
         if cid is None:
             # an id comes from the registry or it is null. This used to be channel_key(ch), which folded
             # «Sharjah Sports 2» to `sharjah 2` and published a key that named nothing (owner 2026-12-07).
-            pair['channel_id_state'] = 'no exact registry match for this channel name'
+            pair['channel_id_state'] = cid_state
         if incumbent:
             if channel_key(incumbent) == channel_key(ch):
                 agreed += 1

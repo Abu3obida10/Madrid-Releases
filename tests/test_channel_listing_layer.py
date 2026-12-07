@@ -250,6 +250,16 @@ class RegistryIdentityTests(unittest.TestCase):
         idx = cl.registry_index()
         self.assertIsNone(idx.get(cl.channel_key('Some Channel Nobody Lists 9')))
 
+    def test_a_bare_platform_label_resolves_to_nothing_and_says_why(self):
+        """«ثمانية» alone is a platform, not a channel: null with the reason, never the app (owner 2026-12-07)."""
+        self.assertEqual(cl.resolve_channel('ثمانية'), (None, cl.PLATFORM_LABEL_STATE))
+        self.assertEqual(cl.resolve_channel('Thmanyah'), (None, cl.PLATFORM_LABEL_STATE))
+        self.assertEqual(cl.resolve_channel('تطبيق ثمانية'), ('thmanyahapp', None))
+
+    def test_an_unknown_name_is_null_with_its_reason(self):
+        self.assertEqual(cl.resolve_channel('Sharjah Sports 2'), ('sharjahsport2', None))
+        self.assertEqual(cl.resolve_channel('Some Channel Nobody Lists 9'), (None, cl.NO_MATCH_STATE))
+
     def test_the_registry_folds_every_name_to_exactly_one_channel(self):
         """A name folding to two channels is the data doing the wrong thing, not the fold.
 

@@ -50,6 +50,35 @@ def index_registry(path=REG):
     return {k: sorted(v) for k, v in by_name.items()}
 
 
+def add_channel_ids(rows, reg_path=REG):
+    """Put the registry's channel id on every row that names a channel, or say why it has none.
+
+    Owner 2026-12-07 (parent): the app cannot pick a channel logo for a match in progress because the live row
+    carries channel_ar and no id at all. The id is resolved here the same way the centre resolves it - the
+    registry's own index, and only when exactly one row matches and that row is a real channel - so a name that
+    matches two channels, or a row that is only a name with no line and no platform, leaves the id empty with the
+    reason on the row rather than a guess.
+    """
+    try:
+        by_name = index_registry(reg_path)
+        rows_reg = json.load(open(reg_path, encoding='utf-8')).get('channels') or []
+        by_id = {c['channel_id']: c for c in rows_reg if c.get('channel_id')}
+    except (OSError, ValueError):
+        return 0
+    got = 0
+    for r in rows:
+        if not r.get('channel_ar') or r.get('channel_id'):
+            continue
+        cid, why = resolve({'channel': r['channel_ar']}, by_name, by_id)
+        if cid:
+            r['channel_id'] = cid
+            r['channel_id_source'] = why
+            got += 1
+        else:
+            r['channel_id_unresolved'] = why
+    return got
+
+
 def kind_of(by_id, cid):
     return (by_id.get(cid) or {}).get('kind')
 

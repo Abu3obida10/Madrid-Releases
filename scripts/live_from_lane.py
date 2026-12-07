@@ -16,6 +16,7 @@ import argparse, datetime as dt, json, os, sys, time, urllib.request
 
 from feed_stamp import save_feed
 from live_identity import rekey_rows, row_canon, row_ids, row_key
+import resolve_channel_ids as R
 
 DEFAULT_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
 
@@ -296,6 +297,10 @@ def main():
           % (keyed, keyed_collisions))
     # owner 2026-12-07: the marker is derived from the content, never hand-set. A row or id change under an
     # unmoved stamp is invisible to a cache keyed on the stamp, and that has now cost us twice.
+    # owner 2026-12-07 (parent): the live row carried channel_ar and no id, so the app could not draw a channel
+    # logo for a match in progress. The id is resolved from the registry here, on every mirror run, and a name that
+    # does not resolve keeps the reason on the row.
+    R.add_channel_ids(live.get('rows') or [])
     ch, stamp = save_feed(p, live)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file

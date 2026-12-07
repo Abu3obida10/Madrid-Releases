@@ -12,6 +12,7 @@ import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, ur
 
 from feed_stamp import save_feed
 from live_identity import row_canon, row_ids, row_key
+import resolve_channel_ids as R
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST_URL = 'https://www.ysscores.com/ar/fixtures'
@@ -200,6 +201,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                          state='single_source_ys', source_url=url, read_at_utc=iso(dt.datetime.now(dt.timezone.utc)))
         except Stop as e:
             stopped = str(e)
+    resolved = R.add_channel_ids(list(rows.values()))
     out = dict(
         block='match_live', schema='match_live v1: keyed by match_key and ys_match_id; status not_started|live|finished; minute is the source text as printed',
         source='ysscores match pages (one GET per page, 62 s apart, stop on 403/429) joined to match_channels.json',

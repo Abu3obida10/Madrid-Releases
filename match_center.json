@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T19:17:47Z",
+ "updated_at": "2026-12-07T19:34:15Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -39854,7 +39854,7 @@
     "competition_ar": "دوري أبطال آسيا للنخبة",
     "maps_to": "دوري أبطال آسيا للنخبة"
    },
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
    "score_home": 3,
    "score_away": 2,
    "source_url": "https://www.filgoal.com/matches/376743",
@@ -40111,7 +40111,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-07T19:17:46.854Z",
+    "as_of": "2026-12-07T19:34:14.189Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -40183,11 +40183,15 @@
     "competition_ar": "دوري أبطال آسيا للنخبة",
     "maps_to": "دوري أبطال آسيا للنخبة"
    },
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
    "score_home": 0,
    "score_away": 0,
-   "minute": 45,
-   "status_note": "45'"
+   "minute": 61,
+   "status_note": "61'",
+   "scorers": {
+    "home": [],
+    "away": []
+   }
   },
   {
    "match_key": "2026-12-07|17:30|ys:7881|ys:7943",
@@ -40207,7 +40211,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-07T19:17:46.854Z",
+    "as_of": "2026-12-07T19:10:17.815Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -40262,11 +40266,11 @@
     "competition_ar": "الدوري الإيطالي",
     "maps_to": "الدوري الإيطالي"
    },
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
+   "read_at_utc": "2026-12-07T19:10:45Z",
    "score_home": 2,
    "score_away": 1,
    "minute": 86,
-   "status_note": "86'",
+   "status_note": "79'",
    "scorers": {
     "home": [],
     "away": []
@@ -40290,7 +40294,7 @@
    "score": {
     "home": 5,
     "away": 1,
-    "as_of": "2026-12-07T19:17:46.854Z",
+    "as_of": "2026-12-07T19:34:14.189Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -40338,9 +40342,9 @@
    },
    "score_home": 5,
    "score_away": 1,
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
-   "minute": 45,
-   "status_note": "45'",
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
+   "minute": 62,
+   "status_note": "61'",
    "scorers": {
     "home": [],
     "away": []
@@ -40368,7 +40372,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-07T19:17:46.854Z",
+    "as_of": "2026-12-07T19:34:14.189Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -40423,9 +40427,9 @@
    },
    "score_home": 0,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
-   "minute": 45,
-   "status_note": "45'"
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
+   "minute": 58,
+   "status_note": "58'"
   },
   {
    "match_key": "2026-12-07|19:45|ys:8535|ys:8529",
@@ -43995,16 +43999,21 @@
    "match_key": "2026-12-07|19:30|ys:4096|ys:9819",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": null,
+   "minute": 5,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": null,
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
    "referee_ar": null,
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
+   "score": {
+    "home": 0,
+    "away": 1,
+    "as_of": "2026-12-07T19:34:14.189Z",
+    "source": "live-lane/unstated"
+   },
+   "score_away": 1,
+   "score_home": 0,
    "scorers": {
     "home": [],
     "away": []
@@ -44013,10 +44022,10 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": null,
-   "state": "not_started",
+   "state": "worker_derived",
    "stats": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "live",
+   "status_note": "5'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -44027,8 +44036,8 @@
     "competition_ar": "كأس الاتحاد الإنجليزي",
     "maps_to": "كأس الاتحاد الإنجليزي"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل"
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها"
   },
   {
    "alias_patch": null,
@@ -44155,7 +44164,7 @@
    "note": null,
    "opponent_conflict": null,
    "read_at_utc": null,
-   "referee_ar": null,
+   "referee_ar": "أنزوني رودريغز",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -44182,7 +44191,11 @@
     "competition_ar": "الدوري البرتغالي الممتاز"
    },
    "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل"
+   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
+   "referee_ar_provenance": {
+    "source": "ysscores_ref",
+    "source_label": "channel_ys_layer.json"
+   }
   },
   {
    "alias_patch": null,
@@ -44843,13 +44856,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-07T19:17:46.854Z",
+    "as_of": "2026-12-07T19:34:14.189Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -44928,13 +44941,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
    "referee_ar": "روساريو أبيسو",
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-07T19:17:46.854Z",
+    "as_of": "2026-12-07T19:34:14.189Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -45041,13 +45054,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-07T19:17:46.854Z",
+    "as_of": "2026-12-07T19:34:14.189Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -45148,17 +45161,17 @@
    "match_key": "2026-12-07|18:00|ys:9939|ys:8487",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 61,
+   "minute": 77,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
    "referee_ar": "مورتن كروغ",
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T19:17:46.854Z",
+    "as_of": "2026-12-07T19:34:14.189Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -45175,7 +45188,7 @@
    "state": "appended_by_mirror",
    "stats": null,
    "status": "live",
-   "status_note": "61'",
+   "status_note": "77'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "scheduled",
@@ -45475,22 +45488,22 @@
    "match_key": "2026-12-07|18:00|ys:8243|ys:8025",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 60,
+   "minute": 77,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T19:17:46.854Z",
+   "read_at_utc": "2026-12-07T19:34:14.189Z",
    "referee_ar": "بيوتر لاسيك",
    "round_ar": null,
    "score": {
-    "home": 0,
+    "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T19:17:46.854Z",
+    "as_of": "2026-12-07T19:34:14.189Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
    "score_away": 0,
-   "score_home": 0,
+   "score_home": 2,
    "scorers": {
     "home": [],
     "away": []
@@ -45502,7 +45515,7 @@
    "state": "appended_by_mirror",
    "stats": null,
    "status": "live",
-   "status_note": "60'",
+   "status_note": "77'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "scheduled",
@@ -48921,10 +48934,10 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T19:17:47Z",
+ "updated": "2026-12-07T19:34:15Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-07T19:17:47Z",
+  "decided_at": "2026-12-07T19:34:15Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "d615c48be61ba81ac147139e73ec9eadf353af734107c4440d7f41664b16ca11",
   "alias_table_competitions_followed": 34,

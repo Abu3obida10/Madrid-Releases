@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T12:40:32Z",
+ "updated_at": "2026-12-07T12:42:04Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -98,7 +98,15 @@
      "why": "kickoff 2027-01-15 17:00 is not the row's 2026-11-29 16:00"
     }
    ],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-01|10:00|ys:8699|ys:614354",
@@ -249,7 +257,15 @@
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|10:00|ys:109373|ys:198616",
@@ -385,7 +401,15 @@
    "channel_primary": "بي إن سبورت 4",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|10:00|ys:4688|ys:6454",
@@ -507,7 +531,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|12:15|ys:4177|ys:421346",
@@ -630,7 +662,15 @@
    "channel_primary": "بي إن سبورت 6",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|12:15|ys:165243|ys:8542",
@@ -753,7 +793,15 @@
    "channel_primary": "بي إن سبورت 7",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|12:15|ys:165228|ys:133900",
@@ -842,7 +890,15 @@
    "channel_primary": "بي إن سبورت 5",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|12:30|ys:5972|ys:1068865",
@@ -970,7 +1026,15 @@
    "channel_primary": "الكأس 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|12:30|ys:685307|ys:2464951",
@@ -1117,7 +1181,15 @@
    "channel_primary": "الكأس 7",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|13:00|ys:5974|ys:78792",
@@ -1246,7 +1318,15 @@
    "channel_primary": "الكأس 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|13:30|ys:6593|ys:5966",
@@ -1399,7 +1479,15 @@
    "channel_primary": "الكأس 8",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|14:30|ys:201142|ys:265236",
@@ -1528,7 +1616,15 @@
    "channel_primary": "الكأس 9",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|15:00|ys:687954|ys:205189",
@@ -1654,7 +1750,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Max",
-   "channel_as_listed": "On Sport Max"
+   "channel_as_listed": "On Sport Max",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|15:00|ys:1763776|ys:78797",
@@ -1789,7 +1893,15 @@
    "channel_primary": "الكأس 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|15:30|ys:74659|ys:1763780",
@@ -1906,7 +2018,15 @@
    "channel_primary": "الكأس 7",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|15:30|ys:482939|ys:180621",
@@ -2039,7 +2159,15 @@
    "channel_primary": "الكأس 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|17:00|ys:8150|ys:8722",
@@ -2200,7 +2328,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "أبوظبي HD2",
-   "channel_as_listed": "أبوظبي HD2"
+   "channel_as_listed": "أبوظبي HD2",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|17:00|ys:10269|ys:8480",
@@ -2337,7 +2473,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "أبوظبي HD1",
-   "channel_as_listed": "أبوظبي HD1"
+   "channel_as_listed": "أبوظبي HD1",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|18:00|ys:161849|ys:8581",
@@ -2467,7 +2611,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|18:00|ys:517894|ys:797212",
@@ -2615,7 +2767,15 @@
    "channel_primary": "أون سبورت",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|18:00|ys:96927|ys:8696",
@@ -2758,7 +2918,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|18:30|ys:96925|ys:7732",
@@ -3177,7 +3345,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|19:00|ys:8005|ys:494050",
@@ -3465,7 +3641,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "أبوظبي HD1",
-   "channel_as_listed": "أبوظبي HD1"
+   "channel_as_listed": "أبوظبي HD1",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|19:45|ys:9788|ys:8262",
@@ -3602,7 +3786,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "أبوظبي HD2",
-   "channel_as_listed": "أبوظبي HD2"
+   "channel_as_listed": "أبوظبي HD2",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|20:00|ys:8669|ys:9902",
@@ -3730,7 +3922,15 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|20:00|ys:8636|ys:10233",
@@ -3854,7 +4054,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC Action",
-   "channel_as_listed": "MBC Action"
+   "channel_as_listed": "MBC Action",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|20:00|ys:8356|ys:9866",
@@ -3984,7 +4192,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|20:00|ys:189639|ys:8370",
@@ -4151,7 +4367,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|20:00|ys:8554|ys:10268",
@@ -4317,7 +4541,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|20:00|ys:8388|ys:8315",
@@ -4447,7 +4679,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-01|20:00|ys:1686598|ys:8603",
@@ -4590,7 +4830,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|10:00|ys:92630|ys:6230",
@@ -4732,7 +4980,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|10:00|ys:46038|ys:6582",
@@ -4860,7 +5116,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|10:00|ys:743070|ys:165196",
@@ -4983,7 +5247,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|12:15|ys:165255|ys:4397",
@@ -5113,7 +5385,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|15:00|ys:608449|ys:101752",
@@ -5230,7 +5510,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Max",
-   "channel_as_listed": "On Sport Max"
+   "channel_as_listed": "On Sport Max",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|15:00|ys:178268|ys:101754",
@@ -5351,7 +5639,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Plus",
-   "channel_as_listed": "On Sport Plus"
+   "channel_as_listed": "On Sport Plus",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|17:00|ys:8350|ys:8358",
@@ -5486,7 +5782,15 @@
    "channel_primary": "أبو ظبي الرياضية 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|17:00|ys:8178|ys:178475",
@@ -5662,7 +5966,15 @@
    "channel_primary": "أبو ظبي الرياضية 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|17:30|ys:357259|ys:8385",
@@ -5939,7 +6251,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|18:00|ys:103017|ys:316504",
@@ -6055,7 +6375,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Max",
-   "channel_as_listed": "On Sport Max"
+   "channel_as_listed": "On Sport Max",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|18:00|ys:4701|ys:9783",
@@ -6205,7 +6533,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|18:00|ys:8229|ys:8372",
@@ -6332,7 +6668,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|18:00|ys:585662|ys:205190",
@@ -6447,7 +6791,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|19:00|ys:9865|ys:7878",
@@ -6563,7 +6915,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|19:00|ys:8288|ys:9867",
@@ -7381,7 +7741,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|19:30|ys:8667|ys:10203",
@@ -7511,7 +7879,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|19:30|ys:8650|ys:8472",
@@ -7647,7 +8023,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|19:30|ys:8456|ys:8463",
@@ -7772,7 +8156,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|19:45|ys:8284|ys:9925",
@@ -7913,7 +8305,15 @@
    "channel_primary": "الشارقة الرياضية",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|19:45|ys:9810|ys:9789",
@@ -8076,7 +8476,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "أبوظبي HD1",
-   "channel_as_listed": "أبوظبي HD1"
+   "channel_as_listed": "أبوظبي HD1",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|19:45|ys:8548|ys:9938",
@@ -8346,7 +8754,15 @@
    "channel_primary": "أبو ظبي الرياضية 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|20:00|ys:189674|ys:8661",
@@ -8596,7 +9012,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC Action",
-   "channel_as_listed": "MBC Action"
+   "channel_as_listed": "MBC Action",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|20:00|ys:8228|ys:10205",
@@ -8734,7 +9158,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|20:00|ys:474525|ys:9910",
@@ -8864,7 +9296,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|20:15|ys:10252|ys:8668",
@@ -9000,7 +9440,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|20:15|ys:8678|ys:10204",
@@ -9113,7 +9561,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|20:15|ys:9937|ys:9825",
@@ -9243,7 +9699,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|20:15|ys:10261|ys:10260",
@@ -9394,7 +9858,15 @@
      "why": "kickoff 2027-01-07 20:00 is not the row's 2026-12-02 20:15"
     }
    ],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|20:30|ys:8634|ys:9906",
@@ -9530,7 +10002,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-02|23:00|ys:10077|ys:10089",
@@ -9936,7 +10416,15 @@
    "channel_primary": "بي إن سبورت 5",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|10:00|ys:67366|ys:165169",
@@ -10070,7 +10558,15 @@
    "channel_primary": "بي إن سبورت 4",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|10:00|ys:194011|ys:67386",
@@ -10205,7 +10701,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|10:00|ys:6628|ys:542025",
@@ -10327,7 +10831,15 @@
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|12:15|ys:165165|ys:1114226",
@@ -10460,7 +10972,15 @@
     "channel_alt": "بي إن سبورت",
     "channel_others": []
    },
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|12:15|ys:202520|ys:164734",
@@ -10588,7 +11108,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|12:30|ys:316480|ys:101767",
@@ -10801,7 +11329,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Plus",
-   "channel_as_listed": "On Sport Plus"
+   "channel_as_listed": "On Sport Plus",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|12:30|ys:581345|ys:101746",
@@ -10899,7 +11435,15 @@
    "channel_primary": "أون سبورت",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|12:30|ys:1702513|ys:316468",
@@ -11139,7 +11683,15 @@
    "channel_primary": "الكأس 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|14:00|ys:5941|ys:78789",
@@ -11292,7 +11844,15 @@
    "channel_primary": "الكأس 7",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|14:40|ys:101916|ys:101915",
@@ -11414,7 +11974,15 @@
    "channel_primary": "ثمانية 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|14:45|ys:205686|ys:150414",
@@ -11550,7 +12118,15 @@
    "channel_primary": "ثمانية 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|15:00|ys:5977|ys:482938",
@@ -11678,7 +12254,15 @@
    "channel_primary": "الكأس 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|15:00|ys:139526|ys:101757",
@@ -11793,7 +12377,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Max",
-   "channel_as_listed": "On Sport Max"
+   "channel_as_listed": "On Sport Max",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|16:00|ys:6585|ys:120233",
@@ -11915,7 +12507,15 @@
    "channel_primary": "الكأس 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|17:30|ys:2529|ys:1787233",
@@ -12050,7 +12650,15 @@
    "channel_primary": "ثمانية 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|18:00|ys:1394299|ys:8302",
@@ -12223,7 +12831,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|18:00|ys:189689|ys:8305",
@@ -12347,7 +12963,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|18:00|ys:101747|ys:101766",
@@ -12471,7 +13095,15 @@
    "channel_primary": "أون سبورت",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|20:00|ys:189807|ys:9864",
@@ -12596,7 +13228,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|20:00|ys:9885|ys:7943",
@@ -12733,7 +13373,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC Action",
-   "channel_as_listed": "MBC Action"
+   "channel_as_listed": "MBC Action",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|20:00|ys:7799|ys:10267",
@@ -12863,7 +13511,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|20:00|ys:8394|ys:7876",
@@ -13001,7 +13657,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|20:00|ys:189624|ys:8371",
@@ -13137,7 +13801,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-03|20:00|ys:8586|ys:9879",
@@ -13266,7 +13938,15 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|12:30|ys:101764|ys:316465",
@@ -13580,7 +14260,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Max",
-   "channel_as_listed": "On Sport Max"
+   "channel_as_listed": "On Sport Max",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|12:30|ys:1413128|ys:1229450",
@@ -13778,7 +14466,15 @@
    "channel_primary": "أون سبورت",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|12:40|ys:1699505|ys:1523706",
@@ -13919,7 +14615,15 @@
    "channel_primary": "ثمانية 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|12:55|ys:550433|ys:8577",
@@ -14061,7 +14765,15 @@
    "channel_primary": "ثمانية 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|13:00|ys:685307|ys:482939",
@@ -14195,7 +14907,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|15:00|ys:6593|ys:74659",
@@ -14318,7 +15038,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|15:15|ys:2530|ys:205687",
@@ -14449,7 +15177,15 @@
    "channel_primary": "ثمانية 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|16:00|ys:149599|ys:165091",
@@ -14571,7 +15307,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|16:00|ys:78792|ys:78797",
@@ -14706,7 +15450,15 @@
    "channel_primary": "الكأس 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|17:00|ys:8637|ys:2166",
@@ -14864,7 +15616,15 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|17:30|ys:101918|ys:101919",
@@ -14988,7 +15748,15 @@
    "channel_alt": null,
    "channel_others": [],
    "team_id_note": "correction: ys:101714 is القادسية الكويتي; ys:101919 is القادسية السعودي (h1 القادسية السعودي - السعودية)",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|18:30|ys:10008|ys:10013",
@@ -15269,7 +16037,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|19:00|ys:6414|ys:8674",
@@ -15528,7 +16304,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|19:30|ys:282358|ys:8484",
@@ -15780,7 +16564,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "StarzPlay",
-   "channel_as_listed": "StarzPlay"
+   "channel_as_listed": "StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|19:45|ys:9941|ys:9847",
@@ -15931,7 +16723,15 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|19:45|ys:8676|ys:8645",
@@ -16195,7 +16995,15 @@
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|20:00|ys:8657|ys:8654",
@@ -16330,7 +17138,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:10260|ys:8669",
@@ -16478,7 +17294,15 @@
      "why": "kickoff 2026-12-05 16:35 is not the row's 2026-12-05 15:00"
     }
    ],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|15:15|ys:8315|ys:8633",
@@ -16544,7 +17368,15 @@
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:165110|ys:101745",
@@ -16610,7 +17442,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-08|20:00|ys:10260|ys:178475",
@@ -16657,7 +17497,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -16703,7 +17551,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-10|18:00|ys:101752|ys:101745",
@@ -16750,7 +17606,11 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-13|19:00|ys:9826|ys:10260",
@@ -17545,7 +18405,11 @@
      "why": "kickoff 2026-12-02 20:15 is not the row's 2027-01-07 20:00"
     }
    ],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2027-01-08|17:00|ys:102049|ys:101745",
@@ -17781,7 +18645,11 @@
      "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 17:00"
     }
    ],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2027-01-16|17:30|ys:10252|ys:10260",
@@ -18241,7 +19109,15 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8678|ys:8667",
@@ -18307,7 +19183,15 @@
    "channel_primary": "بي إن سبورت 6",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:10252|ys:9826",
@@ -18398,7 +19282,15 @@
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8463|ys:9902",
@@ -18471,7 +19363,15 @@
    "channel_primary": "بي إن سبورت 5",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|17:30|ys:10203|ys:10204",
@@ -18521,7 +19421,15 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|20:00|ys:9937|ys:8456",
@@ -18588,7 +19496,15 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|13:00|ys:8696|ys:9783",
@@ -18661,7 +19577,15 @@
    "channel_primary": "بي إن سبورت 4",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:15|ys:8370|ys:8581",
@@ -18736,7 +19660,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "BEIN SPORTS XTRA 1",
-   "channel_as_listed": "BEIN SPORTS XTRA 1"
+   "channel_as_listed": "BEIN SPORTS XTRA 1",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|17:30|ys:10205|ys:8560",
@@ -18815,7 +19747,15 @@
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|20:00|ys:8634|ys:9910",
@@ -18900,7 +19840,15 @@
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|14:00|ys:6504|ys:10171",
@@ -18968,7 +19916,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "stc tv / StarzPlay",
-   "channel_as_listed": "stc tv / StarzPlay"
+   "channel_as_listed": "stc tv / StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|17:00|ys:9891|ys:8636",
@@ -19073,7 +20029,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "stc tv / StarzPlay",
-   "channel_as_listed": "stc tv / StarzPlay"
+   "channel_as_listed": "stc tv / StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|19:45|ys:9875|ys:9888",
@@ -19135,7 +20099,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "stc tv / StarzPlay",
-   "channel_as_listed": "stc tv / StarzPlay"
+   "channel_as_listed": "stc tv / StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|14:30|ys:8406|ys:8722",
@@ -19203,7 +20175,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|14:30|ys:8178|ys:9788",
@@ -19284,7 +20264,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|14:30|ys:8358|ys:8226",
@@ -19353,7 +20341,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|14:30|ys:178475|ys:9905",
@@ -19434,7 +20430,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|14:30|ys:8149|ys:9790",
@@ -19509,7 +20513,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|17:30|ys:9810|ys:8697",
@@ -19584,7 +20596,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|16:15|ys:8639|ys:8583",
@@ -19651,7 +20671,15 @@
    "channel_primary": "بي إن سبورت 8",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|19:45|ys:8588|ys:9746",
@@ -19711,7 +20739,15 @@
    "channel_primary": "بي إن سبورت 8",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|19:45|ys:9829|ys:8121",
@@ -19784,7 +20820,15 @@
    "channel_primary": "بي إن سبورت 6",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|19:45|ys:6379|ys:8682",
@@ -19834,7 +20878,15 @@
    "channel_primary": "بي إن سبورت 4",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|19:45|ys:9848|ys:8689",
@@ -19900,7 +20952,15 @@
    "channel_primary": "بي إن سبورت 5",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|12:15|ys:582749|ys:177356",
@@ -20041,7 +21101,15 @@
    "channel_primary": "ثمانية 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|14:40|ys:582739|ys:101911",
@@ -20144,7 +21212,15 @@
    "channel_primary": "ثمانية 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|13:00|ys:7866|ys:316652",
@@ -20194,7 +21270,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|16:00|ys:102102|ys:165084",
@@ -20254,7 +21338,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|19:00|ys:102043|ys:102769",
@@ -20333,7 +21425,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|13:00|ys:102134|ys:164856",
@@ -20395,7 +21495,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "BEIN SPORTS XTRA 1",
-   "channel_as_listed": "BEIN SPORTS XTRA 1"
+   "channel_as_listed": "BEIN SPORTS XTRA 1",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|13:00|ys:1171766|ys:101633",
@@ -20473,7 +21581,15 @@
    "channel_primary": "بي إن سبورت 9",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|19:00|ys:102199|ys:102035",
@@ -20539,7 +21655,15 @@
    "channel_primary": "بي إن سبورت 9",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:9786|ys:8680",
@@ -21729,7 +22853,15 @@
    "channel_primary": "بي إن سبورت 4",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:30|ys:10214|ys:9772",
@@ -21869,7 +23001,15 @@
    "channel_primary": "منصة شاشا",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|18:00|ys:1567|ys:9773",
@@ -22010,7 +23150,15 @@
    "channel_primary": "منصة شاشا",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|12:30|ys:8559|ys:8655",
@@ -22151,7 +23299,15 @@
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|12:30|ys:8427|ys:10003",
@@ -22922,7 +24078,11 @@
    "kickoff_state": "single_source",
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "BEIN SPORTS XTRA 2",
-   "channel_as_listed": "BEIN SPORTS XTRA 2"
+   "channel_as_listed": "BEIN SPORTS XTRA 2",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8602|ys:8466",
@@ -23222,7 +24382,15 @@
    "channel_primary": "دبي الرياضية 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|20:00|ys:6422|ys:6413",
@@ -23783,6 +24951,14 @@
     "channel_primary": "بي إن سبورت 5",
     "channel_alt": null,
     "channel_others": []
+   },
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -23848,6 +25024,14 @@
     "channel_primary": "بي إن سبورت 1",
     "channel_alt": null,
     "channel_others": []
+   },
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -23919,6 +25103,10 @@
     "channel_primary": "بي إن سبورت 1",
     "channel_alt": null,
     "channel_others": []
+   },
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
    }
   },
   {
@@ -23984,7 +25172,15 @@
    "channel_primary": "بي إن سبورت 4",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|17:30|ys:8305|ys:10267",
@@ -24055,7 +25251,15 @@
    "channel_primary": "بي إن سبورت 4",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|11:30|ys:10233|ys:9804",
@@ -24136,7 +25340,11 @@
    "kickoff_state": "single_source",
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "stc tv / StarzPlay",
-   "channel_as_listed": "stc tv / StarzPlay"
+   "channel_as_listed": "stc tv / StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-12-06|14:00|ys:8543|ys:8524",
@@ -24217,7 +25425,11 @@
    "kickoff_state": "single_source",
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "stc tv / StarzPlay",
-   "channel_as_listed": "stc tv / StarzPlay"
+   "channel_as_listed": "stc tv / StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-12-06|17:00|ys:9885|ys:8600",
@@ -24297,7 +25509,11 @@
    "kickoff_state": "single_source",
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "stc tv / StarzPlay",
-   "channel_as_listed": "stc tv / StarzPlay"
+   "channel_as_listed": "stc tv / StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-12-06|19:45|ys:8564|ys:10167",
@@ -24363,7 +25579,15 @@
    },
    "channel_as_listed": "StarzPlay",
    "commentator_state": "announced",
-   "commentator_ar_previous": "StarzPlay"
+   "commentator_ar_previous": "StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|14:30|ys:10189|ys:9789",
@@ -24432,7 +25656,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد رياضة",
-   "channel_as_listed": "MBC شاهد رياضة"
+   "channel_as_listed": "MBC شاهد رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|16:30|ys:8232|ys:10269",
@@ -24530,7 +25762,11 @@
    "channel_others": [],
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "MBC شاهد رياضة",
-   "channel_as_listed": "MBC شاهد رياضة"
+   "channel_as_listed": "MBC شاهد رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-12-06|14:00|ys:10242|ys:9748",
@@ -24608,7 +25844,15 @@
    },
    "kickoff_state": "single_source",
    "channel_as_listed": "beIN Xtra 1",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|16:15|ys:9851|ys:8521",
@@ -24711,7 +25955,15 @@
    "channel_primary": "بي إن سبورت 5",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|19:45|ys:8592|ys:9831",
@@ -24774,7 +26026,15 @@
     "channel_alt": null,
     "channel_others": []
    },
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:822400|ys:165086",
@@ -24837,7 +26097,15 @@
     "channel_others": []
    },
    "channel_as_listed": "beIN Xtra 3",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:1799393|ys:101668",
@@ -24918,7 +26186,15 @@
     "channel_others": []
    },
    "channel_as_listed": "beIN Xtra 2",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:164919|ys:517894",
@@ -24998,7 +26274,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "BEIN SPORTS 7",
-   "channel_as_listed": "BEIN SPORTS 7"
+   "channel_as_listed": "BEIN SPORTS 7",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|19:00|ys:1111245|ys:8153",
@@ -25076,7 +26360,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:1379116|ys:101628",
@@ -25160,7 +26452,15 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:1426272|ys:102106",
@@ -25245,7 +26545,15 @@
    "channel_primary": "بي إن سبورت 8",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|12:15|ys:1114695|ys:8483",
@@ -25648,7 +26956,11 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:9752|ys:357274",
@@ -25720,7 +27032,15 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": "announced",
-   "commentator_ar_previous": "بي إن سبورت 6"
+   "commentator_ar_previous": "بي إن سبورت 6",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|12:00|ys:8191|ys:8411",
@@ -25788,7 +27108,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|11:15|ys:10228|ys:7788",
@@ -25934,7 +27262,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|13:30|ys:6433|ys:8611",
@@ -26008,7 +27344,15 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|15:45|ys:10217|ys:10218",
@@ -26376,7 +27720,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Plus",
-   "channel_as_listed": "On Sport Plus"
+   "channel_as_listed": "On Sport Plus",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|12:30|ys:1786755|ys:2097026",
@@ -26593,7 +27945,15 @@
      "method": "attested",
      "note": "one name wins: the short spelling becomes an alias of the Arabic name the competition is known by"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|10:30|ys:281467|ys:1569",
@@ -26654,7 +28014,11 @@
    "status_raw": "scheduled",
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "beIN Sports HD 2 TR",
-   "channel_as_listed": "beIN Sports HD 2 TR"
+   "channel_as_listed": "beIN Sports HD 2 TR",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:7800|ys:4681",
@@ -26714,7 +28078,11 @@
    "kickoff_state": "single_source",
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "beIN Sports HD 2 TR",
-   "channel_as_listed": "beIN Sports HD 2 TR"
+   "channel_as_listed": "beIN Sports HD 2 TR",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:316413|ys:102107",
@@ -26784,7 +28152,11 @@
    "channel_others": [],
    "alias_patch": "canon n:البنزرتي -> ys:102107 (ysscores team page https://www.ysscores.com/ar/team/102107/Club-Athl%c3%a9tique-Bizertin - h1 'النادي البنزرتي  - تونس' (exact match to 'البنزرتي'))",
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:9931|ys:9777",
@@ -26991,7 +28363,11 @@
    "channel_others": [],
    "alias_patch": "canon n:مستقبل المرسي -> ys:102105 (ysscores team page https://www.ysscores.com/ar/team/102105/AS-Marsa - h1 'مستقبل بالمرسى  - تونس' (near match to 'مستقبل المرسى'))",
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|13:30|ys:90073|ys:149599",
@@ -27470,7 +28846,11 @@
    "channel_others": [],
    "alias_patch": "canon n:الوداد الرياضي -> ys:102050 (ysscores team page https://www.ysscores.com/ar/team/102050/Wydad-Casablanca - h1 'الوداد الرياضي  - المغرب' (exact match to 'الوداد الرياضي'))",
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|17:00|ys:1323940|ys:722265",
@@ -27529,7 +28909,11 @@
    "status_raw": "scheduled",
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "Apple TV",
-   "channel_as_listed": "Apple TV"
+   "channel_as_listed": "Apple TV",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-12-06|18:00|ys:101630|ys:1531341",
@@ -27604,7 +28988,11 @@
    "channel_others": [],
    "alias_patch": "canon n:نجم بن عكنون -> ys:1531341 (ysscores team page https://www.ysscores.com/ar/team/1531341/ES-Ben-Aknoun - h1 'بن عكنون  - الجزائر' (near match to 'نجم بن عكنون'))",
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|18:00|ys:102044|ys:320835",
@@ -27666,7 +29054,11 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|18:00|ys:7842|ys:7844",
@@ -27843,7 +29235,15 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|20:00|ys:102036|ys:316657",
@@ -27898,7 +29298,11 @@
    "channel_others": [],
    "alias_patch": "canon n:اتحاد طنجه -> ys:316657 (ysscores team page https://www.ysscores.com/ar/team/316657/Ittihad-Tanger - h1 'إتحاد طنجة  - المغرب' (exact match to 'اتحاد طنجة'))",
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|20:30|ys:1634|ys:1786",
@@ -28065,7 +29469,11 @@
      "why": "kickoff 2026-12-06 12:00 is not the row's 2026-12-06 12:20"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|12:00|ys:67810243|ys:1896040",
@@ -28153,7 +29561,11 @@
      "why": "kickoff 2026-12-06 12:20 is not the row's 2026-12-06 12:00"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|12:35|ys:1793879|ys:59613672",
@@ -28234,7 +29646,11 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": null
+   "commentator_state": null,
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|15:20|ys:1017737|ys:582759",
@@ -28303,7 +29719,11 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "commentator_state": null
+   "commentator_state": null,
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|01:30|ys:867280|ys:1427963",
@@ -28355,7 +29775,11 @@
    "kickoff_state": "single_source",
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "Apple TV",
-   "channel_as_listed": "Apple TV"
+   "channel_as_listed": "Apple TV",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-11-29|03:45|ys:307690|ys:6399",
@@ -28410,7 +29834,11 @@
    "kickoff_state": "single_source",
    "commentator_state": "not_announced_yet",
    "channel_ar_previous": "Apple TV",
-   "channel_as_listed": "Apple TV"
+   "channel_as_listed": "Apple TV",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-11-29|11:15|ys:10217|ys:9908",
@@ -28524,7 +29952,15 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "StarzPlay",
-   "channel_as_listed": "StarzPlay"
+   "channel_as_listed": "StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|12:00|ys:8668|ys:8650",
@@ -28573,7 +30009,15 @@
    "source_url": "https://www.filgoal.com/matches/375608",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|12:30|ys:582823|ys:67810243",
@@ -28625,7 +30069,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|13:00|ys:101904|ys:101898",
@@ -28675,7 +30127,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|13:00|ys:10267|ys:8371",
@@ -28724,7 +30184,15 @@
    "source_url": "https://www.filgoal.com/matches/375520",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|13:00|ys:164856|ys:1171766",
@@ -28774,7 +30242,15 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "beIN SPORTS XTRA 3",
-   "channel_as_listed": "beIN SPORTS XTRA 3"
+   "channel_as_listed": "beIN SPORTS XTRA 3",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|13:00|ys:165086|ys:7866",
@@ -28824,7 +30300,15 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "beIN SPORTS XTRA 1",
-   "channel_as_listed": "beIN SPORTS XTRA 1"
+   "channel_as_listed": "beIN SPORTS XTRA 1",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|13:30|ys:6422|ys:10228",
@@ -28947,7 +30431,15 @@
      "method": "transliteration",
      "note": "transliteration of the Dutch name"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|14:00|ys:7943|ys:9875",
@@ -29010,7 +30502,15 @@
      "method": "transliteration",
      "note": "transliteration"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|14:00|ys:8583|ys:8592",
@@ -29059,7 +30559,15 @@
    "source_url": "https://www.filgoal.com/matches/377899",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|14:05|ys:10204|ys:10261",
@@ -29111,7 +30619,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "alias_patch": "canon n:نيوكاسل -> ys:10261 (ysscores team page https://www.ysscores.com/ar/team/10261/Newcastle-United - h1 'نيوكاسل يونايتد  - إنجلترا' (exact match to 'نيوكاسل'))",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|14:05|ys:8472|ys:8586",
@@ -29160,7 +30676,15 @@
    "source_url": "https://www.filgoal.com/matches/375614",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|14:05|ys:9826|ys:8667",
@@ -29209,7 +30733,15 @@
    "source_url": "https://www.ysscores.com/ar/match/5795527/x",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|14:05|ys:9879|ys:8678",
@@ -29258,7 +30790,15 @@
    "source_url": "https://www.filgoal.com/matches/375610",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|14:20|ys:479157|ys:150412",
@@ -29309,7 +30849,15 @@
    "minute": null,
    "team_id_note": "correction: ys:101916 named a different club; ys:150412 is الشباب الكويتي (h1 الشباب الكويتي - الكويت)",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|14:30|ys:8358|ys:178475",
@@ -29362,7 +30910,15 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|14:50|ys:59613672|ys:463259",
@@ -29414,7 +30970,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|15:00|ys:9860|ys:9925",
@@ -29473,7 +31037,15 @@
      "method": "transliteration",
      "note": "transliteration"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|15:15|ys:9783|ys:8634",
@@ -29522,7 +31094,15 @@
    "source_url": "https://www.filgoal.com/matches/375512",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|15:30|ys:101900|ys:568590",
@@ -29572,7 +31152,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|15:45|ys:102117|ys:102119",
@@ -29634,7 +31222,15 @@
      "why": "kickoff 2026-11-29 15:30 is not the row's 2026-11-29 15:45"
     }
    ],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|15:45|ys:6413|ys:10229",
@@ -29684,7 +31280,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|16:00|ys:101668|ys:1111245",
@@ -29738,7 +31342,15 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "beIN SPORTS XTRA 3",
-   "channel_as_listed": "beIN SPORTS XTRA 3"
+   "channel_as_listed": "beIN SPORTS XTRA 3",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|16:00|ys:102106|ys:1379116",
@@ -29802,7 +31414,15 @@
      "method": "attested",
      "note": "the name the competition is known by in Arabic; the canonical registry lists the old spellings as its aliases"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|16:00|ys:8695|ys:281467",
@@ -29863,7 +31483,15 @@
      "method": "transliteration",
      "note": "transliteration of Saracoğlu"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|16:15|ys:9941|ys:9851",
@@ -29912,7 +31540,15 @@
    "source_url": "https://www.filgoal.com/matches/377900",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|16:30|ys:101650|ys:165214",
@@ -29962,7 +31598,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|16:30|ys:191820|ys:101655",
@@ -30013,7 +31657,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "team_id_note": "correction: the canon named ys:9293991 with no id; ys:101655 is الشرطة العراقي (h1 الشرطة - العراق)",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|16:30|ys:8226|ys:8406",
@@ -30065,7 +31717,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "MBC شاهد | رياضة",
-   "channel_as_listed": "MBC شاهد | رياضة"
+   "channel_as_listed": "MBC شاهد | رياضة",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|16:30|ys:9825|ys:8456",
@@ -30114,7 +31774,15 @@
    "source_url": "https://www.ysscores.com/ar/match/5795525/x",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|16:35|ys:101710|ys:101712",
@@ -30167,7 +31835,15 @@
    "minute": null,
    "team_id_note": "fill: the away side was name-only, the id comes from its own page",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|17:00|ys:8686|ys:6504",
@@ -30228,7 +31904,15 @@
      "method": "transliteration",
      "note": "the Arabic form in common use"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|17:30|ys:9910|ys:10205",
@@ -30277,7 +31961,15 @@
    "source_url": "https://www.ysscores.com/ar/match/5868142/x",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|18:30|ys:9789|ys:8178",
@@ -30305,7 +31997,7 @@
     "ticks_agree": null,
     "verified_source": "ysscores"
    },
-   "channel_ar": "إم بي سي",
+   "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": "arabic",
    "commentator_ar": "محمد حسين",
@@ -30320,16 +32012,16 @@
    "canon": "2026-11-29T18:30:00Z|ys:9789|ys:8178",
    "stadium_ar": "سيغنال إيدونا بارك",
    "referee_ar": "دانيل شلاغير",
-   "channel_primary": "MBC",
+   "channel_primary": null,
    "channel_alt": null,
-   "channel_others": [],
+   "channel_others": null,
    "score_home": 1,
    "score_away": 2,
    "source_url": "https://www.filgoal.com/matches/376363",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "commentator_state": "announced",
-   "channel_ar_previous": "MBC",
+   "channel_ar_previous": "إم بي سي",
    "channel_as_listed": "MBC",
    "stadium_ar_renamed_from": "Signal Iduna Park",
    "name_correction_notes": [
@@ -30340,7 +32032,26 @@
      "method": "transliteration",
      "note": "transliteration"
     }
-   ]
+   ],
+   "channel_state": "family_only",
+   "channel_lead": [
+    {
+     "family": "MBC",
+     "channel_id": "mbc",
+     "source_label": "d_s29, serverlinksat, onsidear2",
+     "commentator_ar": "محمد حسين",
+     "note": "the source names the broadcaster family, not a channel: recorded as a lead, never rendered"
+    }
+   ],
+   "channel_family_rule": "the source names the broadcaster family, not a channel: recorded as a lead, never rendered",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|19:00|ys:8464|ys:8611",
@@ -30402,7 +32113,15 @@
      "method": "transliteration",
      "note": "transliteration"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|19:00|ys:102769|ys:164919",
@@ -30452,7 +32171,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "team_id_note": "correction, not a fill: ys:2529 is Al Hilal of Saudi Arabia (ysscores canonical slug Al-Hilal-SFC) and ys:102769 is Al Hilal Omdurman (slug Al-Hilal-Club-(Omdurman), page header الهلال - السودان, domestic league الدوري السوداني الممتاز). The row's own match_key already carried ys:102769 while only the canon and the id field said ys:2529, in a CAF Champions League group fixture against حوريا at Stade Amahoro, a competition the Saudi club cannot enter. The canon is moved on the match_channels row as well, because it is copied into match_center on every build.",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|19:00|ys:101628|ys:1426272",
@@ -30512,7 +32239,15 @@
      "method": "attested",
      "note": "the name the competition is known by in Arabic; the canonical registry lists the old spellings as its aliases"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|19:45|ys:10171|ys:9885",
@@ -30571,7 +32306,15 @@
     ]
    },
    "channel_as_listed": "StarzPlay",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|19:45|ys:9748|ys:9829",
@@ -30620,7 +32363,15 @@
    "source_url": "https://www.filgoal.com/matches/377901",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|20:00|ys:8560|ys:8302",
@@ -30669,7 +32420,15 @@
    "source_url": "https://www.filgoal.com/matches/375519",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-29|20:30|ys:9773|ys:9768",
@@ -30728,7 +32487,15 @@
      "method": "transliteration",
      "note": "transliteration of Estádio do Dragão"
     }
-   ]
+   ],
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|12:05|ys:1896040|ys:1699506",
@@ -30780,7 +32547,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "alias_patch": "canon n:الزلفي -> ys:1699506 (ysscores team page https://www.ysscores.com/ar/team/1699506/Al-Zulfi-SFC - h1 'الزلفي  - السعودية' (exact match to 'الزلفي'))",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|12:30|ys:5941|ys:5796",
@@ -30833,7 +32608,15 @@
    "minute": null,
    "alias_patch": "canon n:اوروغواي -> ys:5796 (ysscores team page https://www.ysscores.com/ar/team/5796/Uruguay - h1 'أوروغواي' (exact match to 'أوروغواي'))",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|12:30|ys:5936|ys:5898",
@@ -30886,7 +32669,15 @@
    "minute": null,
    "alias_patch": "canon n:طاجيكستان -> ys:5898 (ysscores team page https://www.ysscores.com/ar/team/5898/Tajikistan - h1 'طاجيكستان' (exact match to 'طاجيكستان'))",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|12:35|ys:582759|ys:272869",
@@ -30938,7 +32729,15 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "alias_patch": "canon n:هجر -> ys:272869 (ysscores team page https://www.ysscores.com/ar/team/272869/Hajer-Club - h1 'هجر  - السعودية' (exact match to 'هجر'))",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|13:00|ys:5977|ys:5965",
@@ -30991,7 +32790,15 @@
    "minute": null,
    "alias_patch": "canon n:موزمبيق -> ys:5965 (ysscores team page https://www.ysscores.com/ar/team/5965/Mozambique - h1 'موزمبيق' (exact match to 'موزمبيق'))",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|13:30|ys:6589|ys:7795",
@@ -31044,7 +32851,15 @@
    "minute": null,
    "alias_patch": "canon n:السعوديه -> ys:7795 (ysscores team page https://www.ysscores.com/ar/team/7795/Saudi-Arabia - h1 'السعودية' (exact match to 'السعودية'))",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|14:20|ys:178837|ys:101714",
@@ -31096,7 +32911,15 @@
    "minute": null,
    "team_id_note": "correction: ys:101919 is القادسية السعودي; ys:101714 is القادسية الكويتي (h1 القادسية الكويتي - الكويت)",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|14:30|ys:120233|ys:6709",
@@ -31148,7 +32971,15 @@
    "minute": null,
    "alias_patch": "canon n:ساحلالعاج -> ys:6709 (ysscores team page https://www.ysscores.com/ar/team/6709/Ivory-Coast - h1 'ساحل العاج' (exact match to 'ساحل العاج'))",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|15:00|ys:6710|ys:78789",
@@ -31201,7 +33032,15 @@
    "minute": null,
    "alias_patch": "canon n:المكسيك -> ys:6710 (ysscores team page https://www.ysscores.com/ar/team/6710/Mexico - h1 'المكسيك' (exact match to 'المكسيك'))",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|15:15|ys:6354|ys:1523707",
@@ -31260,7 +33099,15 @@
     "away": "https://www.ysscores.com/ar/team/1523707/Al-Najma-SC",
     "was": "canon held 2026-12-07 and resolved the same day: the canon named ys:102122 (الوحدة الإماراتي - الإمارات) and the stats key ys:102080 (الوحدة السوري - سوريا) on a Saudi first-division fixture, so the side was left blank rather than letting the fill write a wrong id. Resolved 2026-12-07 by reading both clubs own pages: home ys:6354 الوحدة السعودي - السعودية, away ys:1523707 النجمة السعودي - السعودية. Both ids are bound, the canon names the same pair and the key is the pair the ids give. This flag no longer means do-not-touch."
    },
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|15:30|ys:6585|ys:8700",
@@ -31313,7 +33160,15 @@
    "minute": null,
    "alias_patch": "canon n:اوزبكستان -> ys:8700 (ysscores team page https://www.ysscores.com/ar/team/8700/Uzbekistan - h1 'أوزبكستان' (exact match to 'أوزبكستان'))",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|15:30|h3aa82c0e|h94b11d17",
@@ -31364,7 +33219,15 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|16:00|ys:1925|ys:9752",
@@ -31416,7 +33279,15 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|16:35|ys:101718|ys:479160",
@@ -31469,7 +33340,15 @@
    "minute": null,
    "alias_patch": "canon n:الفحيحيل -> ys:479160 (ysscores team page https://www.ysscores.com/ar/team/479160/Al-Fahaheel-SC - h1 'الفحيحيل  - الكويت' (exact match to 'الفحيحيل'))",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|17:30|ys:9888|ys:8524",
@@ -31520,7 +33399,15 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "StarzPlay",
-   "channel_as_listed": "StarzPlay"
+   "channel_as_listed": "StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|18:00|ys:10188|ys:8637",
@@ -31570,7 +33457,15 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|19:45|ys:8529|ys:8564",
@@ -31622,7 +33517,15 @@
    "kickoff_state": "single_source",
    "commentator_state": "announced",
    "channel_ar_previous": "StarzPlay",
-   "channel_as_listed": "StarzPlay"
+   "channel_as_listed": "StarzPlay",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|20:00|ys:8558|ys:8305",
@@ -31671,7 +33574,15 @@
    "source_url": "https://www.filgoal.com/matches/375514",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-11-30|20:15|ys:212821|ys:10264",
@@ -31783,7 +33694,15 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|12:45|h2dd7acbe|h5ec90146",
@@ -31832,7 +33751,15 @@
    "source_url": "https://www.filgoal.com/matches/378484",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|13:00|ys:568590|ys:101897",
@@ -31881,7 +33808,15 @@
    "source_url": "https://www.filgoal.com/matches/379959",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|13:15|ys:101649|ys:101659",
@@ -31930,7 +33865,15 @@
    "source_url": "https://www.filgoal.com/matches/380141",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|14:00|ys:201142|ys:1068865",
@@ -31980,7 +33923,15 @@
    "source_url": "https://webws.365scores.com/web/game/?gameId=4903973",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|15:00|ys:101599|ys:105952",
@@ -32030,7 +33981,11 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|15:00|ys:101660|ys:6224635",
@@ -32078,7 +34033,15 @@
    "source_url": "https://webws.365scores.com/web/game/?gameId=4806889",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|15:00|ys:1288463|ys:101607",
@@ -32128,7 +34091,11 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|15:25|ys:102123|ys:102119",
@@ -32180,7 +34147,15 @@
    "minute": null,
    "team_id_note": "fill: the away side was name-only, the id comes from its own page",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|15:30|ys:101905|ys:203826",
@@ -32229,7 +34204,15 @@
    "source_url": "https://www.filgoal.com/matches/379960",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|15:30|ys:1680577|ys:79312219",
@@ -32277,7 +34260,15 @@
    "source_url": "https://webws.365scores.com/web/game/?gameId=4806893",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-04|16:35|ys:101714|ys:101718",
@@ -32328,7 +34319,15 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "team_id_note": "correction: ys:101919 is القادسية السعودي; ys:101714 is القادسية الكويتي (h1 القادسية الكويتي - الكويت)",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-05|14:15|ys:101662|ys:191820",
@@ -32908,7 +34907,15 @@
      "why": "kickoff seed 6018593 is not the row's 2026-12-06 14:20"
     }
    ],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:8605|ys:8476",
@@ -32928,7 +34935,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T12:40:32.335Z"
+    "as_of": "2026-12-07T12:42:04.599Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -32942,7 +34949,7 @@
    "referee_ar": "توري هانسن",
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T12:40:32.335Z",
+   "read_at_utc": "2026-12-07T12:42:04.599Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -33059,7 +35066,15 @@
      "why": "kickoff seed 6018592 is not the row's 2026-12-06 16:35"
     }
    ],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-07|13:40|ys:150414|ys:1523706",
@@ -33104,7 +35119,11 @@
     }
    ],
    "channel_as_listed": "قنوات ثمانية",
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "match_key": "2026-12-07|13:45|ys:102141|ys:176352",
@@ -33148,7 +35167,15 @@
    },
    "status_raw": "single-source",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-07|16:00|ys:101919|ys:101904",
@@ -33192,7 +35219,15 @@
    },
    "status_raw": "single-source",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-07|16:00|ys:102111|ys:8577",
@@ -33235,7 +35270,15 @@
    },
    "status_raw": "single-source",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-07|18:15|ys:101614|ys:102145",
@@ -33302,7 +35345,15 @@
      "why": "kickoff 2026-12-07 17:00 is not the row's 2026-12-07 18:15"
     }
    ],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-07|17:30|ys:7881|ys:7943",
@@ -33347,7 +35398,15 @@
    "status_raw": "single-source",
    "kickoff_state": "single_source",
    "channel_as_listed": "StarzPlay",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-07|18:15|ys:101895|ys:101656",
@@ -33388,7 +35447,15 @@
    },
    "status_raw": "single-source",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-07|18:15|ys:2529|ys:102117",
@@ -33432,7 +35499,15 @@
    },
    "status_raw": "single-source",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-07|19:45|ys:8535|ys:8529",
@@ -33474,7 +35549,15 @@
    "status_raw": "single-source",
    "kickoff_state": "single_source",
    "channel_as_listed": "StarzPlay",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-07|20:00|ys:8302|ys:9864",
@@ -33513,7 +35596,15 @@
    "channel_others": [],
    "status_raw": "single-source",
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-23|18:00|ys:8638|ys:8563",
@@ -33596,7 +35687,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Max",
-   "channel_as_listed": "On Sport Max"
+   "channel_as_listed": "On Sport Max",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-08|15:00|ys:687954|ys:178268",
@@ -33630,7 +35729,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Plus",
-   "channel_as_listed": "On Sport Plus"
+   "channel_as_listed": "On Sport Plus",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-08|18:00|ys:608449|ys:101757",
@@ -33664,7 +35771,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Max",
-   "channel_as_listed": "On Sport Max"
+   "channel_as_listed": "On Sport Max",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-09|15:00|ys:103017|ys:517894",
@@ -33698,7 +35813,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Max",
-   "channel_as_listed": "On Sport Max"
+   "channel_as_listed": "On Sport Max",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-09|18:00|ys:797212|ys:316488",
@@ -33732,7 +35855,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "On Sport Max",
-   "channel_as_listed": "On Sport Max"
+   "channel_as_listed": "On Sport Max",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-09|18:00|ys:80591|ys:101762",
@@ -33766,7 +35897,15 @@
    "channel_others": [],
    "commentator_state": "announced",
    "channel_ar_previous": "ON Sport",
-   "channel_as_listed": "ON Sport"
+   "channel_as_listed": "ON Sport",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "match_key": "2026-12-22|15:00|ys:139526|ys:101754",
@@ -34449,17 +36588,17 @@
    "match_key": "2026-12-07|12:15|ys:1699506|ys:582823",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 26,
+   "minute": 27,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T12:40:32.335Z",
+   "read_at_utc": "2026-12-07T12:42:04.599Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T12:40:32.335Z"
+    "as_of": "2026-12-07T12:42:04.599Z"
    },
    "score_away": 0,
    "score_home": 2,
@@ -34480,11 +36619,19 @@
    "state": "worker_derived",
    "stats": null,
    "status": "live",
-   "status_note": "26'",
+   "status_note": "27'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -34548,7 +36695,15 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -34613,7 +36768,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -34678,7 +36841,15 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -34745,7 +36916,15 @@
    "status_raw": "single-source",
    "commentator_state": "announced",
    "channel_ar_previous": "ON Sport",
-   "channel_as_listed": "ON Sport"
+   "channel_as_listed": "ON Sport",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -35200,7 +37379,15 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -35265,7 +37452,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -35330,7 +37525,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -35395,7 +37598,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -35460,7 +37671,15 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -35525,7 +37744,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -35590,7 +37817,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -35655,7 +37890,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -35982,7 +38225,15 @@
    "status_raw": "two-source",
    "commentator_state": "announced",
    "channel_ar_previous": "beIN Xtra 1",
-   "channel_as_listed": "beIN Xtra 1"
+   "channel_as_listed": "beIN Xtra 1",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -36047,7 +38298,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -36112,7 +38371,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -36177,7 +38444,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -36242,7 +38517,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -36307,7 +38590,15 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -36439,7 +38730,11 @@
    "status_raw": "single-source",
    "commentator_state": null,
    "channel_ar_previous": "beIN Sports HD 1 TR",
-   "channel_as_listed": "beIN Sports HD 1 TR"
+   "channel_as_listed": "beIN Sports HD 1 TR",
+   "channel_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "alias_patch": null,
@@ -37024,7 +39319,15 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -37089,7 +39392,15 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -37154,7 +39465,15 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -37219,7 +39538,15 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -37349,7 +39676,15 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -37886,7 +40221,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -37959,7 +40302,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -38028,7 +40379,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -38097,7 +40456,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -38166,7 +40533,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -38235,7 +40610,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -38304,7 +40687,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -38373,7 +40764,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -38442,7 +40841,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -38511,7 +40918,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -38994,7 +41409,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39063,7 +41486,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39132,7 +41563,11 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39201,7 +41636,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39270,7 +41713,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39339,7 +41790,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39408,7 +41867,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39477,7 +41944,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39546,7 +42021,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39615,7 +42098,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39684,7 +42175,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39753,7 +42252,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39822,7 +42329,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -39960,7 +42475,15 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "channel_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   },
+   "commentator_provenance": {
+    "source": "match_channels",
+    "source_label": "match_channels.json"
+   }
   },
   {
    "alias_patch": null,
@@ -40493,5 +43016,5 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T12:40:32Z"
+ "updated": "2026-12-07T12:42:04Z"
 }

@@ -7,6 +7,11 @@ than a missing row: it states something false.
 
 So: a served row may not carry broadcasts, and a row whose match has a channel in match_channels must carry it in
 channel_ar. Both failures name the rows.
+
+Owner 2026-12-07 (parent): one exception, and it is proved rather than allowed. When the source named a broadcaster
+family and no channel, the row is on the matcher's decision list (data/family_only_rows.json) and the card renders
+no channel: that row must carry the family as a lead with the source that named it, and a row that is empty without
+being on that list still fails.
 """
 import json
 import os
@@ -44,10 +49,27 @@ class CenterChannelShape(unittest.TestCase):
         bad = [r.get('match_key') for r in self.rows if 'broadcasts' in r]
         self.assertEqual(bad, [], 'rows carry broadcasts[] instead of the flat fields the app reads: %r' % (bad[:20],))
 
+    @staticmethod
+    def family_only_keys():
+        path = os.path.join(ROOT, 'data', 'family_only_rows.json')
+        try:
+            with open(path, encoding='utf-8') as fh:
+                return {r['match_key'] for r in (json.load(fh).get('rows') or []) if r.get('match_key')}
+        except (OSError, ValueError):
+            return set()
+
     def test_a_row_with_a_known_channel_never_serves_an_empty_channel_ar(self):
+        family = self.family_only_keys()
         bad = []
         for r in self.rows:
             if (r.get('channel_ar') or '').strip():
+                continue
+            if r.get('match_key') in family:
+                # the source named a family, not a channel: no channel is correct, but the lead has to be there
+                self.assertEqual(r.get('channel_state'), 'family_only',
+                                 '%s is on the family list but does not say so' % r.get('match_key'))
+                self.assertTrue(r.get('channel_lead'),
+                                '%s renders no channel and keeps no lead, so the family is lost' % r.get('match_key'))
                 continue
             src = self.src.get(r.get('match_key'))
             if src and has_channel(src):

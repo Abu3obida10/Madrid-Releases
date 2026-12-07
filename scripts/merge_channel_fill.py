@@ -52,6 +52,43 @@ def norm(s):
     return ' '.join(s.split())
 
 
+FAMILY_VERIFICATIONS = ('blanket_single_family', 'blanket_two_families', 'per_match_single_family',
+                       'per_match_two_families')
+FAMILY_SRC = os.path.join(ROOT, 'pipeline', 'channel_fill.json')
+
+
+def family_of_row(r):
+    """'network' or 'family' when the row names a broadcaster family rather than a channel.
+
+    Owner 2026-12-07 (parent): a family name is not a channel. The matcher states this on its own rows as
+    `level` ("network") and `verification` ("..._family"), and this merge was reading only `network_ar`, which the
+    rows do not carry, so a network was written into channel_ar as if it were a channel. Both markers are read
+    here, and the row keeps the name as a lead instead.
+    """
+    if r.get('network_ar'):
+        return 'network'
+    if str(r.get('level') or '').strip().lower() in ('network', 'family'):
+        return 'network'
+    if str(r.get('verification') or '').strip().lower() in FAMILY_VERIFICATIONS:
+        return 'family'
+    return None
+
+
+def family_index():
+    """The matcher's own table, keyed by kickoff and channel name: the file data/channel_fill.json does not carry
+    level or verification, and pipeline/channel_fill.json does, so the marker is joined in rather than assumed."""
+    try:
+        rows = json.load(open(FAMILY_SRC, encoding='utf-8')).get('rows') or []
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for r in rows:
+        fam = family_of_row(r)
+        if fam and r.get('kickoff_utc') and r.get('channel_ar'):
+            out[(r['kickoff_utc'], norm(r['channel_ar']))] = (fam, r.get('verification'))
+    return out
+
+
 def has_channel(m):
     return bool(m.get('broadcasts')) or bool(m.get('channel')) or any(p.get('channel') for p in m.get('pairs') or [])
 
@@ -163,7 +200,9 @@ def main():
             if k:
                 idx.setdefault(k, m)
     ids = registry_ids()
+    fams = family_index()
     filled = agreed = conflicted = noted = missing = alternatives = idfix = 0
+    families = 0
     for r in fill.get('rows') or []:
         m = idx.get(r.get('match_key'))
         if m is None:
@@ -172,6 +211,16 @@ def main():
         state = r.get('channel_state')
         src = {'source': r.get('source'), 'url': r.get('source_url') or None, 'checked_at': r.get('checked_at') or None}
         ch = (r.get('channel_ar') or '').strip()
+        fam = family_of_row(r) or (fams.get((m.get('kickoff_utc'), norm(ch))) or (None, None))[0]
+        if fam and ch:
+            # a network or a family is not this fixture's channel: the name stays as a lead, nothing is printed
+            m['channel_level'] = fam
+            m['channel_lead'] = ch
+            m['channel_verification'] = r.get('verification') or (fams.get((m.get('kickoff_utc'), norm(ch))) or
+                                                                  (None, None))[1]
+            m['channel_note'] = '%s%s: %s only, not a channel' % (ch, '', fam)
+            families += 1
+            continue
         if state not in FILLABLE or not ch:
             # a name too vague to join, or no name at all: a note, never a channel
             m['channel_note'] = '%s%s' % (ch + ': ' if ch else '', r.get('note') or state or '')
@@ -248,8 +297,37 @@ def main():
                     b['channel_id_unresolved'] = b.pop('channel_id')
         if alt:
             alternatives += 1
+    # Owner 2026-12-07 (parent): the rows this merge filled earlier from a family row still carry that family as
+    # their channel, and the fill never revisits a row that already has one. So the family claim is re-read for every
+    # row and the family is taken back out: the name stays as a lead, nothing is printed, and the row says why.
+    taken_back = 0
+    for m in doc.get('matches') or []:
+        name = current_channel(m)
+        claim = fams.get((m.get('kickoff_utc'), norm(name))) if name else None
+        if not claim:
+            continue
+        pairs = [p for p in m.get('pairs') or []
+                 if p.get('origin') == 'yla_shoot' and norm(p.get('channel')) == norm(name)]
+        casts = [b for b in m.get('broadcasts') or []
+                 if b.get('origin') == 'yla_shoot' and norm(b.get('channel')) == norm(name)]
+        if not pairs and not casts:
+            continue
+        m['pairs'] = [p for p in m.get('pairs') or [] if p not in pairs]
+        m['broadcasts'] = [b for b in m.get('broadcasts') or [] if b not in casts]
+        if norm(m.get('channel') or '') == norm(name):
+            m['channel'] = None
+        if norm(m.get('commentator_ar') or '') == norm(name):
+            m['commentator_ar'] = None
+        m['channel_level'] = claim[0]
+        m['channel_lead'] = name
+        m['channel_verification'] = claim[1]
+        m['channel_state'] = 'family_only'
+        taken_back += 1
+    print('family taken back out of %d row(s) this merge had filled' % taken_back)
+
     print('fill: %d written | %d already agreed | %d conflicted | %d noted only | %d rows not found | %d alternatives | %d ids fixed'
           % (filled, agreed, conflicted, noted, missing, alternatives, idfix))
+    print('family rows kept as a lead, never a channel: %d' % families)
     if write:
         # owner 2026-12-07: the fill adds pairs after refresh_channels.py has already reconciled kinds, so a row
         # that read 'none' when it had no channel line keeps that stale kind and a filter would hide it. The

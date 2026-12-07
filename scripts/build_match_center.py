@@ -412,6 +412,8 @@ def apply_channels(rec, ch):
         ch_comm = None
     if not rec.get('commentator_ar'):
         rec['commentator_ar'] = ch_comm
+        if ch_comm:
+            rec['commentator_provenance'] = {'source': 'match_channels', 'source_label': 'match_channels.json'}
     # owner 2026-12-07: the row served an empty commentator with no word on why, so a card could not tell "nobody
     # listed one" from "not announced yet". The state travels with the pair that was read; a row that has a name has
     # an announced commentator whatever the pair said before.
@@ -537,10 +539,15 @@ def apply_live(rec, lv, tick):
         rec['source_url'] = lv['source_url']
     if lv.get('read_at_utc'):
         rec['read_at_utc'] = lv['read_at_utc']
-    if not rec.get('channel_ar'):
-        rec['channel_ar'] = lv.get('channel_ar')
-    if not rec.get('commentator_ar'):
-        rec['commentator_ar'] = lv.get('commentator_ar')
+    # owner 2026-12-07 (parent): the live lane is a second source for the channel and the commentator, and a field
+    # with two owners has to say which one supplied the value. The labels are the live lane's own - live_lane and
+    # live_lane_commentator with source_label match_live.json - so the origin reads the same in both lanes.
+    if not rec.get('channel_ar') and lv.get('channel_ar'):
+        rec['channel_ar'] = lv['channel_ar']
+        rec['channel_provenance'] = {'source': 'live_lane', 'source_label': 'match_live.json'}
+    if not rec.get('commentator_ar') and lv.get('commentator_ar'):
+        rec['commentator_ar'] = lv['commentator_ar']
+        rec['commentator_provenance'] = {'source': 'live_lane_commentator', 'source_label': 'match_live.json'}
     # the minute belongs on a match that is being played: a finished row keeps its own display text
     playing = (not void) and isinstance(tick, dict) and tick.get('status') in ('LIVE', 'HT')
     minute = tick.get('minute') if playing else None
@@ -844,15 +851,21 @@ def guard_rows(out, prev_rows, merged=(), held=()):
     raise ValueError('refusing to publish %d rows over the published %d' % (len(out), len(prev_rows)))
 
 
-def guard_fields(out, prev_rows, merged_rows=()):
+def guard_fields(out, prev_rows, merged_rows=(), family_keys=()):
     """A field never goes backwards: if the published file carried a stadium on 171 rows, the new one must too.
 
-    A row merged into another takes its values with it, so that much is allowed and nothing more.
+    A row merged into another takes its values with it, so that much is allowed and nothing more. Owner 2026-12-07
+    (parent): a channel also goes backwards on purpose when the source named a broadcaster family and no channel -
+    that row is on the matcher's own decision list and carries the family as a lead - so exactly those rows may
+    lose it, proved row by row, and nothing else may.
     """
     for f in ('stadium_ar', 'referee_ar', 'channel_primary'):
         before = sum(1 for r in prev_rows if r.get(f))
         after = sum(1 for r in out if r.get(f))
         allowed = sum(1 for r in merged_rows if r.get(f))
+        if f == 'channel_primary':
+            allowed += sum(1 for r in out if r.get('match_key') in family_keys
+                           and r.get('channel_state') == 'family_only')
         if after < before - allowed:
             raise ValueError('refusing to publish %s on %d rows over the published %d' % (f, after, before))
 
@@ -1295,6 +1308,78 @@ def apply_team_ids(rows):
     return fixed
 
 
+def family_keys():
+    """The match keys the matcher's family-only decision list names, read once for the shrink guard."""
+    try:
+        doc = json.load(open(os.path.join(ROOT, 'data', 'family_only_rows.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return set()
+    return {r['match_key'] for r in (doc.get('rows') or []) if r.get('match_key')}
+
+
+def apply_family_only(rows):
+    """A row whose source named a broadcaster family and no channel renders no channel.
+
+    Owner 2026-12-07 (parent): data/family_only_rows.json is the matcher's own decision list, regenerated with the
+    table it describes so the two cannot drift. The family stays on the row as a lead with the source that named it,
+    so a later source naming a real channel promotes the row without anyone re-reading the fixture. A family name is
+    never a channel: «بي إن سبورت» beside «بي إن سبورت 3» is the same family, not a second channel.
+    """
+    try:
+        doc = json.load(open(os.path.join(ROOT, 'data', 'family_only_rows.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return 0
+    idx = {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
+    n = 0
+    for rec in rows:
+        fam = idx.get(rec.get('match_key'))
+        if not fam:
+            continue
+        if rec.get('channel_ar'):
+            rec['channel_ar_previous'] = rec['channel_ar']
+        rec['channel_ar'] = None
+        rec['channel_primary'] = None
+        rec['channel_alt'] = None
+        rec['channel_others'] = None
+        rec['channel_state'] = 'family_only'
+        rec['channel_lead'] = fam.get('family_lead') or []
+        rec['channel_family_rule'] = ('the source names the broadcaster family, not a channel: recorded as a lead, '
+                                      'never rendered')
+        n += 1
+    return n
+
+
+def label_provenance(rec, lv, ch):
+    """Which lane supplied the channel and the commentator, readable on the row.
+
+    Owner 2026-12-07 (parent): the live lane is a second source for both fields, so a row has to say which lane the
+    value came from - a value whose origin is unknown is the defect we keep hitting. The labels are the live lane's
+    own (live_lane, live_lane_commentator, source_label match_live.json) so the two lanes read the same. A value
+    that neither lane states today came from an earlier build and is labelled carried_forward rather than guessed.
+    """
+    def same(a, b):
+        return a and b and norm_channel(a) == norm_channel(b)
+
+    if rec.get('channel_ar') and not rec.get('channel_provenance'):
+        if same(rec['channel_ar'], (lv or {}).get('channel_ar')):
+            rec['channel_provenance'] = {'source': 'live_lane', 'source_label': 'match_live.json'}
+        elif ch and any(same(rec['channel_ar'], x) for x in (channel_display(ch), registry_channel_name(channel_display(ch)))):
+            rec['channel_provenance'] = {'source': 'match_channels', 'source_label': 'match_channels.json'}
+        else:
+            rec['channel_provenance'] = {'source': 'carried_forward', 'source_label': None}
+    if rec.get('commentator_ar') and not rec.get('commentator_provenance'):
+        if same(rec['commentator_ar'], (lv or {}).get('commentator_ar')):
+            rec['commentator_provenance'] = {'source': 'live_lane_commentator', 'source_label': 'match_live.json'}
+        else:
+            said = [ch.get('commentator_ar')] if ch else []
+            said += [p.get('commentator') for p in (ch or {}).get('pairs') or []]
+            said += [b.get('commentator_ar') for b in (ch or {}).get('broadcasts') or []]
+            if any(same(rec['commentator_ar'], x) for x in said):
+                rec['commentator_provenance'] = {'source': 'match_channels', 'source_label': 'match_channels.json'}
+            else:
+                rec['commentator_provenance'] = {'source': 'carried_forward', 'source_label': None}
+
+
 def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False):
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
@@ -1370,6 +1455,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             label = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
             if label:
                 rec['kickoff_state'] = label
+        label_provenance(rec, lv, ch)
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
@@ -1430,6 +1516,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     _ids = apply_team_ids(out)
     if _ids:
         print('team ids written from data/team_ids.json: %d' % _ids)
+    _fam = apply_family_only(out)
+    if _fam:
+        print('rows rendering no channel (family only, data/family_only_rows.json): %d' % _fam)
 
     # an id is written only where the key and the canon agree about which club the side is
     refused_ids = 0
@@ -1483,7 +1572,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     out = usable
 
     guard_rows(out, prev_rows, merged_keys, held_keys)
-    guard_fields(out, prev_rows, merged_rows)
+    guard_fields(out, prev_rows, merged_rows, family_keys())
 
     if channels_array:
         sat_by_ident = load_sat_layer()

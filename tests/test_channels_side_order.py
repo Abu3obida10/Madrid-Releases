@@ -297,3 +297,34 @@ class CanonTagFallback(unittest.TestCase):
     def test_an_unknown_number_keeps_its_fm_tag(self):
         import build_canon as B
         self.assertEqual(B.tag_fallback('1799393', {}, {'ys:102049': {}}), 'fm:1799393')
+
+
+class KeyShapeFollowsTheCentre(unittest.TestCase):
+    """One formula, one owner: the centre shapes the key and the channels adopt it.
+
+    Owner 2026-12-07 (parent): the centre keyed the postponed Orlando Pirates fixture `postponed|ys:7866|ys:207873`
+    while the channels still served `2026-12-08|NA|had607ef5|h7070a0d7` for the same canon, so a key join between
+    the two files lost the row. `docs/key-space.md` calls the dated form with NA in the time field the fallback the
+    app cannot read, so the centre's shape is the one that wins, and the key it replaced is kept in legacy_keys.
+    """
+
+    def test_the_channels_take_the_centre_key_when_the_pair_agrees(self):
+        channels = {'matches': [{'date': '2026-12-08', 'match_key': '2026-12-08|NA|had607ef5|h7070a0d7',
+                                 'canon': '|ys:7866|ys:207873', 'status': 'postponed', 'kickoff_utc': None,
+                                 'legacy_keys': ['2026-12-05|NA|had607ef5|h7070a0d7']}]}
+        centre = [{'match_key': 'postponed|ys:7866|ys:207873', 'date': '2026-12-08',
+                   'home_team_id': 7866, 'away_team_id': 207873, 'status': 'postponed'}]
+        report = S.run(channels, centre, set())
+        row = channels['matches'][0]
+        self.assertEqual(row['match_key'], 'postponed|ys:7866|ys:207873')
+        self.assertIn('2026-12-08|NA|had607ef5|h7070a0d7', row['legacy_keys'])
+        self.assertIn('2026-12-05|NA|had607ef5|h7070a0d7', row['legacy_keys'])
+        self.assertEqual(report['counts'].get('key_aligned'), 1)
+
+    def test_a_centre_key_naming_another_pair_is_not_adopted(self):
+        channels = {'matches': [{'date': '2026-12-08', 'match_key': '2026-12-08|NA|had607ef5|h7070a0d7',
+                                 'canon': '|ys:7866|ys:207873', 'status': 'postponed'}]}
+        centre = [{'match_key': 'postponed|ys:1|ys:2', 'date': '2026-12-08',
+                   'home_team_id': 7866, 'away_team_id': 207873, 'status': 'postponed'}]
+        S.run(channels, centre, set())
+        self.assertEqual(channels['matches'][0]['match_key'], '2026-12-08|NA|had607ef5|h7070a0d7')

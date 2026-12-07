@@ -82,6 +82,24 @@ def id_pair(row):
     return None
 
 
+def key_names_pair(key, pair):
+    """True when a key's last two fields are this id pair, in the ys id space.
+
+    The shape before them is not this function's business: `postponed|ys:H|ys:A` and `date|HH:MM|ys:H|ys:A` both
+    end in the same two identities, which is what docs/key-space.md promises.
+    """
+    parts = str(key or '').split('|')
+    if len(parts) < 3 or not pair:
+        return False
+    ids = []
+    for p in parts[-2:]:
+        if p.startswith('ys:') and p[3:].isdigit():
+            ids.append(p[3:])
+        else:
+            return False
+    return sorted(ids) == sorted(str(x) for x in pair)
+
+
 def swap_sides(row):
     for a, b in SIDE_FIELDS:
         if a in row or b in row:
@@ -241,8 +259,25 @@ def reconcile(row, idx, state_counts=None, by_key=None):
     ch, ca = str(centre.get('home_team_id')), str(centre.get('away_team_id'))
     if (ch, ca) == pair:
         # already in the centre's order: nothing to swap, and a marker set by an earlier run is kept as the
-        # provenance of the swap rather than cleared on the next cycle
-        return 'already_agrees', centre.get('match_key')
+        # provenance of the swap rather than cleared on the next cycle.
+        #
+        # Owner 2026-12-07 (parent): the sides agreeing is not the key agreeing. The centre keyed the postponed
+        # Orlando Pirates fixture `postponed|ys:7866|ys:207873` while this file still served
+        # `2026-12-08|NA|had607ef5|h7070a0d7` for the same canon, so the two files shared 492 ys keys instead of
+        # 493 and any reader joining them on the key lost the row. There is one formula for a key and it lives in
+        # match_identity; the centre is the file that applies it, and this file adopts what the centre wrote,
+        # keeping the key it replaced so the transition costs nobody a lookup. A centre key that does not end in
+        # this fixture's own two ids is not adopted: that would re-key a row on a canon we cannot check.
+        centre_key = centre.get('match_key')
+        current = row.get('match_key')
+        if centre_key and centre_key != current and key_names_pair(centre_key, pair):
+            legacy = row.setdefault('legacy_keys', [])
+            if current and current not in legacy:
+                legacy.append(current)
+            row['match_key'] = centre_key
+            row['key_aligned_from_centre'] = centre_key
+            return 'key_aligned', centre_key
+        return 'already_agrees', centre_key
     old_key = row.get('match_key')
     row['sides_from_key'] = old_key
     swap_sides(row)

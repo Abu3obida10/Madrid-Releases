@@ -64,6 +64,19 @@ postponed key both end in the same two identity fields; the postponed key drops 
   Owner decision 2026-12-07: nine of the ten postponed fixtures already carried dated keys, and `match_stats`,
   `match_events`, `match_h2h` and `match_details` all join on the dated shape, so re-shaping them to repair one
   row would break nine joins. This is settled - do not reopen it.
+
+  "A real date" means a kickoff the row can name: a date **and** a time. A fixture whose date is known but whose
+  time is not has no dated key to keep, because the only dated form would be `date|NA|...` and `NA` in the time
+  field is exactly what the paragraph above says the app cannot read. That row takes this shape and keeps its
+  `date` field, which is what the day is read from (`scripts/build_lineups_day.py` places a row by its own date,
+  not by the first ten characters of its key).
+
+  **One formula, one owner.** `scripts/match_identity.py: postponed_key()` decides this shape; `match_center.json`
+  is the file that applies it, and every other served file adopts the centre's key rather than minting its own
+  (`scripts/channels_side_order.py` re-keys a channels row to the centre's key when the two id fields agree and
+  keeps the key it replaced in `legacy_keys`). Owner 2026-12-07: the centre had moved one postponed fixture to
+  this shape while `match_channels.json` still served `2026-12-08|NA|had607ef5|h7070a0d7` for the same canon, so
+  the files shared 492 ys keys instead of 493 and a key join lost the row.
 * **No ys key at all.** A row missing a team id cannot be keyed on the ys space and the app can form no stats key
   for it. It stays in `matches[]` so the card shows it by name, it carries `key_state: "no_team_id"`, and it is
   listed in `match_center.json` under `no_team_id` with the side that has no id, e.g.

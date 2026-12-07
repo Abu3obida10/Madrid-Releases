@@ -1,9 +1,9 @@
 {
  "schema": 1,
- "generated_at": "2026-12-07T21:55:33Z",
- "commit": "d0400a3b751551ccabedb3c6e0f6075a2b4313b1",
+ "generated_at": "2026-12-07T21:58:30Z",
+ "commit": "ff360fed983d7562d699edea25e34e98f1ebf924",
  "ref": "main",
- "ok": true,
+ "ok": false,
  "summary": {
   "files": 18,
   "files_ok": 18,
@@ -11,11 +11,19 @@
   "files_absent": 0,
   "errors": 0,
   "warnings": 19,
-  "regressions": 0,
-  "reports": 10
+  "regressions": 1,
+  "reports": 8
  },
- "reasons": [],
- "regressions": [],
+ "reasons": [
+  "live_ticks.json: REGRESSION field_lost_records - minute carried by 87 -> 85 of the rows with content while records went 168 -> 175 (ratio over every row 51.8% -> 48.6%)"
+ ],
+ "regressions": [
+  {
+   "check": "field_lost_records",
+   "detail": "minute carried by 87 -> 85 of the rows with content while records went 168 -> 175 (ratio over every row 51.8% -> 48.6%)",
+   "file": "live_ticks.json"
+  }
+ ],
  "reports": [
   {
    "check": "crest_inventory_grew",
@@ -38,11 +46,6 @@
    "file": "match_stats.json"
   },
   {
-   "check": "field_lost_one",
-   "detail": "minute carried by 87 -> 86 of the rows with content: inside the one-row slack, reported not failed",
-   "file": "live_ticks.json"
-  },
-  {
    "check": "metric_no_baseline",
    "detail": "status_null is counted now (1 record(s)) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
    "file": "match_details/index.json"
@@ -61,17 +64,12 @@
    "file": "match_details/index.json",
    "check": "match_details_baseline",
    "detail": "match_details baseline: not_probed 8 of 436 rows now (baseline 8)"
-  },
-  {
-   "file": "match_details/index.json",
-   "check": "match_details_baseline",
-   "detail": "match_details baseline: written data/match_details_baseline_2026-12-07.json (436 rows, sha ac56e6e8eb2b)"
   }
  ],
  "match_details_baseline": {
   "check": "match_details_baseline",
   "baseline": "data/match_details_baseline_2026-12-07.json",
-  "baseline_sha256": "2771b3fe08c1785ccf1c84d78a1403a41b7b14b4aaa419edb94fcc9e508d715e",
+  "baseline_sha256": "7e6613229ad002080d2a5a581f08b5d326f078f2f658b1abbafed8da0b7f0c2a",
   "served_sha256": "ac56e6e8eb2bbaa4454cfb2e5bb4081d0eeacbfb1ebeac2ff078713c0ffe0ee0",
   "served_updated_at": "2026-12-07T20:58:49Z",
   "down": {},
@@ -286,16 +284,16 @@
     }
    ],
    "bytes": 1417586,
-   "sha256": "5dff7f55875b7f7b5da0b73fffd8defeb0039f3ef40d6ac987459f443249e74a",
-   "canon": "bba26cd8ca20f8ed280b174ddbf482712061c2771342c12e276ad5bfaf1fc2be",
+   "sha256": "a031323de1e3507de4f625f548c0834bd8200f3e675d2ef7c3852381273b79c9",
+   "canon": "8afb34e3c5a3622a2a3cf364f944974c5ce6382dc86e1b1a4b32ca5eb93fe026",
    "population": {
     "rule": "kickoff_passed",
     "kept": 376,
     "dropped": 119
    },
-   "stamp": "2026-12-07T21:55:09Z",
+   "stamp": "2026-12-07T21:58:09Z",
    "stamp_field": "updated_at",
-   "age_minutes": 0.4,
+   "age_minutes": 0.3,
    "content_records": 375,
    "content_fields": {
     "channel_ar": 276,
@@ -392,7 +390,7 @@
    "canon": "ca9c8c117a5fc7313c3199322b3f84fe2e9cb4630744625e3311a1e90a0a0dfa",
    "stamp": "2026-12-07T20:39:45Z",
    "stamp_field": "updated_at",
-   "age_minutes": 75.8,
+   "age_minutes": 78.7,
    "content_records": 385,
    "content_fields": {
     "stats": 308,
@@ -507,7 +505,7 @@
    "canon": "b1a392f860e5c2e9097024d66ff94aa9e0e08dab996ce22f9897763a05bb6680",
    "stamp": "2026-12-07T21:04:07+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 51.4,
+   "age_minutes": 54.4,
    "content_records": 328,
    "content_fields": {
     "broadcasts": 328,
@@ -555,7 +553,7 @@
    "canon": "984b0e9d899b77be5c790971f59bbc3955ee0dff8e9eb98cebf3c943ceb8bcd0",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 752.0,
+   "age_minutes": 754.9,
    "content_records": 495,
    "content_fields": {
     "crest": 495,
@@ -599,7 +597,7 @@
    "canon": "cc1be1eb31629ce754a6b574c4e41d6acee347258879684b8f71b5076e1e2cbf",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1600.6,
+   "age_minutes": 1603.6,
    "content_records": 742,
    "content_fields": {
     "crest": 699,
@@ -624,8 +622,8 @@
    "empty": 0,
    "fields": {
     "minute": {
-     "present": 86,
-     "ratio": 0.4914
+     "present": 85,
+     "ratio": 0.4857
     },
     "score_365_folded": {
      "present": 175,
@@ -639,15 +637,15 @@
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "bytes": 2291244,
-   "sha256": "21b15df8fba7b8dc994c481b7dd5ed88f0e39ae9a389378c05b0fc17f25f3730",
-   "canon": "b1c0b986a05b701218d906adcc49903e0a9d9766f7106aedc5ba78f8159a6fe3",
-   "stamp": "2026-12-07T21:52:51Z",
+   "bytes": 2291242,
+   "sha256": "c5bcec17cdd6436619786d21813940f451fd901ec4f39c0292afa0861ee79b2a",
+   "canon": "c24e6d8254cb567781f5c7c7a495e502f78eae8241d18d8d74b636a3eaa9a9e1",
+   "stamp": "2026-12-07T21:55:29Z",
    "stamp_field": "updated_at",
-   "age_minutes": 2.7,
+   "age_minutes": 3.0,
    "content_records": 175,
    "content_fields": {
-    "minute": 86,
+    "minute": 85,
     "score_365_folded": 175,
     "events": 168
    },
@@ -706,12 +704,12 @@
      ]
     }
    ],
-   "bytes": 192258,
-   "sha256": "48b510b752871c2301e87c4633f4ccf803d4ccabc1531107be2a0afce3ae1377",
-   "canon": "f3bc389ab021bbd8ec4aac5606241d98bb5db1ce9c36115c0bc1e15f53e2b1fa",
-   "stamp": "2026-12-07T21:53:26Z",
+   "bytes": 190305,
+   "sha256": "52716e3269d34c789f695135d7e9ac062e062f62691815289fe59c0ce11f41d8",
+   "canon": "861e53b211313226bb4f957163d92fa35490b4806b167e8386e2e9d864dcdd2e",
+   "stamp": "2026-12-07T21:57:10Z",
    "stamp_field": "updated_at",
-   "age_minutes": 2.1,
+   "age_minutes": 1.3,
    "content_records": 240,
    "content_fields": {
     "title_ar": 240,
@@ -756,7 +754,7 @@
    "canon": "f82b96fd0a4c1a96794abc34a094184c579960b46f88bfea54c90c2c3b058d42",
    "stamp": "2026-12-07T19:39:24Z",
    "stamp_field": "updated_at",
-   "age_minutes": 136.1,
+   "age_minutes": 139.1,
    "content_records": 3907,
    "content_fields": {
     "ar": 3907,
@@ -802,7 +800,7 @@
    "canon": "d094607ff443c9d407579e909c7233c718953519971ed25268f98a86864b1884",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 52.8,
+   "age_minutes": 55.7,
    "content_records": 66,
    "content_fields": {
     "satellites": 54,
@@ -844,7 +842,7 @@
    "canon": "63cc90daaf418d67825aaf59031ddfbda37868fc7229449d4e3a1f28894184e4",
    "stamp": "2026-12-07T20:41:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 74.3,
+   "age_minutes": 77.3,
    "content_records": 55,
    "content_fields": {
     "home.starters": 55,
@@ -1066,7 +1064,7 @@
    "canon": "d348caa5e6f7327ab0d7688ec8a7aaa9b431f2ff2610098e71a7acce8ea70331",
    "stamp": "2026-12-07T20:58:49Z",
    "stamp_field": "updated_at",
-   "age_minutes": 56.7,
+   "age_minutes": 59.7,
    "content_records": 436,
    "content_fields": {
     "competition_ar": 436,
@@ -1133,7 +1131,7 @@
    "canon": "ed31c3238ef0c6353ac6be6e47cf2399d89c85fb09219c601af890b380271c9c",
    "stamp": "2026-12-07T19:39:26Z",
    "stamp_field": "updated_at",
-   "age_minutes": 136.1,
+   "age_minutes": 139.0,
    "content_records": 55,
    "content_fields": {
     "tables": 52,
@@ -1193,7 +1191,7 @@
    "canon": "2424e0f33fd14a84089a97341e3881b857eebb3925b9d066317eb998c97eaa35",
    "stamp": "2026-12-07T19:40:54Z",
    "stamp_field": "updated_at",
-   "age_minutes": 134.6,
+   "age_minutes": 137.6,
    "content_records": 45,
    "content_fields": {
     "scorers": 45,
@@ -1240,7 +1238,7 @@
    "canon": "16bf47b553c0062da78a1dde872fd46219a9a4e82388558fba34da6ad9360c36",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1600.6,
+   "age_minutes": 1603.6,
    "content_records": 35,
    "content_fields": {
     "position": 35,
@@ -1344,7 +1342,7 @@
    "canon": "ba0aeda6339bc1a2ed5bfe5953e256465458c0b92535cf3478e1ef1fee84ea11",
    "stamp": "2026-12-07T21:38:42Z",
    "stamp_field": "updated_at",
-   "age_minutes": 16.8,
+   "age_minutes": 19.8,
    "content_records": 587,
    "content_fields": {
     "scorers": 469,

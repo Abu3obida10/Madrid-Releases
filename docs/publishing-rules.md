@@ -391,3 +391,19 @@ error gets ignored. So the fifth change goes in, but it goes in named."
 (the two spellings) or `abandoned`. Nothing wider: a null status, an empty status, any other value and any
 capitalisation are still counted, because those are rows a lane can fix or wrote wrongly. The exemption is for a
 fixture that cannot have a score, not a loosening of the check.
+
+## Team country gate
+
+`scripts/team_country_gate.py` answers one question the rest of the gate cannot: does each bound team id
+carry a country its competition can have. It reads two data files, `team_country.json` (ys id to country,
+harvested once from each club's own ysscores page h1, with the url and h1 kept on every entry) and
+`competition_country.json` (each competition's kind and country, plus foreign countries that legitimately
+enter it, declared by hand so a defect cannot vote on its own verdict). It is name-blind on purpose: the
+shared-Arabic-name check cannot see a single-name club bound to the wrong country, which is how الوحدة v
+النجمة carried two foreign ids.
+
+It fails on a mismatch, on an id with no country, on a side with no id and no canon at all (the fill cannot
+repair that, so it is a hard failure by design), and on an undeclared competition. `team_country_gate.baseline`
+holds the failures that existed when it was wired in, one `kind|match_key|side` per line: a failure not in the
+file fails the run, and a line that no longer fails also fails the run. Never add a line to silence a new
+failure; delete a line when its row is fixed.

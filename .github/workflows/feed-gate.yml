@@ -45,6 +45,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Team country gate
+        # One question no other check asks: does each bound id carry a country its competition can have.
+        # A failure not in team_country_gate.baseline fails this run, and a baseline line that no longer
+        # fails fails it too, so the file can only shrink by someone deleting a line on purpose.
+        run: python3 scripts/team_country_gate.py --centre match_center.json --strict --baseline team_country_gate.baseline
       - name: Validate the served feeds
         id: gate
         env:

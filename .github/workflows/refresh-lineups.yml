@@ -23,13 +23,10 @@ on:
   # and the credential we hold cannot dispatch it (403, no Actions write). A push is a lever we do hold, so a push
   # that touches anything this workflow does not itself write runs it; the gate exits in about a second when no
   # fixture is inside the window, so most of those fires cost a checkout and one python call.
-  push:
-    paths-ignore:
-      - 'lineups/**'
-      - 'lineups_*.json'
-      - 'lineups_index.json'
-      - 'data/match_venue_ref.json'
-      - 'state.json'
+  # Owner 2026-12-07 17:08Z: the push trigger is gone. A paths-ignore with no paths list is the trap the ticker
+  # fell into: it triggers on everything except this workflow's own files, which in a repository where six lanes
+  # commit every minute is a queue that restarts. Lineups change on their own schedule, and this lane already has
+  # one (every 15 minutes).
 concurrency:
   group: lineups-near-kickoff
   cancel-in-progress: false

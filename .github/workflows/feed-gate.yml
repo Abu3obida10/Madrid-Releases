@@ -16,10 +16,16 @@ name: feed-gate
 # fails on a root data file the worker does not serve. health.json in a subdirectory touches neither.
 
 on:
-  push:
-    branches: [main]
+  # Owner 2026-12-07 17:08Z: the push trigger is gone. Every commit in this repo restarted the gate, so the gate
+  # mostly measured itself - and its own commits had to be excluded by an if: below to stop it re-triggering.
+  # pull_request stays for anything reviewed, and workflow_run on the lane that rebuilds and pushes the centre
+  # every ten minutes is the closest thing this repo has to "what actually ships": there is no batch workflow, the
+  # publisher's batches are pushes, so a gate that reads a completed centre run is reading a served tree.
   pull_request:
     branches: [main]
+  workflow_run:
+    workflows: [refresh-centre]
+    types: [completed]
   workflow_dispatch:
     inputs:
       rebaseline:

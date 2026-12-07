@@ -1,23 +1,23 @@
 {
  "schema": 1,
- "generated_at": "2026-12-07T01:01:56Z",
- "commit": "45ed69d804012b0a5112e25508a9e61fd16443b7",
+ "generated_at": "2026-12-07T01:04:14Z",
+ "commit": "0a1c63b261d49382a51423f585ebf624e05d4933",
  "ref": "main",
  "ok": false,
  "summary": {
   "files": 15,
-  "files_ok": 10,
-  "files_failed": 4,
+  "files_ok": 11,
+  "files_failed": 3,
   "files_absent": 1,
   "errors": 4,
   "warnings": 15,
   "regressions": 0
  },
  "reasons": [
-  "match_details/index.json: match_key_shape - 1 (match key is not date|time|home|away)",
+  "match_satellite_verified.json: placeholder - 31 (placeholder string where a value belongs)",
+  "match_satellite_verified.json: frequency_channel_unknown - 31 (broadcast channel_id does not resolve in channels_frequencies.json)",
   "competition_standings.json: points_arithmetic - 11 (points != 3*won + drawn and no deduction field explains it)",
-  "competition_scorers.json: scorer_rank_sequence - 51 (rank is not 1..n by value (ties share a rank))",
-  "match_scorers.json: scorer_type - 5 (goal type is not one of normal/penalty/own/disallowed)"
+  "competition_scorers.json: scorer_rank_sequence - 51 (rank is not 1..n by value (ties share a rank))"
  ],
  "regressions": [],
  "files": {
@@ -59,7 +59,7 @@
     },
     "crest_missing_for_team_id": {
      "count": 22,
-     "ratio": 0.0458,
+     "ratio": 0.0461,
      "detail": "team id appears in match_center with no crest row in crests_by_id.json"
     }
    },
@@ -191,10 +191,10 @@
      ]
     }
    ],
-   "bytes": 853120,
-   "sha256": "974faf6b5381ce9b6cf80d3e7252352b81c9fad4c46a7cea152da758288b9f6e",
-   "stamp": "2026-12-07T00:58:29Z",
-   "age_minutes": 3.4,
+   "bytes": 855792,
+   "sha256": "572bd9b82ede962ba057e9c791b006a3f50368a96be87548cc10eab548f064a8",
+   "stamp": "2026-12-07T01:03:52Z",
+   "age_minutes": 0.4,
    "complete_ratio": 0.9431,
    "photos": {
     "checked": 701,
@@ -206,7 +206,7 @@
     "note": "skipped"
    },
    "past_matches": 342,
-   "team_ids": 480
+   "team_ids": 477
   },
   "match_stats.json": {
    "status": "ok",
@@ -268,7 +268,7 @@
    "bytes": 3306543,
    "sha256": "fa7855a43f6e7e9642510f2575f698e3ca1e6938beb5b800b3fcba9115eac6e7",
    "stamp": "2026-12-07T00:59:41Z",
-   "age_minutes": 2.2,
+   "age_minutes": 4.5,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -281,28 +281,93 @@
    }
   },
   "match_satellite_verified.json": {
-   "status": "ok",
-   "records": 203,
-   "complete": 203,
+   "status": "fail",
+   "records": 273,
+   "complete": 273,
    "partial": 0,
    "empty": 0,
    "fields": {
     "broadcasts": {
-     "present": 203,
+     "present": 273,
      "ratio": 1.0
     },
     "competition": {
-     "present": 203,
-     "ratio": 1.0
+     "present": 272,
+     "ratio": 0.9963
     }
    },
    "metrics": {},
-   "errors": [],
+   "errors": [
+    {
+     "check": "placeholder",
+     "count": 31,
+     "detail": "placeholder string where a value belongs",
+     "sample": [
+      [
+       "2026-11-29|12:30|n:ضمك|n:الجيل",
+       "broadcasts.[].access",
+       "unknown"
+      ],
+      [
+       "2026-11-29|14:50|n:الصقر|n:العروبه",
+       "broadcasts.[].access",
+       "unknown"
+      ],
+      [
+       "2026-11-29|16:00|ys:101745|ys:101667",
+       "broadcasts.[].access",
+       "unknown"
+      ],
+      [
+       "2026-11-29|16:00|ys:1379116|ys:102106",
+       "broadcasts.[].access",
+       "unknown"
+      ],
+      [
+       "2026-11-29|18:30|ys:9789|ys:8178",
+       "broadcasts.[].access",
+       "unknown"
+      ]
+     ]
+    },
+    {
+     "check": "frequency_channel_unknown",
+     "count": 31,
+     "detail": "broadcast channel_id does not resolve in channels_frequencies.json",
+     "sample": [
+      [
+       "2026-11-29|12:30|n:ضمك|n:الجيل",
+       "تطبيق ثمانية",
+       "thmanyah"
+      ],
+      [
+       "2026-11-29|14:50|n:الصقر|n:العروبه",
+       "تطبيق ثمانية",
+       "thmanyah"
+      ],
+      [
+       "2026-11-29|16:00|ys:101745|ys:101667",
+       "TIME Sport (free terrestrial, Egypt)",
+       "no-id:TIME Sport (free terrestrial, Egypt)"
+      ],
+      [
+       "2026-11-29|16:00|ys:1379116|ys:102106",
+       "الوطنية (بث أرضي)",
+       "no-id:الوطنية (بث أرضي)"
+      ],
+      [
+       "2026-11-29|18:30|ys:9789|ys:8178",
+       "MBC",
+       "no-id:MBC"
+      ]
+     ]
+    }
+   ],
    "warnings": [],
-   "bytes": 280802,
-   "sha256": "4eb5dba61004db97cd9b4b7740fa54f4964b80bfec3a540749e4bd96e4ed628a",
-   "stamp": "2026-12-07T03:20:00+02:00",
-   "age_minutes": -18.1,
+   "bytes": 334287,
+   "sha256": "8ee646052ad1794796e3adb60d1b0779f9f6c7b939069c6ca44bfc023edf349c",
+   "stamp": "2026-12-07T03:04:03+02:00",
+   "age_minutes": 0.2,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -313,12 +378,12 @@
     "ok": 0,
     "note": "skipped"
    },
-   "broadcasts": 408,
+   "broadcasts": 503,
    "frequency_split": {
     "unsourced": 0,
     "other_channel": 0,
     "other_satellite": 0,
-    "total": 408
+    "total": 503
    }
   },
   "crests_by_id.json": {
@@ -343,7 +408,7 @@
    "bytes": 120432,
    "sha256": "b14f0c43d5c5fb066ce4c1f7199c29ee94ca6ba9f46f514cbe88adfcef989562",
    "stamp": "2026-12-06T08:01:18Z",
-   "age_minutes": 1020.6,
+   "age_minutes": 1022.9,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -380,7 +445,7 @@
    "bytes": 155173,
    "sha256": "75f039da1df7b4002218770e416f712f80ae11fa1f9db191220566fe996fd3b5",
    "stamp": "2026-12-06T01:18:28Z",
-   "age_minutes": 1423.4,
+   "age_minutes": 1425.8,
    "complete_ratio": 0.942,
    "photos": {
     "checked": 0,
@@ -417,7 +482,7 @@
    "bytes": 496028,
    "sha256": "94f2cff31d43007bd95f515d0343bb9192bc427cacefadeb75511354cf36cb5d",
    "stamp": "2026-12-06T23:25:17.046Z",
-   "age_minutes": 96.6,
+   "age_minutes": 98.9,
    "complete_ratio": 0.9935,
    "photos": {
     "checked": 400,
@@ -502,7 +567,7 @@
    "bytes": 9110,
    "sha256": "87e1e316de81c26fbecb72da8820bbf9d43edeac1f0e922a55dabd0cd2d55700",
    "stamp": "2026-12-06T23:58:57Z",
-   "age_minutes": 63.0,
+   "age_minutes": 65.3,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -540,7 +605,7 @@
    "bytes": 97477,
    "sha256": "ff4961efb56fc09ba634148fc139600d1504dca3349b58cc04b585a0ffb5d76f",
    "stamp": "2026-12-07T00:49:49Z",
-   "age_minutes": 12.1,
+   "age_minutes": 14.4,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -578,7 +643,7 @@
    "bytes": 65745,
    "sha256": "b0931b209e3d5cc5e2ec0598d0ab762a46855e88c9c395f9107dbe65918f251d",
    "stamp": "2026-12-07T00:36:55Z",
-   "age_minutes": 25.0,
+   "age_minutes": 27.3,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -609,74 +674,57 @@
    ]
   },
   "match_details/index.json": {
-   "status": "fail",
-   "records": 405,
+   "status": "ok",
+   "records": 404,
    "complete": 381,
-   "partial": 24,
+   "partial": 23,
    "empty": 0,
    "fields": {
     "competition_ar": {
-     "present": 405,
+     "present": 404,
      "ratio": 1.0
     },
     "has": {
-     "present": 405,
+     "present": 404,
      "ratio": 1.0
     },
     "absent": {
-     "present": 323,
-     "ratio": 0.7975
+     "present": 322,
+     "ratio": 0.797
     }
    },
    "metrics": {
     "not_probed": {
-     "count": 54,
-     "ratio": 0.1333,
+     "count": 10,
+     "ratio": 0.0248,
      "detail": "no source page was ever read for this match"
     },
     "venue_missing": {
-     "count": 71,
-     "ratio": 0.1753,
+     "count": 27,
+     "ratio": 0.0668,
      "detail": "details screen has no venue"
     },
     "referee_missing": {
-     "count": 96,
-     "ratio": 0.237,
+     "count": 77,
+     "ratio": 0.1906,
      "detail": "details screen has no referee"
     },
     "stats_missing": {
-     "count": 113,
-     "ratio": 0.279,
+     "count": 104,
+     "ratio": 0.2574,
      "detail": "details screen has no stats"
     }
    },
-   "errors": [
-    {
-     "check": "match_key_shape",
-     "count": 1,
-     "detail": "match key is not date|time|home|away",
-     "sample": [
-      "2026-12-05|NA|had607ef5|h7070a0d7"
-     ]
-    }
-   ],
+   "errors": [],
    "warnings": [
     {
      "check": "not_probed",
-     "count": 54,
+     "count": 10,
      "detail": "no source page was ever read for this match",
      "sample": [
       [
        "2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto",
        "finished"
-      ],
-      [
-       "2026-12-06|16:00|wiliete-sport-clube-de-benguela|ca-petróleos-luanda",
-       "finished"
-      ],
-      [
-       "2026-12-06|13:00|xca3c15|x922f62",
-       "scheduled"
       ],
       [
        "2026-12-06|13:00|xe2c2d6|x9a4fd0",
@@ -685,12 +733,20 @@
       [
        "2026-12-06|13:30|x3d55d4|x8d6c3f",
        "scheduled"
+      ],
+      [
+       "2026-12-06|13:30|xa006be|x1b4065",
+       "finished"
+      ],
+      [
+       "2026-12-06|15:30|x7c48c3|x6841ef",
+       "scheduled"
       ]
      ]
     },
     {
      "check": "venue_missing",
-     "count": 71,
+     "count": 27,
      "detail": "details screen has no venue",
      "sample": [
       [
@@ -717,7 +773,7 @@
     },
     {
      "check": "referee_missing",
-     "count": 96,
+     "count": 77,
      "detail": "details screen has no referee",
      "sample": [
       [
@@ -744,7 +800,7 @@
     },
     {
      "check": "stats_missing",
-     "count": 113,
+     "count": 104,
      "detail": "details screen has no stats",
      "sample": [
       [
@@ -770,11 +826,11 @@
      ]
     }
    ],
-   "bytes": 276700,
-   "sha256": "38ffeed4bc0e418c3e46b23e192a76416c0d0190bb47a994c1da73c0d99a4294",
-   "stamp": "2026-12-07T00:51:19Z",
-   "age_minutes": 10.6,
-   "complete_ratio": 0.9407,
+   "bytes": 273597,
+   "sha256": "79d1c621326dfb19b8eb22e779df6a8543fc3670cd1be9fcd56e1ac67286792f",
+   "stamp": "2026-12-07T00:58:29Z",
+   "age_minutes": 5.7,
+   "complete_ratio": 0.9431,
    "photos": {
     "checked": 0,
     "bad": 0
@@ -865,7 +921,7 @@
    "bytes": 533673,
    "sha256": "61e33b1ceefcc8168ee6eb27f2030140e18d4b93cf88e19862e41f439553bc91",
    "stamp": "2026-12-07T00:51:21Z",
-   "age_minutes": 10.6,
+   "age_minutes": 12.9,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1024,7 +1080,7 @@
    "bytes": 317084,
    "sha256": "20c8852de8913ae990df6ceed07261a3bec67f2e496de50ee9768a99f46036aa",
    "stamp": "2026-12-07T00:52:26Z",
-   "age_minutes": 9.5,
+   "age_minutes": 11.8,
    "complete_ratio": 0.75,
    "photos": {
     "checked": 246,
@@ -1063,7 +1119,7 @@
    "bytes": 12350,
    "sha256": "65616b62d003a31b6e642bd4a3c3b40742d19c1a9408dce5887677e701384680",
    "stamp": "2026-12-06T01:33:41Z",
-   "age_minutes": 1408.2,
+   "age_minutes": 1410.5,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1076,7 +1132,7 @@
    }
   },
   "match_scorers.json": {
-   "status": "fail",
+   "status": "ok",
    "records": 255,
    "complete": 255,
    "partial": 0,
@@ -1102,40 +1158,7 @@
      "detail": "row carries no final score (expected only before kickoff)"
     }
    },
-   "errors": [
-    {
-     "check": "scorer_type",
-     "count": 5,
-     "detail": "goal type is not one of normal/penalty/own/disallowed",
-     "sample": [
-      [
-       "2026-12-01|12:15|johor-darul-tazim|daejeon-hana-citizen",
-       "أوسكار اريباس",
-       null
-      ],
-      [
-       "2026-12-01|12:15|johor-darul-tazim|daejeon-hana-citizen",
-       "جواو فيكتور",
-       null
-      ],
-      [
-       "2026-12-01|12:15|johor-darul-tazim|daejeon-hana-citizen",
-       "ستيوشكوف",
-       null
-      ],
-      [
-       "2026-12-01|12:15|johor-darul-tazim|daejeon-hana-citizen",
-       "ماركوس غيليرمي",
-       null
-      ],
-      [
-       "2026-12-03|12:30|team-football-club|el-nasr",
-       "أحمد علاء",
-       null
-      ]
-     ]
-    }
-   ],
+   "errors": [],
    "warnings": [
     {
      "check": "final_score_missing",
@@ -1153,7 +1176,7 @@
    "bytes": 343411,
    "sha256": "a7069dbe4c57e51ec1fe0722ad3623ef0144daac1c397814de5c9c0ba80d9795",
    "stamp": "2026-12-07T00:49:29Z",
-   "age_minutes": 12.4,
+   "age_minutes": 14.7,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 552,
@@ -1172,5 +1195,5 @@
   "min_rows": 25,
   "crest_sample": 10
  },
- "history_kept": 3
+ "history_kept": 4
 }

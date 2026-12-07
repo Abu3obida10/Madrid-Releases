@@ -30,6 +30,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from match_identity import app_stats_key  # noqa: E402
+
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = 'match_details'
 INDEX = 'match_details/index.json'   # inside the served match_details/ path: fetched by path, no worker change
@@ -412,7 +415,9 @@ def main():
     ys_read = ys_doc.get('ingested_at')
     probe_pages = (load('data/ys_probe_pages.json') or {}).get('pages') or {}
     live = {r['match_key']: r for r in (load('match_live.json') or {}).get('rows') or [] if r.get('match_key')}
-    stats_key_map = {v: k for k, v in ((load('match_stats.json') or {}).get('key_map') or {}).items()}
+    # 2026-12-07 03:53Z: key_map is alias -> the row's current key, and the current key is the one the app
+    # computes. It used to be reversed here because the centre's key was the target; it is not any more.
+    stats_key_map = dict((load('match_stats.json') or {}).get('key_map') or {})
     coach_photos = (load('data/coach_photos.json') or {}).get('teams') or {}
     team_blocks = {}
     for tid, meta in ((load('team_blocks_index.json') or {}).get('teams') or {}).items():
@@ -558,8 +563,11 @@ def main():
         hb = h2h_block(h2h.get(mk))
         if hb:
             doc['h2h'] = hb
-        sb = stats_block(stats.get(mk) or stats.get(canon_stat_key(rec) or '') or
-                         stats.get(stats_key_map.get(mk) or ''))
+        # the app's own key first (2026-12-07): match_stats carries the key StatsBook computes from this centre
+        # row, so that is the lookup that works. The older ones stay in order for a row the centre cannot key,
+        # which keeps its own key, and for a client holding the centre's key through key_map.
+        sb = stats_block(stats.get(app_stats_key(rec) or '') or stats.get(mk) or
+                         stats.get(stats_key_map.get(mk) or '') or stats.get(canon_stat_key(rec) or ''))
         if sb:
             doc['stats'] = sb
         gb = goals_block((events.get(mk) or {}).get('events'), rec.get('scorers'))

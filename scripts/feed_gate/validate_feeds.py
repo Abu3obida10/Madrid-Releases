@@ -184,7 +184,7 @@ SPECS = {
         "records": "fixtures",
         "required": ["match_key", "home", "away"],
         "key": "match_key",
-        "key_fields": ["lineups", "home", "away"],
+        "key_fields": ["home.starters", "away.starters"],
         "free_text": ["note"],
         "enum": {"state"},  # state is a vocabulary (none = the source was read and has no XI), not a placeholder
         "enum_paths": [],
@@ -242,7 +242,7 @@ SPECS = {
         "required": ["match_key", "kickoff_utc", "competition", "home_name_ar", "away_name_ar"],
         "key": "match_key",
         "key_pattern": True,
-        "key_fields": ["scorers", "final_score", "player_name_ar"],
+        "key_fields": ["scorers", "final_score"],
         "free_text": ["note"],
         "enum": {"state", "type", "side", "name_lang", "match_key_source", "scorers_state"},
         "enum_paths": [],
@@ -319,6 +319,36 @@ def nonempty(value):
     return True
 
 
+def field_value(row, path):
+    """The value of a field, following dotted keys: `home.starters` is the list inside the home object.
+
+    Owner 2026-12-07 (parent): two counters read 0 because they counted a key that is not at the top of the
+    row - expected_lineups has no `lineups`, its eleven is `home.starters`, and match_scorers has no
+    `player_name_ar`, its scorer names live inside `scorers[]`. A counter that reads a key nobody writes
+    reports nothing missing while everything is missing, which is worse than no counter.
+    """
+    if "." not in path:
+        return row.get(path)
+    cur = row
+    for part in path.split("."):
+        if not isinstance(cur, dict):
+            return None
+        cur = cur.get(part)
+    return cur
+
+
+def carries(value):
+    """Whether a value is content a reader sees.
+
+    False is not content: `names_ar: false` states an absence, and a row whose only values are diagnostics is
+    a row with nothing in it. Owner 2026-12-07 (parent): a row removed because it carried nothing is not a
+    loss, and a row that carried something and carries nothing now is.
+    """
+    if value is None or value is False:
+        return False
+    return nonempty(value)
+
+
 def leaves(obj, path=()):
     """Yield (path tuple, value) for every scalar leaf."""
     if isinstance(obj, dict):
@@ -385,16 +415,78 @@ def add_warning(res, check, count, detail, sample=None):
 
 
 def add_metric(res, check, count, total, detail, sample=None):
-    """A coverage count that is tracked against the baseline instead of failing outright."""
+    """A coverage count that is tracked against the baseline instead of failing outright.
+
+    The keys travel with the count. A counter says there is a problem; the key says where it is, and
+    the next run needs the key to tell a record that lost something from a record that never had it.
+    """
+    keys = []
+    for s in sample or []:
+        keys.append(str(s[0]) if isinstance(s, (list, tuple)) else str(s))
     res["metrics"][check] = {"count": count,
                              "ratio": round(count / total, 4) if total else 0.0,
-                             "detail": detail}
+                             "detail": detail,
+                             "rows": keys[:5]}
+    # The whole list rides in "sets", which the baseline already carries for the crest check, so the
+    # baseline gains a key list per metric and nothing new is invented.
+    res.setdefault("sets", {})["metric:" + check] = keys
     if count:
         res["warnings"].append({"check": check, "count": count, "detail": detail,
                                 "sample": (sample or [])[:5]})
 
 
 # ---------------------------------------------------------------- generic checks
+
+# A field can leave a row because it cannot exist there. That is a correction, and the row says so itself:
+# the field's entry in `absent` names the reason. Only the reasons that state the event never happened belong
+# here. "probed_empty", "not_probed" and "no_source" mean the value may well exist and the build could not get
+# it - a live source can still carry those, so losing one is a loss and stays a failure.
+# Owner 2026-12-07 (parent): a drop with no recorded reason, or an unknown one, fails; a drop the row explains
+# as not played is reported by name, because a gate that stays red on legitimate corrections teaches people to
+# skip it.
+DROPPED_EXPLAINED = ("not_played",)
+
+
+def check_dropped_fields(res, rows, spec):
+    """A field the previous build published and this one no longer carries: read the row's own account.
+
+    Owner 2026-12-07 (parent): an error, not a warning, when nothing explains the drop. The row carries
+    `dropped` naming the fields it lost, and until this check nothing read it - the aggregate field counts
+    carry a one-record allowance, so a single row losing a value passed green. When the same row also records
+    a reason that says the field cannot exist there, the drop is a correction and is reported, not failed.
+    """
+    explained, unexplained = [], []
+    for key, row in rows:
+        d = row.get("dropped")
+        fields = d.get("fields") if isinstance(d, dict) else d
+        if isinstance(fields, str):
+            fields = [fields]
+        if not fields:
+            continue
+        absent = row.get("absent") if isinstance(row.get("absent"), dict) else {}
+        for f in fields:
+            reason = str(absent.get(f) or "").strip()
+            if reason in DROPPED_EXPLAINED:
+                explained.append((key, f, reason))
+            else:
+                unexplained.append((key, f, reason or "no reason recorded"))
+    # The keys travel so a coverage metric moving for the same record is read as the same defect once.
+    sets = res.setdefault("sets", {})
+    sets["dropped"] = sorted({str(k) for k, _, _ in unexplained})
+    sets["dropped_explained"] = sorted({str(k) for k, _, _ in explained})
+    if explained:
+        # Reported by name, not counted as a warning: a warning is only a number in the per-file line, and a
+        # correction a person should be able to read is worth the line it prints on.
+        res.setdefault("reports", []).append(
+            {"check": "field_dropped_explained",
+             "detail": "%d field(s) left a row because the row says the field cannot exist there: %s"
+                       % (len(explained), "; ".join("%s lost %s (%s)" % (k, f, r) for k, f, r in explained[:4]))})
+    if unexplained:
+        add_error(res, "field_dropped", len(unexplained),
+                  "a field the previous build published is absent from this row and nothing explains it: "
+                  + "; ".join("%s lost %s (%s)" % (k, f, r) for k, f, r in unexplained[:4]),
+                  [(k, f) for k, f, _ in unexplained])
+
 
 def check_text_hygiene(res, rows, spec):
     """Dashes, placeholder strings, empty strings and leaked template markers."""
@@ -1143,6 +1235,12 @@ def check_match_scorers(res, rows, ctx):
     add_metric(res, "scorers_awaiting_parse", len(awaiting_parse), len(rows),
                "rows whose scorer list is empty because no source has parsed them yet (scorers_state not_parsed)",
                awaiting_parse)
+    # The Arabic name of a scorer is per goal, not per row: 753 goals, 753 names on 2026-12-07, and the row
+    # level counter that used to read `player_name_ar` at the top of the row reported 0 of 601 rows instead.
+    goals = [(key, s) for key, r in rows for s in (r.get("scorers") or []) if isinstance(s, dict)]
+    no_ar = [(key, s.get("minute")) for key, s in goals if not str(s.get("player_name_ar") or "").strip()]
+    add_metric(res, "scorer_name_ar_missing", len(no_ar), max(1, len(goals)),
+               "goals whose scorer carries no Arabic name, so the screen has nothing to draw", no_ar)
     add_error(res, "final_score_shape", len(bad_score), "final_score is not [home, away]", bad_score)
     add_metric(res, "final_score_missing", len(no_score), len(rows),
                "row carries no final score (expected only before kickoff)", no_score)
@@ -1314,7 +1412,7 @@ CUSTOM = {
     "player_names_ar.json": [check_player_names],
     "news.json": [check_news],
     "expected_lineups.json": [check_lineups],
-    "match_details/index.json": [check_match_details],
+    "match_details/index.json": [check_match_details, check_dropped_fields],
     "competition_standings.json": [check_standings],
     "competition_scorers.json": [check_scorer_lists],
     "satellites.json": [check_satellites],
@@ -1361,6 +1459,11 @@ def validate_file(name, path, spec, ctx):
         res["population"] = {"rule": "kickoff_passed", "kept": len(kept), "dropped": len(rows) - len(kept)}
         rows = kept
 
+    # The row universe this run measured, beside the per-check key lists. Without it a run can see that a
+    # record is defective now but not whether the record is new, and a fixture that arrives before its
+    # source has the value reads exactly like a value that was lost.
+    res.setdefault("sets", {})["rows"] = [str(k) for k, _ in rows]
+
     ctx = dict(ctx)
     ctx["doc"] = doc
     stamp = None
@@ -1404,8 +1507,24 @@ def validate_file(name, path, spec, ctx):
             res["partial"] += 1
     res["records"] = len(rows)
     for f in spec.get("key_fields") or []:
-        n = sum(1 for _k, r in rows if nonempty(r.get(f)))
+        n = sum(1 for _k, r in rows if nonempty(field_value(r, f)))
         res["fields"][f] = {"present": n, "ratio": round(n / len(rows), 4) if rows else 0.0}
+    # The rows this file is actually about, beside every row it holds. On 2026-12-07 competition_scorers
+    # dropped four competition rows that held no scorers, no assists and no Arabic names while growing from
+    # 484 to 755 scorer entries; the row count fell 51 -> 47 and the field count read that as lost data.
+    about = spec.get("key_fields") or spec.get("required") or []
+    content_keys, content_fields = [], {f: 0 for f in about}
+    for key, row in rows:
+        carried = [f for f in about if carries(field_value(row, f))]
+        if carried:
+            content_keys.append(str(key))
+            for f in carried:
+                content_fields[f] += 1
+    res["content_records"] = len(content_keys)
+    res["content_fields"] = content_fields
+    # The empty rows travel, not the full ones: in most files every row carries content, so the list of rows
+    # with nothing in them is the short side, and the baseline already carries every key.
+    res.setdefault("sets", {})["empty_rows"] = sorted({str(k) for k, _ in rows} - set(content_keys))
     res["complete_ratio"] = round(res["complete"] / len(rows), 4) if rows else 0.0
 
     check_text_hygiene(res, rows, spec)
@@ -1599,6 +1718,8 @@ def coverage_of(res):
         return out
 
     return {"records": res.get("records", 0),
+            "content_records": res.get("content_records", 0),
+            "content_fields": {k: v for k, v in (res.get("content_fields") or {}).items()},
             "complete_ratio": res.get("complete_ratio", 0.0),
             "sets": {k: list(v) for k, v in (res.get("sets") or {}).items()},
             # A field or metric is normally {"ratio": ...}; match_channels counts entries directly, so an int
@@ -1646,19 +1767,66 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     row_share = 2.5 / max(1, b_rec) if b_rec else 0.0
     allowed_cov = max(margin_ratio, row_share)
     if b_cr and n_cr < b_cr - allowed_cov:
-        out.append({"check": "complete_ratio_dropped",
-                    "detail": "complete %.1f%% -> %.1f%% (baseline %.1f%%, allowance %.1f pts)"
-                              % (b_cr * 100, n_cr * 100, b_cr * 100, allowed_cov * 100)})
+        # Owner 2026-12-07 (parent): "Treat the scorers drop as dilution... Fix the check, not the data." A file
+        # that grows with entries which are legitimately not complete dilutes the ratio without losing one: on
+        # 2026-12-07 competition_scorers went 36 entries at 75.0% to 51 entries at 52.9%, and the complete count
+        # stayed at 27 because the 15 new entries are 14 no_source and one marker. The count is the thing a reader
+        # sees, so a ratio that fell while the count held is reported. A count that fell still fails below, which is
+        # the condition that keeps this a fix rather than a loosening.
+        b_cc = int(round(b_cr * b_rec))
+        n_cc = int(round(n_cr * n_rec))
+        if n_cc >= b_cc:
+            reports.append({"check": "complete_ratio_diluted",
+                            "detail": "complete %.1f%% -> %.1f%% with records %d -> %d and complete count %d -> %d: "
+                                      "the ratio fell, the count did not"
+                                      % (b_cr * 100, n_cr * 100, b_rec, n_rec, b_cc, n_cc)})
+        else:
+            out.append({"check": "complete_ratio_dropped",
+                        "detail": "complete %.1f%% -> %.1f%% (baseline %.1f%%, allowance %.1f pts) with complete "
+                                  "count %d -> %d"
+                                  % (b_cr * 100, n_cr * 100, b_cr * 100, allowed_cov * 100, b_cc, n_cc)})
+    # A row that carried content in the baseline and carries none now is a loss even though the file still
+    # holds the row. This is the case the content count must never absorb.
+    b_keys = set((base_cov.get("sets") or {}).get("rows") or [])
+    n_keys = set((now_cov.get("sets") or {}).get("rows") or [])
+    b_empty = set((base_cov.get("sets") or {}).get("empty_rows") or [])
+    n_empty = set((now_cov.get("sets") or {}).get("empty_rows") or [])
+    if b_keys and n_keys:
+        emptied = sorted((b_keys - b_empty) & n_keys & n_empty)
+        if emptied:
+            out.append({"check": "record_became_empty",
+                        "detail": "%d record(s) carried content in the baseline and carry none now: %s%s"
+                                  % (len(emptied), ", ".join(emptied[:6]),
+                                     (" (+%d more)" % (len(emptied) - 6)) if len(emptied) > 6 else "")})
+    b_cr_rec = base_cov.get("content_records")
+    if b_cr_rec and n_rec < b_rec and now_cov.get("content_records", 0) >= b_cr_rec:
+        reports.append({"check": "empty_rows_removed",
+                        "detail": "records %d -> %d and the rows carrying content %d -> %d: the rows that left "
+                                  "carried nothing"
+                                  % (b_rec, n_rec, b_cr_rec, now_cov.get("content_records", 0))})
     for f, b in (base_cov.get("fields") or {}).items():
         if f not in now_cov["fields"]:
             continue
         n = now_cov["fields"][f]
         b_r, n_r = _ratio_of(b), _ratio_of(n)
         b_c, n_c = _count_of(b, b_rec), _count_of(n, n_rec)
+        # The count is compared over the rows that carry content, not over every row: removing an empty row
+        # is not losing a value. A baseline written before this falls back to every row.
+        b_cf = (base_cov.get("content_fields") or {}).get(f)
+        n_cf = (now_cov.get("content_fields") or {}).get(f)
+        by_content = b_cf is not None and n_cf is not None
+        if by_content:
+            b_c, n_c = b_cf, n_cf
         if b_c and n_c < b_c - 1:
-            out.append({"check": "field_lost_records",
-                        "detail": "%s present %d -> %d while records went %d -> %d (ratio %.1f%% -> %.1f%%)"
-                                  % (f, b_c, n_c, b_rec, n_rec, b_r * 100, n_r * 100)})
+            if by_content:
+                out.append({"check": "field_lost_records",
+                            "detail": "%s carried by %d -> %d of the rows with content while records went "
+                                      "%d -> %d (ratio over every row %.1f%% -> %.1f%%)"
+                                      % (f, b_c, n_c, b_rec, n_rec, b_r * 100, n_r * 100)})
+            else:
+                out.append({"check": "field_lost_records",
+                            "detail": "%s present %d -> %d while records went %d -> %d (ratio %.1f%% -> %.1f%%)"
+                                      % (f, b_c, n_c, b_rec, n_rec, b_r * 100, n_r * 100)})
         elif b_r and n_r < b_r - allowed_cov:
             reports.append({"check": "field_coverage_diluted",
                             "detail": "%s %.1f%% -> %.1f%% with records %d -> %d and present %d -> %d: "
@@ -1693,16 +1861,76 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
         allowed = metric_margin.get(m, metric_margin.get("default", margin_ratio))
         if m == "crest_missing_for_team_id" and crest_sets:
             continue                      # decided by the sets above
-        if _ratio_of(n) > _ratio_of(b) + allowed:   # a metric is a defect count: rising is the regression
+        # The keys are the measure and the aggregate is only an indicator. When both runs carry the row
+        # universe and this metric's key list, a record that was present and fine and is defective now fails
+        # by name, with no allowance, and a record that arrived already defective is not a loss. The ratio
+        # cannot make that distinction: on 2026-12-07 match_details lost one record's stats and the ratio
+        # moved 0.3 points, under a 3-point allowance, so the gate stayed green.
+        base_keys = set(base_sets.get("rows") or [])
+        if base_keys and ("metric:" + m) in base_sets:
+            base_def = set(base_sets.get("metric:" + m) or [])
+            now_def = set((now_sets or {}).get("metric:" + m) or [])
+            fell = sorted((now_def & base_keys) - base_def)
+            fresh = sorted(now_def - base_keys)
+            back = sorted(base_def - now_def)
+            explained = set(now_sets.get("dropped_explained") or [])
+            already = set(now_sets.get("dropped") or [])
+            if fell and explained and set(fell) <= explained:
+                reports.append({"check": "metric_dropped_explained",
+                                "detail": "%s %.1f%% -> %.1f%%: the same record(s) left a field the row says "
+                                          "cannot exist there: %s - a correction, counted once"
+                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, ", ".join(fell[:6]))})
+                fell = []
+            if fell and already and set(fell) <= already:
+                # The row's own `dropped` list already raised field_dropped for these records. Counting the
+                # metric as a second failure would report one lost value as two problems.
+                reports.append({"check": "metric_dropped_field",
+                                "detail": "%s %.1f%% -> %.1f%%: the same record(s) are already reported as "
+                                          "field_dropped: %s - one defect, not two"
+                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, ", ".join(fell[:6]))})
+                fell = []
+            if fell:
+                out.append({"check": "metric_worse",
+                            "detail": "%s %.1f%% -> %.1f%% with records %d -> %d: %d record(s) that were present "
+                                      "and fine are defective now: %s%s"
+                                      % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, b_rec, n_rec, len(fell),
+                                         ", ".join(fell[:6]),
+                                         (" (+%d more)" % (len(fell) - 6)) if len(fell) > 6 else "")})
+            elif _ratio_of(n) > _ratio_of(b) + allowed:
+                reports.append({"check": "metric_diluted",
+                                "detail": "%s %.1f%% -> %.1f%% with records %d -> %d: no record lost the field, "
+                                          "%d record(s) are new and arrive without it%s"
+                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, b_rec, n_rec, len(fresh),
+                                             ("; %d came back" % len(back)) if back else "")})
+            continue
+        # A baseline written before this change carries no row keys, so this file is measured on counts
+        # until a green run re-baselines it. The records that are FINE - records minus defects - are what a
+        # reader sees, so they are the floor, the same way a field's present count is. A file that grew by
+        # fixtures whose source has nothing yet adds defective records without taking one away: the ratio
+        # rises and nothing is lost. A record that had the value and lost it lowers the fine count and fails.
+        # Owner 2026-12-07 (parent): "the count is the thing a reader sees".
+        b_ok = max(0, b_rec - _count_of(b, b_rec))
+        n_ok = max(0, n_rec - _count_of(n, n_rec))
+        rose = _ratio_of(n) > _ratio_of(b) + allowed
+        if b_ok and n_ok < b_ok - 1:
+            where = [str(x) for x in (((res.get("metrics") or {}).get(m) or {}).get("rows") or []) if x][:6]
+            out.append({"check": "metric_worse",
+                        "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%) with records %d -> %d and fine count "
+                                  "%d -> %d: the count of records without the defect fell%s"
+                                  % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _ratio_of(b) * 100,
+                                     b_rec, n_rec, b_ok, n_ok,
+                                     ("; records carrying it: " + ", ".join(where)) if where else "")})
+        elif rose:
             if m == "crest_missing_for_team_id":
                 reports.append({"check": "metric_ratio_up",
                                 "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%); this baseline carries no "
                                           "team sets, so it is reported until a green run re-baselines"
                                           % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _ratio_of(b) * 100)})
             else:
-                out.append({"check": "metric_worse",
-                            "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%)"
-                                      % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _ratio_of(b) * 100)})
+                reports.append({"check": "metric_diluted",
+                                "detail": "%s %.1f%% -> %.1f%% with records %d -> %d and fine count %d -> %d: "
+                                          "the ratio rose, the count did not fall"
+                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, b_rec, n_rec, b_ok, n_ok)})
     return {"regressions": out, "reports": reports}
 
 
@@ -1721,6 +1949,9 @@ def main(argv=None):
     ap.add_argument("--force-baseline", action="store_true",
                     help="write the baseline even when this run is not green: only for a defect that "
                          "has been accepted on purpose, and the baseline note records that it was")
+    ap.add_argument("--baseline-note", default="",
+                    help="why this baseline was accepted, recorded in its note: a forced acceptance has "
+                         "to carry its reason into the file, not only into the commit that made it")
     ap.add_argument("--commit", default=os.environ.get("GITHUB_SHA", ""), help="commit being checked")
     ap.add_argument("--ref", default=os.environ.get("GITHUB_REF_NAME", ""), help="ref being checked")
     ap.add_argument("--margin", type=float, default=None, help="coverage drop allowed (ratio)")
@@ -1803,6 +2034,9 @@ def main(argv=None):
             for r in verdict["reports"]:
                 r["file"] = name
                 reports.append(r)
+        for r in res.get("reports") or []:
+            r["file"] = name
+            reports.append(r)
         results[name] = res
 
     shards = check_lineup_shards(a.dir, ctx["now"])
@@ -1881,7 +2115,9 @@ def main(argv=None):
         "reasons": reasons[:40],
         "regressions": regressions,
         "reports": reports,
-        "files": results,
+        # The key sets are the baseline's business. health.json is written and committed on every run, and
+        # carrying every record key would turn a 35 KB file into a quarter of a megabyte per run.
+        "files": {n: {k: v for k, v in r.items() if k != "sets"} for n, r in results.items()},
         "limits": {"coverage_margin": margin, "record_margin": record_margin,
                    "min_rows": min_rows, "crest_sample": sample,
                    "limits_file": limit_file if os.path.exists(limit_file) else "",
@@ -1917,6 +2153,8 @@ def main(argv=None):
                     % (summary["files"], summary["errors"], summary["warnings"],
                        summary["regressions"], (health["commit"] or "unknown")[:10],
                        "" if ok else " - accepted with --force-baseline on a run that was not green"))
+            if a.baseline_note:
+                note += "; reason: " + a.baseline_note
             os.makedirs(os.path.dirname(os.path.abspath(a.baseline)), exist_ok=True)
             with open(a.baseline, "w", encoding="utf-8") as fh:
                 json.dump({"schema": 1,

@@ -15,7 +15,7 @@ Exit 0 = ok, 1 = a check failed, 2 = coverage regressed against the baseline.
 | **error** (fails the run) | something wrong reaches a screen | a file whose content changed since the last run while its stamp stayed identical, a stamp later than the commit that carries the content, em/en dash where a value belongs, `غير معروف` or `unknown` or `-` or `N/A`, empty string instead of null, duplicate match key, timestamp that does not parse or falls outside the window, score/minute/shirt that is not an integer in range (a `-1` goal), a stat that is a number in one row and `"59%"` in the next, a crest or photo that is not an http(s) URL, a crest URL that does not answer with an image, a broadcast frequency that is not in `channels_frequencies.json` for that channel, a channel name that does not resolve, a builder template leaked into a line (`• [ ]`) |
 | **metric** (fails only when it gets worse than the baseline) | a backlog, not a bad refresh | past matches with no score, empty `stats[]` sections, team ids with no crest, headlines cut with an ellipsis, stale statuses |
 | **warning** | freshness and prose | a stamp older than the file's allowance, a dash used as punctuation inside a note or a headline, a file that is announced but not published, a legacy key that shares the kickoff date but not the time |
-| **report** (printed with `~`, never fails) | a share that fell only because the file grew, a team that is new to the file and has no crest yet | `field_coverage_diluted`, `crest_inventory_grew` |
+| **report** (printed with `~`, never fails) | a share that fell only because the file grew, a team that is new to the file and has no crest yet, a field that left a row for a reason the row records | `field_coverage_diluted`, `crest_inventory_grew`, `metric_diluted`, `field_dropped_explained` |
 
 Two calls worth knowing:
 
@@ -169,6 +169,40 @@ share with the count unchanged prints a `~` line and lands in `health.json` unde
 as a regression. The share stays in the output, because a dilution today is a real fall tomorrow if
 the file stops growing.
 
+## The record, not only the count
+
+A metric is a defect count, so a fall is good and a rise is bad. The share alone cannot tell a
+record that lost something from a record that never had it: on 2026-12-07
+`match_details/index.json` lost one record's `stats`, the share moved 0.3 points, under a 3-point
+allowance, and the gate stayed green while a record lost its data.
+
+Every check now writes the keys of the records it counted into the baseline, beside the record
+universe it measured. A record that was present and fine and is defective now fails by name, with no
+allowance at all:
+
+    ! match_details/index.json: REGRESSION metric_worse - stats_missing 30.6% -> 30.8% with records
+      432 -> 432: 1 record(s) that were present and fine are defective now: 2026-12-01|10:00|...
+
+A record that is new to the file and arrives already defective is not a loss, and is reported as
+`metric_diluted`. A baseline written before the keys is measured on the count of records without the
+defect (the "fine count") until a green run writes a baseline that carries them.
+
+## A field that leaves a row
+
+The details rows carry their own account of what they could not rebuild: `dropped` names the fields
+that left the row and `absent` says why. `field_dropped` reads it.
+
+A drop fails when nothing explains it, or when the reason says the value could exist and the build
+did not get it (`probed_empty`, `not_probed`, `no_source`). A drop is reported and never fails when
+the row records a reason that means the field cannot exist there, such as `not_played` on a match
+that was not played. That is a correction, and a gate that stays red on corrections teaches people to
+skip it. The reason list is `DROPPED_EXPLAINED` in the validator; adding to it is a decision, not a
+convenience.
+
+When the same record is also why a metric moved, the metric is reported as the same defect once,
+`metric_dropped_field` when it fails and `metric_dropped_explained` when it is a correction, so one
+lost value is never counted as two problems.
+
 Crest coverage is decided by the team ids rather than the count. `crest_lost` fails when a team that
 carried a crest in the baseline carries none now. A team that is new to the file with no crest yet
 is reported.
@@ -188,11 +222,14 @@ is reported.
 * `health/history.json` keeps the last 50 runs (commit, verdict, per-file records, complete ratio and
   metric ratios). It is appended on every run and committed with `health/health.json`, so a slow
   drift is visible without reading git history.
-* The baseline records each field's present count and each metric's count beside its share, and the
-  team ids `match_center.json` points at. The sets are what let the crest rule tell a lost crest from
-  a new team. A baseline written before 2026-12-07 has only shares: the counts are reconstructed from
-  them, and the crest rule stays in report mode until a green run writes a baseline that carries the
-  sets.
+* The baseline records each field's present count and each metric's count beside its share, the
+  team ids `match_center.json` points at, every record key of every file, and the keys behind every
+  metric. The sets are what let the crest rule tell a lost crest from a new team, and what let a
+  metric name the record that lost a value instead of only how many. They are most of the file's
+  size (about 240 KB against 16 KB without them), and that size is the price of naming a record.
+  `health.json` is not affected: it carries counts and shares only.
+  A baseline written before 2026-12-07 has only shares: the counts are reconstructed from them, and
+  the crest rule stays in report mode until a green run writes a baseline that carries the sets.
 * Acknowledge a backlog you have decided to live with, without turning the check off:
   `limits.json` → `allow` → `{"file.json": {"check_name": <count>}}`. The check passes while the
   count stays at or under the allowance and fails as soon as it grows. The health file records the

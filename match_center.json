@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T09:00:54Z",
+ "updated_at": "2026-12-07T09:14:07Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -10191,8 +10191,13 @@
     "2026-12-03|12:15|ys:165165|ys:1114226"
    ],
    "channel_primary": "بي إن سبورت 1",
-   "channel_alt": "بي إن سبورت",
-   "channel_others": []
+   "channel_alt": null,
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "بي إن سبورت 1",
+    "channel_alt": "بي إن سبورت",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-03|12:15|phnom-penh-crown|gangwon-fc",
@@ -20218,22 +20223,10 @@
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/94797"
      },
      {
-      "player": "Harry Boyes",
-      "minute": 17,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/94797"
-     },
-     {
       "player": "Joe Grey",
       "minute": 49,
       "type": "goal",
       "photo": null
-     },
-     {
-      "player": "Jovan Malcolm",
-      "minute": 55,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/101444"
      },
      {
       "player": "Jovan Malcolm",
@@ -20627,12 +20620,6 @@
      }
     ],
     "away": [
-     {
-      "player": "Matthew Dennis",
-      "minute": 3,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/143582"
-     },
      {
       "player": "Matthew Dennis",
       "minute": 3,
@@ -22323,12 +22310,6 @@
       "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/198793"
      },
      {
-      "player": "Mateus Mané",
-      "minute": 24,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/198793"
-     },
-     {
       "player": "Adam Armstrong",
       "minute": 46,
       "type": "goal",
@@ -23632,7 +23613,12 @@
    ],
    "channel_primary": "StarzPlay",
    "channel_alt": "STC TV",
-   "channel_others": []
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "StarzPlay",
+    "channel_alt": "STC TV",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-06|14:30|fc-schalke-04|borussia-dortmund",
@@ -23860,7 +23846,12 @@
    ],
    "channel_primary": "beIN Xtra 1",
    "channel_alt": null,
-   "channel_others": []
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "beIN Xtra 1",
+    "channel_alt": null,
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-06|16:15|stade-rennais-fc|stade-brestois-29",
@@ -24017,7 +24008,12 @@
    ],
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": null,
-   "channel_others": []
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "بي إن سبورت 3",
+    "channel_alt": null,
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-06|16:00|colombe-sportive-du-dja-et-lobo|simba-sc",
@@ -24072,7 +24068,12 @@
    ],
    "channel_primary": "beIN Xtra 3",
    "channel_alt": null,
-   "channel_others": []
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "beIN Xtra 3",
+    "channel_alt": null,
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-06|16:00|wiliete-sport-clube-de-benguela|ca-petróleos-luanda",
@@ -24145,7 +24146,12 @@
    ],
    "channel_primary": "beIN Xtra 2",
    "channel_alt": null,
-   "channel_others": []
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "beIN Xtra 2",
+    "channel_alt": null,
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-06|16:00|horoya-ac|pyramids-fc",
@@ -26828,22 +26834,16 @@
       "photo": null
      },
      {
-      "player": "Álex Baena",
+      "player": "أليكس باينا",
       "minute": 64,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/78052"
+      "photo": null
      },
      {
-      "player": "Jonathan David",
+      "player": "جوناثان دايفيد",
       "minute": 67,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v41/Athletes/59838"
-     },
-     {
-      "player": "Alex Grimaldo",
-      "minute": 81,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v63/Athletes/39937"
+      "photo": null
      }
     ],
     "away": [
@@ -29375,7 +29375,14 @@
    "score_away": 0,
    "source_url": "https://www.filgoal.com/matches/374224",
    "read_at_utc": "2026-12-07T01:10:03Z",
-   "minute": null
+   "minute": null,
+   "channel_line_previous": {
+    "channel_primary": "StarzPlay",
+    "channel_alt": "STC TV",
+    "channel_others": [
+     "منصة شاشا"
+    ]
+   }
   },
   {
    "match_key": "2026-11-29|19:45|ys:9748|ys:9829",
@@ -31741,8 +31748,13 @@
     "2026-12-07|13:20|x91e1a9|xa69da3"
    ],
    "channel_primary": "قنوات ثمانية",
-   "channel_alt": "ثمانية",
-   "channel_others": []
+   "channel_alt": null,
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "قنوات ثمانية",
+    "channel_alt": "ثمانية",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-07|13:45|ys:102141|ys:176352",
@@ -31778,7 +31790,12 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": "الكأس 6",
    "channel_others": [],
-   "alias_patch": "canon n:تراكتور -> ys:176352 (ysscores team page https://www.ysscores.com/ar/team/176352/Tractor-FC - h1 'تراكتور  - إيران' (exact match to 'تراكتور'))"
+   "alias_patch": "canon n:تراكتور -> ys:176352 (ysscores team page https://www.ysscores.com/ar/team/176352/Tractor-FC - h1 'تراكتور  - إيران' (exact match to 'تراكتور'))",
+   "channel_line_previous": {
+    "channel_primary": "بي إن سبورت 2",
+    "channel_alt": "الكأس 6",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-07|16:00|ys:101919|ys:101904",
@@ -31814,7 +31831,12 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": "الكأس 5",
    "channel_others": [],
-   "team_id_note": "the canon already named the Saudi القادسية (ys:101919) and the key named the Kuwaiti one (ys:101714), so the centre build refused the id on every run. The key moves to the canon's pair; no id or canon value is invented."
+   "team_id_note": "the canon already named the Saudi القادسية (ys:101919) and the key named the Kuwaiti one (ys:101714), so the centre build refused the id on every run. The key moves to the canon's pair; no id or canon value is invented.",
+   "channel_line_previous": {
+    "channel_primary": "بي إن سبورت 1",
+    "channel_alt": "الكأس 5",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-07|16:00|ys:102111|ys:8577",
@@ -31849,7 +31871,12 @@
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": "الكأس 6",
    "channel_others": [],
-   "team_id_note": "correction: ys:101766 is Ittihad Alexandria (Egypt) and an Egyptian club cannot be in the AFC Elite; ys:8577 is Al-Ittihad of Saudi Arabia (page h1 الاتحاد - السعودية). Id, canon and key move together."
+   "team_id_note": "correction: ys:101766 is Ittihad Alexandria (Egypt) and an Egyptian club cannot be in the AFC Elite; ys:8577 is Al-Ittihad of Saudi Arabia (page h1 الاتحاد - السعودية). Id, canon and key move together.",
+   "channel_line_previous": {
+    "channel_primary": "بي إن سبورت 2",
+    "channel_alt": "الكأس 6",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-07|18:15|ys:101614|ys:102145",
@@ -31889,9 +31916,14 @@
    "stadium_ar": null,
    "referee_ar": "أدهم مخادمة",
    "channel_primary": "بي إن سبورت 3",
-   "channel_alt": "الكأس 7",
+   "channel_alt": null,
    "channel_others": [],
-   "match_key_previous": "2026-12-07|18:15|he68f4a89|he8f1055f"
+   "match_key_previous": "2026-12-07|18:15|he68f4a89|he8f1055f",
+   "channel_line_previous": {
+    "channel_primary": "بي إن سبورت 3",
+    "channel_alt": "الكأس 7",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-07|17:30|h2ea48fc9|h16219963",
@@ -31926,7 +31958,12 @@
    "referee_ar": "دانيلي دوفيري",
    "channel_primary": "StarzPlay",
    "channel_alt": "STC TV",
-   "channel_others": []
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "StarzPlay",
+    "channel_alt": "STC TV",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-07|18:15|ys:101895|ys:101656",
@@ -31959,7 +31996,12 @@
    ],
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": "الكأس 5",
-   "channel_others": []
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "بي إن سبورت 2",
+    "channel_alt": "الكأس 5",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-07|18:15|ys:2529|ys:102117",
@@ -31995,7 +32037,12 @@
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": "الكأس 6",
    "channel_others": [],
-   "team_id_note": "AFC Elite الهلال v العين is the Saudi الهلال; the canon already named ys:2529 (Al-Hilal-SFC, header الهلال - السعودية) and the key named the Omdurman club, so the build refused the id on every run. The key moves to the canon's pair."
+   "team_id_note": "AFC Elite الهلال v العين is the Saudi الهلال; the canon already named ys:2529 (Al-Hilal-SFC, header الهلال - السعودية) and the key named the Omdurman club, so the build refused the id on every run. The key moves to the canon's pair.",
+   "channel_line_previous": {
+    "channel_primary": "بي إن سبورت 1",
+    "channel_alt": "الكأس 6",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-07|19:45|ys:8535|ys:8529",
@@ -32028,7 +32075,12 @@
    ],
    "channel_primary": "StarzPlay",
    "channel_alt": "STC TV",
-   "channel_others": []
+   "channel_others": [],
+   "channel_line_previous": {
+    "channel_primary": "StarzPlay",
+    "channel_alt": "STC TV",
+    "channel_others": []
+   }
   },
   {
    "match_key": "2026-12-07|20:00|h07990045|hdc968ab7",
@@ -33012,11 +33064,11 @@
    "canon": "2026-12-08T17:45:00Z|ys:8478|ys:10235",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 5",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 5",
+   "commentator_ar": "محمد المبروكي",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -33074,11 +33126,11 @@
    "canon": "2026-12-08T17:45:00Z|ys:10205|ys:951893",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 4",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 4",
+   "commentator_ar": "نوفل باشي",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -33136,11 +33188,11 @@
    "canon": "2026-12-08T18:00:00Z|ys:101766|ys:101754",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "ON Sport",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "ON Sport",
+   "commentator_ar": "طارق الأدور",
    "commentators": null,
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
@@ -33570,11 +33622,11 @@
    "canon": "2026-12-08T20:00:00Z|ys:8654|ys:8549",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 9",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 9",
+   "commentator_ar": "أحمد فؤاد",
    "commentators": null,
    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
    "competition_full_ar": null,
@@ -33632,11 +33684,11 @@
    "canon": "2026-12-08T20:00:00Z|ys:10252|ys:9847",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 2",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 2",
+   "commentator_ar": "أحمد البلوشي",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -33694,11 +33746,11 @@
    "canon": "2026-12-08T20:00:00Z|ys:8686|ys:9768",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 6",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 6",
+   "commentator_ar": "علي سعيد الكعبي",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -33756,11 +33808,11 @@
    "canon": "2026-12-08T20:00:00Z|ys:9823|ys:7787",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 5",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 5",
+   "commentator_ar": "حفيظ دراجي",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -33818,11 +33870,11 @@
    "canon": "2026-12-08T20:00:00Z|ys:8563|ys:8637",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 7",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 7",
+   "commentator_ar": "أحمد عبده",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -33880,11 +33932,11 @@
    "canon": "2026-12-08T20:00:00Z|ys:8634|ys:8456",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 1",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 1",
+   "commentator_ar": "عامر الخوذيري",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -33942,11 +33994,11 @@
    "canon": "2026-12-08T20:00:00Z|ys:9875|ys:8342",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 8",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 8",
+   "commentator_ar": "جواد بدة",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -34004,11 +34056,11 @@
    "canon": "2026-12-09T17:45:00Z|ys:8603|ys:10171",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 4",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 4",
+   "commentator_ar": "علي محمد علي",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -34314,11 +34366,11 @@
    "canon": "2026-12-09T20:00:00Z|ys:8466|ys:8191",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "beIN Xtra 1",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "beIN Xtra 1",
+   "commentator_ar": "أحمد سوكو",
    "commentators": null,
    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
    "competition_full_ar": null,
@@ -34376,11 +34428,11 @@
    "canon": "2026-12-09T20:00:00Z|ys:8650|ys:9773",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 3",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 3",
+   "commentator_ar": "حسن العيدروس",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -34438,11 +34490,11 @@
    "canon": "2026-12-09T20:00:00Z|ys:9789|ys:8636",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 4",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 4",
+   "commentator_ar": "خليل البلوشي",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -34500,11 +34552,11 @@
    "canon": "2026-12-09T20:00:00Z|ys:10269|ys:8639",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 6",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 6",
+   "commentator_ar": "جواد بدة",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -34562,11 +34614,11 @@
    "canon": "2026-12-09T20:00:00Z|ys:8640|ys:9906",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 5",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 5",
+   "commentator_ar": "محمد بركات",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -34624,11 +34676,11 @@
    "canon": "2026-12-09T20:00:00Z|ys:8588|ys:8402",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "بي إن سبورت 8",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "بي إن سبورت 8",
+   "commentator_ar": "أحمد عبده",
    "commentators": null,
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
@@ -34748,10 +34800,10 @@
    "canon": "2026-12-07T17:00:00Z|ys:4685|ys:1925",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "beIN Sports HD 1 TR",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
+   "channel_primary": "beIN Sports HD 1 TR",
    "commentator_ar": null,
    "commentators": null,
    "competition_ar": "الدوري التركي الممتاز",
@@ -35306,11 +35358,11 @@
    "canon": "2026-12-07T13:00:00Z|ys:78792|ys:74659",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "الكأس 1",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "الكأس 1",
+   "commentator_ar": "هيكل الصغير",
    "commentators": null,
    "competition_ar": "كأس العالم تحت 17 سنة",
    "competition_full_ar": null,
@@ -35368,11 +35420,11 @@
    "canon": "2026-12-07T14:00:00Z|ys:5936|ys:5977",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "الكأس 3",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "الكأس 3",
+   "commentator_ar": "مصطفى ناظم",
    "commentators": null,
    "competition_ar": "كأس العالم تحت 17 سنة",
    "competition_full_ar": null,
@@ -35430,11 +35482,11 @@
    "canon": "2026-12-07T15:00:00Z|ys:685307|ys:1068865",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "الكأس 7",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "الكأس 7",
+   "commentator_ar": "قاسم الشمري",
    "commentators": null,
    "competition_ar": "كأس العالم تحت 17 سنة",
    "competition_full_ar": null,
@@ -35492,11 +35544,11 @@
    "canon": "2026-12-07T16:00:00Z|ys:6585|ys:78789",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "الكأس 1",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "الكأس 1",
+   "commentator_ar": "بكر علوان",
    "commentators": null,
    "competition_ar": "كأس العالم تحت 17 سنة",
    "competition_full_ar": null,
@@ -35616,11 +35668,11 @@
    "canon": "2026-12-07T20:00:00Z|ys:10251|ys:8548",
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "الشارقة الرياضية 2",
    "channel_disputed": null,
    "channel_others": [],
-   "channel_primary": null,
-   "commentator_ar": null,
+   "channel_primary": "الشارقة الرياضية 2",
+   "commentator_ar": "موسى عيد",
    "commentators": null,
    "competition_ar": "الدوري الإسكتلندي الممتاز",
    "competition_full_ar": null,

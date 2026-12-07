@@ -1,0 +1,65 @@
+"""The app reads match_center.json, and it reads flat channel fields. This fails the build when that is not true.
+
+Owner 2026-12-07: the app reads channel_ar, channel_alt, channel_others and commentator_ar per row, plus an
+optional channels[] array. It does not read broadcasts[]. A row whose channels live under broadcasts[] and whose
+channel_ar is empty makes the card say «لم تعلن القناة بعد» on a match whose channel is known, which is worse
+than a missing row: it states something false.
+
+So: a served row may not carry broadcasts, and a row whose match has a channel in match_channels must carry it in
+channel_ar. Both failures name the rows.
+"""
+import json
+import os
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CENTER = os.path.join(ROOT, 'match_center.json')
+CHANNELS = os.path.join(ROOT, 'match_channels.json')
+
+
+def has_channel(m):
+    if any((p.get('channel') or '').strip() for p in m.get('pairs') or []):
+        return True
+    if any((b.get('channel') or '').strip() for b in m.get('broadcasts') or []):
+        return True
+    return bool((m.get('channel') or '').strip())
+
+
+class CenterChannelShape(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with open(CENTER, encoding='utf-8') as fh:
+            cls.center = json.load(fh)
+        with open(CHANNELS, encoding='utf-8') as fh:
+            cls.channels = json.load(fh)
+        cls.rows = cls.center.get('matches') or []
+        cls.src = {}
+        for m in cls.channels.get('matches') or []:
+            for k in [m.get('match_key') or ''] + list(m.get('legacy_keys') or []):
+                if k:
+                    cls.src.setdefault(k, m)
+
+    def test_no_row_carries_the_array_the_app_does_not_read(self):
+        bad = [r.get('match_key') for r in self.rows if 'broadcasts' in r]
+        self.assertEqual(bad, [], 'rows carry broadcasts[] instead of the flat fields the app reads: %r' % (bad[:20],))
+
+    def test_a_row_with_a_known_channel_never_serves_an_empty_channel_ar(self):
+        bad = []
+        for r in self.rows:
+            if (r.get('channel_ar') or '').strip():
+                continue
+            src = self.src.get(r.get('match_key'))
+            if src and has_channel(src):
+                bad.append((r.get('match_key'), r.get('date')))
+        self.assertEqual(bad, [], 'channel known in match_channels but channel_ar empty in match_center: %r' % (bad[:20],))
+
+    def test_the_channel_line_has_no_platform_label_in_it(self):
+        """Bare «ثمانية» is the platform and the family name, never a channel on the card."""
+        bad = [(r.get('match_key'), r.get('channel_ar'), r.get('channel_alt'))
+               for r in self.rows
+               if (r.get('channel_ar') or '').strip() == 'ثمانية' or (r.get('channel_alt') or '').strip() == 'ثمانية']
+        self.assertEqual(bad, [], 'a bare «ثمانية» sits in a channel field: %r' % (bad[:20],))
+
+
+if __name__ == '__main__':
+    unittest.main()

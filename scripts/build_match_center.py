@@ -328,8 +328,16 @@ def apply_channels(rec, ch):
         rec['commentator_ar'] = ch.get('commentator_ar')
     if not rec.get('broadcast_scope'):
         rec['broadcast_scope'] = channel_scope(ch)
-    if not rec.get('channel_primary'):
-        rec['channel_primary'], rec['channel_alt'], rec['channel_others'] = channel_ranks(ch, rec.get('channel_ar'))
+    # Owner 2026-12-07: the source is authoritative for the channel line, so the ranks are recomputed on
+    # every build. Filling only what was empty let a stale alternative survive: أبها kept «ثمانية» beside
+    # «قنوات ثمانية» after the source had one row. A line that changes keeps the one it replaced.
+    _p, _a, _o = channel_ranks(ch, rec.get('channel_ar') or channel_display(ch))
+    if _p and (_p, _a, _o) != (rec.get('channel_primary'), rec.get('channel_alt'), rec.get('channel_others')):
+        if rec.get('channel_primary') or rec.get('channel_alt') or rec.get('channel_others'):
+            rec['channel_line_previous'] = {'channel_primary': rec.get('channel_primary'),
+                                            'channel_alt': rec.get('channel_alt'),
+                                            'channel_others': rec.get('channel_others')}
+        rec['channel_primary'], rec['channel_alt'], rec['channel_others'] = _p, _a, _o
     if not rec.get('channel_disputed'):
         rec['channel_disputed'] = ch.get('channel_disputed') or (True if channel_is_disputed(ch) else None) or (True if channel_is_disputed(ch) else None)
     if not rec.get('stadium_ar'):
@@ -641,7 +649,10 @@ def apply_corrections(rec, corr_by_key):
         return 0
     if c.get('kickoff_utc') and rec.get('kickoff_utc') and c['kickoff_utc'] != rec.get('kickoff_utc'):
         return 0
-    chans = [x for x in c['channels'] if x]
+    # Owner 2026-12-07: a label that names the broadcaster's platform is not a channel. Bare «ثمانية» is the
+    # app and the family name, so it never takes the alt slot beside one of its own channels.
+    platform_only = {norm_channel('ثمانية')}
+    chans = [x for x in c['channels'] if x and norm_channel(x) not in platform_only]
     if not chans:
         return 0
     rec['channel_primary'] = chans[0]

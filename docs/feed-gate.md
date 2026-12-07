@@ -231,3 +231,19 @@ minute does not matter.
 warning; `scripts/file_manifest_guard.py` fails on a root data file the worker does not serve. A
 `health/` subdirectory touches neither. `health/health.json` is committed by the gate itself, under
 a `feed-gate:` commit message the workflow skips so it cannot start itself.
+
+## This lane's token cannot dispatch workflows
+
+The credential this lane pushes with can push and read the Actions API, but it has no
+`actions:write`. `POST /repos/{owner}/{repo}/actions/workflows/<file>/dispatches` returns
+`HTTP 403 Resource not accessible by personal access token` and no run is created. Measured twice on
+2026-12-07, on two different workflows (`refresh-centre` and `feed-gate`), so treat it as a standing
+limit of the credential rather than a transient failure. Do not go looking for another token: that
+was the instruction both times.
+
+Two things need a dispatch and therefore cannot be started from this lane: a `rebaseline` run of this
+gate, and any manual trigger of a lane whose cron is not enough. The route that does hold is to
+produce the same artifact with the same command the workflow runs, commit it, and prove it by running
+the gate against the committed file. `health/baseline.json` was landed that way on 2026-12-07; its
+commit message carries the provenance, and the only thing a dispatched run would have added is the
+line saying a workflow wrote it.

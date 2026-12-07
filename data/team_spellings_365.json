@@ -1,6 +1,58 @@
 {
  "schema": "team-spellings-365/1",
- "updated_at": "2026-12-07T14:00:00Z",
- "rule": "One entry per spelling the source has actually printed, keyed on the source's own spelling, with the competitor id that proves it and the fixture it was seen in. A spelling is only recorded when the id link proves the club: the ys id resolves through ys_365_crosswalk to a competitor id and that competitor prints this name. Never record a spelling from a name similarity, and never rebuild the crosswalk from name matching - a wrong id is worse than an unresolved fixture. The fold in build_expected_lineups.py handles orthographic variants (persian kaf, hamza forms, teh marbuta); this file is only for spellings folding cannot reach, like مالقا against مالاجا where the letters are genuinely different.",
- "aliases": {}
+ "updated_at": "2026-12-07T14:03:00Z",
+ "rule": "One entry per spelling the source has actually printed, keyed on the source's own spelling, with the competitor id that proves it and the fixture it was seen in. A spelling is only recorded when the id link proves the club: the ys id resolves through ys_365_crosswalk to a competitor id and that competitor prints this name. Never record a spelling from a name similarity alone, and never rebuild the crosswalk from name matching - a wrong id is worse than an unresolved fixture. The fold in build_expected_lineups.py handles orthographic variants; this file is only for spellings folding cannot reach, like مالقا against مالاجا where the letters are genuinely different.",
+ "refused_on_purpose": "Three candidates were seen and refused: 365 prints the senior name (إيطاليا, إسبانيا, البرازيل, مالي) for the under-17 sides, so recording those spellings would merge a youth team with the senior team. A youth side is not the same club, and no id proof exists for it here.",
+ "aliases": {
+  "لايبزيج": "لايبزج",
+  "فاينورد": "فيينورد",
+  "تشارلتون اثلتيك": "تشارلتون أتليتك",
+  "وولفرهامبتون": "ولفرهامبتون",
+  "وست بروميتش": "وست بروميتش ألبيون",
+  "برمنغهام": "برمنجام سيتي",
+  "ميدلزبره": "ميدلسبره",
+  "بايرن ميونخ": "بايرن ميونيخ"
+ },
+ "evidence": {
+  "لايبزيج": {
+   "match_key": "2026-12-08|20:00|ys:10260|ys:178475",
+   "resolved_by": "crosswalk_pair_at_kickoff",
+   "proof": "ys_365_crosswalk maps ys:178475 to competitor 7171, and that competitor prints this name"
+  },
+  "فاينورد": {
+   "match_key": "2026-12-08|17:45|ys:8478|ys:10235",
+   "resolved_by": "names_at_kickoff",
+   "proof": "ys_365_crosswalk maps ys:10235 to competitor 691, and that competitor prints this name"
+  },
+  "تشارلتون اثلتيك": {
+   "match_key": "2026-12-08|19:45|ys:9841|ys:8451",
+   "resolved_by": "crosswalk_pair_at_kickoff",
+   "proof": "ys_365_crosswalk maps ys:8451 to competitor 8, and that competitor prints this name"
+  },
+  "وولفرهامبتون": {
+   "match_key": "2026-12-08|19:45|ys:10172|ys:8602",
+   "resolved_by": "names_at_kickoff_competition_differs",
+   "proof": "ys_365_crosswalk maps ys:8602 to competitor 15, and that competitor prints this name"
+  },
+  "وست بروميتش": {
+   "match_key": "2026-12-08|19:45|ys:8659|ys:8344",
+   "resolved_by": "crosswalk_pair_at_kickoff",
+   "proof": "ys_365_crosswalk maps ys:8659 to competitor 5, and that competitor prints this name"
+  },
+  "برمنغهام": {
+   "match_key": "2026-12-08|20:00|ys:8658|ys:9817",
+   "resolved_by": "crosswalk_pair_at_kickoff",
+   "proof": "ys_365_crosswalk maps ys:8658 to competitor 1, and that competitor prints this name"
+  },
+  "ميدلزبره": {
+   "match_key": "2026-12-08|20:00|ys:8654|ys:8549",
+   "resolved_by": "names_at_kickoff_competition_differs",
+   "proof": "ys_365_crosswalk maps ys:8549 to competitor 115, and that competitor prints this name"
+  },
+  "بايرن ميونخ": {
+   "match_key": "2026-12-08|20:00|ys:9823|ys:7787",
+   "resolved_by": "names_at_kickoff",
+   "proof": "ys_365_crosswalk maps ys:9823 to competitor 331, and that competitor prints this name"
+  }
+ }
 }

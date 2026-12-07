@@ -90,11 +90,17 @@ def resolve(row, games, cross):
         an = (g.get('awayCompetitor') or {}).get('name')
         straight = min(sim(row.get('home_ar'), hn), sim(row.get('away_ar'), an))
         crossed = min(sim(row.get('home_ar'), an), sim(row.get('away_ar'), hn))
-        near.append((max(straight, crossed), g))
-    near.sort(key=lambda x: -x[0])
-    if near and near[0][0] >= 0.90 and (len(near) == 1 or near[0][0] - near[1][0] >= b365.NAME_MARGIN):
-        g = near[0][1]
-        g = dict(g)
+        raw = max(min(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an)),
+                  min(b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn)))
+        near.append((max(straight, crossed), raw, g))
+    # An alias lifts a pair to 1.0, which can make two games at the same minute look equally good (a club's senior
+    # side and its youth side both print the senior name). The raw spelling similarity breaks that tie, so an alias
+    # can rescue a fixture but never steal it from a game whose own names agree better.
+    near.sort(key=lambda x: (-x[0], -x[1]))
+    if near and near[0][0] >= 0.90 and (
+            len(near) == 1 or near[0][0] - near[1][0] >= b365.NAME_MARGIN
+            or near[0][1] - near[1][1] >= b365.NAME_MARGIN):
+        g = dict(near[0][2])
         g['_competition_differs'] = (row.get('competition_ar'), g.get('competitionDisplayName'))
         return g, BY_NAMES_COMP_OFF
     # One side spelled the way the source spells it, the other spelled differently (مالقا against مالاجا,
@@ -102,7 +108,7 @@ def resolve(row, games, cross):
     # A single name is not evidence on its own; a single name plus the minute plus the league, with no second
     # candidate, is. Two games at that minute in that league stay unresolved, because then it is a guess.
     same_comp = []
-    for score, g in near:
+    for score, raw, g in near:
         ok, _ = b365.competition_agrees(row.get('competition_ar'), g.get('competitionDisplayName'))
         if not ok:
             continue
@@ -110,10 +116,12 @@ def resolve(row, games, cross):
         an = (g.get('awayCompetitor') or {}).get('name')
         side = max(sim(row.get('home_ar'), hn), sim(row.get('away_ar'), an),
                    sim(row.get('home_ar'), an), sim(row.get('away_ar'), hn))
-        same_comp.append((side, g))
-    same_comp.sort(key=lambda x: -x[0])
+        raw_side = max(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an),
+                       b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn))
+        same_comp.append((side, raw_side, g))
+    same_comp.sort(key=lambda x: (-x[0], -x[1]))
     if len(same_comp) == 1 and same_comp[0][0] >= 0.85:
-        return same_comp[0][1], BY_ONE_SIDE_AT_KICKOFF
+        return same_comp[0][2], BY_ONE_SIDE_AT_KICKOFF
     return None, why
 
 

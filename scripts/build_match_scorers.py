@@ -484,7 +484,9 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
         # one, and only when that row resolves to a 365 game id. A row that does not resolve keeps no reason rather
         # than a guess, and a reason the source no longer states is removed (attach_reasons owns both directions).
         if any((e.get('type') or '') == 'disallowed' for e in new.get('scorers') or []):
-            gid = gids.get(key)
+            # the row's own resolved id first: resolve_365_game_ids proved it for this fixture and recorded it, so a
+            # later pass reads it instead of resolving again
+            gid = row.get('game_365_id') or gids.get(key)
             if gid:
                 payload = fetch(REASON_URL % gid) if fetch else get(REASON_URL % gid, pace, budget, stats=stats)
                 if payload:

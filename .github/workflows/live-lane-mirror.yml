@@ -61,7 +61,10 @@ jobs:
           stamp = d.get('last_poll_utc') or d.get('generated_utc')
           a = age_s(stamp)
           try:
-              with urllib.request.urlopen(URL, timeout=20) as r:
+              # the worker refuses python's default User-Agent with 403, which read as "cannot reach the
+              # lane" on every run - the same UA the alerts mirror sends is accepted
+              with urllib.request.urlopen(urllib.request.Request(
+                      URL, headers={'User-Agent': 'arda-live-lane-guard/1'}), timeout=20) as r:
                   lane = json.load(r)
           except Exception as e:
               print('::error::%s cannot read the worker live lane at %s (%s), so this run cannot say whether a '

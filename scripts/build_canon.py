@@ -85,6 +85,26 @@ def apply_alias_additions(teams):
     return added, created
 
 
+def restore_lost_arabic(rec):
+    """A merge that kept only the Latin name left the club unprintable on an Arabic card. Take the Arabic name back.
+
+    Owner 2026-12-07: ys:1585 (Kalamata) and ys:4493 (Levadiakos) each recorded a merge from an Arabic name and
+    carried none, so the card could only print them in Latin. The history that names the club is already on the row,
+    so the name is recovered from it rather than re-matched against a source, and names_ar_from says where it came
+    from so a later reader does not have to guess whether a human typed it.
+    """
+    if rec.get('names_ar'):
+        return False
+    lost = [m[2:].strip() for m in (rec.get('merged_from') or [])
+            if isinstance(m, str) and m.startswith('n:') and m[2:].strip()]
+    if not lost:
+        return False
+    best = max(sorted(set(lost)), key=lost.count)
+    rec['names_ar'] = [best]
+    rec['names_ar_from'] = 'merged_from: a merge recorded this club by its Arabic name and kept only the Latin one'
+    return True
+
+
 def main():
     write = '--write' in sys.argv
     stubs = '--stubs' in sys.argv
@@ -288,6 +308,9 @@ def main():
                      len(prev), merged))
         if placeholder_skipped:
             print('alignment: %d name(s) skipped, no id to bind them to: %s' % (len(placeholder_skipped), ', '.join(sorted(set(placeholder_skipped))[:8])))
+        restored = sum(1 for rec in teams.values() if restore_lost_arabic(rec))
+        if restored:
+            print('arabic names recovered from merge history: %d' % restored)
         # the additions go in BEFORE the document is assembled: `doc['teams']` is a snapshot taken here, and
         # the content stamp is computed from it, so an addition applied after this line never reaches the file.
         aa, ac = apply_alias_additions(teams)

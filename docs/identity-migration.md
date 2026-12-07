@@ -22,18 +22,39 @@ carries that second key. Row count stayed at 366 and REKEY_CENTRE went 320 -> 31
 the numbers and was not harmless in the file: a stats row keyed to a key the centre does not have is a row a client
 joining on the centre key cannot find. It is reverted until the two rows that normalise to the same key are identified.
 
-## Remaining, in blast-radius order
+## The lesson that reshapes the rest
 
-1. `build_canon.py` `canon_of` - the name folding is switched to the shared one. What is NOT switched is the kickoff
-   string `canon_of` builds its key from (kickoff[0:19] plus the two cids): that is the next piece, and it needs the
-   builder run against its own /downloads inputs rather than the repo copies, so its output can be compared.
-2. `channel_merge.py` and `fill_channels_from_centre.py` - both decide whether a broadcast reaches a card.
-3. `merge_same_identity.py` and `merge_postponed_duplicates.py` - a wrong merge here duplicates or loses a fixture.
-4. `ys_channel_layer.py` and `live_job.py` - last, both are fed by the others.
-5. `match_stats.json` again, once the Boca row is explained.
-6. The centre guard's six-to-eight centre-only rows: a row the centre has and nothing else does is the same identity
-   question. Either the shared function explains them and the docstring's "zero every cycle" becomes true, or the
-   docstring is wrong and should say so.
+`fixture_key` is a name-only fallback, not a fixture identity. The strongest lane in the build, `fill_channels_from_centre`,
+decides a fixture by team id first, falls back to a name only when there is no id, refuses names the canon marks
+ambiguous, and skips a centre row whose `date` field disagrees with its kickoff. `match_identity.fixture_key` knows
+nothing about ids, so switching that lane to it would be a downgrade.
 
-One lane per commit, each with its own before-and-after, never one sweep: a sweep gives one table and no way to tell
-which lane moved which row.
+The right shape, and the next session's first job: lift `fill_channels_from_centre`'s id-first-then-name decision into
+`match_identity` as the one function, and let the centre, its projection and the guard call that, with `fixture_key` as
+its name-only fallback. Bigger than a switch, and not a change to start at the end of a night.
+
+Check the premise before every switch. A list that shrinks because an item was wrong is worth more than a list that
+empties because commits were made.
+
+## The seven lanes, classified
+
+| lane | what it actually decides | verdict |
+| --- | --- | --- |
+| build_canon `canon_of` | team cids by alias/slug/fotmob, then a kickoff string | name folding switched (3219fb7); the kickoff string is a separate change |
+| channel_merge | channel and platform labels, never a fixture | off the list: a category error to switch |
+| fill_channels_from_centre | id first, name second, ambiguity refused | off the list as a consumer: it is the model the shared function should adopt |
+| merge_same_identity | canon cid pair + day | off the list: already id-based |
+| merge_postponed_duplicates | raw whitespace-collapsed name pair, no folding | real candidate, and it merges rows, so it needs its own before and after |
+| ys_channel_layer | (kickoff_utc, folded names) tier key | real candidate, name-only tier of a lane that also matches by similarity |
+| live_job | match_key and ys_match_id | off the list: no name identity to switch |
+
+## Still open
+
+1. `match_stats` - the Boca Juniors v Platense row moved onto `2026-12-03|23:00|ys:10077|ys:10089`, a key no centre row
+   carries, and it is reverted until both rows are in hand. Rows stayed 366 and REKEY_CENTRE only moved by one, so the
+   numbers said harmless while a row had left the join.
+2. The centre guard's 10 missing and 8 centre-only rows against its docstring's "zero every cycle": either the shared
+   function explains them and the docstring becomes true, or the docstring is wrong and should say so.
+3. The feed gate's sportId assertion, so a table from another sport cannot pass every schema check under a football name.
+4. `match_scorers.json`: 19 goals with no name (17 live_ticks_365, 1 official_confirmed, 1 audit_disputed_name) and 5
+   with no type, all official_confirmed.

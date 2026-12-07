@@ -549,6 +549,100 @@ def key_has_time(match_key):
     return len(parts) >= 2 and bool(re.match(r'^\d{1,2}:\d{2}$', parts[1].strip()))
 
 
+# The app's own vocabulary for a match's state, from its code, and nothing else. It lowercases status and treats
+# any value it does not recognise as not_started, so a stray word does not fail loudly - it hides the fixture.
+APP_STATUSES = ('live', 'finished', 'not_started', 'postponed')
+
+# A match is over roughly three hours after kickoff. That is a clock fact, used only to decide whether a result
+# read proves the match ended, never to invent one.
+PLAY_WINDOW = dt.timedelta(hours=3)
+
+# The corroboration labels the channels layer carries in its own status field. They are not a match state; they
+# belong in kickoff_state, where whoever wants them can read them and everyone else can ignore them.
+KICKOFF_LABELS = {'single-source': 'single_source', 'two-source': 'corroborated',
+                  'single_source': 'single_source', 'corroborated': 'corroborated'}
+
+
+def kickoff_instant(rec):
+    raw = str(rec.get('kickoff_utc') or '')
+    try:
+        return dt.datetime.strptime(raw[:19], '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+
+
+def score_pair(rec):
+    s = rec.get('score') if isinstance(rec.get('score'), dict) else {}
+    home = s.get('home', rec.get('score_home'))
+    away = s.get('away', rec.get('score_away'))
+    return home, away
+
+
+def resolve_status(rec, now):
+    """Return (status, kickoff_state, unresolved_reason) for one row, in the app's vocabulary.
+
+    Owner 2026-12-07 (parent): the app knows exactly live, finished, not_started and postponed. The channels layer
+    had been writing its kickoff-corroboration label into status ('single-source', 'two-source'), and a consumer that
+    switches on status then sees a value it was never taught - which is how today's fixtures dropped out of an
+    upcoming list. status is the match's state. The label moves to kickoff_state.
+
+    A state is only written when the row proves it: a result read plus a kickoff beyond the play window is finished,
+    a kickoff still ahead is not_started, and anything the row cannot settle stays null with its reason named, because
+    a guessed not_started on a match that has ended is a card showing a kickoff time for a game that is over.
+    """
+    raw = str(rec.get('status') or '').strip()
+    low = raw.lower()
+    label = KICKOFF_LABELS.get(low) or rec.get('kickoff_state')
+    if low in APP_STATUSES:
+        return low, label, None
+    if low in ('cancelled', 'canceled', 'abandoned'):
+        return None, label, ('the source says the match was cancelled, and the app has no value for that: '
+                             'postponed would draw it as a match that is coming back')
+    ko = kickoff_instant(rec)
+    if ko is None:
+        return None, label, 'no kickoff time on the row, so the state cannot be derived'
+    home, away = score_pair(rec)
+    scored = home is not None and away is not None
+    if scored:
+        if now - ko > PLAY_WINDOW:
+            return 'finished', label, None
+        return 'live', label, None
+    if ko > now:
+        return 'not_started', label, None
+    if now - ko > PLAY_WINDOW:
+        return None, label, ('kickoff passed more than three hours ago and no result was read: the row cannot say '
+                             'whether the match was played')
+    return None, label, ('kickoff passed inside the play window and no result was read: in play and not started '
+                         'cannot be told apart from this row')
+
+
+def normalise_statuses(rows, now):
+    """Apply the app's vocabulary to every row, and return what could not be settled.
+
+    Runs on every row whatever path built it, because the leak was a field copied from another file: a rule applied
+    only to the rows one path builds would let the next path write the old vocabulary back in.
+    """
+    unresolved = []
+    moved = 0
+    for rec in rows:
+        before = str(rec.get('status') or '').strip().lower()
+        status, label, why = resolve_status(rec, now)
+        if before and before not in APP_STATUSES:
+            rec['status_raw'] = rec.get('status')
+        rec['status'] = status
+        if label:
+            if rec.get('kickoff_state') != label:
+                moved += 1
+            rec['kickoff_state'] = label
+        if status is None:
+            rec['status_unresolved'] = why
+            unresolved.append({'match_key': rec.get('match_key'), 'kickoff_utc': rec.get('kickoff_utc'),
+                               'was': rec.get('status_raw'), 'reason': why})
+        else:
+            rec.pop('status_unresolved', None)
+    return {'unresolved': unresolved, 'labels_moved': moved}
+
+
 def guard_rows(out, prev_rows, merged=(), held=()):
     """The file never publishes fewer rows than the one already published - two exceptions, proved row by row.
 
@@ -1018,6 +1112,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             apply_live(rec, lv, tick_for(rec))
         elif ch and not rec.get('status') and ch.get('match_state'):
             rec['status'] = ch['match_state']
+        if ch and not rec.get('kickoff_state'):
+            label = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
+            if label:
+                rec['kickoff_state'] = label
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
@@ -1046,11 +1144,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['away_team_id'] = team_id_from_canon(ch.get('canon'), 'away')
         rec['home_fotmob_id'] = ch.get('fotmob_home_id')
         rec['away_fotmob_id'] = ch.get('fotmob_away_id')
-        # a row added here carries the same three fields every other row carries: without them the app gets a
-        # fixture whose status and state are null while its neighbours say single-source and not_started.
-        # Owner 2026-12-07: ch['match_state'] is the live state and is usually null; the published status is
-        # ch['status'].
-        rec['status'] = ch.get('match_state') or ch.get('status')
+        # a row added here carries the same fields every other row carries. Owner 2026-12-07 (parent): status is the
+        # match's state, so only the live state may fill it - ch['status'] is the channels lane's kickoff
+        # corroboration label, and it goes to kickoff_state instead of a field the app switches on.
+        rec['status'] = ch.get('match_state')
+        rec['kickoff_state'] = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
         rec['state'] = ch.get('state_default')
         rec['source'] = 'match_channels_projection'
         rec['scorers'] = {'home': [], 'away': []}
@@ -1083,6 +1181,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     corr = load_corrections()
     corrections_applied = sum(apply_corrections(rec, corr) for rec in out)
     out, merged_keys, merged_rows = dedupe_matches(out)
+
+    # the served vocabulary is the app's four values, applied last so no path can write another word into it
+    try:
+        now = dt.datetime.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S')
+    except (TypeError, ValueError):
+        now = dt.datetime.utcnow()
+    statuses = normalise_statuses(out, now)
 
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
     # serving a row the app cannot place. A row comes back on its own once its key carries a time.
@@ -1143,7 +1248,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    referee_from_ys=ys_ref_filled[0], ys_layer=len(ys_rows),
                    score_backfilled=score_filled[0], score_backfill_rows=len(sb_rows),
                    corrections=corrections_applied, merged=len(merged_keys), held=len(held_keys),
-                   ids_refused=refused_ids)
+                   ids_refused=refused_ids, kickoff_labels_moved=statuses['labels_moved'],
+                   status_unresolved=len(statuses['unresolved']))
     return doc, summary
 
 

@@ -94,7 +94,10 @@ def to_row(r):
         'competition': r.get('competition_ar'),
         'home': r['home_ar'], 'away': r['away_ar'],
         'home_name_ar': r['home_ar'], 'away_name_ar': r['away_ar'],
-        'status': 'single-source' if single else 'two-source',
+        # match_channels' own status vocabulary for a kickoff: 'confirmed' or 'single-source'. 'two-source' was a
+        # word this lane invented, so the row now says what every other row in the file says, and the layer's own
+        # label rides in kickoff_state for the centre to read.
+        'status': 'single-source' if single else 'confirmed',
         'status_ar': 'الموعد من مصدر واحد' if single else 'الموعد مؤكد من مصدرين',
         'state_default': 'not_started', 'pairs': [], 'broadcasts': [], 'channel_state': 'not_yet',
         'channel_kind': None,

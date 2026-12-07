@@ -50,6 +50,22 @@ def void_state(t):
     return None
 
 
+# Owner 2026-12-07 (parent 20:43): the worker lane reports status 'delayed' with status_text 'Delayed' for nine
+# fixtures, and this mirror had no mapping for the word, so the row lost its state altogether - status None. A
+# fixture that is still going to be played, later than announced, is not a row that says nothing: the source said
+# "delayed", and that is the statement the row has to carry. It maps to scheduled with the word kept on the row.
+# resolve_status is deliberately untouched: that rule answers a different question (a kickoff that has passed with
+# no result and no word from any source), and a status word the lane did state is not that case.
+DELAYED_STATUSES = ('DELAYED', 'DELAY')
+
+
+def lane_status(st):
+    """(status, status_note) for a lane status word, or None when this mirror has no mapping for it."""
+    if str(st or '').strip().upper() in DELAYED_STATUSES:
+        return 'scheduled', 'delayed'
+    return None
+
+
 def goals(v):
     """A goal count, or None. -1 is the source's 'no score' and can never be a number of goals."""
     if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
@@ -328,7 +344,7 @@ def append_missing(live, lane, now_iso, channel_rows):
         # the lane can report a status word this mirror has no mapping for. The row keeps no status rather than a
         # guessed one, and the word the lane used is recorded on the row so the source's statement is not lost.
         _ls = (t or {}).get('status')
-        if _ls and _ls not in ('FT', 'LIVE', 'HT', 'POSTPONED', 'CANCELLED'):
+        if _ls and _ls not in ('FT', 'LIVE', 'HT', 'POSTPONED', 'CANCELLED') and not lane_status(_ls):
             row['note'] += (' The lane reports status %r for it, which this mirror has no mapping for, so the row '
                             'carries no status rather than a defaulted one.' % _ls)
         rows.append(row)
@@ -384,6 +400,10 @@ def apply_lane(live, lane, now_iso):
                               'note': 'derived by this mirror from the lane status turning HT; the source reports a '
                                       'status, not an event'})
                 row['derived_markers'] = marks
+        elif lane_status(st):
+            # the lane said the kick-off is delayed: the fixture is scheduled and the source's own word is kept
+            row['status'], row['minute'] = lane_status(st)[0], None
+            row['status_note'] = lane_status(st)[1]
         else:
             # a status this mirror has no mapping for still gets the shootout rule, and nothing else
             if shot:

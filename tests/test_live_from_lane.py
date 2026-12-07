@@ -216,3 +216,57 @@ class ReadAtMovesWithTheRow(unittest.TestCase):
                              read_at_utc='2026-12-07T16:01:00Z')]}
         apply_lane(live, {'generated_utc': 'Z', 'matches': {}}, '2026-12-07T17:51:00Z')
         self.assertEqual(live['rows'][0].get('read_at_utc'), '2026-12-07T16:01:00Z')
+
+
+class DelayedIsAState(unittest.TestCase):
+    """Owner 2026-12-07 (parent 20:43): the lane says `delayed`; the row must say scheduled + the word.
+
+    Nine fixtures carried status 'delayed' with status_text 'Delayed' and this mirror had no mapping for the word,
+    so the row lost its state instead of carrying it. "Scheduled, later than announced" is information; a null is
+    not. resolve_status stays as it is: it answers a kickoff that has passed with no result, which is a different
+    question from a status word the lane did state.
+    """
+
+    def test_a_delayed_tick_schedules_the_row_and_keeps_the_word(self):
+        live = {'rows': [row('a', status=None, minute=None)]}
+        lane = {'generated_utc': 'Z', 'matches': {'a': {'status': 'delayed', 'status_text': 'Delayed',
+                                                        'home_goals': 0, 'away_goals': 0,
+                                                        'confidence': {'score': 'none', 'baseline': 'schedule'}}}}
+        apply_lane(live, lane, '2026-12-07T18:44:00Z')
+        r = live['rows'][0]
+        self.assertEqual(r.get('status'), 'scheduled')
+        self.assertEqual(r.get('status_note'), 'delayed')
+        self.assertIsNone(r.get('minute'))
+        self.assertIsNone(r.get('score_home'))
+        self.assertEqual(r.get('read_at_utc'), '2026-12-07T18:44:00Z')
+
+    def test_a_delayed_tick_never_writes_a_score_of_zero_zero(self):
+        # the lane prints 0-0 with confidence 'none' for a fixture that has not kicked off; that is not a score
+        live = {'rows': [row('a', status=None, minute=None)]}
+        lane = {'generated_utc': 'Z', 'matches': {'a': {'status': 'delayed', 'home_goals': 0, 'away_goals': 0,
+                                                        'confidence': {'score': 'none', 'baseline': 'schedule'}}}}
+        apply_lane(live, lane, 'N')
+        self.assertIsNone(live['rows'][0].get('score_home'))
+
+    def test_an_unmapped_status_word_still_leaves_the_row_without_a_status(self):
+        # the mapping is for the word the source actually used, not a blanket default for any unknown word
+        live = {'rows': [row('a', status=None, minute=None)]}
+        apply_lane(live, {'generated_utc': 'Z', 'matches': {'a': {'status': 'SOMETHING_NEW'}}}, 'N')
+        self.assertIsNone(live['rows'][0].get('status'))
+
+    def test_an_appended_delayed_row_carries_the_state_and_not_the_no_mapping_note(self):
+        from live_from_lane import append_missing
+        key = '2026-12-07|13:45|ys:102141|ys:176352'
+        live = {'rows': []}
+        lane = {'generated_utc': '2026-12-07T18:44:00Z',
+                'matches': {key: {'status': 'delayed', 'status_text': 'Delayed',
+                                                        'home_goals': 0, 'away_goals': 0, 'seen_by': [],
+                                                        'confidence': {'score': 'none'}}}}
+        chrows = [{'match_key': key, 'home_name_ar': 'الأهلي', 'away_name_ar': 'الزمالك', 'competition': 'الدوري'}]
+        now = '2026-12-07T18:44:00Z'
+        self.assertEqual(append_missing(live, lane, now, chrows), 1)
+        apply_lane(live, lane, now)
+        r = live['rows'][0]
+        self.assertEqual(r.get('status'), 'scheduled')
+        self.assertEqual(r.get('status_note'), 'delayed')
+        self.assertNotIn('no mapping', r.get('note') or '')

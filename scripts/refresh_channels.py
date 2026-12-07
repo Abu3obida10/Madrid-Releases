@@ -517,9 +517,23 @@ def main(argv):
     # write. Nothing else may write channel_alias_ar.json or match_satellite_verified.json: one writer, one order.
     try:
         import build_match_sat_verified
-        build_match_sat_verified.main()
+        build_match_sat_verified.main()      # channel_alias_ar.json only; it refuses to write the match layer
     except Exception as e:  # a broken alias rebuild must not lose the channel rows that were just written
         print('alias rebuild failed: %s' % e)
+    # Owner 2026-12-07 (parent): the satellite layer is derived from the registry by derive_match_satellite.py, its
+    # only writer, and it has to run after match_channels.json moved or the layer describes the previous cycle.
+    try:
+        import subprocess
+        r = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'derive_match_satellite.py'),
+                            '--matches', os.path.join(ROOT, 'match_channels.json'),
+                            '--frequencies', os.path.join(ROOT, 'channels_frequencies.json'),
+                            '--channel-map', os.path.join(ROOT, 'data', 'channel_id_map.json'),
+                            '--out', os.path.join(ROOT, 'match_satellite_verified.json')],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            print('satellite derive refused (%d): %s' % (r.returncode, (r.stderr or r.stdout or '')[-600:]))
+    except Exception as e:  # a broken derive must not lose the channel rows that were just written
+        print('satellite derive failed: %s' % e)
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0
 

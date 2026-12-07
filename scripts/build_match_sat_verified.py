@@ -204,9 +204,17 @@ def build():
 
 def main():
     a, m = build()
-    for name, doc in (('channel_alias_ar.json', a), ('match_satellite_verified.json', m)):
-        open(os.path.join(ROOT, name), 'w', encoding='utf8').write(json.dumps(doc, ensure_ascii=False, indent=1) + '\n')
-    print(json.dumps({'alias': a['coverage'], 'match': m['coverage']}, ensure_ascii=False))
+    open(os.path.join(ROOT, 'channel_alias_ar.json'), 'w', encoding='utf8').write(
+        json.dumps(a, ensure_ascii=False, indent=1) + '\n')
+    # Owner 2026-12-07 (parent): match_satellite_verified.json has one writer, derive_match_satellite.py, which
+    # records the registry digest and builds the 328-match layer the app reads. This builder reads the older inputs
+    # (channel_sat_map.json + sat_frequencies.json) and emits a different schema with no digest, so writing it here
+    # put a 255-match file on a 328-match path: a reader saw 73 matches deleted and could not tell it was a schema
+    # collision. It refuses instead, and says which file owns the path.
+    print('refusing to write match_satellite_verified.json: derive_match_satellite.py is its only writer; '
+          'this builder would replace it with a different schema (%d matches, no registry digest)'
+          % len(m.get('matches') or {}))
+    print(json.dumps({'alias': a['coverage'], 'match_not_written': m['coverage']}, ensure_ascii=False))
 
 
 if __name__ == '__main__':

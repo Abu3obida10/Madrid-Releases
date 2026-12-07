@@ -612,6 +612,23 @@ def main():
     except (OSError, ValueError):
         unchanged = False
 
+    # Owner 2026-12-07 (parent): a rebuild may not quietly delete the layer. A drop of more than GUARD_SLACK matches
+    # against the file already on disk fails the build instead of publishing it - a second builder writing a different
+    # schema to this same path once looked exactly like 73 deleted matches, and nobody reading the file could tell.
+    prev_count = None
+    try:
+        with open(args.out, encoding="utf-8") as f:
+            prev_count = len((json.load(f) or {}).get("matches") or [])
+    except (OSError, ValueError):
+        prev_count = None
+    new_count = len(doc.get("matches") or [])
+    if prev_count is not None and new_count < prev_count - GUARD_SLACK:
+        sys.stderr.write("refusing to write %s: %d matches against the %d already on disk, a fall of %d (the guard "
+                         "allows %d). A rebuild that loses this many matches is a bug in the inputs or a second "
+                         "writer on this path, not a result to publish.\n"
+                         % (args.out, new_count, prev_count, prev_count - new_count, GUARD_SLACK))
+        return 3
+
     if not unchanged:
         with open(args.out, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)

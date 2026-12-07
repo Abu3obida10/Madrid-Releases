@@ -69,3 +69,22 @@ class Queue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheLaneRunsIt(unittest.TestCase):
+    """A queue nobody rebuilds is a file that describes a tree that no longer exists.
+
+    Owner 2026-12-07: the queue was written and never called, so it would have described the fixtures as they were the
+    day it was written. It runs in the channels lane, which owns match_channels.json, and its output is committed with
+    the file it was derived from - on the first pass and on the rebuild after a lost push race.
+    """
+
+    def test_the_channels_lane_rebuilds_and_stages_the_queue(self):
+        with open(os.path.join(ROOT, ".github", "workflows", "refresh-channels-live.yml"), encoding="utf-8") as fh:
+            wf = fh.read()
+        self.assertIn("kickoff_reread_queue.py --write", wf)
+        self.assertIn("data/kickoff_reread_queue.json", wf)
+        # the rebuild loop after a lost race must regenerate it too, not carry a stale copy across the checkout
+        loop = wf.split("for i in 1 2 3 4 5; do", 1)[1]
+        self.assertIn("kickoff_reread_queue.py --write", loop)
+        self.assertIn("data/kickoff_reread_queue.json", loop)

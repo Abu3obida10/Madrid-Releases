@@ -52,6 +52,14 @@ jobs:
           else
             echo "::warning::CHANNELS LANE: merge_channel_fill FAILED at $(date -u +%H:%M:%SZ)"
           fi
+          # owner 2026-12-07: four round-13 fixtures sat at exactly 15:00Z for eighteen days because nothing re-read
+          # a kickoff that far out. The queue is derived from match_channels.json, so it is rebuilt in the lane that
+          # owns the file and committed with it; the reading lane gets a list instead of a memory.
+          if python3 scripts/kickoff_reread_queue.py --write; then
+            echo "CHANNELS LANE: kickoff re-read queue rebuilt at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: kickoff_reread_queue FAILED at $(date -u +%H:%M:%SZ)"
+          fi
           echo "CHANNELS LANE: running the stale-layer guard at $(date -u +%H:%M:%SZ)"
           # two stages: a warning from 4 h (the lane did not run - say so), a hard stop at 12 h (the layer no
           # longer describes today). A missed cron must not hold back correct match data.
@@ -68,7 +76,7 @@ jobs:
           # lines, so bash saw a literal '\' pathspec and `git add` died with 128 before the fallback on
           # the third line could run - the whole channels lane never published again (run 79, exit 128).
           # One line, no continuation: nothing to mis-escape.
-          git add match_channels.json fixture_layer.json channel_ys_layer.json state.json pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || git add match_channels.json fixture_layer.json channel_ys_layer.json state.json
+          git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json
           if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish"; exit 0; fi
           git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
           # 2026-12-06 16:00Z: a rebase in this job can never succeed. actions/checkout is a depth-1 clone,
@@ -90,8 +98,9 @@ jobs:
             python3 scripts/ys_channel_layer.py --apply >/dev/null 2>&1
             python3 scripts/build_broadcasts.py --write
             python3 scripts/channel_merge.py --write >/dev/null 2>&1
+            python3 scripts/kickoff_reread_queue.py --write >/dev/null 2>&1
             python3 scripts/make_state.py >/dev/null 2>&1
-            git add match_channels.json fixture_layer.json channel_ys_layer.json state.json 2>/dev/null || true
+            git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json 2>/dev/null || true
             git add pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || true
             if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish on attempt $i"; exit 0; fi
             git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"

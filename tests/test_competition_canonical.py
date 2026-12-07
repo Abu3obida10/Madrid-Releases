@@ -89,6 +89,35 @@ class Canonical(unittest.TestCase):
         self.assertEqual(twice, [], 'a competition is served under a name another entry already lists as an alias: %r'
                          % twice)
 
+    def test_the_pinned_competitions_resolve_their_spellings(self):
+        """Owner 2026-12-07 (parent): the scorers lane serves these five spellings and the centre never carries them,
+        so a spelling that resolves to nothing keeps its table no_source, silently. This is the whole point of the
+        pinned list and it is checked by the spelling, not by the id the build happened to write."""
+        for spelling, want in (
+            ('دوري الأمم الأوروبية', 'c365:7016'),
+            ('دوري الأمم الأوروبية - المستوى A', 'c365:7016'),
+            ('دوري الأمم الأوروبية - المستوى B', 'c365:7016'),
+            ('دوري الأمم الأوروبية - المستوى C', 'c365:7016'),
+            ('دوري الأمم الأوروبية - المستوى D', 'c365:7016'),
+            ('تصفيات كأس أمم أفريقيا', 'c365:588'),
+            ('تصفيات كأس الأمم الأفريقية', 'c365:588'),
+        ):
+            self.assertEqual(self.by_string.get(spelling), [want], spelling)
+
+    def test_every_pinned_entry_says_why_it_is_here_and_has_a_verified_id(self):
+        """A pinned entry is the one thing in this file that no centre row justifies, so it has to carry its reason
+        and the date, and it may never be name-only: an id nothing external confirmed is a guess wearing an id."""
+        pinned = [e for e in self.doc['competitions'] if e.get('pinned')]
+        self.assertEqual(len(pinned), len(B.PINNED_COMPETITIONS))
+        for e in pinned:
+            self.assertTrue((e['pinned'].get('reason') or '').strip(), e['name_ar'])
+            self.assertTrue((e['pinned'].get('at') or '').strip(), e['name_ar'])
+            self.assertTrue(e['id'].startswith('c365:'), e['name_ar'])
+
+    def test_the_pinned_count_says_how_many_the_centre_never_named(self):
+        self.assertEqual(self.doc['counts']['pinned'], len(B.PINNED_COMPETITIONS))
+        self.assertLess(self.doc['counts']['pinned'], self.doc['counts']['competitions'])
+
 
 if __name__ == '__main__':
     unittest.main()

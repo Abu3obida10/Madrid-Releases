@@ -36,6 +36,30 @@ OWNER_VARIANTS = [
 ]
 
 
+# Competitions the owner follows that the centre does not serve, so the centre-string loop can never create them.
+# Without an entry here their spellings resolve to nothing and a scorer table stays no_source - silently, which is
+# the failure this file exists to prevent. The id is never written here: it comes from data/competition_ids_verified.json
+# where it was checked against 365's own competition record, and the build fails if a pinned name has no id there.
+# Each entry carries the reason it is pinned and the date, so a later reader can check whether it is still true.
+PINNED_COMPETITIONS = [
+    {'name_ar': 'دوري الأمم الأوروبية',
+     'aliases': ['دوري الأمم الأوروبية - المستوى A', 'دوري الأمم الأوروبية - المستوى B',
+                 'دوري الأمم الأوروبية - المستوى C', 'دوري الأمم الأوروبية - المستوى D'],
+     'reason': ('owner 2026-12-07 (parent): the competition is in his followed list and the scorers file serves its four '
+                'levels under these spellings, but match_center never carries them, so the centre loop cannot create the '
+                'entry and the four level tables stay no_source. Id 7016 was checked against 365 own competition record '
+                'and its standings (54 rows in one stage, 14 groups).'),
+     'at': '2026-12-07'},
+    {'name_ar': 'تصفيات كأس أمم أفريقيا',
+     'aliases': ['تصفيات كأس الأمم الأفريقية'],
+     'reason': ('owner 2026-12-07 (parent): one competition under two spellings (365 writes إفريقيا, his list writes '
+                'الأفريقية), in his followed list, and match_center never carries either spelling. The canonical name is '
+                'the one the source writes and the one competition_standings.json and competition_ids_verified.json both '
+                'hold. Id 588 was checked against 365 own competition record (54 rows, 12 groups).'),
+     'at': '2026-12-07'},
+]
+
+
 def load(path, default=None):
     try:
         return json.load(open(path, encoding='utf-8'))
@@ -112,6 +136,21 @@ def build():
             if k != canon and k not in entry['aliases']:
                 entry['aliases'].append(k)
         comps[canon] = entry
+    # Owner 2026-12-07 (parent): a competition he follows can be absent from the centre entirely. The centre-string
+    # loop above cannot create it, so a spelling the scorers lane serves would resolve to nothing. Pinned entries are
+    # merged here, before the id assignment, so their ids still come from the verified file and nothing is guessed.
+    for pin in PINNED_COMPETITIONS:
+        canon = pin['name_ar']
+        e = comps.get(canon)
+        if e is None:
+            e = {'name_ar': canon, 'aliases': [], 'c365_id': None, 'id': 'name:' + canon,
+                 'identity_source': 'the Arabic name only: no standings table names it', 'alias_note': None}
+            comps[canon] = e
+        for a in pin.get('aliases') or []:
+            if a != canon and a not in e['aliases']:
+                e['aliases'].append(a)
+        e['pinned'] = {'reason': pin['reason'], 'at': pin['at']}
+
     # the alias target itself may have no standings entry while its variant does
     for name, e in comps.items():
         # Owner 2026-12-07: this branch tested e['id'], which is always set ('name:...' when there is no standings
@@ -133,10 +172,19 @@ def build():
     _by_name = {e['feed_name']: e for e in (_ver.get('entries') or [])}
     for _e in comps.values():
         _v = _by_name.get(_e['name_ar'])
-        if _v and not _e.get('c365_id'):
+        # Owner 2026-12-07 (parent): a pinned competition takes its id from the hand-verified file even when the
+        # standings registry also names one, because that is the record where someone checked 365's own competition
+        # page, and the entry has to say so rather than look like a table match.
+        if _v and (not _e.get('c365_id') or _e.get('pinned')):
             _e['c365_id'] = str(_v['competition_id'])
             _e['id'] = 'c365:%s' % _e['c365_id']
             _e['identity_source'] = '365scores id verified by hand 2026-12-07 against 365 own competition record'
+    # Owner 2026-12-07 (parent): a pinned competition with no id in the verified file would sit in the file as a
+    # name-only entry that no source confirmed, which is the one thing this file must never do. Fail the build instead.
+    _noid = [e['name_ar'] for e in comps.values() if e.get('pinned') and not e.get('c365_id')]
+    if _noid:
+        raise ValueError('pinned competition with no verified id in data/competition_ids_verified.json: %s' % ', '.join(_noid))
+
     # Owner 2026-12-07: a rebuild must never silently overwrite something a human checked. A competition whose
     # identity_source was verified by hand keeps that wording even once a standings table starts naming an id for it,
     # because the generic string would erase the only record that someone looked at the source.
@@ -155,9 +203,11 @@ def build():
     return {'schema': 'competition-canonical/1',
             'note': ('One id per competition. Every competition_ar in match_center resolves to exactly one entry here '
                      'or appears in `unresolved` with the reason. A scope list keys on `id`; `aliases` are the '
-                     'spellings that mean the same competition.'),
+                     'spellings that mean the same competition. `pinned` marks a competition the centre does not serve '
+                     'but he follows, kept with the reason and the date it was pinned; counts.pinned says how many of '
+                     'these entries the centre never named, so `counts.strings` is not read as the whole file.'),
             'counts': {'strings': len(strings), 'competitions': len(comps), 'with_c365_id': sum(1 for e in comps if e.get('c365_id')),
-                       'name_only': len(unresolved)},
+                       'name_only': len(unresolved), 'pinned': sum(1 for e in comps if e.get('pinned'))},
             'competitions': comps, 'unresolved': unresolved}
 
 
@@ -166,6 +216,9 @@ def main(argv):
     print('competitions: %d from %d strings, %d with a 365scores id, %d name-only'
           % (doc['counts']['competitions'], doc['counts']['strings'], doc['counts']['with_c365_id'],
              doc['counts']['name_only']))
+    for e in doc['competitions']:
+        if e.get('pinned'):
+            print('  PINNED    %-10s %s' % (e['id'], e['name_ar']))
     for e in doc['competitions']:
         if e['aliases']:
             print('  %-10s %s  <= %s' % (e['id'], e['name_ar'], ', '.join(e['aliases'])))

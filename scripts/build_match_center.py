@@ -281,6 +281,47 @@ def channel_is_disputed(ch):
     return any(b.get('state') == 'disputed' for b in ch.get('broadcasts') or [])
 
 
+def channel_dispute(ch):
+    """The channel dispute as the sources stand in THIS build: a lineage, or None when they agree.
+
+    Owner 2026-12-07 (parent): the flag was written only when empty, so a dispute raised once never
+    cleared - four rows still carried it after every source had agreed, one of them a bare `true`
+    with no lineage at all, which nobody could trace back to a source. A dispute is now recomputed
+    on every build: it names the entries that disagree while they disagree, and it goes away the
+    moment they stop. A bare true is never written - a flag that cannot name its source is not a
+    finding, it is a rumour.
+    """
+    lineage = ch.get('channel_disputed')
+    if isinstance(lineage, list) and lineage:
+        return lineage
+    conflict = ch.get('channel_conflict')
+    if isinstance(conflict, dict) and (conflict.get('kept') or conflict.get('offered')):
+        src = conflict.get('source') or None
+        out = []
+        if conflict.get('kept'):
+            out.append({'channel': conflict['kept'], 'source': src, 'role': 'selected'})
+        if conflict.get('offered'):
+            out.append({'channel': conflict['offered'], 'source': src, 'role': 'conflicting'})
+        return out
+    out = []
+    for b in ch.get('broadcasts') or []:
+        if b.get('state') == 'disputed' and b.get('channel'):
+            src = b.get('source_label') or ', '.join(b.get('sources') or []) or None
+            out.append({'channel': b['channel'], 'source': src, 'role': 'conflicting'})
+    return out or None
+
+
+def set_channel_dispute(rec, ch):
+    """Recompute the dispute every build, keeping a lineage that was replaced."""
+    dispute = channel_dispute(ch)
+    if dispute == rec.get('channel_disputed'):
+        return
+    previous = rec.get('channel_disputed')
+    if isinstance(previous, list) and previous:
+        rec['channel_disputed_previous'] = previous
+    rec['channel_disputed'] = dispute
+
+
 def channel_scope(ch):
     if ch.get('broadcast_scope'):
         return ch['broadcast_scope']
@@ -443,8 +484,7 @@ def apply_channels(rec, ch):
                                             'channel_alt': rec.get('channel_alt'),
                                             'channel_others': rec.get('channel_others')}
         rec['channel_primary'], rec['channel_alt'], rec['channel_others'] = _p, _a, _o
-    if not rec.get('channel_disputed'):
-        rec['channel_disputed'] = ch.get('channel_disputed') or (True if channel_is_disputed(ch) else None) or (True if channel_is_disputed(ch) else None)
+    set_channel_dispute(rec, ch)
     # Owner 2026-12-07 (parent): the channel lane reads the stadium and the referee off the page it already reads
     # for the channels, so it owns these two fields and may replace its own older value - a correction on that page
     # could never reach a row that already had a name. ch['stadium'] is the Latin name: a Latin string is never
@@ -1526,7 +1566,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['commentator_ar'] = ch.get('commentator_ar')
         rec['broadcast_scope'] = channel_scope(ch)
         rec['channel_primary'], rec['channel_alt'], rec['channel_others'] = channel_ranks(ch)
-        rec['channel_disputed'] = ch.get('channel_disputed') or (True if channel_is_disputed(ch) else None)
+        set_channel_dispute(rec, ch)
         set_venue_name(rec, 'stadium_ar', ch.get('venue_ar'), 'match_channels', 'match_channels.json')
         set_venue_name(rec, 'referee_ar', ch.get('referee_ar'), 'match_channels', 'match_channels.json')
         rec['home_team_id'] = team_id_from_canon(ch.get('canon'), 'home')

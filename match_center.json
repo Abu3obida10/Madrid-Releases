@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T13:03:30Z",
+ "updated_at": "2026-12-07T13:15:14Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -106,6 +106,10 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -2322,7 +2326,7 @@
    "channel_disputed": null,
    "channel_ar": "أبو ظبي الرياضية 2",
    "commentator_ar": "أحمد الخير",
-   "referee_ar": "دانيال زيبرت",
+   "referee_ar": "فلوريان ليتشنر",
    "stadium_ar": "ملعب هولشتاين",
    "scorers": {
     "home": [
@@ -2461,10 +2465,10 @@
     "source": "match_channels",
     "source_label": "match_channels.json"
    },
-   "referee_ar_previous": "فلوريان ليتشنر",
+   "referee_ar_previous": "دانيال زيبرت",
    "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -2500,7 +2504,7 @@
    "channel_disputed": null,
    "channel_ar": "أبو ظبي الرياضية 1",
    "commentator_ar": "حازم عبد السلام",
-   "referee_ar": "توبياس رايتشل",
+   "referee_ar": "مارسيل أنجر",
    "stadium_ar": "مرسيدس بنز أرينا",
    "scorers": {
     "home": [
@@ -2615,10 +2619,10 @@
     "source": "match_channels",
     "source_label": "match_channels.json"
    },
-   "referee_ar_previous": "مارسيل أنجر",
+   "referee_ar_previous": "توبياس رايتشل",
    "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -3234,6 +3238,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -3363,6 +3371,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -3658,6 +3670,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -3871,7 +3887,7 @@
    "channel_disputed": null,
    "channel_ar": "أبو ظبي الرياضية 2",
    "commentator_ar": "فيصل الهندي",
-   "referee_ar": "هارم أوسمرز",
+   "referee_ar": "فيليكس بنجامين شفيرمر",
    "stadium_ar": "استاد بوروسيا بارك",
    "scorers": {
     "home": [
@@ -3986,10 +4002,10 @@
     "source": "match_channels",
     "source_label": "match_channels.json"
    },
-   "referee_ar_previous": "فيليكس بنجامين شفيرمر",
+   "referee_ar_previous": "هارم أوسمرز",
    "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -4025,7 +4041,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 1",
    "commentator_ar": "عبدالله الغامدي",
-   "referee_ar": "أندرو كيتشين",
+   "referee_ar": "ويد سميث",
    "stadium_ar": "كوفنتري أرينا",
    "scorers": {
     "home": [
@@ -4131,10 +4147,10 @@
     "source": "match_channels",
     "source_label": "match_channels.json"
    },
-   "referee_ar_previous": "ويد سميث",
+   "referee_ar_previous": "أندرو كيتشين",
    "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -4170,7 +4186,7 @@
    "channel_disputed": null,
    "channel_ar": "إم بي سي أكشن",
    "commentator_ar": "محمد أبو كبده",
-   "referee_ar": "فاليريو كريزيني",
+   "referee_ar": "جيوفاني أيرولدي",
    "stadium_ar": "سان سيرو",
    "scorers": {
     "home": [
@@ -4272,10 +4288,10 @@
     "source": "match_channels",
     "source_label": "match_channels.json"
    },
-   "referee_ar_previous": "جيوفاني أيرولدي",
+   "referee_ar_previous": "فاليريو كريزيني",
    "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -5242,6 +5258,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -5378,6 +5402,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -5508,6 +5540,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -5647,6 +5687,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -5771,6 +5819,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -5900,6 +5956,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -6043,6 +6107,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -6228,6 +6300,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -6367,6 +6447,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -6516,6 +6600,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -6639,6 +6731,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -6802,6 +6902,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -6941,6 +7045,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -7192,6 +7300,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -7515,6 +7627,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -7901,6 +8017,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -8045,6 +8165,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -8182,6 +8310,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -8331,6 +8467,10 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -8463,6 +8603,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -8792,6 +8940,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -9077,6 +9229,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -9200,6 +9360,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -9496,6 +9660,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -9638,6 +9806,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -9782,6 +9954,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -9902,6 +10082,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -10040,6 +10228,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -10200,6 +10396,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -10343,6 +10547,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -13694,6 +13906,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -13839,6 +14055,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -13981,6 +14205,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -14131,6 +14359,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -14279,6 +14511,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -14415,6 +14651,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -16862,6 +17106,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -16994,6 +17246,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -17125,6 +17381,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -17285,6 +17549,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -17403,7 +17675,11 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-04|20:00|ys:9866|ys:8558",
@@ -17557,6 +17833,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -17704,6 +17988,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -17864,6 +18152,10 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -17937,6 +18229,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -18016,6 +18316,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -19779,6 +20083,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -19852,6 +20164,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -19952,6 +20272,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -20037,6 +20365,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -20094,6 +20426,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -20174,6 +20514,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -20254,6 +20598,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -20337,6 +20689,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -20424,6 +20784,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -20518,6 +20886,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -20593,6 +20969,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -20707,6 +21091,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -20776,6 +21168,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -20852,6 +21252,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -20942,6 +21350,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -21018,6 +21434,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -21108,6 +21532,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -21190,6 +21622,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -21274,6 +21714,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -21349,6 +21797,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -21416,6 +21872,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -21498,6 +21962,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -21555,6 +22027,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -21629,6 +22109,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -21779,6 +22267,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -21890,6 +22386,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -21947,6 +22451,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -22020,6 +22532,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -22107,6 +22623,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -22176,6 +22700,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -22267,6 +22799,10 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -22340,6 +22876,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -22420,7 +22964,11 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8528|ys:8283",
@@ -22497,6 +23045,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -22580,6 +23132,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -22632,10 +23188,22 @@
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/94797"
      },
      {
+      "player": "Harry Boyes",
+      "minute": 17,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/94797"
+     },
+     {
       "player": "Joe Grey",
       "minute": 49,
       "type": "goal",
       "photo": null
+     },
+     {
+      "player": "Jovan Malcolm",
+      "minute": 55,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/101444"
      },
      {
       "player": "Jovan Malcolm",
@@ -22675,6 +23243,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -22735,7 +23307,11 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8493|ys:10262",
@@ -22824,6 +23400,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -22907,6 +23487,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -22996,6 +23580,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -23060,6 +23648,12 @@
       "minute": 3,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/143582"
+     },
+     {
+      "player": "Matthew Dennis",
+      "minute": 3,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/143582"
      }
     ]
    },
@@ -23079,6 +23673,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -23155,6 +23753,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -23233,6 +23835,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -23321,6 +23927,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -23412,7 +24022,11 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|16:00|ys:1933|ys:8695",
@@ -23560,6 +24174,10 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -23713,6 +24331,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -23862,6 +24484,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -24010,6 +24640,14 @@
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
+    "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
     "source_label": "match_live.json"
    }
   },
@@ -24164,7 +24802,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|12:30|ys:8549|ys:10170",
@@ -24293,7 +24939,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|12:30|ys:9817|ys:10004",
@@ -24428,7 +25082,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8344|ys:8430",
@@ -24513,7 +25175,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8451|ys:8658",
@@ -24586,7 +25256,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:9850|ys:9841",
@@ -24653,7 +25331,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8462|ys:8659",
@@ -24719,7 +25405,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:10194|ys:10172",
@@ -24786,6 +25480,14 @@
    "channel_provenance": {
     "source": "carried_forward",
     "source_label": null
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -24838,6 +25540,12 @@
       "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/198793"
      },
      {
+      "player": "Mateus Mané",
+      "minute": 24,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/198793"
+     },
+     {
       "player": "Adam Armstrong",
       "minute": 46,
       "type": "goal",
@@ -24865,7 +25573,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:30|ys:8525|ys:10235",
@@ -24935,7 +25651,15 @@
      "method": "numeral",
      "note": "a roman numeral is a numeral; Arabic numerals belong in an Arabic name"
     }
-   ]
+   ],
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|17:45|ys:8614|ys:8464",
@@ -25007,7 +25731,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|19:00|ys:10229|ys:8640",
@@ -25088,6 +25820,14 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -25142,6 +25882,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -25290,7 +26034,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8404|ys:8402",
@@ -25437,7 +26189,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|16:00|ys:10056|ys:10012",
@@ -25510,7 +26270,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-05|18:30|ys:10015|ys:9977",
@@ -25570,7 +26338,15 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|14:00|ys:8668|ys:9879",
@@ -25910,6 +26686,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -26087,6 +26867,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -27295,6 +28079,10 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -27467,7 +28255,11 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   }
   },
   {
    "match_key": "2026-12-06|14:30|ys:282396|ys:8346",
@@ -27828,6 +28620,14 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "referee_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -27996,6 +28796,10 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -28060,6 +28864,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -28158,6 +28966,10 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -28244,6 +29056,10 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -28394,6 +29210,10 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "stadium_ar_provenance": {
+    "source": "live_lane",
+    "source_label": "match_live.json"
    }
   },
   {
@@ -30152,16 +30972,22 @@
       "photo": null
      },
      {
-      "player": "أليكس باينا",
+      "player": "Álex Baena",
       "minute": 64,
       "type": "goal",
-      "photo": null
+      "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/78052"
      },
      {
-      "player": "جوناثان دايفيد",
+      "player": "Jonathan David",
       "minute": 67,
       "type": "goal",
-      "photo": null
+      "photo": "https://imagecache.365scores.com/image/upload/v41/Athletes/59838"
+     },
+     {
+      "player": "Alex Grimaldo",
+      "minute": 81,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v63/Athletes/39937"
      }
     ],
     "away": [
@@ -33458,7 +34284,7 @@
     "verified_source": "ysscores"
    },
    "channel_ar": "ستارزبلاي",
-   "channel_disputed": true,
+   "channel_disputed": null,
    "broadcast_scope": "arabic",
    "commentator_ar": "فارس عوض",
    "source": "match_channels_projection",
@@ -36260,7 +37086,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T12:45:06.381Z"
+    "as_of": "2026-12-07T13:15:13.713Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -36274,7 +37100,7 @@
    "referee_ar": "توري هانسن",
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T12:45:06.381Z",
+   "read_at_utc": "2026-12-07T13:15:13.713Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -37988,17 +38814,17 @@
    "match_key": "2026-12-07|12:15|ys:1699506|ys:582823",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 31,
+   "minute": 45,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T12:45:06.381Z",
+   "read_at_utc": "2026-12-07T13:15:13.713Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T12:45:06.381Z"
+    "as_of": "2026-12-07T13:15:13.713Z"
    },
    "score_away": 0,
    "score_home": 2,
@@ -38019,7 +38845,7 @@
    "state": "worker_derived",
    "stats": null,
    "status": "live",
-   "status_note": "30'",
+   "status_note": "45'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -44432,5 +45258,5 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T13:03:30Z"
+ "updated": "2026-12-07T13:15:14Z"
 }

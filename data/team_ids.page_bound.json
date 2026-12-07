@@ -1,0 +1,1776 @@
+{
+ "patch": "team_ids.page_bound",
+ "generated_at": "2026-12-07T05:15:56Z",
+ "source_files": {
+  "match_center.json": "871a0c7dd7ce",
+  "match_stats.json": "5830e8565e3c"
+ },
+ "assertion": "Each entry binds a team id only where that club's own team page names it, and only where the fixture then has both ids, so the app can compute a key the stats row can carry. Per side the chain is: the page names the club for this id, the stats row's name component names the same club, therefore that side of the fixture is that id.",
+ "app_key_rule": "the app builds yyyy-MM-dd|HH:mm|ys:<home_team_id>|ys:<away_team_id> from kickoff_utc in UTC and match_center's two ids, and compares it to match_stats[].match_key by exact string equality, with no key_map and no fallback.",
+ "how_to_apply": [
+  "1. scripts/apply_alias_ids.py consumes match_center_canon_fixes[] below: it rewrites the canon side and sets home_team_id/away_team_id with their _source, and skips any entry whose from_cid does not match the row as published - that is the per-entry drift refusal.",
+  "2. then run scripts/rekey_match_stats.py --write. It recomputes every stats key from match_center with the same helper the app uses, so the stats rows follow the ids and no second patch is needed. Idempotent; it counts any row it cannot key.",
+  "3. any entry skipped in step 1 is reported, not forced."
+ ],
+ "match_center_canon_fixes": [
+  {
+   "match_key": "2026-12-06|13:00|x445bde|x28a0d2",
+   "side": "home",
+   "from_cid": "n:اتحاد بن قردان",
+   "to_cid": "ys:316413",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/316413/Union-Sportive-de-Ben-Guerdane - h1 'اتحاد بن قردان  - تونس' (exact match to 'اتحاد بن قردان')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|13:00|x445bde|x28a0d2",
+   "side": "away",
+   "from_cid": "n:البنزرتي",
+   "to_cid": "ys:102107",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/102107/Club-Athl%c3%a9tique-Bizertin - h1 'النادي البنزرتي  - تونس' (exact match to 'البنزرتي')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|13:00|x530e34|x0f0753",
+   "side": "home",
+   "from_cid": "n:بازل",
+   "to_cid": "ys:9931",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/9931/FC-Basel-1893 - h1 'بازل 1893  - سويسرا' (exact match to 'بازل')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|13:00|x530e34|x0f0753",
+   "side": "away",
+   "from_cid": "n:سيرفيت",
+   "to_cid": "ys:9777",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/9777/Servette-FC - h1 'سيرفيت  - سويسرا' (exact match to 'سيرفيت')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|13:00|xca3c15|x922f62",
+   "side": "home",
+   "from_cid": "n:الاولمبي الباجي",
+   "to_cid": "ys:102104",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/102104/Olympique-Beja - h1 'الأولمبي الباجي  - تونس' (exact match to 'الأولمبي الباجي')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|13:00|xca3c15|x922f62",
+   "side": "away",
+   "from_cid": "n:نجم المتلوي",
+   "to_cid": "ys:405958",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/405958/Etoile-Sportive-Metlaoui - h1 'نجم المتلوي  - تونس' (exact match to 'نجم المتلوي')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|13:00|xe2c2d6|x9a4fd0",
+   "side": "home",
+   "from_cid": "n:الاتحاد المنستيري",
+   "to_cid": "ys:102109",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/102109/US-Monastir - h1 'الإتحاد المنستيري  - تونس' (exact match to 'الاتحاد المنستيري')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|13:00|xe2c2d6|x9a4fd0",
+   "side": "away",
+   "from_cid": "n:مستقبل المرسي",
+   "to_cid": "ys:102105",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/102105/AS-Marsa - h1 'مستقبل بالمرسى  - تونس' (near match to 'مستقبل المرسى')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|16:00|x98f117|x29e774",
+   "side": "home",
+   "from_cid": "n:نهضه الزمامره",
+   "to_cid": "ys:950070",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/950070/Renaissance-Zemamra - h1 'نهضة الزمامرة  - المغرب' (exact match to 'نهضة الزمامرة')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|16:00|x98f117|x29e774",
+   "side": "away",
+   "from_cid": "n:الوداد الرياضي",
+   "to_cid": "ys:102050",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/102050/Wydad-Casablanca - h1 'الوداد الرياضي  - المغرب' (exact match to 'الوداد الرياضي')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|18:00|x74dea5|xb61d53",
+   "side": "home",
+   "from_cid": "n:شبيبه القبائل",
+   "to_cid": "ys:101630",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/101630/JS-Kabylie - h1 'شبيبة القبائل  - الجزائر' (exact match to 'شبيبة القبائل')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|18:00|x74dea5|xb61d53",
+   "side": "away",
+   "from_cid": "n:نجم بن عكنون",
+   "to_cid": "ys:1531341",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/1531341/ES-Ben-Aknoun - h1 'بن عكنون  - الجزائر' (near match to 'نجم بن عكنون')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|20:00|xcf27ad|xb2e0c1",
+   "side": "home",
+   "from_cid": "n:الفتح الرباطي",
+   "to_cid": "ys:102036",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/102036/FUS-Rabat - h1 'الفتح الرباطي  - المغرب' (exact match to 'الفتح الرباطي')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-06|20:00|xcf27ad|xb2e0c1",
+   "side": "away",
+   "from_cid": "n:اتحاد طنجه",
+   "to_cid": "ys:316657",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/316657/Ittihad-Tanger - h1 'إتحاد طنجة  - المغرب' (exact match to 'اتحاد طنجة')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-29|03:45|h967e627d|hb0d35517",
+   "side": "home",
+   "from_cid": "n:بورتلاندتمبرز",
+   "to_cid": "ys:307690",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/307690/Portland-Timbers - h1 'بورتلاند تمبرز  - أمريكا' (exact match to 'بورتلاند تمبرز')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-29|03:45|h967e627d|hb0d35517",
+   "side": "away",
+   "from_cid": "n:دالاس",
+   "to_cid": "ys:6399",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/6399/FC-Dallas - h1 'دالاس  - أمريكا' (exact match to 'دالاس')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-29|14:05|h42b068ce|h8ceec47a",
+   "side": "away",
+   "from_cid": "n:نيوكاسل",
+   "to_cid": "ys:10261",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/10261/Newcastle-United - h1 'نيوكاسل يونايتد  - إنجلترا' (exact match to 'نيوكاسل')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-29|16:35|h0171c0ec|h36288ec5",
+   "side": "away",
+   "from_cid": "n:الجهراء",
+   "to_cid": "ys:101712",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/101712/Al-Jahra-SC - h1 'الجهراء  - الكويت' (exact match to 'الجهراء')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|12:05|h76236d8c|hc523eab5",
+   "side": "home",
+   "from_cid": "n:الانوار",
+   "to_cid": "ys:1896040",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/1896040/Al-Anwar-Club - h1 'الأنوار  - السعودية' (exact match to 'الأنوار')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|12:05|h76236d8c|hc523eab5",
+   "side": "away",
+   "from_cid": "n:الزلفي",
+   "to_cid": "ys:1699506",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/1699506/Al-Zulfi-SFC - h1 'الزلفي  - السعودية' (exact match to 'الزلفي')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|12:30|h8585e61c|h88c5cd8d",
+   "side": "away",
+   "from_cid": "n:اوروغواي",
+   "to_cid": "ys:5796",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/5796/Uruguay - h1 'أوروغواي' (exact match to 'أوروغواي')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|12:30|h85d25df1|hbb88eb3c",
+   "side": "away",
+   "from_cid": "n:طاجيكستان",
+   "to_cid": "ys:5898",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/5898/Tajikistan - h1 'طاجيكستان' (exact match to 'طاجيكستان')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|12:35|h2ba99bf0|h77b002df",
+   "side": "home",
+   "from_cid": "n:الاخدود",
+   "to_cid": "ys:582759",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/582759/Al-Okhdood-Club - h1 'الأخدود  - السعودية' (exact match to 'الأخدود')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|12:35|h2ba99bf0|h77b002df",
+   "side": "away",
+   "from_cid": "n:هجر",
+   "to_cid": "ys:272869",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/272869/Hajer-Club - h1 'هجر  - السعودية' (exact match to 'هجر')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|13:00|h57bcc508|hcea220c9",
+   "side": "away",
+   "from_cid": "n:موزمبيق",
+   "to_cid": "ys:5965",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/5965/Mozambique - h1 'موزمبيق' (exact match to 'موزمبيق')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|13:30|h84e4e0da|h3f8cbd03",
+   "side": "away",
+   "from_cid": "n:السعوديه",
+   "to_cid": "ys:7795",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/7795/Saudi-Arabia - h1 'السعودية' (exact match to 'السعودية')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|14:30|hb8cf2e8b|h105037f3",
+   "side": "away",
+   "from_cid": "n:ساحلالعاج",
+   "to_cid": "ys:6709",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/6709/Ivory-Coast - h1 'ساحل العاج' (exact match to 'ساحل العاج')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|15:00|hbc09b260|h21b56c9e",
+   "side": "home",
+   "from_cid": "n:المكسيك",
+   "to_cid": "ys:6710",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/6710/Mexico - h1 'المكسيك' (exact match to 'المكسيك')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|15:30|h2b6f445f|h51df82ec",
+   "side": "away",
+   "from_cid": "n:اوزبكستان",
+   "to_cid": "ys:8700",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/8700/Uzbekistan - h1 'أوزبكستان' (exact match to 'أوزبكستان')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-11-30|16:35|h82156330|hcf22ee7b",
+   "side": "away",
+   "from_cid": "n:الفحيحيل",
+   "to_cid": "ys:479160",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/479160/Al-Fahaheel-SC - h1 'الفحيحيل  - الكويت' (exact match to 'الفحيحيل')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-04|15:25|h0171c0ec|h65cf4fea",
+   "side": "away",
+   "from_cid": "n:شبابالاهليدبي",
+   "to_cid": "ys:102119",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/102119/Shabab-Al-Ahli-Club - h1 'شباب الأهلي  - الإمارات' (near match to 'شباب الأهلي دبي')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-07|13:45|hc21a1113|h7846a1d6",
+   "side": "home",
+   "from_cid": "n:باختاكور",
+   "to_cid": "ys:102141",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/102141/Pakhtakor-Tashkent - h1 'باختاكور  - أوزبكستان' (exact match to 'باختاكور')",
+   "crest": null
+  },
+  {
+   "match_key": "2026-12-07|13:45|hc21a1113|h7846a1d6",
+   "side": "away",
+   "from_cid": "n:تراكتور",
+   "to_cid": "ys:176352",
+   "verified_by": "ysscores team page https://www.ysscores.com/ar/team/176352/Tractor-FC - h1 'تراكتور  - إيران' (exact match to 'تراكتور')",
+   "crest": null
+  }
+ ],
+ "entries": [
+  {
+   "match_key": "2026-12-06|13:00|x445bde|x28a0d2",
+   "competition_ar": "الرابطة التونسية المحترفة",
+   "kickoff_utc": "2026-12-06T13:00:00Z",
+   "fixture": "اتحاد بن قردان v البنزرتي",
+   "sides": {
+    "home": {
+     "name_ar": "اتحاد بن قردان",
+     "canon_cid_before": "n:اتحاد بن قردان",
+     "to_cid": "ys:316413",
+     "id_before": null,
+     "id_after": 316413,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/316413/Union-Sportive-de-Ben-Guerdane",
+      "slug": "Union-Sportive-de-Ben-Guerdane",
+      "title": "اتحاد بن قردان: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "اتحاد بن قردان  - تونس",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "البنزرتي",
+     "canon_cid_before": "n:البنزرتي",
+     "to_cid": "ys:102107",
+     "id_before": null,
+     "id_after": 102107,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/102107/Club-Athl%c3%a9tique-Bizertin",
+      "slug": "Club-Athl%c3%a9tique-Bizertin",
+      "title": "النادي البنزرتي: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "النادي البنزرتي  - تونس",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-12-06|13:00|n:اتحادبنقردان|n:البنزرتي",
+    "new_match_key": "2026-12-06|13:00|ys:316413|ys:102107",
+    "name_components": [
+     "n:اتحادبنقردان",
+     "n:البنزرتي"
+    ],
+    "rekeyed_from_add": "2026-12-06|13:00|n:اتحادبنقردان|n:البنزرتي",
+    "key_map_add": "2026-12-06|13:00|n:اتحادبنقردان|n:البنزرتي"
+   },
+   "proof": {
+    "app_key_after": "2026-12-06|13:00|ys:316413|ys:102107",
+    "stats_key_after": "2026-12-06|13:00|ys:316413|ys:102107",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-12-06|13:00|x530e34|x0f0753",
+   "competition_ar": "الدوري السويسري",
+   "kickoff_utc": "2026-12-06T13:00:00Z",
+   "fixture": "بازل v سيرفيت",
+   "sides": {
+    "home": {
+     "name_ar": "بازل",
+     "canon_cid_before": "n:بازل",
+     "to_cid": "ys:9931",
+     "id_before": null,
+     "id_after": 9931,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/9931/FC-Basel-1893",
+      "slug": "FC-Basel-1893",
+      "title": "بازل 1893: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "بازل 1893  - سويسرا",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "سيرفيت",
+     "canon_cid_before": "n:سيرفيت",
+     "to_cid": "ys:9777",
+     "id_before": null,
+     "id_after": 9777,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/9777/Servette-FC",
+      "slug": "Servette-FC",
+      "title": "سيرفيت: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "سيرفيت  - سويسرا",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-12-06|13:00|n:بازل|n:سيرفيت",
+    "new_match_key": "2026-12-06|13:00|ys:9931|ys:9777",
+    "name_components": [
+     "n:بازل",
+     "n:سيرفيت"
+    ],
+    "rekeyed_from_add": "2026-12-06|13:00|n:بازل|n:سيرفيت",
+    "key_map_add": "2026-12-06|13:00|n:بازل|n:سيرفيت"
+   },
+   "proof": {
+    "app_key_after": "2026-12-06|13:00|ys:9931|ys:9777",
+    "stats_key_after": "2026-12-06|13:00|ys:9931|ys:9777",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-12-06|13:00|xca3c15|x922f62",
+   "competition_ar": "الرابطة التونسية المحترفة",
+   "kickoff_utc": "2026-12-06T13:00:00Z",
+   "fixture": "الأولمبي الباجي v نجم المتلوي",
+   "sides": {
+    "home": {
+     "name_ar": "الأولمبي الباجي",
+     "canon_cid_before": "n:الاولمبي الباجي",
+     "to_cid": "ys:102104",
+     "id_before": null,
+     "id_after": 102104,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/102104/Olympique-Beja",
+      "slug": "Olympique-Beja",
+      "title": "الأولمبي الباجي: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "الأولمبي الباجي  - تونس",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "نجم المتلوي",
+     "canon_cid_before": "n:نجم المتلوي",
+     "to_cid": "ys:405958",
+     "id_before": null,
+     "id_after": 405958,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/405958/Etoile-Sportive-Metlaoui",
+      "slug": "Etoile-Sportive-Metlaoui",
+      "title": "نجم المتلوي: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "نجم المتلوي  - تونس",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-12-06|13:00|n:الاولمبيالباجي|n:نجمالمتلوي",
+    "new_match_key": "2026-12-06|13:00|ys:102104|ys:405958",
+    "name_components": [
+     "n:الاولمبيالباجي",
+     "n:نجمالمتلوي"
+    ],
+    "rekeyed_from_add": "2026-12-06|13:00|n:الاولمبيالباجي|n:نجمالمتلوي",
+    "key_map_add": "2026-12-06|13:00|n:الاولمبيالباجي|n:نجمالمتلوي"
+   },
+   "proof": {
+    "app_key_after": "2026-12-06|13:00|ys:102104|ys:405958",
+    "stats_key_after": "2026-12-06|13:00|ys:102104|ys:405958",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-12-06|13:00|xe2c2d6|x9a4fd0",
+   "competition_ar": "الرابطة التونسية المحترفة",
+   "kickoff_utc": "2026-12-06T13:00:00Z",
+   "fixture": "الاتحاد المنستيري v مستقبل المرسى",
+   "sides": {
+    "home": {
+     "name_ar": "الاتحاد المنستيري",
+     "canon_cid_before": "n:الاتحاد المنستيري",
+     "to_cid": "ys:102109",
+     "id_before": null,
+     "id_after": 102109,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/102109/US-Monastir",
+      "slug": "US-Monastir",
+      "title": "الإتحاد المنستيري: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "الإتحاد المنستيري  - تونس",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "مستقبل المرسى",
+     "canon_cid_before": "n:مستقبل المرسي",
+     "to_cid": "ys:102105",
+     "id_before": null,
+     "id_after": 102105,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/102105/AS-Marsa",
+      "slug": "AS-Marsa",
+      "title": "مستقبل بالمرسى: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "مستقبل بالمرسى  - تونس",
+      "http": "200"
+     },
+     "name_match": "near",
+     "near_note": "page says مستقبل بالمرسى"
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-12-06|13:00|n:الاتحادالمنستيري|n:مستقبلالمرسي",
+    "new_match_key": "2026-12-06|13:00|ys:102109|ys:102105",
+    "name_components": [
+     "n:الاتحادالمنستيري",
+     "n:مستقبلالمرسي"
+    ],
+    "rekeyed_from_add": "2026-12-06|13:00|n:الاتحادالمنستيري|n:مستقبلالمرسي",
+    "key_map_add": "2026-12-06|13:00|n:الاتحادالمنستيري|n:مستقبلالمرسي"
+   },
+   "proof": {
+    "app_key_after": "2026-12-06|13:00|ys:102109|ys:102105",
+    "stats_key_after": "2026-12-06|13:00|ys:102109|ys:102105",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-12-06|16:00|x98f117|x29e774",
+   "competition_ar": "البطولة المغربية الاحترافية إنوي",
+   "kickoff_utc": "2026-12-06T16:00:00Z",
+   "fixture": "نهضة الزمامرة v الوداد الرياضي",
+   "sides": {
+    "home": {
+     "name_ar": "نهضة الزمامرة",
+     "canon_cid_before": "n:نهضه الزمامره",
+     "to_cid": "ys:950070",
+     "id_before": null,
+     "id_after": 950070,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/950070/Renaissance-Zemamra",
+      "slug": "Renaissance-Zemamra",
+      "title": "نهضة الزمامرة: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "نهضة الزمامرة  - المغرب",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "الوداد الرياضي",
+     "canon_cid_before": "n:الوداد الرياضي",
+     "to_cid": "ys:102050",
+     "id_before": null,
+     "id_after": 102050,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/102050/Wydad-Casablanca",
+      "slug": "Wydad-Casablanca",
+      "title": "الوداد الرياضي: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "الوداد الرياضي  - المغرب",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-12-06|16:00|n:نهضهالزمامره|n:الودادالرياضي",
+    "new_match_key": "2026-12-06|16:00|ys:950070|ys:102050",
+    "name_components": [
+     "n:نهضهالزمامره",
+     "n:الودادالرياضي"
+    ],
+    "rekeyed_from_add": "2026-12-06|16:00|n:نهضهالزمامره|n:الودادالرياضي",
+    "key_map_add": "2026-12-06|16:00|n:نهضهالزمامره|n:الودادالرياضي"
+   },
+   "proof": {
+    "app_key_after": "2026-12-06|16:00|ys:950070|ys:102050",
+    "stats_key_after": "2026-12-06|16:00|ys:950070|ys:102050",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-12-06|18:00|x74dea5|xb61d53",
+   "competition_ar": "الرابطة الجزائرية المحترفة لكرة القدم",
+   "kickoff_utc": "2026-12-06T18:00:00Z",
+   "fixture": "شبيبة القبائل v نجم بن عكنون",
+   "sides": {
+    "home": {
+     "name_ar": "شبيبة القبائل",
+     "canon_cid_before": "n:شبيبه القبائل",
+     "to_cid": "ys:101630",
+     "id_before": null,
+     "id_after": 101630,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/101630/JS-Kabylie",
+      "slug": "JS-Kabylie",
+      "title": "شبيبة القبائل: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "شبيبة القبائل  - الجزائر",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "نجم بن عكنون",
+     "canon_cid_before": "n:نجم بن عكنون",
+     "to_cid": "ys:1531341",
+     "id_before": null,
+     "id_after": 1531341,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/1531341/ES-Ben-Aknoun",
+      "slug": "ES-Ben-Aknoun",
+      "title": "بن عكنون: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "بن عكنون  - الجزائر",
+      "http": "200"
+     },
+     "name_match": "near",
+     "near_note": "page says بن عكنون"
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-12-06|18:00|n:شبيبهالقبايل|n:نجمبنعكنون",
+    "new_match_key": "2026-12-06|18:00|ys:101630|ys:1531341",
+    "name_components": [
+     "n:شبيبهالقبايل",
+     "n:نجمبنعكنون"
+    ],
+    "rekeyed_from_add": "2026-12-06|18:00|n:شبيبهالقبايل|n:نجمبنعكنون",
+    "key_map_add": "2026-12-06|18:00|n:شبيبهالقبايل|n:نجمبنعكنون"
+   },
+   "proof": {
+    "app_key_after": "2026-12-06|18:00|ys:101630|ys:1531341",
+    "stats_key_after": "2026-12-06|18:00|ys:101630|ys:1531341",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-12-06|20:00|xcf27ad|xb2e0c1",
+   "competition_ar": "البطولة المغربية الاحترافية إنوي",
+   "kickoff_utc": "2026-12-06T20:00:00Z",
+   "fixture": "الفتح الرباطي v اتحاد طنجة",
+   "sides": {
+    "home": {
+     "name_ar": "الفتح الرباطي",
+     "canon_cid_before": "n:الفتح الرباطي",
+     "to_cid": "ys:102036",
+     "id_before": null,
+     "id_after": 102036,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/102036/FUS-Rabat",
+      "slug": "FUS-Rabat",
+      "title": "الفتح الرباطي: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "الفتح الرباطي  - المغرب",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "اتحاد طنجة",
+     "canon_cid_before": "n:اتحاد طنجه",
+     "to_cid": "ys:316657",
+     "id_before": null,
+     "id_after": 316657,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/316657/Ittihad-Tanger",
+      "slug": "Ittihad-Tanger",
+      "title": "إتحاد طنجة: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "إتحاد طنجة  - المغرب",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-12-06|20:00|n:الفتحالرباطي|n:اتحادطنجه",
+    "new_match_key": "2026-12-06|20:00|ys:102036|ys:316657",
+    "name_components": [
+     "n:الفتحالرباطي",
+     "n:اتحادطنجه"
+    ],
+    "rekeyed_from_add": "2026-12-06|20:00|n:الفتحالرباطي|n:اتحادطنجه",
+    "key_map_add": "2026-12-06|20:00|n:الفتحالرباطي|n:اتحادطنجه"
+   },
+   "proof": {
+    "app_key_after": "2026-12-06|20:00|ys:102036|ys:316657",
+    "stats_key_after": "2026-12-06|20:00|ys:102036|ys:316657",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-29|03:45|h967e627d|hb0d35517",
+   "competition_ar": "الدوري الأمريكي لكرة القدم",
+   "kickoff_utc": "2026-11-29T03:45:00Z",
+   "fixture": "بورتلاند تمبرز v دالاس",
+   "sides": {
+    "home": {
+     "name_ar": "بورتلاند تمبرز",
+     "canon_cid_before": "n:بورتلاندتمبرز",
+     "to_cid": "ys:307690",
+     "id_before": null,
+     "id_after": 307690,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/307690/Portland-Timbers",
+      "slug": "Portland-Timbers",
+      "title": "بورتلاند تمبرز: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "بورتلاند تمبرز  - أمريكا",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "دالاس",
+     "canon_cid_before": "n:دالاس",
+     "to_cid": "ys:6399",
+     "id_before": null,
+     "id_after": 6399,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/6399/FC-Dallas",
+      "slug": "FC-Dallas",
+      "title": "دالاس: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "دالاس  - أمريكا",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-29|03:45|n:بورتلاندتمبرز|n:دالاس",
+    "new_match_key": "2026-11-29|03:45|ys:307690|ys:6399",
+    "name_components": [
+     "n:بورتلاندتمبرز",
+     "n:دالاس"
+    ],
+    "rekeyed_from_add": "2026-11-29|03:45|n:بورتلاندتمبرز|n:دالاس",
+    "key_map_add": "2026-11-29|03:45|n:بورتلاندتمبرز|n:دالاس"
+   },
+   "proof": {
+    "app_key_after": "2026-11-29|03:45|ys:307690|ys:6399",
+    "stats_key_after": "2026-11-29|03:45|ys:307690|ys:6399",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-29|14:05|h42b068ce|h8ceec47a",
+   "competition_ar": "الدوري الإنجليزي",
+   "kickoff_utc": "2026-11-29T14:05:00Z",
+   "fixture": "برايتون v نيوكاسل",
+   "sides": {
+    "home": {
+     "name_ar": "برايتون",
+     "canon_cid_before": "ys:10204",
+     "to_cid": "ys:10204",
+     "id_before": 10204,
+     "id_after": 10204,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "نيوكاسل",
+     "canon_cid_before": "n:نيوكاسل",
+     "to_cid": "ys:10261",
+     "id_before": null,
+     "id_after": 10261,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/10261/Newcastle-United",
+      "slug": "Newcastle-United",
+      "title": "نيوكاسل يونايتد: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "نيوكاسل يونايتد  - إنجلترا",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-29|14:05|ys:10204|n:نيوكاسل",
+    "new_match_key": "2026-11-29|14:05|ys:10204|ys:10261",
+    "name_components": [
+     "ys:10204",
+     "n:نيوكاسل"
+    ],
+    "rekeyed_from_add": "2026-11-29|14:05|ys:10204|n:نيوكاسل",
+    "key_map_add": "2026-11-29|14:05|ys:10204|n:نيوكاسل"
+   },
+   "proof": {
+    "app_key_after": "2026-11-29|14:05|ys:10204|ys:10261",
+    "stats_key_after": "2026-11-29|14:05|ys:10204|ys:10261",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-29|16:35|h0171c0ec|h36288ec5",
+   "competition_ar": "الدوري الكويتي",
+   "kickoff_utc": "2026-11-29T16:35:00Z",
+   "fixture": "النصر v الجهراء",
+   "sides": {
+    "home": {
+     "name_ar": "النصر",
+     "canon_cid_before": "ys:316468",
+     "to_cid": "ys:316468",
+     "id_before": 316468,
+     "id_after": 316468,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "الجهراء",
+     "canon_cid_before": "n:الجهراء",
+     "to_cid": "ys:101712",
+     "id_before": null,
+     "id_after": 101712,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/101712/Al-Jahra-SC",
+      "slug": "Al-Jahra-SC",
+      "title": "الجهراء: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "الجهراء  - الكويت",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-29|16:35|ys:316468|n:الجهراء",
+    "new_match_key": "2026-11-29|16:35|ys:316468|ys:101712",
+    "name_components": [
+     "ys:316468",
+     "n:الجهراء"
+    ],
+    "rekeyed_from_add": "2026-11-29|16:35|ys:316468|n:الجهراء",
+    "key_map_add": "2026-11-29|16:35|ys:316468|n:الجهراء"
+   },
+   "proof": {
+    "app_key_after": "2026-11-29|16:35|ys:316468|ys:101712",
+    "stats_key_after": "2026-11-29|16:35|ys:316468|ys:101712",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|12:05|h76236d8c|hc523eab5",
+   "competition_ar": "دوري الدرجة الأولى السعودي",
+   "kickoff_utc": "2026-11-30T12:05:00Z",
+   "fixture": "الأنوار v الزلفي",
+   "sides": {
+    "home": {
+     "name_ar": "الأنوار",
+     "canon_cid_before": "n:الانوار",
+     "to_cid": "ys:1896040",
+     "id_before": null,
+     "id_after": 1896040,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/1896040/Al-Anwar-Club",
+      "slug": "Al-Anwar-Club",
+      "title": "الأنوار: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "الأنوار  - السعودية",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "الزلفي",
+     "canon_cid_before": "n:الزلفي",
+     "to_cid": "ys:1699506",
+     "id_before": null,
+     "id_after": 1699506,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/1699506/Al-Zulfi-SFC",
+      "slug": "Al-Zulfi-SFC",
+      "title": "الزلفي: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "الزلفي  - السعودية",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|12:05|n:الانوار|n:الزلفي",
+    "new_match_key": "2026-11-30|12:05|ys:1896040|ys:1699506",
+    "name_components": [
+     "n:الانوار",
+     "n:الزلفي"
+    ],
+    "rekeyed_from_add": "2026-11-30|12:05|n:الانوار|n:الزلفي",
+    "key_map_add": "2026-11-30|12:05|n:الانوار|n:الزلفي"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|12:05|ys:1896040|ys:1699506",
+    "stats_key_after": "2026-11-30|12:05|ys:1896040|ys:1699506",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|12:30|h8585e61c|h88c5cd8d",
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "kickoff_utc": "2026-11-30T12:30:00Z",
+   "fixture": "كرواتيا v أوروغواي",
+   "sides": {
+    "home": {
+     "name_ar": "كرواتيا",
+     "canon_cid_before": "ys:5941",
+     "to_cid": "ys:5941",
+     "id_before": 5941,
+     "id_after": 5941,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "أوروغواي",
+     "canon_cid_before": "n:اوروغواي",
+     "to_cid": "ys:5796",
+     "id_before": null,
+     "id_after": 5796,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/5796/Uruguay",
+      "slug": "Uruguay",
+      "title": "أوروغواي: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "أوروغواي",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|12:30|ys:5941|n:اوروغواي",
+    "new_match_key": "2026-11-30|12:30|ys:5941|ys:5796",
+    "name_components": [
+     "ys:5941",
+     "n:اوروغواي"
+    ],
+    "rekeyed_from_add": "2026-11-30|12:30|ys:5941|n:اوروغواي",
+    "key_map_add": "2026-11-30|12:30|ys:5941|n:اوروغواي"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|12:30|ys:5941|ys:5796",
+    "stats_key_after": "2026-11-30|12:30|ys:5941|ys:5796",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|12:30|h85d25df1|hbb88eb3c",
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "kickoff_utc": "2026-11-30T12:30:00Z",
+   "fixture": "إيطاليا v طاجيكستان",
+   "sides": {
+    "home": {
+     "name_ar": "إيطاليا",
+     "canon_cid_before": "ys:5936",
+     "to_cid": "ys:5936",
+     "id_before": 5936,
+     "id_after": 5936,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "طاجيكستان",
+     "canon_cid_before": "n:طاجيكستان",
+     "to_cid": "ys:5898",
+     "id_before": null,
+     "id_after": 5898,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/5898/Tajikistan",
+      "slug": "Tajikistan",
+      "title": "طاجيكستان: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "طاجيكستان",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|12:30|ys:5936|n:طاجيكستان",
+    "new_match_key": "2026-11-30|12:30|ys:5936|ys:5898",
+    "name_components": [
+     "ys:5936",
+     "n:طاجيكستان"
+    ],
+    "rekeyed_from_add": "2026-11-30|12:30|ys:5936|n:طاجيكستان",
+    "key_map_add": "2026-11-30|12:30|ys:5936|n:طاجيكستان"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|12:30|ys:5936|ys:5898",
+    "stats_key_after": "2026-11-30|12:30|ys:5936|ys:5898",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|12:35|h2ba99bf0|h77b002df",
+   "competition_ar": "دوري الدرجة الأولى السعودي",
+   "kickoff_utc": "2026-11-30T12:35:00Z",
+   "fixture": "الأخدود v هجر",
+   "sides": {
+    "home": {
+     "name_ar": "الأخدود",
+     "canon_cid_before": "n:الاخدود",
+     "to_cid": "ys:582759",
+     "id_before": null,
+     "id_after": 582759,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/582759/Al-Okhdood-Club",
+      "slug": "Al-Okhdood-Club",
+      "title": "الأخدود: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "الأخدود  - السعودية",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "هجر",
+     "canon_cid_before": "n:هجر",
+     "to_cid": "ys:272869",
+     "id_before": null,
+     "id_after": 272869,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/272869/Hajer-Club",
+      "slug": "Hajer-Club",
+      "title": "هجر: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "هجر  - السعودية",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|12:35|n:الاخدود|n:هجر",
+    "new_match_key": "2026-11-30|12:35|ys:582759|ys:272869",
+    "name_components": [
+     "n:الاخدود",
+     "n:هجر"
+    ],
+    "rekeyed_from_add": "2026-11-30|12:35|n:الاخدود|n:هجر",
+    "key_map_add": "2026-11-30|12:35|n:الاخدود|n:هجر"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|12:35|ys:582759|ys:272869",
+    "stats_key_after": "2026-11-30|12:35|ys:582759|ys:272869",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|13:00|h57bcc508|hcea220c9",
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "kickoff_utc": "2026-11-30T13:00:00Z",
+   "fixture": "البرازيل v موزمبيق",
+   "sides": {
+    "home": {
+     "name_ar": "البرازيل",
+     "canon_cid_before": "ys:5977",
+     "to_cid": "ys:5977",
+     "id_before": 5977,
+     "id_after": 5977,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "موزمبيق",
+     "canon_cid_before": "n:موزمبيق",
+     "to_cid": "ys:5965",
+     "id_before": null,
+     "id_after": 5965,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/5965/Mozambique",
+      "slug": "Mozambique",
+      "title": "موزمبيق: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "موزمبيق",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|13:00|ys:5977|n:موزمبيق",
+    "new_match_key": "2026-11-30|13:00|ys:5977|ys:5965",
+    "name_components": [
+     "ys:5977",
+     "n:موزمبيق"
+    ],
+    "rekeyed_from_add": "2026-11-30|13:00|ys:5977|n:موزمبيق",
+    "key_map_add": "2026-11-30|13:00|ys:5977|n:موزمبيق"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|13:00|ys:5977|ys:5965",
+    "stats_key_after": "2026-11-30|13:00|ys:5977|ys:5965",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|13:30|h84e4e0da|h3f8cbd03",
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "kickoff_utc": "2026-11-30T13:30:00Z",
+   "fixture": "بلجيكا v السعودية",
+   "sides": {
+    "home": {
+     "name_ar": "بلجيكا",
+     "canon_cid_before": "ys:6589",
+     "to_cid": "ys:6589",
+     "id_before": 6589,
+     "id_after": 6589,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "السعودية",
+     "canon_cid_before": "n:السعوديه",
+     "to_cid": "ys:7795",
+     "id_before": null,
+     "id_after": 7795,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/7795/Saudi-Arabia",
+      "slug": "Saudi-Arabia",
+      "title": "السعودية: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "السعودية",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|13:30|ys:6589|n:السعوديه",
+    "new_match_key": "2026-11-30|13:30|ys:6589|ys:7795",
+    "name_components": [
+     "ys:6589",
+     "n:السعوديه"
+    ],
+    "rekeyed_from_add": "2026-11-30|13:30|ys:6589|n:السعوديه",
+    "key_map_add": "2026-11-30|13:30|ys:6589|n:السعوديه"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|13:30|ys:6589|ys:7795",
+    "stats_key_after": "2026-11-30|13:30|ys:6589|ys:7795",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|14:30|hb8cf2e8b|h105037f3",
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "kickoff_utc": "2026-11-30T14:30:00Z",
+   "fixture": "أيرلندا v ساحل العاج",
+   "sides": {
+    "home": {
+     "name_ar": "أيرلندا",
+     "canon_cid_before": "ys:120233",
+     "to_cid": "ys:120233",
+     "id_before": 120233,
+     "id_after": 120233,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "ساحل العاج",
+     "canon_cid_before": "n:ساحلالعاج",
+     "to_cid": "ys:6709",
+     "id_before": null,
+     "id_after": 6709,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/6709/Ivory-Coast",
+      "slug": "Ivory-Coast",
+      "title": "ساحل العاج: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "ساحل العاج",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|14:30|ys:120233|n:ساحلالعاج",
+    "new_match_key": "2026-11-30|14:30|ys:120233|ys:6709",
+    "name_components": [
+     "ys:120233",
+     "n:ساحلالعاج"
+    ],
+    "rekeyed_from_add": "2026-11-30|14:30|ys:120233|n:ساحلالعاج",
+    "key_map_add": "2026-11-30|14:30|ys:120233|n:ساحلالعاج"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|14:30|ys:120233|ys:6709",
+    "stats_key_after": "2026-11-30|14:30|ys:120233|ys:6709",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|15:00|hbc09b260|h21b56c9e",
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "kickoff_utc": "2026-11-30T15:00:00Z",
+   "fixture": "المكسيك v الأرجنتين",
+   "sides": {
+    "home": {
+     "name_ar": "المكسيك",
+     "canon_cid_before": "n:المكسيك",
+     "to_cid": "ys:6710",
+     "id_before": null,
+     "id_after": 6710,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/6710/Mexico",
+      "slug": "Mexico",
+      "title": "المكسيك: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "المكسيك",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "الأرجنتين",
+     "canon_cid_before": "ys:78789",
+     "to_cid": "ys:78789",
+     "id_before": 78789,
+     "id_after": 78789,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|15:00|n:المكسيك|ys:78789",
+    "new_match_key": "2026-11-30|15:00|ys:6710|ys:78789",
+    "name_components": [
+     "n:المكسيك",
+     "ys:78789"
+    ],
+    "rekeyed_from_add": "2026-11-30|15:00|n:المكسيك|ys:78789",
+    "key_map_add": "2026-11-30|15:00|n:المكسيك|ys:78789"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|15:00|ys:6710|ys:78789",
+    "stats_key_after": "2026-11-30|15:00|ys:6710|ys:78789",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|15:30|h2b6f445f|h51df82ec",
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "kickoff_utc": "2026-11-30T15:30:00Z",
+   "fixture": "إسبانيا v أوزبكستان",
+   "sides": {
+    "home": {
+     "name_ar": "إسبانيا",
+     "canon_cid_before": "ys:6585",
+     "to_cid": "ys:6585",
+     "id_before": 6585,
+     "id_after": 6585,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "أوزبكستان",
+     "canon_cid_before": "n:اوزبكستان",
+     "to_cid": "ys:8700",
+     "id_before": null,
+     "id_after": 8700,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/8700/Uzbekistan",
+      "slug": "Uzbekistan",
+      "title": "أوزبكستان: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "أوزبكستان",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|15:30|ys:6585|n:اوزبكستان",
+    "new_match_key": "2026-11-30|15:30|ys:6585|ys:8700",
+    "name_components": [
+     "ys:6585",
+     "n:اوزبكستان"
+    ],
+    "rekeyed_from_add": "2026-11-30|15:30|ys:6585|n:اوزبكستان",
+    "key_map_add": "2026-11-30|15:30|ys:6585|n:اوزبكستان"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|15:30|ys:6585|ys:8700",
+    "stats_key_after": "2026-11-30|15:30|ys:6585|ys:8700",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-11-30|16:35|h82156330|hcf22ee7b",
+   "competition_ar": "الدوري الكويتي",
+   "kickoff_utc": "2026-11-30T16:35:00Z",
+   "fixture": "كاظمة v الفحيحيل",
+   "sides": {
+    "home": {
+     "name_ar": "كاظمة",
+     "canon_cid_before": "ys:101718",
+     "to_cid": "ys:101718",
+     "id_before": 101718,
+     "id_after": 101718,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "الفحيحيل",
+     "canon_cid_before": "n:الفحيحيل",
+     "to_cid": "ys:479160",
+     "id_before": null,
+     "id_after": 479160,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/479160/Al-Fahaheel-SC",
+      "slug": "Al-Fahaheel-SC",
+      "title": "الفحيحيل: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "الفحيحيل  - الكويت",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-11-30|16:35|ys:101718|n:الفحيحيل",
+    "new_match_key": "2026-11-30|16:35|ys:101718|ys:479160",
+    "name_components": [
+     "ys:101718",
+     "n:الفحيحيل"
+    ],
+    "rekeyed_from_add": "2026-11-30|16:35|ys:101718|n:الفحيحيل",
+    "key_map_add": "2026-11-30|16:35|ys:101718|n:الفحيحيل"
+   },
+   "proof": {
+    "app_key_after": "2026-11-30|16:35|ys:101718|ys:479160",
+    "stats_key_after": "2026-11-30|16:35|ys:101718|ys:479160",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-12-04|15:25|h0171c0ec|h65cf4fea",
+   "competition_ar": "الدوري الإماراتي",
+   "kickoff_utc": "2026-12-04T15:25:00Z",
+   "fixture": "النصر v شباب الأهلي دبي",
+   "sides": {
+    "home": {
+     "name_ar": "النصر",
+     "canon_cid_before": "ys:316468",
+     "to_cid": "ys:316468",
+     "id_before": 316468,
+     "id_after": 316468,
+     "page": "already had an id, not bound here",
+     "name_match": "n/a",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "شباب الأهلي دبي",
+     "canon_cid_before": "n:شبابالاهليدبي",
+     "to_cid": "ys:102119",
+     "id_before": null,
+     "id_after": 102119,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/102119/Shabab-Al-Ahli-Club",
+      "slug": "Shabab-Al-Ahli-Club",
+      "title": "شباب الأهلي: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "شباب الأهلي  - الإمارات",
+      "http": "200"
+     },
+     "name_match": "near",
+     "near_note": "page says شباب الأهلي"
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-12-04|15:25|ys:316468|n:شبابالاهليدبي",
+    "new_match_key": "2026-12-04|15:25|ys:316468|ys:102119",
+    "name_components": [
+     "ys:316468",
+     "n:شبابالاهليدبي"
+    ],
+    "rekeyed_from_add": "2026-12-04|15:25|ys:316468|n:شبابالاهليدبي",
+    "key_map_add": "2026-12-04|15:25|ys:316468|n:شبابالاهليدبي"
+   },
+   "proof": {
+    "app_key_after": "2026-12-04|15:25|ys:316468|ys:102119",
+    "stats_key_after": "2026-12-04|15:25|ys:316468|ys:102119",
+    "equal": true
+   }
+  },
+  {
+   "match_key": "2026-12-07|13:45|hc21a1113|h7846a1d6",
+   "competition_ar": "دوري أبطال آسيا للنخبة",
+   "kickoff_utc": "2026-12-07T13:45:00Z",
+   "fixture": "باختاكور v تراكتور",
+   "sides": {
+    "home": {
+     "name_ar": "باختاكور",
+     "canon_cid_before": "n:باختاكور",
+     "to_cid": "ys:102141",
+     "id_before": null,
+     "id_after": 102141,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/102141/Pakhtakor-Tashkent",
+      "slug": "Pakhtakor-Tashkent",
+      "title": "باختاكور: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "باختاكور  - أوزبكستان",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    },
+    "away": {
+     "name_ar": "تراكتور",
+     "canon_cid_before": "n:تراكتور",
+     "to_cid": "ys:176352",
+     "id_before": null,
+     "id_after": 176352,
+     "page": {
+      "url": "https://www.ysscores.com/ar/team/176352/Tractor-FC",
+      "slug": "Tractor-FC",
+      "title": "تراكتور: المباريات والنتائج والأخبار | يلا شووت",
+      "h1": "تراكتور  - إيران",
+      "http": "200"
+     },
+     "name_match": "exact",
+     "near_note": null
+    }
+   },
+   "stats": {
+    "current_match_key": "2026-12-07|13:45|n:باختاكور|n:تراكتور",
+    "new_match_key": "2026-12-07|13:45|ys:102141|ys:176352",
+    "name_components": [
+     "n:باختاكور",
+     "n:تراكتور"
+    ],
+    "rekeyed_from_add": "2026-12-07|13:45|n:باختاكور|n:تراكتور",
+    "key_map_add": "2026-12-07|13:45|n:باختاكور|n:تراكتور"
+   },
+   "proof": {
+    "app_key_after": "2026-12-07|13:45|ys:102141|ys:176352",
+    "stats_key_after": "2026-12-07|13:45|ys:102141|ys:176352",
+    "equal": true
+   }
+  }
+ ],
+ "blocked": [
+  {
+   "match_key": "2026-12-06|13:30|x3d55d4|x8d6c3f",
+   "fixture": "سيويليلي v ديربان سيتي",
+   "competition_ar": "دوري جنوب إفريقيا الممتاز",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "سيويليلي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-06|13:30|xa006be|x1b4065",
+   "fixture": "تي اس جالاكسي v ريتشاردز باي",
+   "competition_ar": "دوري جنوب إفريقيا الممتاز",
+   "reason": "a side has no team page at its id (404), so no page names the club",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "تي اس جالاكسي",
+     "cid": "ys:953498",
+     "http": "404"
+    },
+    {
+     "side": "away",
+     "name_ar": "ريتشاردز باي",
+     "cid": "ys:866690",
+     "http": "404"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-06|15:30|x0c85a8|x0bbe72",
+   "fixture": "لوزان v سيون",
+   "competition_ar": "الدوري السويسري",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "لوزان"
+    },
+    {
+     "side": "away",
+     "name_ar": "سيون"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-06|15:30|x1e293f|x1f439e",
+   "fixture": "سانت جالن v جراسهوبرز",
+   "competition_ar": "الدوري السويسري",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "سانت جالن"
+    },
+    {
+     "side": "away",
+     "name_ar": "جراسهوبرز"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-06|18:00|x80ca51|x784754",
+   "fixture": "المغرب التطواني v اتحاد تواركة",
+   "competition_ar": "البطولة المغربية الاحترافية إنوي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "away",
+     "name_ar": "اتحاد تواركة"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-06|12:20|al-oruba|al-tai",
+   "fixture": "العروبة v الطائي",
+   "competition_ar": "دوري الدرجة الأولى السعودي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "away",
+     "name_ar": "الطائي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-06|12:00|al-jeel|al-anwar",
+   "fixture": "الجيل v الأنوار",
+   "competition_ar": "دوري الدرجة الأولى السعودي",
+   "reason": "a side has no team page at its id (404), so no page names the club",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "الجيل",
+     "cid": "ys:582744",
+     "http": "404"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-06|12:35|al-ula|al-saqer",
+   "fixture": "العلا v الصقر",
+   "competition_ar": "دوري الدرجة الأولى السعودي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "العلا"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-06|15:20|jeddah-club|al-akhdoud",
+   "fixture": "جدة v الأخدود",
+   "competition_ar": "دوري الدرجة الأولى السعودي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "جدة"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-11-29|12:30|h46a1eea3|h445df2ae",
+   "fixture": "ضمك v الجيل",
+   "competition_ar": "دوري الدرجة الأولى السعودي",
+   "reason": "a side has no team page at its id (404), so no page names the club",
+   "unresolved_sides": [
+    {
+     "side": "away",
+     "name_ar": "الجيل",
+     "cid": "ys:582744",
+     "http": "404"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-11-29|14:50|hd933cda9|hc2e6b3bf",
+   "fixture": "الصقر v العروبة",
+   "competition_ar": "دوري الدرجة الأولى السعودي",
+   "reason": "a side has no team page at its id (404), so no page names the club",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "الصقر",
+     "cid": "ys:2026233",
+     "http": "404"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-11-29|16:30|ys:191820|ys:101655",
+   "fixture": "نفط ميسان v الشرطة",
+   "competition_ar": "الدوري العراقي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "away",
+     "name_ar": "الشرطة"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-11-29|19:00|ys:102769|ys:164919",
+   "fixture": "الهلال v حوريا",
+   "competition_ar": "دوري أبطال أفريقيا",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "الهلال"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-11-30|14:20|ys:178837|ys:101714",
+   "fixture": "الصليبخات v القادسية",
+   "competition_ar": "الدوري الكويتي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "away",
+     "name_ar": "القادسية"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-11-30|15:15|ys:102080|ys:101600",
+   "fixture": "الوحدة v النجمة",
+   "competition_ar": "دوري الدرجة الأولى السعودي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "الوحدة"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-11-30|15:30|h3aa82c0e|h94b11d17",
+   "fixture": "تشيلي v المغرب",
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "تشيلي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-04|12:45|h2dd7acbe|h5ec90146",
+   "fixture": "عجمان v يونايتد إف سي",
+   "competition_ar": "الدوري الإماراتي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "away",
+     "name_ar": "يونايتد إف سي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-04|14:00|hbfaef2fe|hff30c333",
+   "fixture": "اليونان تحت 17 v السنغال تحت 17",
+   "competition_ar": "كأس العالم تحت 17",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "اليونان تحت 17"
+    },
+    {
+     "side": "away",
+     "name_ar": "السنغال تحت 17"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-04|16:35|ys:101714|ys:101718",
+   "fixture": "القادسية v كاظمة",
+   "competition_ar": "الدوري الكويتي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "القادسية"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-05|14:20|ys:101916|ys:101713",
+   "fixture": "الشباب v الكويت",
+   "competition_ar": "الدوري الكويتي",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "الشباب"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-07|16:00|ys:101714|ys:101904",
+   "fixture": "القادسية v الشمال",
+   "competition_ar": "دوري أبطال آسيا للنخبة",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "القادسية"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-07|17:00|he68f4a89|he8f1055f",
+   "fixture": "استقلال طهران v نيفتشي فرغانة",
+   "competition_ar": "دوري أبطال آسيا للنخبة",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "away",
+     "name_ar": "نيفتشي فرغانة"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-07|18:15|ys:102769|ys:102117",
+   "fixture": "الهلال v العين",
+   "competition_ar": "دوري أبطال آسيا للنخبة",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "الهلال"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-08|NA|had607ef5|h7070a0d7",
+   "fixture": "أورلاندو بايرتس v ستيلينبوش",
+   "competition_ar": "دوري جنوب إفريقيا الممتاز",
+   "reason": "a side has no id: the club is not among the 40 page-checked names",
+   "unresolved_sides": [
+    {
+     "side": "home",
+     "name_ar": "أورلاندو بايرتس"
+    },
+    {
+     "side": "away",
+     "name_ar": "ستيلينبوش"
+    }
+   ]
+  }
+ ],
+ "unresolved_no_team_page": [
+  {
+   "cid": "ys:582744",
+   "name_ar": "الجيل",
+   "http": 404
+  },
+  {
+   "cid": "ys:866690",
+   "name_ar": "ريتشاردز باي",
+   "http": 404
+  },
+  {
+   "cid": "ys:953498",
+   "name_ar": "تي اس جالاكسي",
+   "http": 404
+  },
+  {
+   "cid": "ys:2026233",
+   "name_ar": "الصقر",
+   "http": 404
+  }
+ ],
+ "readability_note": "The ysscores team pages answer 200 with a plain browser user agent (Mozilla/5.0 (Windows NT 10.0; Win64; x64)) and 403 with a Cloudflare challenge for the full Chrome user agent. That is the difference between a readable page and a phantom limitation; anyone re-checking must use the plain one.",
+ "counts": {
+  "entries": 22,
+  "sides_bound": 33,
+  "blocked_fixtures": 24,
+  "unresolved_ids": 4
+ }
+}

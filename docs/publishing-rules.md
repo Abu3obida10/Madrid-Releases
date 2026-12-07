@@ -154,6 +154,44 @@ The file's shape, as of 2026-12-06: `schema`, `generated_utc`, `stale_ms`, `paus
 `matches` is a **dict** keyed `date|time|slug|slug`, not a list. `updated_at` is no longer emitted;
 `generated_utc` is the stamp. Nothing in this repo reads `updated_at` from this file.
 
+## A stale read looks exactly like a broken publish
+
+Measured 2026-12-07, 03:53 to 03:57, after `match_stats.json` was rekeyed and the verifier reported the worker still
+serving the old bytes. Three separate surfaces told the same lie, and each one has a different fix.
+
+**`x-published-at` is the file's own stamp, not the moment the worker fetched it.** `/v1/file/match_stats.json`
+answered `x-published-at: 2026-12-07T00:59:41Z` before the change and the same header after it, while the bytes went
+from `fa7855a4` to `4206d11d`. The header mirrors the file's `updated_at`/`cycle_at`, so a commit that does not touch
+the stamp looks stale forever. `x-cycle-at` is the same field. Neither can answer "is this the file I just pushed".
+
+**The cache is per file, not per URL, so a cache-busting query does nothing.** `cache-control: public, max-age=60`,
+and `?cb=<random>` returns the same cached body. Between 03:53:45 and 03:56:39 both the verifier and this lane read the
+pre-push bytes from that window, and the fix had in fact been served the whole time.
+
+**`/v1/files` can name a file `repo_missing` while `/v1/file/<name>` serves it correctly.** On 2026-12-07 03:57 the
+listing reported five (`channel_merge_log.json`, `channels_frequencies.json`, `lineups_index.json`, `news.json`,
+`team_blocks_index.json`), and every one of them answered 200 with a sha256 identical to `git show origin/main:<file>`.
+The listing is a diagnostic; the file route is the truth.
+
+The only reliable freshness test:
+
+```
+curl -sS https://madrid-live.mostafahassan1582000.workers.dev/v1/file/<name>.json | sha256sum
+git show <commit>:<name> | sha256sum
+```
+
+and pull it after the cache has aged out (about a minute), not in the seconds after the push. If the two shas match,
+the publish landed, whatever the headers say.
+
+What this is not: there is no publish job to wait for. The worker reads the repo on demand (`x-source: repo-fresh`) and
+serves the root file it finds, so a commit to a served data file reaches the app within about a minute.
+
+**Serving is not the same as registering.** The worker keeps its own list of servable names, and a file it has never
+heard of answers `{"ok":false,"error":"unknown_file"}` (35 bytes) - which is what `match_details_index.json` and every
+path under `lineups/` return today, while `lineups_index.json` itself is served. `file_manifest_guard.py` compares the
+repo against that list and cannot see the difference: the listing names `lineups_index.json`, so the guard is green
+while the 266 files the index points at are unreachable. A directory of files needs a worker-side entry, not a commit.
+
 ## A scheduled workflow fires about once an hour here, whatever its cron says
 
 Measured 2026-12-06 across this repo's workflows: `live-lane-mirror` (`*/5`), `refresh-stats`

@@ -1530,6 +1530,55 @@ def apply_postponements(rows):
     return n
 
 
+def label_channel_gaps(rows, lanes_failed):
+    """A row with no channel says which kind of gap it is, and a channel is never invented to fill it.
+
+    Owner 2026-12-07 (parent): 14 fixtures on 7 December carry no channel, and they are not one thing:
+      * 7 are postponed. Status already says so and they never render as upcoming, so they need no channel state.
+      * 6 play in competitions that do publish a channel box and have not published this fixture's yet. They will
+        name one later today, and a dash there reads as a claim we cannot back.
+      * 1 has no broadcaster named by any source.
+    So the state has three values plus the failure case:
+      not_published_yet     the same competition publishes a channel on other rows, this fixture's is not out yet
+      no_broadcaster_named  nothing in this competition carries a channel, so no source has named one
+      lookup_failed         a channel lane could not be read this cycle, so the absence proves nothing
+      postponed             left alone: the status covers it
+    The distinction is read from the file itself - whether this fixture's competition carries a channel anywhere -
+    because that is the only evidence the build actually holds.
+    """
+    comp_has_channel = {}
+    for rec in rows:
+        if rec.get('channel_ar'):
+            comp_has_channel[rec.get('competition_ar')] = True
+    # The file itself cannot always tell: a competition with one fixture today shows no other row carrying a
+    # channel, so data/channel_boxes_by_competition.json names the competitions that publish a box. Its source is
+    # the owner's correction of 2026-12-07, recorded in the file.
+    try:
+        boxes = {str(c).strip() for c in
+                 (json.load(open(os.path.join(ROOT, 'data', 'channel_boxes_by_competition.json'),
+                                 encoding='utf-8')).get('competitions') or [])}
+    except (OSError, ValueError):
+        boxes = set()
+    n = 0
+    for rec in rows:
+        if rec.get('channel_ar'):
+            continue
+        if (rec.get('status') or '') == 'postponed':
+            continue
+        if rec.get('channel_state') == 'family_only':
+            continue
+        if lanes_failed:
+            state, note = 'lookup_failed', 'تعذر قراءة مصدر القنوات في هذه الدورة، فغياب الناقل ليس خبراً'
+        elif comp_has_channel.get(rec.get('competition_ar')) or str(rec.get('competition_ar') or '').strip() in boxes:
+            state, note = 'not_published_yet', 'لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل'
+        else:
+            state, note = 'no_broadcaster_named', 'لم يذكر أي مصدر ناقلاً لهذه المباراة'
+        rec['channel_state'] = state
+        rec['channel_state_note_ar'] = note
+        n += 1
+    return n
+
+
 def label_provenance(rec, lv, ch):
     """Which lane supplied the channel and the commentator, readable on the row.
 
@@ -1874,6 +1923,10 @@ def main(argv=None):
     # Every row carries `followed` and the reason, and the centre stamps the two inputs that decided it. A build
     # that cannot decide them fails here rather than publishing unflagged rows: the flag is part of the contract
     # the app reads, and a row without it would quietly put every competition back on his screen.
+    _lane_failed = any('FAILED' in str(v) for k, v in sources.items() if 'channel' in k.lower())
+    _gaps = label_channel_gaps(doc['matches'], _lane_failed)
+    print('rows with no channel labelled: %d (%s)' % (_gaps, 'lookup_failed' if _lane_failed else 'not_announced'))
+
     _ff = apply_follow_flags.apply(doc)
     print('follow flags: shown %d, hidden %d, unclassified %d (alias %s, clubs %s)'
           % (_ff['shown'], _ff['hidden'], _ff['unclassified'],

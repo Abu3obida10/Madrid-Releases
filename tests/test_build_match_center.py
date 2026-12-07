@@ -490,3 +490,41 @@ class CanonWithoutAKickoff(unittest.TestCase):
 
     def test_a_canon_that_is_not_three_parts_still_names_nothing(self):
         self.assertIsNone(B.team_id_from_canon('ys:7866|ys:207873', 'home'))
+
+
+class ChannelGaps(unittest.TestCase):
+    """A row with no channel says which kind of gap it is, and no channel is ever invented."""
+
+    def rows(self):
+        return [{"match_key": "a", "competition_ar": "كأس الاتحاد الإنجليزي", "channel_ar": None},
+                {"match_key": "b", "competition_ar": "كأس الاتحاد الإنجليزي", "channel_ar": "بي إن سبورت 1"},
+                {"match_key": "c", "competition_ar": "الدوري السوداني الممتاز", "channel_ar": None},
+                {"match_key": "d", "competition_ar": "الدوري المغربي", "channel_ar": None, "status": "postponed"}]
+
+    def test_a_competition_that_publishes_a_box_is_not_published_yet(self):
+        rows = self.rows()
+        B.label_channel_gaps(rows, False)
+        self.assertEqual(rows[0]["channel_state"], "not_published_yet")
+        self.assertIn("لم يُعلن", rows[0]["channel_state_note_ar"])
+
+    def test_a_competition_with_no_channel_anywhere_has_no_broadcaster_named(self):
+        rows = self.rows()
+        B.label_channel_gaps(rows, False)
+        self.assertEqual(rows[2]["channel_state"], "no_broadcaster_named")
+
+    def test_a_postponed_row_needs_no_channel_state(self):
+        rows = self.rows()
+        B.label_channel_gaps(rows, False)
+        self.assertNotIn("channel_state", rows[3])
+
+    def test_a_row_with_a_channel_is_untouched(self):
+        rows = self.rows()
+        before = dict(rows[1])
+        B.label_channel_gaps(rows, True)
+        self.assertEqual(rows[1], before)
+
+    def test_a_failed_lane_outranks_both_absences(self):
+        rows = self.rows()
+        B.label_channel_gaps(rows, True)
+        self.assertEqual(rows[0]["channel_state"], "lookup_failed")
+        self.assertEqual(rows[2]["channel_state"], "lookup_failed")

@@ -35,8 +35,11 @@ class Canonical(unittest.TestCase):
 
     def test_the_recorded_variants_collapse(self):
         for a, b in (('الدوري البرتغالي الممتاز', 'الدوري البرتغالي'),
-                     ('CAF Confederation Cup', 'كأس الكونفدرالية'),
-                     ('كأس الكونفدرالية', 'كأس الكونفدرالية'),
+                     # owner 2026-12-07: the competition is served under the Arabic name it is known by, and every
+                     # spelling it was served under before is an alias of it, so all three collapse to one entry
+                     ('CAF Confederation Cup', 'كأس الكونفدرالية الإفريقية'),
+                     ('كأس الكونفدرالية', 'كأس الكونفدرالية الإفريقية'),
+                     ('كأس الكونفيدرالية', 'كأس الكونفدرالية الإفريقية'),
                      ('كأس العالم تحت 17 سنة', 'كأس العالم تحت 17'),
                      ('دوري الدرجة الأولى الإنجليزي', 'تشامبيونز شيب'),
                      ('الدوري الأمريكي', 'الدوري الأمريكي لكرة القدم')):
@@ -78,8 +81,9 @@ class Canonical(unittest.TestCase):
         matcher that never consults it makes the alias decorative, and a renamed competition appears twice - once
         under each spelling - which nobody notices until someone counts."""
         aliases = B.known_aliases()
-        self.assertEqual(aliases.get('CAF Confederation Cup'), 'كأس الكونفدرالية')
-        self.assertEqual(aliases.get('كأس الكونفدرالية'), 'كأس الكونفدرالية')
+        self.assertEqual(aliases.get('CAF Confederation Cup'), 'كأس الكونفدرالية الإفريقية')
+        self.assertEqual(aliases.get('كأس الكونفدرالية'), 'كأس الكونفدرالية الإفريقية')
+        self.assertEqual(aliases.get('كأس الكونفدرالية الإفريقية'), 'كأس الكونفدرالية الإفريقية')
         names = {e['name_ar'] for e in self.doc['competitions']}
         twice = sorted(n for n in names if aliases.get(n, n) != n)
         self.assertEqual(twice, [], 'a competition is served under a name another entry already lists as an alias: %r'

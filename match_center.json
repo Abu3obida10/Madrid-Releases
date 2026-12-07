@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T12:30:01Z",
+ "updated_at": "2026-12-07T12:35:20Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -26497,7 +26497,7 @@
    "canon": "2026-12-05T16:00:00Z|ys:101667|ys:102049",
    "date": "2026-12-05",
    "kickoff_utc": "2026-12-05T16:00:00Z",
-   "competition_ar": "كأس الكونفدرالية",
+   "competition_ar": "كأس الكونفدرالية الإفريقية",
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "بريميرو دي أجوستو",
@@ -26566,7 +26566,17 @@
    "channel_primary": "بي إن سبورت 9",
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "competition_ar_renamed_from": "كأس الكونفدرالية",
+   "name_correction_notes": [
+    {
+     "field": "competition_ar",
+     "from": "كأس الكونفدرالية",
+     "to": "كأس الكونفدرالية الإفريقية",
+     "method": "attested",
+     "note": "one name wins: the short spelling becomes an alias of the Arabic name the competition is known by"
+    }
+   ]
   },
   {
    "match_key": "2026-12-06|10:30|ys:281467|ys:1569",
@@ -29663,7 +29673,7 @@
    "match_key": "2026-11-29|16:00|ys:102106|ys:1379116",
    "date": "2026-11-29",
    "kickoff_utc": "2026-11-29T16:00:00Z",
-   "competition_ar": "CAF Confederation Cup",
+   "competition_ar": "كأس الكونفدرالية الإفريقية",
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "الصفاقسي",
@@ -29711,7 +29721,17 @@
    "side_correction": "owner correction 2026-12-07: both 365scores' game record and FilGoal's own page put الصفاقسي at home and بلاك بولز away, and the stadium field agrees (ستادي تايب مهيري is الصفاقسي's ground); the sides were recorded the wrong way round from the page order",
    "commentator_state": "announced",
    "channel_ar_previous": "beIN SPORTS XTRA 1",
-   "channel_as_listed": "beIN SPORTS XTRA 1"
+   "channel_as_listed": "beIN SPORTS XTRA 1",
+   "competition_ar_renamed_from": "CAF Confederation Cup",
+   "name_correction_notes": [
+    {
+     "field": "competition_ar",
+     "from": "CAF Confederation Cup",
+     "to": "كأس الكونفدرالية الإفريقية",
+     "method": "attested",
+     "note": "the name the competition is known by in Arabic; the canonical registry lists the old spellings as its aliases"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|16:00|ys:8695|ys:281467",
@@ -30367,7 +30387,7 @@
    "match_key": "2026-11-29|19:00|ys:101628|ys:1426272",
    "date": "2026-11-29",
    "kickoff_utc": "2026-11-29T19:00:00Z",
-   "competition_ar": "CAF Confederation Cup",
+   "competition_ar": "كأس الكونفدرالية الإفريقية",
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "اتحاد العاصمة",
@@ -30411,7 +30431,17 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "side_correction": "owner correction 2026-12-07: both 365scores' game record and FilGoal's own page put اتحاد العاصمة at home and ريال باماكو away, and the stadium field agrees (ملعب 5 جويلية is اتحاد العاصمة's ground); the sides were recorded the wrong way round from the page order",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "competition_ar_renamed_from": "CAF Confederation Cup",
+   "name_correction_notes": [
+    {
+     "field": "competition_ar",
+     "from": "CAF Confederation Cup",
+     "to": "كأس الكونفدرالية الإفريقية",
+     "method": "attested",
+     "note": "the name the competition is known by in Arabic; the canonical registry lists the old spellings as its aliases"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|19:45|ys:10171|ys:9885",
@@ -32826,7 +32856,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T12:30:01.109Z"
+    "as_of": "2026-12-07T12:35:19.939Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -32840,7 +32870,7 @@
    "referee_ar": "توري هانسن",
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T12:30:01.109Z",
+   "read_at_utc": "2026-12-07T12:35:19.939Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -34347,17 +34377,17 @@
    "match_key": "2026-12-07|12:15|ys:1699506|ys:582823",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 15,
+   "minute": 21,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T12:30:01.109Z",
+   "read_at_utc": "2026-12-07T12:35:19.939Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T12:30:01.109Z"
+    "as_of": "2026-12-07T12:35:19.939Z"
    },
    "score_away": 0,
    "score_home": 2,
@@ -34378,7 +34408,7 @@
    "state": "worker_derived",
    "stats": null,
    "status": "live",
-   "status_note": "15'",
+   "status_note": "21'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -40391,5 +40421,5 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T12:30:01Z"
+ "updated": "2026-12-07T12:35:20Z"
 }

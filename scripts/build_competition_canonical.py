@@ -73,11 +73,13 @@ def build():
     groups = list(patch.get('duplicate_groups') or []) + OWNER_VARIANTS
     alias = {}                             # string -> canonical string
     why = {}
+    group_keys = {}                        # canonical -> every spelling the registry declares for it
     for g in groups:
         for k in g.get('keys') or []:
             if k != g.get('canonical'):
                 alias[k] = g['canonical']
                 why[k] = g.get('why') or 'listed as a spelling of %s' % g['canonical']
+                group_keys.setdefault(g['canonical'], []).append(k)
     # Owner 2026-12-07 (parent): a name is not new until the entries we already hold say so. The alias list exists
     # so a second spelling resolves to the first entry; a matcher that never consults it makes the alias decorative,
     # and a renamed competition then appears twice - once under each spelling - which nobody notices until someone
@@ -102,11 +104,21 @@ def build():
                                'why': 'no standings table names it, so its id is its own Arabic name and nothing '
                                       'external confirms the identity. It still keys a scope list; it is listed here '
                                       'so nobody mistakes it for an id the source verified'})
+        # Owner 2026-12-07: a spelling the registry declares is an alias of a competition stays an alias even when
+        # no fixture in today's centre carries it - otherwise the English name of a renamed competition is dropped
+        # from the registry the first time a build runs without it, and the next source that spells it that way
+        # creates a second entry.
+        for k in group_keys.get(canon, []):
+            if k != canon and k not in entry['aliases']:
+                entry['aliases'].append(k)
         comps[canon] = entry
     # the alias target itself may have no standings entry while its variant does
     for name, e in comps.items():
-        if not e['id']:
-            for a in e['aliases']:
+        # Owner 2026-12-07: this branch tested e['id'], which is always set ('name:...' when there is no standings
+        # row), so a competition served under a new name could never borrow the id its alias already holds. The
+        # question is whether a 365scores id was found, not whether the id string exists.
+        if not e.get('c365_id'):
+            for a in [e['name_ar']] + list(e['aliases']):
                 sid = (standings.get(a) or {}).get('competition_id')
                 if sid:
                     e['c365_id'], e['id'] = sid, 'c365:%s' % sid

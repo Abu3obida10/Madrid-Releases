@@ -84,7 +84,15 @@ class T(unittest.TestCase):
         before = copy.deepcopy(channels)
         report = S.run(channels, CENTRE_ROWS, set())
         self.assertEqual(report['counts'].get('already_agrees'), 1)
-        self.assertEqual(channels, before)
+        # the row's sides are what this test is about, and they are compared field by field. The whole-dict
+        # comparison that stood here would also have forbidden the state fill, which is a different rule and
+        # a deliberate one (2026-12-07), so it is named here instead of being smuggled in.
+        row = channels['matches'][0]
+        for field in ('home', 'away', 'home_name_ar', 'away_name_ar', 'home_slug', 'away_slug',
+                      'match_key', 'canon', 'home_team_id', 'away_team_id'):
+            self.assertEqual(row.get(field), before['matches'][0].get(field), field)
+        self.assertNotIn('sides_from_key', row)
+        self.assertNotIn('sides_from_centre', row)
 
     def test_no_centre_row_keeps_the_listing_order_and_marks_the_row(self):
         channels = feed([{'date': '2026-12-08', 'kickoff_utc': '2026-12-08T16:00:00Z',
@@ -107,7 +115,50 @@ class T(unittest.TestCase):
         before = copy.deepcopy(channels)
         report = S.run(channels, CENTRE_ROWS, {'102049'})
         self.assertEqual(report['counts'].get('no_id_pair'), 1)
-        self.assertEqual(channels, before, 'the fm row is a test fixture for the key builder; leave it exactly as it is')
+        # the row is what this test is about. The document gained the published match_state_rule on 2026-12-07,
+        # which is a contract key rather than a row, so the comparison is on the rows.
+        self.assertEqual(channels['matches'], before['matches'],
+                         'the fm row is a test fixture for the key builder; leave it exactly as it is')
+
+    def test_a_row_that_entered_with_no_state_takes_the_centre_status(self):
+        # Owner 2026-12-07 (parent), option (a): the fill lives in the cycle, so a fixture that enters null has a
+        # state on the next pass instead of carrying the null for the life of the file.
+        channels = feed([dict(CHANNEL_ROWS[0], match_state=None, match_key='2026-11-29|16:00|ys:102106|ys:1379116',
+                              canon='2026-11-29T16:00:00|ys:102106|ys:1379116',
+                              home='الصفاقسي', away='بلاك بولز')])
+        report = S.run(channels, CENTRE_ROWS, set())
+        row = channels['matches'][0]
+        self.assertEqual(report['state_counts'].get('state_filled'), 1)
+        self.assertEqual(row['match_state'], 'finished')
+        self.assertEqual(row['match_state_source'], 'match_center.status')
+        self.assertIn('entered null', row['match_state_note'])
+
+    def test_a_centre_row_with_no_status_leaves_the_state_null_and_names_itself(self):
+        centre = [{'match_key': '2026-11-29|16:00|ys:102106|ys:1379116', 'date': '2026-11-29',
+                   'home_team_id': 102106, 'away_team_id': 1379116, 'status': None}]
+        channels = feed([dict(CHANNEL_ROWS[0], match_state=None, match_key='2026-11-29|16:00|ys:102106|ys:1379116',
+                              canon='2026-11-29T16:00:00|ys:102106|ys:1379116',
+                              home='الصفاقسي', away='بلاك بولز')])
+        report = S.run(channels, centre, set())
+        row = channels['matches'][0]
+        self.assertEqual(report['state_counts'].get('no_centre_status'), 1)
+        self.assertIsNone(row.get('match_state'))
+        self.assertIn('carries no status', row['match_state_note'])
+
+    def test_a_state_the_row_already_carries_is_never_overwritten(self):
+        channels = feed([dict(CHANNEL_ROWS[0], match_state='not_started',
+                              match_key='2026-11-29|16:00|ys:102106|ys:1379116',
+                              canon='2026-11-29T16:00:00|ys:102106|ys:1379116',
+                              home='الصفاقسي', away='بلاك بولز')])
+        report = S.run(channels, CENTRE_ROWS, set())
+        self.assertEqual(channels['matches'][0]['match_state'], 'not_started')
+        self.assertEqual(report['state_counts'].get('state_present'), 1)
+
+    def test_the_state_rule_is_published_with_the_file(self):
+        channels = feed([dict(CHANNEL_ROWS[0])])
+        S.run(channels, CENTRE_ROWS, set())
+        self.assertIn('match_state', channels['match_state_rule'])
+        self.assertIn('never inferred from the clock', channels['match_state_rule'])
 
     def test_a_lying_canon_tag_is_derived_from_the_id_space(self):
         row = {'date': '2026-12-05', 'home': 'بريميرو دي أجوستو', 'away': 'الرجاء البيضاوي',

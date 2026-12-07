@@ -143,8 +143,47 @@ def _daynum(iso):
     return (y * 372) + (m * 31) + d
 
 
-def reconcile(row, idx):
-    """Order one channels row's sides from the centre. Returns (action, centre_key)."""
+# The match's own state, as the sources already say it. Nothing outside this list is ever written to match_state.
+MATCH_STATE_VALUES = ('finished', 'not_started', 'postponed', 'live', 'scheduled')
+
+MATCH_STATE_RULE = (
+    'match_state is the match own state, and the cycle that owns this file fills it. A row that enters with no '
+    'state takes the centre row status for the same fixture on the next pass, and match_state_source names the '
+    'supplier (match_live, match_center.status, match_channels.status). A centre row that carries no status of its '
+    'own leaves the field null and says so in match_state_note: a state is never inferred from the clock, and a row '
+    'with no status anywhere stays null. A row that already carries a state is never overwritten. Added 2026-12-07 '
+    '(owner, option a: fill inside the cycle, so the rule is part of the published contract and the count stops '
+    'growing as fixtures are added).')
+
+
+def fill_match_state(row, centre, state_counts=None):
+    """A row that entered with no match_state takes the centre row's own status on the next pass.
+
+    The value is a status a source gave, read from the centre row for this same fixture - never a state computed
+    from the clock. Before this (2026-12-07) a row entered with match_state None and nothing ever filled it, so the
+    null count grew by one per fixture added: 133 of 406 in the morning, 223 of 496 by the evening.
+    """
+    if row.get('match_state'):
+        act = 'state_present'
+    else:
+        status = (centre.get('status') or '').strip()
+        if status in MATCH_STATE_VALUES:
+            row['match_state'] = status
+            row['match_state_source'] = 'match_center.status'
+            row['match_state_note'] = ('filled from the centre row for this fixture (%s) on the pass after it '
+                                       'entered null' % (centre.get('match_key') or ''))
+            act = 'state_filled'
+        else:
+            row['match_state_note'] = ('no state: the centre row for this fixture (%s) carries no status either'
+                                       % (centre.get('match_key') or ''))
+            act = 'no_centre_status'
+    if state_counts is not None:
+        state_counts[act] = state_counts.get(act, 0) + 1
+    return act
+
+
+def reconcile(row, idx, state_counts=None):
+    """Order one channels row's sides from the centre, and fill a missing match_state. Returns (action, key)."""
     pair = id_pair(row)
     if not pair:
         return 'no_id_pair', None
@@ -158,6 +197,7 @@ def reconcile(row, idx):
         return 'marked_unchecked_again', None
     row.pop('sides_unchecked', None)
     row.pop('sides_note', None)
+    fill_match_state(row, centre, state_counts)
     ch, ca = str(centre.get('home_team_id')), str(centre.get('away_team_id'))
     if (ch, ca) == pair:
         # already in the centre's order: nothing to swap, and a marker set by an earlier run is kept as the
@@ -212,7 +252,7 @@ def canon_tag(canon, ys_ids, pair=None):
 
 def run(channels, centre_rows, ys_ids, write=False):
     idx = build_index(centre_rows)
-    counts, swapped, tagged = {}, [], []
+    counts, swapped, tagged, state_counts = {}, [], [], {}
     for row in channels.get('matches') or []:
         new_canon, changed = canon_tag(row.get('canon'), ys_ids, id_pair(row))
         if changed:
@@ -220,13 +260,15 @@ def run(channels, centre_rows, ys_ids, write=False):
             row['canon'] = new_canon
             tagged.append({'match_key': row.get('match_key'), 'canon': new_canon})
             counts['canon_tag_fixed'] = counts.get('canon_tag_fixed', 0) + 1
-        action, centre_key = reconcile(row, idx)
+        action, centre_key = reconcile(row, idx, state_counts)
         counts[action] = counts.get(action, 0) + 1
         if action == 'swapped':
             swapped.append({'from_key': row.get('sides_from_key'), 'match_key': row.get('match_key'),
                             'centre_key': centre_key,
                             'home': row.get('home'), 'away': row.get('away')})
-    return {'counts': counts, 'swapped': swapped, 'canon_tagged': tagged}
+    # the rule travels with the file it governs, beside channel_state_rule and broadcast_scope_rule
+    channels.setdefault('match_state_rule', MATCH_STATE_RULE)
+    return {'counts': counts, 'state_counts': state_counts, 'swapped': swapped, 'canon_tagged': tagged}
 
 
 def main(argv=None):

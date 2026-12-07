@@ -113,6 +113,53 @@ def main():
             })
         sat_lines[cid] = lines
 
+    # names the frequency file itself carries, used when a match row has no usable channel_id.
+    # Order matches the feed gate: channel_ar, then aliases_ar, then ledger_name.
+    #
+    # DO NOT "simplify" this back to channel_id_map.json alone. The registry fallback is the
+    # primary resolution and the map is only an override, because the map is hand-fed and always
+    # behind the file. The case that proves it: the match rows carry the channel name
+    # "قنوات ثمانية" with no channel_id, and no map entry ever existed for it. The frequency file
+    # resolves it by itself, because "قنوات ثمانية" is listed in thmanyah1.aliases_ar. With the
+    # fallback those broadcasts serve Arabsat Badr 8 11919 H and 12016 V; without it they serve
+    # nothing and the name looks unknown. The same fallback carries ثمانية 1, On Sport Max and
+    # On Sport Plus when their channel_id is missing from the match row.
+    #
+    # A name listed in the map's "unresolved" block is skipped by every fallback on purpose, so a
+    # family name (MBC) can never silently borrow one member channel's transponder.    #
+    # NAMING TRAP, do not "fix" the ids: "thmanyah-app" is NOT an app channel. It is ثمانية 2
+    # (channel_ar "ثمانية 2", ledger_name Thmanyah.2) with a real Arabsat Badr 8 11919 H
+    # transponder, and "ثمانية" is its alias. The actual app channel is "thmanyahapp", which is
+    # app_only with no satellite lines. The two ids differ by one character, and confusing them
+    # puts a satellite frequency on an app channel without moving any row count, which is the
+    # exact defect class this lane exists to prevent.
+    def nkey(v):
+        # punctuation is not meaning: "Thmanyah.1" in the frequency file and "Thmanyah 1" from the source are
+        # the same name. Every non-alphanumeric character becomes a space, so dots, pipes, slashes and the
+        # Arabic tatweel-ish separators collapse instead of splitting one channel into two.
+        out = []
+        for ch in str(v or ""):
+            out.append(ch if ch.isalnum() else " ")
+        return " ".join("".join(out).split()).casefold()
+
+    name_index = {}
+    contain_list = []
+    for field in ("channel_ar", "aliases_ar", "ledger_name"):
+        for cid, ch in channel_meta.items():
+            vals = ch.get(field)
+            if field == "aliases_ar":
+                vals = vals or []
+            elif vals:
+                vals = [vals]
+            else:
+                vals = []
+            for v in vals:
+                k = nkey(v)
+                if k and k not in name_index:
+                    name_index[k] = (cid, field)
+                if k and len(k) >= 4:
+                    contain_list.append((k, cid, field))
+
     out_matches = []
     satellite_rows = 0
     app_rows = 0
@@ -125,40 +172,94 @@ def main():
     dropped = {}
     stale_compared = []
 
+    def resolve_name(nm):
+        """Return (channel_id, source_string) for a channel name, or (None, None).
+
+        Exact match first on channel_ar, then aliases_ar, then ledger_name, all after punctuation-insensitive
+        normalisation. If no exact match, a unique containment match is accepted: a frequency-file name that
+        appears as whole words inside the source name, when exactly one channel claims it. Two candidates is a
+        guess, so it stays unresolved.
+        """
+        k = nkey(nm)
+        if not k:
+            return None, None
+        if k in name_index:
+            cid, field = name_index[k]
+            return cid, "channels_frequencies.json:" + field
+        hits = {}
+        padded = " " + k + " "
+        for cn, cid, field in contain_list:
+            if cn != k and (" " + cn + " ") in padded:
+                hits.setdefault(cid, field)
+        if len(hits) == 1:
+            cid, field = next(iter(hits.items()))
+            return cid, "channels_frequencies.json:" + field + " (contained)"
+        return None, None
+
+    def has_arabic(v):
+        return any("\u0600" <= ch <= "\u06ff" for ch in str(v or ""))
+
     for m in matches_in.get("matches", []):
         order, seen, meta = [], set(), {}
         for b in m.get("broadcasts", []):
             cid = b.get("channel_id")
-            resolved_by_map = False
-            if not cid:
-                nm = str(b.get("channel") or "").strip()
-                if nm in name_map and name_map[nm]:
-                    cid = name_map[nm]
-                    resolved_by_map = True
+            nm = str(b.get("channel") or "").strip()
+            # every name this row offers, primary first. A source that writes a Latin name beside an Arabic
+            # one must not lose the Arabic name that already matches the frequency file.
+            candidates = []
+            for f in ("channel", "channel_ar", "channel_name_ar", "name_ar"):
+                v = str(b.get(f) or "").strip()
+                if v and v not in candidates:
+                    candidates.append(v)
+            resolved_by = "match row" if cid and cid in channel_meta else None
+            shown = nm
+            if not resolved_by:
+                if nm in map_unresolved:
+                    # a name the map deliberately refuses to resolve wins over every fallback
+                    cid = "no-id:" + nm
+                elif nm in name_map and name_map[nm]:
+                    cid, resolved_by = name_map[nm], "channel_id_map.json"
+                elif str(cid) in name_map and name_map[str(cid)]:
+                    cid, resolved_by = name_map[str(cid)], "channel_id_map.json"
                 else:
-                    # A channel the sources name but no id resolves for is not an id: publishing "no-id:<name>"
-                    # would put a string in the field the app reads as an id. The name stays, the id is null, and
-                    # the reason is written beside it.
-                    cid = None
-            key = cid or ("name:" + str(b.get("channel") or "").strip())
-            if key in seen:
+                    for cand in candidates:
+                        got, how = resolve_name(cand)
+                        if got:
+                            cid, resolved_by, shown = got, how, cand
+                            break
+                    if not resolved_by:
+                        if not cid:
+                            cid = "no-id:" + nm
+                        elif str(cid) not in channel_meta:
+                            # a carried id the registry does not know: try its name, else keep the id for the
+                            # evidence string so the row says which id failed
+                            got, how = resolve_name(nm)
+                            if got:
+                                cid, resolved_by = got, how
+            # Arabic before English on the card: when the resolving name has no Arabic letters and the
+            # frequency file has an Arabic name for that channel, show the Arabic one. Never the reverse.
+            if resolved_by and resolved_by.startswith("channels_frequencies") and not has_arabic(shown):
+                ar = (channel_meta.get(cid) or {}).get("channel_ar")
+                if has_arabic(ar):
+                    shown = ar
+            if cid in seen:
                 continue
-            seen.add(key)
-            order.append(key)
-            meta[key] = {
-                "channel": b.get("channel"),
+            seen.add(cid)
+            order.append(cid)
+            meta[cid] = {
+                "channel": shown,
+                "channel_source_name": nm,
                 "channel_id": cid,
-                "resolved_by_name_map": resolved_by_map,
+                "resolved_by": resolved_by,
                 "encryption": b.get("encryption"),
                 "commentator_ar": b.get("commentator_ar"),
             }
 
         rows = []
         sat_here = 0
-        for key in order:
-            cid = meta[key]["channel_id"]
-            lines = (sat_lines.get(cid) if cid else None) or []
-            ch = (channel_meta.get(cid) if cid else None) or {}
+        for cid in order:
+            lines = sat_lines.get(cid) or []
+            ch = channel_meta.get(cid) or {}
             if not lines:
                 # a channel that exists but has no transponder is still a channel
                 platform = ch.get("platform") or ""
@@ -170,19 +271,22 @@ def main():
                 else:
                     access = "unknown"
                     if not ch:
-                        nm = str(meta[key]["channel"] or "").strip()
+                        nm = str(meta[cid]["channel"] or "").strip()
                         if nm in map_unresolved:
-                            evidence = "no channel_id in the match row; name not resolvable: " + map_unresolved[nm]
+                            evidence = "left unresolved on purpose: " + map_unresolved[nm]
                         else:
-                            evidence = "no channel_id in the match row and the name is not in channels_frequencies.json"
+                            evidence = ("no channel_id in the match row and the name matches no channel_ar, "
+                                        "alias_ar or ledger_name in channels_frequencies.json")
                     elif ch.get("kind") == "terrestrial":
-                        evidence = "channels_frequencies.json: terrestrial channel, no satellite line"
+                        evidence = (f"channels_frequencies.json: {cid} is a terrestrial channel "
+                                    "and carries no satellite line")
                     else:
-                        evidence = ("in channels_frequencies.json but no publishable satellite line "
-                                    "and not marked app-only")
+                        evidence = (f"channels_frequencies.json: {cid} exists and carries no publishable "
+                                    "satellite line (no line at all, or only lines with no recorded source)")
                     note = None
                 rows.append({
-                    "channel": meta[key]["channel"],
+                    "channel": meta[cid]["channel"],
+                    "channel_source_name": meta[cid].get("channel_source_name"),
                     "channel_id": cid,
                     "access": access,
                     "access_evidence": evidence,
@@ -193,30 +297,31 @@ def main():
                     "symbol_rate": None,
                     "fec": None,
                     "system": None,
-                    "encryption": meta[key]["encryption"],
-                    "commentator_ar": meta[key]["commentator_ar"],
+                    "encryption": meta[cid]["encryption"],
+                    "commentator_ar": meta[cid]["commentator_ar"],
                     "note_ar": note,
-                    "channel_id_source": ("channel_id_map.json" if meta[key].get("resolved_by_name_map") else
-                                         ("match row" if cid else None)),
+                    "channel_id_source": meta[cid].get("resolved_by") or "unresolved",
                     "frequency_source": None,
                 })
                 if access == "app":
                     app_rows += 1
-                    app_only_published.add(cid or meta[key]["channel"])
+                    app_only_published.add(cid)
                 else:
                     unknown_rows += 1
-                    unknown_published.add(cid or meta[key]["channel"])
-                if (cid or meta[key]["channel"]) not in dropped:
-                    dropped[cid or meta[key]["channel"]] = (f"no publishable satellite line; published as access:{access} "
+                    unknown_published.add(cid)
+                if cid not in dropped:
+                    dropped[cid] = (f"no publishable satellite line; published as access:{access} "
                                     "with no tuning numbers")
                 continue
-            published_channels.add(cid or meta[key]["channel"])
+            published_channels.add(cid)
             for ln in lines:
                 rows.append({
-                    "channel": meta[key]["channel"],
+                    "channel": meta[cid]["channel"],
+                    "channel_source_name": meta[cid].get("channel_source_name"),
                     "channel_id": cid,
                     "access": "satellite",
                     "access_evidence": "channels_frequencies.json: satellite line with recorded sources",
+                    "channel_id_source": meta[cid].get("resolved_by") or "match row",
                     "satellite": ln["satellite"],
                     "position": ln["position"],
                     "frequency_mhz": ln["frequency_mhz"],
@@ -224,8 +329,8 @@ def main():
                     "symbol_rate": ln["symbol_rate"],
                     "fec": ln["fec"],
                     "system": ln["system"],
-                    "encryption": meta[key]["encryption"],
-                    "commentator_ar": meta[key]["commentator_ar"],
+                    "encryption": meta[cid]["encryption"],
+                    "commentator_ar": meta[cid]["commentator_ar"],
                     "frequency_source": "channels_frequencies.json",
                 })
                 satellite_rows += 1
@@ -308,20 +413,6 @@ def main():
         "change_against_previous_build": stale_compared,
         "matches": out_matches,
     }
-
-    # A fresh stamp on every run makes the file's sha256 move even when nothing derived changed, and state.json
-    # then can never match this tree. Reuse the published stamp whenever the derived content is otherwise identical.
-    if not args.stamp:
-        try:
-            with open(args.out, encoding="utf-8") as f:
-                prev = json.load(f)
-        except (OSError, ValueError):
-            prev = None
-        if isinstance(prev, dict):
-            prev_body = {k: v for k, v in prev.items() if k != "generated_at"}
-            body = {k: v for k, v in doc.items() if k != "generated_at"}
-            if prev_body == body and prev.get("generated_at"):
-                doc["generated_at"] = prev["generated_at"]
 
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)

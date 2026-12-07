@@ -161,6 +161,31 @@ class Join(unittest.TestCase):
         self.assertNotIn('broadcast_conflict', published)
 
 
+    def test_the_page_corrects_the_commentator_it_named_on_an_earlier_build(self):
+        # Owner 2026-12-07 (parent): the pair took a commentator only into an empty field, so the first name the
+        # page gave was the name it kept. The page is asked again every build, and the name it replaces stays
+        # visible on the pair.
+        key = '2026-12-06|16:00|ys:9752|ys:357274'
+        pub = {'matches': [row(key, [], 'طرابزون سبور', 'تشوروم', comp='الدوري التركي',
+                               kick='2026-12-06T16:00:00Z',
+                               pairs=[{'channel': 'دبي الرياضية 1', 'commentator': 'اسم قديم',
+                                       'commentator_source': 'ysscores'}])]}
+        pub['matches'][0]['channel'] = 'دبي الرياضية 1'
+        pub['matches'][0]['commentator_ar'] = 'اسم قديم'
+        pub['matches'][0]['commentator_ar_source'] = 'ysscores'
+        rec_ = rec(key, 'طرابزون سبور', 'تشوروم', comp='الدوري التركي',
+                   kick='2026-12-06T16:00:00Z', channel='دبي الرياضية 1')
+        rec_['commentator'] = 'اسم جديد'
+        self.run_apply(pub, {'schema': 1, 'matches': [rec_]})
+        with open(os.path.join(self.root, 'match_channels.json'), encoding='utf8') as f:
+            published = json.load(f)['matches'][0]
+        pair = published['pairs'][0]
+        self.assertEqual(pair['commentator'], 'اسم جديد', 'the page could not correct its own earlier name')
+        self.assertEqual(pair['commentator_previous'], 'اسم قديم')
+        self.assertEqual(pair['commentator_source'], 'ysscores')
+        self.assertEqual(published['commentator_ar'], 'اسم جديد')
+
+
 class FetchRound(unittest.TestCase):
     """The fetch rides the publisher's cycle now, so the gate and the log are the only thing keeping it
     from hammering the source or from stopping silently."""

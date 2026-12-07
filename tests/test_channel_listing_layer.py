@@ -198,6 +198,23 @@ class Apply(unittest.TestCase):
         self.assertEqual(merged['matches'][0]['pairs'], [])
         self.assertIn('not in the published file', log)
 
+    def test_the_page_corrects_the_name_it_gave_on_an_earlier_build(self):
+        # Owner 2026-12-07 (parent): the pair used to take a commentator only into an empty field, so the first
+        # name the page gave a pair was the name it kept for good. The page is asked again every build, and the
+        # name it replaces stays visible on the pair.
+        pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو', pairs=[goal_pair('StarzPlay')], state='announced')]}
+        merged, _ = self.run_apply(pub, {'matches': [layer_row('k1', 'Starzplay', commentator='فيصل الهندي')]})
+        pair = merged['matches'][0]['pairs'][0]
+        self.assertEqual(pair['commentator'], 'فيصل الهندي')
+        self.assertEqual(pair['commentator_source'], 'tvguide')
+        merged2, log2 = self.run_apply(
+            merged, {'matches': [layer_row('k1', 'Starzplay', commentator='عصام الشوالي')]})
+        pair2 = merged2['matches'][0]['pairs'][0]
+        self.assertEqual(pair2['commentator'], 'عصام الشوالي', 'the page could not correct its own earlier name')
+        self.assertEqual(pair2['commentator_previous'], 'فيصل الهندي')
+        self.assertEqual(merged2['matches'][0]['commentator_ar'], 'عصام الشوالي')
+        self.assertNotIn('no change', log2)
+
     def test_second_apply_changes_nothing(self):
         pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو')]}
         layer = {'matches': [layer_row('k1', 'Starzplay', commentator='فيصل الهندي')]}

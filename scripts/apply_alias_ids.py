@@ -40,30 +40,57 @@ def cid_key(cid):
     return T.norm(cid.split(':', 1)[1]) if ':' in cid else T.norm(cid)
 
 
-def apply_to_rows(rows, fix, centre):
-    """(hits, already): a row already carrying `to_cid` is done, not skipped - that is what makes a re-run a no-op."""
-    hit, already = 0, 0
-    want = cid_key(fix['from_cid'])
-    to = fix['to_cid']
+def named_row(rows, key):
+    """The row an entry names, by its own key only.
+
+    Never through legacy_keys or rekeyed_from: on 2026-12-07 that fallback landed three entries on
+    rows they were not written for, two of them today's cards, and nothing on a card looked wrong.
+    """
     for m in rows:
-        c = (m.get('canon') or '').split('|')
-        if len(c) != 3:
+        if m.get('match_key') == key:
+            return m
+    return None
+
+
+def apply_to_rows(rows, fix, centre):
+    """Apply one entry to the one row it names. Returns (applied, already, absent, refused, reason).
+
+    absent: this file holds no row with the named key. Normal, because each entry is offered to both
+    files and the row usually lives in one of them.
+    refused: the named row is here but is not in the state the entry describes. Never normal, and it
+    stops the write rather than moving something else to make it fit.
+    """
+    m = named_row(rows, fix['match_key'])
+    if m is None:
+        return 0, 0, 1, 0, ''
+    side = 'home_team_id' if fix['side'] == 'home' else 'away_team_id'
+    side_idx = 1 if fix['side'] == 'home' else 2
+    c = (m.get('canon') or '').split('|')
+    if len(c) != 3:
+        return 0, 0, 0, 1, 'the row has no readable canon'
+    if cid_key(c[side_idx]) == cid_key(fix['to_cid']):
+        return 0, 1, 0, 0, ''
+    if cid_key(c[side_idx]) != cid_key(fix['from_cid']):
+        return 0, 0, 0, 1, ('the %s side reads %r and the entry expects %r'
+                            % (fix['side'], c[side_idx], fix['from_cid']))
+    others = []
+    for x in rows:
+        if x is m:
             continue
-        side_idx = 1 if fix['side'] == 'home' else 2
-        if cid_key(c[side_idx]) == cid_key(to):
-            already += 1
-            continue
-        if cid_key(c[side_idx]) != want:
-            continue
-        c[side_idx] = to
-        m['canon'] = '|'.join(c)
-        m['alias_patch'] = 'canon %s -> %s (%s)' % (fix['from_cid'], to, fix.get('verified_by') or 'patch')
-        if centre:
-            m['home_team_id' if fix['side'] == 'home' else 'away_team_id'] = int(to.split(':')[1])
-            m['home_team_id_source' if fix['side'] == 'home' else 'away_team_id_source'] = 'alias patch ' + to
-            m.pop('home_team_id_refused' if fix['side'] == 'home' else 'away_team_id_refused', None)
-        hit += 1
-    return hit, already
+        cx = (x.get('canon') or '').split('|')
+        if len(cx) == 3 and cid_key(cx[side_idx]) == cid_key(fix['from_cid']):
+            others.append(x.get('match_key'))
+    if others:
+        return 0, 0, 0, 1, ('%d other row(s) read the same name on the %s side (%s); the entry names one row'
+                            % (len(others), fix['side'], ', '.join(str(o) for o in others[:3])))
+    c[side_idx] = fix['to_cid']
+    m['canon'] = '|'.join(c)
+    m['alias_patch'] = 'canon %s -> %s (%s)' % (fix['from_cid'], fix['to_cid'], fix.get('verified_by') or 'patch')
+    if centre:
+        m[side] = int(fix['to_cid'].split(':')[1])
+        m[side + '_source'] = 'alias patch ' + fix['to_cid']
+        m.pop(side + '_refused', None)
+    return 1, 0, 0, 0, ''
 
 
 def main(argv):
@@ -83,17 +110,24 @@ def main(argv):
     crests = json.load(open(cr_path, encoding='utf-8')) if os.path.exists(cr_path) else {'teams': []}
     fixes = patch.get('match_center_canon_fixes') or []
     total, done, skips, crest_added = 0, 0, [], 0
+    refused = []
     for fix in fixes:
-        a, a_done = apply_to_rows(ch['matches'], fix, False)
-        b, b_done = apply_to_rows(ct['matches'], fix, True)
+        a, a_done, _a_absent, a_ref, a_why = apply_to_rows(ch['matches'], fix, False)
+        b, b_done, _b_absent, b_ref, b_why = apply_to_rows(ct['matches'], fix, True)
         total += a + b
-        done += (1 if (a_done or b_done) and not (a or b) else 0)
-        if not (a or b) and not (a_done or b_done):
-            skips.append(fix)
+        if a_ref or b_ref:
+            refused.append((fix, a_why or b_why))
+        elif not (a or b):
+            if a_done or b_done:
+                done += 1
+            else:
+                skips.append(fix)
         print('  %-24s %-4s %-24s -> %-12s channels %d, centre %d%s'
               % (fix['match_key'][:24], fix['side'], fix['from_cid'], fix['to_cid'], a, b,
                  '' if (a or b) else ('   already applied' if (a_done or b_done) else
-                                      '   SKIP: the published canon is not this from_cid')))
+                                      '   SKIP: no row with that key in either file')))
+        if a_ref or b_ref:
+            print('     REFUSED: %s' % (a_why or b_why))
         url = fix.get('crest')
         if not url:
             continue
@@ -112,8 +146,14 @@ def main(argv):
         })
         crest_added += 1
         print('     crest added for %s (%s)' % (fix['to_cid'], code))
-    print('alias patch %s: %d side(s) rekeyed | %d already applied | %d skipped | %d crest(s) added'
-          % (patch.get('patch'), total, done, len(skips), crest_added))
+    print('alias patch %s: %d side(s) rekeyed | %d already applied | %d skipped | %d refused | %d crest(s) added'
+          % (patch.get('patch'), total, done, len(skips), len(refused), crest_added))
+    if refused:
+        print('ABORT: %d entr(y/ies) name a row that is not in the state the entry describes. Nothing written.'
+              % len(refused))
+        for fix, why in refused:
+            print('  refused %s %s: %s' % (fix['match_key'], fix['side'], why))
+        return 3
     if len(skips) > MAX_SKIPS:
         print('ABORT: %d sides skipped, more than %d: a bad patch or a changed file, not drift. Nothing written.'
               % (len(skips), MAX_SKIPS))

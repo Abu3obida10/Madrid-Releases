@@ -12,7 +12,7 @@ Rules (nothing guessed):
 Usage: live_from_lane.py [--input FILE | --url URL] [--root DIR]
 Exit 0 always when the lane is readable; 2 when the lane is unreadable or paused/empty (files untouched).
 """
-import argparse, datetime as dt, json, os, sys, time, urllib.request
+import argparse, datetime as dt, json, os, re, sys, time, urllib.request
 
 from feed_stamp import save_feed
 from live_identity import rekey_rows, row_canon, row_ids, row_key
@@ -164,6 +164,96 @@ def resolve_goal_names(lane, fetch=fetch_game, sleep=0.3):
     return filled
 
 
+def append_missing(live, lane, now_iso, channel_rows):
+    """Append a row for a lane tick dated today or yesterday whose key the file does not already carry.
+
+    Owner 2026-12-07 (parent, overriding the standing no-touch rule for this function only): apply_lane() only ever
+    updated rows that were already in match_live.json, and nothing else in the tree appends one either - every other
+    reference to the file is a reader. So a fixture that was not in the file's original population could never enter
+    it: 2026-12-07 had seven ticks in live_ticks.json and zero rows here, and thirteen past fixtures had no live row
+    at all. The centre moves a row only through this file, so those fixtures could not transition at all.
+
+    The standing rule exists to stop a writer replacing a file it does not own; an append that skips a key already
+    present does not replace anything, which is why it is allowed here. Additive only:
+      - a key already in the file (as match_key or as rekeyed_from) is skipped and left exactly as it is
+      - a tick the lane marks stale is never appended, because a stale tick appended as fresh is the defect we spent
+        the day removing
+      - a tick with no status appends a row with no status: an absent status is honest, a defaulted one is not
+    Identity comes from the tick's own key (date|HH:MM|ys:home|ys:away) and its own seen_by 365 id, never from a name.
+    """
+    rows = live.setdefault('rows', [])
+    have = set()
+    for r in rows:
+        for k in (r.get('match_key'), r.get('rekeyed_from')):
+            if k:
+                have.add(k)
+    gen = str(lane.get('generated_utc') or now_iso)
+    day = gen[:10]
+    try:
+        prev = (dt.date.fromisoformat(day) - dt.timedelta(days=1)).isoformat()
+    except ValueError:
+        prev = None
+    ch_by_key, ch_by_ids = {}, {}
+    for c in channel_rows or []:
+        if c.get('match_key'):
+            ch_by_key[c['match_key']] = c
+        ids = re.findall(r'ys:(\d+)', str(c.get('canon') or ''))
+        if len(ids) >= 2:
+            ch_by_ids[(ids[0], ids[1])] = c
+    added = skipped_stale = skipped_noname = 0
+    for key, t in (lane.get('matches') or {}).items():
+        key = str(key)
+        d = key.split('|')[0]
+        if d not in (day, prev) or key in have:
+            continue
+        if (t or {}).get('stale'):
+            skipped_stale += 1
+            continue
+        parts = key.split('|')
+        kick = '%sT%s:00Z' % (d, parts[1]) if len(parts) > 1 and re.match(r'^\d{2}:\d{2}$', parts[1]) else None
+        ids = re.findall(r'ys:(\d+)', key)
+        hid, aid = (ids[0] if len(ids) > 0 else None), (ids[1] if len(ids) > 1 else None)
+        c = ch_by_key.get(key) or (ch_by_ids.get((hid, aid)) if hid and aid else None) or {}
+        # a row this mirror cannot name is a blank card on a live screen, so it is not appended: the centre names
+        # its own fixtures and a nameless row adds nothing it does not already have. Counted, never guessed.
+        if not (c.get('home_name_ar') or c.get('home')) or not (c.get('away_name_ar') or c.get('away')):
+            skipped_noname += 1
+            continue
+        ys_match = None
+        for s in (t or {}).get('seen_by') or []:
+            src = str((s or {}).get('source') or '')
+            if src.startswith('365:'):
+                ys_match = src.split(':', 1)[1]
+                break
+        row = {
+            'match_key': key, 'date': d, 'kickoff_utc': kick,
+            'home_ar': c.get('home_name_ar') or c.get('home'), 'away_ar': c.get('away_name_ar') or c.get('away'),
+            'competition_ar': c.get('competition'),
+            'stadium_ar': None, 'referee_ar': None, 'channel_ar': None, 'commentator_ar': None,
+            'status': None, 'minute': None,
+            'ys_home_team_id': int(hid) if hid else None, 'ys_away_team_id': int(aid) if aid else None,
+            'ys_match_id': ys_match,
+            'read_at_utc': gen,
+            'state': 'appended_by_mirror',
+            'note': ('row appended by the mirror from a lane tick dated %s: match_live carried no row for this '
+                     'fixture, so nothing about it could reach the centre. Names come from match_channels when it '
+                     'names the same ids; status and score come from the tick and from nothing else.' % d),
+        }
+        # the lane can report a status word this mirror has no mapping for. The row keeps no status rather than a
+        # guessed one, and the word the lane used is recorded on the row so the source's statement is not lost.
+        _ls = (t or {}).get('status')
+        if _ls and _ls not in ('FT', 'LIVE', 'HT', 'POSTPONED', 'CANCELLED'):
+            row['note'] += (' The lane reports status %r for it, which this mirror has no mapping for, so the row '
+                            'carries no status rather than a defaulted one.' % _ls)
+        rows.append(row)
+        have.add(key)
+        added += 1
+    if added or skipped_stale or skipped_noname:
+        print('append: %d row(s) added from the lane | %d stale tick(s) not appended | %d unnamed tick(s) not appended'
+              % (added, skipped_stale, skipped_noname))
+    return added
+
+
 def apply_lane(live, lane, now_iso):
     rows = live.get('rows', [])
     changed = 0
@@ -250,6 +340,14 @@ def main():
     now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     p = os.path.join(a.root, 'match_live.json')
     live = json.load(open(p, encoding='utf8'))
+    try:
+        _chrows = list(json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
+    except Exception as e:
+        print('match_channels unavailable for appends:', e)
+        _chrows = []
+    # appends run before apply_lane so a freshly appended row takes its status, minute and score from the same tick
+    # through the same mapping every existing row uses: there is no second copy of that mapping here
+    append_missing(live, lane, now, _chrows)
     n = apply_lane(live, lane, now)
     # 2026-12-06 (parent 04:10Z): a row's identity is (date, home_id, away_id), not match_key. The app joins
     # the live lane onto a card by that triple, and match_live's keys are a different string shape from

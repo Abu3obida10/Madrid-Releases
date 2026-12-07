@@ -120,6 +120,16 @@ def main(argv):
         # every run, and the day shard copies it as index_updated_at - so a lane that rebuilds the shard every 15
         # minutes restamped it every quarter of an hour while nothing in it had changed. Nothing added, nothing
         # written, marker untouched.
+        # Owner 2026-12-07 (parent): the aggregate fields are computed here, from the entries themselves, so they
+        # exist even when the base this lane builds on does not carry them. They were written only by the publisher's
+        # merge, so a rebuild on a base without them dropped them and the served file stopped saying when its lineups
+        # were read - which is how 407 entries lost their checked_at story.
+        stamps = sorted(e.get('checked_at') for e in entries.values()
+                        if isinstance(e, dict) and e.get('checked_at'))
+        index['entries_with_checked_at'] = len(stamps)
+        index['entries_without_checked_at'] = len(entries) - len(stamps)
+        index['oldest_checked_at'] = stamps[0] if stamps else None
+        index['newest_checked_at'] = stamps[-1] if stamps else None
         if json.dumps(index, sort_keys=True) == orig:
             print('nothing added: lineups_index.json is unchanged, marker kept')
             return 0

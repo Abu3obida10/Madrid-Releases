@@ -55,6 +55,11 @@ jobs:
           set -euo pipefail
           git config user.name "madrid-lineups-bot"
           git config user.email "madrid-lineups-bot@users.noreply.github.com"
+          # Owner 2026-12-07 (parent): the first attempt used to build on the checkout from job start, which can be
+          # many minutes old by the time this step runs, and every retry then reset to FETCH_HEAD. Start from
+          # origin's head so the index and the shards are built on the base we are actually pushing onto.
+          git fetch -q origin main
+          git reset -q --hard FETCH_HEAD
           # The read is the only part that needs the network and the only expensive part: do it once, keep what it
           # wrote, and put those files back on the new base if the push is rejected. No generated file is merged.
           while read -r key; do
@@ -80,10 +85,11 @@ jobs:
               sleep $((i*3))
               git fetch -q origin main
               git reset -q --hard FETCH_HEAD
-              cp -r /tmp/keep/. .
-              # the index was not restored: rebuild it on this base so the publisher's entries, its aggregate
-              # fields and its checked_at values survive this lane's push
+              cp -r /tmp/keep/lineups /tmp/keep/data . 2>/dev/null || true
+              # nothing generated is copied back: the index and the shards are rebuilt on this base, so the
+              # publisher's entries, its aggregate fields and its checked_at values survive this lane's push
               python3 scripts/index_lineups_window.py --write --window 2
+              python3 scripts/build_lineups_day.py --window 2
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check

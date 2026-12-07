@@ -424,6 +424,10 @@ def apply_lane(live, lane, now_iso):
             if shot['home'] != shot['away']:
                 row['status'], row['minute'] = 'finished', None
         if json.dumps(row, sort_keys=True) != before:
+            # Owner 2026-12-07 20:05: a row the mirror has just changed is a row it has just read, so its
+            # read_at_utc is now. It was left at the lane's older value, so a row that moved at 17:51 still said
+            # 16:01Z and nothing on the screen could tell the user how old the numbers were.
+            row['read_at_utc'] = now_iso
             changed += 1
     if changed:
         live['updated_at'] = now_iso

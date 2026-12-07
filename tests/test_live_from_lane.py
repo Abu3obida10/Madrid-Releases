@@ -199,3 +199,20 @@ class HalfTimeMarker(unittest.TestCase):
         marks = [m for m in live['rows'][0].get('derived_markers') or [] if m['type'] == 'half_time']
         self.assertEqual(len(marks), 1)
         self.assertIsNone(marks[0]['source_minute'])
+
+
+class ReadAtMovesWithTheRow(unittest.TestCase):
+    """A row the mirror changed carries the time it was read, not the time of the last read that changed nothing."""
+
+    def test_a_changed_row_takes_the_current_read_time(self):
+        live = {'rows': [row('a', read_at_utc='2026-12-07T16:01:00Z')]}
+        lane = {'generated_utc': 'Z', 'matches': {'a': {'status': 'FT', 'home_goals': 2, 'away_goals': 2,
+                                                        'confidence': {'score': 'single'}}}}
+        apply_lane(live, lane, '2026-12-07T17:51:00Z')
+        self.assertEqual(live['rows'][0].get('read_at_utc'), '2026-12-07T17:51:00Z')
+
+    def test_a_row_the_lane_does_not_carry_keeps_its_read_time(self):
+        live = {'rows': [row('a', status='finished', minute=None, score_home=2, score_away=2,
+                             read_at_utc='2026-12-07T16:01:00Z')]}
+        apply_lane(live, {'generated_utc': 'Z', 'matches': {}}, '2026-12-07T17:51:00Z')
+        self.assertEqual(live['rows'][0].get('read_at_utc'), '2026-12-07T16:01:00Z')

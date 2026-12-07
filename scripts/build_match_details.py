@@ -634,7 +634,11 @@ def main():
             try:
                 return k, match_page(fid_for[k])
             except Exception as e:  # noqa: BLE001
-                return k, {'error': type(e).__name__}
+                # Owner 2026-12-08 (parent): the exception type alone made a dead match id (404) and a throttled
+                # read (429) the same word in the index, so a permanent defect read as a transient one. The status
+                # code is the fact that tells them apart; the type stays in front of it.
+                code = getattr(e, 'code', None)
+                return k, {'error': ('%s: %s' % (type(e).__name__, code)) if code else type(e).__name__}
         for k, v in ex.map(one, todo):
             if v.get('error'):
                 errors[k] = v['error']

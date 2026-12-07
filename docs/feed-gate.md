@@ -12,7 +12,7 @@ Exit 0 = ok, 1 = a check failed, 2 = coverage regressed against the baseline.
 
 | severity | meaning | examples |
 | --- | --- | --- |
-| **error** (fails the run) | something wrong reaches a screen | em/en dash where a value belongs, `غير معروف` or `-` or `N/A`, empty string instead of null, duplicate match key, timestamp that does not parse or falls outside the window, score/minute/shirt that is not an integer in range (a `-1` goal), a stat that is a number in one row and `"59%"` in the next, a crest or photo that is not an http(s) URL, a crest URL that does not answer with an image, a broadcast frequency that is not in `channels_frequencies.json` for that channel, a channel name that does not resolve, a builder template leaked into a line (`• [ ]`) |
+| **error** (fails the run) | something wrong reaches a screen | em/en dash where a value belongs, `غير معروف` or `unknown` or `-` or `N/A`, empty string instead of null, duplicate match key, timestamp that does not parse or falls outside the window, score/minute/shirt that is not an integer in range (a `-1` goal), a stat that is a number in one row and `"59%"` in the next, a crest or photo that is not an http(s) URL, a crest URL that does not answer with an image, a broadcast frequency that is not in `channels_frequencies.json` for that channel, a channel name that does not resolve, a builder template leaked into a line (`• [ ]`) |
 | **metric** (fails only when it gets worse than the baseline) | a backlog, not a bad refresh | past matches with no score, empty `stats[]` sections, team ids with no crest, headlines cut with an ellipsis, stale statuses |
 | **warning** | freshness and prose | a stamp older than the file's allowance, a dash used as punctuation inside a note or a headline, a file that is announced but not published |
 
@@ -49,9 +49,21 @@ A served frequency can be wrong in three different ways, and they are not the sa
 | `frequency_on_other_channel` | warning | the transponder is in the file, under another channel: an attribution difference between two of the owner's files, not an invented number |
 | `satellite_position_drift` | warning | same satellite, same frequency, different position string (Eutelsat 7 West A served at 7.0W where the file records 7.3W) |
 | `transponder_unsourced` | error | a transponder in the frequency file with an empty `sources` list: published with no provenance |
+| `frequency_missing` | error | the frequency file does give that channel a sourced transponder, and the served row carries no frequency: the number was knowable and is absent |
+| `channel_no_sourced_transponder` | warning | the frequency file lists no transponder with provenance for that channel (MBC, «بي إن سبورت» unnumbered), so no number may be published there and the gap is in that file |
+| `frequency_precision_drift` | warning | the served number is the file's own transponder written to another precision (12131.2 served where the file reads 12130), so the carrier matches and only the rounding differs |
+| `channel_id_drift` | warning | the broadcast resolves by name but its `channel_id` is not the one the file uses (`thmanyah` against `thmanyahapp`) |
 
 Satellite names are normalised before the comparison (`Arabsat Badr 8` = `Badr 8`, `Es'hail 2` =
 `Es'hail-2`, vendor prefix dropped), because comparing the raw strings shows one spacecraft as two.
+
+A broadcast resolves to its channel by `channel_id` first, then by name through `channel_ar`,
+`aliases_ar` and `ledger_name`, so a row that prints `ON Sport` where the file prints `أون سبورت`
+is the same channel. An app or terrestrial platform carries no transponder by rule (`kind` in the
+frequency file), so a missing frequency there is skipped rather than failed. A line with an empty
+`sources` list is not publishable, so its absence on a served row is not a defect either: only a
+sourced line makes a number knowable. Two numbers on the same satellite within 1.5 MHz are treated
+as one carrier, because transponders sit 5 MHz or more apart and only the written precision differs.
 
 ## The fail lines, and where they come from
 
@@ -68,8 +80,16 @@ Every number in `limits.json` was measured against the last six commits of each 
 
 ## Accepting a baseline or a backlog
 
+* Re-baseline only on a green run. A baseline taken from a run that is red makes that state the
+  reference, and every later run is then measured against a defect. The tool enforces it:
+  `--update-baseline` refuses to write when the run is not green, says so, and leaves the previous
+  baseline byte for byte untouched. The escape hatch is `--force-baseline`, for a defect that has
+  been accepted on purpose, and the baseline's own note records that it was used, so a forced
+  baseline can never be read as a clean one.
 * Re-baseline after a deliberate change: run the workflow by hand with `rebaseline: true`, which
-  rewrites `health/baseline.json` from that run.
+  passes `--update-baseline`. The written file records when it was accepted, against which commit,
+  and the counts of the run that was accepted (files, errors, warnings, regressions), so a jump in
+  coverage can be read back to the run that caused it without asking anyone.
 * `health/history.json` keeps the last 50 runs (commit, verdict, per-file records, complete ratio and
   metric ratios). It is appended on every run and committed with `health/health.json`, so a slow
   drift is visible without reading git history.

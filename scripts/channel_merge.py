@@ -89,6 +89,22 @@ PLATFORM_ONLY = {
 }
 
 
+def label_candidates(nm):
+    """The normalised label, plus the part before a trailing platform phrase ("shashaمنصهشاشا" -> "shasha").
+
+    Owner 2026-12-07: a source wrote "Shasha منصة شاشا", which is one channel named twice, and the row stayed
+    unresolved with no id because the whole string matched nothing. Splitting on the platform word finds the
+    channel the label already names; nothing is guessed beyond that.
+    """
+    out = [nm]
+    for sep in ('منصه', 'منصة'):
+        if sep in nm:
+            head = nm.split(sep)[0]
+            if head and head not in out:
+                out.append(head)
+    return out
+
+
 def _absorb(best, other):
     """Keep one row and carry everything the other one knew into it. Nothing is dropped silently."""
     for k in ('sources', 'origin_set'):
@@ -162,7 +178,11 @@ def collapse_one_row_per_channel(doc, registry=None):
                 # the name wins when it is an exact registry name, alias, or the key itself written with a
                 # different case ("Thmanyah 1" is the key thmanyah1). A valid id that names a different
                 # channel than the row's own name is the wrong sibling, not a match.
-                want = by_name.get(nm) or (by_name_by_key.get(nm))
+                want = None
+                for cand in label_candidates(nm):
+                    want = by_name.get(cand) or by_name_by_key.get(cand)
+                    if want:
+                        break
                 if want and cur != want and _rid((meta.get(cur) or {}).get('channel_ar')) != nm:
                     if cur:
                         r['channel_id_previous'] = cur
@@ -239,6 +259,15 @@ def collapse_one_row_per_channel(doc, registry=None):
                         r['channel_kind_previous'] = r.get('channel_kind')
                     r['channel_kind'] = want
                     st['kind_fixed'] += 1
+                    touched = True
+                # Owner 2026-12-07: the gate counts a platform-kind entry with no platform as an error, because it
+                # cannot be told apart from the same channel on another platform. The registry knows the platform,
+                # so the merge fills it rather than leaving the card with a row nobody can place.
+                if (r.get('channel_kind') in ('app', 'platform') and not (r.get('platform') or '').strip()
+                        and (mt.get('platform') or '').strip()):
+                    r['platform'] = mt['platform']
+                    r['platform_source'] = 'channel_merge.py: registry platform for the channel id'
+                    st['platform_filled'] = st.get('platform_filled', 0) + 1
                     touched = True
             st['rows_after'] += len(out)
             m[key] = out

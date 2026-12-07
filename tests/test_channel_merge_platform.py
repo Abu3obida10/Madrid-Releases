@@ -52,3 +52,33 @@ class PlatformInvariantTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class ResolveAndFillTest(unittest.TestCase):
+    """Owner 2026-12-07: a platform-kind row must name its platform, and a label that names the platform after the
+    channel still names one channel."""
+
+    REGISTRY = {'channels': [
+        {'channel_id': 'shasha', 'channel_ar': 'شاشا', 'kind': 'app', 'platform': 'شاشا', 'satellites': []},
+        {'channel_id': 'youtube-itihad', 'channel_ar': 'يوتيوب الاتحاد البحريني', 'kind': 'app',
+         'platform': 'يوتيوب', 'satellites': []},
+    ]}
+
+    def doc(self, channel, channel_id=None, kind='app'):
+        return {'matches': [{'match_key': '2026-12-07|19:45|a|b',
+                             'pairs': [{'channel': channel, 'channel_id': channel_id, 'channel_kind': kind,
+                                        'platform': None}],
+                             'broadcasts': []}]}
+
+    def test_a_label_that_names_the_platform_after_the_channel_resolves(self):
+        doc = self.doc('Shasha منصة شاشا')
+        cm.collapse_one_row_per_channel(doc, self.REGISTRY['channels'])
+        row = doc['matches'][0]['pairs'][0]
+        self.assertEqual(row.get('channel_id'), 'shasha')
+        self.assertEqual(cm.label_candidates(cm._rid('Shasha منصة شاشا'))[-1], 'shasha')
+
+    def test_an_app_row_takes_its_platform_from_the_registry(self):
+        doc = self.doc('يوتيوب الاتحاد البحريني', 'youtube-itihad')
+        cm.collapse_one_row_per_channel(doc, self.REGISTRY['channels'])
+        row = doc['matches'][0]['pairs'][0]
+        self.assertEqual(row['platform'], 'يوتيوب')
+        self.assertIn('registry platform', row.get('platform_source') or '')

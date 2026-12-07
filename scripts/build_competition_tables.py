@@ -706,6 +706,174 @@ def build_scorers(only):
     return doc
 
 
+
+# ---------------------------------------------------------------------------------------------------
+# His list, and the two things every entry has to say about itself.
+#
+# The scope is his, not ours: data/competition_alias_table.json carries the 34 competitions he followed
+# (read from his own list, with the alias table mapping every centre string onto one of them or marking it
+# unknown). data/competition_canonical.json carries one id per competition and the spellings that mean the
+# same thing. Both files belong to other lanes, so they are read here and never written.
+#
+# Every competition entry in both outputs therefore carries:
+#   in_his_list    true only for one of his 34; false is not a deletion, it is what the tables screen hides
+#                  while the match-detail screen still reads a club's league row
+#   his_list_name  the string from his list this entry answers to, so a screen never has to guess
+#   canonical_id   one id per competition (c365:<id> or name:<string>) so two spellings cannot drift apart
+#   aliases        every other spelling that means this competition, including his
+#   duplicate_of   set on a key that shares a canonical id with another key: the key that survives is named
+#                  here rather than the duplicate being dropped, because a screen may still look a spelling up
+# ---------------------------------------------------------------------------------------------------
+def _norm_key(s):
+    return norm(s or '')
+
+
+# His list spells the English second tier تشامبيون شيب; the feed and 365 spell it تشامبيونز شيب, one letter
+# apart. Two strings for one competition is exactly how a screen ends up empty for a competition he follows,
+# so his spelling is carried here as an alias of the linked key rather than becoming a third key of its own.
+HIS_SPELLING = {'تشامبيون شيب': 'تشامبيونز شيب'}
+
+
+def load_scope():
+    """(his list, centre string -> his name, canonical id by spelling, canonical name by canonical id)."""
+    his, alias_to_his, cid_of, canon_name = [], {}, {}, {}
+    try:
+        t = json.load(open(os.path.join(ROOT, 'data', 'competition_alias_table.json'), encoding='utf-8'))
+        his = [str(x).strip() for x in (t.get('followed') or []) if str(x).strip()]
+        for e in t.get('entries') or []:
+            cs, mt = (e.get('centre_string') or '').strip(), (e.get('maps_to') or '').strip()
+            if cs and mt:
+                alias_to_his[cs] = mt
+    except (IOError, OSError, ValueError):
+        pass
+    try:
+        c = json.load(open(os.path.join(ROOT, 'data', 'competition_canonical.json'), encoding='utf-8'))
+        for e in c.get('competitions') or []:
+            name, cid = e.get('name_ar'), e.get('id')
+            if not name or not cid:
+                continue
+            cid_of[name] = cid
+            canon_name[cid] = name
+            for a in e.get('aliases') or []:
+                if a:
+                    cid_of.setdefault(a, cid)
+    except (IOError, OSError, ValueError):
+        pass
+    return his, alias_to_his, cid_of, canon_name
+
+
+def annotate(docs, fill_missing=False):
+    """Put in_his_list, his_list_name, canonical_id, aliases and duplicate_of on every entry of both files."""
+    his, alias_to_his, cid_of, canon_name = load_scope()
+    his_by_norm = {_norm_key(h): h for h in his}
+
+    def his_name_for(key):
+        if _norm_key(key) in his_by_norm:
+            return his_by_norm[_norm_key(key)]
+        for his_spelling, linked in HIS_SPELLING.items():
+            if _norm_key(key) == _norm_key(linked) and _norm_key(his_spelling) in his_by_norm:
+                return his_by_norm[_norm_key(his_spelling)]
+        mapped = alias_to_his.get(key)
+        if mapped and _norm_key(mapped) in his_by_norm:
+            return his_by_norm[_norm_key(mapped)]
+        cid = cid_of.get(key)
+        if cid:
+            for h in his:
+                if cid_of.get(h) == cid:
+                    return h
+        return None
+
+    for doc in docs:
+        comps = doc.get('competitions') or {}
+        by_cid = {}
+        for key in comps:
+            cid = cid_of.get(key)
+            if cid:
+                by_cid.setdefault(cid, []).append(key)
+        for key, rec in comps.items():
+            cid = cid_of.get(key)
+            hn = his_name_for(key)
+            rec['in_his_list'] = bool(hn)
+            rec['his_list_name'] = hn
+            rec['canonical_id'] = cid
+            al = []
+            if cid:
+                for other in by_cid.get(cid, []):
+                    if other != key and other not in al:
+                        al.append(other)
+                for a, ac in cid_of.items():
+                    if ac == cid and a != key and a not in al and _norm_key(a) != _norm_key(key):
+                        al.append(a)
+            if hn and hn != key and hn not in al:
+                al.append(hn)
+            rec['aliases'] = al
+            survivor = canon_name.get(cid) if cid else None
+            if cid and len(by_cid.get(cid, [])) > 1:
+                if survivor not in comps:
+                    survivor = sorted(by_cid[cid])[0]
+                rec['duplicate_of'] = None if key == survivor else survivor
+                rec['duplicate_note'] = ('this key and %s are the same competition (%s); both stay because a screen '
+                                         'may look either spelling up, and the surviving key is %s'
+                                         % (', '.join(sorted(k for k in by_cid[cid] if k != key)), cid, survivor))
+            if '|' in key:
+                rows_here = bool(rec.get('scorers')) or any((t.get('row_count') or 0) for t in (rec.get('tables') or []))
+                if rows_here:
+                    rec['bad_feed_string'] = True
+                    continue
+                rec['status'] = 'bad_feed_string'
+                rec['reason'] = ('the feed carries this as one competition string with a pipe in it, which is a merge '
+                                 'of two names rather than a competition; nothing is published under it because the '
+                                 'id it would need cannot be confirmed, and guessing it from the halves is exactly '
+                                 'how the wrong table gets attached to a right name')
+                rec['tables'] = rec.get('tables') or []
+        # every one of his 34 answers something, even when the answer is "nothing to serve"
+        for h in (his if fill_missing else []):
+            hit = next((k for k in comps if his_name_for(k) and _norm_key(his_name_for(k)) == _norm_key(h)), None)
+            if hit:
+                continue
+            if h in ('مباراة ودية', 'المباريات الودية للأندية'):
+                status, reason = 'no_table', ('friendlies: a friendly has no league table in any source this build '
+                                              'reads, so the tab is empty by nature, not because a table was missed')
+            else:
+                status, reason = 'no_competition', (
+                    'no competition by this name in the feed (no match_channels string carries it) and none on 365, '
+                    'so nothing is published under it rather than a table guessed from a similar name')
+            comps[h] = {
+                'status': status, 'reason': reason,
+                'in_his_list': True, 'his_list_name': h, 'canonical_id': cid_of.get(h),
+                'aliases': [], 'tables': [], 'row_count': 0, 'source_url': None,
+            }
+        # keep the key order stable and the his-list entries last-but-sorted so a diff stays readable
+        doc['competitions'] = {k: comps[k] for k in sorted(comps, key=lambda x: (not comps[x].get('in_his_list'), x))}
+    return docs
+
+
+def fill_scorers_scope(sc, st):
+    """One entry per competition in his list, with the reason when there is no scorer list to serve."""
+    seen = []
+    for r in (st.get('competitions') or {}).values():
+        n = r.get('his_list_name')
+        if r.get('in_his_list') and n and n not in seen:
+            seen.append(n)
+    his = seen
+    comps = sc.setdefault('competitions', {})
+    for h in his:
+        if h in comps:
+            continue
+        reason = ('no scorer or assist list exists for this competition in any source this build reads '
+                  '(365 stats, the FotMob list, ysscores)')
+        if h in ('مباراة ودية', 'المباريات الودية للأندية'):
+            reason = 'friendlies carry no scorer or assist list in any source this build reads'
+        elif h == 'كأس عاصمة مصر':
+            reason = ('no competition by this name in the feed and none on 365, so there is nothing to read a list from')
+        elif h == 'كأس السوبر الإيطالي':
+            reason = ('365 answers id 23 as السوبر الإيطالي with no standings and no stats page, and no other source '
+                      'lists scorers for a single-match super cup')
+        comps[h] = {'status': 'no_source', 'scorers': [], 'assists': [], 'sources': [],
+                    'no_source_reason': reason, 'row_counts': {'scorers': 0, 'assists': 0},
+                    'names_ar': False, 'primary_source': None}
+    return sc
+
 def nonnull(o):
     if isinstance(o, dict):
         return sum(nonnull(v) for v in o.values())
@@ -739,6 +907,10 @@ def main():
     st = build_standings(only)
     print('== scorers')
     sc = build_scorers(only)
+    annotate([st], fill_missing=True)
+    annotate([sc])
+    fill_scorers_scope(sc, st)
+    annotate([sc])
     ok = True
     if write_mode:
         ok = write(OUT_STANDINGS, st) and ok

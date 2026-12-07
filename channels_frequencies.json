@@ -1,6 +1,6 @@
 {
  "schema": "channels-frequencies/1",
- "updated_at": "2026-12-07T13:48:15Z",
+ "updated_at": "2026-12-07T14:33:04Z",
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
@@ -1429,9 +1429,12 @@
      "status": "recorded",
      "verified_in_round": true,
      "frequency_tune_mhz": 12130,
-     "frequency_tune_kind": "measured",
+     "frequency_tune_kind": "stated",
      "primary_line": false,
-     "source_count": 1
+     "source_count": 3,
+     "frequency_tune": 12130,
+     "frequency_note": "the value is the integer the broadcaster states on dubaisports.ae; KingOfSat's decimal names the same transponder and is a measurement of it, not the value (owner 2026-12-07)",
+     "frequency_tune_source": "dubaisports.ae official frequencies page (26.0E 12130 V)"
     },
     {
      "satellite": "Eutelsat 7 West A",
@@ -1449,9 +1452,12 @@
      "status": "recorded",
      "verified_in_round": true,
      "frequency_tune_mhz": 12418,
-     "frequency_tune_kind": "measured",
+     "frequency_tune_kind": "stated",
      "primary_line": true,
-     "source_count": 2
+     "source_count": 2,
+     "frequency_tune": 12418,
+     "frequency_note": "the value is the integer the broadcaster states on dubaisports.ae; KingOfSat's decimal names the same transponder and is a measurement of it, not the value (owner 2026-12-07)",
+     "frequency_tune_source": "dubaisports.ae official frequencies page (7.3W 12418 H)"
     },
     {
      "satellite": "Eutelsat 8 West A",
@@ -1498,15 +1504,18 @@
      "system": "DVB-S2 8PSK",
      "encryption": "clear",
      "sources": [
+      "dubaisports.ae official frequencies page",
       "KingOfSat transponder listing (26.0E 12131.2 V, checked 2026-12-07)"
      ],
      "status": "recorded",
      "verified_in_round": true,
-     "frequency_note": "written 12131.2 on the KingOfSat listing; the same transponder as 12130 V, three sources against one, so the integer wins (owner 2026-12-07)",
+     "frequency_note": "the value is the integer 12130 V the broadcaster states on dubaisports.ae; KingOfSat writes the same transponder as 12131.2 V, which is a measurement of it, recorded here and not used as the value (owner 2026-12-07)",
      "frequency_tune_mhz": 12130,
-     "frequency_tune_kind": "measured",
+     "frequency_tune_kind": "stated",
      "primary_line": false,
-     "source_count": 1
+     "source_count": 2,
+     "frequency_tune": 12130,
+     "frequency_tune_source": "dubaisports.ae official frequencies page (26.0E 12130 V)"
     },
     {
      "satellite": "Eutelsat 7 West A",
@@ -1518,15 +1527,18 @@
      "system": "DVB-S2 8PSK",
      "encryption": "clear",
      "sources": [
+      "dubaisports.ae official frequencies page",
       "KingOfSat transponder listing (7.3W 12417.7 H, checked 2026-12-07)"
      ],
      "status": "recorded",
      "verified_in_round": true,
-     "frequency_note": "written 12417.7 on the KingOfSat listing; the same transponder as 12418 H (owner 2026-12-07)",
+     "frequency_note": "the value is the integer 12418 H the broadcaster states on dubaisports.ae; KingOfSat writes the same transponder as 12417.7 H, a measurement of it, recorded here and not used as the value (owner 2026-12-07)",
      "frequency_tune_mhz": 12418,
-     "frequency_tune_kind": "measured",
+     "frequency_tune_kind": "stated",
      "primary_line": true,
-     "source_count": 2
+     "source_count": 2,
+     "frequency_tune": 12418,
+     "frequency_tune_source": "dubaisports.ae official frequencies page (7.3W 12418 H)"
     },
     {
      "satellite": "Eutelsat 8 West A",
@@ -3296,5 +3308,7 @@
   }
  ],
  "verification_note": "verified_in_round means a source in this round corroborates the line as a transponder: position, polarity, frequency, symbol rate and FEC. Encryption is not part of that check and stays as the line recorded it. The 33 lines carried from the earlier corrected ledger round were matched one by one against KingOfSat 26E, 7W, 8W and 42E transponder listings on 2026-12-07: every one matched a transponder at the same position, polarity and frequency with the same symbol rate and FEC, and each now carries that transponder system.",
- "updated": "2026-12-07T13:48:15Z"
+ "updated": "2026-12-07T14:33:04Z",
+ "tuning_note": "A stored number is the value the publisher states. Where the broadcaster's own page gives an integer tune (12130 V, 12418 H), that integer is the value and frequency_tune_kind is stated; a monitoring or listing measurement of the same transponder (KingOfSat's 12131.2 V, 12417.7 H) is recorded as a measurement in frequency_note and never replaces the value. A receiver takes the stated integer; the decimal is evidence about the carrier, not a number to key in.",
+ "tuning_note_owner": "owner 2026-12-07 (parent), dubaisports2 26.0E and 7.3W"
 }

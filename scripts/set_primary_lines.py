@@ -13,6 +13,13 @@ them would change.
 The flag half is switched on with --flags and lands on its own, after the value corrections: a primary line is
 only worth showing once the number on it is right.
 
+A stored number is the value the publisher states (owner 2026-12-07, parent, dubaisports2 26.0E and 7.3W). Where the
+broadcaster's own page gives an integer tune, that integer is the value and frequency_tune_kind is `stated`; a listing's
+measurement of the same transponder (KingOfSat's 12131.2 V, 12417.7 H) is recorded as a measurement in frequency_note
+and never replaces the value. The field exists because a receiver takes the stated integer, and the decimal is evidence
+about the carrier, not a number to key in. The same paragraph is served in the registry's own `tuning_note`, so a reader
+of the file sees it without reading this script.
+
 Usage: set_primary_lines.py [--write] [--flags]
 """
 import datetime as dt

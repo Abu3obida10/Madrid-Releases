@@ -1198,6 +1198,35 @@ def apply_venue_ref(rec, vr):
     return n
 
 
+def apply_name_corrections(rows):
+    """Write the Arabic form of a team, competition or stadium name, and say how it was obtained.
+
+    Owner 2026-12-07 (parent): a Latin name on an Arabic card is the same defect as a Latin channel name one field
+    over. data/name_corrections.json holds each replacement with its method - a numeral, an attested Arabic name, or
+    a transliteration - so a judgement is written down as a judgement. The value it replaced stays on the row.
+    """
+    try:
+        corr = json.load(open(os.path.join(ROOT, 'data', 'name_corrections.json'), encoding='utf-8')).get('rows') or []
+    except (OSError, ValueError):
+        return 0
+    by = {}
+    for c in corr:
+        if c.get('field') and c.get('from') and c.get('to'):
+            by[(c['field'], norm_channel(c['from']))] = c
+    fixed = 0
+    for r in rows:
+        for (field, key), c in by.items():
+            cur = r.get(field)
+            if not cur or cur == c['to'] or norm_channel(cur) != key:
+                continue
+            r[field + '_renamed_from'] = cur
+            r[field] = c['to']
+            r.setdefault('name_correction_notes', []).append({'field': field, 'from': cur, 'to': c['to'],
+                                                              'method': c.get('method'), 'note': c.get('note')})
+            fixed += 1
+    return fixed
+
+
 def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False):
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
@@ -1491,6 +1520,9 @@ def main(argv=None):
                          channels_array=want_array)
     for rec in doc['matches']:
         strip_channel_descriptors(rec)
+    _renamed = apply_name_corrections(doc['matches'])
+    if _renamed:
+        print('names corrected from data/name_corrections.json: %d' % _renamed)
 
     if want_array:
         with_array = sum(1 for r in doc['matches'] if r.get('channels'))

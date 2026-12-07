@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T12:25:45Z",
+ "updated_at": "2026-12-07T12:29:05Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -23001,7 +23001,7 @@
    "competition_ar": "الدوري الهولندي",
    "competition_full_ar": "الدوري الهولندي الممتاز",
    "round_ar": "الجولة 15 - مباراة الذهاب",
-   "home_ar": "فيلم تيلبورغ II",
+   "home_ar": "فيلم تيلبورغ ٢",
    "away_ar": "فاينورد",
    "home_team_id": 8525,
    "away_team_id": 10235,
@@ -23052,7 +23052,17 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "home_ar_renamed_from": "فيلم تيلبورغ II",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "فيلم تيلبورغ II",
+     "to": "فيلم تيلبورغ ٢",
+     "method": "numeral",
+     "note": "a roman numeral is a numeral; Arabic numerals belong in an Arabic name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|17:45|ys:8614|ys:8464",
@@ -28363,7 +28373,7 @@
    "home_team_id_source": "canon ys:10217",
    "away_team_id_source": "canon ys:9908",
    "canon": "2026-11-29T11:15:00Z|ys:10217|ys:9908",
-   "stadium_ar": "WerkTalent Stadion",
+   "stadium_ar": "فيرك تالنت شتاديون",
    "referee_ar": "سيردار غوزوبويوك",
    "channel_primary": null,
    "channel_alt": null,
@@ -28373,7 +28383,17 @@
    "source_url": "https://www.filgoal.com/matches/380171",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "unknown"
+   "commentator_state": "unknown",
+   "stadium_ar_renamed_from": "WerkTalent Stadion",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "WerkTalent Stadion",
+     "to": "فيرك تالنت شتاديون",
+     "method": "transliteration",
+     "note": "transliteration; the stadium has no Arabic name in the data"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|11:30|ys:8600|ys:8535",
@@ -28765,7 +28785,7 @@
    "home_team_id_source": "canon ys:6422",
    "away_team_id_source": "canon ys:10228",
    "canon": "2026-11-29T13:30:00Z|ys:6422|ys:10228",
-   "stadium_ar": "Fortuna Sittard Stadion",
+   "stadium_ar": "ملعب فورتونا سيتارد",
    "referee_ar": "جانيك فان دير لاان",
    "channel_primary": null,
    "channel_alt": null,
@@ -28775,7 +28795,17 @@
    "source_url": "https://www.filgoal.com/matches/380173",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "unknown"
+   "commentator_state": "unknown",
+   "stadium_ar_renamed_from": "Fortuna Sittard Stadion",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "Fortuna Sittard Stadion",
+     "to": "ملعب فورتونا سيتارد",
+     "method": "transliteration",
+     "note": "transliteration"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|13:30|ys:10235|ys:8593",
@@ -28816,7 +28846,7 @@
    "home_team_id_source": "canon ys:10235",
    "away_team_id_source": "canon ys:8593",
    "canon": "2026-11-29T13:30:00Z|ys:10235|ys:8593",
-   "stadium_ar": "De Kuip",
+   "stadium_ar": "دي كويب",
    "referee_ar": "ألارد ليندهوت",
    "channel_primary": "دبي الرياضية 2",
    "channel_alt": null,
@@ -28826,7 +28856,17 @@
    "source_url": "https://www.ysscores.com/ar/match/5781817/x",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "stadium_ar_renamed_from": "De Kuip",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "De Kuip",
+     "to": "دي كويب",
+     "method": "transliteration",
+     "note": "transliteration of the Dutch name"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|14:00|ys:7943|ys:9875",
@@ -28862,7 +28902,7 @@
    "home_team_id_source": "canon ys:7943",
    "away_team_id_source": "canon ys:9875",
    "canon": "2026-11-29T14:00:00Z|ys:7943|ys:9875",
-   "stadium_ar": "Mapei Stadium",
+   "stadium_ar": "ملعب مابي",
    "referee_ar": "ماركو غويدا",
    "legacy_keys": [
     "2026-11-29|14:00|sassuolo|napoli"
@@ -28879,7 +28919,17 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "StarzPlay",
-   "channel_as_listed": "StarzPlay"
+   "channel_as_listed": "StarzPlay",
+   "stadium_ar_renamed_from": "Mapei Stadium",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "Mapei Stadium",
+     "to": "ملعب مابي",
+     "method": "transliteration",
+     "note": "transliteration"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|14:00|ys:8583|ys:8592",
@@ -29319,7 +29369,7 @@
    "home_team_id_source": "canon ys:9860",
    "away_team_id_source": "canon ys:9925",
    "canon": "2026-11-29T15:00:00Z|ys:9860|ys:9925",
-   "stadium_ar": "Tynecastle",
+   "stadium_ar": "ملعب تينيكاسل",
    "referee_ar": "نيك والش",
    "legacy_keys": [
     "2026-11-29|15:00|hearts|celtic"
@@ -29332,7 +29382,17 @@
    "source_url": "https://www.ysscores.com/ar/match/5793984/x",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "stadium_ar_renamed_from": "Tynecastle",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "Tynecastle",
+     "to": "ملعب تينيكاسل",
+     "method": "transliteration",
+     "note": "transliteration"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|15:15|ys:9783|ys:8634",
@@ -29603,7 +29663,7 @@
    "match_key": "2026-11-29|16:00|ys:102106|ys:1379116",
    "date": "2026-11-29",
    "kickoff_utc": "2026-11-29T16:00:00Z",
-   "competition_ar": "CAF Confederation Cup",
+   "competition_ar": "كأس الكونفدرالية الإفريقية",
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "الصفاقسي",
@@ -29651,7 +29711,17 @@
    "side_correction": "owner correction 2026-12-07: both 365scores' game record and FilGoal's own page put الصفاقسي at home and بلاك بولز away, and the stadium field agrees (ستادي تايب مهيري is الصفاقسي's ground); the sides were recorded the wrong way round from the page order",
    "commentator_state": "announced",
    "channel_ar_previous": "beIN SPORTS XTRA 1",
-   "channel_as_listed": "beIN SPORTS XTRA 1"
+   "channel_as_listed": "beIN SPORTS XTRA 1",
+   "competition_ar_renamed_from": "CAF Confederation Cup",
+   "name_correction_notes": [
+    {
+     "field": "competition_ar",
+     "from": "CAF Confederation Cup",
+     "to": "كأس الكونفدرالية الإفريقية",
+     "method": "attested",
+     "note": "the name the competition is known by in Arabic, not a translation of the English"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|16:00|ys:8695|ys:281467",
@@ -29687,7 +29757,7 @@
    "home_team_id_source": "canon ys:8695",
    "away_team_id_source": "canon ys:281467",
    "canon": "2026-11-29T16:00:00Z|ys:8695|ys:281467",
-   "stadium_ar": "Saracoglu",
+   "stadium_ar": "ملعب ساراك أوغلو",
    "referee_ar": "باتوهان كولاك",
    "legacy_keys": [
     "2026-11-29|16:00|fenerbahce|erzurumspor"
@@ -29702,7 +29772,17 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "beIN SPORTS XTRA 2",
-   "channel_as_listed": "beIN SPORTS XTRA 2"
+   "channel_as_listed": "beIN SPORTS XTRA 2",
+   "stadium_ar_renamed_from": "Saracoglu",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "Saracoglu",
+     "to": "ملعب ساراك أوغلو",
+     "method": "transliteration",
+     "note": "transliteration of Saracoğlu"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|16:15|ys:9941|ys:9851",
@@ -30042,7 +30122,7 @@
    "home_team_id_source": "canon ys:8686",
    "away_team_id_source": "canon ys:6504",
    "canon": "2026-11-29T17:00:00Z|ys:8686|ys:6504",
-   "stadium_ar": "Olimpico",
+   "stadium_ar": "الأولمبي",
    "referee_ar": "غيوسيبي كولو",
    "legacy_keys": [
     "2026-11-29|17:00|roma|monza"
@@ -30057,7 +30137,17 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "Starz Play Sports 1",
-   "channel_as_listed": "Starz Play Sports 1"
+   "channel_as_listed": "Starz Play Sports 1",
+   "stadium_ar_renamed_from": "Olimpico",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "Olimpico",
+     "to": "الأولمبي",
+     "method": "transliteration",
+     "note": "the Arabic form in common use"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|17:30|ys:9910|ys:10205",
@@ -30147,7 +30237,7 @@
    "home_team_id_source": "canon ys:9789",
    "away_team_id_source": "canon ys:8178",
    "canon": "2026-11-29T18:30:00Z|ys:9789|ys:8178",
-   "stadium_ar": "Signal Iduna Park",
+   "stadium_ar": "سيغنال إيدونا بارك",
    "referee_ar": "دانيل شلاغير",
    "channel_primary": "MBC",
    "channel_alt": null,
@@ -30159,7 +30249,17 @@
    "minute": null,
    "commentator_state": "announced",
    "channel_ar_previous": "MBC",
-   "channel_as_listed": "MBC"
+   "channel_as_listed": "MBC",
+   "stadium_ar_renamed_from": "Signal Iduna Park",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "Signal Iduna Park",
+     "to": "سيغنال إيدونا بارك",
+     "method": "transliteration",
+     "note": "transliteration"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|19:00|ys:8464|ys:8611",
@@ -30200,7 +30300,7 @@
    "home_team_id_source": "canon ys:8464",
    "away_team_id_source": "canon ys:8611",
    "canon": "2026-11-29T19:00:00Z|ys:8464|ys:8611",
-   "stadium_ar": "Goffertstadion",
+   "stadium_ar": "غوفيرتستاديون",
    "referee_ar": "ساندير فان دير إييجك",
    "channel_primary": "دبي الرياضية",
    "channel_alt": null,
@@ -30211,7 +30311,17 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "stadium_ar_renamed_from": "Goffertstadion",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "Goffertstadion",
+     "to": "غوفيرتستاديون",
+     "method": "transliteration",
+     "note": "transliteration"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|19:00|ys:102769|ys:164919",
@@ -30267,7 +30377,7 @@
    "match_key": "2026-11-29|19:00|ys:101628|ys:1426272",
    "date": "2026-11-29",
    "kickoff_utc": "2026-11-29T19:00:00Z",
-   "competition_ar": "CAF Confederation Cup",
+   "competition_ar": "كأس الكونفدرالية الإفريقية",
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "اتحاد العاصمة",
@@ -30311,7 +30421,17 @@
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
    "side_correction": "owner correction 2026-12-07: both 365scores' game record and FilGoal's own page put اتحاد العاصمة at home and ريال باماكو away, and the stadium field agrees (ملعب 5 جويلية is اتحاد العاصمة's ground); the sides were recorded the wrong way round from the page order",
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "competition_ar_renamed_from": "CAF Confederation Cup",
+   "name_correction_notes": [
+    {
+     "field": "competition_ar",
+     "from": "CAF Confederation Cup",
+     "to": "كأس الكونفدرالية الإفريقية",
+     "method": "attested",
+     "note": "the name the competition is known by in Arabic, not a translation of the English"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|19:45|ys:10171|ys:9885",
@@ -30504,7 +30624,7 @@
    "home_team_id_source": "canon ys:9773",
    "away_team_id_source": "canon ys:9768",
    "canon": "2026-11-29T20:30:00Z|ys:9773|ys:9768",
-   "stadium_ar": "Dragão",
+   "stadium_ar": "ملعب دراغاو",
    "referee_ar": "جواو بينهايرو",
    "legacy_keys": [
     "2026-11-29|20:30|porto|sporting"
@@ -30517,7 +30637,17 @@
    "source_url": "https://www.ysscores.com/ar/match/5887687/x",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "commentator_state": "announced"
+   "commentator_state": "announced",
+   "stadium_ar_renamed_from": "Dragão",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "Dragão",
+     "to": "ملعب دراغاو",
+     "method": "transliteration",
+     "note": "transliteration of Estádio do Dragão"
+    }
+   ]
   },
   {
    "match_key": "2026-11-30|12:05|ys:1896040|ys:1699506",
@@ -31501,7 +31631,7 @@
    "home_team_id_source": "canon ys:212821",
    "away_team_id_source": "canon ys:10264",
    "canon": "2026-11-30T20:15:00Z|ys:212821|ys:10264",
-   "stadium_ar": "Estádio Municipal de Rio Maior",
+   "stadium_ar": "الملعب البلدي لريو مايور",
    "referee_ar": "أنتونيو نوبري",
    "channel_primary": null,
    "channel_alt": null,
@@ -31511,7 +31641,17 @@
    "source_url": "https://www.ysscores.com/ar/match/5887683/x",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "commentator_state": "unknown"
+   "commentator_state": "unknown",
+   "stadium_ar_renamed_from": "Estádio Municipal de Rio Maior",
+   "name_correction_notes": [
+    {
+     "field": "stadium_ar",
+     "from": "Estádio Municipal de Rio Maior",
+     "to": "الملعب البلدي لريو مايور",
+     "method": "transliteration",
+     "note": "transliteration"
+    }
+   ]
   },
   {
    "match_key": "2026-11-30|20:15|ys:9772|ys:1634",
@@ -32706,7 +32846,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T12:25:45.309Z"
+    "as_of": "2026-12-07T12:29:05.168Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -32720,7 +32860,7 @@
    "referee_ar": "توري هانسن",
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T12:25:45.309Z",
+   "read_at_utc": "2026-12-07T12:29:05.168Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -34227,22 +34367,29 @@
    "match_key": "2026-12-07|12:15|ys:1699506|ys:582823",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 11,
+   "minute": 14,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T12:25:45.309Z",
+   "read_at_utc": "2026-12-07T12:29:05.168Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T12:25:45.309Z"
+    "as_of": "2026-12-07T12:29:05.168Z"
    },
    "score_away": 0,
    "score_home": 2,
    "scorers": {
-    "home": [],
+    "home": [
+     {
+      "player": "Motair Al-Zahrani",
+      "minute": 7,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v20/Athletes/82615"
+     }
+    ],
     "away": []
    },
    "source": "match_channels_projection",
@@ -34251,7 +34398,7 @@
    "state": "worker_derived",
    "stats": null,
    "status": "live",
-   "status_note": "11'",
+   "status_note": "14'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -40264,5 +40411,5 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T12:25:45Z"
+ "updated": "2026-12-07T12:29:05Z"
 }

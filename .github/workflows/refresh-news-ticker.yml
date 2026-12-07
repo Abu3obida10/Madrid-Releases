@@ -21,7 +21,9 @@ on:
   # Owner 2026-12-07 16:19Z: measured, not guessed - the scheduler fired this workflow 13 times all day and the
   # last fire was 15:26:39Z, so the 15-minute cron had been silent for 50 minutes while the file sat at 15:52Z.
   # A data-only commit (news.json plus the log) does not trip this trigger, by design: both paths are ignored.
-  # A kick must touch a file outside the ignore list, and that is what this line is for.
+  # A kick must touch a file outside the ignore list, and that is what this line is for. The kick commit must
+  # also not carry [skip ci]: that marker skips every workflow for the push, so two kick commits carrying it
+  # (18a814b, 8e510f3) fired nothing at all and the file stayed at 15:52Z.
 concurrency:
   # Owner 2026-12-07 (parent): this workflow writes news.json and its own status files and touches nothing the
   # channels lanes own, so sharing their group bought no safety and cost real freshness - the channels lanes push

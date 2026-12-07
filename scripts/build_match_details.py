@@ -766,7 +766,13 @@ def main():
         # one owner per lineup_type: an entry the 365scores lane wrote (source == OWNED_SOURCE) is not overwritten
         # by a FotMob refresh, which would reset it to lastStarting11 / not_read and silently empty the day shard.
         # A real change of state goes through the owner.
-        if is_owned(idx['matches'].get(k)):
+        # Owner 2026-12-08 (parent): ownership is "do not downgrade", not "never replace". Venezia-Sassuolo
+        # 2026-12-07 17:30 kept a 365 entry (lineup_type predicted, checked 15:08Z) while an announced sheet for the
+        # same fixture sat in lineups/ read at 20:26Z, so the served shard said a predicted XI for a match that had
+        # a real team sheet. An announced sheet this run can see replaces a predicted entry; every other 365 entry
+        # stays the owner's, which is what this guard is for.
+        prev_ent = idx['matches'].get(k)
+        if is_owned(prev_ent) and not ((prev_ent or {}).get('lineup_type') == 'predicted' and k in standard):
             kept_owned += 1
             continue
         ent = {'file': None, 'lineup_type': None}
@@ -794,6 +800,13 @@ def main():
         # to drop, and dropping checked_at is how a fresh entry starts claiming to be a fresh read.
         merged = dict(idx['matches'].get(k) or {})
         merged.update(ent)
+        if is_owned(idx['matches'].get(k)) and k in standard:
+            # the entry now describes an announced sheet: the prediction's own fields go with the prediction, and the
+            # source names the sheet that replaced it rather than the one that predicted it.
+            for f in ('source_by_side', 'status_by_side', 'name_script', 'rows', 'read_mode', 'read_age_s'):
+                merged.pop(f, None)
+            merged['source'] = doc.get('lineup_source') or merged.get('source')
+            merged['checked_at'] = doc.get('read_at_utc') or merged.get('checked_at')
         idx['matches'][k] = merged
     idx['counts']['errors'] = sum(1 for v in idx['matches'].values() if v.get('error'))
     idx['counts']['kept_owned_by_365'] = kept_owned

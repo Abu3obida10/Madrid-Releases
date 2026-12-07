@@ -412,3 +412,33 @@ class VoidAndTimeless(unittest.TestCase):
         B.guard_rows([], prev, (), ['2026-12-05|NA|had607ef5|h7070a0d7'])
         with self.assertRaises(ValueError):
             B.guard_rows([], prev, (), ['2026-12-06|15:45|ado-den-haag|excelsior-rotterdam'])
+
+
+class TeamIdRefusal(unittest.TestCase):
+    """Owner 2026-12-07: a CAF fixture carried the Saudi Al Hilal badge because its canon named ys:2529 while its
+    own key named ys:102769. An id is written only where the two agree; where they do not, nothing is drawn."""
+
+    def rec(self, **kw):
+        r = {'match_key': '2026-11-29|19:00|ys:102769|ys:164919', 'canon': '2026-11-29T19:00:00Z|ys:2529|ys:164919',
+             'home_team_id': 2529, 'away_team_id': 164919}
+        r.update(kw)
+        return r
+
+    def test_a_disagreement_refuses_the_side(self):
+        got = B.team_id_refusal(self.rec())
+        self.assertIn('home', got)
+        self.assertNotIn('away', got)
+        self.assertIn('102769', got['home'])
+
+    def test_agreement_refuses_nothing(self):
+        self.assertEqual(B.team_id_refusal(self.rec(canon='2026-11-29T19:00:00Z|ys:102769|ys:164919')), {})
+
+    def test_a_key_without_numeric_ids_refuses_nothing(self):
+        self.assertEqual(B.team_id_refusal({'match_key': '2026-12-06|15:45|ado-den-haag|excelsior-rotterdam',
+                                            'canon': '2026-12-06T15:45:00Z|ys:1|ys:2'}), {})
+
+    def test_the_key_side_reader(self):
+        self.assertEqual(B.key_side_id('2026-11-29|19:00|ys:102769|ys:164919', 'home'), 102769)
+        self.assertEqual(B.key_side_id('2026-11-29|19:00|ys:102769|ys:164919', 'away'), 164919)
+        self.assertIsNone(B.key_side_id('2026-12-06|15:45|ado-den-haag|excelsior-rotterdam', 'home'))
+        self.assertIsNone(B.key_side_id('2026-12-06|15:45|h967e627d|hb0d35517', 'home'))

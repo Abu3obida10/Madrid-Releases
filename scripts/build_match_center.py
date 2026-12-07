@@ -184,6 +184,37 @@ def team_id_from_canon(canon, side):
     return int(m.group(1)) if m else None
 
 
+def key_side_id(match_key, side):
+    """The team id the row's own key names for a side: `date|HH:MM|home|away`, `ys:102769` -> 102769.
+
+    Only a numeric source id is read: a slug, a name or a hash names no id and returns None.
+    """
+    parts = str(match_key or '').split('|')
+    if len(parts) != 4:
+        return None
+    m = re.match(r'^(?:ys|365):(\d+)$', parts[2 if side == 'home' else 3].strip())
+    return int(m.group(1)) if m else None
+
+
+def team_id_refusal(rec):
+    """Where the row's key and its canon name different clubs, and no id may be written.
+
+    Owner 2026-12-07: a CAF fixture carried home_team_id 2529, the Saudi Al Hilal, because its canon said 2529 while
+    its own key said ys:102769 (الهلال السوداني, Omdurman). The key had been corrected and the canon never was, and
+    the id was filled from the stale side, so the card drew a Saudi badge on an African fixture. When the two
+    disagree the id is left empty with the reason on the row: nothing drawn beats the wrong badge, and the
+    disagreement is the thing that has to be fixed. This is the refusal path, not a general applier.
+    """
+    out = {}
+    for side in ('home', 'away'):
+        k = key_side_id(rec.get('match_key'), side)
+        c = team_id_from_canon(rec.get('canon'), side)
+        if k is not None and c is not None and k != c:
+            out[side] = ('match_key names ys:%d, canon names ys:%d: team id left empty until the two agree'
+                         % (k, c))
+    return out
+
+
 def canon_for(kickoff, canon):
     """`canon` is `<kickoff>|<side>|<side>`, so its time must be the kickoff this row publishes."""
     parts = (canon or '').split('|')
@@ -875,6 +906,16 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         if not isinstance(rec.get('channel_others'), list):
             rec['channel_others'] = []
 
+    # an id is written only where the key and the canon agree about which club the side is
+    refused_ids = 0
+    for rec in out:
+        bad = team_id_refusal(rec)
+        for side, why in bad.items():
+            if rec.get(side + '_team_id') is not None or rec.get(side + '_team_id_refused'):
+                rec[side + '_team_id_refused'] = why
+                refused_ids += 1
+            rec[side + '_team_id'] = None
+
     corr = load_corrections()
     corrections_applied = sum(apply_corrections(rec, corr) for rec in out)
     out, merged_keys, merged_rows = dedupe_matches(out)
@@ -924,7 +965,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    live_matched=len(live_for), scorers_matched=len(sc_for),
                    ticks=len(ticks), venue_filled=venue_filled[0], venue_layer=len(vr_rows),
                    referee_from_ys=ys_ref_filled[0], ys_layer=len(ys_rows),
-                   corrections=corrections_applied, merged=len(merged_keys), held=len(held_keys))
+                   corrections=corrections_applied, merged=len(merged_keys), held=len(held_keys),
+                   ids_refused=refused_ids)
     return doc, summary
 
 

@@ -425,8 +425,12 @@ def apply_channels(rec, ch):
     # right to fail a placeholder. A word that says nothing is not a state: it becomes null, and the card says
     # nothing rather than a placeholder.
     if str(rec.get('commentator_state') or '').strip().lower() in PLACEHOLDER_STATES:
-        rec['commentator_state_previous'] = rec['commentator_state']
+        # Owner 2026-12-07 (parent): a placeholder is not a value the row replaced, so it is not kept as one either.
+        # Recording it under commentator_state_previous put "unknown" back into a rendered field and the feed gate
+        # failed the whole centre on 18 rows - the same placeholder one key over. It is dropped, and the row says
+        # nothing about a state it never had.
         rec['commentator_state'] = None
+        rec.pop('commentator_state_previous', None)
     if not rec.get('broadcast_scope'):
         rec['broadcast_scope'] = channel_scope(ch)
     # Owner 2026-12-07: the source is authoritative for the channel line, so the ranks are recomputed on

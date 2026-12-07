@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T12:55:27Z",
+ "updated_at": "2026-12-07T13:03:30Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -3231,7 +3231,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -3361,7 +3360,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -3657,7 +3655,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -6367,7 +6364,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -7337,7 +7333,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -7517,7 +7512,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -7646,7 +7640,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -7785,7 +7778,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -7906,7 +7898,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -8936,7 +8927,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -9207,7 +9197,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -10496,7 +10485,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -10634,7 +10622,6 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": null,
-   "commentator_state_previous": "unknown",
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -11620,8 +11607,7 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null,
-   "commentator_state_previous": "unknown"
+   "commentator_state": null
   },
   {
    "match_key": "2026-12-03|12:30|ys:178269|ys:316469",
@@ -11959,8 +11945,7 @@
    "channel_alt": null,
    "channel_others": [],
    "team_id_note": "correction: ys:101710 is النصر الكويتي; ys:316468 is النصر المصري (h1 النصر المصري - مصر)",
-   "commentator_state": null,
-   "commentator_state_previous": "unknown"
+   "commentator_state": null
   },
   {
    "match_key": "2026-12-03|13:00|ys:5936|ys:6589",
@@ -30932,7 +30917,6 @@
      "note": "transliteration; the stadium has no Arabic name in the data"
     }
    ],
-   "commentator_state_previous": "unknown",
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -31444,8 +31428,7 @@
      "method": "transliteration",
      "note": "transliteration"
     }
-   ],
-   "commentator_state_previous": "unknown"
+   ]
   },
   {
    "match_key": "2026-11-29|13:30|ys:10235|ys:8593",
@@ -34955,7 +34938,6 @@
      "note": "transliteration"
     }
    ],
-   "commentator_state_previous": "unknown",
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
@@ -44450,5 +44432,5 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T12:55:27Z"
+ "updated": "2026-12-07T13:03:30Z"
 }

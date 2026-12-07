@@ -35,6 +35,17 @@ class CommentatorIsAPerson(unittest.TestCase):
         bmc.apply_channels(rec, {'commentator_state': 'unknown'})
         self.assertIsNone(rec['commentator_state'], 'a placeholder is not a state')
 
+    def test_a_placeholder_is_not_kept_as_the_value_it_replaced(self):
+        # Owner 2026-12-07 (parent): recording "unknown" under commentator_state_previous put the placeholder back
+        # into a rendered field one key over, and the feed gate failed the whole centre on 18 rows for it. A
+        # placeholder is not a value the row replaced, so there is nothing to keep.
+        rec = {'match_key': 'x', 'commentator_ar': None, 'commentator_state': 'unknown',
+               'commentator_state_previous': 'unknown'}
+        bmc.apply_channels(rec, {'commentator_state': 'unknown'})
+        self.assertIsNone(rec['commentator_state'])
+        self.assertNotIn('commentator_state_previous', rec,
+                         'the placeholder was kept as the value it replaced')
+
 
 class ServedCentreCarriesNoPlaceholder(unittest.TestCase):
     def setUp(self):

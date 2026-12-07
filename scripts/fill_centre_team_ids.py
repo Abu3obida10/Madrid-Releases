@@ -9,12 +9,19 @@ side whose canon is name-only stays null and is logged.
 """
 import collections
 import json
+import os
 import re
 import sys
 import unicodedata
 
-CT = '/downloads/match_center.json'
-CH = '/downloads/match_channels.json'
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+CT = os.path.join(ROOT, 'match_center.json')
+CH = os.path.join(ROOT, 'match_channels.json')
+
+# Owner 2026-12-07 07:29Z: a side whose canon carries an id that no page supports must stay null, or the fill draws
+# a wrong crest automatically. A row marked canon_suspect is held: the canon it would take the id from is named on
+# the row with the reason, and the fill skips that side instead of trusting it.
 
 
 def norm(s):
@@ -35,15 +42,24 @@ def build_index(rows):
     return idx
 
 
-def main():
-    doc = json.load(open(CT, encoding='utf-8'))
+def main(argv):
+    root = os.environ.get('REPO_ROOT') or ROOT
+    if '--root' in argv:
+        root = argv[argv.index('--root') + 1]
+    write = '--write' in argv
+    only = [argv[i + 1] for i, a in enumerate(argv) if a == '--only']
+    ct_path = os.path.join(root, 'match_center.json')
+    ch_path = os.path.join(root, 'match_channels.json')
+    doc = json.load(open(ct_path, encoding='utf-8'))
     rows = doc.get('matches') or []
-    idx = build_index(json.load(open(CH, encoding='utf-8')).get('matches') or [])
+    idx = build_index(json.load(open(ch_path, encoding='utf-8')).get('matches') or [])
     filled = 0
     left = collections.Counter()
     still = []
     for r in rows:
         if r.get('home_team_id') and r.get('away_team_id'):
+            continue
+        if only and not any(k in only for k in [r.get('match_key') or ''] + list(r.get('legacy_keys') or [])):
             continue
         cand = None
         for k in [r.get('match_key') or ''] + list(r.get('legacy_keys') or []):
@@ -55,8 +71,13 @@ def main():
             if len(c) == 3:
                 cand = idx.get('c|%s|%s' % (c[1], c[2]))
         c = (cand.get('canon') or '').split('|') if cand else []
+        held = r.get('canon_suspect') or (cand or {}).get('canon_suspect')
         for side, pos in (('home', 1), ('away', 2)):
             if r.get(side + '_team_id'):
+                continue
+            if held:
+                left['canon_suspect: the canon names a club no page supports'] += 1
+                still.append((r.get('home_ar'), r.get('away_ar'), side, 'held: %s' % str(held)[:60]))
                 continue
             cid = c[pos] if len(c) == 3 else ''
             if cid.startswith('ys:'):
@@ -70,7 +91,14 @@ def main():
     if not filled:
         print('fill_centre_team_ids: nothing to fill')
         return 0
-    json.dump(doc, open(CT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if not write:
+        print('fill_centre_team_ids: DRY RUN, %d side(s) would be filled from canon; %d left %s'
+              % (filled, sum(left.values()), dict(left)))
+        for s in still[:12]:
+            print('   would leave null: %s x %s (%s, canon %s)' % s)
+        print('re-run with --write')
+        return 0
+    json.dump(doc, open(ct_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     sides = sum(1 for r in rows for s in ('home', 'away') if r.get(s + '_team_id'))
     print('fill_centre_team_ids: %d side(s) filled from canon | %d/%d sides now carry an id | %d left %s'
           % (filled, sides, len(rows) * 2, sum(left.values()), dict(left)))
@@ -80,4 +108,4 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

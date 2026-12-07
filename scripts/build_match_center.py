@@ -355,6 +355,23 @@ def sort_scorers(sc):
     return sc
 
 
+def finalise_scorers(sc, score):
+    """What the card is allowed to print: no goal row without a name, and never more rows for a side than its goals.
+
+    Owner 2026-12-07 (audit): Juventus 2-1 with three home goal rows, El Dakhlia 2-2 with four, and goal rows whose
+    player is null printing a minute with nothing after it. A row no source could name is dropped rather than shown
+    blank, and when a side still carries more rows than its score the extras are dropped, earliest goals surviving.
+    A side with fewer rows than goals is left alone: that is a missing goal, not a contradiction.
+    """
+    for side in ('home', 'away'):
+        rows = [e for e in (sc.get(side) or []) if e.get('player')]
+        n = (score or {}).get(side)
+        if isinstance(n, int) and len(rows) > n:
+            rows = rows[:n]
+        sc[side] = rows
+    return sc
+
+
 def named_goal_count(sc):
     return sum(1 for side in ('home', 'away') for e in (sc.get(side) or []) if e.get('player'))
 
@@ -373,7 +390,8 @@ def apply_scorers(rec, sc_row, tick):
     else:
         chosen = from_tick or from_file
     if chosen:
-        rec['scorers'] = sort_scorers(chosen)
+        score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
+        rec['scorers'] = finalise_scorers(sort_scorers(chosen), score)
 
 
 def guard_rows(out, prev_rows, merged=()):

@@ -329,3 +329,36 @@ class TickScorers(unittest.TestCase):
         B.apply_scorers(rec, file_row, tick)
         self.assertEqual([e['player'] for e in rec['scorers']['home']], ['س'])
         self.assertEqual([e['player'] for e in rec['scorers']['away']], ['ص'])
+
+
+class FinaliseScorers(unittest.TestCase):
+    """Owner 2026-12-07: a card never prints more goal rows for a side than its score, and never a bare minute."""
+
+    def sc(self, home, away):
+        return {'home': list(home), 'away': list(away)}
+
+    def e(self, player, minute, side='home'):
+        return {'player': player, 'minute': minute, 'type': 'goal', 'photo': None, 'side': side}
+
+    def test_a_row_with_no_player_is_dropped(self):
+        got = B.finalise_scorers(self.sc([self.e('أ', 10), self.e(None, 20)], []), {'home': 2, 'away': 0})
+        self.assertEqual([x['player'] for x in got['home']], ['أ'])
+
+    def test_no_more_rows_than_the_score(self):
+        got = B.finalise_scorers(self.sc([self.e('أ', 10), self.e('ب', 20), self.e('ج', 30)], []), {'home': 2, 'away': 0})
+        self.assertEqual([x['minute'] for x in got['home']], [10, 20])
+
+    def test_a_short_side_is_left_alone(self):
+        got = B.finalise_scorers(self.sc([self.e('أ', 10)], []), {'home': 2, 'away': 0})
+        self.assertEqual(len(got['home']), 1)
+
+    def test_no_score_means_no_trimming(self):
+        got = B.finalise_scorers(self.sc([self.e('أ', 10), self.e('ب', 20)], []), {'home': None, 'away': None})
+        self.assertEqual(len(got['home']), 2)
+
+    def test_the_card_block_is_finalised_after_the_sources_are_merged(self):
+        rec = {'score': {'home': 1, 'away': 0}}
+        file_row = {'scorers': [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'},
+                                {'player_name_ar': None, 'side': 'home', 'minute': 20, 'type': 'normal'}]}
+        B.apply_scorers(rec, file_row, None)
+        self.assertEqual([(x['player'], x['minute']) for x in rec['scorers']['home']], [('أ', 10)])

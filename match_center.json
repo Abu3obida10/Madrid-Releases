@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T13:56:03Z",
+ "updated_at": "2026-12-07T14:04:12Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -110,6 +110,13 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 101745,
+    "club": "الأهلي"
    }
   },
   {
@@ -277,6 +284,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -429,6 +442,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -567,6 +586,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -706,6 +731,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -845,6 +876,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -950,6 +987,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -1094,6 +1137,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -1257,6 +1306,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -1402,6 +1457,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -1571,6 +1632,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -1716,6 +1783,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -1858,6 +1931,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الرابطة المصرية",
+    "maps_to": "كأس الرابطة المصرية"
    }
   },
   {
@@ -2009,6 +2088,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -2142,6 +2227,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -2291,6 +2382,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -2469,6 +2566,12 @@
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ألمانيا",
+    "maps_to": "كأس ألمانيا"
    }
   },
   {
@@ -2623,6 +2726,12 @@
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ألمانيا",
+    "maps_to": "كأس ألمانيا"
    }
   },
   {
@@ -2769,6 +2878,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -2933,6 +3048,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الرابطة المصرية",
+    "maps_to": "كأس الرابطة المصرية"
    }
   },
   {
@@ -3092,6 +3213,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -3242,6 +3369,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -3375,6 +3508,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -3541,6 +3680,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفيدرالية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -3674,6 +3819,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -3852,6 +4003,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ألمانيا",
+    "maps_to": "كأس ألمانيا"
    }
   },
   {
@@ -4006,6 +4163,12 @@
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ألمانيا",
+    "maps_to": "كأس ألمانيا"
    }
   },
   {
@@ -4151,6 +4314,12 @@
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -4292,6 +4461,12 @@
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس إيطاليا",
+    "maps_to": "كأس إيطاليا"
    }
   },
   {
@@ -4438,6 +4613,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -4621,6 +4802,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -4803,6 +4990,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -4949,6 +5142,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -5108,6 +5307,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -5266,6 +5471,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -5410,6 +5621,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -5549,6 +5766,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -5695,6 +5918,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -5828,6 +6057,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الرابطة المصرية",
+    "maps_to": "كأس الرابطة المصرية"
    }
   },
   {
@@ -5965,6 +6200,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الرابطة المصرية",
+    "maps_to": "كأس الرابطة المصرية"
    }
   },
   {
@@ -6116,6 +6357,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ألمانيا",
+    "maps_to": "كأس ألمانيا"
    }
   },
   {
@@ -6308,6 +6555,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ألمانيا",
+    "maps_to": "كأس ألمانيا"
    }
   },
   {
@@ -6451,6 +6704,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -6608,6 +6867,13 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -6740,6 +7006,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الرابطة المصرية",
+    "maps_to": "كأس الرابطة المصرية"
    }
   },
   {
@@ -6906,6 +7178,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -7049,6 +7327,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -7172,6 +7456,12 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الرابطة المصرية",
+    "maps_to": "كأس الرابطة المصرية"
    }
   },
   {
@@ -7304,6 +7594,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -7452,6 +7748,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -7631,6 +7933,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -7763,6 +8071,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -7901,6 +8215,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -8021,6 +8341,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -8173,6 +8499,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -8319,6 +8651,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -8471,6 +8809,12 @@
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -8612,6 +8956,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -8765,6 +9115,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 9925,
+    "club": "سيلتيك",
+    "competition_ar": "الدوري الإسكتلندي الممتاز"
    }
   },
   {
@@ -8944,6 +9302,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ألمانيا",
+    "maps_to": "كأس ألمانيا"
    }
   },
   {
@@ -9086,6 +9450,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8548,
+    "club": "رينجرز",
+    "competition_ar": "الدوري الإسكتلندي الممتاز"
    }
   },
   {
@@ -9237,6 +9609,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ألمانيا",
+    "maps_to": "كأس ألمانيا"
    }
   },
   {
@@ -9364,6 +9742,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -9510,6 +9894,12 @@
    "referee_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس إيطاليا",
+    "maps_to": "كأس إيطاليا"
    }
   },
   {
@@ -9664,6 +10054,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -9810,6 +10206,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -9962,6 +10364,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -10091,6 +10499,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -10237,6 +10651,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -10404,6 +10824,13 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -10556,6 +10983,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -10704,6 +11137,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10077,
+    "club": "بوكا جونيورز",
+    "competition_ar": "كأس الأرجنتين"
    }
   },
   {
@@ -10837,6 +11278,14 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10283,
+    "club": "بالميراس",
+    "competition_ar": "الدوري البرازيلي"
    }
   },
   {
@@ -10988,6 +11437,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -11138,6 +11593,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -11289,6 +11750,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -11427,6 +11894,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -11576,6 +12049,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -11720,6 +12199,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -11819,7 +12304,12 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
+   }
   },
   {
    "match_key": "2026-12-03|12:30|ys:178269|ys:316469",
@@ -11940,6 +12430,11 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
    }
   },
   {
@@ -12046,6 +12541,11 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
    }
   },
   {
@@ -12157,7 +12657,12 @@
    "channel_alt": null,
    "channel_others": [],
    "team_id_note": "correction: ys:101710 is النصر الكويتي; ys:316468 is النصر المصري (h1 النصر المصري - مصر)",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
+   }
   },
   {
    "match_key": "2026-12-03|13:00|ys:5936|ys:6589",
@@ -12301,6 +12806,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -12470,6 +12981,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -12608,6 +13125,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
    }
   },
   {
@@ -12756,6 +13279,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
    }
   },
   {
@@ -12900,6 +13429,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -13023,6 +13558,12 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الرابطة المصرية",
+    "maps_to": "كأس الرابطة المصرية"
    }
   },
   {
@@ -13161,6 +13702,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -13308,6 +13855,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
    }
   },
   {
@@ -13497,6 +14050,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -13637,6 +14196,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -13769,6 +14334,12 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الرابطة المصرية",
+    "maps_to": "كأس الرابطة المصرية"
    }
   },
   {
@@ -13910,6 +14481,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -14063,6 +14640,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس إيطاليا",
+    "maps_to": "كأس إيطاليا"
    }
   },
   {
@@ -14209,6 +14792,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -14363,6 +14952,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -14515,6 +15110,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس ملك إسبانيا",
+    "maps_to": "كأس ملك إسبانيا"
    }
   },
   {
@@ -14660,6 +15261,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -14764,7 +15371,12 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
+   }
   },
   {
    "match_key": "2026-12-04|12:30|ys:289696|ys:316494",
@@ -14862,7 +15474,12 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
+   }
   },
   {
    "match_key": "2026-12-04|12:30|ys:316492|ys:101765",
@@ -14982,6 +15599,11 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
    }
   },
   {
@@ -15088,7 +15710,12 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
+   }
   },
   {
    "match_key": "2026-12-04|12:30|ys:101751|ys:178270",
@@ -15188,6 +15815,11 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
    }
   },
   {
@@ -15345,6 +15977,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
    }
   },
   {
@@ -15503,6 +16141,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
    }
   },
   {
@@ -15653,6 +16297,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -15792,6 +16442,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -15935,6 +16591,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
    }
   },
   {
@@ -16073,6 +16735,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفيدرالية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -16224,6 +16892,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -16398,6 +17072,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8637,
+    "club": "غلطة سراي",
+    "competition_ar": "الدوري التركي"
    }
   },
   {
@@ -16534,6 +17216,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
    }
   },
   {
@@ -16697,6 +17385,11 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري النمساوي"
    }
   },
   {
@@ -16835,6 +17528,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
    }
   },
   {
@@ -16968,6 +17667,11 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -17114,6 +17818,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -17250,6 +17960,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -17390,6 +18106,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -17557,6 +18279,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -17679,6 +18407,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -17841,6 +18575,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -17992,6 +18732,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -18156,6 +18902,13 @@
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -18238,6 +18991,13 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -18320,6 +19080,13 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 101745,
+    "club": "الأهلي"
    }
   },
   {
@@ -18383,6 +19150,13 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -18441,6 +19215,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -18496,6 +19277,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 101745,
+    "club": "الأهلي"
    }
   },
   {
@@ -18554,6 +19342,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -18611,6 +19406,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -18661,6 +19463,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 101745,
+    "club": "الأهلي"
    }
   },
   {
@@ -18708,7 +19517,14 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
+   }
   },
   {
    "match_key": "2026-12-20|16:00|ys:101745|ys:102049",
@@ -18777,7 +19593,14 @@
      "why": "kickoff 2027-01-08 17:00 is not the row's 2026-12-20 16:00"
     }
    ],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 101745,
+    "club": "الأهلي"
+   }
   },
   {
    "match_key": "2026-12-20|16:30|ys:9825|ys:10260",
@@ -18835,6 +19658,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -18892,6 +19722,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -18942,6 +19779,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 101745,
+    "club": "الأهلي"
    }
   },
   {
@@ -19000,6 +19844,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -19050,6 +19901,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 101745,
+    "club": "الأهلي"
    }
   },
   {
@@ -19108,6 +19966,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -19166,6 +20031,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -19223,6 +20095,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -19273,6 +20152,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 101745,
+    "club": "الأهلي"
    }
   },
   {
@@ -19347,6 +20233,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -19411,7 +20304,14 @@
      "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 17:00"
     }
    ],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 101745,
+    "club": "الأهلي"
+   }
   },
   {
    "match_key": "2027-01-10|14:00|ys:8633|ys:8581",
@@ -19468,6 +20368,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -19514,7 +20421,14 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 101745,
+    "club": "الأهلي"
+   }
   },
   {
    "match_key": "2027-01-15|17:00|ys:101667|ys:101745",
@@ -19591,6 +20505,13 @@
    "channel_provenance": {
     "source": "carried_forward",
     "source_label": null
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 101745,
+    "club": "الأهلي"
    }
   },
   {
@@ -19649,6 +20570,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -19706,6 +20634,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -19763,6 +20698,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -19821,6 +20763,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10260,
+    "club": "مانشستر يونايتد"
    }
   },
   {
@@ -19878,6 +20827,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -19936,6 +20892,13 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "favourite",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8633,
+    "club": "ريال مدريد"
    }
   },
   {
@@ -20091,6 +21054,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -20173,6 +21142,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -20280,6 +21255,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -20369,6 +21350,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -20435,6 +21422,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -20518,6 +21511,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -20607,6 +21606,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -20698,6 +21703,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -20793,6 +21804,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -20894,6 +21911,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -20978,6 +22001,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -21099,6 +22128,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -21177,6 +22212,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -21261,6 +22302,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -21358,6 +22405,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -21443,6 +22496,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -21540,6 +22599,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -21631,6 +22696,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -21722,6 +22793,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -21805,6 +22882,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -21881,6 +22964,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -21970,6 +23059,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -22036,6 +23131,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -22118,6 +23219,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -22275,6 +23382,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
    }
   },
   {
@@ -22394,6 +23507,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
    }
   },
   {
@@ -22460,6 +23579,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
    }
   },
   {
@@ -22536,6 +23661,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
    }
   },
   {
@@ -22631,6 +23762,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
    }
   },
   {
@@ -22709,6 +23846,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفيدرالية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -22803,6 +23946,12 @@
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفيدرالية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -22885,6 +24034,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفيدرالية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -22968,6 +24123,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23049,6 +24210,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23136,6 +24303,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23247,6 +24420,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23311,6 +24490,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23404,6 +24589,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23491,6 +24682,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23584,6 +24781,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23677,6 +24880,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23757,6 +24966,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23839,6 +25054,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -23931,6 +25152,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -24026,6 +25253,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -24179,6 +25412,14 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8695,
+    "club": "فنربخشة",
+    "competition_ar": "الدوري التركي"
    }
   },
   {
@@ -24335,6 +25576,14 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 9772,
+    "club": "بنيفكا",
+    "competition_ar": "الدوري البرتغالي الممتاز"
    }
   },
   {
@@ -24492,6 +25741,14 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 9773,
+    "club": "بورتو",
+    "competition_ar": "الدوري البرتغالي الممتاز"
    }
   },
   {
@@ -24649,6 +25906,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -24810,6 +26073,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -24947,6 +26216,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -25090,6 +26365,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -25183,6 +26464,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -25264,6 +26551,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -25339,6 +26632,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -25413,6 +26712,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -25488,6 +26793,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -25581,6 +26892,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -25659,6 +26976,14 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 10235,
+    "club": "فينورد",
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -25739,6 +27064,11 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -25828,6 +27158,14 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8640,
+    "club": "آيندهوفن",
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -25886,6 +27224,11 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -26042,6 +27385,14 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 9925,
+    "club": "سيلتيك",
+    "competition_ar": "الدوري الإسكتلندي الممتاز"
    }
   },
   {
@@ -26197,6 +27548,11 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري النرويجي الممتاز"
    }
   },
   {
@@ -26278,6 +27634,11 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري النمساوي"
    }
   },
   {
@@ -26346,6 +27707,11 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري النمساوي"
    }
   },
   {
@@ -26445,6 +27811,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -26526,6 +27898,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -26609,6 +27987,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -26690,6 +28074,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -26778,6 +28168,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -26871,6 +28267,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -26960,6 +28362,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -27052,6 +28460,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -27135,6 +28549,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -27220,6 +28640,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -27330,6 +28756,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -27424,6 +28856,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -27543,6 +28981,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -27623,7 +29067,13 @@
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "referee_ar_previous": "رودي بوكيت"
+   "referee_ar_previous": "رودي بوكيت",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:822400|ys:165086",
@@ -27702,6 +29152,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
    }
   },
   {
@@ -27791,6 +29247,12 @@
    "commentator_provenance": {
     "source": "live_lane_commentator",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
    }
   },
   {
@@ -27888,7 +29350,13 @@
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "referee_ar_previous": "سامويل أويكوندا"
+   "referee_ar_previous": "سامويل أويكوندا",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
+   }
   },
   {
    "match_key": "2026-12-06|19:00|ys:1111245|ys:8153",
@@ -27983,7 +29451,13 @@
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "referee_ar_previous": "كليمينت فرانكلين كبان"
+   "referee_ar_previous": "كليمينت فرانكلين كبان",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:1379116|ys:101628",
@@ -28083,6 +29557,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفيدرالية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -28185,7 +29665,13 @@
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "referee_ar_previous": "دانيل لاري ني أي"
+   "referee_ar_previous": "دانيل لاري ني أي",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفيدرالية",
+    "maps_to": "كأس الكونفيدرالية"
+   }
   },
   {
    "match_key": "2026-12-06|12:15|ys:1114695|ys:8483",
@@ -28259,6 +29745,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -28356,6 +29848,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -28447,6 +29945,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -28513,6 +30017,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
    }
   },
   {
@@ -28628,6 +30138,14 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10188,
+    "club": "بشكتاش",
+    "competition_ar": "الدوري التركي"
    }
   },
   {
@@ -28716,6 +30234,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 9752,
+    "club": "طرابزون",
+    "competition_ar": "الدوري التركي"
    }
   },
   {
@@ -28800,6 +30326,12 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -28868,6 +30400,11 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -28970,6 +30507,14 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8593,
+    "club": "أياكس",
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -29060,12 +30605,17 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
    "match_key": "2026-12-06|15:45|ys:10217|ys:10218",
    "date": "2026-12-06",
-   "kickoff_utc": "2026-12-06T15:45:00Z",
+   "kickoff_utc": null,
    "competition_ar": "الدوري الهولندي",
    "competition_full_ar": null,
    "round_ar": null,
@@ -29083,7 +30633,7 @@
    "score_away": null,
    "minute": null,
    "minute_stale": null,
-   "status_note": "Postponed",
+   "status_note": "مؤجلة",
    "state": "single_source_filgoal_only",
    "channel_disputed": null,
    "channel_ar": null,
@@ -29117,6 +30667,17 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "postponed_reason_ar": "مؤجلة حسب مصدر المباراة",
+   "postponed_source_label": "ysscores",
+   "postponed_source_url": "https://www.ysscores.com/ar/match/5781825/ADO-Den-Haag-vs-Excelsior-Rotterdam",
+   "postponed_source_date": null,
+   "postponed_announced_date": null,
+   "postponed_recorded_at": "2026-12-07T13:57:00Z",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -29214,6 +30775,11 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري النمساوي"
    }
   },
   {
@@ -29313,7 +30879,12 @@
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "referee_ar_previous": "مانويل باومان"
+   "referee_ar_previous": "مانويل باومان",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري النمساوي"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:10014|ys:10011",
@@ -29380,6 +30951,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري النمساوي"
    }
   },
   {
@@ -29479,6 +31055,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 10283,
+    "club": "بالميراس",
+    "competition_ar": "كأس البرازيل"
    }
   },
   {
@@ -29610,7 +31194,12 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": "no_broadcast_info"
+   "commentator_state": "no_broadcast_info",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الثانية المصري"
+   }
   },
   {
    "match_key": "2026-12-05|16:00|ys:101667|ys:102049",
@@ -29712,6 +31301,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفدرالية الإفريقية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -29786,7 +31381,12 @@
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "referee_ar_previous": "وميت وزتورك"
+   "referee_ar_previous": "وميت وزتورك",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري التركي"
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:7800|ys:4681",
@@ -29850,6 +31450,11 @@
    "channel_provenance": {
     "source": "carried_forward",
     "source_label": null
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري التركي"
    }
   },
   {
@@ -29928,6 +31533,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة التونسية المحترفة"
    }
   },
   {
@@ -30001,6 +31611,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري السويسري"
    }
   },
   {
@@ -30061,6 +31676,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة التونسية المحترفة"
    }
   },
   {
@@ -30151,6 +31771,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة التونسية المحترفة"
    }
   },
   {
@@ -30217,7 +31842,12 @@
      "method": "search binding on the exact club name, then the club record's main competition (414, South African Premiership) matching the fixture's competition"
     }
    },
-   "canon_previous": "2026-12-06T13:30:00Z|n:سيويليلي|ys:149599"
+   "canon_previous": "2026-12-06T13:30:00Z|n:سيويليلي|ys:149599",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري جنوب إفريقيا الممتاز"
+   }
   },
   {
    "match_key": "2026-12-06|13:30|ys:53424|ys:49250",
@@ -30304,7 +31934,12 @@
      "method": "search binding on the exact club name, then the club record's main competition (414, South African Premiership) matching the fixture's competition"
     }
    },
-   "canon_previous": "2026-12-06T13:30:00Z|n:تي اس جالاكسي|n:ريتشاردز باي"
+   "canon_previous": "2026-12-06T13:30:00Z|n:تي اس جالاكسي|n:ريتشاردز باي",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري جنوب إفريقيا الممتاز"
+   }
   },
   {
    "match_key": "2026-12-06|15:30|ys:7730|ys:10179",
@@ -30364,6 +31999,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري السويسري"
    }
   },
   {
@@ -30442,6 +32082,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري السويسري"
    }
   },
   {
@@ -30507,6 +32152,11 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري البرتغالي"
    }
   },
   {
@@ -30568,6 +32218,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري البرتغالي"
    }
   },
   {
@@ -30654,6 +32309,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "البطولة المغربية الاحترافية إنوي"
    }
   },
   {
@@ -30717,6 +32377,11 @@
    "channel_provenance": {
     "source": "carried_forward",
     "source_label": null
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الأمريكي"
    }
   },
   {
@@ -30796,6 +32461,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة الجزائرية المحترفة لكرة القدم"
    }
   },
   {
@@ -30862,6 +32532,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "البطولة المغربية الاحترافية إنوي"
    }
   },
   {
@@ -30922,6 +32597,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري البرتغالي"
    }
   },
   {
@@ -31060,7 +32740,13 @@
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "referee_ar_previous": "أدريان كورديرو فيغا"
+   "referee_ar_previous": "أدريان كورديرو فيغا",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
+   }
   },
   {
    "match_key": "2026-12-06|20:00|ys:102036|ys:316657",
@@ -31119,6 +32805,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "البطولة المغربية الاحترافية إنوي"
    }
   },
   {
@@ -31207,7 +32898,12 @@
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "referee_ar_previous": "سيرجيو غيليو"
+   "referee_ar_previous": "سيرجيو غيليو",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري البرتغالي"
+   }
   },
   {
    "match_key": "2026-12-06|12:20|ys:463259|ys:101917",
@@ -31299,6 +32995,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -31391,6 +33092,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -31476,6 +33182,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -31549,6 +33260,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -31613,6 +33329,11 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الأمريكي لكرة القدم"
    }
   },
   {
@@ -31680,6 +33401,11 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الأمريكي لكرة القدم"
    }
   },
   {
@@ -31746,6 +33472,11 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -31813,6 +33544,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -31878,6 +33615,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -31938,6 +33681,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -32004,6 +33752,11 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري القطري"
    }
   },
   {
@@ -32065,6 +33818,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -32131,6 +33890,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفيدرالية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -32193,6 +33958,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
    }
   },
   {
@@ -32254,7 +34025,12 @@
      "method": "transliteration",
      "note": "transliteration"
     }
-   ]
+   ],
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
+   }
   },
   {
    "match_key": "2026-11-29|13:30|ys:10235|ys:8593",
@@ -32327,6 +34103,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10235,
+    "club": "فينورد",
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -32402,6 +34186,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -32463,6 +34253,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -32531,6 +34327,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -32596,6 +34398,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -32661,6 +34469,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -32726,6 +34540,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -32785,6 +34605,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكويتي"
    }
   },
   {
@@ -32850,6 +34675,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -32910,6 +34741,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -32981,6 +34817,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 9925,
+    "club": "سيلتيك",
+    "competition_ar": "الدوري الإسكتلندي الممتاز"
    }
   },
   {
@@ -33042,6 +34886,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -33108,6 +34958,11 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري القطري"
    }
   },
   {
@@ -33178,6 +35033,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "كأس السوبر الإماراتي"
    }
   },
   {
@@ -33240,6 +35100,11 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
    }
   },
   {
@@ -33302,6 +35167,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
    }
   },
   {
@@ -33382,6 +35253,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفدرالية الإفريقية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -33455,6 +35332,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8695,
+    "club": "فنربخشة",
+    "competition_ar": "الدوري التركي"
    }
   },
   {
@@ -33520,6 +35405,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -33578,6 +35469,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي"
    }
   },
   {
@@ -33637,6 +35533,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي"
    }
   },
   {
@@ -33701,6 +35602,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -33766,6 +35673,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي",
+    "maps_to": "الدوري الإنجليزي"
    }
   },
   {
@@ -33827,6 +35740,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكويتي"
    }
   },
   {
@@ -33896,6 +35814,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -33957,6 +35881,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -34043,6 +35973,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الألماني",
+    "maps_to": "الدوري الألماني"
    }
   },
   {
@@ -34119,7 +36055,12 @@
     "source_label": "data/match_venue_ref.json"
    },
    "channel_ar_previous": "دبي الرياضية",
-   "channel_as_listed": "دبي الرياضية"
+   "channel_as_listed": "دبي الرياضية",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الهولندي"
+   }
   },
   {
    "match_key": "2026-11-29|19:00|ys:102769|ys:164919",
@@ -34185,6 +36126,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أفريقيا",
+    "maps_to": "دوري أبطال أفريقيا"
    }
   },
   {
@@ -34257,6 +36204,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الكونفدرالية الإفريقية",
+    "maps_to": "كأس الكونفيدرالية"
    }
   },
   {
@@ -34328,6 +36281,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -34393,6 +36352,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الفرنسي",
+    "maps_to": "الدوري الفرنسي"
    }
   },
   {
@@ -34454,6 +36419,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -34521,6 +36492,14 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 9773,
+    "club": "بورتو",
+    "competition_ar": "الدوري البرتغالي الممتاز"
    }
   },
   {
@@ -34581,6 +36560,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -34650,6 +36634,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -34719,6 +36709,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -34779,6 +36775,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -34848,6 +36849,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -34917,6 +36924,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -34977,6 +36990,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكويتي"
    }
   },
   {
@@ -35045,6 +37063,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -35114,6 +37138,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -35181,6 +37211,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -35250,6 +37285,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -35317,6 +37358,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -35381,6 +37428,14 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 9752,
+    "club": "طرابزون",
+    "competition_ar": "الدوري التركي"
    }
   },
   {
@@ -35442,6 +37497,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكويتي"
    }
   },
   {
@@ -35509,6 +37569,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -35575,6 +37641,14 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10188,
+    "club": "بشكتاش",
+    "competition_ar": "الدوري التركي"
    }
   },
   {
@@ -35643,6 +37717,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -35704,6 +37784,12 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -35769,6 +37855,11 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري البرتغالي"
    }
   },
   {
@@ -35831,6 +37922,14 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 9772,
+    "club": "بنيفكا",
+    "competition_ar": "الدوري البرتغالي الممتاز"
    }
   },
   {
@@ -35888,6 +37987,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإماراتي"
    }
   },
   {
@@ -35953,6 +38057,11 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري القطري"
    }
   },
   {
@@ -36010,6 +38119,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي"
    }
   },
   {
@@ -36076,6 +38190,12 @@
    "referee_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -36130,6 +38250,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري البحريني"
    }
   },
   {
@@ -36186,6 +38311,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي"
    }
   },
   {
@@ -36240,6 +38370,11 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري البحريني"
    }
   },
   {
@@ -36306,7 +38441,12 @@
     "source_label": "data/match_venue_ref.json"
    },
    "channel_ar_previous": "دبي الرياضية",
-   "channel_as_listed": "دبي الرياضية"
+   "channel_as_listed": "دبي الرياضية",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإماراتي"
+   }
   },
   {
    "match_key": "2026-12-04|15:30|ys:101905|ys:203826",
@@ -36363,6 +38503,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري القطري"
    }
   },
   {
@@ -36419,6 +38564,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي"
    }
   },
   {
@@ -36478,6 +38628,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكويتي"
    }
   },
   {
@@ -36531,7 +38686,12 @@
      "why": "kickoff seed 34157189 is not the row's 2026-12-05 14:15"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي"
+   }
   },
   {
    "match_key": "2026-12-05|14:20|ys:150412|ys:101713",
@@ -36588,7 +38748,12 @@
      "why": "kickoff seed 6018595 is not the row's 2026-12-05 14:20"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكويتي"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:8485|ys:9938",
@@ -36640,7 +38805,12 @@
      "why": "kickoff seed 5793994 is not the row's 2026-12-05 15:00"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسكتلندي الممتاز"
+   }
   },
   {
    "match_key": "2026-12-05|15:00|ys:9927|ys:8597",
@@ -36692,7 +38862,12 @@
      "why": "kickoff seed 5793998 is not the row's 2026-12-05 15:00"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسكتلندي الممتاز"
+   }
   },
   {
    "match_key": "2026-12-05|15:30|ys:1803049|ys:101898",
@@ -36745,7 +38920,12 @@
      "why": "kickoff seed 39071212 is not the row's 2026-12-05 15:30"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري القطري"
+   }
   },
   {
    "match_key": "2026-12-05|15:30|ys:53920209|ys:101645",
@@ -36798,7 +38978,12 @@
      "why": "kickoff seed 69868134 is not the row's 2026-12-05 15:30"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي"
+   }
   },
   {
    "match_key": "2026-12-05|16:30|ys:101661|ys:1298364",
@@ -36851,7 +39036,12 @@
      "why": "kickoff seed 16622395 is not the row's 2026-12-05 16:30"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي"
+   }
   },
   {
    "match_key": "2026-12-05|16:35|ys:101711|ys:479157",
@@ -36903,7 +39093,12 @@
      "why": "kickoff seed 6141491 is not the row's 2026-12-05 16:35"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكويتي"
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:1585|ys:4493",
@@ -36994,6 +39189,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري اليوناني"
    }
   },
   {
@@ -37070,6 +39270,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكويتي"
    }
   },
   {
@@ -37090,7 +39295,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T13:56:03.333Z"
+    "as_of": "2026-12-07T14:04:12.087Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -37104,7 +39309,7 @@
    "referee_ar": "توري هانسن",
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T13:56:03.333Z",
+   "read_at_utc": "2026-12-07T14:04:12.087Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -37150,6 +39355,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري النرويجي الممتاز"
    }
   },
   {
@@ -37237,6 +39447,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكويتي"
    }
   },
   {
@@ -37257,7 +39472,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-07T13:56:03.333Z"
+    "as_of": "2026-12-07T14:04:12.087Z"
    },
    "channel_ar": "ثمانية 1",
    "channel_disputed": null,
@@ -37293,9 +39508,15 @@
    },
    "score_home": 0,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T13:56:03.333Z",
-   "minute": 16,
-   "status_note": "16'"
+   "read_at_utc": "2026-12-07T14:04:12.087Z",
+   "minute": 25,
+   "status_note": "24'",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري السعودي",
+    "maps_to": "دوري روشن السعودي"
+   }
   },
   {
    "match_key": "2026-12-07|13:45|ys:102141|ys:176352",
@@ -37351,6 +39572,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -37411,6 +39638,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -37470,6 +39703,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -37549,6 +39788,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -37611,7 +39856,13 @@
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "referee_ar_previous": "دانيلي دوفيري"
+   "referee_ar_previous": "دانيلي دوفيري",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
+   }
   },
   {
    "match_key": "2026-12-07|18:15|ys:101895|ys:101656",
@@ -37664,6 +39915,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -37724,6 +39981,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -37783,6 +40046,12 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإيطالي",
+    "maps_to": "الدوري الإيطالي"
    }
   },
   {
@@ -37839,12 +40108,18 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
    "match_key": "2026-12-23|18:00|ys:8638|ys:8563",
    "date": "2026-12-23",
-   "kickoff_utc": "2026-12-23T18:00:00Z",
+   "kickoff_utc": null,
    "competition_ar": "الدوري اليوناني",
    "competition_full_ar": null,
    "round_ar": null,
@@ -37874,7 +40149,7 @@
    "referee_ar": null,
    "source_url": "https://www.ysscores.com/ar/match/5943312/Olympiacos-Piraeus-vs-AEK-Athens",
    "read_at_utc": "2026-12-05T23:06:52Z",
-   "status_note": "تأجلت",
+   "status_note": "مؤجلة",
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
@@ -37892,6 +40167,20 @@
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "postponed_reason_ar": "مؤجلة حسب مصدر المباراة",
+   "postponed_source_label": "ysscores",
+   "postponed_source_url": "https://www.ysscores.com/ar/match/5943312/Olympiacos-Piraeus-vs-AEK-Athens",
+   "postponed_source_date": null,
+   "postponed_announced_date": null,
+   "postponed_recorded_at": "2026-12-07T13:57:00Z",
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 8638,
+    "club": "أولمبياكوس",
+    "competition_ar": "الدوري اليوناني"
    }
   },
   {
@@ -37934,6 +40223,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
    }
   },
   {
@@ -37976,6 +40271,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
    }
   },
   {
@@ -38018,6 +40319,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
    }
   },
   {
@@ -38060,6 +40367,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
    }
   },
   {
@@ -38102,6 +40415,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
    }
   },
   {
@@ -38144,6 +40463,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
    }
   },
   {
@@ -38176,7 +40501,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-22|15:00|ys:316504|ys:205190",
@@ -38208,7 +40539,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-22|18:00|ys:101752|ys:101757",
@@ -38240,7 +40577,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-22|18:00|ys:687954|ys:316488",
@@ -38272,7 +40615,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-23|15:00|ys:101762|ys:178268",
@@ -38304,7 +40653,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-23|18:00|ys:205189|ys:517894",
@@ -38336,7 +40691,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-23|18:00|ys:80591|ys:101747",
@@ -38368,7 +40729,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-24|18:00|ys:103017|ys:797212",
@@ -38400,7 +40767,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-27|18:00|ys:101754|ys:687954",
@@ -38439,7 +40812,13 @@
     }
    ],
    "legacy_keys": null,
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-27|15:00|ys:101757|ys:316504",
@@ -38471,7 +40850,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-27|15:00|ys:178268|ys:101752",
@@ -38503,7 +40888,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-27|18:00|ys:797212|ys:101762",
@@ -38542,7 +40933,13 @@
     }
    ],
    "legacy_keys": null,
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-28|18:00|ys:517894|ys:80591",
@@ -38581,7 +40978,13 @@
     }
    ],
    "legacy_keys": null,
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-28|15:00|ys:585662|ys:205189",
@@ -38613,7 +41016,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-29|18:00|ys:101747|ys:608449",
@@ -38652,7 +41061,13 @@
     }
    ],
    "legacy_keys": null,
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-29|15:00|ys:205190|ys:139526",
@@ -38684,7 +41099,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "match_key": "2026-12-29|15:00|ys:316488|ys:103017",
@@ -38716,7 +41137,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "alias_patch": null,
@@ -38787,7 +41214,12 @@
      "why": "kickoff postponed 2026-12-05 is not the row's 2026-12-08 NA"
     }
    ],
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري جنوب إفريقيا الممتاز"
+   }
   },
   {
    "alias_patch": null,
@@ -38827,17 +41259,17 @@
    "match_key": "2026-12-07|12:15|ys:1699506|ys:582823",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 81,
+   "minute": 89,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T13:56:03.333Z",
+   "read_at_utc": "2026-12-07T14:04:12.087Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T13:56:03.333Z"
+    "as_of": "2026-12-07T14:04:12.087Z"
    },
    "score_away": 0,
    "score_home": 2,
@@ -38858,7 +41290,7 @@
    "state": "worker_derived",
    "stats": null,
    "status": "live",
-   "status_note": "80'",
+   "status_note": "88'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -38870,6 +41302,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -38942,6 +41379,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -39015,6 +41457,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -39088,6 +41536,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -39163,6 +41617,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
    }
   },
   {
@@ -39228,7 +41688,13 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -39293,7 +41759,13 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -39358,7 +41830,13 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -39423,7 +41901,13 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -39488,7 +41972,13 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -39553,7 +42043,13 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -39626,6 +42122,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -39699,6 +42201,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -39772,6 +42280,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -39845,6 +42359,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -39918,6 +42438,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -39991,6 +42517,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -40064,6 +42596,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -40137,6 +42675,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -40202,7 +42746,13 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -40267,7 +42817,13 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -40332,7 +42888,13 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -40397,7 +42959,12 @@
    "team_id_note": null,
    "kickoff_state": "corroborated",
    "status_raw": "two-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "البطولة المغربية الاحترافية إنوي"
+   }
   },
   {
    "alias_patch": null,
@@ -40472,6 +43039,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
    }
   },
   {
@@ -40545,6 +43118,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -40618,6 +43197,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -40691,6 +43276,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -40764,6 +43355,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -40837,6 +43434,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -40902,7 +43505,13 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس الاتحاد الإنجليزي",
+    "maps_to": "كأس الاتحاد الإنجليزي"
+   }
   },
   {
    "alias_patch": null,
@@ -40973,6 +43582,11 @@
    "channel_provenance": {
     "source": "carried_forward",
     "source_label": null
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري التركي الممتاز"
    }
   },
   {
@@ -41038,7 +43652,12 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري البرتغالي الممتاز"
+   }
   },
   {
    "alias_patch": null,
@@ -41071,7 +43690,7 @@
    "kickoff_conflict_source": null,
    "kickoff_source": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-07T17:00:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-07|17:00|ys:316652|ys:102032"
    ],
@@ -41098,12 +43717,23 @@
    "stadium_ar": null,
    "state": "not_started",
    "stats": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "postponed",
+   "status_note": "مؤجلة",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "postponed_reason_ar": "تأجيل مباراة الدورة التاسعة من البطولة الوطنية الاحترافية",
+   "postponed_source_label": "Le360",
+   "postponed_source_url": null,
+   "postponed_source_date": "2026-12-05",
+   "postponed_announced_date": null,
+   "postponed_recorded_at": "2026-12-07T13:56:00Z",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري المغربي"
+   }
   },
   {
    "alias_patch": null,
@@ -41136,7 +43766,7 @@
    "kickoff_conflict_source": null,
    "kickoff_source": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-07T17:00:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-07|17:00|ys:102049|ys:102033"
    ],
@@ -41163,12 +43793,23 @@
    "stadium_ar": null,
    "state": "not_started",
    "stats": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "postponed",
+   "status_note": "مؤجلة",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "postponed_reason_ar": "تأجيل مباراة الدورة التاسعة من البطولة الوطنية الاحترافية",
+   "postponed_source_label": "Le360",
+   "postponed_source_url": null,
+   "postponed_source_date": "2026-12-05",
+   "postponed_announced_date": null,
+   "postponed_recorded_at": "2026-12-07T13:56:00Z",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري المغربي"
+   }
   },
   {
    "alias_patch": null,
@@ -41201,7 +43842,7 @@
    "kickoff_conflict_source": null,
    "kickoff_source": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-07T17:00:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-07|17:00|ys:102035|ys:102042"
    ],
@@ -41228,12 +43869,23 @@
    "stadium_ar": null,
    "state": "not_started",
    "stats": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "postponed",
+   "status_note": "مؤجلة",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "postponed_reason_ar": "تأجيل مباراة الدورة التاسعة من البطولة الوطنية الاحترافية",
+   "postponed_source_label": "Le360",
+   "postponed_source_url": null,
+   "postponed_source_date": "2026-12-05",
+   "postponed_announced_date": null,
+   "postponed_recorded_at": "2026-12-07T13:56:00Z",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري المغربي"
+   }
   },
   {
    "alias_patch": null,
@@ -41266,7 +43918,7 @@
    "kickoff_conflict_source": null,
    "kickoff_source": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-07T17:00:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-07|17:00|ys:102043|ys:1233515"
    ],
@@ -41293,12 +43945,23 @@
    "stadium_ar": null,
    "state": "not_started",
    "stats": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "postponed",
+   "status_note": "مؤجلة",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "postponed_reason_ar": "تأجيل مباراة الدورة التاسعة من البطولة الوطنية الاحترافية",
+   "postponed_source_label": "Le360",
+   "postponed_source_url": null,
+   "postponed_source_date": "2026-12-05",
+   "postponed_announced_date": null,
+   "postponed_recorded_at": "2026-12-07T13:56:00Z",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري المغربي"
+   }
   },
   {
    "alias_patch": null,
@@ -41331,7 +43994,7 @@
    "kickoff_conflict_source": null,
    "kickoff_source": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-07T16:00:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-07|16:00|ys:101636|ys:101633"
    ],
@@ -41358,12 +44021,23 @@
    "stadium_ar": null,
    "state": "not_started",
    "stats": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "postponed",
+   "status_note": "مؤجلة",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "postponed_reason_ar": "تأجيل مباراة الدورة الثانية عشرة بسبب ارتباطات الأندية بالمشاركات الإفريقية",
+   "postponed_source_label": "akhbrcom + 365Scores",
+   "postponed_source_url": null,
+   "postponed_source_date": "2026-12-03",
+   "postponed_announced_date": null,
+   "postponed_recorded_at": "2026-12-07T13:56:00Z",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة المحترفة الجزائرية الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -41396,7 +44070,7 @@
    "kickoff_conflict_source": null,
    "kickoff_source": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-07T16:00:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-07|16:00|ys:6353|ys:316399"
    ],
@@ -41423,12 +44097,23 @@
    "stadium_ar": null,
    "state": "not_started",
    "stats": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "postponed",
+   "status_note": "مؤجلة",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "postponed_reason_ar": "تأجيل مباراة الدورة الثانية عشرة بسبب ارتباطات الأندية بالمشاركات الإفريقية",
+   "postponed_source_label": "akhbrcom + 365Scores",
+   "postponed_source_url": null,
+   "postponed_source_date": "2026-12-03",
+   "postponed_announced_date": null,
+   "postponed_recorded_at": "2026-12-07T13:56:00Z",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة المحترفة الجزائرية الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -41461,7 +44146,7 @@
    "kickoff_conflict_source": null,
    "kickoff_source": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-07T16:00:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-07|16:00|ys:319205|ys:101628"
    ],
@@ -41488,12 +44173,23 @@
    "stadium_ar": null,
    "state": "not_started",
    "stats": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "postponed",
+   "status_note": "مؤجلة",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "postponed_reason_ar": "تأجيل مباراة الدورة الثانية عشرة بسبب ارتباطات الأندية بالمشاركات الإفريقية",
+   "postponed_source_label": "akhbrcom + 365Scores",
+   "postponed_source_url": null,
+   "postponed_source_date": "2026-12-03",
+   "postponed_announced_date": null,
+   "postponed_recorded_at": "2026-12-07T13:56:00Z",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة المحترفة الجزائرية الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -41566,6 +44262,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -41639,6 +44341,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -41712,6 +44420,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -41785,6 +44499,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "كأس العالم تحت 17 سنة",
+    "maps_to": "كأس العالم تحت 17 سنة"
    }
   },
   {
@@ -41854,6 +44574,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري السوبر الدنماركي"
    }
   },
   {
@@ -41927,6 +44652,14 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "away",
+    "ys_id": 8548,
+    "club": "رينجرز",
+    "competition_ar": "الدوري الإسكتلندي الممتاز"
    }
   },
   {
@@ -41996,6 +44729,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري اليوناني"
    }
   },
   {
@@ -42065,6 +44803,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري الكرواتي الممتاز"
    }
   },
   {
@@ -42134,6 +44877,11 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري البولندي الممتاز"
    }
   },
   {
@@ -42199,7 +44947,12 @@
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري السوداني الممتاز"
+   }
   },
   {
    "alias_patch": null,
@@ -42267,7 +45020,13 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "alias_patch": null,
@@ -42335,7 +45094,13 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "alias_patch": null,
@@ -42403,7 +45168,13 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_announced_yet"
+   "commentator_state": "not_announced_yet",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري المصري",
+    "maps_to": "دوري ORA"
+   }
   },
   {
    "alias_patch": null,
@@ -42484,6 +45255,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -42565,6 +45342,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا للنخبة",
+    "maps_to": "دوري أبطال آسيا للنخبة"
    }
   },
   {
@@ -42642,6 +45425,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -42719,6 +45508,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -42796,6 +45591,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال الخليج"
    }
   },
   {
@@ -42873,6 +45673,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال الخليج"
    }
   },
   {
@@ -42950,6 +45755,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال الخليج"
    }
   },
   {
@@ -43027,6 +45837,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -43104,6 +45919,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -43181,6 +46001,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري الدرجة الأولى السعودي"
    }
   },
   {
@@ -43250,7 +46075,13 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإنجليزي | الدرجة الأولى",
+    "maps_to": "تشامبيون شيب"
+   }
   },
   {
    "alias_patch": null,
@@ -43319,7 +46150,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -43388,7 +46224,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -43457,7 +46298,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -43526,7 +46372,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -43595,7 +46446,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -43672,6 +46528,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -43749,6 +46611,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال أوروبا",
+    "maps_to": "دوري أبطال أوروبا"
    }
   },
   {
@@ -43822,6 +46690,12 @@
    "channel_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "الدوري الإسباني",
+    "maps_to": "الدوري الإسباني"
    }
   },
   {
@@ -43899,6 +46773,14 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "followed_club",
+   "follow_evidence": {
+    "side": "home",
+    "ys_id": 10283,
+    "club": "بالميراس",
+    "competition_ar": "كأس الإنتركونتيننتال للأندية"
    }
   },
   {
@@ -43976,6 +46858,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -44053,6 +46941,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -44130,6 +47024,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -44207,6 +47107,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -44284,6 +47190,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -44361,6 +47273,12 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": true,
+   "follow_reason": "competition",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال آسيا 2",
+    "maps_to": "دوري أبطال آسيا 2"
    }
   },
   {
@@ -44438,6 +47356,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال الخليج"
    }
   },
   {
@@ -44515,6 +47438,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال الخليج"
    }
   },
   {
@@ -44592,6 +47520,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "دوري أبطال الخليج"
    }
   },
   {
@@ -44661,7 +47594,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة التونسية المحترفة"
+   }
   },
   {
    "alias_patch": null,
@@ -44738,6 +47676,11 @@
    "commentator_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json"
+   },
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة التونسية المحترفة"
    }
   },
   {
@@ -44807,7 +47750,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -44876,7 +47824,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -44945,7 +47898,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -45014,7 +47972,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -45083,7 +48046,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": "not_listed"
+   "commentator_state": "not_listed",
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي الدرجة الأولى"
+   }
   },
   {
    "alias_patch": null,
@@ -45152,7 +48120,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الدوري العراقي"
+   }
   },
   {
    "alias_patch": null,
@@ -45221,7 +48194,12 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": null
+   "commentator_state": null,
+   "followed": false,
+   "follow_reason": "competition_not_followed",
+   "follow_evidence": {
+    "competition_ar": "الرابطة التونسية المحترفة"
+   }
   }
  ],
  "commentators_checked_at": "2026-12-05T23:01:56Z",
@@ -45271,5 +48249,30 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T13:56:03Z"
+ "updated": "2026-12-07T14:04:12Z",
+ "follow_filter": {
+  "decided_at": "2026-12-07T14:04:12Z",
+  "alias_table": {
+   "schema": "competition-alias-table/4",
+   "sha256": "85eb8d2b2d9a4829ef4c0d4977e73740e9a71662f572f999bbc4a100cb50cbab",
+   "competitions_followed": 34
+  },
+  "club_file": {
+   "schema": "follow-filter-clubs/2",
+   "sha256": "1490c31b199a5d62ad46a2bfa5285805264e69997ffafd9c33ad3e1c79e8c3d4",
+   "favourites": 3,
+   "followed_clubs": 30
+  },
+  "rows": 495,
+  "shown": 365,
+  "hidden": 130,
+  "unclassified": 0,
+  "reasons": {
+   "favourite": 34,
+   "competition": 306,
+   "followed_club": 25,
+   "competition_not_followed": 130,
+   "unclassified": 0
+  }
+ }
 }

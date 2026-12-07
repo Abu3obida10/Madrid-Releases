@@ -1,80 +1,4 @@
---59825258b7517698368e6d7c0520859342ee41d9bdd5d0226b015046f84c
-Content-Disposition: form-data; name="rss.js"
-
-// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
-// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
-// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
-
-export const RSS_FEEDS = [
-  { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },
-  { channel:'youm7_sport', title:'اليوم السابع - رياضة', url:'https://www.youm7.com/rss/SectionRss?SectionID=298' },
-  { channel:'mountakhab',  title:'المنتخب المغربي', url:'https://almountakhab.com/rss' },
-];
-
-const AR_MONTHS = { 'يناير':0,'فبراير':1,'مارس':2,'أبريل':3,'ابريل':3,'مايو':4,'يونيو':5,'يوليو':6,'أغسطس':7,'اغسطس':7,'سبتمبر':8,'أكتوبر':9,'اكتوبر':9,'نوفمبر':10,'ديسمبر':11 };
-
-// "السبت، 05 ديسمبر 2026 06:30 ص"  -> epoch ms (Egypt local, UTC+2)
-export function parseArabicDate(s){
-  if(!s) return NaN;
-  const t=String(s).replace(/[\u200f\u200e]/g,'').trim();
-  const m=t.match(/(\d{1,2})\s+([^\s\d]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([صم]|AM|PM)?/);
-  if(!m) return NaN;
-  const mon=AR_MONTHS[m[2]];
-  if(mon===undefined) return NaN;
-  let hh=+m[4]; const ap=m[7];
-  if(ap==='ص'&&hh===12) hh=0;
-  if(ap==='م'&&hh<12) hh+=12;
-  return Date.UTC(+m[3],mon,+m[1],hh-2,+m[5],m[6]?+m[6]:0);
-}
-
-export function unesc(s){
-  return String(s||'')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
-    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
-    .replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
-    .replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d))
-    .replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
-}
-
-function tag(block,name){
-  const m=block.match(new RegExp('<'+name+'[^>]*>([\\s\\S]*?)</'+name+'>','i'));
-  return m?unesc(m[1]):'';
-}
-
-export function parseRss(xml, feed){
-  const out=[];
-  const blocks=String(xml||'').match(/<item[ >][\s\S]*?<\/item>/gi)||[];
-  for(const b of blocks){
-    const title=tag(b,'title'); const link=tag(b,'link')||tag(b,'guid');
-    const raw=tag(b,'pubDate')||tag(b,'dc:date')||tag(b,'published');
-    let t=Date.parse(raw);
-    if(!isFinite(t)) t=parseArabicDate(raw);
-    if(!title||!isFinite(t)) continue;
-    out.push({ id:'rss:'+feed.channel+':'+(link||title).slice(0,120), channel:feed.channel,
-      channel_title:feed.title, post_time_utc:new Date(t).toISOString(), text:title.slice(0,400),
-      link:link||'', raw_date:raw });
-  }
-  return out;
-}
-
-export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
-  const all=[];
-  await Promise.all(RSS_FEEDS.map(async f=>{
-    try{
-      const r=await fetchImpl(f.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; madrid-live-rss/1.0)'},signal:AbortSignal.timeout(8000)});
-      if(r.status!==200) return;
-      const xml=await r.text();
-      for(const it of parseRss(xml,f)) if(nowMs-Date.parse(it.post_time_utc)<=windowMs) all.push(it);
-    }catch(e){}
-  }));
-  return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
-}
---59825258b7517698368e6d7c0520859342ee41d9bdd5d0226b015046f84c
-Content-Disposition: form-data; name="sources.js"
-
-export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "AlwanSports", "title": "Alwan Sports", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "sport_news_6", "title": "أخبار كرة القدم | sport news", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "RealMadridWorldHD", "title": "عالم ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Milan_Arabic", "title": "🔴 ميلان بالعربية ⚫️", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "Madrid50k", "title": "ريال مدريد بالعربية️️³⁶. ¹⁵🏆", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ReallMadridNews", "title": "ريال مدريد نيوز", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "RealMadridNewsHD", "title": "ريال مدريد نيوز HD", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Arsenal_Arabic_Channel", "title": "ارسنال بالعربي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Ahly_News72", "title": "الاهلي المصري | Al Ahly News", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "PSG_Arabic_3", "title": "باريس سان جيرمان بالعربية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "mercato077", "title": "ميركاتو - Mercato", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "koraa_plus11", "title": "كورة بلس", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "c77m2", "title": "أخبار الكورة", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "news_koora", "title": "اخبار كرة القدم العالمية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "arab_football", "title": "اخبار كرة العرب", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ahlinews7", "title": "أخبار الأهلي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "SPLHD", "title": "الدوري السعودي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}, {"handle": "infosat44", "title": "SERVERS SHARING INFO SAT", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ZTT9I", "title": "اخبار ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "OWSR_3", "title": "OWSR", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "connecttechnologyplus", "title": "Connect technology Plus", "cadence_s": 60, "role": "news, corroboration only"}]};
-
---59825258b7517698368e6d7c0520859342ee41d9bdd5d0226b015046f84c
+--8c56ab08589ea1210574380fffaae842f574be0b607e0d346b51b57afd1d
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -533,7 +457,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const stale_ms=lastOk?now-lastOk:null;
     const ys_urls_n=__ysApply(rows,this.st.ysu,now);
     const baseAge=src.updated_at?Math.max(0,now-Date.parse(src.updated_at)):null;
-    const doc=Object.assign({},src,{updated_at:new Date(now).toISOString(),rows,derive_ms:-1,
+    const doc=Object.assign({},src,{updated_at:(src.updated_at||new Date(now).toISOString()),served_utc:new Date(now).toISOString(),derived_at:new Date(now).toISOString(),rows,derive_ms:-1,
       status_enum:['not_started','live','finished','scheduled','postponed'],
       note:((src.note||'')+' Status also takes "scheduled" and "postponed" - the values the base publishes; status_enum lists the full set.'),
       derived:'worker-request-time',base_updated_at:src.updated_at||null,
@@ -1548,7 +1472,7 @@ async function __lvRepoFresh(env, file, stored) {
   try { text = await __ghRaw(file); } catch (e) { text = null; }
   if (!text || !text.trim().length) return null;
   let stamp = null;
-  try { const j = JSON.parse(text); stamp = j.updated_at || j.updated || j.generated_at || null; } catch (e) { return null; }
+  try { const j = JSON.parse(text); stamp = j.updated_at || j.updated || j.generated_at || j.generated_utc || j.cycle_at || null; } catch (e) { return null; }
   // v8.7 (parent 01:09Z): content decides, not the stamp. The publisher rewrote match_channels.json
   // (crests added, 725,634 -> 775,827 bytes) without moving updated_at, so a stamp-only comparison kept
   // serving the older KV copy with zero crests. Identical bytes are the only reason to fall back.
@@ -1556,10 +1480,10 @@ async function __lvRepoFresh(env, file, stored) {
   if (stored && stored.sha256 && stored.sha256 === hash) return null;
   const cyc = await __lvCycle(env);
   const etag = `"${hash}"`;
-  const headers = { "x-file": file, "x-published-at": stamp || new Date().toISOString(), "x-content-sha256": hash, "x-cycle-at": cyc || "", "x-source": "repo-fresh", etag, "cache-control": "no-store" };
+  const headers = { "x-file": file, "x-published-at": stamp || "", "x-content-sha256": hash, "x-cycle-at": cyc || "", "x-source": "repo-fresh", etag, "cache-control": "no-store" };
   return new Response(text, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose } });
 }
-const __REPO_FRESH = new Set(["lineups_index.json","match_details/index.json","player_names_ar.json","competition_standings.json","competition_scorers.json","crests_by_id.json","match_center.json","match_live.json","match_scorers.json","league_scorers.json","match_channels.json","team_crests.json","favorites_fixtures.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","cycle_decisions.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","live_ticks.json","news.json"]);
+const __REPO_FRESH = new Set(["cycle_stamp.json","lineups_index.json","match_details/index.json","player_names_ar.json","competition_standings.json","competition_scorers.json","crests_by_id.json","match_center.json","match_live.json","match_scorers.json","league_scorers.json","match_channels.json","team_crests.json","favorites_fixtures.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","cycle_decisions.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","live_ticks.json","news.json"]);
 
 /* 2026-12-08 (parent 01:37Z): a served file must not present a generation-time clock as the current one. live_ticks.json sat at 23:13:54Z while its own body still said age_s: 1 and paused: false, values frozen when it was written. So every serve stamps itself: served_utc is when these bytes left the worker, and age/staleness/paused are computed from the file own data stamp at read time. */ const __LV_SERVE_STAMP=new Set(["live_ticks.json"]); const __LV_LIVE_STALE_S=300; async function __lvStamp(u,resp){ try{ if(!resp||!resp.body) return resp; const nm=u.pathname.indexOf("/v1/file/")===0?decodeURIComponent(u.pathname.slice(9)):""; if(!__LV_SERVE_STAMP.has(nm)) return resp; const text=await resp.clone().text(); const j=JSON.parse(text); if(!j||typeof j!=="object"||Array.isArray(j)) return resp; const now=Date.now(); const fileAt=Date.parse(j.generated_utc||j.updated_at||""); const dataAt=Date.parse(j.last_poll_utc||j.generated_utc||j.updated_at||""); const fileAge=isFinite(fileAt)?Math.max(0,Math.round((now-fileAt)/1000)):null; const dataAge=isFinite(dataAt)?Math.max(0,Math.round((now-dataAt)/1000)):null; const stale=fileAge===null||fileAge>__LV_LIVE_STALE_S||(dataAge!==null&&dataAge>__LV_LIVE_STALE_S); const wasPaused=j.paused===true; const out=Object.assign({},j,{served_utc:new Date(now).toISOString(),file_age_s:fileAge,age_s:dataAge,stale_ms:dataAge===null?null:dataAge*1000,paused:wasPaused||stale,paused_at_generation:wasPaused,lane_state:stale?"stale":(wasPaused?"paused":"live"),stale_after_s:__LV_LIVE_STALE_S}); const h=new Headers(resp.headers); h.set("x-served-at",out.served_utc); h.set("x-served-stamp","serve-time"); h.delete("etag"); h.delete("x-content-sha256"); h.set("cache-control","no-store"); return new Response(JSON.stringify(out),{status:200,headers:h}); }catch(e){ return resp; } } async function liveRoutes(req, env, u) {
   let p = u.pathname.replace(/\/+$/, "") || "/";
@@ -1759,7 +1683,7 @@ const __REPO_FRESH = new Set(["lineups_index.json","match_details/index.json","p
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose } });
 }
---59825258b7517698368e6d7c0520859342ee41d9bdd5d0226b015046f84c
+--8c56ab08589ea1210574380fffaae842f574be0b607e0d346b51b57afd1d
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -1852,7 +1776,7 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---59825258b7517698368e6d7c0520859342ee41d9bdd5d0226b015046f84c
+--8c56ab08589ea1210574380fffaae842f574be0b607e0d346b51b57afd1d
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -1975,7 +1899,7 @@ export function resolve(rows, events, idx, nowMs){
   return byKey;
 }
 
---59825258b7517698368e6d7c0520859342ee41d9bdd5d0226b015046f84c
+--8c56ab08589ea1210574380fffaae842f574be0b607e0d346b51b57afd1d
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -2058,4 +1982,80 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---59825258b7517698368e6d7c0520859342ee41d9bdd5d0226b015046f84c--
+--8c56ab08589ea1210574380fffaae842f574be0b607e0d346b51b57afd1d
+Content-Disposition: form-data; name="rss.js"
+
+// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
+// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
+// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
+
+export const RSS_FEEDS = [
+  { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },
+  { channel:'youm7_sport', title:'اليوم السابع - رياضة', url:'https://www.youm7.com/rss/SectionRss?SectionID=298' },
+  { channel:'mountakhab',  title:'المنتخب المغربي', url:'https://almountakhab.com/rss' },
+];
+
+const AR_MONTHS = { 'يناير':0,'فبراير':1,'مارس':2,'أبريل':3,'ابريل':3,'مايو':4,'يونيو':5,'يوليو':6,'أغسطس':7,'اغسطس':7,'سبتمبر':8,'أكتوبر':9,'اكتوبر':9,'نوفمبر':10,'ديسمبر':11 };
+
+// "السبت، 05 ديسمبر 2026 06:30 ص"  -> epoch ms (Egypt local, UTC+2)
+export function parseArabicDate(s){
+  if(!s) return NaN;
+  const t=String(s).replace(/[\u200f\u200e]/g,'').trim();
+  const m=t.match(/(\d{1,2})\s+([^\s\d]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([صم]|AM|PM)?/);
+  if(!m) return NaN;
+  const mon=AR_MONTHS[m[2]];
+  if(mon===undefined) return NaN;
+  let hh=+m[4]; const ap=m[7];
+  if(ap==='ص'&&hh===12) hh=0;
+  if(ap==='م'&&hh<12) hh+=12;
+  return Date.UTC(+m[3],mon,+m[1],hh-2,+m[5],m[6]?+m[6]:0);
+}
+
+export function unesc(s){
+  return String(s||'')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
+    .replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d))
+    .replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function tag(block,name){
+  const m=block.match(new RegExp('<'+name+'[^>]*>([\\s\\S]*?)</'+name+'>','i'));
+  return m?unesc(m[1]):'';
+}
+
+export function parseRss(xml, feed){
+  const out=[];
+  const blocks=String(xml||'').match(/<item[ >][\s\S]*?<\/item>/gi)||[];
+  for(const b of blocks){
+    const title=tag(b,'title'); const link=tag(b,'link')||tag(b,'guid');
+    const raw=tag(b,'pubDate')||tag(b,'dc:date')||tag(b,'published');
+    let t=Date.parse(raw);
+    if(!isFinite(t)) t=parseArabicDate(raw);
+    if(!title||!isFinite(t)) continue;
+    out.push({ id:'rss:'+feed.channel+':'+(link||title).slice(0,120), channel:feed.channel,
+      channel_title:feed.title, post_time_utc:new Date(t).toISOString(), text:title.slice(0,400),
+      link:link||'', raw_date:raw });
+  }
+  return out;
+}
+
+export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
+  const all=[];
+  await Promise.all(RSS_FEEDS.map(async f=>{
+    try{
+      const r=await fetchImpl(f.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; madrid-live-rss/1.0)'},signal:AbortSignal.timeout(8000)});
+      if(r.status!==200) return;
+      const xml=await r.text();
+      for(const it of parseRss(xml,f)) if(nowMs-Date.parse(it.post_time_utc)<=windowMs) all.push(it);
+    }catch(e){}
+  }));
+  return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
+}
+--8c56ab08589ea1210574380fffaae842f574be0b607e0d346b51b57afd1d
+Content-Disposition: form-data; name="sources.js"
+
+export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "AlwanSports", "title": "Alwan Sports", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "sport_news_6", "title": "أخبار كرة القدم | sport news", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "RealMadridWorldHD", "title": "عالم ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Milan_Arabic", "title": "🔴 ميلان بالعربية ⚫️", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "Madrid50k", "title": "ريال مدريد بالعربية️️³⁶. ¹⁵🏆", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ReallMadridNews", "title": "ريال مدريد نيوز", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "RealMadridNewsHD", "title": "ريال مدريد نيوز HD", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Arsenal_Arabic_Channel", "title": "ارسنال بالعربي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Ahly_News72", "title": "الاهلي المصري | Al Ahly News", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "PSG_Arabic_3", "title": "باريس سان جيرمان بالعربية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "mercato077", "title": "ميركاتو - Mercato", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "koraa_plus11", "title": "كورة بلس", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "c77m2", "title": "أخبار الكورة", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "news_koora", "title": "اخبار كرة القدم العالمية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "arab_football", "title": "اخبار كرة العرب", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ahlinews7", "title": "أخبار الأهلي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "SPLHD", "title": "الدوري السعودي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}, {"handle": "infosat44", "title": "SERVERS SHARING INFO SAT", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ZTT9I", "title": "اخبار ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "OWSR_3", "title": "OWSR", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "connecttechnologyplus", "title": "Connect technology Plus", "cadence_s": 60, "role": "news, corroboration only"}]};
+
+--8c56ab08589ea1210574380fffaae842f574be0b607e0d346b51b57afd1d--

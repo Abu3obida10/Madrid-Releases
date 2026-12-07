@@ -21,3 +21,9 @@ failure this file exists to prevent. So it is stored as the payload, unmodified.
 Only the publisher deploys this worker. Any other lane that needs a change sends a patch; it does not
 deploy. A fix that disappears in the next deploy from an older local copy is worse than no fix, because
 nobody goes looking for it again.
+
+## Deploys
+
+| when (UTC) | by | change | payload sha256 |
+|---|---|---|---|
+| 2026-12-07T23:49:57Z | publisher | cycle_stamp + match_live stamps (`cycle_stamp.json` joins `__REPO_FRESH`; `match_live` keeps its own `updated_at` and adds `served_utc`/`derived_at`; repo-fresh `x-published-at` no longer falls back to the request clock) | see meta |

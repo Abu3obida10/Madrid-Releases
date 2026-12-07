@@ -1,0 +1,27 @@
+{
+ "_note": "The fail lines. Every number here was measured against this repo's own last six commits per file, not chosen. See docs/feed-gate.md for the measurement table.",
+ "_measured": {
+  "records": "widest swing over six versions: live_ticks 154..160 (4%), match_scorers 203..255 as matches finish, match_center 405..406, match_stats 367, team_crests 742, satellites 35, competition_standings 67, competition_scorers 36. 15% plus a 25-row floor sits far above that and still catches a builder that drops a competition.",
+  "complete_ratio": "flat on the big files (match_center 0.941, match_stats 0.997, live_ticks 1.0, standings 1.0). competition_scorers moved 0.750..0.806: one competition gaining a scorers list is 2.8% of a 36-row file. The allowance is therefore max(0.02, 2.5 rows' worth).",
+  "empty_stats_section": "match_stats 0.183..0.194 over six versions: a 0.011 swing. 0.03 leaves room and still catches a lane that stops reading a source.",
+  "past_match_without_score": "match_center 0.292..0.294: a 0.002 swing.",
+  "title_truncated": "news 0.200..0.325: a 0.125 swing, because one headline is 2.5% of the file. A 0.03 margin would have fired on every refresh, so this metric gets 0.15.",
+  "scorer_photo_missing": "competition_scorers 0.701..0.745: a 0.044 swing as players with a photo enter and leave the top 20. 0.08.",
+  "final_score_missing": "match_scorers 0.259..0.325: a 0.066 swing, because a not-started row has no final score by design and the fixture list turns over. 0.10."
+ },
+ "coverage_margin": 0.02,
+ "record_margin": 0.15,
+ "min_rows": 25,
+ "crest_sample": 10,
+ "history_runs": 50,
+ "metric_margin": {
+  "default": 0.03,
+  "title_truncated": 0.15,
+  "scorer_photo_missing": 0.08,
+  "final_score_missing": 0.1
+ },
+ "allow": {
+  "_note": "A known backlog can be acknowledged here by count, per file and per check, e.g. {\"competition_standings.json\": {\"points_arithmetic\": 11}}. It still fails when the count grows past the allowance. Empty on purpose: the gate is red today and should stay red until the errors in health.json are fixed or explicitly accepted.",
+  "_example": {"competition_standings.json": {"points_arithmetic": 11}}
+ }
+}

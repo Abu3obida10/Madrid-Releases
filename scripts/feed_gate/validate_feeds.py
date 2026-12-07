@@ -1,0 +1,1236 @@
+#!/usr/bin/env python3
+"""Feed gate: validate the JSON feeds the launcher reads before they reach a screen.
+
+Takes a directory of served JSON files, checks every one of them, counts coverage, compares the
+coverage with the last accepted baseline, and writes health.json. Standard library only.
+
+    python3 scripts/feed_gate/validate_feeds.py --dir . --health health/health.json \
+        --baseline health/baseline.json
+
+Exit codes: 0 = ok, 1 = a check failed, 2 = coverage regressed against the baseline only.
+Every failure is printed and carried in health.json, so a failing gate is never a silent pass.
+
+Severity, and why it is split this way:
+  error    something wrong reaches a screen: a dash or placeholder where a value belongs, a
+           frequency that is not in the frequency file, a negative goal count, a duplicate key,
+           a timestamp that does not parse, a stat that is a number in one row and a string in
+           the next, a crest or photo that is not a URL, a builder template leaked into a line.
+  metric   a coverage count that is tracked run over run and fails only when it gets *worse*
+           than the baseline: past matches with no score, empty stats sections, teams with no
+           crest, truncated headlines. These are backlogs, not bad refreshes; making them fatal
+           would leave the gate permanently red and unread.
+  warning  freshness and prose: a stale stamp, a dash used as punctuation in a note, a headline
+           that ends in an ellipsis.
+
+A rendered field carrying an em/en dash is an error; a free-text field (note, rule, title) may use
+a dash as punctuation and only warns. A value that is *only* a dash is an error wherever it sits.
+A null is how this pipeline says "not announced"; a placeholder string or an empty string is not.
+"""
+
+import argparse
+import concurrent.futures
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.request
+
+# ---------------------------------------------------------------- vocabulary
+
+DASH_CHARS = "\u2014\u2013"          # em dash, en dash
+PLACEHOLDERS = {
+    "غير معروف", "غير معروفه", "غير متاح", "غير محدد", "لا يوجد", "لا شيء",
+    "unknown", "n/a", "na", "none", "null", "nil", "tbd", "tba", "undefined", "nan",
+    "-", "--", "---", "----", "—", "–", "?", "??", "???", "...", "…",
+}
+# Markers that mean the builder leaked its own template into a line the screen shows.
+JUNK_RE = re.compile(r"•\s*\[\s*\]|\[\s*\]|\{\{|\}\}|\bNone\b|\bnull\b|\bundefined\b|\bNaN\b")
+TRAILING_ELLIPSIS = ("…", "...")
+
+MIN_FREQ, MAX_FREQ = 1000, 30000        # MHz; Ku 10700-12750, C 3400-4200, Ka 18000-22000
+MAX_SCORE, MAX_MINUTE, MAX_SHIRT = 50, 140, 99
+KICKOFF_PAST_DAYS, KICKOFF_FUTURE_DAYS = 200, 400
+STALE_AFTER_HOURS = 3                   # a past kickoff this old with no score is stale data
+
+# ---------------------------------------------------------------- file registry
+
+# records:      where the rows live (list, or dict of rows keyed by the match key)
+# required:     a row is "complete" only when all of these are present and non-empty
+# key:          field used for duplicate detection (None = the dict key already is the key)
+# key_fields:   the 2-3 fields that matter most; each gets its own coverage counter
+# free_text:    prose fields: a dash there is punctuation, not a missing value
+# enum:         fields whose value is a fixed vocabulary and may legitimately read as a placeholder
+# enum_paths:   subtrees whose values are a fixed vocabulary (provenance, confidence, counts)
+# max_age_min:  staleness allowance (warning only)
+# required_present: False = announced but not published yet; absent is reported, not fatal
+SPECS = {
+    "match_center.json": {
+        "records": "matches",
+        "required": ["match_key", "date", "kickoff_utc", "competition_ar", "home_ar", "away_ar", "status"],
+        "key": "match_key",
+        "key_pattern": True,
+        "key_fields": ["channel_ar", "score_home", "scorers"],
+        "free_text": ["note", "fix", "status_note", "competition_note", "team_id_note", "opponent_conflict"],
+        "enum": {"status", "state", "broadcast_scope", "channel_disputed"},
+        "enum_paths": ["score"],
+        "kickoff_fields": ["kickoff_utc"],
+        "max_age_min": 240,
+    },
+    "match_stats.json": {
+        "records": "matches",
+        "required": ["match_key", "kickoff_utc", "state"],
+        "key": "match_key",
+        "key_pattern": True,
+        "key_fields": ["stats", "home_name_ar", "fotmob_match_id"],
+        "free_text": ["note", "reason"],
+        "enum": {"state", "status", "coverage_window", "fotmob_id_source", "core"},
+        "enum_paths": ["sources"],
+        "kickoff_fields": ["kickoff_utc"],
+        "max_age_min": 240,
+    },
+    "match_satellite_verified.json": {
+        "records": "matches",
+        "required": ["match_key", "home", "away", "broadcasts"],
+        "key": "match_key",
+        "key_pattern": True,
+        "key_fields": ["broadcasts", "competition"],
+        "free_text": ["rule", "note"],
+        "enum": set(),
+        "enum_paths": ["coverage", "source"],
+        "kickoff_fields": [],
+        "max_age_min": 1440,
+    },
+    "crests_by_id.json": {
+        "records": "teams",
+        "required": ["ys_team_id", "crest"],
+        "key": "ys_team_id",
+        "key_fields": ["crest", "name_ar"],
+        "free_text": ["note", "source"],
+        "enum": {"crest_source"},
+        "enum_paths": [],
+        "kickoff_fields": [],
+        "max_age_min": 1440,   # rebuilt every cycle from team_crests for the ids in this cycle's fixtures
+    },
+    "team_crests.json": {
+        "records": "teams",
+        "required": ["ys_team_id", "crest"],
+        "key": "ys_team_id",
+        "key_fields": ["crest", "name_ar", "name_latin"],
+        "free_text": ["note"],
+        "enum": {"crest_source"},
+        "enum_paths": [],
+        "kickoff_fields": [],
+        "max_age_min": 14400,   # static catalogue: the repo's own rule allows 7 days, warn at 10
+    },
+    "live_ticks.json": {
+        "records": "matches",
+        "required": ["status", "home_goals", "away_goals"],
+        "key": None,
+        "key_pattern": True,
+        "key_fields": ["minute", "score_365_folded", "events"],
+        "free_text": ["note", "status_text"],
+        "enum": {"status", "state", "state_ar", "name_state", "coverage", "type", "team", "source", "sources"},
+        "enum_paths": ["confidence", "covered_by"],
+        "kickoff_fields": [],
+        "key_has_kickoff": True,
+        "max_age_min": 120,     # a mirror: the repo copy runs up to an hour behind the worker
+    },
+    "news.json": {
+        "records": "items",
+        "required": ["id", "title_ar", "published_at"],
+        "key": "id",
+        "key_fields": ["title_ar", "published_at"],
+        "free_text": ["title_ar"],      # a headline is prose; a dash in it is punctuation
+        "enum": set(),
+        "enum_paths": [],
+        "kickoff_fields": ["published_at"],
+        "max_age_min": 1560,    # last 24 hours by design; a day of slack before it is a warning
+    },
+    "player_names_ar.json": {
+        "records": "names",     # a dict: latin name -> {ar, source_url, athlete_id}
+        "required": ["ar", "source_url"],
+        "key": None,
+        "key_fields": ["ar", "athlete_id", "source_url"],
+        "free_text": ["reason", "note"],
+        "enum": {"source", "feed_source"},
+        "enum_paths": ["counts", "sources"],
+        "kickoff_fields": [],
+        "max_age_min": 1560,
+    },
+    "channels_frequencies.json": {
+        "records": "channels",
+        "required": ["channel_id", "channel_ar"],
+        "key": "channel_id",
+        "key_fields": ["satellites", "aliases_ar", "platform"],
+        "free_text": ["rule", "source_policy", "shape_note", "name_matching", "position_note",
+                      "verification_note", "note", "source"],
+        "enum": {"kind", "status", "encryption", "polarity", "system", "fec", "platform"},
+        "enum_paths": ["counts", "excluded", "conflicts"],
+        "kickoff_fields": [],
+        "max_age_min": 2880,
+    },
+    "expected_lineups.json": {
+        "records": "matches",
+        "required": ["match_key", "home", "away"],
+        "key": "match_key",
+        "key_fields": ["lineups", "home", "away"],
+        "free_text": ["note"],
+        "enum": set(),
+        "enum_paths": [],
+        "kickoff_fields": [],
+        "max_age_min": 240,
+        "required_present": False,   # announced 2026-12-07, not published yet: reported as absent
+    },
+    "match_details/index.json": {
+        "records": "matches",
+        "required": ["competition_ar", "home_ar", "away_ar", "kickoff_utc", "status"],
+        "key": None,                 # the dict key is the match key
+        "key_pattern": True,
+        "key_fields": ["competition_ar", "has", "absent"],
+        "free_text": ["note", "absent"],   # absent holds reason codes, not values
+        "enum": {"status"},
+        "enum_paths": ["has", "counts", "source_publication"],
+        "kickoff_fields": ["kickoff_utc"],
+        "max_age_min": 240,
+    },
+    "competition_standings.json": {
+        "records": "competitions",
+        "required": ["status"],
+        "key": None,                 # keyed by the competition string the channel file uses
+        "key_fields": ["tables", "published_table", "row_count"],
+        "free_text": ["rule", "link_note", "reason", "excluded_reason", "source_name"],
+        "enum": {"status", "kind", "crest_source"},
+        "enum_paths": ["source"],
+        "kickoff_fields": [],
+        "max_age_min": 240,
+    },
+    "competition_scorers.json": {
+        "records": "competitions",
+        "required": ["status", "scorers", "assists"],
+        "key": None,
+        "key_fields": ["scorers", "assists", "names_ar"],
+        "free_text": ["rule", "no_source_reason", "cross_check"],
+        "enum": {"status", "source", "primary_source"},
+        "enum_paths": ["sources", "row_counts", "cross_check"],
+        "kickoff_fields": [],
+        "max_age_min": 240,
+    },
+    "satellites.json": {
+        "records": "satellites",
+        "required": ["id", "name", "position"],
+        "key": "id",
+        "key_fields": ["position", "position_deg", "channels_listed"],
+        "free_text": ["note"],
+        "enum": {"source"},
+        "enum_paths": ["source"],
+        "kickoff_fields": [],
+        "max_age_min": 2880,
+    },
+    "match_scorers.json": {
+        "records": "rows",
+        "required": ["match_key", "kickoff_utc", "competition", "home_name_ar", "away_name_ar"],
+        "key": "match_key",
+        "key_pattern": True,
+        "key_fields": ["scorers", "final_score", "player_name_ar"],
+        "free_text": ["note"],
+        "enum": {"state", "type", "side", "name_lang", "match_key_source"},
+        "enum_paths": [],
+        "kickoff_fields": ["kickoff_utc"],
+        "max_age_min": 240,
+    },
+}
+
+
+# ---------------------------------------------------------------- helpers
+
+def now_utc():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def parse_iso(value):
+    """An ISO-8601 timestamp, or None. Accepts Z, offsets and a bare date."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    s = value.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        d = dt.datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d
+
+
+def is_http(value):
+    return isinstance(value, str) and re.match(r"^https?://[^\s/]+", value.strip()) is not None
+
+
+def nonempty(value):
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (list, dict, tuple)):
+        return len(value) > 0
+    return True
+
+
+def leaves(obj, path=()):
+    """Yield (path tuple, value) for every scalar leaf."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from leaves(v, path + (str(k),))
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from leaves(v, path + ("[]",))
+    else:
+        yield path, obj
+
+
+def field_of(path):
+    for seg in reversed(path):
+        if seg != "[]":
+            return seg
+    return ""
+
+
+def rows_of(doc, spec):
+    """[(row_key, row)] for the file's records, or None when the shape is wrong."""
+    node = doc
+    for part in spec["records"].split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    if isinstance(node, dict):
+        return [(str(k), v) for k, v in node.items() if isinstance(v, dict)]
+    if isinstance(node, list):
+        out = []
+        for i, v in enumerate(node):
+            if not isinstance(v, dict):
+                continue
+            out.append((str(v.get(spec.get("key") or "") or "#%d" % i), v))
+        return out
+    return None
+
+
+def add_error(res, check, count, detail, sample=None):
+    if count:
+        res["errors"].append({"check": check, "count": count, "detail": detail,
+                              "sample": (sample or [])[:5]})
+
+
+def add_warning(res, check, count, detail, sample=None):
+    if count:
+        res["warnings"].append({"check": check, "count": count, "detail": detail,
+                                "sample": (sample or [])[:5]})
+
+
+def add_metric(res, check, count, total, detail, sample=None):
+    """A coverage count that is tracked against the baseline instead of failing outright."""
+    res["metrics"][check] = {"count": count,
+                             "ratio": round(count / total, 4) if total else 0.0,
+                             "detail": detail}
+    if count:
+        res["warnings"].append({"check": check, "count": count, "detail": detail,
+                                "sample": (sample or [])[:5]})
+
+
+# ---------------------------------------------------------------- generic checks
+
+def check_text_hygiene(res, rows, spec):
+    """Dashes, placeholder strings, empty strings and leaked template markers."""
+    free = set(spec.get("free_text") or [])
+    enum = set(spec.get("enum") or ())
+    enum_paths = set(spec.get("enum_paths") or ())
+    dash_err, dash_warn, ph_err, junk_err, empty_str = [], [], [], [], []
+    for key, row in rows:
+        for path, value in leaves(row):
+            if not isinstance(value, str):
+                continue
+            fld = field_of(path)
+            in_enum_tree = bool(enum_paths & set(path))
+            v = value.strip()
+            where = ".".join(path)
+            if not v:
+                if fld not in free:       # an empty note is harmless; an empty value is not
+                    empty_str.append((key, where))
+                continue
+            if all(c in DASH_CHARS for c in v):
+                dash_err.append((key, where, v))
+                continue
+            if any(c in v for c in DASH_CHARS):
+                (dash_warn if fld in free else dash_err).append((key, where, v[:80]))
+            if v.lower() in PLACEHOLDERS and fld not in enum and not in_enum_tree:
+                ph_err.append((key, where, v))
+            if fld not in free and not in_enum_tree and JUNK_RE.search(v):
+                junk_err.append((key, where, v[:80]))
+    add_error(res, "dash", len(dash_err), "em/en dash used as a value in a rendered field", dash_err)
+    add_warning(res, "dash_in_prose", len(dash_warn), "em/en dash inside a prose field", dash_warn)
+    add_error(res, "placeholder", len(ph_err), "placeholder string where a value belongs", ph_err)
+    add_error(res, "empty_string", len(empty_str), "empty string instead of null", empty_str)
+    add_error(res, "template_junk", len(junk_err), "builder template leaked into a displayed value", junk_err)
+
+
+def check_duplicates(res, rows):
+    seen = {}
+    for key, _row in rows:
+        seen[key] = seen.get(key, 0) + 1
+    dups = [(k, n) for k, n in seen.items() if n > 1]
+    add_error(res, "duplicate_key", len(dups), "duplicate match key", dups)
+
+
+KEY_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}\|.+\|.+$")
+
+
+def check_key_pattern(res, rows):
+    """A match key is date|time|home|away; the app splits it, so a stray 'NA' breaks the row."""
+    bad = [k for k, _r in rows if not KEY_PATTERN.match(str(k))]
+    add_error(res, "match_key_shape", len(bad), "match key is not date|time|home|away", bad)
+
+
+def check_kickoffs(res, rows, spec, stamp):
+    fields = spec.get("kickoff_fields") or []
+    if not fields:
+        return
+    lo = (stamp or now_utc()) - dt.timedelta(days=KICKOFF_PAST_DAYS)
+    hi = (stamp or now_utc()) + dt.timedelta(days=KICKOFF_FUTURE_DAYS)
+    bad, out = [], []
+    for key, row in rows:
+        for f in fields:
+            if row.get(f) is None:          # missing is counted by the coverage counters
+                continue
+            d = parse_iso(row.get(f))
+            if d is None:
+                bad.append((key, f, row.get(f)))
+            elif not (lo <= d <= hi):
+                out.append((key, f, row.get(f)))
+    add_error(res, "timestamp_unparseable", len(bad), "timestamp does not parse", bad)
+    add_error(res, "timestamp_out_of_window", len(out),
+              "timestamp outside %s..%s" % (lo.date(), hi.date()), out)
+
+
+def check_key_has_kickoff(res, rows, stamp):
+    """live_ticks keys look like 2026-12-03|12:30|slug|slug: the date part must parse."""
+    lo = (stamp or now_utc()) - dt.timedelta(days=KICKOFF_PAST_DAYS)
+    hi = (stamp or now_utc()) + dt.timedelta(days=KICKOFF_FUTURE_DAYS)
+    bad, out = [], []
+    for key, _row in rows:
+        head = key.split("|")[:2]
+        d = parse_iso("T".join(head) + ":00Z") if len(head) == 2 else None
+        if d is None:
+            bad.append(key)
+        elif not (lo <= d <= hi):
+            out.append(key)
+    add_error(res, "timestamp_unparseable", len(bad), "match key carries no parseable kickoff", bad)
+    add_error(res, "timestamp_out_of_window", len(out),
+              "kickoff outside %s..%s" % (lo.date(), hi.date()), out)
+
+
+def check_int_ranges(res, rows):
+    """Scores, minutes and shirt numbers: integers, in range, never a sentinel like -1."""
+    bad = []
+    for key, row in rows:
+        for path, value in leaves(row):
+            fld = field_of(path)
+            if value is None:
+                continue
+            low = fld.lower()
+            if low in ("score_home", "score_away", "home_goals", "away_goals", "goals_home", "goals_away"):
+                if not isinstance(value, int) or isinstance(value, bool) or not (0 <= value <= MAX_SCORE):
+                    bad.append((key, ".".join(path), value))
+            elif low in ("minute", "minute_90", "minute_of_goal"):
+                if not isinstance(value, int) or isinstance(value, bool) or not (0 <= value <= MAX_MINUTE):
+                    bad.append((key, ".".join(path), value))
+            elif low in ("shirt", "shirt_number", "jersey"):
+                if not isinstance(value, int) or isinstance(value, bool) or not (1 <= value <= MAX_SHIRT):
+                    bad.append((key, ".".join(path), value))
+    add_error(res, "integer_range", len(bad), "score/minute/shirt is not an integer in range", bad)
+
+
+PHOTO_BAD = ("placeholder", "default", "no-photo", "nophoto", "player.png", "silhouette",
+             "assets/", "drawable", "1x1", "blank")
+
+
+def check_photos(res, rows):
+    bad, seen = [], 0
+    for key, row in rows:
+        for path, value in leaves(row):
+            if field_of(path) not in ("photo", "player_photo", "photo_url", "headshot"):
+                continue
+            if value is None:
+                continue
+            seen += 1
+            v = str(value).strip()
+            if not is_http(v) or any(b in v.lower() for b in PHOTO_BAD):
+                bad.append((key, ".".join(path), v[:90]))
+    res["photos"] = {"checked": seen, "bad": len(bad)}
+    add_error(res, "photo", len(bad), "player photo is not a real http(s) URL or null", bad)
+
+
+def check_crest_urls(res, rows, sample, offline):
+    """Every crest URL must be http(s); a deterministic sample must answer with an image."""
+    urls, bad = [], []
+    for key, row in rows:
+        for path, value in leaves(row):
+            if field_of(path) not in ("crest", "crest_url", "logo"):
+                continue
+            if value is None:
+                continue
+            v = str(value).strip()
+            if is_http(v):
+                urls.append(v)
+            else:
+                bad.append((key, ".".join(path), v[:90]))
+    add_error(res, "crest_url", len(bad), "crest is not an http(s) URL", bad)
+    uniq = sorted(set(urls))
+    if not uniq or offline or sample <= 0:
+        res["crest_sample"] = {"checked": 0, "ok": 0, "note": "skipped"}
+        return
+    step = max(1, len(uniq) // sample)
+    # rotate the slice by day, so repeated runs cover the catalogue instead of re-checking 10 URLs
+    off = (now_utc().timetuple().tm_yday * 7) % step if step > 1 else 0
+    picked = (uniq[off:] + uniq[:off])[::step][:sample]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        verdicts = list(pool.map(probe_image, picked))
+    fails = [(u, v) for u, v in zip(picked, verdicts) if v is not True]
+    res["crest_sample"] = {"checked": len(picked), "ok": len(picked) - len(fails)}
+    add_error(res, "crest_unreachable", len(fails),
+              "sampled crest URL did not answer with an image", fails)
+
+
+def probe_image(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "MadridTV-feed-gate"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            ctype = (r.headers.get("content-type") or "").lower()
+            head = r.read(12)
+    except Exception as exc:                      # noqa: BLE001 - the reason is the result
+        return "%s: %s" % (type(exc).__name__, str(exc)[:70])
+    if not ctype.startswith("image/"):
+        return "content-type %r" % ctype
+    if head[:8] == b"\x89PNG\r\n\x1a\n" or head[:3] == b"\xff\xd8\xff" or head[:4] in (b"GIF8", b"RIFF"):
+        return True
+    if b"<svg" in head or b"<?xml" in head:
+        return True
+    return "bytes %r are not an image" % head[:8]
+
+
+# ---------------------------------------------------------------- per-file checks
+
+def channels_index(doc):
+    """(channel_ar/aliases_ar -> channel, channel_id -> channel, (sat,freq) -> [channel_ar])."""
+    by_name, by_id, owners = {}, {}, {}
+    for c in (doc or {}).get("channels") or []:
+        if not isinstance(c, dict):
+            continue
+        if c.get("channel_ar"):
+            by_name[c["channel_ar"]] = c
+        for a in c.get("aliases_ar") or []:
+            if isinstance(a, str) and a.strip():
+                by_name.setdefault(a.strip(), c)
+        if c.get("channel_id"):
+            by_id[c["channel_id"]] = c
+        for pair in transponders(c):
+            owners.setdefault(pair, []).append(c.get("channel_ar") or c.get("channel_id"))
+    return by_name, by_id, owners
+
+
+VENDOR = re.compile(r"^(arabsat|nilesat|eutelsat|ses|intelsat)\s*")
+
+
+def norm_sat(name):
+    """One satellite, one key: drop the vendor word and the punctuation.
+
+    The frequency file writes "Arabsat Badr 8" where the served layer writes "Badr 8", and
+    "Es'hail-2" where it writes "Es'hail 2". Same spacecraft, two spellings; comparing the raw
+    strings shows one satellite as two.
+    """
+    s = str(name or "").strip().lower()
+    s = VENDOR.sub("", s)
+    return re.sub(r"[^a-z0-9]", "", s)
+
+
+def transponders(channel):
+    out = set()
+    for s in channel.get("satellites") or []:
+        if not isinstance(s, dict) or s.get("frequency") is None:
+            continue
+        try:
+            freq = int(round(float(s["frequency"])))
+        except (TypeError, ValueError):
+            continue
+        out.add((norm_sat(s.get("satellite")), freq))
+    return out
+
+
+def transponder_positions(channel):
+    out = {}
+    for s in channel.get("satellites") or []:
+        if not isinstance(s, dict) or s.get("frequency") is None:
+            continue
+        try:
+            freq = int(round(float(s["frequency"])))
+        except (TypeError, ValueError):
+            continue
+        out[(norm_sat(s.get("satellite")), freq)] = str(s.get("position") or "").strip()
+    return out
+
+
+def check_match_center(res, rows, ctx):
+    by_name = ctx["channels"][0]
+    unresolved = [(k, r.get("channel_ar")) for k, r in rows
+                  if nonempty(r.get("channel_ar")) and r.get("channel_ar") not in by_name]
+    add_error(res, "channel_not_in_frequency_file", len(unresolved),
+              "channel name in match_center does not resolve in channels_frequencies.json", unresolved)
+    now = ctx["now"]
+    past = [(k, r) for k, r in rows if (parse_iso(r.get("kickoff_utc")) or now) < now]
+    res["past_matches"] = len(past)
+    no_score = [(k, r.get("status")) for k, r in past
+                if r.get("score_home") is None and r.get("score_away") is None]
+    add_metric(res, "past_match_without_score", len(no_score), len(past),
+               "kickoff has passed and the row carries no score", no_score)
+    stale = [(k, r.get("status")) for k, r in past
+             if r.get("status") in ("scheduled", "not_started")
+             and (now - (parse_iso(r.get("kickoff_utc")) or now)) > dt.timedelta(hours=STALE_AFTER_HOURS)]
+    add_metric(res, "status_stale", len(stale), len(past),
+               "kickoff passed hours ago and the status still reads scheduled/not_started", stale)
+    no_chan = [(k, r.get("status")) for k, r in past if not nonempty(r.get("channel_ar"))]
+    add_metric(res, "past_match_without_channel", len(no_chan), len(past),
+               "kickoff has passed and no channel is carried (null = not announced)", no_chan)
+
+
+def check_match_stats(res, rows, ctx):
+    empty = [(k, r.get("state")) for k, r in rows if not r.get("stats")]
+    add_metric(res, "empty_stats_section", len(empty), len(rows),
+               "row carries an empty stats[] section, so the details tab draws nothing", empty)
+    # A stat key that is an int in one row and a string in another breaks the screen's parser.
+    kinds = {}
+    for _k, r in rows:
+        for s in r.get("stats") or []:
+            if not isinstance(s, dict):
+                continue
+            for side in ("home", "away"):
+                v = s.get(side)
+                if v is None:
+                    continue
+                kinds.setdefault(s.get("key"), set()).add(type(v).__name__)
+    mixed = [(k, sorted(v)) for k, v in kinds.items() if len(v) > 1]
+    add_error(res, "stat_type_mixed", len(mixed),
+              "same stat key is a number in some rows and a string in others", mixed)
+
+
+def check_frequencies(res, rows, ctx):
+    """Every served frequency must exist in channels_frequencies.json for that channel.
+
+    Two different defects hide behind "not in the file", and they are not the same size of problem:
+      - no channel in the file carries that transponder at all: the number is unsourced;
+      - the file carries it, but under another channel: an attribution defect between two of the
+        owner's own files, not a missing frequency. Kept apart so a channel-number mapping problem
+        is never reported as an invented frequency.
+    """
+    _by_name, by_id, owners = ctx["channels"]
+    absent, other_sat, other_chan, no_channel, zero, missing, drift = [], [], [], [], [], [], []
+    total = 0
+    for key, row in rows:
+        for b in row.get("broadcasts") or []:
+            if not isinstance(b, dict):
+                continue
+            total += 1
+            ch = by_id.get(b.get("channel_id"))
+            if ch is None:
+                no_channel.append((key, b.get("channel"), b.get("channel_id")))
+                continue
+            if b.get("frequency_mhz") is None:
+                if ch.get("app_only") or ch.get("kind") == "app":
+                    continue          # an app-only platform carries no frequency, by rule
+                missing.append((key, ch.get("channel_ar")))
+                continue
+            try:
+                freq = int(round(float(b.get("frequency_mhz"))))
+            except (TypeError, ValueError):
+                absent.append((key, ch.get("channel_ar"), b.get("frequency_mhz")))
+                continue
+            if freq == 0:
+                zero.append((key, ch.get("channel_ar")))
+                continue
+            pair = (norm_sat(b.get("satellite")), freq)
+            known = transponders(ch)
+            if pair in known:
+                served_pos = str(b.get("position") or "").strip()
+                file_pos = transponder_positions(ch).get(pair, "")
+                if served_pos and file_pos and served_pos.replace("°", "") != file_pos.replace("°", ""):
+                    drift.append((key, ch.get("channel_ar"), b.get("satellite"), served_pos, file_pos))
+                continue
+            if freq in {f for _s, f in known}:
+                other_sat.append((key, ch.get("channel_ar"), b.get("satellite"), freq))
+                continue
+            holder = [x for x in owners.get(pair, []) if x != ch.get("channel_ar")]
+            if holder:
+                other_chan.append((key, ch.get("channel_ar"), freq, holder[:2]))
+            else:
+                absent.append((key, ch.get("channel_ar"), freq))
+    res["broadcasts"] = total
+    res["frequency_split"] = {"unsourced": len(absent), "other_channel": len(other_chan),
+                              "other_satellite": len(other_sat), "total": total}
+    add_error(res, "frequency_not_in_file", len(absent),
+              "no channel in channels_frequencies.json carries this transponder", absent)
+    add_warning(res, "frequency_on_other_channel", len(other_chan),
+                "the transponder is in the file but under another channel", other_chan)
+    add_warning(res, "frequency_wrong_satellite", len(other_sat),
+                "frequency exists for the channel but under a different satellite", other_sat)
+    add_warning(res, "satellite_position_drift", len(drift),
+                "satellite name matches but the served position differs from the file", drift)
+    add_error(res, "frequency_missing", len(missing),
+              "broadcast on a satellite channel carries no frequency", missing)
+    add_error(res, "frequency_zero", len(zero), "broadcast carries frequency 0", zero)
+    add_error(res, "frequency_channel_unknown", len(no_channel),
+              "broadcast channel_id does not resolve in channels_frequencies.json", no_channel)
+
+
+def check_channel_frequencies(res, rows, ctx):
+    bad_range, app_freq, unsourced = [], [], []
+    for key, c in rows:
+        for s in c.get("satellites") or []:
+            if not isinstance(s, dict) or s.get("frequency") is None:
+                continue
+            try:
+                f = int(round(float(s["frequency"])))
+            except (TypeError, ValueError):
+                bad_range.append((key, s.get("frequency")))
+                continue
+            if not (MIN_FREQ <= f <= MAX_FREQ):
+                bad_range.append((key, f))
+            if not (s.get("sources") or []):
+                unsourced.append((key, s.get("satellite"), f, s.get("status")))
+        if c.get("app_only") and transponders(c):
+            app_freq.append((key, "app-only channel carries a satellite frequency"))
+    add_error(res, "frequency_range", len(bad_range),
+              "frequency outside %d..%d MHz" % (MIN_FREQ, MAX_FREQ), bad_range)
+    add_error(res, "transponder_unsourced", len(unsourced),
+              "transponder carries no source at all: published without provenance", unsourced)
+    add_error(res, "app_channel_with_frequency", len(app_freq),
+              "app-only channel carries a satellite frequency", app_freq)
+
+
+def check_player_names(res, rows, ctx):
+    bad_ar = [(k, r.get("ar")) for k, r in rows if not nonempty(r.get("ar"))]
+    bad_url = [(k, r.get("source_url")) for k, r in rows if not is_http(r.get("source_url"))]
+    add_error(res, "name_missing", len(bad_ar), "resolved name carries no Arabic value", bad_ar)
+    add_error(res, "name_source_url", len(bad_url), "name has no http(s) source_url", bad_url)
+    counts = (ctx["doc"].get("counts") or {}) if isinstance(ctx["doc"], dict) else {}
+    stated = counts.get("resolved")
+    if isinstance(stated, int) and stated != len(rows):
+        add_error(res, "counts_disagree", 1,
+                  "counts.resolved=%s but names holds %d entries" % (stated, len(rows)), [])
+
+
+def check_news(res, rows, ctx):
+    trunc = [(k, str(r.get("title_ar") or "")[-50:]) for k, r in rows
+             if str(r.get("title_ar") or "").rstrip().endswith(TRAILING_ELLIPSIS)]
+    add_metric(res, "title_truncated", len(trunc), len(rows),
+               "ticker line ends mid-sentence with an ellipsis", trunc)
+    titles = {}
+    for _k, r in rows:
+        t = str(r.get("title_ar") or "").strip()
+        if t:
+            titles[t] = titles.get(t, 0) + 1
+    add_error(res, "duplicate_title", len([t for t, n in titles.items() if n > 1]),
+              "the same ticker line appears twice", [])
+
+
+def check_crest_coverage(res, rows, ctx):
+    """Every team id a match row points at needs a crest, or the screen shows an empty square."""
+    by_id = ctx.get("crests_by_id")
+    if not by_id:
+        return
+    ids = set()
+    for _k, r in rows:
+        for f in ("home_team_id", "away_team_id"):
+            if r.get(f) is not None:
+                ids.add(str(r[f]))
+    missing = sorted(i for i in ids if i not in by_id)
+    res["team_ids"] = len(ids)
+    add_metric(res, "crest_missing_for_team_id", len(missing), len(ids),
+               "team id appears in match_center with no crest row in crests_by_id.json", missing)
+
+
+def check_lineups(res, rows, ctx):
+    empty_side = [(k, s) for k, r in rows for s in ("home", "away") if not nonempty(r.get(s))]
+    add_error(res, "lineup_side_missing", len(empty_side), "lineup side is empty", empty_side)
+
+
+def check_match_details(res, rows, ctx):
+    """A details screen draws from these eight blocks; say which are missing and why."""
+    not_probed, contradiction, missing = [], [], {"venue": [], "referee": [], "stats": []}
+    for key, r in rows:
+        has = r.get("has") or {}
+        absent = r.get("absent") or {}
+        if not r.get("probed"):
+            not_probed.append((key, r.get("status")))
+        for f in missing:
+            if not has.get(f):
+                missing[f].append((key, absent.get(f)))
+        for f, v in has.items():
+            if v is True and f in absent:
+                contradiction.append((key, f, absent.get(f)))
+    n = len(rows)
+    add_metric(res, "not_probed", len(not_probed), n,
+               "no source page was ever read for this match", not_probed)
+    for f, lst in missing.items():
+        add_metric(res, f + "_missing", len(lst), n, "details screen has no " + f, lst)
+    add_error(res, "detail_state_contradiction", len(contradiction),
+              "has.X is true while absent still explains X as missing", contradiction)
+
+
+def check_standings(res, rows, ctx):
+    """points must equal 3*won + drawn unless a deduction field explains the difference."""
+    DEDUCTIONS = ("deduction", "deductions", "points_deduction", "points_adjust", "penalty")
+    total, points_bad, played_bad, rank_bad, no_table = 0, [], [], [], []
+    for name, comp in rows:
+        tables = comp.get("tables") or []
+        if not tables and comp.get("status") not in ("unreachable", "no_table"):
+            no_table.append((name, comp.get("status")))
+        for t in tables:
+            trs = t.get("rows") or []
+            for r in trs:
+                total += 1
+                p, w, d = r.get("points"), r.get("won"), r.get("drawn")
+                if all(isinstance(x, int) and not isinstance(x, bool) for x in (p, w, d)):
+                    ded = 0
+                    for f in DEDUCTIONS:
+                        v = r.get(f)
+                        if isinstance(v, (int, float)) and not isinstance(v, bool):
+                            ded += abs(int(v))
+                    if p != 3 * w + d - ded:
+                        points_bad.append((name, r.get("name_ar"), p, w, d, ded))
+                pl, w2, d2, l2 = r.get("played"), r.get("won"), r.get("drawn"), r.get("lost")
+                if all(isinstance(x, int) for x in (pl, w2, d2, l2)) and pl != w2 + d2 + l2:
+                    played_bad.append((name, r.get("name_ar"), pl, w2, d2, l2))
+            rk = [r.get("rank") for r in trs]
+            if rk and rk != list(range(1, len(rk) + 1)):
+                rank_bad.append((name, t.get("name_ar"), rk[:6]))
+    res["standing_rows"] = total
+    add_error(res, "points_arithmetic", len(points_bad),
+              "points != 3*won + drawn and no deduction field explains it", points_bad)
+    add_error(res, "played_arithmetic", len(played_bad),
+              "played != won + drawn + lost", played_bad)
+    add_error(res, "rank_sequence", len(rank_bad), "table ranks are not 1..n in order", rank_bad)
+    add_metric(res, "competition_without_table", len(no_table), len(rows),
+               "competition published no table and no reason it should have", no_table)
+
+
+def check_scorer_lists(res, rows, ctx):
+    """A scorers list must rank 1..n by value, and every entry needs a name and a number."""
+    rank_bad, value_bad, photo_missing, lists, entries = [], [], 0, 0, 0
+    for name, comp in rows:
+        for key in ("scorers", "assists"):
+            lst = comp.get(key) or []
+            if not lst:
+                continue
+            lists += 1
+            entries += len(lst)
+            vals = [s.get("value") for s in lst]
+            for s in lst:
+                v = s.get("value")
+                if not isinstance(v, int) or isinstance(v, bool) or v < 0:
+                    value_bad.append((name, key, s.get("player_ar"), v))
+                if s.get("photo") is None:
+                    photo_missing += 1
+            if all(isinstance(v, int) for v in vals):
+                expect = [1 + sum(1 for o in vals if o > v) for v in vals]
+                if [s.get("rank") for s in lst] != expect:
+                    rank_bad.append((name, key, [s.get("rank") for s in lst][:6], expect[:6]))
+    res["scorer_lists"] = lists
+    add_error(res, "scorer_rank_sequence", len(rank_bad),
+              "rank is not 1..n by value (ties share a rank)", rank_bad)
+    add_error(res, "scorer_value", len(value_bad), "goals/assists value is not a non-negative integer", value_bad)
+    add_metric(res, "scorer_photo_missing", photo_missing, max(1, entries),
+               "scorer row carries no photo (the list draws a blank)", [])
+
+
+def check_satellites(res, rows, ctx):
+    bad_pos, bad_deg, bad_norad = [], [], []
+    for key, s in rows:
+        pos = str(s.get("position") or "")
+        if not re.match(r"^\d+(\.\d+)?[EW]$", pos):
+            bad_pos.append((key, pos))
+            continue
+        deg = s.get("position_deg")
+        if isinstance(deg, (int, float)) and (pos.endswith("W")) != (deg < 0):
+            bad_deg.append((key, pos, deg))
+        norad = s.get("norad")
+        if norad is not None and not str(norad).isdigit():
+            bad_norad.append((key, norad))
+    add_error(res, "satellite_position", len(bad_pos), "position is not a signed degrees-E/W string", bad_pos)
+    add_error(res, "satellite_position_deg", len(bad_deg), "position_deg sign disagrees with position", bad_deg)
+    add_error(res, "satellite_norad", len(bad_norad), "norad is not a number", bad_norad)
+
+
+def check_match_scorers(res, rows, ctx):
+    TYPES = ("normal", "penalty", "own", "disallowed")
+    bad_type, bad_side, bad_name, bad_score, no_score = [], [], [], [], []
+    for key, r in rows:
+        fs = r.get("final_score")
+        if fs is None:
+            no_score.append(key)
+        elif not (isinstance(fs, list) and len(fs) == 2
+                  and all(isinstance(x, int) and not isinstance(x, bool) for x in fs)):
+            bad_score.append((key, fs))
+        for s in r.get("scorers") or []:
+            if not isinstance(s, dict):
+                continue
+            if s.get("type") not in TYPES:
+                bad_type.append((key, s.get("player_name_ar"), s.get("type")))
+            if s.get("side") not in ("home", "away"):
+                bad_side.append((key, s.get("player_name_ar"), s.get("side")))
+            if not str(s.get("player_name_ar") or s.get("player_name") or "").strip():
+                bad_name.append((key, s.get("minute")))
+    add_error(res, "scorer_type", len(bad_type),
+              "goal type is not one of normal/penalty/own/disallowed", bad_type)
+    add_error(res, "scorer_side", len(bad_side), "goal side is not home or away", bad_side)
+    add_error(res, "scorer_name", len(bad_name), "goal carries no player name", bad_name)
+    add_error(res, "final_score_shape", len(bad_score), "final_score is not [home, away]", bad_score)
+    add_metric(res, "final_score_missing", len(no_score), len(rows),
+               "row carries no final score (expected only before kickoff)", no_score)
+
+
+CUSTOM = {
+    "match_center.json": [check_match_center, check_crest_coverage],
+    "match_stats.json": [check_match_stats],
+    "match_satellite_verified.json": [check_frequencies],
+    "channels_frequencies.json": [check_channel_frequencies],
+    "player_names_ar.json": [check_player_names],
+    "news.json": [check_news],
+    "expected_lineups.json": [check_lineups],
+    "match_details/index.json": [check_match_details],
+    "competition_standings.json": [check_standings],
+    "competition_scorers.json": [check_scorer_lists],
+    "satellites.json": [check_satellites],
+    "match_scorers.json": [check_match_scorers],
+}
+
+
+# ---------------------------------------------------------------- file driver
+
+def validate_file(name, path, spec, ctx):
+    res = {"status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
+           "fields": {}, "metrics": {}, "errors": [], "warnings": []}
+    if not os.path.exists(path):
+        if spec.get("required_present", True):
+            add_error(res, "file_missing", 1, "%s is not in the served set" % name, [])
+            res["status"] = "fail"
+        else:
+            add_warning(res, "file_absent", 1,
+                        "%s is announced but not published: absent from the served set" % name, [])
+            res["status"] = "absent"
+        return res
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        doc = json.loads(raw)
+    except Exception as exc:                      # noqa: BLE001 - the parse error is the finding
+        add_error(res, "parse", 1, "file does not parse: %s" % str(exc)[:160], [])
+        res["status"] = "fail"
+        return res
+
+    res["bytes"] = len(raw)
+    res["sha256"] = hashlib.sha256(raw).hexdigest()
+    rows = rows_of(doc, spec)
+    if rows is None:
+        add_error(res, "shape", 1, "no '%s' collection in the file" % spec["records"], [])
+        res["status"] = "fail"
+        return res
+
+    ctx = dict(ctx)
+    ctx["doc"] = doc
+    stamp = None
+    if isinstance(doc, dict):
+        for f in ("updated_at", "generated_utc", "generated_at", "checked_at", "cycle_at"):
+            stamp = parse_iso(doc.get(f))
+            if stamp:
+                res["stamp"] = doc.get(f)
+                break
+    if stamp:
+        age = (ctx["now"] - stamp).total_seconds() / 60.0
+        res["age_minutes"] = round(age, 1)
+        if age > spec.get("max_age_min", 10 ** 9):
+            add_warning(res, "stale", 1, "stamp is %.0f minutes old (allowance %d min)"
+                        % (age, spec["max_age_min"]), [res.get("stamp")])
+
+    required = spec["required"]
+    for _key, row in rows:
+        present = [f for f in required if nonempty(row.get(f))]
+        if len(present) == len(required):
+            res["complete"] += 1
+        elif not present:
+            res["empty"] += 1
+        else:
+            res["partial"] += 1
+    res["records"] = len(rows)
+    for f in spec.get("key_fields") or []:
+        n = sum(1 for _k, r in rows if nonempty(r.get(f)))
+        res["fields"][f] = {"present": n, "ratio": round(n / len(rows), 4) if rows else 0.0}
+    res["complete_ratio"] = round(res["complete"] / len(rows), 4) if rows else 0.0
+
+    check_text_hygiene(res, rows, spec)
+    if spec.get("key"):
+        check_duplicates(res, rows)
+    if spec.get("key_pattern"):
+        check_key_pattern(res, rows)
+    check_kickoffs(res, rows, spec, stamp)
+    if spec.get("key_has_kickoff"):
+        check_key_has_kickoff(res, rows, stamp)
+    check_int_ranges(res, rows)
+    check_photos(res, rows)
+    check_crest_urls(res, rows, ctx["sample"], ctx["offline"])
+    for fn in CUSTOM.get(name, []):
+        fn(res, rows, ctx)
+
+    if res["errors"]:
+        res["status"] = "fail"
+    return res
+
+
+# ---------------------------------------------------------------- allowances + regression
+
+def apply_allowances(res, allowed):
+    """A known backlog may be acknowledged by count. It still fails when the count grows."""
+    if not allowed:
+        return
+    kept = []
+    for e in res["errors"]:
+        cap = allowed.get(e["check"])
+        if isinstance(cap, int) and e["count"] <= cap:
+            e = dict(e)
+            e["allowed"] = cap
+            res["warnings"].append({"check": e["check"] + "_allowed", "count": e["count"],
+                                    "detail": "within the acknowledged backlog of %d" % cap,
+                                    "sample": e.get("sample", [])})
+        else:
+            kept.append(e)
+    res["errors"] = kept
+    res["status"] = "fail" if kept else "ok"
+
+
+def write_history(path, health, keep=50):
+    """Append this run to a bounded history file, so health is a series and not a snapshot."""
+    runs = []
+    if os.path.exists(path):
+        try:
+            runs = json.load(open(path)).get("runs") or []
+        except Exception:                      # noqa: BLE001 - a damaged history must not stop the gate
+            runs = []
+    runs.append({
+        "at": health["generated_at"],
+        "commit": (health.get("commit") or "")[:12] or None,
+        "ok": health["ok"],
+        "errors": health["summary"]["errors"],
+        "warnings": health["summary"]["warnings"],
+        "files": {n: {"records": r.get("records", 0),
+                      "complete": r.get("complete", 0),
+                      "ratio": r.get("complete_ratio", 0.0),
+                      "metrics": {k: v.get("ratio", 0.0) for k, v in (r.get("metrics") or {}).items()}}
+                  for n, r in health["files"].items() if r["status"] != "absent"},
+    })
+    runs = runs[-keep:]
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"schema": 1, "kept": len(runs), "runs": runs}, fh,
+                  ensure_ascii=False, separators=(",", ":"))
+        fh.write("\n")
+    return len(runs)
+
+
+def coverage_of(res):
+    return {"records": res.get("records", 0),
+            "complete_ratio": res.get("complete_ratio", 0.0),
+            "fields": {k: v.get("ratio", 0.0) for k, v in (res.get("fields") or {}).items()},
+            "metrics": {k: v.get("ratio", 0.0) for k, v in (res.get("metrics") or {}).items()}}
+
+
+def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_margin=None):
+    """A refresh that keeps every record valid can still ship less data. Compare the counts."""
+    out = []
+    if not base:
+        return out
+    metric_margin = metric_margin or {}
+    now_cov, base_cov = coverage_of(res), base
+    b_rec, n_rec = base_cov.get("records") or 0, now_cov["records"]
+    if b_rec and n_rec < b_rec - max(min_rows, int(round(b_rec * margin_records))):
+        out.append({"check": "records_dropped",
+                    "detail": "records %d -> %d (baseline %d)" % (b_rec, n_rec, b_rec)})
+    b_cr, n_cr = base_cov.get("complete_ratio") or 0.0, now_cov["complete_ratio"]
+    # one row is 1/records of a ratio: on a 36-row file two rows move it 5.6%, so the allowance is
+    # whichever is larger, the flat margin or two and a half rows' worth of the file
+    row_share = 2.5 / max(1, b_rec) if b_rec else 0.0
+    allowed_cov = max(margin_ratio, row_share)
+    if b_cr and n_cr < b_cr - allowed_cov:
+        out.append({"check": "complete_ratio_dropped",
+                    "detail": "complete %.1f%% -> %.1f%% (baseline %.1f%%, allowance %.1f pts)"
+                              % (b_cr * 100, n_cr * 100, b_cr * 100, allowed_cov * 100)})
+    for f, b in (base_cov.get("fields") or {}).items():
+        if f not in now_cov["fields"]:
+            continue
+        n = now_cov["fields"][f]
+        if b and n < b - allowed_cov:
+            out.append({"check": "field_coverage_dropped",
+                        "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%)" % (f, b * 100, n * 100, b * 100)})
+    for m, b in (base_cov.get("metrics") or {}).items():
+        if m not in now_cov["metrics"]:
+            continue
+        n = now_cov["metrics"][m]
+        allowed = metric_margin.get(m, metric_margin.get("default", margin_ratio))
+        if n > b + allowed:                 # a metric is a defect count: rising is the regression
+            out.append({"check": "metric_worse",
+                        "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%)" % (m, b * 100, n * 100, b * 100)})
+    return out
+
+
+# ---------------------------------------------------------------- main
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Validate the served JSON feeds and write health.json")
+    ap.add_argument("--dir", default=".", help="directory holding the served JSON files")
+    ap.add_argument("--health", default="health/health.json", help="where to write health.json")
+    ap.add_argument("--baseline", default="health/baseline.json",
+                    help="coverage baseline to compare against (written with --update-baseline)")
+    ap.add_argument("--history", default="",
+                    help="history file to append to (default: history.json beside --health)")
+    ap.add_argument("--update-baseline", action="store_true",
+                    help="accept this run's coverage as the new baseline")
+    ap.add_argument("--commit", default=os.environ.get("GITHUB_SHA", ""), help="commit being checked")
+    ap.add_argument("--ref", default=os.environ.get("GITHUB_REF_NAME", ""), help="ref being checked")
+    ap.add_argument("--margin", type=float, default=None, help="coverage drop allowed (ratio)")
+    ap.add_argument("--record-margin", type=float, default=None, help="record drop allowed (ratio)")
+    ap.add_argument("--min-rows", type=int, default=None, help="record drop allowed (absolute)")
+    ap.add_argument("--sample", type=int, default=None, help="crest URLs to fetch (0 disables)")
+    ap.add_argument("--no-http", action="store_true", help="skip every network check")
+    ap.add_argument("--only", default="", help="comma-separated file names to check")
+    ap.add_argument("--quiet", action="store_true")
+    a = ap.parse_args(argv)
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    limits = {"coverage_margin": 0.02, "record_margin": 0.15, "min_rows": 25,
+              "crest_sample": 10, "metric_margin": {}, "allow": {}}
+    limit_file = os.path.join(here, "limits.json")
+    if os.path.exists(limit_file):
+        try:
+            limits.update(json.load(open(limit_file)))
+        except Exception:                      # noqa: BLE001 - a broken limits file must not hide the run
+            print("feed gate: limits.json does not parse, using the built-in limits", file=sys.stderr)
+    margin = a.margin if a.margin is not None else limits["coverage_margin"]
+    record_margin = a.record_margin if a.record_margin is not None else limits["record_margin"]
+    min_rows = a.min_rows if a.min_rows is not None else limits["min_rows"]
+    sample = a.sample if a.sample is not None else limits.get("crest_sample", 10)
+
+    wanted = [n.strip() for n in a.only.split(",") if n.strip()] or list(SPECS)
+    ctx = {"now": now_utc(), "sample": 0 if a.no_http else sample, "offline": a.no_http}
+
+    ch_path = os.path.join(a.dir, "channels_frequencies.json")
+    channels_doc = None
+    if os.path.exists(ch_path):
+        try:
+            channels_doc = json.load(open(ch_path))
+        except Exception:                      # noqa: BLE001
+            channels_doc = None
+    ctx["channels"] = channels_index(channels_doc)
+    cb_path = os.path.join(a.dir, "crests_by_id.json")
+    if os.path.exists(cb_path):
+        try:
+            cb = json.load(open(cb_path))
+            ctx["crests_by_id"] = {str(t.get("ys_team_id")): t for t in cb.get("teams") or []
+                                   if isinstance(t, dict)}
+        except Exception:                      # noqa: BLE001
+            pass
+
+    base_doc = {}
+    if os.path.exists(a.baseline):
+        try:
+            base_doc = json.load(open(a.baseline))
+        except Exception:                      # noqa: BLE001
+            base_doc = {}
+
+    results, regressions = {}, []
+    for name in wanted:
+        res = validate_file(name, os.path.join(a.dir, name), SPECS[name], ctx)
+        apply_allowances(res, (limits.get("allow") or {}).get(name) or {})
+        if res["status"] != "absent":
+            for r in check_regression(res, (base_doc.get("files") or {}).get(name),
+                                      margin, record_margin, min_rows,
+                                      limits.get("metric_margin")):
+                r["file"] = name
+                regressions.append(r)
+        results[name] = res
+
+    reasons = []
+    for name, res in results.items():
+        for e in sorted(res["errors"], key=lambda x: -x["count"]):
+            reasons.append("%s: %s - %d (%s)" % (name, e["check"], e["count"], e["detail"]))
+    for r in regressions:
+        reasons.append("%s: REGRESSION %s - %s" % (r["file"], r["check"], r["detail"]))
+
+    ok = not any(r["errors"] for r in results.values()) and not regressions
+    health = {
+        "schema": 1,
+        "generated_at": now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "commit": a.commit or None,
+        "ref": a.ref or None,
+        "ok": ok,
+        "summary": {
+            "files": len(results),
+            "files_ok": sum(1 for r in results.values() if r["status"] == "ok"),
+            "files_failed": sum(1 for r in results.values() if r["status"] == "fail"),
+            "files_absent": sum(1 for r in results.values() if r["status"] == "absent"),
+            "errors": sum(len(r["errors"]) for r in results.values()),
+            "warnings": sum(len(r["warnings"]) for r in results.values()),
+            "regressions": len(regressions),
+        },
+        "reasons": reasons[:40],
+        "regressions": regressions,
+        "files": results,
+        "limits": {"coverage_margin": margin, "record_margin": record_margin,
+                   "min_rows": min_rows, "crest_sample": sample},
+    }
+
+    out_dir = os.path.dirname(os.path.abspath(a.health))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    with open(a.health, "w", encoding="utf-8") as fh:
+        json.dump(health, fh, ensure_ascii=False, indent=1)
+        fh.write("\n")
+    hist = a.history or os.path.join(out_dir or ".", "history.json")
+    health["history_kept"] = write_history(hist, health, int(limits.get("history_runs", 50)))
+    with open(a.health, "w", encoding="utf-8") as fh:
+        json.dump(health, fh, ensure_ascii=False, indent=1)
+        fh.write("\n")
+
+    if a.update_baseline:
+        os.makedirs(os.path.dirname(os.path.abspath(a.baseline)), exist_ok=True)
+        with open(a.baseline, "w", encoding="utf-8") as fh:
+            json.dump({"schema": 1,
+                       "accepted_at": health["generated_at"],
+                       "accepted_commit": health["commit"],
+                       "note": "coverage of the run that was accepted as the reference; a drop "
+                               "beyond the margins in limits.json fails the gate",
+                       "files": {n: coverage_of(r) for n, r in results.items()
+                                 if r["status"] != "absent"}},
+                      fh, ensure_ascii=False, indent=1)
+            fh.write("\n")
+
+    if not a.quiet:
+        print("feed gate: %s" % ("OK" if ok else "NOT OK"))
+        for name, res in results.items():
+            print("  %-32s %-6s records %4d  complete %4d  partial %4d  empty %3d  errors %d  warnings %d"
+                  % (name, res["status"], res.get("records", 0), res.get("complete", 0),
+                     res.get("partial", 0), res.get("empty", 0), len(res["errors"]), len(res["warnings"])))
+        for line in reasons:
+            print("  ! %s" % line)
+    return 0 if ok else (2 if regressions and not any(r["errors"] for r in results.values()) else 1)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,98 @@
+# The feed gate
+
+`scripts/feed_gate/validate_feeds.py` checks the JSON files the launcher reads, every push, and
+writes `health/health.json`. It is standard library only and runs in about a second.
+
+    python3 scripts/feed_gate/validate_feeds.py --dir . \
+        --health health/health.json --baseline health/baseline.json
+
+Exit 0 = ok, 1 = a check failed, 2 = coverage regressed against the baseline.
+
+## What it blocks and what it only reports
+
+| severity | meaning | examples |
+| --- | --- | --- |
+| **error** (fails the run) | something wrong reaches a screen | em/en dash where a value belongs, `غير معروف` or `-` or `N/A`, empty string instead of null, duplicate match key, timestamp that does not parse or falls outside the window, score/minute/shirt that is not an integer in range (a `-1` goal), a stat that is a number in one row and `"59%"` in the next, a crest or photo that is not an http(s) URL, a crest URL that does not answer with an image, a broadcast frequency that is not in `channels_frequencies.json` for that channel, a channel name that does not resolve, a builder template leaked into a line (`• [ ]`) |
+| **metric** (fails only when it gets worse than the baseline) | a backlog, not a bad refresh | past matches with no score, empty `stats[]` sections, team ids with no crest, headlines cut with an ellipsis, stale statuses |
+| **warning** | freshness and prose | a stamp older than the file's allowance, a dash used as punctuation inside a note or a headline, a file that is announced but not published |
+
+Two calls worth knowing:
+
+* A dash in **prose** (a `note`, a `rule`, a news headline) is punctuation and only warns. A dash in
+  a **rendered field** (channel, team, competition, score, name) is a missing value and fails.
+* `null` is how this pipeline says "not announced". A placeholder string, an empty string, or a `-1`
+  is not `null` and fails.
+
+## Files checked
+
+`match_center.json`, `match_stats.json`, `match_satellite_verified.json`, `team_crests.json`,
+`crests_by_id.json`, `live_ticks.json`, `news.json`, `player_names_ar.json`,
+`channels_frequencies.json`, `expected_lineups.json`, `match_details/index.json`,
+`competition_standings.json`, `competition_scorers.json`, `satellites.json`, `match_scorers.json`.
+
+`competition_assists.json` is not a file: assists live inside `competition_scorers.json` as
+`competitions[].assists`, and that list is checked with the scorers.
+
+`match_satellite_verified.json` is in the list because it is the only served file that carries a
+per-match frequency; the frequency rule cannot be checked without it. `crests_by_id.json` is in the
+list because it is the file the app reads for crests. `expected_lineups.json` is announced but not
+published yet: absent is reported, not fatal, until the file lands (then delete `required_present`
+from its entry in the registry).
+
+## The frequency rule, and why it is split
+
+A served frequency can be wrong in three different ways, and they are not the same size of problem:
+
+| check | severity | meaning |
+| --- | --- | --- |
+| `frequency_not_in_file` | error | no channel in `channels_frequencies.json` carries that transponder at all |
+| `frequency_on_other_channel` | warning | the transponder is in the file, under another channel: an attribution difference between two of the owner's files, not an invented number |
+| `satellite_position_drift` | warning | same satellite, same frequency, different position string (Eutelsat 7 West A served at 7.0W where the file records 7.3W) |
+| `transponder_unsourced` | error | a transponder in the frequency file with an empty `sources` list: published with no provenance |
+
+Satellite names are normalised before the comparison (`Arabsat Badr 8` = `Badr 8`, `Es'hail 2` =
+`Es'hail-2`, vendor prefix dropped), because comparing the raw strings shows one spacecraft as two.
+
+## The fail lines, and where they come from
+
+Every number in `limits.json` was measured against the last six commits of each file
+(2026-12-06 19:21Z to 2026-12-07 00:30Z), by running this same script over those versions.
+
+| what | measured spread | fail line |
+| --- | --- | --- |
+| records | live_ticks 154..160 (4%), match_center 405..406, match_stats 367, team_crests 742, news 40 | 15% plus a 25-row floor |
+| complete ratio | flat: match_center 0.941, match_stats 0.997, live_ticks 1.0 | 0.02 |
+| empty stats sections | match_stats 0.183..0.194 (0.011) | 0.03 |
+| past matches without a score | match_center 0.292..0.294 (0.002) | 0.03 |
+| truncated headlines | news 0.200..0.325 (0.125: one headline is 2.5% of the file) | 0.15 |
+
+## Accepting a baseline or a backlog
+
+* Re-baseline after a deliberate change: run the workflow by hand with `rebaseline: true`, which
+  rewrites `health/baseline.json` from that run.
+* `health/history.json` keeps the last 50 runs (commit, verdict, per-file records, complete ratio and
+  metric ratios). It is appended on every run and committed with `health/health.json`, so a slow
+  drift is visible without reading git history.
+* Acknowledge a backlog you have decided to live with, without turning the check off:
+  `limits.json` → `allow` → `{"file.json": {"check_name": <count>}}`. The check passes while the
+  count stays at or under the allowance and fails as soon as it grows. The health file records the
+  allowance next to the count so it stays visible.
+
+## Making it block the publish
+
+The gate cannot stop a file from landing: `pub_api.py` pushes with a credential the workflow does
+not have, and the workflow runs after the push. To block, run the same check in the publish step,
+before `pub_api.py` pushes:
+
+    python3 scripts/feed_gate/validate_feeds.py --dir . --no-http \
+        --health health/health.json --baseline health/baseline.json || exit 1
+
+`--no-http` keeps the publish path off the network; the URL sampling still runs in CI, where a
+minute does not matter.
+
+## Why `health/` and not the repo root
+
+`scripts/make_state.py` counts every root `*.json` and reports an unregistered one as a fallback
+warning; `scripts/file_manifest_guard.py` fails on a root data file the worker does not serve. A
+`health/` subdirectory touches neither. `health/health.json` is committed by the gate itself, under
+a `feed-gate:` commit message the workflow skips so it cannot start itself.

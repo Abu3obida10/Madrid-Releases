@@ -1,0 +1,1443 @@
+{
+ "schema": 1,
+ "generated_at": "2026-12-07T00:59:13Z",
+ "commit": "c20b2017f6c8c53417c38bdee07d6e19e8e3b81a",
+ "ref": "main",
+ "ok": false,
+ "summary": {
+  "files": 15,
+  "files_ok": 5,
+  "files_failed": 9,
+  "files_absent": 1,
+  "errors": 11,
+  "warnings": 18,
+  "regressions": 0
+ },
+ "reasons": [
+  "match_center.json: match_key_shape - 1 (match key is not date|time|home|away)",
+  "match_stats.json: stat_type_mixed - 4 (same stat key is a number in some rows and a string in others)",
+  "match_stats.json: match_key_shape - 1 (match key is not date|time|home|away)",
+  "match_satellite_verified.json: frequency_not_in_file - 16 (no channel in channels_frequencies.json carries this transponder)",
+  "live_ticks.json: integer_range - 2 (score/minute/shirt is not an integer in range)",
+  "channels_frequencies.json: transponder_unsourced - 3 (transponder carries no source at all: published without provenance)",
+  "match_details/index.json: match_key_shape - 1 (match key is not date|time|home|away)",
+  "competition_standings.json: points_arithmetic - 11 (points != 3*won + drawn and no deduction field explains it)",
+  "competition_scorers.json: scorer_rank_sequence - 51 (rank is not 1..n by value (ties share a rank))",
+  "match_scorers.json: scorer_name - 19 (goal carries no player name)",
+  "match_scorers.json: scorer_type - 5 (goal type is not one of normal/penalty/own/disallowed)"
+ ],
+ "regressions": [],
+ "files": {
+  "match_center.json": {
+   "status": "fail",
+   "records": 405,
+   "complete": 381,
+   "partial": 24,
+   "empty": 0,
+   "fields": {
+    "channel_ar": {
+     "present": 274,
+     "ratio": 0.6765
+    },
+    "score_home": {
+     "present": 242,
+     "ratio": 0.5975
+    },
+    "scorers": {
+     "present": 281,
+     "ratio": 0.6938
+    }
+   },
+   "metrics": {
+    "past_match_without_score": {
+     "count": 100,
+     "ratio": 0.2924,
+     "detail": "kickoff has passed and the row carries no score"
+    },
+    "status_stale": {
+     "count": 11,
+     "ratio": 0.0322,
+     "detail": "kickoff passed hours ago and the status still reads scheduled/not_started"
+    },
+    "past_match_without_channel": {
+     "count": 83,
+     "ratio": 0.2427,
+     "detail": "kickoff has passed and no channel is carried (null = not announced)"
+    },
+    "crest_missing_for_team_id": {
+     "count": 22,
+     "ratio": 0.0458,
+     "detail": "team id appears in match_center with no crest row in crests_by_id.json"
+    }
+   },
+   "errors": [
+    {
+     "check": "match_key_shape",
+     "count": 1,
+     "detail": "match key is not date|time|home|away",
+     "sample": [
+      "2026-12-05|NA|had607ef5|h7070a0d7"
+     ]
+    }
+   ],
+   "warnings": [
+    {
+     "check": "dash_in_prose",
+     "count": 5,
+     "detail": "em/en dash inside a prose field",
+     "sample": [
+      [
+       "2026-12-06|18:00|xba8396|x96335a",
+       "note",
+       "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من مل"
+      ],
+      [
+       "2026-12-06|12:20|al-oruba|al-tai",
+       "note",
+       "stub 2026-12-06: دوري الدرجة الأولى السعودي (Yelo) — كان ناقص من الفيكستشرز خالص"
+      ],
+      [
+       "2026-12-06|12:00|al-jeel|al-anwar",
+       "note",
+       "stub 2026-12-06: دوري الدرجة الأولى السعودي (Yelo) — كان ناقص من الفيكستشرز خالص"
+      ],
+      [
+       "2026-12-06|12:35|al-ula|al-saqer",
+       "note",
+       "stub 2026-12-06: دوري الدرجة الأولى السعودي (Yelo) — كان ناقص من الفيكستشرز خالص"
+      ],
+      [
+       "2026-12-06|15:20|jeddah-club|al-akhdoud",
+       "note",
+       "stub 2026-12-06: دوري الدرجة الأولى السعودي (Yelo) — كان ناقص من الفيكستشرز خالص"
+      ]
+     ]
+    },
+    {
+     "check": "past_match_without_score",
+     "count": 100,
+     "detail": "kickoff has passed and the row carries no score",
+     "sample": [
+      [
+       "2026-12-06|15:45|ado-den-haag|excelsior-rotterdam",
+       "finished"
+      ],
+      [
+       "2026-12-06|10:30|xe624cb|x7f2edd",
+       "scheduled"
+      ],
+      [
+       "2026-12-06|13:00|x1fc77a|x6d16e2",
+       "finished"
+      ],
+      [
+       "2026-12-06|13:00|xca3c15|x922f62",
+       "scheduled"
+      ],
+      [
+       "2026-12-06|13:30|x3d55d4|x8d6c3f",
+       "scheduled"
+      ]
+     ]
+    },
+    {
+     "check": "status_stale",
+     "count": 11,
+     "detail": "kickoff passed hours ago and the status still reads scheduled/not_started",
+     "sample": [
+      [
+       "2026-12-06|10:30|xe624cb|x7f2edd",
+       "scheduled"
+      ],
+      [
+       "2026-12-06|13:00|xca3c15|x922f62",
+       "scheduled"
+      ],
+      [
+       "2026-12-06|13:30|x3d55d4|x8d6c3f",
+       "scheduled"
+      ],
+      [
+       "2026-12-06|15:30|x0c85a8|x0bbe72",
+       "scheduled"
+      ],
+      [
+       "2026-12-06|15:30|x1e293f|x1f439e",
+       "scheduled"
+      ]
+     ]
+    },
+    {
+     "check": "past_match_without_channel",
+     "count": 83,
+     "detail": "kickoff has passed and no channel is carried (null = not announced)",
+     "sample": [
+      [
+       "2026-12-01|18:30|sd-huesca|girona-fc",
+       "finished"
+      ],
+      [
+       "2026-12-01|19:00|albacete-balompié|ud-las-palmas",
+       "finished"
+      ],
+      [
+       "2026-12-01|19:00|sd-ponferradina|fc-andorra",
+       "finished"
+      ],
+      [
+       "2026-12-02|17:30|ad-ceuta-fc|cádiz-cf",
+       "finished"
+      ],
+      [
+       "2026-12-02|19:00|cd-eldense|cd-tenerife",
+       "finished"
+      ]
+     ]
+    },
+    {
+     "check": "crest_missing_for_team_id",
+     "count": 22,
+     "detail": "team id appears in match_center with no crest row in crests_by_id.json",
+     "sample": [
+      "10014",
+      "10017",
+      "101628",
+      "101712",
+      "1111245"
+     ]
+    }
+   ],
+   "bytes": 857450,
+   "sha256": "1adbdebbfca1dbdbdab76f6218199eb743242dbfc661ffdaba18c47e35cb9e05",
+   "stamp": "2026-12-07T00:51:19Z",
+   "age_minutes": 7.9,
+   "complete_ratio": 0.9407,
+   "photos": {
+    "checked": 704,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   },
+   "past_matches": 342,
+   "team_ids": 480
+  },
+  "match_stats.json": {
+   "status": "fail",
+   "records": 367,
+   "complete": 366,
+   "partial": 1,
+   "empty": 0,
+   "fields": {
+    "stats": {
+     "present": 300,
+     "ratio": 0.8174
+    },
+    "home_name_ar": {
+     "present": 367,
+     "ratio": 1.0
+    },
+    "fotmob_match_id": {
+     "present": 339,
+     "ratio": 0.9237
+    }
+   },
+   "metrics": {
+    "empty_stats_section": {
+     "count": 67,
+     "ratio": 0.1826,
+     "detail": "row carries an empty stats[] section, so the details tab draws nothing"
+    }
+   },
+   "errors": [
+    {
+     "check": "match_key_shape",
+     "count": 1,
+     "detail": "match key is not date|time|home|away",
+     "sample": [
+      "2026-12-08|NA|had607ef5|h7070a0d7"
+     ]
+    },
+    {
+     "check": "stat_type_mixed",
+     "count": 4,
+     "detail": "same stat key is a number in some rows and a string in others",
+     "sample": [
+      [
+       "possession",
+       [
+        "int",
+        "str"
+       ]
+      ],
+      [
+       "shots",
+       [
+        "int",
+        "str"
+       ]
+      ],
+      [
+       "fouls",
+       [
+        "int",
+        "str"
+       ]
+      ],
+      [
+       "offsides",
+       [
+        "int",
+        "str"
+       ]
+      ]
+     ]
+    }
+   ],
+   "warnings": [
+    {
+     "check": "empty_stats_section",
+     "count": 67,
+     "detail": "row carries an empty stats[] section, so the details tab draws nothing",
+     "sample": [
+      [
+       "2026-12-01|19:00|ys:8393|ys:8306",
+       "finished"
+      ],
+      [
+       "2026-12-02|17:30|ys:357259|ys:8385",
+       "finished"
+      ],
+      [
+       "2026-12-02|19:00|ys:1753|ys:10279",
+       "finished"
+      ],
+      [
+       "2026-12-02|19:00|ys:4032|ys:7854",
+       "finished"
+      ],
+      [
+       "2026-12-02|19:00|ys:4033|ys:9869",
+       "finished"
+      ]
+     ]
+    }
+   ],
+   "bytes": 3289996,
+   "sha256": "a20bde16f7785b8a3f5b401ee9da328853d1ef416b47353a3aae61a6a3d8ef16",
+   "stamp": "2026-12-06T23:02:01Z",
+   "age_minutes": 117.2,
+   "complete_ratio": 0.9973,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   }
+  },
+  "match_satellite_verified.json": {
+   "status": "fail",
+   "records": 203,
+   "complete": 203,
+   "partial": 0,
+   "empty": 0,
+   "fields": {
+    "broadcasts": {
+     "present": 203,
+     "ratio": 1.0
+    },
+    "competition": {
+     "present": 203,
+     "ratio": 1.0
+    }
+   },
+   "metrics": {},
+   "errors": [
+    {
+     "check": "frequency_not_in_file",
+     "count": 16,
+     "detail": "no channel in channels_frequencies.json carries this transponder",
+     "sample": [
+      [
+       "2026-11-30|12:30|ys:5941|n:اوروغواي",
+       "الكأس 1",
+       12246
+      ],
+      [
+       "2026-11-30|13:30|ys:6589|n:السعوديه",
+       "الكأس 3",
+       12246
+      ],
+      [
+       "2026-11-30|15:30|n:تشيلي|ys:482938",
+       "الكأس 1",
+       12246
+      ],
+      [
+       "2026-12-01|12:30|ys:5972|ys:1068865",
+       "الكأس 1",
+       12246
+      ],
+      [
+       "2026-12-01|13:00|ys:5974|ys:78792",
+       "الكأس 3",
+       12246
+      ]
+     ]
+    }
+   ],
+   "warnings": [
+    {
+     "check": "stale",
+     "count": 1,
+     "detail": "stamp is 1499 minutes old (allowance 1440 min)",
+     "sample": [
+      "2026-12-06"
+     ]
+    },
+    {
+     "check": "frequency_on_other_channel",
+     "count": 130,
+     "detail": "the transponder is in the file but under another channel",
+     "sample": [
+      [
+       "2026-11-29|12:00|ys:8668|ys:8650",
+       "بي إن سبورت 1",
+       11390,
+       [
+        "بي إن سبورت 4",
+        "بي إن سبورت 6"
+       ]
+      ],
+      [
+       "2026-11-29|12:00|ys:8668|ys:8650",
+       "بي إن سبورت 1",
+       12245,
+       [
+        "بي إن سبورت 5",
+        "بي إن سبورت 7"
+       ]
+      ],
+      [
+       "2026-11-29|14:00|ys:8583|ys:8592",
+       "بي إن سبورت 9",
+       12604,
+       [
+        "beIN MAX 1",
+        "beIN MAX 4"
+       ]
+      ],
+      [
+       "2026-11-29|14:05|ys:10204|n:نيوكاسل",
+       "بي إن سبورت 5",
+       11054,
+       [
+        "بي إن سبورت 4",
+        "بي إن سبورت 6"
+       ]
+      ],
+      [
+       "2026-11-29|14:05|ys:8472|ys:8586",
+       "بي إن سبورت 1",
+       11390,
+       [
+        "بي إن سبورت 4",
+        "بي إن سبورت 6"
+       ]
+      ]
+     ]
+    },
+    {
+     "check": "satellite_position_drift",
+     "count": 44,
+     "detail": "satellite name matches but the served position differs from the file",
+     "sample": [
+      [
+       "2026-11-29|13:30|ys:10235|ys:8593",
+       "دبي الرياضية 2",
+       "Eutelsat 7 West A",
+       "7.0W",
+       "7.3W"
+      ],
+      [
+       "2026-11-29|14:00|ys:8583|ys:8592",
+       "بي إن سبورت 9",
+       "Eutelsat 7 West A",
+       "7.0W",
+       "7.3W"
+      ],
+      [
+       "2026-11-29|14:05|ys:10204|n:نيوكاسل",
+       "بي إن سبورت 5",
+       "Eutelsat 7 West A",
+       "7.0W",
+       "7.3W"
+      ],
+      [
+       "2026-11-29|15:45|ys:102117|ys:102119",
+       "أبو ظبي الرياضية 1",
+       "Eutelsat 7 West A",
+       "7.0W",
+       "7.3W"
+      ],
+      [
+       "2026-11-29|15:45|ys:102117|ys:102119",
+       "دبي الرياضية 1",
+       "Eutelsat 7 West A",
+       "7.0W",
+       "7.3W"
+      ]
+     ]
+    }
+   ],
+   "bytes": 188192,
+   "sha256": "d5262dfe6d48edd925ce20a9c973366bf0815c55b73a188c0dff28dc1d11542d",
+   "stamp": "2026-12-06",
+   "age_minutes": 1499.2,
+   "complete_ratio": 1.0,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   },
+   "broadcasts": 497,
+   "frequency_split": {
+    "unsourced": 16,
+    "other_channel": 130,
+    "other_satellite": 0,
+    "total": 497
+   }
+  },
+  "crests_by_id.json": {
+   "status": "ok",
+   "records": 460,
+   "complete": 460,
+   "partial": 0,
+   "empty": 0,
+   "fields": {
+    "crest": {
+     "present": 460,
+     "ratio": 1.0
+    },
+    "name_ar": {
+     "present": 460,
+     "ratio": 1.0
+    }
+   },
+   "metrics": {},
+   "errors": [],
+   "warnings": [],
+   "bytes": 120432,
+   "sha256": "b14f0c43d5c5fb066ce4c1f7199c29ee94ca6ba9f46f514cbe88adfcef989562",
+   "stamp": "2026-12-06T08:01:18Z",
+   "age_minutes": 1017.9,
+   "complete_ratio": 1.0,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 10,
+    "ok": 10
+   }
+  },
+  "team_crests.json": {
+   "status": "ok",
+   "records": 742,
+   "complete": 699,
+   "partial": 43,
+   "empty": 0,
+   "fields": {
+    "crest": {
+     "present": 699,
+     "ratio": 0.942
+    },
+    "name_ar": {
+     "present": 724,
+     "ratio": 0.9757
+    },
+    "name_latin": {
+     "present": 730,
+     "ratio": 0.9838
+    }
+   },
+   "metrics": {},
+   "errors": [],
+   "warnings": [],
+   "bytes": 155173,
+   "sha256": "75f039da1df7b4002218770e416f712f80ae11fa1f9db191220566fe996fd3b5",
+   "stamp": "2026-12-06T01:18:28Z",
+   "age_minutes": 1420.7,
+   "complete_ratio": 0.942,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 10,
+    "ok": 10
+   }
+  },
+  "live_ticks.json": {
+   "status": "fail",
+   "records": 154,
+   "complete": 154,
+   "partial": 0,
+   "empty": 0,
+   "fields": {
+    "minute": {
+     "present": 83,
+     "ratio": 0.539
+    },
+    "score_365_folded": {
+     "present": 153,
+     "ratio": 0.9935
+    },
+    "events": {
+     "present": 141,
+     "ratio": 0.9156
+    }
+   },
+   "metrics": {},
+   "errors": [
+    {
+     "check": "integer_range",
+     "count": 2,
+     "detail": "score/minute/shirt is not an integer in range",
+     "sample": [
+      [
+       "2026-12-06|15:45|ado-den-haag|excelsior-rotterdam",
+       "home_goals",
+       -1
+      ],
+      [
+       "2026-12-06|15:45|ado-den-haag|excelsior-rotterdam",
+       "away_goals",
+       -1
+      ]
+     ]
+    }
+   ],
+   "warnings": [],
+   "bytes": 405941,
+   "sha256": "981918f91179be57e9e0b0f3eeb093432f387e1a03b30885001d5e23fc986264",
+   "stamp": "2026-12-06T23:25:17.046Z",
+   "age_minutes": 93.9,
+   "complete_ratio": 1.0,
+   "photos": {
+    "checked": 400,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   }
+  },
+  "news.json": {
+   "status": "ok",
+   "records": 40,
+   "complete": 40,
+   "partial": 0,
+   "empty": 0,
+   "fields": {
+    "title_ar": {
+     "present": 40,
+     "ratio": 1.0
+    },
+    "published_at": {
+     "present": 40,
+     "ratio": 1.0
+    }
+   },
+   "metrics": {
+    "title_truncated": {
+     "count": 12,
+     "ratio": 0.3,
+     "detail": "ticker line ends mid-sentence with an ellipsis"
+    }
+   },
+   "errors": [],
+   "warnings": [
+    {
+     "check": "dash_in_prose",
+     "count": 2,
+     "detail": "em/en dash inside a prose field",
+     "sample": [
+      [
+       "aa7c879c64fb",
+       "title_ar",
+       "دوري أبطال آسيا للنخبة – الجولة السادسة"
+      ],
+      [
+       "0f090f8b1de5",
+       "title_ar",
+       "نهاية المُباراة [الدوري الإيطالي – الجولة الرابعة عشر]: • [ ] ميلان 1 – 0 بارما "
+      ]
+     ]
+    },
+    {
+     "check": "title_truncated",
+     "count": 12,
+     "detail": "ticker line ends mid-sentence with an ellipsis",
+     "sample": [
+      [
+       "c6e62c04c798",
+       "اف في الدوري الإسباني حتى الآن هذا الموسم بعدد 14…"
+      ],
+      [
+       "be395cdd2806",
+       "ترة الانتقالات الشتوية، في حال وصول عرض بقيمة 130…"
+      ],
+      [
+       "de2f753aeaa0",
+       "شجاعة لكننا افتقدنا للتنظيم طوال المباراة وواجهنا…"
+      ],
+      [
+       "8100be3e394d",
+       "أن أمامنا الكثير لنتحسن فيه عند مواجهة الفرق التي…"
+      ],
+      [
+       "73ec935f3637",
+       "م يكن اللاعب الذي ارتكب المخالفة يلعب لريال مدريد…"
+      ]
+     ]
+    }
+   ],
+   "bytes": 9110,
+   "sha256": "87e1e316de81c26fbecb72da8820bbf9d43edeac1f0e922a55dabd0cd2d55700",
+   "stamp": "2026-12-06T23:58:57Z",
+   "age_minutes": 60.3,
+   "complete_ratio": 1.0,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   }
+  },
+  "player_names_ar.json": {
+   "status": "ok",
+   "records": 257,
+   "complete": 257,
+   "partial": 0,
+   "empty": 0,
+   "fields": {
+    "ar": {
+     "present": 257,
+     "ratio": 1.0
+    },
+    "athlete_id": {
+     "present": 257,
+     "ratio": 1.0
+    },
+    "source_url": {
+     "present": 257,
+     "ratio": 1.0
+    }
+   },
+   "metrics": {},
+   "errors": [],
+   "warnings": [],
+   "bytes": 97477,
+   "sha256": "ff4961efb56fc09ba634148fc139600d1504dca3349b58cc04b585a0ffb5d76f",
+   "stamp": "2026-12-07T00:49:49Z",
+   "age_minutes": 9.4,
+   "complete_ratio": 1.0,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   }
+  },
+  "channels_frequencies.json": {
+   "status": "fail",
+   "records": 70,
+   "complete": 70,
+   "partial": 0,
+   "empty": 0,
+   "fields": {
+    "satellites": {
+     "present": 54,
+     "ratio": 0.7714
+    },
+    "aliases_ar": {
+     "present": 29,
+     "ratio": 0.4143
+    },
+    "platform": {
+     "present": 8,
+     "ratio": 0.1143
+    }
+   },
+   "metrics": {},
+   "errors": [
+    {
+     "check": "transponder_unsourced",
+     "count": 3,
+     "detail": "transponder carries no source at all: published without provenance",
+     "sample": [
+      [
+       "beinsports3",
+       "Eutelsat 8 West B",
+       12245,
+       "open_alternative"
+      ],
+      [
+       "beinsports5",
+       "Eutelsat 7 West A",
+       12188,
+       "open_alternative"
+      ],
+      [
+       "beinsports7",
+       "Eutelsat 7 West A",
+       12188,
+       "open_alternative"
+      ]
+     ]
+    }
+   ],
+   "warnings": [],
+   "bytes": 66117,
+   "sha256": "adaa9cc5dddcc5ec6ca3f777eddbaf7e38c3a86c173af2ab7139317f1c6bbb65",
+   "stamp": "2026-12-07T00:36:55Z",
+   "age_minutes": 22.3,
+   "complete_ratio": 1.0,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   }
+  },
+  "expected_lineups.json": {
+   "status": "absent",
+   "records": 0,
+   "complete": 0,
+   "partial": 0,
+   "empty": 0,
+   "fields": {},
+   "metrics": {},
+   "errors": [],
+   "warnings": [
+    {
+     "check": "file_absent",
+     "count": 1,
+     "detail": "expected_lineups.json is announced but not published: absent from the served set",
+     "sample": []
+    }
+   ]
+  },
+  "match_details/index.json": {
+   "status": "fail",
+   "records": 405,
+   "complete": 381,
+   "partial": 24,
+   "empty": 0,
+   "fields": {
+    "competition_ar": {
+     "present": 405,
+     "ratio": 1.0
+    },
+    "has": {
+     "present": 405,
+     "ratio": 1.0
+    },
+    "absent": {
+     "present": 323,
+     "ratio": 0.7975
+    }
+   },
+   "metrics": {
+    "not_probed": {
+     "count": 54,
+     "ratio": 0.1333,
+     "detail": "no source page was ever read for this match"
+    },
+    "venue_missing": {
+     "count": 71,
+     "ratio": 0.1753,
+     "detail": "details screen has no venue"
+    },
+    "referee_missing": {
+     "count": 96,
+     "ratio": 0.237,
+     "detail": "details screen has no referee"
+    },
+    "stats_missing": {
+     "count": 113,
+     "ratio": 0.279,
+     "detail": "details screen has no stats"
+    }
+   },
+   "errors": [
+    {
+     "check": "match_key_shape",
+     "count": 1,
+     "detail": "match key is not date|time|home|away",
+     "sample": [
+      "2026-12-05|NA|had607ef5|h7070a0d7"
+     ]
+    }
+   ],
+   "warnings": [
+    {
+     "check": "not_probed",
+     "count": 54,
+     "detail": "no source page was ever read for this match",
+     "sample": [
+      [
+       "2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto",
+       "finished"
+      ],
+      [
+       "2026-12-06|16:00|wiliete-sport-clube-de-benguela|ca-petróleos-luanda",
+       "finished"
+      ],
+      [
+       "2026-12-06|13:00|xca3c15|x922f62",
+       "scheduled"
+      ],
+      [
+       "2026-12-06|13:00|xe2c2d6|x9a4fd0",
+       "finished"
+      ],
+      [
+       "2026-12-06|13:30|x3d55d4|x8d6c3f",
+       "scheduled"
+      ]
+     ]
+    },
+    {
+     "check": "venue_missing",
+     "count": 71,
+     "detail": "details screen has no venue",
+     "sample": [
+      [
+       "2026-12-02|18:00|zed-fc|wadi-degla-fc",
+       "probed_empty"
+      ],
+      [
+       "2026-12-03|12:30|kahraba-ismailia|harras-el-hodoud",
+       "probed_empty"
+      ],
+      [
+       "2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club",
+       "probed_empty"
+      ],
+      [
+       "2026-12-04|12:30|proxy-fc|la-viena-fc",
+       "probed_empty"
+      ],
+      [
+       "2026-12-15|17:00|real-ávila-cf|real-madrid",
+       "probed_empty"
+      ]
+     ]
+    },
+    {
+     "check": "referee_missing",
+     "count": 96,
+     "detail": "details screen has no referee",
+     "sample": [
+      [
+       "2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto",
+       "not_probed"
+      ],
+      [
+       "2026-12-09|20:00|arsenal|real-madrid",
+       "probed_empty"
+      ],
+      [
+       "2026-12-10|18:00|ghazl-el-mahalla|al-ahly-egypt",
+       "probed_empty"
+      ],
+      [
+       "2026-12-13|19:00|crystal-palace|manchester-united",
+       "probed_empty"
+      ],
+      [
+       "2026-12-13|20:00|real-madrid|ca-osasuna",
+       "probed_empty"
+      ]
+     ]
+    },
+    {
+     "check": "stats_missing",
+     "count": 113,
+     "detail": "details screen has no stats",
+     "sample": [
+      [
+       "2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto",
+       "not_probed"
+      ],
+      [
+       "2026-12-01|19:00|albacete-balompié|ud-las-palmas",
+       "probed_empty"
+      ],
+      [
+       "2026-12-02|17:30|ad-ceuta-fc|cádiz-cf",
+       "probed_empty"
+      ],
+      [
+       "2026-12-02|19:00|almeria|granada",
+       "probed_empty"
+      ],
+      [
+       "2026-12-02|19:00|cd-mirandés|cd-leganés",
+       "probed_empty"
+      ]
+     ]
+    }
+   ],
+   "bytes": 277174,
+   "sha256": "6eaef4eea075c0ad7caf8dbb1eb60a021b8576dd056ab1f0e1d898a85187cb91",
+   "stamp": "2026-12-07T00:30:26Z",
+   "age_minutes": 28.8,
+   "complete_ratio": 0.9407,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   }
+  },
+  "competition_standings.json": {
+   "status": "fail",
+   "records": 67,
+   "complete": 67,
+   "partial": 0,
+   "empty": 0,
+   "fields": {
+    "tables": {
+     "present": 43,
+     "ratio": 0.6418
+    },
+    "published_table": {
+     "present": 43,
+     "ratio": 0.6418
+    },
+    "row_count": {
+     "present": 43,
+     "ratio": 0.6418
+    }
+   },
+   "metrics": {
+    "competition_without_table": {
+     "count": 0,
+     "ratio": 0.0,
+     "detail": "competition published no table and no reason it should have"
+    }
+   },
+   "errors": [
+    {
+     "check": "points_arithmetic",
+     "count": 11,
+     "detail": "points != 3*won + drawn and no deduction field explains it",
+     "sample": [
+      [
+       "الدوري اليوناني",
+       "فولوس",
+       1,
+       0,
+       4,
+       0
+      ],
+      [
+       "البطولة المغربية الاحترافية إنوي",
+       "الوداد الرياضي",
+       14,
+       5,
+       2,
+       0
+      ],
+      [
+       "البطولة المغربية الاحترافية إنوي",
+       "الوداد الرياضي تمارة",
+       6,
+       2,
+       1,
+       0
+      ],
+      [
+       "الدوري القطري",
+       "العربي",
+       20,
+       7,
+       0,
+       0
+      ],
+      [
+       "الدوري القطري",
+       "الشرطة القطري",
+       16,
+       5,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "warnings": [],
+   "bytes": 533673,
+   "sha256": "61e33b1ceefcc8168ee6eb27f2030140e18d4b93cf88e19862e41f439553bc91",
+   "stamp": "2026-12-07T00:51:21Z",
+   "age_minutes": 7.9,
+   "complete_ratio": 1.0,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 10,
+    "ok": 10
+   },
+   "standing_rows": 993
+  },
+  "competition_scorers.json": {
+   "status": "fail",
+   "records": 36,
+   "complete": 27,
+   "partial": 9,
+   "empty": 0,
+   "fields": {
+    "scorers": {
+     "present": 27,
+     "ratio": 0.75
+    },
+    "assists": {
+     "present": 27,
+     "ratio": 0.75
+    },
+    "names_ar": {
+     "present": 36,
+     "ratio": 1.0
+    }
+   },
+   "metrics": {
+    "scorer_photo_missing": {
+     "count": 718,
+     "ratio": 0.7448,
+     "detail": "scorer row carries no photo (the list draws a blank)"
+    }
+   },
+   "errors": [
+    {
+     "check": "scorer_rank_sequence",
+     "count": 51,
+     "detail": "rank is not 1..n by value (ties share a rank)",
+     "sample": [
+      [
+       "الدوري الإنجليزي",
+       "scorers",
+       [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       [
+        1,
+        2,
+        3,
+        3,
+        5,
+        5
+       ]
+      ],
+      [
+       "الدوري الإنجليزي",
+       "assists",
+       [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       [
+        1,
+        2,
+        2,
+        4,
+        4,
+        4
+       ]
+      ],
+      [
+       "الدوري الإسباني",
+       "scorers",
+       [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       [
+        1,
+        2,
+        3,
+        3,
+        5,
+        6
+       ]
+      ],
+      [
+       "الدوري الإسباني",
+       "assists",
+       [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       [
+        1,
+        2,
+        3,
+        3,
+        3,
+        3
+       ]
+      ],
+      [
+       "الدوري الإيطالي",
+       "scorers",
+       [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       [
+        1,
+        2,
+        3,
+        3,
+        5,
+        5
+       ]
+      ]
+     ]
+    }
+   ],
+   "warnings": [
+    {
+     "check": "scorer_photo_missing",
+     "count": 718,
+     "detail": "scorer row carries no photo (the list draws a blank)",
+     "sample": []
+    }
+   ],
+   "bytes": 317084,
+   "sha256": "20c8852de8913ae990df6ceed07261a3bec67f2e496de50ee9768a99f46036aa",
+   "stamp": "2026-12-07T00:52:26Z",
+   "age_minutes": 6.8,
+   "complete_ratio": 0.75,
+   "photos": {
+    "checked": 246,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   },
+   "scorer_lists": 54
+  },
+  "satellites.json": {
+   "status": "ok",
+   "records": 35,
+   "complete": 35,
+   "partial": 0,
+   "empty": 0,
+   "fields": {
+    "position": {
+     "present": 35,
+     "ratio": 1.0
+    },
+    "position_deg": {
+     "present": 35,
+     "ratio": 1.0
+    },
+    "channels_listed": {
+     "present": 35,
+     "ratio": 1.0
+    }
+   },
+   "metrics": {},
+   "errors": [],
+   "warnings": [],
+   "bytes": 12350,
+   "sha256": "65616b62d003a31b6e642bd4a3c3b40742d19c1a9408dce5887677e701384680",
+   "stamp": "2026-12-06T01:33:41Z",
+   "age_minutes": 1405.5,
+   "complete_ratio": 1.0,
+   "photos": {
+    "checked": 0,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   }
+  },
+  "match_scorers.json": {
+   "status": "fail",
+   "records": 255,
+   "complete": 255,
+   "partial": 0,
+   "empty": 0,
+   "fields": {
+    "scorers": {
+     "present": 190,
+     "ratio": 0.7451
+    },
+    "final_score": {
+     "present": 189,
+     "ratio": 0.7412
+    },
+    "player_name_ar": {
+     "present": 0,
+     "ratio": 0.0
+    }
+   },
+   "metrics": {
+    "final_score_missing": {
+     "count": 66,
+     "ratio": 0.2588,
+     "detail": "row carries no final score (expected only before kickoff)"
+    }
+   },
+   "errors": [
+    {
+     "check": "scorer_type",
+     "count": 5,
+     "detail": "goal type is not one of normal/penalty/own/disallowed",
+     "sample": [
+      [
+       "2026-12-01|12:15|johor-darul-tazim|daejeon-hana-citizen",
+       "أوسكار اريباس",
+       null
+      ],
+      [
+       "2026-12-01|12:15|johor-darul-tazim|daejeon-hana-citizen",
+       "جواو فيكتور",
+       null
+      ],
+      [
+       "2026-12-01|12:15|johor-darul-tazim|daejeon-hana-citizen",
+       "ستيوشكوف",
+       null
+      ],
+      [
+       "2026-12-01|12:15|johor-darul-tazim|daejeon-hana-citizen",
+       "ماركوس غيليرمي",
+       null
+      ],
+      [
+       "2026-12-03|12:30|team-football-club|el-nasr",
+       "أحمد علاء",
+       null
+      ]
+     ]
+    },
+    {
+     "check": "scorer_name",
+     "count": 19,
+     "detail": "goal carries no player name",
+     "sample": [
+      [
+       "2026-12-03|12:30|kahraba-ismailia|harras-el-hodoud",
+       48
+      ],
+      [
+       "2026-12-03|12:30|mansoura-sc|el-sekka-el-hadid-sc",
+       28
+      ],
+      [
+       "2026-12-04|12:30|el-dakhlia-sc|tanta-sc",
+       26
+      ],
+      [
+       "2026-12-04|12:30|el-dakhlia-sc|tanta-sc",
+       82
+      ],
+      [
+       "2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club",
+       22
+      ]
+     ]
+    }
+   ],
+   "warnings": [
+    {
+     "check": "final_score_missing",
+     "count": 66,
+     "detail": "row carries no final score (expected only before kickoff)",
+     "sample": [
+      "2026-12-05|18:00|olympiacos-piraeus|aek-athens",
+      "2026-12-06|15:15|athletic-club|real-madrid",
+      "2026-12-06|16:00|asko-kara|al-ahly-egypt",
+      "2026-12-08|20:00|manchester-united|rb-leipzig",
+      "2026-12-09|20:00|arsenal|real-madrid"
+     ]
+    }
+   ],
+   "bytes": 348818,
+   "sha256": "fa44ab59c36440fdcf7033739c94f7af93dcbb2d457aaf07f3706b0f9447310e",
+   "stamp": "2026-12-07T00:49:29Z",
+   "age_minutes": 9.7,
+   "complete_ratio": 1.0,
+   "photos": {
+    "checked": 553,
+    "bad": 0
+   },
+   "crest_sample": {
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
+   }
+  }
+ },
+ "limits": {
+  "coverage_margin": 0.02,
+  "record_margin": 0.15,
+  "min_rows": 25,
+  "crest_sample": 10
+ },
+ "history_kept": 2
+}

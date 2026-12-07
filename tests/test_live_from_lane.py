@@ -62,7 +62,8 @@ class VoidAndMinusOne(unittest.TestCase):
         self.assertEqual(m['status'], 'POSTPONED')
         self.assertIsNone(m['home_goals'])
         self.assertIsNone(m['score_365_folded']['home'])
-        self.assertEqual(m['score_rejected'], {'home_goals': -1, 'away_goals': -1})
+        self.assertEqual(len(m['score_refused']), 2)
+        self.assertNotIn('score_rejected', m)
         live = {'rows': [{'match_key': 'a', 'status': 'live', 'minute': "12'", 'score_home': None, 'score_away': None}]}
         apply_lane(live, lane, 'N')
         self.assertEqual(live['rows'][0]['status'], 'postponed')

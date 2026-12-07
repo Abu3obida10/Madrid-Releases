@@ -67,7 +67,9 @@ def sanitise_lane(lane):
             v = m.get(f)
             if isinstance(v, int) and not isinstance(v, bool) and v < 0:
                 m[f] = None
-                m.setdefault('score_rejected', {})[f] = v
+                # the raw print is recorded as prose, never as a goal count: a field that looks like a score and
+                # holds -1 is what the gate reads as a score of minus one, which is the defect this refuses
+                m.setdefault('score_refused', []).append(f + ': source printed a negative goal count')
                 refused += 1
         fold = m.get('score_365_folded')
         if isinstance(fold, dict):
@@ -79,6 +81,7 @@ def sanitise_lane(lane):
                     refused += 1
             if fold.get('home') is None and fold.get('away') is None:
                 fold['note'] = (fold.get('note') or 'source printed no score') + '; refused: no score carried'
+            fold.pop('source_printed', None)
         st = void_state(m)
         if st:
             m.setdefault('status_read', m.get('status'))

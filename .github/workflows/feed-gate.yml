@@ -1,0 +1,119 @@
+name: feed-gate
+
+# Every push to main is a publish: the publisher lands the data files here and the launcher reads
+# them straight from raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/. This gate reads
+# the tree that was just pushed, checks every served file, and writes health/health.json.
+#
+# Every run appends to health/history.json (last 50 runs) and rewrites health/health.json, and both
+# are committed, so the record is a series and not a snapshot.
+#
+# What it can and cannot do. pub_api.py pushes with a credential this workflow does not have and
+# runs before it, so the gate cannot stop a file from landing; it fails the check, prints the
+# reasons on the run page, and publishes health.json with ok:false. To make it blocking, run the
+# same script before the push (one line, docs/feed-gate.md).
+#
+# Why health/ and not the repo root: make_state.py counts every root *.json, and file_manifest_guard.py
+# fails on a root data file the worker does not serve. health.json in a subdirectory touches neither.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rebaseline:
+        description: 'accept this run as the new coverage baseline (health/baseline.json)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: feed-gate
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    # Our own commits land as "feed-gate: ..." and must not start another run.
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'feed-gate:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate the served feeds
+        id: gate
+        env:
+          REBASELINE: ${{ inputs.rebaseline }}
+        run: |
+          set +e
+          args="--dir . --health health/health.json --baseline health/baseline.json --commit ${GITHUB_SHA} --ref ${GITHUB_REF_NAME}"
+          if [ "${REBASELINE}" = "true" ]; then args="$args --update-baseline"; fi
+          python3 scripts/feed_gate/validate_feeds.py $args
+          rc=$?; if [ -z "$rc" ]; then rc=1; fi
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Health on the run page
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          h = json.load(open('health/health.json'))
+          lines = ["## feed gate: %s" % ("OK" if h["ok"] else "NOT OK"),
+                   "", "commit `%s`  ·  %s  ·  %d files, %d errors, %d warnings, %d regressions"
+                   % (h["commit"], h["generated_at"], h["summary"]["files"], h["summary"]["errors"],
+                      h["summary"]["warnings"], h["summary"]["regressions"]), "",
+                   "| file | status | records | complete | partial | empty | errors | warnings |",
+                   "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+          for name, r in h["files"].items():
+              lines.append("| %s | %s | %d | %d | %d | %d | %d | %d |"
+                           % (name, r["status"], r.get("records", 0), r.get("complete", 0),
+                              r.get("partial", 0), r.get("empty", 0), len(r["errors"]), len(r["warnings"])))
+          if h["reasons"]:
+              lines += ["", "### Reasons"]
+              lines += ["- %s" % x for x in h["reasons"][:25]]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Publish health.json
+        if: always() && github.event_name == 'push'
+        env:
+          RC: ${{ steps.gate.outputs.rc }}
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          # health.json is written by the gate for the commit that was just pushed; it is committed
+          # as it stands, never regenerated here, so the published file always describes the tree
+          # this run judged. The message prefix keeps the commit from starting another run.
+          for i in 1 2 3 4 5; do
+            if [ ! -f health/health.json ]; then echo "no health.json to publish"; exit 0; fi
+            git add health/
+            if git diff --cached --quiet; then echo "health unchanged"; exit 0; fi
+            git commit -qm "feed-gate: health ${GITHUB_SHA:0:7} $([ "$RC" = "0" ] && echo ok || echo not-ok)"
+            if git push origin HEAD:main; then exit 0; fi
+            echo "push raced, retrying in $((i*4))s"
+            git fetch -q origin main
+            git pull -q --rebase -X theirs origin main || { git rebase --abort || true; exit 1; }
+            sleep $((i*4))
+          done
+          echo "could not publish health.json after 5 pushes"
+          exit 1
+
+      - name: Keep this run's health.json
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: health-${{ github.sha }}
+          path: health/health.json
+          if-no-files-found: warn
+
+      - name: Fail the workflow when the gate failed
+        if: always()
+        run: exit ${{ steps.gate.outputs.rc }}

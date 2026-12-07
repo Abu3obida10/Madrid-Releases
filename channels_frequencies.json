@@ -5,12 +5,13 @@
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
   "channels": 70,
-  "lines": 99,
+  "lines": 96,
   "with_frequency": 54,
   "app_only": 8,
   "terrestrial": 6,
   "in_our_data": 15,
-  "with_two_sources": 43
+  "with_two_sources": 43,
+  "lines_note": "recounted 2026-12-07 after three transponders with no source were removed (beIN 3 12245 V, beIN 5 and beIN 7 12188 H)"
  },
  "channels": [
   {
@@ -151,21 +152,6 @@
      ],
      "status": "recorded",
      "conflict_id": "C1",
-     "verified_in_round": true
-    },
-    {
-     "satellite": "Eutelsat 8 West B",
-     "position": "8.0W",
-     "frequency": 12245,
-     "polarity": "V",
-     "symbol_rate": 27500,
-     "fec": "2/3",
-     "system": "DVB-S2 8PSK",
-     "encryption": "encrypted",
-     "sources": [],
-     "status": "open_alternative",
-     "conflict_id": "C1",
-     "note": "Unattributed aggregator claim; no recorded source. Held open beside the recorded 11013 H value.",
      "verified_in_round": true
     }
    ],
@@ -356,21 +342,6 @@
      "conflict_id": "C2",
      "note": "an unattributed listing puts beIN 5 on 12188 H instead; both values in C2.",
      "verified_in_round": true
-    },
-    {
-     "satellite": "Eutelsat 7 West A",
-     "position": "7.3W",
-     "frequency": 12188,
-     "polarity": "H",
-     "symbol_rate": 27500,
-     "fec": "2/3",
-     "system": "DVB-S2 8PSK",
-     "encryption": "encrypted",
-     "sources": [],
-     "status": "open_alternative",
-     "conflict_id": "C2",
-     "note": "Unattributed aggregator claim; no recorded source. Held open beside the recorded 12245 V value.",
-     "verified_in_round": true
     }
    ],
    "ledger_name": "beIN Sports MENA 5",
@@ -421,21 +392,6 @@
      "status": "recorded",
      "conflict_id": "C3",
      "note": "an unattributed listing puts beIN 7 on 12188 H instead; both values in C3.",
-     "verified_in_round": true
-    },
-    {
-     "satellite": "Eutelsat 7 West A",
-     "position": "7.3W",
-     "frequency": 12188,
-     "polarity": "H",
-     "symbol_rate": 27500,
-     "fec": "2/3",
-     "system": "DVB-S2 8PSK",
-     "encryption": "encrypted",
-     "sources": [],
-     "status": "open_alternative",
-     "conflict_id": "C3",
-     "note": "Unattributed aggregator claim; no recorded source. Held open beside the recorded 12245 V value.",
      "verified_in_round": true
     }
    ],
@@ -1293,7 +1249,7 @@
     {
      "satellite": "Arabsat Badr 8",
      "position": "26.0E",
-     "frequency": 12131.2,
+     "frequency": 12130,
      "polarity": "V",
      "symbol_rate": 30000,
      "fec": "3/4",
@@ -1303,12 +1259,13 @@
       "KingOfSat transponder listing (26.0E 12131.2 V, checked 2026-12-07)"
      ],
      "status": "recorded",
-     "verified_in_round": true
+     "verified_in_round": true,
+     "frequency_note": "written 12131.2 on the KingOfSat listing; the same transponder as 12130 V, three sources against one, so the integer wins (owner 2026-12-07)"
     },
     {
      "satellite": "Eutelsat 7 West A",
      "position": "7.3W",
-     "frequency": 12417.7,
+     "frequency": 12418,
      "polarity": "H",
      "symbol_rate": 30000,
      "fec": "3/4",
@@ -1318,7 +1275,8 @@
       "KingOfSat transponder listing (7.3W 12417.7 H, checked 2026-12-07)"
      ],
      "status": "recorded",
-     "verified_in_round": true
+     "verified_in_round": true,
+     "frequency_note": "written 12417.7 on the KingOfSat listing; the same transponder as 12418 H (owner 2026-12-07)"
     }
    ],
    "ledger_name": "Dubai Sports 2",
@@ -2541,7 +2499,32 @@
   "Thmanyah left Nilesat entirely and now broadcasts exclusively on Arabsat Badr 8 from August 2026 (Thmanyah's own FAQ). Any Nilesat frequency for Thmanyah is dead.",
   "ON Sport changed frequency in 2026: current 11977 V (and 12015 V), older 11862 still appears on stale pages (koraplus 2026-03-26, migosat 2026-04-22).",
   "No frequency change found for beIN MENA in 2026: 11013 H / 11054 H / 12604 H / 12245 V all current in KingOfSat's 2026-11-23 transport-stream refresh, and 26E values match beIN's own live page.",
-  "Al Kass 5-8 on 10770 H has not changed since monitoring began (tarddat, since 2026-09-16)."
+  "Al Kass 5-8 on 10770 H has not changed since monitoring began (tarddat, since 2026-09-16).",
+  {
+   "at": "2026-12-07",
+   "change": "three transponders removed for having no source",
+   "removed": [
+    [
+     "beinsports3",
+     "Eutelsat 8 West B",
+     12245,
+     "V"
+    ],
+    [
+     "beinsports5",
+     "Eutelsat 7 West A",
+     12188,
+     "H"
+    ],
+    [
+     "beinsports7",
+     "Eutelsat 7 West A",
+     12188,
+     "H"
+    ]
+   ],
+   "reason": "a channel with no frequency is correct; a frequency with no source is not. The satellite lane proved beIN 5 and 7 at 12188 H and beIN 3 at 12245 V sit on transponders that do not exist on those satellites."
+  }
  ],
  "ip_only": [
   {

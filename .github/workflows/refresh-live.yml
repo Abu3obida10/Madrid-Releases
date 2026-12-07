@@ -3,7 +3,10 @@ name: refresh-live
 # ysscores etiquette (data owners' rule): honest UA, one GET per page, 62 s apart, static HTML, stop on 403/429.
 on:
   schedule:
-    - cron: '7 * * * *'
+    # Owner 2026-12-07 19:36: the real clock is the worker's dispatcher (live-lane-mirror, every 10 minutes);
+    # this cron is a second line and nothing is built on it. It was hourly, which meant the second line could
+    # not even cover a missed dispatch. Five minutes is the shortest interval a GitHub cron expresses.
+    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
       max_pages:

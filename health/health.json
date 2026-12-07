@@ -1,9 +1,9 @@
 {
  "schema": 1,
- "generated_at": "2026-12-07T22:07:38Z",
- "commit": "4cc743413f873884a0a4d6f66e2d17fa5522fcdf",
+ "generated_at": "2026-12-07T22:10:38Z",
+ "commit": "7ca359e899fa091c79dad501364684b6dcc6a71b",
  "ref": "main",
- "ok": false,
+ "ok": true,
  "summary": {
   "files": 18,
   "files_ok": 18,
@@ -11,19 +11,11 @@
   "files_absent": 0,
   "errors": 0,
   "warnings": 19,
-  "regressions": 1,
-  "reports": 9
+  "regressions": 0,
+  "reports": 15
  },
- "reasons": [
-  "live_ticks.json: REGRESSION field_lost_records - minute carried by 87 -> 84 of the rows with content while records went 168 -> 175 (ratio over every row 51.8% -> 48.0%)"
- ],
- "regressions": [
-  {
-   "check": "field_lost_records",
-   "detail": "minute carried by 87 -> 84 of the rows with content while records went 168 -> 175 (ratio over every row 51.8% -> 48.0%)",
-   "file": "live_ticks.json"
-  }
- ],
+ "reasons": [],
+ "regressions": [],
  "reports": [
   {
    "check": "crest_inventory_grew",
@@ -51,6 +43,31 @@
    "file": "live_ticks.json"
   },
   {
+   "check": "clock_field_out_of_play",
+   "detail": "minute carried by 87 -> 84 of the rows with content; this field is a clock, so the count that fails is the rows in play: 1 of 1 carry it. Finished rows: 83 carry it, 91 carry none (records 168 -> 175)",
+   "file": "live_ticks.json"
+  },
+  {
+   "check": "metric_no_baseline",
+   "detail": "in_play_rows is counted now (1 record(s)) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
+   "file": "live_ticks.json"
+  },
+  {
+   "check": "metric_no_baseline",
+   "detail": "in_play_with_clock is counted now (1 record(s)) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
+   "file": "live_ticks.json"
+  },
+  {
+   "check": "metric_no_baseline",
+   "detail": "finished_with_clock is counted now (83 record(s)) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
+   "file": "live_ticks.json"
+  },
+  {
+   "check": "metric_no_baseline",
+   "detail": "finished_without_clock is counted now (91 record(s)) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
+   "file": "live_ticks.json"
+  },
+  {
    "check": "metric_no_baseline",
    "detail": "status_null is counted now (1 record(s)) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
    "file": "match_details/index.json"
@@ -69,6 +86,11 @@
    "file": "match_details/index.json",
    "check": "match_details_baseline",
    "detail": "match_details baseline: not_probed 8 of 436 rows now (baseline 8)"
+  },
+  {
+   "file": "match_details/index.json",
+   "check": "match_details_baseline",
+   "detail": "match_details baseline: written data/match_details_baseline_2026-12-07.json (436 rows, sha 514236b56beb)"
   }
  ],
  "match_details_baseline": {
@@ -124,6 +146,7 @@
  },
  "files": {
   "match_center.json": {
+   "file": "match_center.json",
    "status": "ok",
    "records": 376,
    "complete": 376,
@@ -297,15 +320,15 @@
      ]
     }
    ],
-   "bytes": 1418223,
-   "sha256": "4ec5b02a39d4df9acd215c3141763e23ea0a9a27e4609c126e1d372af5d77612",
-   "canon": "e3e36742ab06406d217f607d31de272fbadeac68b7d00bc1f11c3383a6246dd2",
+   "bytes": 1418225,
+   "sha256": "a191112945029d4dfa09cb89d75194586a2e9f08af1afa51825ceedfc21f8ce7",
+   "canon": "799aec8b27e87feceff0d49914ae4ee0b21546eef631d5d26e07b2512d7ef04f",
    "population": {
     "rule": "kickoff_passed",
     "kept": 376,
     "dropped": 119
    },
-   "stamp": "2026-12-07T22:07:09Z",
+   "stamp": "2026-12-07T22:10:09Z",
    "stamp_field": "updated_at",
    "age_minutes": 0.5,
    "content_records": 375,
@@ -328,6 +351,7 @@
    "team_ids": 550
   },
   "match_stats.json": {
+   "file": "match_stats.json",
    "status": "ok",
    "records": 385,
    "complete": 385,
@@ -404,7 +428,7 @@
    "canon": "ca9c8c117a5fc7313c3199322b3f84fe2e9cb4630744625e3311a1e90a0a0dfa",
    "stamp": "2026-12-07T20:39:45Z",
    "stamp_field": "updated_at",
-   "age_minutes": 87.9,
+   "age_minutes": 90.9,
    "content_records": 385,
    "content_fields": {
     "stats": 308,
@@ -425,6 +449,7 @@
    }
   },
   "match_satellite_verified.json": {
+   "file": "match_satellite_verified.json",
    "status": "ok",
    "records": 328,
    "complete": 328,
@@ -519,7 +544,7 @@
    "canon": "b1a392f860e5c2e9097024d66ff94aa9e0e08dab996ce22f9897763a05bb6680",
    "stamp": "2026-12-07T21:04:07+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 63.5,
+   "age_minutes": 66.5,
    "content_records": 328,
    "content_fields": {
     "broadcasts": 328,
@@ -544,6 +569,7 @@
    }
   },
   "crests_by_id.json": {
+   "file": "crests_by_id.json",
    "status": "ok",
    "records": 495,
    "complete": 495,
@@ -567,7 +593,7 @@
    "canon": "984b0e9d899b77be5c790971f59bbc3955ee0dff8e9eb98cebf3c943ceb8bcd0",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 764.0,
+   "age_minutes": 767.0,
    "content_records": 495,
    "content_fields": {
     "crest": 495,
@@ -584,6 +610,7 @@
    }
   },
   "team_crests.json": {
+   "file": "team_crests.json",
    "status": "ok",
    "records": 742,
    "complete": 742,
@@ -611,7 +638,7 @@
    "canon": "cc1be1eb31629ce754a6b574c4e41d6acee347258879684b8f71b5076e1e2cbf",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1612.7,
+   "age_minutes": 1615.7,
    "content_records": 742,
    "content_fields": {
     "crest": 699,
@@ -629,6 +656,7 @@
    }
   },
   "live_ticks.json": {
+   "file": "live_ticks.json",
    "status": "ok",
    "records": 175,
    "complete": 175,
@@ -648,15 +676,28 @@
      "ratio": 0.96
     }
    },
-   "metrics": {},
+   "metrics": {
+    "in_play_rows": {
+     "count": 1
+    },
+    "in_play_with_clock": {
+     "count": 1
+    },
+    "finished_with_clock": {
+     "count": 83
+    },
+    "finished_without_clock": {
+     "count": 91
+    }
+   },
    "errors": [],
    "warnings": [],
    "bytes": 2285771,
-   "sha256": "8078b6a7995c493ebac4b9fca522da1dec06e264036574e967d264a5ec533592",
-   "canon": "566b5d750c17a5adbd7ed6fd7b9e28629585024ecb84383bfab0dc72f0e3aee1",
-   "stamp": "2026-12-07T22:04:27Z",
+   "sha256": "cb1dc492ad18049839d552d98facd8c0992eddcafc3499883ddfb461cf841bc7",
+   "canon": "dc33ed872a9f8ae0ea407ba3f624c828307bc5bfc8ea6aa0d8cae9ff5ce0348e",
+   "stamp": "2026-12-07T22:07:31Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3.2,
+   "age_minutes": 3.1,
    "content_records": 175,
    "content_fields": {
     "minute": 84,
@@ -664,6 +705,7 @@
     "events": 168
    },
    "complete_ratio": 0.9714,
+   "clock_field": "minute",
    "photos": {
     "checked": 5354,
     "bad": 0
@@ -675,6 +717,7 @@
    }
   },
   "news.json": {
+   "file": "news.json",
    "status": "ok",
    "records": 240,
    "complete": 240,
@@ -718,7 +761,7 @@
    "canon": "83002de1bc4ca08f01cbe776d01130a07a29de0604be928c51313dd532a8e56b",
    "stamp": "2026-12-07T22:05:22Z",
    "stamp_field": "updated_at",
-   "age_minutes": 2.2,
+   "age_minutes": 5.2,
    "content_records": 240,
    "content_fields": {
     "title_ar": 240,
@@ -736,6 +779,7 @@
    }
   },
   "player_names_ar.json": {
+   "file": "player_names_ar.json",
    "status": "ok",
    "records": 3907,
    "complete": 3907,
@@ -763,7 +807,7 @@
    "canon": "f82b96fd0a4c1a96794abc34a094184c579960b46f88bfea54c90c2c3b058d42",
    "stamp": "2026-12-07T19:39:24Z",
    "stamp_field": "updated_at",
-   "age_minutes": 148.2,
+   "age_minutes": 151.2,
    "content_records": 3907,
    "content_fields": {
     "ar": 3907,
@@ -782,6 +826,7 @@
    }
   },
   "channels_frequencies.json": {
+   "file": "channels_frequencies.json",
    "status": "ok",
    "records": 70,
    "complete": 70,
@@ -809,7 +854,7 @@
    "canon": "d094607ff443c9d407579e909c7233c718953519971ed25268f98a86864b1884",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 64.9,
+   "age_minutes": 67.9,
    "content_records": 66,
    "content_fields": {
     "satellites": 54,
@@ -828,6 +873,7 @@
    }
   },
   "expected_lineups.json": {
+   "file": "expected_lineups.json",
    "status": "ok",
    "records": 102,
    "complete": 102,
@@ -851,7 +897,7 @@
    "canon": "63cc90daaf418d67825aaf59031ddfbda37868fc7229449d4e3a1f28894184e4",
    "stamp": "2026-12-07T20:41:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 86.4,
+   "age_minutes": 89.4,
    "content_records": 55,
    "content_fields": {
     "home.starters": 55,
@@ -869,6 +915,7 @@
    }
   },
   "match_details/index.json": {
+   "file": "match_details/index.json",
    "status": "ok",
    "records": 436,
    "complete": 436,
@@ -1073,7 +1120,7 @@
    "canon": "a9feaa3f2cfecfe6ba9049aa5d9116938516e337b21ee526cfe6dd3fe0e558a7",
    "stamp": "2026-12-07T22:01:10Z",
    "stamp_field": "updated_at",
-   "age_minutes": 6.4,
+   "age_minutes": 9.4,
    "content_records": 436,
    "content_fields": {
     "competition_ar": 436,
@@ -1092,6 +1139,7 @@
    }
   },
   "competition_standings.json": {
+   "file": "competition_standings.json",
    "status": "ok",
    "records": 85,
    "complete": 85,
@@ -1140,7 +1188,7 @@
    "canon": "ed31c3238ef0c6353ac6be6e47cf2399d89c85fb09219c601af890b380271c9c",
    "stamp": "2026-12-07T19:39:26Z",
    "stamp_field": "updated_at",
-   "age_minutes": 148.2,
+   "age_minutes": 151.2,
    "content_records": 55,
    "content_fields": {
     "tables": 52,
@@ -1159,6 +1207,7 @@
    "standing_rows": 1223
   },
   "competition_scorers.json": {
+   "file": "competition_scorers.json",
    "status": "ok",
    "records": 48,
    "complete": 48,
@@ -1200,7 +1249,7 @@
    "canon": "2424e0f33fd14a84089a97341e3881b857eebb3925b9d066317eb998c97eaa35",
    "stamp": "2026-12-07T19:40:54Z",
    "stamp_field": "updated_at",
-   "age_minutes": 146.7,
+   "age_minutes": 149.7,
    "content_records": 45,
    "content_fields": {
     "scorers": 45,
@@ -1220,6 +1269,7 @@
    "scorer_lists": 90
   },
   "satellites.json": {
+   "file": "satellites.json",
    "status": "ok",
    "records": 35,
    "complete": 35,
@@ -1247,7 +1297,7 @@
    "canon": "16bf47b553c0062da78a1dde872fd46219a9a4e82388558fba34da6ad9360c36",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1612.7,
+   "age_minutes": 1615.7,
    "content_records": 35,
    "content_fields": {
     "position": 35,
@@ -1266,6 +1316,7 @@
    }
   },
   "match_scorers.json": {
+   "file": "match_scorers.json",
    "status": "ok",
    "records": 618,
    "complete": 618,
@@ -1351,7 +1402,7 @@
    "canon": "ba0aeda6339bc1a2ed5bfe5953e256465458c0b92535cf3478e1ef1fee84ea11",
    "stamp": "2026-12-07T21:38:42Z",
    "stamp_field": "updated_at",
-   "age_minutes": 28.9,
+   "age_minutes": 31.9,
    "content_records": 587,
    "content_fields": {
     "scorers": 469,

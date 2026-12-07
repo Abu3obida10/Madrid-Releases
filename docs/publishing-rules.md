@@ -5,8 +5,15 @@ writes a root data file, not only to the ones that were written first.
 
 ## Never use `--allow-shrink` to get past `skipped_regression`
 
-`pub_api.py` refuses a push when the local copy carries fewer non-null values than the live one. That
-refusal is not an obstacle: it is the guard telling you the builder dropped a field.
+`pub_api.py` refuses a push that would lose a value the live copy carries. The comparison is the SET OF VALUES,
+not a count of them (owner 2026-12-07): a value the live copy repeats that the rebuild keeps once is a removed
+duplicate, not a loss, and a value that exists nowhere in the rebuild is refused whatever the totals say. Stamps
+and `content_sha256` are bookkeeping, not data, and are not compared. That refusal is not an obstacle: it is the
+guard telling you the builder dropped a field.
+
+The count it replaced refused a clean canon rebuild on 2026-12-07: `team_canon.json` carried the same
+`merged_from` name 14-15 times for 21 teams (278 duplicate list entries), so 746 teams with identical content
+read as 3563 values against the live 3845 and could not publish.
 
 Worked example (2026-12-06, `team_stats.json`): a new builder rebuilt each match entry from the
 league table, and the push was refused three times, dropping 1,238, then 235, then 229 values. The

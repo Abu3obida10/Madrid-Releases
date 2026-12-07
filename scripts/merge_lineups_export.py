@@ -221,6 +221,27 @@ def backfill_read_times(index, lineups_dir=LINEUPS):
     return filled
 
 
+def downgrade_empty_standard(index):
+    """An entry that claims a standard XI with no starters behind it is not standard: type it unavailable.
+
+    Owner 2026-12-07 (parent): "An entry with no starters is not standard, whatever the upstream note says. Type it
+    none/unavailable with the reason carried on the entry." Twenty entries were serving lineup_type standard - which
+    means the source published a real XI - with file: null and no file on disk anywhere under lineups/. The upstream
+    note stays on the entry, so the next reader sees why it is not standard instead of re-litigating it.
+    """
+    changed = 0
+    for e in (index.get('matches') or {}).values():
+        if not isinstance(e, dict) or e.get('lineup_type') != 'standard' or e.get('file'):
+            continue
+        e['lineup_type'] = 'unavailable'
+        note = (e.get('note') or '').strip()
+        e['note'] = ((note + '; ') if note else '') + 'typed unavailable, not standard: no starters behind the claim'
+        if not e.get('state'):
+            e['state'] = 'unavailable'
+        changed += 1
+    return changed
+
+
 def restamp(index):
     """The document says how old its oldest entry is, instead of implying it is as fresh as its own write."""
     times = [ts(e.get('checked_at')) for e in (index.get('matches') or {}).values()]
@@ -247,6 +268,7 @@ def main(argv=None):
     index, predicted = load(a.index), load(a.predicted)
     st = merge(export, index, predicted, files_dir, a.lineups, a.write)
     st['read_times_filled'] = backfill_read_times(index, a.lineups)
+    st['standard_without_xi_downgraded'] = downgrade_empty_standard(index)
     oldest = restamp(index)
     st['counts'] = recount(index)
     st['oldest_checked_at'] = oldest

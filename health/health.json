@@ -1,70 +1,99 @@
 {
  "schema": 1,
- "generated_at": "2026-12-07T19:10:52Z",
- "commit": "b951ac897999f4f48a19572c2903f0503fd1c13c",
+ "generated_at": "2026-12-07T19:48:23Z",
+ "commit": "3a75e1c8b9e1d9cbc0a2924518295d9f805cac8c",
  "ref": "main",
- "ok": true,
+ "ok": false,
  "summary": {
   "files": 18,
-  "files_ok": 18,
-  "files_failed": 0,
+  "files_ok": 15,
+  "files_failed": 3,
   "files_absent": 0,
-  "errors": 0,
-  "warnings": 19,
+  "errors": 4,
+  "warnings": 20,
   "regressions": 0,
-  "reports": 1
+  "reports": 6
  },
- "reasons": [],
+ "reasons": [
+  "match_center.json: match_key_shape - 1 (match key is not date|time|home|away)",
+  "match_center.json: legacy_key_other_date - 1 (a legacy key is dated a different day from its row's kickoff, so it cannot be the same fixture)",
+  "match_scorers.json: stamp_frozen - 1 (content changed since the previous run but updated_at still reads 2026-12-07T19:02:21Z)",
+  "lineups_shards: shard_dead_key - 1 (a shard match whose key match_center no longer carries)"
+ ],
  "regressions": [],
  "reports": [
   {
    "check": "crest_inventory_grew",
-   "detail": "5 team id(s) are new to the file with no crest yet (102145, 8025, 8243, 8487); 0 missing crest(s) resolved",
+   "detail": "7 team id(s) are new to the file with no crest yet (102145, 4096, 8025, 8243); 0 missing crest(s) resolved",
    "file": "match_center.json"
+  },
+  {
+   "check": "metric_no_baseline",
+   "detail": "status_null is counted now (2 record(s)) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
+   "file": "match_center.json"
+  },
+  {
+   "check": "field_no_baseline",
+   "detail": "read_at_utc is counted now (present 3 of 383 rows) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
+   "file": "match_stats.json"
+  },
+  {
+   "check": "field_no_baseline",
+   "detail": "sources_read is counted now (present 3 of 383 rows) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
+   "file": "match_stats.json"
+  },
+  {
+   "check": "metric_no_baseline",
+   "detail": "status_null is counted now (4 record(s)) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
+   "file": "match_details/index.json"
+  },
+  {
+   "check": "metric_diluted",
+   "detail": "scorer_photo_missing 75.5% -> 96.0% with records 47 -> 48: no record lost the field, 0 record(s) are new and arrive without it",
+   "file": "competition_scorers.json"
   }
  ],
  "files": {
   "match_center.json": {
-   "status": "ok",
-   "records": 371,
-   "complete": 371,
+   "status": "fail",
+   "records": 373,
+   "complete": 373,
    "partial": 12,
    "empty": 0,
    "fields": {
     "channel_ar": {
-     "present": 273,
-     "ratio": 0.7358
+     "present": 274,
+     "ratio": 0.7346
     },
     "score_home": {
-     "present": 359,
-     "ratio": 0.9677
+     "present": 360,
+     "ratio": 0.9651
     },
     "scorers": {
-     "present": 268,
-     "ratio": 0.7224
+     "present": 270,
+     "ratio": 0.7239
     }
    },
    "metrics": {
     "past_match_without_score": {
-     "count": 2,
-     "ratio": 0.0055,
+     "count": 3,
+     "ratio": 0.0083,
      "detail": "kickoff has passed and the row carries no score",
      "rows": [
       "2026-12-06|13:30|ys:90073|ys:149599",
+      "2026-12-07|19:45|ys:8535|ys:8529",
       "2026-12-07|13:00|ys:56022114|ys:28835706"
      ]
     },
     "status_stale": {
-     "count": 1,
-     "ratio": 0.0028,
+     "count": 0,
+     "ratio": 0.0,
      "detail": "kickoff passed hours ago and the status still reads scheduled/not_started",
-     "rows": [
-      "2026-12-07|13:45|ys:102141|ys:176352"
-     ]
+     "rows": []
     },
     "past_match_without_channel": {
-     "count": 88,
-     "ratio": 0.2438,
+     "count": 89,
+     "ratio": 0.2452,
      "detail": "kickoff has passed and no channel is carried (null = not announced)",
      "rows": [
       "2026-12-01|18:30|ys:96925|ys:7732",
@@ -74,9 +103,18 @@
       "2026-12-02|19:00|ys:8288|ys:9867"
      ]
     },
+    "status_null": {
+     "count": 2,
+     "ratio": 0.0054,
+     "detail": "row carries no status at all, so nothing downstream can say what state the match is in",
+     "rows": [
+      "2026-12-06|13:30|ys:90073|ys:149599",
+      "2026-12-07|13:00|ys:56022114|ys:28835706"
+     ]
+    },
     "crest_missing_for_team_id": {
-     "count": 58,
-     "ratio": 0.1064,
+     "count": 60,
+     "ratio": 0.1097,
      "detail": "team id appears in match_center with no crest row in crests_by_id.json",
      "rows": [
       "10014",
@@ -87,7 +125,24 @@
      ]
     }
    },
-   "errors": [],
+   "errors": [
+    {
+     "check": "match_key_shape",
+     "count": 1,
+     "detail": "match key is not date|time|home|away",
+     "sample": [
+      "postponed|ys:7866|ys:207873"
+     ]
+    },
+    {
+     "check": "legacy_key_other_date",
+     "count": 1,
+     "detail": "a legacy key is dated a different day from its row's kickoff, so it cannot be the same fixture",
+     "sample": [
+      "postponed|ys:7866|ys:207873 -> 2026-12-08|NA|had607ef5|h7070a0d7"
+     ]
+    }
+   ],
    "warnings": [
     {
      "check": "dash_in_prose",
@@ -123,12 +178,16 @@
     },
     {
      "check": "past_match_without_score",
-     "count": 2,
+     "count": 3,
      "detail": "kickoff has passed and the row carries no score",
      "sample": [
       [
        "2026-12-06|13:30|ys:90073|ys:149599",
        null
+      ],
+      [
+       "2026-12-07|19:45|ys:8535|ys:8529",
+       "not_started"
       ],
       [
        "2026-12-07|13:00|ys:56022114|ys:28835706",
@@ -137,19 +196,8 @@
      ]
     },
     {
-     "check": "status_stale",
-     "count": 1,
-     "detail": "kickoff passed hours ago and the status still reads scheduled/not_started",
-     "sample": [
-      [
-       "2026-12-07|13:45|ys:102141|ys:176352",
-       "not_started"
-      ]
-     ]
-    },
-    {
      "check": "past_match_without_channel",
-     "count": 88,
+     "count": 89,
      "detail": "kickoff has passed and no channel is carried (null = not announced)",
      "sample": [
       [
@@ -175,8 +223,23 @@
      ]
     },
     {
+     "check": "status_null",
+     "count": 2,
+     "detail": "row carries no status at all, so nothing downstream can say what state the match is in",
+     "sample": [
+      [
+       "2026-12-06|13:30|ys:90073|ys:149599",
+       null
+      ],
+      [
+       "2026-12-07|13:00|ys:56022114|ys:28835706",
+       null
+      ]
+     ]
+    },
+    {
      "check": "crest_missing_for_team_id",
-     "count": 58,
+     "count": 60,
      "detail": "team id appears in match_center with no crest row in crests_by_id.json",
      "sample": [
       "10014",
@@ -187,24 +250,24 @@
      ]
     }
    ],
-   "bytes": 1404397,
-   "sha256": "6bdee1b2f411b82b180989720279e3b72bc90ea1430ec9c73070f71b5a6d6e40",
-   "canon": "9bf9c4f69de15e135bb228dc175fd3a6c2948e06c4eecdd5aaa8694dd77ed9e7",
+   "bytes": 1407630,
+   "sha256": "9f0261f1834cc33142ae8584d54e5b806d3f7aebdc04f089f5e4179a69e2659f",
+   "canon": "b5964d4fa047b66be4a88a979821386e9e12dba49bb714f410006b257d56df39",
    "population": {
     "rule": "kickoff_passed",
-    "kept": 371,
-    "dropped": 124
+    "kept": 373,
+    "dropped": 122
    },
-   "stamp": "2026-12-07T19:10:22Z",
+   "stamp": "2026-12-07T19:46:11Z",
    "stamp_field": "updated_at",
-   "age_minutes": 0.5,
-   "content_records": 370,
+   "age_minutes": 2.2,
+   "content_records": 372,
    "content_fields": {
-    "channel_ar": 273,
-    "score_home": 359,
-    "scorers": 268
+    "channel_ar": 274,
+    "score_home": 360,
+    "scorers": 270
    },
-   "complete_ratio": 0.9677,
+   "complete_ratio": 0.9678,
    "photos": {
     "checked": 687,
     "bad": 0
@@ -214,33 +277,41 @@
     "ok": 0,
     "note": "skipped"
    },
-   "past_matches": 361,
-   "team_ids": 545
+   "past_matches": 363,
+   "team_ids": 547
   },
   "match_stats.json": {
    "status": "ok",
-   "records": 382,
-   "complete": 382,
+   "records": 383,
+   "complete": 383,
    "partial": 0,
    "empty": 0,
    "fields": {
     "stats": {
      "present": 306,
-     "ratio": 0.801
+     "ratio": 0.799
     },
     "home_name_ar": {
-     "present": 382,
+     "present": 383,
      "ratio": 1.0
     },
     "fotmob_match_id": {
      "present": 349,
-     "ratio": 0.9136
+     "ratio": 0.9112
+    },
+    "read_at_utc": {
+     "present": 3,
+     "ratio": 0.0078
+    },
+    "sources_read": {
+     "present": 3,
+     "ratio": 0.0078
     }
    },
    "metrics": {
     "empty_stats_section": {
-     "count": 76,
-     "ratio": 0.199,
+     "count": 77,
+     "ratio": 0.201,
      "detail": "row carries an empty stats[] section, so the details tab draws nothing",
      "rows": [
       "2026-11-29|16:00|ys:101745|ys:101667",
@@ -255,7 +326,7 @@
    "warnings": [
     {
      "check": "empty_stats_section",
-     "count": 76,
+     "count": 77,
      "detail": "row carries an empty stats[] section, so the details tab draws nothing",
      "sample": [
       [
@@ -281,17 +352,19 @@
      ]
     }
    ],
-   "bytes": 3323109,
-   "sha256": "5bb738fbe49ad075e7eff2e9f1e6fa722e4fd049f0aa360e791e5c299b76d86c",
-   "canon": "5ce3f3be7cd0f50b7b6456cd69ab4a2b70fa61753366f4a4cc14e3eb1d01a69c",
-   "stamp": "2026-12-07T19:09:49Z",
+   "bytes": 3323864,
+   "sha256": "bf12e102dfe74f9198d8ad18f49d26a9db89a7f7b906f400f16bdcf0c855fecf",
+   "canon": "d2193142fdfa6a04cd1994ebb1c8b378f9ebff30d826417cc987eb4fead56a31",
+   "stamp": "2026-12-07T19:45:29Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.0,
-   "content_records": 382,
+   "age_minutes": 2.9,
+   "content_records": 383,
    "content_fields": {
     "stats": 306,
-    "home_name_ar": 382,
-    "fotmob_match_id": 349
+    "home_name_ar": 383,
+    "fotmob_match_id": 349,
+    "read_at_utc": 3,
+    "sources_read": 3
    },
    "complete_ratio": 1.0,
    "photos": {
@@ -399,7 +472,7 @@
    "canon": "467b3cf8a4b946d9895e1f4d6739c75491cf569d560b00bef84ccdacfc9e143a",
    "stamp": "2026-12-07T14:42:25+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 268.4,
+   "age_minutes": 305.9,
    "content_records": 328,
    "content_fields": {
     "broadcasts": 328,
@@ -447,7 +520,7 @@
    "canon": "984b0e9d899b77be5c790971f59bbc3955ee0dff8e9eb98cebf3c943ceb8bcd0",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 587.3,
+   "age_minutes": 624.8,
    "content_records": 495,
    "content_fields": {
     "crest": 495,
@@ -491,7 +564,7 @@
    "canon": "cc1be1eb31629ce754a6b574c4e41d6acee347258879684b8f71b5076e1e2cbf",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1436.0,
+   "age_minutes": 1473.5,
    "content_records": 742,
    "content_fields": {
     "crest": 699,
@@ -520,28 +593,28 @@
      "ratio": 0.5205
     },
     "score_365_folded": {
-     "present": 170,
-     "ratio": 0.9942
+     "present": 171,
+     "ratio": 1.0
     },
     "events": {
-     "present": 159,
-     "ratio": 0.9298
+     "present": 163,
+     "ratio": 0.9532
     }
    },
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "bytes": 2260525,
-   "sha256": "a2b36532b79720992c6fb29cdc635ef772cecd66dd7a4fdf051adbbab9b6a496",
-   "canon": "eb25db805de4688d4b028422e0145e82d0899f0cf3bf241eb0707c15ccda17db",
-   "stamp": "2026-12-07T19:07:09Z",
+   "bytes": 2264632,
+   "sha256": "9c4fb74a2e08d4ec8b691a90dc8c6bbae6aaeb29b1a2e5092f7e02f69cecb6b7",
+   "canon": "575f0b72935e32ef3516999b44d2e2d66ce3d01c2331471afd61d4bf5d29f426",
+   "stamp": "2026-12-07T19:46:26Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3.7,
-   "content_records": 170,
+   "age_minutes": 1.9,
+   "content_records": 171,
    "content_fields": {
     "minute": 89,
-    "score_365_folded": 170,
-    "events": 159
+    "score_365_folded": 171,
+    "events": 163
    },
    "complete_ratio": 0.9883,
    "photos": {
@@ -582,23 +655,13 @@
    "warnings": [
     {
      "check": "dash_in_prose",
-     "count": 4,
+     "count": 2,
      "detail": "em/en dash inside a prose field",
      "sample": [
       [
-       "54ae1dd06ace",
+       "ed3ac2f7bf40",
        "title_ar",
-       "نهاية الشوط الأول [دوري ابطال اسيا النخبة - الجولة السادسة]: [ ] السد 5 – 1 القو"
-      ],
-      [
-       "3309ee659de5",
-       "title_ar",
-       "دوري أبطال أوروبا – الجولة السادسة"
-      ],
-      [
-       "080d3c8ec2fd",
-       "title_ar",
-       "نهاية المباراة [دوري ابطال اسيا النخبة - الجولة السادسة]: [ ] الوصل 4 – 2 الأتحا"
+       "حسان تمبكتي اكثر لاعب استعاد كرات في الشوط الاول من بين لاعبي الهلال — (3) مرات."
       ],
       [
        "0a5eb4088f05",
@@ -608,12 +671,12 @@
      ]
     }
    ],
-   "bytes": 196790,
-   "sha256": "213cc1cecdefb166e2489c5b135a53e6ab068624183e71ab26c07d999437c005",
-   "canon": "5239b439fddfd1b83faa4769c375b7dcd48c765708dc482a887332899c472cd2",
-   "stamp": "2026-12-07T19:08:06Z",
+   "bytes": 211970,
+   "sha256": "9b6a4c876fa4cc83d9669467e9b3d7ddc72f03ffc58b5e58a2b95e9bfb777f82",
+   "canon": "9affc1d86ca774ffd55d2da48d886814cb04b91f86e1e61fd8cd1ad6bcd29210",
+   "stamp": "2026-12-07T19:42:30Z",
    "stamp_field": "updated_at",
-   "age_minutes": 2.8,
+   "age_minutes": 5.8,
    "content_records": 240,
    "content_fields": {
     "title_ar": 240,
@@ -632,38 +695,38 @@
   },
   "player_names_ar.json": {
    "status": "ok",
-   "records": 3901,
-   "complete": 3901,
+   "records": 3907,
+   "complete": 3907,
    "partial": 0,
    "empty": 0,
    "fields": {
     "ar": {
-     "present": 3901,
+     "present": 3907,
      "ratio": 1.0
     },
     "athlete_id": {
-     "present": 3901,
+     "present": 3907,
      "ratio": 1.0
     },
     "source_url": {
-     "present": 3901,
+     "present": 3907,
      "ratio": 1.0
     }
    },
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "bytes": 998822,
-   "sha256": "4cd9a514f62007d3c303ee4c0c2f20647c53b28c8f2df2b9f4764af812b5cd5b",
-   "canon": "f93ae64a66301093bfc5ecde7235045181968ee784627453e69d5f377a2f6479",
-   "stamp": "2026-12-07T16:39:38Z",
+   "bytes": 1001368,
+   "sha256": "791b64eafb50c959126713cd2fb382f22e463a7e6f00b474ce079ae2de26f56e",
+   "canon": "f82b96fd0a4c1a96794abc34a094184c579960b46f88bfea54c90c2c3b058d42",
+   "stamp": "2026-12-07T19:39:24Z",
    "stamp_field": "updated_at",
-   "age_minutes": 151.2,
-   "content_records": 3901,
+   "age_minutes": 8.9,
+   "content_records": 3907,
    "content_fields": {
-    "ar": 3901,
-    "athlete_id": 3901,
-    "source_url": 3901
+    "ar": 3907,
+    "athlete_id": 3907,
+    "source_url": 3907
    },
    "complete_ratio": 1.0,
    "photos": {
@@ -704,7 +767,7 @@
    "canon": "4ce7a54bc5d5f0fdac583c264377ecea9c393d89fa3a2f44f4030b0a59994ac8",
    "stamp": "2026-12-07T14:40:24Z",
    "stamp_field": "updated_at",
-   "age_minutes": 270.5,
+   "age_minutes": 307.9,
    "content_records": 66,
    "content_fields": {
     "satellites": 54,
@@ -744,7 +807,7 @@
     {
      "check": "stale",
      "count": 1,
-     "detail": "stamp is 241 minutes old (allowance 240 min)",
+     "detail": "stamp is 279 minutes old (allowance 240 min)",
      "sample": [
       "2026-12-07T15:09:32Z"
      ]
@@ -755,7 +818,7 @@
    "canon": "d5ffcb01a379699a4304516b587b633704c852e4fe1a510a046dbe5bafff6cee",
    "stamp": "2026-12-07T15:09:32Z",
    "stamp_field": "updated_at",
-   "age_minutes": 241.3,
+   "age_minutes": 278.8,
    "content_records": 46,
    "content_fields": {
     "home.starters": 46,
@@ -839,6 +902,17 @@
       "2026-12-02|19:00|ys:9865|ys:7878",
       "2026-12-02|19:00|ys:4032|ys:7854",
       "2026-12-02|19:00|ys:4033|ys:9869"
+     ]
+    },
+    "status_null": {
+     "count": 4,
+     "ratio": 0.0093,
+     "detail": "row carries no status at all, so the details screen cannot say what state the match is in",
+     "rows": [
+      "2026-12-06|13:30|ys:90073|ys:149599",
+      "2026-12-07|18:15|ys:101614|ys:102145",
+      "2026-12-07|17:30|ys:7881|ys:7943",
+      "2026-12-07|17:00|ys:4685|ys:1925"
      ]
     }
    },
@@ -951,6 +1025,29 @@
        "probed_empty"
       ]
      ]
+    },
+    {
+     "check": "status_null",
+     "count": 4,
+     "detail": "row carries no status at all, so the details screen cannot say what state the match is in",
+     "sample": [
+      [
+       "2026-12-06|13:30|ys:90073|ys:149599",
+       null
+      ],
+      [
+       "2026-12-07|18:15|ys:101614|ys:102145",
+       null
+      ],
+      [
+       "2026-12-07|17:30|ys:7881|ys:7943",
+       null
+      ],
+      [
+       "2026-12-07|17:00|ys:4685|ys:1925",
+       null
+      ]
+     ]
     }
    ],
    "bytes": 337497,
@@ -958,7 +1055,7 @@
    "canon": "24a072a79a7db1f73c2afca6643249301e3018279d3546e23d5b26fa0d076b26",
    "stamp": "2026-12-07T18:31:26Z",
    "stamp_field": "updated_at",
-   "age_minutes": 39.4,
+   "age_minutes": 76.9,
    "content_records": 432,
    "content_fields": {
     "competition_ar": 432,
@@ -984,25 +1081,24 @@
    "empty": 0,
    "fields": {
     "tables": {
-     "present": 51,
-     "ratio": 0.6
+     "present": 52,
+     "ratio": 0.6118
     },
     "published_table": {
-     "present": 51,
-     "ratio": 0.6
+     "present": 52,
+     "ratio": 0.6118
     },
     "row_count": {
-     "present": 54,
-     "ratio": 0.6353
+     "present": 55,
+     "ratio": 0.6471
     }
    },
    "metrics": {
     "competition_without_table": {
-     "count": 2,
-     "ratio": 0.0235,
+     "count": 1,
+     "ratio": 0.0118,
      "detail": "competition published no table and no reason it should have",
      "rows": [
-      "الدوري الإنجليزي | الدرجة الأولى",
       "كأس عاصمة مصر"
      ]
     }
@@ -1011,13 +1107,9 @@
    "warnings": [
     {
      "check": "competition_without_table",
-     "count": 2,
+     "count": 1,
      "detail": "competition published no table and no reason it should have",
      "sample": [
-      [
-       "الدوري الإنجليزي | الدرجة الأولى",
-       "bad_feed_string"
-      ],
       [
        "كأس عاصمة مصر",
        "no_competition"
@@ -1025,17 +1117,17 @@
      ]
     }
    ],
-   "bytes": 664507,
-   "sha256": "8a050b3dce5eeef20a38a846f0f9c7b91f8a914ea45337ae9fa4440b7c70873e",
-   "canon": "3bcdb55170075294e32cfc57e7d943f5c6c1083308554efa7807bc190446f7b7",
-   "stamp": "2026-12-07T17:06:13Z",
+   "bytes": 677987,
+   "sha256": "d4eb40c0e18dc2afc773b3f43e404aca0e9270876088b7cfa4b8417abd67207a",
+   "canon": "ed31c3238ef0c6353ac6be6e47cf2399d89c85fb09219c601af890b380271c9c",
+   "stamp": "2026-12-07T19:39:26Z",
    "stamp_field": "updated_at",
-   "age_minutes": 124.6,
-   "content_records": 54,
+   "age_minutes": 8.9,
+   "content_records": 55,
    "content_fields": {
-    "tables": 51,
-    "published_table": 51,
-    "row_count": 54
+    "tables": 52,
+    "published_table": 52,
+    "row_count": 55
    },
    "complete_ratio": 1.0,
    "photos": {
@@ -1046,32 +1138,32 @@
     "checked": 10,
     "ok": 10
    },
-   "standing_rows": 1199
+   "standing_rows": 1223
   },
   "competition_scorers.json": {
    "status": "ok",
-   "records": 47,
-   "complete": 47,
+   "records": 48,
+   "complete": 48,
    "partial": 3,
    "empty": 0,
    "fields": {
     "scorers": {
-     "present": 44,
-     "ratio": 0.9362
+     "present": 45,
+     "ratio": 0.9375
     },
     "assists": {
-     "present": 44,
-     "ratio": 0.9362
+     "present": 45,
+     "ratio": 0.9375
     },
     "names_ar": {
-     "present": 47,
+     "present": 48,
      "ratio": 1.0
     }
    },
    "metrics": {
     "scorer_photo_missing": {
-     "count": 1128,
-     "ratio": 0.755,
+     "count": 1568,
+     "ratio": 0.9596,
      "detail": "scorer row carries no photo (the list draws a blank)",
      "rows": []
     }
@@ -1080,26 +1172,26 @@
    "warnings": [
     {
      "check": "scorer_photo_missing",
-     "count": 1128,
+     "count": 1568,
      "detail": "scorer row carries no photo (the list draws a blank)",
      "sample": []
     }
    ],
-   "bytes": 503082,
-   "sha256": "2025ac1ca67e8be970609771cdd11f7ab7f2dd86af66a9d5d00636b1daf668aa",
-   "canon": "e6b9440b49ddb88048e41bba827c66097af21bc17b51d3daaddb1d8f3efc0c2d",
-   "stamp": "2026-12-07T17:07:40Z",
+   "bytes": 520724,
+   "sha256": "7210d4f7dd1a094ace095797fd5e055e82e7877c1bff93ce907a79acc48abef7",
+   "canon": "2424e0f33fd14a84089a97341e3881b857eebb3925b9d066317eb998c97eaa35",
+   "stamp": "2026-12-07T19:40:54Z",
    "stamp_field": "updated_at",
-   "age_minutes": 123.2,
-   "content_records": 44,
+   "age_minutes": 7.4,
+   "content_records": 45,
    "content_fields": {
-    "scorers": 44,
-    "assists": 44,
-    "names_ar": 36
+    "scorers": 45,
+    "assists": 45,
+    "names_ar": 44
    },
-   "complete_ratio": 0.9362,
+   "complete_ratio": 0.9375,
    "photos": {
-    "checked": 366,
+    "checked": 66,
     "bad": 0
    },
    "crest_sample": {
@@ -1107,7 +1199,7 @@
     "ok": 0,
     "note": "skipped"
    },
-   "scorer_lists": 88
+   "scorer_lists": 90
   },
   "satellites.json": {
    "status": "ok",
@@ -1137,7 +1229,7 @@
    "canon": "16bf47b553c0062da78a1dde872fd46219a9a4e82388558fba34da6ad9360c36",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1436.0,
+   "age_minutes": 1473.5,
    "content_records": 35,
    "content_fields": {
     "position": 35,
@@ -1156,7 +1248,7 @@
    }
   },
   "match_scorers.json": {
-   "status": "ok",
+   "status": "fail",
    "records": 611,
    "complete": 611,
    "partial": 0,
@@ -1209,7 +1301,18 @@
      ]
     }
    },
-   "errors": [],
+   "errors": [
+    {
+     "check": "stamp_frozen",
+     "count": 1,
+     "detail": "content changed since the previous run but updated_at still reads 2026-12-07T19:02:21Z",
+     "sample": [
+      "2026-12-07T19:02:21Z",
+      "7ea79ffcac2f",
+      "1dc130d38f9e"
+     ]
+    }
+   ],
    "warnings": [
     {
      "check": "scorers_awaiting_parse",
@@ -1236,12 +1339,12 @@
      ]
     }
    ],
-   "bytes": 1029309,
-   "sha256": "7ea79ffcac2f1a9c343aec577d1648afce6a1b684e7dd4b86fb1ec7a634af074",
-   "canon": "a1c7530c096301ddf96206914fb860708bc4c636661f8fcc8ed83216aaf89447",
+   "bytes": 1029618,
+   "sha256": "1dc130d38f9e0b9224d36fe621be99130d515bf9ce743cbd67fe2d36f50fad23",
+   "canon": "d266a74c5008790b51073ffde7ce90154c8e6b160b8a9eb3dd92fd8808f12f8e",
    "stamp": "2026-12-07T19:02:21Z",
    "stamp_field": "updated_at",
-   "age_minutes": 8.5,
+   "age_minutes": 46.0,
    "content_records": 580,
    "content_fields": {
     "scorers": 467,
@@ -1259,14 +1362,23 @@
    }
   },
   "lineups_shards": {
-   "status": "ok",
+   "status": "fail",
    "records": 7,
    "complete": 0,
    "partial": 0,
    "empty": 0,
    "fields": {},
    "metrics": {},
-   "errors": [],
+   "errors": [
+    {
+     "check": "shard_dead_key",
+     "count": 1,
+     "detail": "a shard match whose key match_center no longer carries",
+     "sample": [
+      "lineups_20261208.json 2026-12-08|NA|had607ef5|h7070a0d7"
+     ]
+    }
+   ],
    "warnings": []
   },
   "match_channels_entries": {

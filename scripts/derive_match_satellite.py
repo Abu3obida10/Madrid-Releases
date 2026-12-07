@@ -414,11 +414,38 @@ def main():
         "matches": out_matches,
     }
 
-    with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
+    # Idempotent: a build that changes nothing but its own timestamp must leave the file
+    # alone. Rewriting it every cycle turns every state check red without any fact having
+    # changed, and a reader cannot tell that from a real edit.
+    unchanged = False
+    try:
+        with open(args.out, encoding="utf-8") as f:
+            previous = json.load(f)
+        prev_cmp = dict(previous)
+        new_cmp = dict(doc)
+        # Two fields describe this build rather than the world, and both must be excluded from
+        # the comparison: the timestamp, and change_against_previous_build, which is a diff
+        # against whatever file was on disk a moment ago. Including either one makes every
+        # run look different from the last, which is how the file churned every cycle.
+        carried = {}
+        for volatile in ("generated_at", "change_against_previous_build"):
+            carried[volatile] = prev_cmp.pop(volatile, None)
+            new_cmp.pop(volatile, None)
+        if carried["generated_at"] and prev_cmp == new_cmp:
+            for volatile, value in carried.items():
+                if value is not None:
+                    doc[volatile] = value
+            unchanged = True
+    except (OSError, ValueError):
+        unchanged = False
+
+    if not unchanged:
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
 
     print(json.dumps({
         "out": args.out,
+        "unchanged": unchanged,
         "coverage": coverage,
         "channels_published": len(published_channels),
         "channels_published_as_app": sorted(app_only_published),

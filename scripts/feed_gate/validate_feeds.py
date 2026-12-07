@@ -85,7 +85,10 @@ SPECS = {
         "required": ["match_key", "kickoff_utc", "state"],
         "key": "match_key",
         "key_pattern": True,
-        "key_fields": ["stats", "home_name_ar", "fotmob_match_id"],
+        # read_at_utc and sources_read are the row's provenance: which sources were read for it and when.
+        # Three live-window rows lost both on 2026-12-07 and the file went from 3 rows carrying them to 0
+        # while every counter stayed green, because nothing counted them.
+        "key_fields": ["stats", "home_name_ar", "fotmob_match_id", "read_at_utc", "sources_read"],
         "free_text": ["note", "reason"],
         "enum": {"state", "status", "coverage_window", "fotmob_id_source", "core"},
         "enum_paths": ["sources"],
@@ -806,6 +809,14 @@ def check_match_center(res, rows, ctx):
     no_chan = [(k, r.get("status")) for k, r in past if not nonempty(r.get("channel_ar"))]
     add_metric(res, "past_match_without_channel", len(no_chan), len(past),
                "kickoff has passed and no channel is carried (null = not announced)", no_chan)
+    # A row with no status tells the home screen nothing about the match, and the centre lane can null one
+    # without touching anything else: on 2026-12-07 four delayed matches went not_started -> null and the
+    # gate stayed green because no counter read the field. A row that carried a status and carries none now
+    # is a loss, and the row keys let the next run name it instead of reporting a share.
+    no_status = [(k, r.get("status")) for k, r in rows if not nonempty(r.get("status"))]
+    add_metric(res, "status_null", len(no_status), len(rows),
+               "row carries no status at all, so nothing downstream can say what state the match is in",
+               no_status)
 
 
 def check_match_stats(res, rows, ctx):
@@ -1085,6 +1096,12 @@ def check_match_details(res, rows, ctx):
                "no source page was ever read for this match", not_probed)
     for f, lst in missing.items():
         add_metric(res, f + "_missing", len(lst), n, "details screen has no " + f, lst)
+    # The same counter as the centre's: the details index nulled the status of live matches on 2026-12-07
+    # while the centre carried them as live, and nothing measured it.
+    no_status = [(key, r.get("status")) for key, r in rows if not nonempty(r.get("status"))]
+    add_metric(res, "status_null", len(no_status), n,
+               "row carries no status at all, so the details screen cannot say what state the match is in",
+               no_status)
     add_error(res, "detail_state_contradiction", len(contradiction),
               "has.X is true while absent still explains X as missing", contradiction)
 
@@ -1829,6 +1846,12 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                 out.append({"check": "field_lost_records",
                             "detail": "%s present %d -> %d while records went %d -> %d (ratio %.1f%% -> %.1f%%)"
                                       % (f, b_c, n_c, b_rec, n_rec, b_r * 100, n_r * 100)})
+        elif b_c and n_c < b_c:
+            # The one-row slack below this keeps a single rebuild from failing the run. That slack must not be
+            # a silent hole: a field that lost a row and did not fail says so here.
+            reports.append({"check": "field_lost_one",
+                            "detail": "%s carried by %d -> %d of the rows with content: inside the one-row "
+                                      "slack, reported not failed" % (f, b_c, n_c)})
         elif b_r and n_r < b_r - allowed_cov:
             reports.append({"check": "field_coverage_diluted",
                             "detail": "%s %.1f%% -> %.1f%% with records %d -> %d and present %d -> %d: "
@@ -1933,6 +1956,24 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                 "detail": "%s %.1f%% -> %.1f%% with records %d -> %d and fine count %d -> %d: "
                                           "the ratio rose, the count did not fall"
                                           % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, b_rec, n_rec, b_ok, n_ok)})
+    # A counter the baseline does not carry cannot be compared, and saying nothing about it is the silent
+    # pass this gate exists to avoid: on 2026-12-07 four matches lost their status and three rows lost their
+    # provenance while every counter in the baseline was still satisfied. A new counter says so until a
+    # green run writes it into the baseline.
+    for f, n in now_cov["fields"].items():
+        if f in (base_cov.get("fields") or {}):
+            continue
+        reports.append({"check": "field_no_baseline",
+                        "detail": "%s is counted now (present %d of %d rows) and the baseline carries no "
+                                  "entry for it: reported, not compared, until a green run re-baselines"
+                                  % (f, _count_of(n, n_rec), n_rec)})
+    for m, n in now_cov["metrics"].items():
+        if m in (base_cov.get("metrics") or {}):
+            continue
+        reports.append({"check": "metric_no_baseline",
+                        "detail": "%s is counted now (%d record(s)) and the baseline carries no entry for it: "
+                                  "reported, not compared, until a green run re-baselines"
+                                  % (m, _count_of(n, n_rec))})
     return {"regressions": out, "reports": reports}
 
 

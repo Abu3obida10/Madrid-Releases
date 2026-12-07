@@ -95,6 +95,12 @@ naming the limit: byte comparison only for this run, a frozen stamp would not be
 next. That is the first run after this landed, and a warning that names its own blind spot is worth
 more than a silent pass that looks like a clean one.
 
+A history file is only a witness for the tree it was written on. Running the gate locally against a
+`--history` left behind by a test copy of the feeds reports `stamp_frozen` on files that are fine: on
+2026-12-07 a local history holding a hand-edited `competition_scorers.json` made the gate call the
+served file frozen twice over, while the served file had not changed at all. Point `--history` at a
+copy of the repo's own `health/history.json`, never at whatever file an earlier run left in `/tmp`.
+
 A file that does not parse never reaches this comparison: it fails `parse` on its own, which is the
 loudest thing the gate can say about a file the app will choke on.
 
@@ -186,6 +192,26 @@ allowance at all:
 A record that is new to the file and arrives already defective is not a loss, and is reported as
 `metric_diluted`. A baseline written before the keys is measured on the count of records without the
 defect (the "fine count") until a green run writes a baseline that carries them.
+
+## A field nobody counts
+
+A field the gate does not count can go missing in front of it and leave the run green. On 2026-12-07
+four matches that the live lane had just marked `Delayed` lost their `status` in `match_center.json`
+and in `match_details/index.json` (null instead of `not_started`), and three `match_stats.json` rows
+written in the live window lost `read_at_utc` and `sources_read`, the record of which sources were
+read and when. Every counter in the baseline was satisfied through both.
+
+`status_null` counts the rows carrying no status in the centre and in the details index, and names
+them; `read_at_utc` and `sources_read` are counted fields in `match_stats.json`. A row that carried
+the value and carries none now is a loss like any other, measured on the count.
+
+A counter the baseline does not yet carry is reported as `field_no_baseline` or `metric_no_baseline`
+rather than skipped: reported, not compared, until a green run writes it into the baseline. Skipping
+it would have made this change look like a clean run on the day it was added.
+
+`field_lost_one` is the same idea inside a check that passes: a field can lose one row and stay inside
+the one-row slack that keeps a single rebuild from failing the run. The run is green and the line is
+the record that the slack was spent, so a field bleeding one row per run cannot do it quietly.
 
 ## A field that leaves a row
 

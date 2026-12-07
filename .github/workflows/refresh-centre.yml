@@ -72,8 +72,13 @@ jobs:
           set -euo pipefail
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          for i in 1 2 3; do
-            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; esac; fi
+          # 2026-12-07 17:01Z: three attempts at 5s and 20s all lost, every one to "fetch first" - other
+          # lanes pushed inside the same minute (news, lineups, the publisher) and the centre went stale with
+          # fixtures inside the hour. The build takes about 40 seconds, so a lane that rebuilds once per
+          # attempt cannot win by trying more often: the budget is six attempts and the backoff outlasts a
+          # five-minute news burst, the last one waiting a full minute.
+          for i in 1 2 3 4 5 6; do
+            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
             git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/backfill_scores.py || echo "score backfill: reader failed, the published scores stand"
             python3 scripts/build_match_center.py
@@ -89,12 +94,15 @@ jobs:
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a
             # 165-row match_center.json. A generated file has no merge, so a lost race now discards the commit and
             # the outer loop rebuilds from the new base instead.
-            if git push origin HEAD:main; then
+            if git push origin HEAD:main > /tmp/push.out 2>&1; then
+              cat /tmp/push.out
               python3 scripts/push_verify.py --files match_center.json state.json data/score_backfill.json
               exit 0
             fi
             echo "push raced; discarding this build and rebuilding on the new base"
+            echo "   the remote said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
             git reset -q --hard HEAD^
             sleep 5
           done
+          echo "::error::centre could not push after 6 attempts: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1

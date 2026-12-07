@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""A patched published file must not keep the last full build's stamp.
+"""One rule for the version marker, and no second stamper left in the tree.
 
-2026-12-07: five files carried a frozen updated_at after being patched, and twice that cost a wrong conclusion about
-whether what was being read was current. These tests pin the behaviour: the applier stamps the write, the helper
-never invents the field on a document that does not carry it, and the value is an ISO Z instant.
+2026-12-07: publish_stamp.touch() set updated_at to the clock on every write. That is the mirror image of a frozen
+stamp: the marker says "new data" when nothing changed, a cache re-fetches for nothing, and a reader cannot tell a real
+change from a rebuild. feed_stamp.save_feed() is the only rule now. These tests pin that the old module stamps nothing
+by itself, that it exports the one rule, and that the two callers it used to serve write through it.
 """
 import json
 import os
@@ -12,39 +13,71 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from scripts import publish_stamp
-from scripts import apply_team_id_correction
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from scripts import publish_stamp  # noqa: E402
+from scripts import apply_team_id_correction  # noqa: E402
+import feed_stamp  # noqa: E402
+import restamp  # noqa: E402
 
 ISO_Z = re.compile(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
 
 
-class PublishStampTest(unittest.TestCase):
-    def test_touch_moves_the_stamp_to_an_iso_z_instant(self):
-        doc = {'updated_at': '2026-12-07T05:34:37Z', 'matches': []}
-        got = publish_stamp.touch(doc)
-        self.assertTrue(ISO_Z.match(doc['updated_at']), doc['updated_at'])
-        self.assertNotEqual(doc['updated_at'], '2026-12-07T05:34:37Z')
-        self.assertEqual(got, doc['updated_at'])
+class OneRule(unittest.TestCase):
+    def test_the_old_module_has_no_clock_stamper(self):
+        self.assertFalse(hasattr(publish_stamp, "touch"))
 
-    def test_touch_does_not_invent_the_field(self):
-        doc = {'rows': []}
-        self.assertIsNone(publish_stamp.touch(doc))
-        self.assertNotIn('updated_at', doc)
+    def test_the_old_module_exports_the_one_rule(self):
+        self.assertIs(publish_stamp.save, feed_stamp.save_feed)
 
-    def test_the_applier_writes_a_fresh_stamp(self):
+    def test_the_clock_has_one_definition(self):
+        self.assertTrue(ISO_Z.match(feed_stamp.now_z()), feed_stamp.now_z())
+        self.assertIs(publish_stamp.now_z, feed_stamp.now_z)
+
+
+class TheApplier(unittest.TestCase):
+    def test_a_changed_body_moves_the_marker(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, 'match_channels.json')
-            with open(path, 'w', encoding='utf-8') as fh:
-                json.dump({'updated_at': '2026-12-07T05:34:37Z', 'matches': [{'a': 1}]}, fh)
-            doc = json.load(open(path, encoding='utf-8'))
-            doc['matches'].append({'a': 2})
+            path = os.path.join(tmp, "match_channels.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"updated_at": "2026-12-07T05:34:37Z", "matches": [{"a": 1}]}, fh)
+            doc = json.load(open(path, encoding="utf-8"))
+            doc["matches"].append({"a": 2})
             apply_team_id_correction.dump(path, doc)
-            written = json.load(open(path, encoding='utf-8'))
-            self.assertNotEqual(written['updated_at'], '2026-12-07T05:34:37Z')
-            self.assertTrue(ISO_Z.match(written['updated_at']), written['updated_at'])
-            self.assertEqual(len(written['matches']), 2)
+            written = json.load(open(path, encoding="utf-8"))
+            self.assertNotEqual(written["updated_at"], "2026-12-07T05:34:37Z")
+            self.assertTrue(ISO_Z.match(written["updated_at"]), written["updated_at"])
+            self.assertEqual(len(written["matches"]), 2)
+
+    def test_an_unchanged_body_keeps_the_marker_it_had(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "match_channels.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"updated_at": "2026-12-07T05:34:37Z", "matches": [{"a": 1}]}, fh)
+            doc = json.load(open(path, encoding="utf-8"))
+            apply_team_id_correction.dump(path, doc)
+            written = json.load(open(path, encoding="utf-8"))
+            self.assertEqual(written["updated_at"], "2026-12-07T05:34:37Z")
 
 
-if __name__ == '__main__':
+class TheRepair(unittest.TestCase):
+    def test_restamp_sets_the_stamp_it_is_given_and_changes_nothing_else(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "x.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"updated_at": "2026-12-07T05:34:37Z", "rows": [{"k": 1}]}, fh, indent=1)
+            restamp.restamp(path, "updated_at", "2026-12-07T07:25:43Z")
+            written = json.load(open(path, encoding="utf-8"))
+            self.assertEqual(written["updated_at"], "2026-12-07T07:25:43Z")
+            self.assertEqual(written["rows"], [{"k": 1}])
+
+    def test_restamp_reads_no_clock(self):
+        # a clock here would move the marker on a repair, and the repair is not a content change
+        source = open(os.path.join(ROOT, "scripts", "restamp.py"), encoding="utf-8").read()
+        self.assertNotIn("publish_stamp", source)
+        self.assertNotIn("now_z", source)
+
+
+if __name__ == "__main__":
     unittest.main()

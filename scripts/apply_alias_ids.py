@@ -24,7 +24,6 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import publish_stamp  # noqa: E402  (one definition of "the bytes changed, so the stamp moves")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -170,8 +169,6 @@ def main(argv):
     crests['checked_at'] = NOW
     # 2026-12-07: a patched file kept the last full build's stamp, so a reader could not tell a fresh patch from a
     # stale file. The applier stamps the write, exactly as the builder does.
-    publish_stamp.touch(ch)
-    publish_stamp.touch(ct)
     # owner 2026-12-07: an applier changes a served body, so it must move that body's marker. Writing with a plain
     # json.dump left the marker standing and the stamp audit fails a commit that does that.
     import sys as _sys

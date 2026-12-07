@@ -32,7 +32,7 @@ usage: build_lineups_day.py --window [N] [--today YYYY-MM-DD] [--predicted PATH]
 """
 import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import publish_stamp  # noqa: F401  (stamps follow publish_stamp.now_z)
+import feed_stamp  # noqa: F401  (the one rule: feed_stamp.save_feed decides the marker)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -142,7 +142,6 @@ def build(date, photos=True, root=None, predicted_path=None):
     for r in matches.values():
         c[r["state"]] = c.get(r["state"], 0) + 1
     doc["counts"] = {"matches": len(matches), **c}
-    doc["generated_at"] = doc["updated_at"] = publish_stamp.now_z()
     return doc
 
 
@@ -177,9 +176,14 @@ def write_window(today, days=7, root=ROOT, predicted_path=None):
                     continue
             except Exception:
                 pass                      # unreadable shard: rewrite it
-        with open(path, "w") as f:
-            json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
-        changed.append(path)
+        # owner 2026-12-07: the marker is the content, not the clock. same_content() above already refuses a no-op
+        # rewrite; save_feed decides the marker for the write that does happen, and generated_at mirrors it.
+        _changed_now, marker = feed_stamp.save_feed(path, doc)
+        if _changed_now:
+            doc["generated_at"] = marker
+            with open(path, "w") as f:
+                json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+            changed.append(path)
         print(path, os.path.getsize(path), doc["counts"])
     return changed
 
@@ -198,6 +202,9 @@ if __name__ == "__main__":
     out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(ROOT, shard_name(date))
     pp = sys.argv[sys.argv.index("--predicted") + 1] if "--predicted" in sys.argv else None
     doc = build(date, photos, predicted_path=pp)
-    with open(out, "w") as f:
-        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
-    print(out, os.path.getsize(out), doc["counts"])
+    _changed_now, marker = feed_stamp.save_feed(out, doc)
+    if _changed_now:
+        doc["generated_at"] = marker
+        with open(out, "w") as f:
+            json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    print(out, os.path.getsize(out), doc["counts"], "changed", _changed_now)

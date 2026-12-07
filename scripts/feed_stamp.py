@@ -18,13 +18,21 @@ import os
 import subprocess
 
 STAMP_FIELDS = ("updated", "updated_at")
+# a mirror of the marker in a file that carries a second name for the same fact (lineups carry both); it is not a
+# marker of its own, so it is stripped from the body too and never audited as one
+MIRROR_FIELDS = ("generated_at",)
+
+
+def now_z():
+    """The clock, in the one place a writer may read it. A caller that formats its own timestamp is a second rule."""
+    return dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def body(doc):
     """The document without its version markers: what the marker is supposed to describe."""
     if not isinstance(doc, dict):
         return doc
-    return {k: v for k, v in doc.items() if k not in STAMP_FIELDS}
+    return {k: v for k, v in doc.items() if k not in STAMP_FIELDS + MIRROR_FIELDS}
 
 
 def _load(path):

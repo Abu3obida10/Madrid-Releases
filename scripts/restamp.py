@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Move a published file's stamp to the time its bytes last changed.
 
-Why this exists (parent 2026-12-07): the stamp means "when these bytes changed" (see scripts/publish_stamp.py). A
+Why this exists (parent 2026-12-07): the stamp means "when these bytes changed" (see scripts/feed_stamp.py). A
 hand correction, or a recovery that puts older bytes back, leaves the old stamp in place and the file then lies
 about its age. The feed gate catches it afterwards as `stamp_frozen`, comparing this run's sha and stamp with the
-previous run's: same bytes-moved, same stamp means nobody moved the stamp. This is the repair, and it goes through
-publish_stamp so the field keeps one definition rather than being edited by hand.
+previous run's: same bytes-moved, same stamp means nobody moved the stamp. This is the repair. It sets the stamp
+it is told to set and reads no clock at all, because the repair is not a content change: a clock helper here would
+be a second definition of the marker, which is how the frozen stamps happened in the first place.
 
   restamp.py FILE --stamp 2026-12-07T07:25:43Z [--field updated_at]
 
@@ -20,7 +21,6 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import publish_stamp
 
 
 def restamp(path, field, stamp, write=True):
@@ -31,12 +31,14 @@ def restamp(path, field, stamp, write=True):
         raise SystemExit('%s carries no %s' % (path, field))
     old = doc[field]
     if field == 'updated_at':
-        publish_stamp.touch(doc, stamp)          # the shared definition, not a hand assignment
+        # an explicit stamp, not a clock reading: this repair names the commit time of the last content change, so it
+        # never goes through feed_stamp.save_feed (which would stamp the repair, and the repair is not a change)
+        doc[field] = stamp
     else:
         doc[field] = stamp                       # a differently named stamp (generated_at) has no helper yet
     new_value = doc[field]
     if new_value != stamp:
-        raise SystemExit('%s: publish_stamp did not take the stamp' % path)
+        raise SystemExit('%s: the stamp did not take' % path)
     pattern = r'("%s"\s*:\s*)"%s"' % (re.escape(field), re.escape(str(old)))
     new_text, n = re.subn(pattern, lambda m: m.group(1) + json.dumps(stamp), text, count=1)
     if n != 1:

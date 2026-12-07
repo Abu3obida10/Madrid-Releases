@@ -37,7 +37,6 @@ CORRECTIONS = os.path.join(os.path.dirname(HERE), 'data', 'team_id_corrections.j
 sys.path.insert(0, HERE)
 
 from match_identity import app_stats_key  # noqa: E402
-from publish_stamp import touch  # noqa: E402
 
 
 def load(path):

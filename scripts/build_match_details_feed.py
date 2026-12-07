@@ -123,7 +123,7 @@ def round_from_filgoal(header):
     return parts[0], ' - '.join(parts[1:])
 
 
-def build_venue(rec, lu, vr, fg):
+def build_venue(rec, lu, vr, fg, pr=None):
     """Venue from every source that stated a part of it, each part with its own provenance."""
     v = {}
     prov = {}
@@ -164,6 +164,12 @@ def build_venue(rec, lu, vr, fg):
             prov['country'] = pv(S_FILGOAL, fg.get('source_url'), fg.get('read_at_utc'))
         sources.append({'source': S_FILGOAL, 'source_url': fg.get('source_url'),
                         'read_at_utc': fg.get('read_at_utc')})
+    if pr and pr.get('venue_ar') and (not v.get('name_ar') or v.get('name_ar_source') == 'generated'):
+        v['name_ar'] = pr['venue_ar']
+        v['name_ar_source'] = 'source'
+        prov['name_ar'] = pv(S_YS, pr.get('source_url'), pr.get('read_at_utc'))
+        sources.append({'source': S_YS, 'source_url': pr.get('source_url'),
+                        'read_at_utc': pr.get('read_at_utc')})
     if not v and rec.get('stadium_ar'):
         v = {'name_ar': rec['stadium_ar'], 'name_ar_source': 'source'}
         prov['name_ar'] = pv(S_CENTRE, None, None,
@@ -404,6 +410,7 @@ def main():
     ys_doc = load('ys_match_page.json') or {}
     ys_pages = ys_doc.get('pages') or {}
     ys_read = ys_doc.get('ingested_at')
+    probe_pages = (load('data/ys_probe_pages.json') or {}).get('pages') or {}
     live = {r['match_key']: r for r in (load('match_live.json') or {}).get('rows') or [] if r.get('match_key')}
     stats_key_map = {v: k for k, v in ((load('match_stats.json') or {}).get('key_map') or {}).items()}
     coach_photos = (load('data/coach_photos.json') or {}).get('teams') or {}
@@ -439,7 +446,13 @@ def main():
             fg = {}
         ymid = str((live.get(mk) or {}).get('ys_match_id') or '')
         yp = ys_pages.get(ymid) or {}
-        probed = bool(lu or vr or yp or fg)
+        pr = probe_pages.get(mk) or {}
+        if not yp and pr:
+            ymid = ymid or str(pr.get('ys_match_id') or '')
+            yp = {'venue': pr.get('venue_ar'), 'referee': pr.get('referee_ar'),
+                  'round': pr.get('round_ar')}
+        ys_read_here = (pr.get('read_at_utc') if pr else None) or ys_read
+        probed = bool(lu or vr or yp or fg or pr)
 
         doc = {'schema': 'match-details/2', 'match_key': mk, 'kickoff_utc': rec.get('kickoff_utc'),
                'competition_ar': comp, 'competition_full_ar': rec.get('competition_full_ar'),
@@ -467,7 +480,7 @@ def main():
                 {'value': fg_comp, 'source': S_FILGOAL, 'source_url': fg.get('source_url')}]})
 
         # ---- venue
-        venue = build_venue(rec, lu, vr, fg)
+        venue = build_venue(rec, lu, vr, fg, pr)
         if venue:
             doc['venue'] = venue
             fm_ar = (lu.get('venue') or vr or {}).get('name_ar') or (lu.get('venue') or vr or {}).get('stadium_ar')
@@ -488,7 +501,7 @@ def main():
                      'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]})
 
         # ---- referee
-        ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read)
+        ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read_here)
         if ref:
             doc['referee'] = ref
             _fm = referee_facts(lu, vr) or {}

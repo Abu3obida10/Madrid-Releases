@@ -400,7 +400,11 @@ def main():
                     else:
                         evidence = (f"channels_frequencies.json: {cid} exists and carries no publishable "
                                     "satellite line (no line at all, or only lines with no recorded source)")
-                    note = None
+                    # Owner 2026-12-07: one wording for a row whose channel is not known, the same line everywhere,
+                    # naming what is unknown rather than calling the channel a fault. A terrestrial channel is a
+                    # different fact - the channel is known and simply not on a satellite - so it keeps no note
+                    # here rather than borrowing this line and saying something untrue.
+                    note = None if ch.get("kind") == "terrestrial" else "مش معروف البث على أي قناة"
                 rows.append({
                     "channel": meta[cid]["channel"],
                     "channel_source_name": meta[cid].get("channel_source_name"),

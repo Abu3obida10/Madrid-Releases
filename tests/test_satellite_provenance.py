@@ -129,3 +129,33 @@ class ExcludedLabels(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class UnknownChannelWording(unittest.TestCase):
+    """Owner 2026-12-07: a row whose channel is not known says so, in one wording, on the card."""
+
+    NOTE = "مش معروف البث على أي قناة"
+
+    def test_every_unknown_row_carries_the_one_wording(self):
+        doc = json.load(open(os.path.join(ROOT, 'match_satellite_verified.json'), encoding='utf-8'))
+        rows = [b for r in (doc.get('matches') or doc.get('rows') or []) for b in (r.get('broadcasts') or [])]
+        # a terrestrial channel is a known channel that is simply not on a satellite: it keeps no note, because this
+        # line would say something untrue about it
+        unknown = [b for b in rows if b.get('access') == 'unknown'
+                   and 'terrestrial channel' not in (b.get('access_evidence') or '')]
+        self.assertTrue(unknown, 'no unknown row left in the layer: the check has lost its subject')
+        bad = [(b.get('channel'), b.get('note_ar')) for b in unknown if b.get('note_ar') != self.NOTE]
+        self.assertEqual(bad, [])
+
+    def test_a_terrestrial_row_does_not_borrow_it(self):
+        doc = json.load(open(os.path.join(ROOT, 'match_satellite_verified.json'), encoding='utf-8'))
+        rows = [b for r in (doc.get('matches') or doc.get('rows') or []) for b in (r.get('broadcasts') or [])]
+        borrowed = [(b.get('channel'), b.get('note_ar')) for b in rows
+                    if 'terrestrial channel' in (b.get('access_evidence') or '') and b.get('note_ar') == self.NOTE]
+        self.assertEqual(borrowed, [])
+
+    def test_no_other_row_borrows_it(self):
+        doc = json.load(open(os.path.join(ROOT, 'match_satellite_verified.json'), encoding='utf-8'))
+        rows = [b for r in (doc.get('matches') or doc.get('rows') or []) for b in (r.get('broadcasts') or [])]
+        stolen = [(b.get('channel'), b.get('access')) for b in rows
+                  if b.get('note_ar') == self.NOTE and b.get('access') != 'unknown']
+        self.assertEqual(stolen, [])

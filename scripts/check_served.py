@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Ask the worker what it actually serves, and fail when a published path is not a feed.
+
+Why this exists (2026-12-08): the data worker answers every path outside /v1/file/ with a 200 and
+the 11-byte body "madrid-live". A consumer that guesses a path therefore gets a 200 and nothing
+alarms - a lane spent an hour on that, and the details lane reported the feeds as broken while they
+were fine. A 200 with junk is worse than a 404, because every check that only asks "did it answer"
+says yes.
+
+So a path counts as served only when all four hold:
+  * the status is 200
+  * the content type is JSON
+  * the body is at least as big as that file could plausibly be (the catch-all is 11 bytes)
+  * the body parses as JSON
+
+And one negative check: a path that does not exist must answer 404 with error unknown_file. That is
+what proves a catch-all has not moved in front of /v1/file/, which is the failure mode that would
+make every positive check pass while the app got junk.
+
+Exit 1 with one line per failure; exit 0 when everything answers. --base and --paths override the
+worker and the list, so this can be pointed at a staging worker or at a single file.
+"""
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+
+BASE = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/'
+
+# path -> the smallest body that could still be that feed. Roughly a third of the size on
+# 2026-12-08, so ordinary growth and ordinary trimming both pass and a truncated or missing file
+# does not. The catch-all body is 11 bytes, so every floor here is far above it.
+FEEDS = [
+    ('state.json', 4000),
+    ('match_center.json', 200000),
+    ('match_stats.json', 500000),
+    ('match_events.json', 200000),
+    ('match_details/index.json', 100000),
+    ('match_h2h.json', 100000),
+    ('live_ticks.json', 300000),
+    ('combined_match_table.json', 200000),
+    ('competition_scorers.json', 50000),
+    ('competition_standings.json', 50000),
+    ('team_blocks_index.json', 5000),
+    ('news.json', 20000),
+    ('cycle_stamp.json', 200),
+    ('channels_frequencies.json', 10000),
+    ('crests_by_id.json', 20000),
+    ('ys_lineups.json', 10000),
+]
+
+# A path nobody publishes. It must 404. If it answers 200, something is answering for the worker.
+ABSENT = '__serve_check_absent__.json'
+ATTEMPTS = 2
+TIMEOUT = 25
+
+
+def fetch(url):
+    """(status, content_type, body bytes). One retry on a network error or a 5xx."""
+    last = None
+    for attempt in range(ATTEMPTS):
+        if attempt:
+            time.sleep(3)
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'arda-serve-check/1'})
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                return r.status, r.headers.get('content-type') or '', r.read()
+        except urllib.error.HTTPError as e:
+            body = b''
+            try:
+                body = e.read()
+            except Exception:
+                pass
+            last = (e.code, e.headers.get('content-type') or '', body)
+            if e.code < 500:
+                return last
+        except Exception as e:                                  # noqa: BLE001 - network, DNS, timeout
+            last = (0, '', str(e).encode())
+    return last
+
+
+def check_one(base, path, floor):
+    status, ctype, body = fetch(base + path)
+    if status == 0:
+        return ['%s: no answer (%s)' % (path, body.decode('utf-8', 'replace')[:200])]
+    bad = []
+    if status != 200:
+        bad.append('%s: HTTP %s' % (path, status))
+    if 'json' not in ctype.lower():
+        bad.append('%s: content-type %r is not JSON' % (path, ctype))
+    if len(body) < floor:
+        bad.append('%s: %d bytes, below the %d this file cannot be smaller than (body starts %r)'
+                   % (path, len(body), floor, body[:60]))
+    try:
+        json.loads(body.decode('utf-8'))
+    except Exception as e:                                      # noqa: BLE001 - any parse failure
+        bad.append('%s: does not parse as JSON (%s)' % (path, e))
+    return bad
+
+
+def main():
+    base = BASE
+    feeds = FEEDS
+    for i, a in enumerate(sys.argv):
+        if a == '--base':
+            base = sys.argv[i + 1]
+            if not base.endswith('/'):
+                base += '/'
+        if a == '--paths':
+            feeds = [(p, 1024) for p in sys.argv[i + 1].split(',') if p]
+
+    failures = []
+    for path, floor in feeds:
+        failures += check_one(base, path, floor)
+
+    status, ctype, body = fetch(base + ABSENT)
+    if status != 404:
+        failures.append('%s: expected 404 for a path that does not exist, got %s (%r) - something is '
+                        'answering every path, so a 200 from this worker proves nothing'
+                        % (ABSENT, status, body[:60]))
+    else:
+        try:
+            if (json.loads(body.decode('utf-8')) or {}).get('error') != 'unknown_file':
+                failures.append('%s: 404 but not the unknown_file body (%r)' % (ABSENT, body[:80]))
+        except Exception:                                       # noqa: BLE001
+            failures.append('%s: 404 but the body is not JSON (%r)' % (ABSENT, body[:80]))
+
+    print('%d paths checked against %s' % (len(feeds), base))
+    for f in failures:
+        print('FAIL %s' % f)
+    if failures:
+        print('%d failure(s)' % len(failures))
+        return 1
+    print('every published path answers 200, JSON, at least its floor, and parses; a missing path 404s')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

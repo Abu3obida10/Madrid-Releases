@@ -165,6 +165,15 @@ jobs:
           path: health/health.json
           if-no-files-found: warn
 
+      - name: Check the worker is actually serving the feeds
+        # Owner 2026-12-08: the data worker answers every path outside /v1/file/ with 200 and an 11-byte
+        # body, so a lane that guessed a path was told everything was fine while it read junk. This asks
+        # the worker what it serves, from outside the tree: 200, JSON, big enough to be that file, parses;
+        # and a path that does not exist must 404, which is what proves no catch-all has moved in front.
+        # A failure here is the run's failure - a feed nobody can fetch is not a published feed.
+        if: always()
+        run: python3 scripts/check_served.py
+
       - name: Fail the workflow when the gate failed
         if: always()
         run: exit ${{ steps.gate.outputs.rc }}

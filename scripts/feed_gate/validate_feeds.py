@@ -428,16 +428,18 @@ KEY_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}\|.+\|.+$")
 def check_key_pattern(res, rows):
     """A match key is date|time|home|away; the app splits it, so a stray 'NA' breaks the row.
 
-    Owner 2026-12-07: one exception, and the row states it itself. A postponed fixture with no announced kickoff has no
-    time to put in the second field; the centre publishes it with kickoff_time_unknown true rather than deleting the
-    match, and the key carries NA there. The flag is what makes it honest - the app is told the time is unknown, so it
-    cannot read a time that is not there. Any other key shape is still an error.
+    Owner 2026-12-07: two exceptions, and the row states which one it is. A fixture whose kickoff was never announced
+    has no time to put in the second field; the centre publishes it with kickoff_time_unknown true rather than deleting
+    the match, and the key carries NA there. The flag is what makes it honest - the app is told the time is unknown, so
+    it cannot read a time that is not there. The two named states are postponed (not played as scheduled) and finished
+    (played, time never published); the holdout rule in tests/test_centre_holdout_rule.py states the same two, so the
+    gate and the rule cannot drift apart. Any other key shape is still an error.
     """
     def excused(key, row):
         parts = str(key).split('|')
         return (len(parts) >= 2 and parts[1].strip() == 'NA'
                 and row.get('kickoff_time_unknown') is True
-                and (row.get('status') or '') == 'postponed')
+                and (row.get('status') or '') in ('postponed', 'finished'))
     bad = [k for k, r in rows if not KEY_PATTERN.match(str(k)) and not excused(k, r)]
     add_error(res, "match_key_shape", len(bad), "match key is not date|time|home|away", bad)
 

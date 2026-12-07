@@ -159,5 +159,52 @@ class OperatorConfirmation(unittest.TestCase):
             self.assertNotIn(word, blob)
 
 
+class FrequencyKeyShape(unittest.TestCase):
+    """A satellite entry's frequency lives under one of two keys, and a null one must never raise.
+
+    Owner 2026-12-07: 100 entries in the served registry carry `frequency` and leave `frequency_mhz` explicitly
+    null. The builder read only `frequency_mhz` inside operator_hit(), so the moment the C6 operator sources gave
+    beIN an operator row to compare against, the hourly lane died with
+    `TypeError: float() argument must be a string or a real number, not 'NoneType'` on every run. A crash on a
+    null field comes back as soon as someone adds a source, so the shape is pinned here.
+    """
+
+    def setUp(self):
+        self.dir = bkc.parse(HTML)
+
+    def test_either_key_reads_the_same_frequency(self):
+        self.assertEqual(bkc.freq_mhz({'frequency_mhz': 10810}), 10810.0)
+        self.assertEqual(bkc.freq_mhz({'frequency_mhz': None, 'frequency': 10810}), 10810.0)
+        self.assertEqual(bkc.freq_mhz({'frequency': '11919'}), 11919.0)
+        self.assertIsNone(bkc.freq_mhz({'frequency_mhz': None}))
+        self.assertIsNone(bkc.freq_mhz(None))
+
+    def test_an_unknown_frequency_never_counts_as_a_match(self):
+        self.assertTrue(bkc.within_tolerance({'frequency_mhz': 11919}, {'frequency': 11919.5}))
+        self.assertFalse(bkc.within_tolerance({'frequency_mhz': None}, {'frequency': 11919}))
+        self.assertFalse(bkc.within_tolerance({'frequency_mhz': 11919}, {'frequency_mhz': None}))
+        self.assertFalse(bkc.within_tolerance(None, None))
+
+    def test_the_operator_confirms_a_channel_whose_frequency_is_under_the_other_key(self):
+        # the real crash: the channel side carries `frequency`, the operator side carries `frequency_mhz`
+        ch = ours(satellites=[{'position': '26.0E', 'frequency_mhz': None, 'frequency': 11919, 'polarity': 'H'}])
+        side = bkc.build(self.dir, {'channels': [ch]}, op(frequency_mhz=11919))
+        self.assertEqual(side['our_channels'][0]['source_count'], 2)
+        self.assertEqual(side['our_channels'][0]['entries'][0]['confirmed_by'], 'operator')
+
+    def test_an_operator_row_with_no_frequency_is_skipped_not_raised(self):
+        ch = ours(satellites=[{'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H'}])
+        side = bkc.build(self.dir, {'channels': [ch]}, op(frequency_mhz=None))
+        self.assertEqual(side['our_channels'][0]['source_count'], 1)
+
+    def test_every_satellite_entry_in_the_served_registry_yields_a_number(self):
+        """The data guard behind the three tests above: if an entry ever arrives with no readable frequency, this
+        names it instead of letting the lane crash on it at 12:23."""
+        rows = json.load(open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8'))['channels']
+        unknown = [(c.get('channel_id'), s.get('position'), s.get('polarity'))
+                   for c in rows for s in (c.get('satellites') or []) if bkc.freq_mhz(s) is None]
+        self.assertEqual(unknown, [])
+
+
 if __name__ == '__main__':
     unittest.main()

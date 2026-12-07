@@ -95,6 +95,17 @@ def build():
             _e['c365_id'] = str(_v['competition_id'])
             _e['id'] = 'c365:%s' % _e['c365_id']
             _e['identity_source'] = '365scores id verified by hand 2026-12-07 against 365 own competition record'
+    # Owner 2026-12-07: a rebuild must never silently overwrite something a human checked. A competition whose
+    # identity_source was verified by hand keeps that wording even once a standings table starts naming an id for it,
+    # because the generic string would erase the only record that someone looked at the source.
+    try:
+        _prev = {e.get('id'): e for e in (json.load(open(OUT, encoding='utf-8')).get('competitions') or [])}
+    except (IOError, OSError, ValueError):
+        _prev = {}
+    for _e in comps.values():
+        _hand = ((_prev.get(_e.get('id')) or {}).get('identity_source') or '')
+        if _hand.startswith('365scores id verified by hand'):
+            _e['identity_source'] = _hand
     _resolved = {_e['name_ar'] for _e in comps.values() if _e.get('c365_id')}
     unresolved = [u for u in unresolved
                   if not (u['id'].startswith('name:') and u['id'][5:] in _resolved)]

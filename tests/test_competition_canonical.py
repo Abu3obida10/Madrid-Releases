@@ -58,6 +58,18 @@ class Canonical(unittest.TestCase):
             self.skipTest('not built yet')
         self.assertEqual(json.load(open(path)), json.loads(json.dumps(B.build())))
 
+    def test_a_hand_set_identity_source_survives_a_rebuild(self):
+        """A rebuild - including the one the tables workflow does after a lost race - must not erase a checked value."""
+        path = os.path.join(ROOT, 'data', 'competition_canonical.json')
+        committed = json.load(open(path, encoding='utf-8'))
+        built = {e['id']: e for e in B.build()['competitions']}
+        hand = [e for e in committed['competitions']
+                if (e.get('identity_source') or '').startswith('365scores id verified by hand')]
+        self.assertTrue(hand, 'the hand-verified entries disappeared from the committed file')
+        lost = [(e['id'], built.get(e['id'], {}).get('identity_source')) for e in hand
+                if built.get(e['id'], {}).get('identity_source') != e['identity_source']]
+        self.assertEqual(lost, [])
+
     def test_it_is_deterministic(self):
         self.assertEqual(json.dumps(B.build(), sort_keys=True), json.dumps(self.doc, sort_keys=True))
 

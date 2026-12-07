@@ -399,6 +399,41 @@ def note_dropped(doc, prev_row, allow=()):
     return stopped, allowed
 
 
+def wrong_page_fields(out, cited):
+    """Drop the fields read from the same wrong page as the stats block.
+
+    Owner 2026-12-08 (parent): a wrong stadium or a wrong referee is worse than none. When the stats block was
+    read from another match's page, the venue and the referee in the same document came from that page too: the
+    السد x القوة الجوية row carried Bosuilstadion in Deurne, Belgium and referee Bram Van Driessche, both read
+    from the Belgian match the wrong id pointed at. The test is the document's own provenance: a field whose
+    source_url carries the cited id was read from that page.
+    """
+    gone = []
+    for f in ('venue', 'referee'):
+        node = out.get(f) or {}
+        urls = []
+
+        def walk(n):
+            if isinstance(n, dict):
+                u = n.get('source_url') or n.get('url')
+                if u:
+                    urls.append(u)
+                for v in n.values():
+                    walk(v)
+            elif isinstance(n, list):
+                for v in n:
+                    walk(v)
+
+        walk(node)
+        if cited and any(str(cited) in str(u) for u in urls):
+            out.pop(f, None)
+            out.setdefault('absent', {})[f] = (
+                'read from the same page as the stats block, which is another match; the stadium and the '
+                'official on that page are not this fixture\'s')
+            gone.append(f)
+    return gone
+
+
 def flag_stats_on_published(mk, published, flags, stamp=None):
     """Return the published doc with only its stats correction applied.
 
@@ -424,6 +459,7 @@ def flag_stats_on_published(mk, published, flags, stamp=None):
     st['rows'] = rows
     out['stats'] = st
     out['stats_corrected_on_stopped_row'] = True
+    out['stats_flagged_fields_dropped'] = wrong_page_fields(out, fl.get('cited_id'))
     return out
 
 
@@ -1129,6 +1165,7 @@ def main():
                                            'page_title': fl.get('page_title'), 'evidence': fl.get('source'),
                                            'checked_at_utc': (stats_id_flags_doc or {}).get('checked_at_utc'),
                                            'effect': 'rows that said verified now say id_mismatch'}
+                doc['stats_flagged_fields_dropped'] = wrong_page_fields(doc, fl.get('cited_id'))
         gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
         if gb:
             doc['goals'] = gb
@@ -1238,7 +1275,10 @@ def main():
                         'page_title': (doc['stats']['flagged'] or {}).get('page_title'),
                         'rows_downgraded': sum(1 for r in (fixed['stats'].get('rows') or [])
                                                if r.get('state') == 'id_mismatch'),
+                        'fields_dropped': fixed.get('stats_flagged_fields_dropped') or [],
                         'on_stopped_row': True}
+                    for _f in (fixed.get('stats_flagged_fields_dropped') or []):
+                        index_rows[mk].setdefault('has', {})[_f] = False
             stopped_rows.append(mk)
             continue
         docs[mk] = doc
@@ -1256,7 +1296,10 @@ def main():
             index_rows[mk]['stats_flagged'] = {
                 'cited_id': (stats_id_flags.get(mk) or {}).get('cited_id'),
                 'page_title': (stats_id_flags.get(mk) or {}).get('page_title'),
+                'fields_dropped': fixed.get('stats_flagged_fields_dropped') or [],
                 'carried_forward': True}
+            for _f in (fixed.get('stats_flagged_fields_dropped') or []):
+                index_rows[mk].setdefault('has', {})[_f] = False
     if carried:
         print('carried forward %d entries this cycle did not rebuild' % len(carried))
 

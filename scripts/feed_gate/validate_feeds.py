@@ -1093,7 +1093,7 @@ def check_channel_entries(directory, ctx):
         res["status"] = "fail"
         return res
     rows = [(m.get("match_key") or str(i), m) for i, m in enumerate(doc.get("matches") or [])]
-    no_id, no_platform, entries = [], [], 0
+    no_id, no_platform, no_platform_tv, entries = [], [], [], 0
     for key, m in rows:
         for e in (m.get("pairs") or []) + (m.get("broadcasts") or []):
             if not isinstance(e, dict) or not e.get("channel"):
@@ -1106,7 +1106,14 @@ def check_channel_entries(directory, ctx):
             if not cid or cid not in by_id:
                 no_id.append("%s %s %s" % (key, e.get("channel"), cid))
             if not (e.get("platform") or "").strip():
-                no_platform.append("%s %s" % (key, e.get("channel")))
+                # Owner 2026-12-07: the app reads channel_ar / channel_alt / channel_others / commentator_ar and
+                # nothing else, so this field is not served. It is used by the build to tell one platform row from
+                # another, and a television channel has no platform by design (channel_merge's own rule), so an
+                # empty value there is correct. Only an entry that IS a platform, with no platform named, is an
+                # error: that row cannot be told apart from the same channel on another platform.
+                _kind = (e.get("channel_kind") or "").strip().lower()
+                (no_platform if _kind in ("app", "platform") else no_platform_tv).append(
+                    "%s %s" % (key, e.get("channel")))
     res["records"] = entries
     res["complete"] = entries
     res["fields"] = {"entries": entries, "id_resolvable": entries - len(no_id),
@@ -1114,7 +1121,11 @@ def check_channel_entries(directory, ctx):
     add_error(res, "channel_entry_no_id", len(no_id),
               "an entry names a channel with no id channels_frequencies.json holds", no_id)
     add_error(res, "channel_entry_no_platform", len(no_platform),
-              "an entry names a channel with no platform value", no_platform)
+              "a platform-kind entry names no platform, so it cannot be told apart from the same channel on another platform",
+              no_platform)
+    add_warning(res, "channel_entry_no_platform_tv", len(no_platform_tv),
+                "a television or web entry carries no platform value; that is its normal state and nothing served reads it",
+                no_platform_tv)
     if res["errors"]:
         res["status"] = "fail"
     return res
@@ -1428,8 +1439,13 @@ def write_history(path, health, keep=50):
 def coverage_of(res):
     return {"records": res.get("records", 0),
             "complete_ratio": res.get("complete_ratio", 0.0),
-            "fields": {k: v.get("ratio", 0.0) for k, v in (res.get("fields") or {}).items()},
-            "metrics": {k: v.get("ratio", 0.0) for k, v in (res.get("metrics") or {}).items()}}
+            # A field or metric is normally {"ratio": ...}; match_channels counts entries directly, so an int
+            # is a real value here, not a malformed one (2026-12-07: --update-baseline crashed on it and left a
+            # truncated baseline behind, which is why the writer is now total).
+            "fields": {k: (v.get("ratio", 0.0) if isinstance(v, dict) else v)
+                       for k, v in (res.get("fields") or {}).items()},
+            "metrics": {k: (v.get("ratio", 0.0) if isinstance(v, dict) else v)
+                        for k, v in (res.get("metrics") or {}).items()}}
 
 
 def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_margin=None):

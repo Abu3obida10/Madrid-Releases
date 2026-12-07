@@ -17,7 +17,8 @@ MAIN = {
     "crests_by_id.json": "teams",  # 2026-12-06: make_state --check failed on it and blocked every lane that runs make_state
     "team_canon.json": "teams",  # the team identity table behind the canon key (2026-12-06)
     "crests_extra.json": "teams",  # crests build_crests_extra.py proved by exact FotMob identity (2026-12-06)
-    "channel_ys_layer.json": "matches",  # ysscores channel/commentator layer, applied into match_channels.json (2026-12-06)
+    "channel_ys_layer.json": "matches",
+    "fixture_layer.json": "rows",  # the matcher lane's forward-walk layer, merged into match_channels by fixture_layer_merge.py (2026-12-07)  # ysscores channel/commentator layer, applied into match_channels.json (2026-12-06)
     "satellites.json": "satellites",
     "sat_frequencies.json": "transponders",
     "channel_sat_map.json": "channels",

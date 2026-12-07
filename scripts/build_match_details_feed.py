@@ -38,7 +38,6 @@ from match_identity import app_stats_key  # noqa: E402
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = 'match_details'
-_FILE_LISTING = {}  # directory listing cache: key -> the file it actually has
 INDEX = 'match_details/index.json'   # inside the served match_details/ path: fetched by path, no worker change
 
 S_FOTMOB_MATCH = 'FotMob match page'
@@ -271,6 +270,81 @@ def stopped_row(prev_row, stopped, absent):
     fields = list((stopped or {}).get('fields') or [])
     return dict(prev_row or {},
                 stopped=dict(stopped or {}, reasons={f: (absent or {}).get(f) for f in fields}))
+
+
+NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'renderings', 'has',
+               'probed', 'stats_filed_under', 'carried_forward')
+NESTED_NOT_A_VALUE = ('provenance', 'sources', 'source', 'source_url', 'read_at_utc', 'source_key',
+                      'name_ar_source', 'name_ar_alternate', 'name_ar_absent', 'name_ar_generated', 'note',
+                      'reason', 'reasons', 'allowed', 'fields')
+
+
+def published_doc(mk):
+    """The entry this build replaces, as it stands on disk, so a value that went can be named at its own path."""
+    path = os.path.join(ROOT, OUT_DIR, slug(mk) + '.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def field_values(doc):
+    """Every value an entry publishes, by dotted field name, at any depth.
+
+    Owner 2026-12-07 (parent): a value inside a composite field is a field too. A path through a list element has
+    no field name of its own - a list with fewer rows is the same field with fewer rows, not a field that went -
+    and a provenance entry says where a value came from, so it is not a value of its own.
+    """
+    out = {}
+    stack = [((), doc)]
+    while stack:
+        path, node = stack.pop()
+        if isinstance(node, dict):
+            for k, v in node.items():
+                stack.append((path + (str(k),), v))
+        elif isinstance(node, list):
+            for v in node:
+                stack.append((path + ('#',), v))
+        elif node is not None:
+            if any(part in NESTED_NOT_A_VALUE for part in path):
+                continue
+            if not path or path[0] in NESTED_META:
+                continue
+            out['.'.join(path)] = node
+    return out
+
+
+def note_nested(doc, prev_doc, allow=()):
+    """A value the previous published file carried and this build cannot restate, at any depth.
+
+    Owner 2026-12-07 (parent): the stop rule read only the top-level names, so venue.country_code could go from a
+    published value to nothing between two reads of the same code and the row published anyway. Every value the
+    previous file carried is checked at its own path: a path that is gone stops the row, and a path this build has
+    no recorded reason for carries no reason, so it reads as a loss rather than a correction.
+    """
+    if not isinstance(prev_doc, dict):
+        return []
+    prev = field_values(prev_doc)
+    now = field_values(doc)
+    # A field already named at the top level is not named again by each of its values: the row is stopped once,
+    # with the reason the top-level rule found.
+    named = set((doc.get('stopped') or {}).get('fields') or []) | set((doc.get('dropped') or {}).get('fields') or [])
+    gone = sorted(f for f in prev
+                  if f not in now and f.split('.')[0] not in (allow or ()) and f.split('.')[0] not in named)
+    if not gone:
+        return []
+    dropped = doc.setdefault('dropped', {'fields': [], 'allowed': [], 'reason': NESTED_DROP_REASON})
+    dropped['fields'] = sorted(set(dropped.get('fields') or []) | set(gone))
+    stopped = doc.setdefault('stopped', {'fields': [], 'reason': NESTED_STOP_REASON})
+    stopped['fields'] = sorted(set(stopped.get('fields') or []) | set(gone))
+    return gone
+
+
+NESTED_DROP_REASON = ('the previous build published these and no source read this cycle states them; nothing '
+                      'here restates a value it cannot prove')
+NESTED_STOP_REASON = ('a field the previous build published has no value in this build; the row is stopped and '
+                      'the last published version stands')
 
 
 def note_dropped(doc, prev_row, allow=()):
@@ -691,6 +765,21 @@ def h2h_block(h):
     return out
 
 
+def h2h_absent_reason(probed, page_published, has_h2h):
+    """Why h2h has no value this cycle.
+
+    Owner 2026-12-07 (parent): a page-h2h file the lineup lane has not published yet is not "these two have never
+    met". Zero meetings and an unread source are different facts, and neither is shown as a number: no_source says
+    there is no source at all this cycle, probed_empty says the page was read and carried nothing, not_probed says
+    nothing read this fixture.
+    """
+    if has_h2h:
+        return None
+    if not page_published:
+        return 'no_source'
+    return 'probed_empty' if probed else 'not_probed'
+
+
 def page_h2h_block(lu):
     """Head-to-head carried by the lineup file's own FotMob read, mapped to Arabic by team id.
 
@@ -720,26 +809,6 @@ def page_h2h_block(lu):
         return None
     return {'matches': out[:5], 'source': raw.get('source'),
             'source_url': raw.get('source_url'), 'read_at_utc': raw.get('read_at_utc')}
-
-
-def _file_for_key(mk, ldir):
-    """The file this key actually has on disk, or None.
-
-    Owner 2026-12-07 (parent): the app cannot assemble the file name from the key, because the two lanes spell the
-    same kickoff differently (lineups writes 1340, match_details writes 13_40). So every index entry names its own
-    file, taken from the directory listing and never built from the key; an entry with no file says null and why.
-    """
-    if ldir not in _FILE_LISTING:
-        found = {}
-        try:
-            for fn in os.listdir(ldir):
-                if fn.endswith('.json') and fn != 'index.json':
-                    found[re.sub(r'[^a-z0-9]', '', fn[:-5].lower())] = fn
-        except OSError:
-            pass
-        _FILE_LISTING[ldir] = found
-    fn = _FILE_LISTING[ldir].get(re.sub(r'[^a-z0-9]', '', str(mk).lower()))
-    return os.path.join(OUT_DIR, fn) if fn else None
 
 
 def goals_block(events, scorers):
@@ -789,7 +858,8 @@ def main():
     fg_pages = (load('data/filgoal_match_pages.json') or {}).get('matches') or {}
     h2h = {v['match_key']: v for v in (load('match_h2h.json') or {}).get('fixtures') or [] if v.get('match_key')}
     # the page's own head-to-head block, published by the lineup lane for every fixture it read (2026-12-07)
-    page_h2h = (load('data/fotmob_page_h2h.json') or {}).get('matches') or {}
+    page_h2h_doc = load('data/fotmob_page_h2h.json')
+    page_h2h = (page_h2h_doc or {}).get('matches') or {}
     stats = {v['match_key']: v for v in (load('match_stats.json') or {}).get('matches') or []}
     events = {v['match_key']: v for v in (load('match_events.json') or {}).get('matches') or []}
     ys_doc = load('ys_match_page.json') or {}
@@ -1004,6 +1074,8 @@ def main():
                 pub[fname]['pages_with'] += 1
             else:
                 doc['absent'][fname] = 'probed_empty' if probed else 'not_probed'
+        if not doc.get('h2h'):
+            doc['absent']['h2h'] = h2h_absent_reason(probed, bool(page_h2h_doc), False)
         city = (doc.get('venue') or {}).get('city')
         pub.setdefault('venue.city', {'pages_read': 0, 'pages_with': 0})
         if probed:
@@ -1050,7 +1122,10 @@ def main():
         # both are bugs, and both must stop the build instead of quietly relabelling themselves.
         # Owner 2026-12-07 (parent): statistics and goals cannot exist for a fixture that has not been played, so a
         # row that loses them is being corrected, not degraded. Every other field keeps the old value.
-        stopped, allowed = note_dropped(doc, prev_row, allow=('stats', 'goals') if not played(rec) else ())
+        allow = ('stats', 'goals') if not played(rec) else ()
+        stopped, allowed = note_dropped(doc, prev_row, allow=allow)
+        # Owner 2026-12-07 (parent): the same rule at any depth, from the file this build replaces.
+        stopped = sorted(set(stopped) | set(note_nested(doc, published_doc(mk), allow=allow)))
         index_rows[mk] = {
             'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
             'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),
@@ -1064,11 +1139,20 @@ def main():
             index_rows[mk]['dropped'] = doc['dropped']['fields']
         if doc.get('key_mismatch'):
             index_rows[mk]['key_mismatch'] = [m['key'] for m in doc['key_mismatch']]
-        index_rows[mk]['file'] = _file_for_key(mk, ldir)
-        if not index_rows[mk]['file']:
-            index_rows[mk]['file_absent_reason'] = 'no file for this key in the %s/ directory listing' % OUT_DIR
+        # Owner 2026-12-07 (match-details lane): the entry names the file this build writes for it, from the same
+        # slug() the write loop uses. The lineups listing is not the record of this directory: it spells most
+        # fixtures with hashed team ids, so a keyed lookup there reports "no file" for matches that have one.
+        fn_rel = os.path.join(OUT_DIR, slug(mk) + '.json')
+        index_rows[mk]['file'] = fn_rel
         if stopped:
             index_rows[mk] = stopped_row(prev_row, doc.get('stopped'), doc.get('absent'))
+            if not os.path.exists(os.path.join(ROOT, fn_rel)):
+                fn_rel = None
+            index_rows[mk]['file'] = fn_rel
+            if not fn_rel:
+                index_rows[mk]['file_absent_reason'] = (
+                    'no file for this key in %s/ and the stopped row has no published file standing for it'
+                    % OUT_DIR)
             stopped_rows.append(mk)
             continue
         docs[mk] = doc

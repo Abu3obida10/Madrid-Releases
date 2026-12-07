@@ -80,7 +80,12 @@ jobs:
           # copy built from an older base back on top of the publisher's commit, which is how this lane replaced
           # 486 entries carrying oldest_checked_at with 471 that had none. The index is rebuilt below against the
           # base we are actually pushing onto, so it only adds its own entries.
-          KEEP="lineups data/match_venue_ref.json"
+          # Owner 2026-12-07 (parent): data/fotmob_page_h2h.json is written a few lines above by the details build
+          # and then thrown away by the reset, and the git add below never staged it, so the match-details
+          # builder read only match_h2h.json and every page-read h2h block was lost on every cycle. It is a
+          # build input read from the tree, not a file the app fetches, so it is kept and committed here and
+          # never published to the worker.
+          KEEP="lineups data/match_venue_ref.json data/fotmob_page_h2h.json"
           SHARDS=$(ls lineups_*.json 2>/dev/null || true)
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           cp --parents -r $KEEP $SHARDS /tmp/keep/
@@ -97,7 +102,7 @@ jobs:
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add lineups lineups_index.json lineups_*.json data/match_venue_ref.json state.json
+            git add lineups lineups_index.json lineups_*.json data/match_venue_ref.json data/fotmob_page_h2h.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
             if git push origin HEAD:main; then

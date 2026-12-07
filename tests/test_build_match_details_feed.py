@@ -527,3 +527,60 @@ class AStoppedRowSaysWhyEachFieldWent(unittest.TestCase):
     def test_a_field_with_no_recorded_reason_is_visible_as_none(self):
         row = b.stopped_row({'has': {}}, {'fields': ['venue']}, {})
         self.assertIsNone(row['stopped']['reasons']['venue'])
+
+
+class AMissingPageH2HFileIsNotZeroMeetings(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a file that was never published says no_source, not zero meetings."""
+
+    def test_no_published_file_says_no_source(self):
+        self.assertEqual(b.h2h_absent_reason(True, False, False), 'no_source')
+
+    def test_a_fixture_nothing_read_also_says_no_source(self):
+        self.assertEqual(b.h2h_absent_reason(False, False, False), 'no_source')
+
+    def test_a_published_file_with_nothing_for_this_fixture_is_probed_empty(self):
+        self.assertEqual(b.h2h_absent_reason(True, True, False), 'probed_empty')
+
+    def test_a_fixture_that_was_never_read_is_not_probed(self):
+        self.assertEqual(b.h2h_absent_reason(False, True, False), 'not_probed')
+
+    def test_a_value_that_exists_has_no_absent_reason(self):
+        self.assertIsNone(b.h2h_absent_reason(True, False, True))
+
+
+class AValueInsideAFieldIsAField(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the stop rule covers the values inside a composite field, not only its name."""
+
+    def test_a_value_that_vanishes_inside_venue_stops_the_row(self):
+        prev = {'venue': {'name_ar': 'ملعب', 'country_code': 'qa', 'capacity': 1000}}
+        doc = {'venue': {'name_ar': 'ملعب', 'capacity': 1000}}
+        gone = b.note_nested(doc, prev)
+        self.assertEqual(gone, ['venue.country_code'])
+        self.assertIn('venue.country_code', doc['stopped']['fields'])
+
+    def test_a_list_with_fewer_rows_is_not_a_lost_field(self):
+        prev = {'goals': [{'minute': 12}, {'minute': 40}]}
+        doc = {'goals': [{'minute': 12}]}
+        self.assertEqual(b.note_nested(doc, prev), [])
+
+    def test_a_provenance_entry_is_not_a_value_of_its_own(self):
+        prev = {'venue': {'country_code': 'qa',
+                          'provenance': {'country_code': {'source': 'x', 'source_url': 'u',
+                                                          'read_at_utc': 't', 'source_key': 'k'}}}}
+        doc = {'venue': {'country_code': 'qa'}}
+        self.assertEqual(b.note_nested(doc, prev), [])
+
+    def test_a_correction_the_build_can_prove_is_allowed(self):
+        prev = {'stats': {'home': {'shots': 3}}}
+        doc = {}
+        self.assertEqual(b.note_nested(doc, prev, allow=('stats',)), [])
+
+    def test_an_absent_record_is_not_a_value(self):
+        prev = {'absent': {'venue': 'probed_empty'}, 'venue': {'name_ar': 'ملعب'}}
+        doc = {'venue': {'name_ar': 'ملعب'}}
+        self.assertEqual(b.note_nested(doc, prev), [])
+
+    def test_a_null_is_not_a_published_value(self):
+        prev = {'venue': {'name_latin': None, 'name_ar': 'ملعب'}}
+        doc = {'venue': {'name_ar': 'ملعب'}}
+        self.assertEqual(b.note_nested(doc, prev), [])

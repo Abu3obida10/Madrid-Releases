@@ -10,6 +10,7 @@ channel_ar. Both failures name the rows.
 """
 import json
 import os
+import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,6 +60,14 @@ class CenterChannelShape(unittest.TestCase):
                for r in self.rows
                if (r.get('channel_ar') or '').strip() == 'ثمانية' or (r.get('channel_alt') or '').strip() == 'ثمانية']
         self.assertEqual(bad, [], 'a bare «ثمانية» sits in a channel field: %r' % (bad[:20],))
+
+    def test_no_latin_letter_in_a_served_channel_name(self):
+        """Owner 2026-12-07 (parent): the bar is Arabic, so a channel name carrying a Latin letter is a display
+        defect however the source spelled it. The registry holds the Arabic name for every channel the data
+        resolves; the row takes it and keeps the label it replaced in channel_as_listed."""
+        bad = [(r.get('match_key'), r.get('channel_ar')) for r in self.rows
+               if re.search(r'[A-Za-z]', r.get('channel_ar') or '')]
+        self.assertEqual(bad, [], '%d served rows carry a Latin channel name: %r' % (len(bad), bad[:10]))
 
 
 if __name__ == '__main__':

@@ -370,10 +370,20 @@ def apply_channels(rec, ch):
         rec['round_ar'] = ch.get('round_ar')
     if not rec.get('canon'):
         rec['canon'] = canon_for(rec.get('kickoff_utc'), ch.get('canon'))
+    listed = channel_display(ch)
+    resolved = registry_channel_name(listed)
     if not rec.get('channel_ar'):
-        listed = channel_display(ch)
-        rec['channel_ar'] = registry_channel_name(listed)
+        rec['channel_ar'] = resolved
         if listed and listed != rec['channel_ar']:
+            rec['channel_as_listed'] = listed
+    elif LATIN_RE.search(rec['channel_ar'] or '') and resolved and not LATIN_RE.search(resolved):
+        # owner 2026-12-07 (parent): the registry rename never reached a row that already had a name, because the
+        # name was only ever written when the field was empty. A Latin label on an Arabic bar is a display defect,
+        # so the row takes the registry's Arabic name for the channel it already resolves to, and keeps the label it
+        # replaced. Only a Latin name is touched: an Arabic name, including one a correction set, is left alone.
+        rec['channel_ar_previous'] = rec['channel_ar']
+        rec['channel_ar'] = resolved
+        if listed and listed != resolved:
             rec['channel_as_listed'] = listed
     if not rec.get('commentator_ar'):
         # owner 2026-12-07 (parent): the card said «لم يعلن المعلق بعد» on every fixture while the pair record and

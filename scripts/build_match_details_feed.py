@@ -399,6 +399,34 @@ def note_dropped(doc, prev_row, allow=()):
     return stopped, allowed
 
 
+def flag_stats_on_published(mk, published, flags, stamp=None):
+    """Return the published doc with only its stats correction applied.
+
+    Owner 2026-12-08 (parent): "A known-wrong stats block must never publish as verified, and it must not depend
+    on another field being healthy." A row that is stopped for an unrelated field keeps every value it already
+    published; the only thing that changes is the stats block that was read from another match's page.
+    """
+    fl = (flags or {}).get(mk)
+    if not fl or not published or not (published.get('stats') or {}).get('rows'):
+        return None
+    out = dict(published)
+    st = dict(out['stats'])
+    st['flagged'] = {'reason': fl.get('why'), 'cited_id': fl.get('cited_id'),
+                     'page_title': fl.get('page_title'), 'evidence': fl.get('source'),
+                     'checked_at_utc': stamp,
+                     'effect': 'rows that said verified now say id_mismatch'}
+    rows = []
+    for r in st.get('rows') or []:
+        r = dict(r)
+        if r.get('state') == 'verified':
+            r['state'] = 'id_mismatch'
+        rows.append(r)
+    st['rows'] = rows
+    out['stats'] = st
+    out['stats_corrected_on_stopped_row'] = True
+    return out
+
+
 def carry_forward(prev_index, index_rows):
     """No entry that already exists is removed by a rebuild.
 
@@ -887,6 +915,8 @@ def main():
     page_h2h = (page_h2h_doc or {}).get('matches') or {}
     stats = {v['match_key']: v for v in (load('match_stats.json') or {}).get('matches') or []}
     events = {v['match_key']: v for v in (load('match_events.json') or {}).get('matches') or []}
+    stats_id_flags_doc = load('data/stats_id_flags.json') or {}
+    stats_id_flags = stats_id_flags_doc.get('matches') or {}
     ys_doc = load('ys_match_page.json') or {}
     ys_pages = ys_doc.get('pages') or {}
     ys_read = ys_doc.get('ingested_at')
@@ -1086,6 +1116,19 @@ def main():
             doc['stats'] = sb
             if sb_key != mk:
                 doc['stats_filed_under'] = sb_key
+            # Owner 2026-12-08 (parent): a stats block read from another match's page must not say verified.
+            # ysscores and fotmob share a match id space, so when the fixture's fotmob id is wrong both reads
+            # land on the same wrong page and "two sources agree" proves nothing. data/stats_id_flags.json is the
+            # evidence file; it is applied on every build so the flag cannot be lost by the next cycle.
+            fl = stats_id_flags.get(mk)
+            if fl:
+                for _r in doc['stats'].get('rows') or []:
+                    if _r.get('state') == 'verified':
+                        _r['state'] = 'id_mismatch'
+                doc['stats']['flagged'] = {'reason': fl.get('why'), 'cited_id': fl.get('cited_id'),
+                                           'page_title': fl.get('page_title'), 'evidence': fl.get('source'),
+                                           'checked_at_utc': (stats_id_flags_doc or {}).get('checked_at_utc'),
+                                           'effect': 'rows that said verified now say id_mismatch'}
         gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
         if gb:
             doc['goals'] = gb
@@ -1147,7 +1190,11 @@ def main():
         # both are bugs, and both must stop the build instead of quietly relabelling themselves.
         # Owner 2026-12-07 (parent): statistics and goals cannot exist for a fixture that has not been played, so a
         # row that loses them is being corrected, not degraded. Every other field keeps the old value.
-        allow = ('stats', 'goals') if not played(rec) else ()
+        allow = list(('stats', 'goals')) if not played(rec) else []
+        # a flagged stats block is a correction, not a loss: the rows changed state on purpose
+        if (doc.get('stats') or {}).get('flagged'):
+            allow.append('stats')
+        allow = tuple(allow)
         stopped, allowed = note_dropped(doc, prev_row, allow=allow)
         # Owner 2026-12-07 (parent): the same rule at any depth, from the file this build replaces.
         stopped = sorted(set(stopped) | set(note_nested(doc, published_doc(mk), allow=allow)))
@@ -1177,6 +1224,21 @@ def main():
             # The stopped row is the last published one, so its foreign keys are the ones that build recorded. A row
             # published before this field existed says null - "not recorded" - rather than a false "none".
             index_rows[mk].setdefault('key_mismatch', None)
+            # a known-wrong stats block must not publish as verified even when this row is stopped for
+            # another field: the stopped row keeps every previously published value and takes the correction
+            # the guard that matters is inside flag_stats_on_published: it returns None when there is no
+            # published doc for this key, so a row with no file on disk gets no correction
+            if (doc.get('stats') or {}).get('flagged'):
+                fixed = flag_stats_on_published(mk, published_doc(mk), stats_id_flags,
+                                                (stats_id_flags_doc or {}).get('checked_at_utc'))
+                if fixed:
+                    docs[mk] = fixed
+                    index_rows[mk]['stats_flagged'] = {
+                        'cited_id': (doc['stats']['flagged'] or {}).get('cited_id'),
+                        'page_title': (doc['stats']['flagged'] or {}).get('page_title'),
+                        'rows_downgraded': sum(1 for r in (fixed['stats'].get('rows') or [])
+                                               if r.get('state') == 'id_mismatch'),
+                        'on_stopped_row': True}
             stopped_rows.append(mk)
             continue
         docs[mk] = doc
@@ -1184,6 +1246,17 @@ def main():
     if stopped_rows:
         print('stopped %d rows that lost a published field: %s' % (len(stopped_rows), ', '.join(sorted(stopped_rows)[:5])))
     carried = carry_forward(prev_index, index_rows)
+    for mk in carried:
+        if mk not in stats_id_flags:
+            continue
+        fixed = flag_stats_on_published(mk, published_doc(mk), stats_id_flags,
+                                        (stats_id_flags_doc or {}).get('checked_at_utc'))
+        if fixed:
+            docs[mk] = fixed
+            index_rows[mk]['stats_flagged'] = {
+                'cited_id': (stats_id_flags.get(mk) or {}).get('cited_id'),
+                'page_title': (stats_id_flags.get(mk) or {}).get('page_title'),
+                'carried_forward': True}
     if carried:
         print('carried forward %d entries this cycle did not rebuild' % len(carried))
 

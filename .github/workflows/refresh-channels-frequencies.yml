@@ -1,0 +1,46 @@
+name: refresh-channels-frequencies
+# Owner 2026-12-07: channels_frequencies.json had no schedule at all. A grep of every workflow for the
+# builder's name returned nothing, so the registry's updated_at was the last time a person or an agent ran
+# it, not the last time a timer did. It is a slowly changing source, so hourly is plenty.
+# The satellite lane owns what the file contains; this workflow owns only when it runs. It writes nothing of
+# its own: it calls the builder and commits what the builder produced.
+# Safe to lose: a failure or a lost push is a stale registry, not a broken one, so the run retries on a fresh
+# tree and the next hour runs again regardless.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: channels-frequencies
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rebuild the frequencies ledger and commit it only if it changed
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-live-bot"
+          git config user.email "bot@madrid.local"
+          for attempt in 1 2 3 4 5; do
+            python3 scripts/build_kingofsat_channels.py --write
+            if git diff --quiet -- channels_frequencies.json pipeline/kingofsat_channels.json; then
+              echo "no change since the last run; nothing to commit"
+              exit 0
+            fi
+            git add channels_frequencies.json pipeline/kingofsat_channels.json
+            git commit -q -m "channels_frequencies: hourly refresh of the kingofsat directory" || true
+            if git push; then
+              echo "pushed the refreshed ledger on attempt $attempt"
+              exit 0
+            fi
+            echo "push rejected on attempt $attempt; rebuilding on a fresh tree"
+            git fetch -q origin main && git reset -q --hard origin/main
+          done
+          echo "could not land the frequencies refresh after 5 attempts" >&2
+          exit 1

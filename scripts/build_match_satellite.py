@@ -10,6 +10,12 @@ What it does, and nothing more:
 - a broadcaster that already has an independent origin (anything other than live-feed) and now also a live-feed row
   becomes `confirmed`, the file's own rule; the match state follows the best broadcaster;
 - sets generated_at_utc, livefeed_read_at_utc and source_freshness from the real read time of sat_feeds.json.
+
+The English `display_note` was retired on 2026-12-07 (parent). It was an orphan: no script in this repo
+wrote it and none read it, so the one row that carried it was serving an English instruction to the app
+from a build nobody could point at. The Arabic `display_note_ar` stays - it is the note the card shows.
+A rebuild now drops `display_note` from every row.
+
 No network. No other file is touched. Usage: build_match_satellite.py"""
 import json, os, re, sys, datetime as dt
 
@@ -101,6 +107,8 @@ def main():
             if m.get("state") in ("single_source", "not_listed", None):
                 m["state"], m["state_ar"] = "confirmed", "مؤكد"
         m["satellites_known"] = any(b["satellites"] for b in m["broadcasters"])
+    for m in ms["matches"]:
+        m.pop("display_note", None)
     rd = sf["read_at_utc"]
     ms["generated_at_utc"] = ms["livefeed_read_at_utc"] = rd
     ms.setdefault("source_freshness", {})["live-feed"] = {"fetched_at_utc": rd, "rows": len(sf["matches"])}

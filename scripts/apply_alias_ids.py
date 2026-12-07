@@ -172,8 +172,14 @@ def main(argv):
     # stale file. The applier stamps the write, exactly as the builder does.
     publish_stamp.touch(ch)
     publish_stamp.touch(ct)
-    json.dump(ch, open(ch_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    json.dump(ct, open(ct_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    # owner 2026-12-07: an applier changes a served body, so it must move that body's marker. Writing with a plain
+    # json.dump left the marker standing and the stamp audit fails a commit that does that.
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from feed_stamp import save_feed
+    for _path, _doc in ((ch_path, ch), (ct_path, ct)):
+        _changed, _marker = save_feed(_path, _doc)
+        print('marker %s -> %s (changed %s)' % (os.path.basename(_path), _marker, _changed))
     if crest_added:
         json.dump(crests, open(cr_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print('written: match_channels.json, match_center.json%s' % (', crests_by_id.json' if crest_added else ''))

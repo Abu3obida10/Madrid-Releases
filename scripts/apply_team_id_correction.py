@@ -46,12 +46,12 @@ def load(path):
 
 
 def dump(path, doc):
-    # 2026-12-07: the applier stamps the write as well as the builder, so updated_at means "last time these bytes
-    # changed" rather than "last full build". touch() only acts on a document that already carries the field.
-    touch(doc)
-    with open(path, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
-        f.write('\n')
+    # owner 2026-12-07: the marker must describe the body this applier just changed. publish_stamp.touch() set it to the
+    # clock on every write, which moves it when nothing changed and is the same lie in the other direction.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from feed_stamp import save_feed
+    changed, marker = save_feed(path, doc)
+    print('marker %s (changed %s)' % (marker, changed))
 
 
 def sides(canon):

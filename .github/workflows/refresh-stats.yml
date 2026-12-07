@@ -54,9 +54,8 @@ jobs:
     # 06:54Z and an invalid match_stats.json at the same time, and both were restored by hand in 9911bfd.
     # Scheduled and push runs are held until the input it read is understood; workflow_dispatch still runs it
     # on purpose, which is how it gets tested. Remove this line to put it back on the clock.
-    if: github.event_name == 'workflow_dispatch'
     needs: gate
-    if: always() && needs.gate.outputs.skip != 'true'
+    if: always() && github.event_name == 'workflow_dispatch' && needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

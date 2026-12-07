@@ -1,0 +1,71 @@
+"""A fixture eighteen days out is read again before it is two days out.
+
+Owner 2026-12-07: four round-13 fixtures sat at exactly 15:00Z for eighteen days because nothing re-read a time
+that far out. The queue decides which fixtures are overdue and by when; it never writes a time.
+"""
+import datetime as dt
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import kickoff_reread_queue as Q  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 7, 10, 0, tzinfo=dt.timezone.utc)
+
+
+def row(key, ko, state="single_source", count=1, source="one listing"):
+    return {"match_key": key, "date": ko[:10], "kickoff_utc": ko, "home_name_ar": "أ", "away_name_ar": "ب",
+            "competition": "دوري", "kickoff_state": state, "kickoff_source_count": count,
+            "kickoff_source": source}
+
+
+def feed(*rows):
+    return {"matches": list(rows)}
+
+
+class Queue(unittest.TestCase):
+    def test_a_corroborated_row_is_not_queued(self):
+        f = feed(row("2026-12-20|15:00|ys:1|ys:2", "2026-12-20T15:00:00Z", "corroborated", 2))
+        self.assertEqual(Q.build(f, NOW)["counts"]["rows"], 0)
+
+    def test_a_single_source_row_is_queued_with_its_deadline(self):
+        f = feed(row("2026-12-17|15:00|ys:1|ys:2", "2026-12-17T15:00:00Z"))
+        doc = Q.build(f, NOW)
+        self.assertEqual(doc["counts"]["rows"], 1)
+        r = doc["rows"][0]
+        self.assertEqual(r["read_by_utc"], "2026-12-15T15:00:00Z")
+        self.assertEqual(r["why"], "1 source on the time")
+
+    def test_a_time_with_no_source_is_queued(self):
+        f = feed(row("2026-12-17|15:00|ys:1|ys:2", "2026-12-17T15:00:00Z", None, 0, None))
+        doc = Q.build(f, NOW)
+        self.assertEqual(doc["counts"]["rows"], 1)
+        self.assertEqual(doc["rows"][0]["why"], "no source recorded for the time")
+
+    def test_the_window_edges(self):
+        f = feed(row("2026-12-08|15:00|ys:1|ys:2", "2026-12-08T15:00:00Z"),      # 1 day out: inside, not ours
+                 row("2026-12-09|15:00|ys:3|ys:4", "2026-12-09T15:00:00Z"),      # 2 days out: the floor
+                 row("2026-12-25|09:00|ys:5|ys:6", "2026-12-25T09:00:00Z"),      # inside the 18-day ceiling
+                 row("2026-12-26|15:00|ys:7|ys:8", "2026-12-26T15:00:00Z"))      # 19 days out: too far
+        keys = [r["match_key"] for r in Q.build(f, NOW)["rows"]]
+        self.assertNotIn("2026-12-08|15:00|ys:1|ys:2", keys)
+        self.assertIn("2026-12-09|15:00|ys:3|ys:4", keys)
+        self.assertIn("2026-12-25|09:00|ys:5|ys:6", keys)
+        self.assertNotIn("2026-12-26|15:00|ys:7|ys:8", keys)
+
+    def test_the_soonest_deadline_comes_first(self):
+        f = feed(row("2026-12-20|15:00|ys:9|ys:9", "2026-12-20T15:00:00Z"),
+                 row("2026-12-11|15:00|ys:1|ys:2", "2026-12-11T15:00:00Z"),
+                 row("2026-12-11|18:00|ys:3|ys:4", "2026-12-11T18:00:00Z"))
+        got = [(r["read_by_utc"], r["match_key"]) for r in Q.build(f, NOW)["rows"]]
+        self.assertEqual(got, sorted(got))
+
+    def test_a_row_with_a_state_but_one_source_is_still_queued(self):
+        f = feed(row("2026-12-17|15:00|ys:1|ys:2", "2026-12-17T15:00:00Z", "corroborated", 1))
+        self.assertEqual(Q.build(f, NOW)["counts"]["rows"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

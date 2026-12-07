@@ -1,0 +1,112 @@
+"""The fixtures whose kickoff time nobody has re-read yet, oldest deadline first.
+
+Owner 2026-12-07: four round-13 fixtures sat at exactly 15:00Z for eighteen days. Nothing in the cycle re-reads a
+fixture that far out, so a single seed time survived every rebuild until a human noticed, and the app showed a time
+nobody plays at. This script does not read a source and does not write a time: it decides WHICH fixtures are overdue
+for a re-read and by when, so the lane that does the reading has a queue instead of a memory.
+
+A row is overdue when its kickoff is 2..18 days out and it is not corroborated by two sources. `due_in_days` is the
+day it must be read by: 2 days before kickoff, because inside that window the time is already being published.
+
+A correction found by that read lands through scripts/apply_match_channels_patch.py, which re-keys the row in place.
+usage: kickoff_reread_queue.py [--root DIR] [--write] [--days-ahead 18] [--days-floor 2] [--now ISO]
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+
+def _iso(s):
+    s = str(s or '')
+    if not s:
+        return None
+    try:
+        return dt.datetime.strptime(s[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+
+
+def _why(row):
+    """Why this row is not settled. Empty string means it is."""
+    state = str(row.get('kickoff_state') or '')
+    try:
+        count = int(row.get('kickoff_source_count') or 0)
+    except (TypeError, ValueError):
+        count = 0
+    if state == 'corroborated' and count >= 2:
+        return ''
+    if not row.get('kickoff_utc'):
+        return 'no kickoff time claimed'
+    if not row.get('kickoff_source') and not count:
+        return 'no source recorded for the time'
+    if count < 2:
+        return '%d source%s on the time' % (count, '' if count == 1 else 's')
+    return 'state is %r' % state
+
+
+def build(feed, now, days_floor=2, days_ahead=18):
+    lo = now + dt.timedelta(days=days_floor)
+    hi = now + dt.timedelta(days=days_ahead)
+    rows = []
+    for m in feed.get('matches') or []:
+        ko = _iso(m.get('kickoff_utc'))
+        if ko is None or not (lo <= ko <= hi):
+            continue
+        why = _why(m)
+        if not why:
+            continue
+        deadline = ko - dt.timedelta(days=days_floor)
+        rows.append({
+            'match_key': m.get('match_key'), 'date': m.get('date'), 'kickoff_utc': m.get('kickoff_utc'),
+            'home_ar': m.get('home_name_ar') or m.get('home'), 'away_ar': m.get('away_name_ar') or m.get('away'),
+            'competition': m.get('competition'), 'ys_match_id': m.get('ys_match_id'),
+            'kickoff_state': m.get('kickoff_state'), 'kickoff_source_count': m.get('kickoff_source_count'),
+            'kickoff_source': m.get('kickoff_source'), 'why': why,
+            'read_by_utc': deadline.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'due_in_days': max(0, (deadline - now).days),
+        })
+    rows.sort(key=lambda r: (r['read_by_utc'], r['match_key'] or ''))
+    by_day = {}
+    for r in rows:
+        by_day[r['date'] or 'none'] = by_day.get(r['date'] or 'none', 0) + 1
+    return {'schema': 'kickoff-reread/1',
+            'generated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'rule': 'a fixture 2..18 days out whose kickoff is not corroborated by two sources is re-read by '
+                    'two days before kickoff; a correction lands through apply_match_channels_patch.py',
+            'window_days': [days_floor, days_ahead],
+            'counts': {'rows': len(rows), 'due_now': sum(1 for r in rows if r['due_in_days'] == 0),
+                       'by_date': by_day},
+            'rows': rows}
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--root', default=os.path.dirname(HERE))
+    ap.add_argument('--write', action='store_true')
+    ap.add_argument('--out', default=None)
+    ap.add_argument('--now', default=None)
+    ap.add_argument('--days-ahead', type=int, default=18)
+    ap.add_argument('--days-floor', type=int, default=2)
+    a = ap.parse_args(argv)
+    now = _iso(a.now) or dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    feed = json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf-8'))
+    doc = build(feed, now, a.days_floor, a.days_ahead)
+    print(json.dumps(doc['counts'], ensure_ascii=False))
+    for r in doc['rows'][:10]:
+        print('  by %s (%+dd) %s | %s v %s | %s' % (r['read_by_utc'], r['due_in_days'], r['kickoff_utc'],
+                                                    r['home_ar'], r['away_ar'], r['why']))
+    if a.write:
+        p = a.out or os.path.join(a.root, 'data', 'kickoff_reread_queue.json')
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        json.dump(doc, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('written:', p)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main(None if len(sys.argv) < 2 else sys.argv[1:]))

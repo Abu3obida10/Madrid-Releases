@@ -32,7 +32,9 @@ class ServedRefsGuardTest(unittest.TestCase):
 
     def _run(self, *argv):
         old = sys.argv
-        sys.argv = ['served_refs_guard.py', '--root', self.root] + list(argv)
+        # a baseline of its own: the repo's baseline lists real known gaps, and a test must not depend on it
+        sys.argv = (['served_refs_guard.py', '--root', self.root,
+                     '--baseline', os.path.join(self.root, 'baseline.txt')] + list(argv))
         try:
             return guard.main()
         finally:
@@ -43,6 +45,21 @@ class ServedRefsGuardTest(unittest.TestCase):
 
     def test_non_strict_reports_without_failing(self):
         self.assertEqual(self._run(), 0)
+
+    def test_a_listed_gap_passes_and_a_stale_line_fails(self):
+        base = os.path.join(self.root, 'baseline.txt')
+        with open(base, 'w', encoding='utf-8') as fh:
+            fh.write('# a comment line\nabsent.json\n')
+        self.assertEqual(self._run('--baseline', base), 0)
+        with open(base, 'w', encoding='utf-8') as fh:
+            fh.write('absent.json\nsomething_that_is_served_now.json\n')
+        self.assertEqual(self._run('--baseline', base), 1)
+
+    def test_a_new_gap_fails_once_a_baseline_exists(self):
+        base = os.path.join(self.root, 'baseline.txt')
+        with open(base, 'w', encoding='utf-8') as fh:
+            fh.write('# nothing known\n')
+        self.assertEqual(self._run('--baseline', base), 1)
 
     def test_everything_served_passes_strict(self):
         os.remove(os.path.join(self.root, 'index.json'))

@@ -98,14 +98,15 @@ def main():
               % (fam, len(names), ', '.join(who[:3]), ' ...' if len(who) > 3 else ''))
     found = {m for _, m in missing}
     known = set()
-    if os.path.exists(a.baseline):
+    have_baseline = os.path.exists(a.baseline)
+    if have_baseline:
         for line in open(a.baseline, encoding='utf-8'):
             line = line.strip()
             if line and not line.startswith('#'):
                 known.add(line)
     new = sorted(found - known)
     stale = sorted(known - found)
-    if known or new or stale:
+    if have_baseline:
         print('served_refs_guard: baseline %s holds %d known gap(s), %d new, %d no longer apply'
               % (a.baseline, len(known), len(new), len(stale)))
     for ref in new[:20]:
@@ -113,7 +114,7 @@ def main():
         print('  NEW GAP  %-46s named by %s' % (ref, ', '.join(who)))
     for ref in stale[:20]:
         print('  FIXED    %-46s is in the baseline but is no longer a gap; delete the line' % ref)
-    if new or stale:
+    if have_baseline and (new or stale):
         return 1
     if missing and a.strict:
         for index, ref in missing[:20]:

@@ -29,6 +29,78 @@ class T(unittest.TestCase):
         self.assertEqual((live['rows'][0]['status'], live['rows'][0]['minute']), ('finished', None))
         self.assertEqual(live['rows'][1]['status'], 'delayed')
 
+class DerivedScore(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the score may never be folded minus a shootout, in either direction."""
+    def test_a_score_that_is_the_fold_minus_a_shootout_is_refused(self):
+        live = {'rows': [row('a', status='live', minute="120'")]}
+        lane = {'matches': {'a': {'status': 'FT', 'home_goals': 1, 'away_goals': 0,
+                                  'confidence': {'score': 'confirmed'}, 'score_365_folded': {'home': 3, 'away': 2},
+                                  'shootout': {'home': 2, 'away': 2}}}}
+        apply_lane(live, lane, 'N')
+        r = live['rows'][0]
+        self.assertIsNone(r['score_home'])
+        self.assertFalse(r['score_is_current'])
+        self.assertEqual(r['score_refused_derived']['folded'], {'home': 3, 'away': 2})
+        self.assertEqual(r['score_refused_derived']['printed_as_score'], {'home': 1, 'away': 0})
+
+    def test_a_score_the_fold_does_not_explain_is_written_as_before(self):
+        live = {'rows': [row('a', status='live', minute="30'")]}
+        lane = {'matches': {'a': {'status': 'LIVE', 'minute_text': "30'", 'home_goals': 1, 'away_goals': 0,
+                                  'confidence': {'score': 'confirmed'}, 'score_365_folded': {'home': 1, 'away': 0}}}}
+        apply_lane(live, lane, 'N')
+        r = live['rows'][0]
+        self.assertEqual((r['score_home'], r['score_away']), (1, 0))
+        self.assertNotIn('score_refused_derived', r)
+
+
+class Shootout(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a shootout is a number a source publishes, never one this mirror computes.
+
+    The defect: a match LiveScore had decided 4-3 on kicks was published with a 2-2 shootout, because the number
+    came from score_365_folded minus the match score and that difference moved between reads.
+    """
+    def test_a_shootout_with_no_source_is_refused_and_named(self):
+        live = {'rows': [row('a', status='live', minute="120'")]}
+        lane = {'matches': {'a': {'status': 'LIVE', 'minute_text': "120'", 'home_goals': 2, 'away_goals': 2,
+                                  'confidence': {'score': 'single'},
+                                  'shootout': {'home': 2, 'away': 2}}}}
+        apply_lane(live, lane, 'N')
+        r = live['rows'][0]
+        self.assertNotIn('shootout', r)
+        self.assertIn('no source', r['shootout_refused'])
+
+    def test_a_published_shootout_decides_the_match(self):
+        live = {'rows': [row('a', status='live', minute="120'")]}
+        lane = {'matches': {'a': {'status': 'LIVE', 'minute_text': "120'", 'home_goals': 2, 'away_goals': 2,
+                                  'confidence': {'score': 'single'},
+                                  'shootout': {'home': 3, 'away': 4, 'source': 'livescore/Trp'}}}}
+        apply_lane(live, lane, 'N')
+        r = live['rows'][0]
+        self.assertEqual((r['status'], r['minute']), ('finished', None))
+        self.assertEqual(r['shootout'], {'home': 3, 'away': 4, 'source': 'livescore/Trp'})
+
+    def test_a_level_published_shootout_leaves_the_row_as_the_status_left_it(self):
+        live = {'rows': [row('a', status='live', minute="120'")]}
+        lane = {'matches': {'a': {'status': 'LIVE', 'minute_text': "120'", 'home_goals': 2, 'away_goals': 2,
+                                  'confidence': {'score': 'single'},
+                                  'shootout': {'home': 2, 'away': 2, 'source': 'livescore/Trp'}}}}
+        apply_lane(live, lane, 'N')
+        r = live['rows'][0]
+        self.assertEqual(r['status'], 'live')
+        self.assertEqual(r['shootout']['home'], 2)
+
+    def test_a_folded_number_that_disagrees_is_recorded_and_loses(self):
+        live = {'rows': [row('a', status='live', minute="120'")]}
+        lane = {'matches': {'a': {'status': 'LIVE', 'minute_text': "120'", 'home_goals': 2, 'away_goals': 2,
+                                  'confidence': {'score': 'single'}, 'score_365_folded': {'home': 6, 'away': 5},
+                                  'shootout': {'home': 3, 'away': 4, 'source': 'livescore/Trp'}}}}
+        apply_lane(live, lane, 'N')
+        r = live['rows'][0]
+        self.assertEqual(r['shootout'], {'home': 3, 'away': 4, 'source': 'livescore/Trp'})
+        self.assertEqual(r['shootout_disagreement']['computed'], {'home': 4, 'away': 3})
+        self.assertIn('published shootout', r['shootout_disagreement']['note'])
+
+
 if __name__ == '__main__': unittest.main()
 
 

@@ -57,6 +57,85 @@ def goals(v):
     return None
 
 
+# Owner 2026-12-07 (parent): a shootout is a number a source publishes, never one this file computes. The lane's
+# payload carries score_365_folded beside the match score, and subtracting one from the other published a 2-2
+# shootout for a match LiveScore had already decided 4-3 - and the difference moved between two reads ten minutes
+# apart, which is what makes any subtracted number unsafe.
+SHOOTOUT_KEYS = ('shootout', 'shoot_out', 'penalties', 'pens')
+
+
+def source_shootout(t):
+    """(value, refusal) for a shootout the lane says a source published. Exactly one of the two is None.
+
+    Only a dict with a whole-number pair and a non-empty source string is carried. Anything else - a bare pair, a
+    string, a number, or a dict that cannot name who published the kicks - is refused and named, because a shootout
+    that cannot say where it came from is the subtracted number this rule exists to keep off the screen.
+    """
+    for k in SHOOTOUT_KEYS:
+        if k not in (t or {}):
+            continue
+        v = t.get(k)
+        if v is None or v == {}:
+            continue
+        if not isinstance(v, dict):
+            return None, '%s is not an object' % k
+        h, a = v.get('home'), v.get('away')
+        if not (isinstance(h, int) and not isinstance(h, bool) and isinstance(a, int) and not isinstance(a, bool)):
+            return None, '%s has no whole-number pair' % k
+        src = v.get('source') or t.get('shootout_source')
+        if not (isinstance(src, str) and src.strip()):
+            return None, '%s names no source' % k
+        return {'home': h, 'away': a, 'source': src.strip()}, None
+    return None, None
+
+
+def derived_score(t, row):
+    """The score this row would take if the lane printed it as folded minus a shootout, or None.
+
+    Owner 2026-12-07 (parent): a match score must come from a field that does not contain the kicks. The lane
+    counted the pen_shootout events it happened to catch, called that the shootout, and computed the score as
+    score_365_folded minus it. On Italy U17 x Brazil U17 it caught four of ten kicks, so a 0-0 that went to kicks
+    was published as 1-0 with a 2-2 shootout. Both numbers were wrong from the same subtraction, so the mirror
+    refuses a score that equals the folded value minus a shootout it carries, and names the three numbers.
+    """
+    fold = (t or {}).get('score_365_folded')
+    if not isinstance(fold, dict):
+        return None
+    fh, fa = fold.get('home'), fold.get('away')
+    h, a = goals(t.get('home_goals')), goals(t.get('away_goals'))
+    if not all(isinstance(v, int) and not isinstance(v, bool) for v in (fh, fa, h, a)):
+        return None
+    for k in SHOOTOUT_KEYS:
+        shot = t.get(k)
+        if not isinstance(shot, dict) or not shot:
+            continue
+        sh, sa = shot.get('home'), shot.get('away')
+        if not all(isinstance(v, int) and not isinstance(v, bool) for v in (sh, sa)):
+            continue
+        if (fh - sh, fa - sa) == (h, a):
+            return {'folded': {'home': fh, 'away': fa}, 'shootout': {'home': sh, 'away': sa},
+                    'printed_as_score': {'home': h, 'away': a}}
+    return None
+
+
+def fold_disagreement(t, shot, row):
+    """A folded number that disagrees with the published shootout is recorded, and the published one wins."""
+    fold = (t or {}).get('score_365_folded')
+    if not isinstance(fold, dict):
+        return None
+    fh, fa = fold.get('home'), fold.get('away')
+    sh, sa = row.get('score_home'), row.get('score_away')
+    if not all(isinstance(v, int) and not isinstance(v, bool) for v in (fh, fa, sh, sa)):
+        return None
+    computed = {'home': fh - sh, 'away': fa - sa}
+    if computed == {'home': shot['home'], 'away': shot['away']}:
+        return None
+    return {'computed': computed, 'published': {'home': shot['home'], 'away': shot['away']},
+            'note': ('the lane also carries score_365_folded, and folding it against the match score would give '
+                     '%d-%d; the published shootout %d-%d is kept because a source published the kicks'
+                     % (computed['home'], computed['away'], shot['home'], shot['away']))}
+
+
 def sanitise_lane(lane):
     """Make -1 impossible in the file this mirrors, and stop calling a postponed match FT.
 
@@ -264,6 +343,14 @@ def apply_lane(live, lane, now_iso):
         if not t:
             continue
         before = json.dumps(row, sort_keys=True)
+        # read the shootout before the status chain and apply it after, because a decided shootout outranks
+        # whatever word the lane's status still carries (it printed LIVE at 120' while the kicks were being taken)
+        shot, refused = source_shootout(t)
+        if refused:
+            row['shootout_refused'] = ('refused a %s from the lane: %s. A shootout is carried only when the lane '
+                                       'names the source that published the kicks, never when it is derived from '
+                                       'another field.' % (refused.split()[0], refused))
+            row.pop('shootout', None)
         st = t.get('status')
         if st in ('POSTPONED', 'CANCELLED'):
             # not FT and not live: the fixture did not happen as scheduled, so the row says that and keeps
@@ -291,10 +378,28 @@ def apply_lane(live, lane, now_iso):
                                       'status, not an event'})
                 row['derived_markers'] = marks
         else:
+            # a status this mirror has no mapping for still gets the shootout rule, and nothing else
+            if shot:
+                row['shootout'] = shot
+                if shot['home'] != shot['away']:
+                    row['status'], row['minute'] = 'finished', None
+                if json.dumps(row, sort_keys=True) != before:
+                    changed += 1
             continue
         conf = (t.get('confidence') or {}).get('score')
         h, a = goals(t.get('home_goals')), goals(t.get('away_goals'))
-        if conf in ('confirmed', 'single') and h is not None and a is not None:
+        der = derived_score(t, row)
+        if der:
+            # the score is a subtraction, not a score: nothing is written over what the row already carries, the
+            # row is marked, and the number stays out of the file rather than arriving on a screen as confirmed
+            row['score_refused_derived'] = dict(
+                der, note=('refused a score that equals score_365_folded minus a shootout (%d-%d minus %d-%d). A '
+                           'match score must come from a field that does not contain the kicks, and no value in '
+                           'this row is derived from another one.'
+                           % (der['folded']['home'], der['folded']['away'], der['shootout']['home'],
+                              der['shootout']['away'])))
+            row['score_is_current'] = False
+        elif conf in ('confirmed', 'single') and h is not None and a is not None:
             row['score_home'], row['score_away'] = h, a
             row['score'] = {'home': h, 'away': a, 'source': 'live-lane/' + str(t.get('status_source')),
                             'side_basis': 'match_key', 'as_of': t.get('minute_at') or lane.get('generated_utc'),
@@ -303,6 +408,14 @@ def apply_lane(live, lane, now_iso):
             row['score_is_current'] = not t.get('stale', False)
         elif row.get('score_home') is not None:
             row['score_is_current'] = False
+        if shot:
+            row['shootout'] = shot
+            dis = fold_disagreement(t, shot, row)
+            if dis:
+                row['shootout_disagreement'] = dis
+            # the last kick decides the state: a shootout with a winner means finished, whatever the status says
+            if shot['home'] != shot['away']:
+                row['status'], row['minute'] = 'finished', None
         if json.dumps(row, sort_keys=True) != before:
             changed += 1
     if changed:

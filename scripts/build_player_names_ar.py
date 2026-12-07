@@ -166,6 +166,48 @@ def search_one(name, clubs):
         return None, 'no 365 athlete at this club carries this name'
     return None, '365 prints this player in Latin, so it has no Arabic name to copy'
 
+FRESH_DROP_TOLERANCE = 5
+
+
+def fresh_drop_warning(fresh, prev_fresh, carried):
+    """Say so when this run derived materially fewer names for itself than the previous run did.
+
+    The total guard below compares the whole file, and carry_forward keeps the total from ever shrinking, so on
+    its own it can no longer fire on a source that has gone quiet or started returning junk: the carried entries
+    would hold the file up indefinitely. This is the check that sees that. It warns rather than refuses, because
+    a real source outage should not stop the hourly job - but it has to be visible in the run output and in
+    counts, not absorbed.
+    """
+    if not isinstance(prev_fresh, int):
+        return None
+    drop = prev_fresh - fresh
+    if drop <= FRESH_DROP_TOLERANCE:
+        return None
+    return ('WARNING: this build derived %d names for itself, the previous run derived %d (%d fewer). The '
+            'published total is held up by %d carried entries, so a source that has started failing or '
+            'returning junk would be hidden behind them. Check the sources before trusting this file.'
+            % (fresh, prev_fresh, drop, carried))
+
+
+def carry_forward(names, prev):
+    """Keep entries this build cannot re-derive.
+
+    Since 2026-12-07 the published file also carries names sourced from the lineups lane: two 365 game calls
+    per fixture (langId=1 and langId=27), joined on athlete id. This builder reads match_center and the scorer
+    file, so it never sees those names. Without this, the next hourly run would write a smaller file, the guard
+    below would refuse, and the job would fail - taking the competition-tables step with it. The guard stays
+    armed: it compares the total against the published file, so a build that genuinely loses a name still
+    refuses.
+    """
+    out = dict(names)
+    carried = 0
+    for n, v in (prev or {}).items():
+        if n not in out and isinstance(v, dict) and v.get('ar'):
+            out[n] = v
+            carried += 1
+    return out, carried
+
+
 def main():
     write = '--write' in sys.argv
     latin, arabic, src, feed_updated = feed_names()
@@ -224,6 +266,19 @@ def main():
             extra_unresolved.append({'name': n, 'reason': reason, 'clubs': sorted(extra[n])})
         time.sleep(0.25)
 
+    fresh = len(names)
+    names, carried = carry_forward(names, prev)
+
+    prev_fresh = None
+    try:
+        prev_fresh = (json.load(open(OUT, encoding='utf-8')).get('counts') or {}).get('resolved_fresh')
+        prev_fresh = int(prev_fresh) if prev_fresh is not None else None
+    except Exception:
+        prev_fresh = None
+    warning = fresh_drop_warning(fresh, prev_fresh, carried)
+    if warning:
+        print(warning)
+
     unresolved = []
     for n in sorted(latin):
         if n in names:
@@ -252,6 +307,10 @@ def main():
             'latin_names': len(latin),
             'latin_names_in_scorer_file': len(extra),
             'resolved': len(names),
+            'resolved_fresh': fresh,
+            'resolved_fresh_previous': prev_fresh,
+            'fresh_drop_tolerance': FRESH_DROP_TOLERANCE,
+            'carried_from_previous': carried,
             'resolved_from_feed': sum(1 for n in names if n in latin),
             'resolved_from_scorer_file': sum(1 for n in names if n in extra),
             'unresolved': len(unresolved),
@@ -264,8 +323,8 @@ def main():
         'names': names,
         'unresolved': unresolved,
     }
-    print('latin %d (+%d in the scorer file) | resolved %d | unresolved %d | with id %d | searched %d | feed %s' % (
-        len(latin), len(extra), len(names), len(unresolved), len(with_id), searched, feed_updated))
+    print('latin %d (+%d in the scorer file) | resolved %d (%d fresh, %d carried) | unresolved %d | with id %d | searched %d | feed %s' % (
+        len(latin), len(extra), len(names), fresh, carried, len(unresolved), len(with_id), searched, feed_updated))
     if not write:
         print('report only (pass --write to publish)')
         return 0

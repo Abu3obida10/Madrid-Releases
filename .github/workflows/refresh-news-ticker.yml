@@ -30,16 +30,24 @@ jobs:
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -q -m "news: home-screen ticker refresh"
+          # 2026-12-07: this loop merged on a lost race after the ticker had already been built, so a mangled merge
+          # was amended into the commit and published. A generated file has no merge: a lost race throws the build
+          # away and rebuilds the ticker on the new base.
           for i in 1 2 3 4; do
-            if [ "$i" -gt 1 ]; then sleep $((i*5)); fi
-            git pull --rebase -X theirs -q origin main || true
-            python3 scripts/make_state.py >/dev/null 2>&1
+            if [ "$i" -gt 1 ]; then
+              sleep $((i*5))
+              git fetch -q origin main && git reset -q --hard origin/main
+              python3 scripts/build_news_ticker.py --write
+            fi
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
             git add -A
-            git commit -q --amend --no-edit || true
-            if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "news: home-screen ticker refresh"
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files news.json state.json
+              exit 0
+            fi
           done
           echo "::error::news ticker lane could not push after 4 attempts"
           exit 1

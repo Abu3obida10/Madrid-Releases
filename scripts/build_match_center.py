@@ -643,6 +643,22 @@ def normalise_statuses(rows, now):
     return {'unresolved': unresolved, 'labels_moved': moved}
 
 
+def key_kickoff(key):
+    """The (date, time) a match key names, in the centre's own date|HH:MM form.
+
+    A legacy key reaches the centre in more than one shape: the usual date|HH:MM|home|away, and an ISO form
+    (2026-12-07T18:15:00Z|ys:101614|n:...) that names the same kickoff in a different notation. Comparing the
+    raw first field would read the ISO key as a different date and retire a key that is telling the truth.
+    """
+    parts = str(key or '').split('|')
+    first = parts[0]
+    if len(first) >= 16 and first[4] == '-' and first[7] == '-' and first[10] == 'T':
+        return first[:10], first[11:16]
+    if len(parts) > 1:
+        return first, parts[1]
+    return first, ''
+
+
 def split_legacy_keys(rows):
     """A legacy key must name the same kickoff as the row that carries it. Returns (kept, rejected).
 
@@ -660,12 +676,10 @@ def split_legacy_keys(rows):
             # legacy_keys, so this pass can no longer recompute the list, and deleting it would erase the only
             # trace of a key that used to point here.
             continue
-        own = str(rec.get('match_key') or '').split('|')
-        od, ot = (own[0], own[1]) if len(own) > 1 else ('', '')
+        od, ot = key_kickoff(rec.get('match_key'))
         keep, reject = [], []
         for k in keys:
-            part = str(k).split('|')
-            kd, kt = (part[0], part[1]) if len(part) > 1 else ('', '')
+            kd, kt = key_kickoff(k)
             if kd == od and kt == ot:
                 keep.append(k)
             else:

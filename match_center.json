@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T09:37:49Z",
+ "updated_at": "2026-12-07T09:38:50Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -32160,7 +32160,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T09:37:49.350Z"
+    "as_of": "2026-12-07T09:38:49.863Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -32174,7 +32174,7 @@
    "referee_ar": "توري هانسن",
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T09:37:49.350Z",
+   "read_at_utc": "2026-12-07T09:38:49.863Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -32485,7 +32485,9 @@
    "source": "match_channels_projection",
    "legacy_keys": [
     "2026-12-07|18:15|ys:101614|n:نيفتشيفرغانه",
-    "2026-12-07|18:15|he68f4a89|he8f1055f"
+    "2026-12-07|18:15|he68f4a89|he8f1055f",
+    "2026-12-07T18:15:00Z|ys:101614|n:نيفتشيفرغانه",
+    "2026-12-07T18:15:00|ys:101614|n:نيفتشيفرغانه"
    ],
    "home_team_id_source": "canon ys:101614",
    "away_team_id_source": "canon ys:102145",
@@ -32518,19 +32520,11 @@
     },
     {
      "key": "2026-12-07T17:00:00|ys:101614|n:نيفتشيفرغانه",
-     "why": "kickoff 2026-12-07T17:00:00 ys:101614 is not the row's 2026-12-07 18:15"
+     "why": "kickoff 2026-12-07 17:00 is not the row's 2026-12-07 18:15"
     },
     {
      "key": "2026-12-07T17:00:00Z|ys:101614|n:نيفتشيفرغانه",
-     "why": "kickoff 2026-12-07T17:00:00Z ys:101614 is not the row's 2026-12-07 18:15"
-    },
-    {
-     "key": "2026-12-07T18:15:00Z|ys:101614|n:نيفتشيفرغانه",
-     "why": "kickoff 2026-12-07T18:15:00Z ys:101614 is not the row's 2026-12-07 18:15"
-    },
-    {
-     "key": "2026-12-07T18:15:00|ys:101614|n:نيفتشيفرغانه",
-     "why": "kickoff 2026-12-07T18:15:00 ys:101614 is not the row's 2026-12-07 18:15"
+     "why": "kickoff 2026-12-07 17:00 is not the row's 2026-12-07 18:15"
     }
    ]
   },

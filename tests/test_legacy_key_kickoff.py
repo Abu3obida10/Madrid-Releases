@@ -51,6 +51,17 @@ class SplitLegacyKeys(unittest.TestCase):
         kept, rejected = B.split_legacy_keys([r])
         self.assertEqual((kept, rejected), (0, 1))
 
+    def test_an_iso_form_key_naming_the_same_kickoff_stays(self):
+        # 2026-12-07T18:15:00Z|ys:101614|n:... is the same kickoff as 2026-12-07|18:15|ys:101614|ys:102145 in
+        # another notation; the raw first field is not a date, so the comparison has to read the shape.
+        good = '2026-12-07T18:15:00Z|ys:101614|n:نيفتشيفرغانه'
+        bad = '2026-12-07T17:00:00Z|ys:101614|n:نيفتشيفرغانه'
+        r = row('2026-12-07|18:15|ys:101614|ys:102145', [good, bad])
+        kept, rejected = B.split_legacy_keys([r])
+        self.assertEqual((kept, rejected), (1, 1))
+        self.assertEqual(r['legacy_keys'], [good])
+        self.assertEqual(r['rejected_legacy_keys'][0]['key'], bad)
+
     def test_a_second_run_is_stable(self):
         r = row('2026-12-06|13:00|a|b', ['2026-12-07|13:00|c|d'])
         B.split_legacy_keys([r])
@@ -69,12 +80,11 @@ class ServedFile(unittest.TestCase):
     def test_no_legacy_key_names_another_kickoff(self):
         bad = []
         for r in self.rows:
-            own = str(r.get('match_key') or '').split('|')
-            if len(own) < 2:
+            own = B.key_kickoff(r.get('match_key'))
+            if not own[1]:
                 continue
             for k in r.get('legacy_keys') or []:
-                part = str(k).split('|')
-                if len(part) < 2 or part[0] != own[0] or part[1] != own[1]:
+                if B.key_kickoff(k) != own:
                     bad.append((r['match_key'], k))
         self.assertEqual(bad, [], '%d legacy keys name another kickoff: %r' % (len(bad), bad[:5]))
 

@@ -20,7 +20,11 @@ permissions:
 jobs:
   channels:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Owner 2026-12-07 17:25Z: 30 was too tight for the real shape of this lane. One run succeeded at 28 minutes
+    # and two were cancelled at the 30-minute mark, and a cancelled run publishes nothing at all - the work is
+    # thrown away and the next attempt starts from the beginning. 45 leaves room for the retry loop the push
+    # races force, without letting a genuinely hung run sit for an hour.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests

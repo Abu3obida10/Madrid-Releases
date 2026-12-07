@@ -36,6 +36,9 @@ import sys
 import unicodedata
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import match_identity  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CENTER = os.path.join(ROOT, 'match_center.json')
@@ -65,16 +68,9 @@ def now_utc():
     return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-def norm(s):
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub('[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    return re.sub(r'[^\w]+', '', s)
-
-
-def ident(date, home, away):
-    d = (date or '')[:10]
-    return (d, norm(home), norm(away)) if d and home and away else None
+# One identity for every lane: scripts/match_identity.py. The names below are kept so call sites do not move.
+norm = match_identity.norm_team
+ident = match_identity.fixture_key
 
 
 class Index:

@@ -8,21 +8,18 @@ directions - channel fixtures the centre lacks, and centre fixtures no channel r
 tags it found. It never writes anything.
 """
 import json
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import match_identity  # noqa: E402
 import unicodedata
 
 
-def norm(s):
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    return re.sub(r'[^\w]+', '', s)
-
-
-def ident(date, home, away):
-    d = (date or '')[:10]
-    return (d, norm(home), norm(away)) if d and home and away else None
+# One identity for every lane: scripts/match_identity.py.
+norm = match_identity.norm_team
+ident = match_identity.fixture_key
 
 
 def main(argv):

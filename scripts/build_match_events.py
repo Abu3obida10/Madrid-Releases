@@ -1,0 +1,518 @@
+#!/usr/bin/env python3
+"""Build match_events.json from 365scores, one game per followed fixture.
+
+Owner 2026-12-07 (parent): match_events.json had no writer at all - no workflow and no script named it,
+so the file stopped the day the agent who hand-wrote it stopped. Cards and substitutions are a thing the
+user asked for by name, so this builder reads them from 365scores, which prints them with Arabic names.
+
+Rules this builder keeps:
+  * langId=27 on every call: the names must come back Arabic. A name with no Arabic letters is kept and
+    marked name_state=untranslated, never dropped and never guessed at.
+  * the fixture is pinned before its events are used: same kickoff instant (within 90 min), same final
+    score, and the opponent name must agree. A game that does not pin keeps no events.
+  * stoppage time is stored as the minute plus the added minute (45 + 2), never flattened to 45.
+  * the row keeps its match_key. No second key shape is invented here.
+  * a match this builder could not read keeps its previous row exactly as it was; a row is never emptied.
+
+Usage: build_match_events.py [--hours-back 48] [--hours-ahead 0] [--limit N] [--budget-seconds S]
+"""
+import argparse, datetime as dt, difflib, json, os, re, sys, time, unicodedata
+import urllib.error, urllib.parse, urllib.request
+
+UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/120.0 Safari/537.36')
+BASE = 'https://webws.365scores.com'
+QS = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
+CENTER = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/match_center.json'
+ARABIC = re.compile(r'[\u0600-\u06ff]')
+PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
+
+EVENT_TYPES = {
+    1: 'goal',
+    2: 'yellow_card',
+    3: 'red_card',
+    1000: 'substitution',
+}
+SKIP_TYPES = {12}  # woodwork: not an event the card draws
+SHOOTOUT_STAGE = 11  # 365 files shootout kicks under their own stage; they are not match events
+
+
+def http_json(url, tries=2):
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                return json.loads(r.read().decode('utf8'))
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            last = e
+            time.sleep(0.8 * (i + 1))
+    raise RuntimeError('GET failed: %s (%s)' % (url, last))
+
+
+def call(path, **params):
+    q = '&'.join('%s=%s' % (k, urllib.parse.quote(str(v))) for k, v in params.items())
+    return http_json('%s%s?%s&%s' % (BASE, path, QS, q))
+
+
+def norm(s):
+    s = unicodedata.normalize('NFKC', (s or '')).strip().lower()
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+    # 365 prints Iranian clubs with Persian letters (تراکتورسازي); the centre uses Arabic ones.
+    s = s.replace('\u06a9', 'ك').replace('\u06cc', 'ي')
+    s = s.replace('\u0621', '').replace('.', '')
+    s = re.sub(r'\s+', ' ', s)
+    return s
+
+
+def similar(a, b):
+    a, b = norm(a), norm(b)
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    ta, tb = set(a.split()), set(b.split())
+    if ta and tb and (ta <= tb or tb <= ta):
+        return 0.9
+    # 365 abbreviates a club the centre spells in full (مان سيتي / مانشستر سيتي), so a token that is a
+    # prefix of a token on the other side names the same club. The fixture is already pinned on kickoff and
+    # final score before this is asked; this only rejects a different opponent.
+    if ta and tb:
+        def covers(short, long_):
+            if not all(any(len(x) >= 2 and y.startswith(x) for y in long_) for x in short):
+                return False
+            # الاتحاد and الاتحاد السكندري are two different clubs, so a qualifier on the longer name is
+            # never what a shorter name meant.
+            extra = long_ - short
+            return not (extra & {'السكندري', 'تحت', '21', 'ب', 'كاستيا', 'سيدات', 'الثالث', 'الثاني',
+                                 'الاول', 'الاولمبي', 'الشباب', 'reserves'})
+        if covers(ta, tb) or covers(tb, ta):
+            return 0.85
+        # the same club spelled a letter apart (نوتينغهام / نوتنجهام فورست): every word of the shorter name
+        # has a close word on the other side.
+        short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+        if all(any(difflib.SequenceMatcher(None, x, y).ratio() >= 0.8 for y in long_) for x in short):
+            return 0.85
+    # 365 and ysscores spell the same club differently on the same letter (سيلتا فيجو / سيلتا فيغو), so a
+    # name that only differs on a transliterated letter still names the same club. The fixture is already
+    # pinned on kickoff and final score before this is asked; this only rejects a different opponent.
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+def grade(s):
+    """The age grade a name or a competition carries: «تحت 17» -> 17."""
+    m = re.search(r'تحت\s*(\d{1,2})', norm(s) or '')
+    return int(m.group(1)) if m else None
+
+
+def similar_team(centre_name, source_name, expected_grade=None):
+    """The same team, with the age grade treated as part of the name.
+
+    «إيطاليا» and «إيطاليا تحت 17» are two different teams, so a source that carries a grade only matches
+    a fixture whose competition carries that same grade. Senior and youth sides never merge, and a source
+    name without a grade never matches a youth fixture.
+    """
+    gs, gc = grade(source_name), grade(centre_name)
+    if gs and gc:
+        return similar(centre_name, source_name) if gs == gc else 0.0
+    if gs and not gc:
+        if expected_grade != gs:
+            return 0.0
+        return similar(centre_name, re.sub(r'\s*تحت\s*\d{1,2}.*$', '', source_name))
+    if gc and not gs:
+        return 0.0
+    return similar(centre_name, source_name)
+
+
+def is_shootout(text):
+    return bool(re.search(r'ركلات|penalt', text or '', re.I))
+
+
+def ft_from_events(g):
+    """The score after extra time, shootout excluded: 365's competitor scores include the shootout."""
+    home_id = (g.get('homeCompetitor') or {}).get('id')
+    h = a = 0
+    for e in g.get('events') or []:
+        if e.get('stageId') == SHOOTOUT_STAGE:
+            continue
+        if (e.get('eventType') or {}).get('id') == 1:
+            if e.get('competitorId') == home_id:
+                h += 1
+            else:
+                a += 1
+    return (h, a)
+
+
+def parse_utc(s):
+    return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+
+
+def load_json_url(url):
+    return http_json(url)
+
+
+YS_NAMES = 'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_names.json'
+SCORERS = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/match_scorers.json'
+LATIN = {}
+
+
+def latin_names():
+    """Arabic club name -> a Latin name 365 can be searched with.
+
+    Two feeds carry one: the ysscores name map, and the slug the scorers lane already writes for every
+    fixture. A club 365 does not find under its Arabic spelling (أياكس أمستردام, لو مان) is found under the
+    Latin one, and the fixture still has to pin on kickoff and final score before anything is used.
+    """
+    if LATIN:
+        return LATIN
+    try:
+        doc = http_json(YS_NAMES)
+        for latin, ar in (doc.get('teams') or {}).items():
+            key = norm(ar)
+            if key and key not in LATIN:
+                LATIN[key] = latin
+    except RuntimeError:
+        pass
+    try:
+        doc = http_json(SCORERS + '?cb=%d' % int(time.time()))
+        for r in doc.get('rows') or []:
+            for side in ('home', 'away'):
+                ar = r.get('%s_name_ar' % side)
+                slug = r.get('%s_slug' % side)
+                if ar and slug:
+                    key = norm(ar)
+                    if key and key not in LATIN:
+                        LATIN[key] = slug.replace('-', ' ')
+    except RuntimeError:
+        pass
+    return LATIN
+
+
+def local(path):
+    with open(path, encoding='utf8') as f:
+        return json.load(f)
+
+
+F365 = 'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/data/fixture_365_ids.json'
+F365_CACHE = {}
+
+
+def fixture_ids():
+    """A 365 game id the repo already pinned for this fixture, before any search is done."""
+    if F365_CACHE:
+        return F365_CACHE
+    try:
+        doc = http_json(F365)
+    except RuntimeError:
+        return F365_CACHE
+    for k, v in (doc.get('fixtures') or {}).items():
+        if isinstance(v, dict) and v.get('game_id'):
+            F365_CACHE[k] = v['game_id']
+    return F365_CACHE
+
+
+def find_game(match, cache):
+    """Return (game_id, competitor_id, evidence) for a centre fixture, or (None, None, reason)."""
+    pinned = fixture_ids().get(match['match_key'])
+    if pinned:
+        return pinned, None, {'via': 'data/fixture_365_ids.json'}
+    home, away = match['home_ar'], match['away_ar']
+    eg = grade(match.get('competition_ar'))
+    kick = parse_utc(match['kickoff_utc'])
+    want = (match.get('score_home'), match.get('score_away'))
+    for side, name in (('home', home), ('away', away)):
+        queries = [name]
+        alt = latin_names().get(norm(name))
+        if alt:
+            queries.append(alt)
+        cands = []
+        for q in queries:
+            key = norm(q)
+            if key in cache:
+                got = cache[key]
+            else:
+                s = call('/web/search/', query=q)
+                got = [c for c in (s.get('competitors') or []) if c.get('sportId') == 1][:5]
+                cache[key] = got
+                time.sleep(0.4)
+            cands.extend(c for c in got if c not in cands)
+            if any(similar_team(name, c.get('name'), eg) >= 0.82 for c in cands):
+                break
+        for c in cands:
+            if similar_team(name, c.get('name'), eg) < 0.82 and \
+                    similar_team(name, c.get('nameForURL') or '', eg) < 0.82:
+                continue
+            res = call('/web/games/results/', competitors=c['id'], sportTypeId=1)
+            time.sleep(0.4)
+            hits = []
+            for g in (res.get('games') or []):
+                st = g.get('startTime')
+                if not st:
+                    continue
+                gt = dt.datetime.fromisoformat(st)
+                if abs((gt - kick).total_seconds()) > 90 * 60:
+                    continue
+                gh = (g.get('homeCompetitor') or {})
+                ga = (g.get('awayCompetitor') or {})
+                try:
+                    gs = (int(float(gh.get('score'))), int(float(ga.get('score'))))
+                except (TypeError, ValueError):
+                    continue
+                # 365 prints a shootout result as if it were the score («3-2 بعد ركلات الترجيح» for a
+                # 0-0 game), so on a shootout the competitor scores are not the score and the real one is
+                # rebuilt from the goal events below.
+                shootout = is_shootout(g.get('statusText'))
+                if not shootout and (want[0] is None or (gs[0], gs[1]) != (want[0], want[1])):
+                    continue
+                opp_ok = (similar_team(away, ga.get('name'), eg) >= 0.82) if side == 'home' else \
+                         (similar_team(home, gh.get('name'), eg) >= 0.82)
+                if not opp_ok:
+                    continue
+                hits.append((g.get('id'), c['id'], {'startTime': st, 'score': gs, 'shootout': shootout,
+                                                    'home': gh.get('name'), 'away': ga.get('name')}))
+            uniq = {h[0]: h for h in hits}
+            if len(uniq) == 1:
+                gid, cid, ev = list(uniq.values())[0]
+                return gid, cid, ev
+            if len(uniq) > 1:
+                return None, None, 'ambiguous: %d games pin to this fixture' % len(uniq)
+    return None, None, 'no 365 game matched date+score+opponent'
+
+
+def build_row(match, game):
+    g = game.get('game') or {}
+    members = {}
+    for m in g.get('members') or []:
+        if isinstance(m, dict) and m.get('id') is not None:
+            members[m['id']] = m
+    home_id = (g.get('homeCompetitor') or {}).get('id')
+    events, untranslated, pending = [], 0, 0
+    shootout = {'home': 0, 'away': 0, 'missed_home': 0, 'missed_away': 0}
+    for e in g.get('events') or []:
+        et = e.get('eventType') or {}
+        eid = et.get('id')
+        if e.get('stageId') == SHOOTOUT_STAGE:
+            # a shootout kick is not a match event: it never enters the goal list, and it is counted on
+            # its own so the card can print «ترجيح» beside a 0-0 result instead of a fake 3-2.
+            side = 'home' if e.get('competitorId') == home_id else 'away'
+            if eid == 1:
+                shootout[side] += 1
+            elif 'ضربات' in norm(et.get('name')) or 'جزاي' in norm(et.get('name')):
+                shootout['missed_' + side] += 1
+            continue
+        if eid in SKIP_TYPES:
+            continue
+        etype = EVENT_TYPES.get(eid) or ('other_%s' % eid)
+        side = 'home' if e.get('competitorId') == home_id else 'away'
+        minute = e.get('gameTime')
+        minute = int(minute) if isinstance(minute, (int, float)) else None
+        added = e.get('addedTime') or 0
+        pin = members.get(e.get('playerId')) or {}
+        name = pin.get('name')
+        state = 'pending'
+        if name:
+            if ARABIC.search(name):
+                state = 'matched'
+            else:
+                state = 'untranslated'
+                untranslated += 1
+        else:
+            pending += 1
+        row = {'type': etype, 'event_type_365': eid, 'event_label': et.get('name'),
+               'minute': minute, 'added': (added or None),
+               'minute_text': ('%d+%d' % (minute, added)) if minute is not None and added else
+                              (('%d' % minute) if minute is not None else None),
+               'team': side, 'player_ar': name, 'name_state': state,
+               'player_photo': (PHOTO % (pin.get('imageVersion'), pin.get('athleteId')))
+                               if pin.get('athleteId') and pin.get('imageVersion') else None,
+               'source': '365scores', 'state': 'confirmed'}
+        if etype == 'substitution':
+            outs = [members.get(x) or {} for x in (e.get('extraPlayers') or [])]
+            if outs:
+                o = outs[0]
+                row['player_out_ar'] = o.get('name')
+                row['player_out_name_state'] = ('matched' if ARABIC.search(o.get('name') or '')
+                                                else 'untranslated') if o.get('name') else 'pending'
+                if o.get('athleteId') and o.get('imageVersion'):
+                    row['player_out_photo'] = PHOTO % (o.get('imageVersion'), o.get('athleteId'))
+        events.append(row)
+    events.sort(key=lambda r: (r.get('minute') or 0, r.get('added') or 0))
+    # one event read twice must never become two goals: the same type, side, minute and player is one event.
+    # Two different players scoring in the same minute are kept, because that really happens.
+    seen_events, deduped = set(), 0
+    unique = []
+    for r in events:
+        k = (r['type'], r['team'], r.get('minute'), r.get('added'), r.get('player_ar'), r.get('event_type_365'))
+        if k in seen_events:
+            deduped += 1
+            continue
+        seen_events.add(k)
+        unique.append(r)
+    events = unique
+    for i, r in enumerate(events):
+        r['seq'] = i + 1
+    # the same two-column scorer list the older rows carry as ft_scorers, rebuilt from the goal events so a
+    # consumer does not have to know which row shape it is reading
+    ft_scorers = []
+    for r in events:
+        if r['type'] != 'goal' or r.get('minute') is None:
+            continue
+        for s in ft_scorers:
+            if s['team'] == r['team'] and s['player_ar'] == r.get('player_ar'):
+                s['minutes'].append(r['minute'])
+                break
+        else:
+            ft_scorers.append({'team': r['team'], 'player_ar': r.get('player_ar'),
+                               'name_state': r.get('name_state'), 'player_photo': r.get('player_photo'),
+                               'minutes': [r['minute']]})
+    scorers = {'home': [s for s in ft_scorers if s['team'] == 'home'],
+               'away': [s for s in ft_scorers if s['team'] == 'away']}
+    return {
+        'match_key': match['match_key'],
+        'game_id_365': g.get('id'),
+        'competition': match.get('competition_ar'),
+        'home_name_ar': match.get('home_ar'),
+        'away_name_ar': match.get('away_ar'),
+        'kickoff_utc': match.get('kickoff_utc'),
+        'final_score': [match.get('score_home'), match.get('score_away')],
+        'shootout': (shootout if (shootout['home'] or shootout['away']) else None),
+        'events': events,
+        'ft_scorers': ft_scorers,
+        'scorers': scorers,
+        'counts': {'events': len(events),
+                   'goals': sum(1 for r in events if r['type'] == 'goal'),
+                   'yellow': sum(1 for r in events if r['type'] == 'yellow_card'),
+                   'red': sum(1 for r in events if r['type'] == 'red_card'),
+                   'subs': sum(1 for r in events if r['type'] == 'substitution'),
+                   'untranslated': untranslated, 'pending_name': pending, 'deduped': deduped},
+        'read_at_utc': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'source_url': 'https://www.365scores.com/ar/football/match/%s' % g.get('id'),
+    }
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--hours-back', type=float, default=48)
+    ap.add_argument('--hours-ahead', type=float, default=0)
+    ap.add_argument('--limit', type=int, default=200)
+    ap.add_argument('--budget-seconds', type=float, default=100)
+    ap.add_argument('--center')
+    ap.add_argument('--existing', default='/tmp/srv_match_events.json')
+    ap.add_argument('--out', default='/downloads/out/match_events.json')
+    ap.add_argument('--report', default='/downloads/out/match_events_report.json')
+    ap.add_argument('--state', default='/tmp/events_state.json')
+    ap.add_argument('--skip-fresh-minutes', type=float, default=25)
+    a = ap.parse_args(argv)
+    t0 = time.time()
+    center = local(a.center) if a.center else load_json_url(CENTER + '?cb=%d' % int(time.time()))
+    now = dt.datetime.now(dt.timezone.utc)
+    lo = now - dt.timedelta(hours=a.hours_back)
+    hi = now + dt.timedelta(hours=a.hours_ahead)
+    todo = []
+    for m in center.get('matches') or []:
+        if not m.get('followed') or not m.get('kickoff_utc'):
+            continue
+        k = parse_utc(m['kickoff_utc'])
+        if not (lo <= k <= hi):
+            continue
+        if (m.get('status') or '') not in ('finished', 'ft', 'ended'):
+            continue
+        todo.append(m)
+    todo.sort(key=lambda m: m['kickoff_utc'], reverse=True)
+    todo = todo[:a.limit]
+    try:
+        old = local(a.existing)
+    except OSError:
+        old = {'schema': 1, 'block': 'match_events', 'matches': []}
+    old_rows = {r['match_key']: r for r in old.get('matches') or [] if r.get('match_key')}
+    cache = {}
+    built, skipped, fresh = [], [], 0
+    for m in todo:
+        prev = old_rows.get(m['match_key']) or {}
+        stamp = prev.get('read_at_utc')
+        if prev.get('events') and stamp and a.skip_fresh_minutes > 0:
+            try:
+                age = (now - parse_utc(stamp)).total_seconds() / 60.0
+            except ValueError:
+                age = 1e9
+            if age < a.skip_fresh_minutes:
+                fresh += 1
+                continue
+        if time.time() - t0 > a.budget_seconds:
+            skipped.append({'match_key': m['match_key'], 'reason': 'budget'})
+            continue
+        try:
+            gid, cid, ev = find_game(m, cache)
+        except RuntimeError as e:
+            skipped.append({'match_key': m['match_key'], 'reason': str(e)[:120]})
+            continue
+        if not gid:
+            skipped.append({'match_key': m['match_key'], 'home': m['home_ar'], 'away': m['away_ar'],
+                            'reason': ev})
+            continue
+        try:
+            game = call('/web/game/', gameId=gid)
+            time.sleep(0.35)
+        except RuntimeError as e:
+            skipped.append({'match_key': m['match_key'], 'reason': str(e)[:120]})
+            continue
+        g = game.get('game') or {}
+        gh = (g.get('homeCompetitor') or {})
+        ga = (g.get('awayCompetitor') or {})
+        try:
+            gs = (int(float(gh.get('score'))), int(float(ga.get('score'))))
+        except (TypeError, ValueError):
+            gs = (None, None)
+        if m.get('score_home') is None or m.get('score_away') is None:
+            skipped.append({'match_key': m['match_key'], 'reason': 'no final score in the centre: nothing to pin the game on'})
+            continue
+        if is_shootout(g.get('statusText')):
+            # never read a final score off 365 when the game went to a shootout: its competitor scores
+            # carry the shootout. The score is rebuilt from the goal events instead.
+            gs = ft_from_events(g)
+        if gs != (m['score_home'], m['score_away']):
+            skipped.append({'match_key': m['match_key'], 'reason': 'score moved: 365 %s vs centre %s'
+                            % (gs, (m.get('score_home'), m.get('score_away')))})
+            continue
+        row = build_row(m, game)
+        prev = old_rows.get(m['match_key'])
+        if prev and prev.get('events') and prev.get('events') != row['events']:
+            row['events_previous'] = prev['events']
+        for keep in ('home_crest', 'away_crest', 'ft_scorers', 'ys_match_id', 'fg_match_id'):
+            if prev and prev.get(keep) is not None and row.get(keep) is None:
+                row[keep] = prev[keep]
+        built.append(row)
+    merged = dict(old_rows)
+    for r in built:
+        merged[r['match_key']] = r
+    doc = {'schema': old.get('schema') or 1, 'block': 'match_events',
+           'note': 'Goal/card/substitution events per fixture, read from 365scores with langId=27 so the '
+                   'player names are Arabic. A fixture is pinned on kickoff + final score + opponent '
+                   'before its events are used. A name with no Arabic letters is kept with '
+                   'name_state=untranslated, never dropped. A match this run could not read keeps its '
+                   'previous row untouched.',
+           'updated_at': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+           'matches': list(merged.values())}
+    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    with open(a.out, 'w', encoding='utf8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    report = {'run_at': doc['updated_at'], 'window': {'back_h': a.hours_back, 'ahead_h': a.hours_ahead},
+              'candidates': len(todo), 'built': len(built), 'skipped': len(skipped),
+              'rows_total': len(doc['matches']),
+              'with_events': sum(1 for r in doc['matches'] if r.get('events')),
+              'skipped_detail': skipped,
+              'built_detail': [{'match_key': r['match_key'], 'home': r['home_name_ar'],
+                                'away': r['away_name_ar'], **r['counts']} for r in built]}
+    with open(a.report, 'w', encoding='utf8') as f:
+        json.dump(report, f, ensure_ascii=False, indent=1)
+    report['skipped_fresh'] = fresh
+    with open(a.report, 'w', encoding='utf8') as f:
+        json.dump(report, f, ensure_ascii=False, indent=1)
+    print('candidates=%d built=%d skipped=%d fresh=%d rows_total=%d with_events=%d' %
+          (len(todo), len(built), len(skipped), fresh, len(doc['matches']), report['with_events']))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

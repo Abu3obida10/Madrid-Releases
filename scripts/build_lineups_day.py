@@ -74,8 +74,9 @@ def predicted_block(row):
     # names its own, and a mixed block says so in its note rather than wearing one source's label for both.
     h_src, a_src = h.get("source") or src, a.get("source") or src
     if h_src != a_src:
-        note = ("predicted XI assembled from two sources (%s home, %s away), not the team sheet; "
-                "a side can change on its own source hours before kickoff" % (h_src, a_src))
+        # Owner 2026-12-07 (parent): named plainly in Arabic, not with a third source label.
+        note = ("التشكيل من مصدرين: %s للفريق المستضيف و%s للفريق الضيف، وليس قائمة الفريق"
+                % (h_src, a_src))
     elif src == "sofascore":
         note = "predicted XI from SofaScore, not the team sheet; SofaScore carries no pitch coordinates"
     else:

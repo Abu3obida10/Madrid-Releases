@@ -299,6 +299,16 @@ file is written from the bytes that just passed, `index_sha256` computed from th
 day with a later passing run replacing the earlier one, and files older than fourteen days are
 deleted in the same commit while the newest is always kept.
 
+A baseline that already carries the served `index_sha256` is not rewritten. The file answers one
+question, whether the served content got worse than the last content that was accepted, and when the
+bytes are identical the question is already answered; a rewrite would change nothing but
+`taken_at_utc` and would put a commit in the history saying something happened when nothing did.
+`taken_at_utc` is when the snapshot was taken, not when it was last verified - last-verified is
+`health.json`'s job, and that is written every run. The run prints
+`match_details baseline: unchanged, not rewritten - <file> already carries index sha <sha>` so a
+skipped write is visible rather than inferred from an absent commit. A baseline with no readable
+`index_sha256` is written, never assumed to match.
+
 The first baseline is committed by the match-details lane. Until it exists the gate prints
 `match_details baseline: none found, comparison skipped` and does not invent one.
 

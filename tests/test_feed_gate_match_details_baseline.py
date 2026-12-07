@@ -48,11 +48,11 @@ def baseline_row(kickoff, **over):
     return row
 
 
-def write_baseline(tmp, rows, name, schema=None):
+def write_baseline(tmp, rows, name, schema=None, index_sha='0' * 64):
     data = os.path.join(tmp, 'data')
     os.makedirs(data, exist_ok=True)
     doc = {'schema': schema or V.MD_BASELINE_SCHEMA, 'taken_at_utc': '2026-12-07T00:00:00Z',
-           'source_url': V.MD_SOURCE_URL, 'index_sha256': '0' * 64, 'index_bytes': 1,
+           'source_url': V.MD_SOURCE_URL, 'index_sha256': index_sha, 'index_bytes': 1,
            'index_updated_at': '2026-12-06T20:00:00Z', 'counts': {'venue': len(rows)},
            'entries': len(rows), 'rows': rows}
     with open(os.path.join(data, name), 'w', encoding='utf-8') as fh:
@@ -308,6 +308,64 @@ class ANullKeyMismatchIsNotAPass(unittest.TestCase):
             self.assertTrue(block['key_mismatch'][0]['recorded'])
             self.assertTrue(any('now records key_mismatch' in x for x in lines), lines)
             self.assertTrue(V.md_should_write(True, block))
+
+
+class AnUnchangedIndexIsNotRewritten(unittest.TestCase):
+    """A baseline that already describes these bytes is left alone: the question it answers is unchanged.
+
+    taken_at_utc is when the snapshot was taken, not when it was last verified, so a rewrite whose only
+    difference is that field would put a commit in the history saying something happened when nothing did.
+    """
+
+    def test_the_file_is_untouched_and_the_skip_is_said_out_loud(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = '2026-12-08|20:00|ys:8654|ys:8549'
+            kickoff = NOW + dt.timedelta(hours=2)
+            index = build(tmp, {key: served_row(kickoff)})
+            with open(index, 'rb') as fh:
+                served_sha = hashlib.sha256(fh.read()).hexdigest()
+            write_baseline(tmp, {key: baseline_row(kickoff)}, 'match_details_baseline_2026-12-07.json',
+                           index_sha=served_sha)
+            path = os.path.join(tmp, 'data', 'match_details_baseline_2026-12-07.json')
+            with open(path, 'rb') as fh:
+                before = hashlib.sha256(fh.read()).hexdigest()
+            block, _lines = V.compare_match_details(tmp, NOW)
+            self.assertTrue(V.md_should_write(True, block))
+            line = V.write_match_details_baseline(tmp, NOW, block)
+            self.assertIn('unchanged, not rewritten', line)
+            self.assertIn(served_sha[:12], line)
+            with open(path, 'rb') as fh:
+                self.assertEqual(hashlib.sha256(fh.read()).hexdigest(), before)
+            self.assertEqual(baselines(tmp), ['match_details_baseline_2026-12-07.json'])
+
+
+class AMissingShaIsWrittenRatherThanAssumed(unittest.TestCase):
+    def test_a_baseline_with_no_index_sha_is_rewritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = '2026-12-08|20:00|ys:8654|ys:8549'
+            kickoff = NOW + dt.timedelta(hours=2)
+            index = build(tmp, {key: served_row(kickoff)})
+            with open(index, 'rb') as fh:
+                served_sha = hashlib.sha256(fh.read()).hexdigest()
+            write_baseline(tmp, {key: baseline_row(kickoff)}, 'match_details_baseline_2026-12-07.json',
+                           index_sha=None)
+            block, _lines = V.compare_match_details(tmp, NOW)
+            self.assertIn('written', V.write_match_details_baseline(tmp, NOW, block))
+            with open(os.path.join(tmp, 'data', 'match_details_baseline_%s.json' % TODAY.isoformat()),
+                      encoding='utf-8') as fh:
+                self.assertEqual(json.load(fh)['index_sha256'], served_sha)
+
+    def test_a_baseline_that_cannot_be_read_is_rewritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = '2026-12-08|20:00|ys:8654|ys:8549'
+            kickoff = NOW + dt.timedelta(hours=2)
+            build(tmp, {key: served_row(kickoff)}, {key: baseline_row(kickoff)})
+            block, _lines = V.compare_match_details(tmp, NOW)
+            # the file was readable when it was compared and is not now: cannot prove, so write
+            with open(os.path.join(tmp, 'data', 'match_details_baseline_2026-12-07.json'), 'w',
+                      encoding='utf-8') as fh:
+                fh.write('{not json')
+            self.assertIn('written', V.write_match_details_baseline(tmp, NOW, block))
 
 
 if __name__ == '__main__':

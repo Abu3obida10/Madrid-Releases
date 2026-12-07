@@ -2402,11 +2402,36 @@ def md_should_write(ok, block, blocked_reason=""):
     return bool(block.get("baseline"))
 
 
+def md_baseline_index_sha(directory, block):
+    """The index_sha256 the baseline recorded, or None when it cannot be read.
+
+    None means the gate cannot prove the baseline already describes these bytes, so the caller writes rather
+    than assumes: a missing or unreadable sha is never read as a match.
+    """
+    rel = block.get("baseline") or ""
+    if not rel:
+        return None
+    try:
+        with open(os.path.join(directory, rel.replace("/", os.sep)), "rb") as fh:
+            doc = json.loads(fh.read())
+    except Exception:                          # noqa: BLE001 - unreadable is "cannot prove", not "same"
+        return None
+    value = doc.get("index_sha256") if isinstance(doc, dict) else None
+    return value if isinstance(value, str) and value.strip() else None
+
+
 def write_match_details_baseline(directory, now, block):
     """Write data/match_details_baseline_<UTC date>.json from the bytes that just passed, then prune.
 
     Returns the human line for the report, or "" when nothing was written. The first baseline belongs to
     the match-details lane, so this only ever replaces one it finds: no baseline, nothing written.
+
+    A baseline whose index_sha256 already equals the served bytes is left alone. The baseline answers one
+    question - did the served content get worse than the last content that was accepted - and when the bytes
+    are identical that question is already answered. Rewriting it would change nothing but taken_at_utc and
+    would put a commit in the history saying something happened when nothing did. taken_at_utc is when the
+    snapshot was taken, not when it was last verified: last-verified belongs in health.json, which is written
+    every run.
     """
     if not block.get("baseline"):
         return ""
@@ -2425,6 +2450,16 @@ def write_match_details_baseline(directory, now, block):
     if sha != block.get("served_sha256"):
         # The bytes moved between the comparison and the write, so this is not the index that passed.
         return ("match_details baseline: not written - the served index changed after it was compared")
+    known = md_baseline_index_sha(directory, block)
+    if known and known == sha:
+        # Same bytes as the baseline already describes. Nothing to record, and the line says so, so a
+        # skipped write is visible instead of being inferred from an absent commit.
+        pruned = prune_match_details_baselines(data_dir, now.astimezone(dt.timezone.utc).date())
+        line = ("match_details baseline: unchanged, not rewritten - %s already carries index sha %s"
+                % (block.get("baseline"), sha[:12]))
+        if pruned:
+            line += ", pruned %d older than %d days" % (len(pruned), MD_BASELINE_KEEP_DAYS)
+        return line
     matches = served.get("matches") if isinstance(served.get("matches"), dict) else {}
     day = now.astimezone(dt.timezone.utc).date()
     name = "match_details_baseline_%04d-%02d-%02d.json" % (day.year, day.month, day.day)

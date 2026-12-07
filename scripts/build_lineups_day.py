@@ -37,6 +37,9 @@ import publish_stamp  # noqa: F401  (stamps follow publish_stamp.now_z)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+CLOSED = {"postponed": "postponed", "cancelled": "cancelled", "canceled": "cancelled", "abandoned": "abandoned"}
+
+
 def state_of(m):
     lt = m.get("lineup_type")
     if lt == "standard" and not m.get("file"):
@@ -98,12 +101,17 @@ def build(date, photos=True, root=None, predicted_path=None):
     idx = json.load(open(os.path.join(root, "lineups_index.json")))
     feed = json.load(open(os.path.join(root, "match_center.json")))
     feed_keys = {m.get("match_key") for m in feed.get("matches") or [] if m.get("match_key")}
+    feed_status = {m.get("match_key"): (m.get("status") or "").strip().lower() for m in feed.get("matches") or []}
     pred = load_predicted(predicted_path or os.path.join(root, "expected_lineups.json"))
     ent = idx["matches"]
     matches = {}
     for key in sorted(k for k in feed_keys if k[:10] == date):
         m = ent.get(key) or {}
         st = state_of(m)
+        if feed_status.get(key) in CLOSED:
+            st = CLOSED[feed_status[key]]     # the feed says so itself; a closed fixture has no XI to wait for
+        elif key not in ent:
+            st = "not_indexed"                # the index never saw this fixture: a disagreement, not an empty read
         rec = {"state": st, "lineup": None, "source": None, "read_at_utc": None}
         if st == "standard" and m.get("file"):
             d = json.load(open(os.path.join(root, m["file"])))
@@ -117,6 +125,8 @@ def build(date, photos=True, root=None, predicted_path=None):
             else:
                 rec["state"] = st = "predicted_not_carried"
                 rec["note"] = "the index says predicted but no predicted XI was available to this build"
+        elif st == "not_indexed":
+            rec["note"] = "match_center carries this fixture but lineups_index.json has no entry for it"
         elif st == "no_starters":
             rec["note"] = m.get("note")
         elif st == "read_error":

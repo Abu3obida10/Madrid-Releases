@@ -180,12 +180,12 @@ SPECS = {
         "max_age_min": 2880,
     },
     "expected_lineups.json": {
-        "records": "matches",
+        "records": "fixtures",
         "required": ["match_key", "home", "away"],
         "key": "match_key",
         "key_fields": ["lineups", "home", "away"],
         "free_text": ["note"],
-        "enum": set(),
+        "enum": {"state"},  # state is a vocabulary (none = the source was read and has no XI), not a placeholder
         "enum_paths": [],
         "kickoff_fields": [],
         "max_age_min": 240,

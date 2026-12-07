@@ -32,6 +32,7 @@ MAIN = {
     "player_names_ar.json": "names",  # Latin -> Arabic player names, 365scores ids (2026-12-06)
     # match_details/index.json lives under match_details/ (served by path, not at the root), so it is not a root
     # file for this table; kept here so a later move back to the root cannot land unregistered
+    "expected_lineups.json": "fixtures",  # predicted-XI source for the lineup shards (365scores lane, 2026-12-07)
     "lineups_index.json": "matches",  # per-match lineup files under lineups/ (match-details lane, 2026-12-06)
     "team_blocks_index.json": "teams",  # per-team block files under team_blocks/ (match-details lane, 2026-12-06)
 

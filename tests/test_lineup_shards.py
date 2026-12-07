@@ -95,7 +95,7 @@ class BuilderTest(unittest.TestCase):
             self.assertEqual(len(p['home']['starters']), 1)
             self.assertEqual(len(st['standard']['lineup']['home']['starters']), 11)
             self.assertNotIn('source_url', st['standard']['lineup']['home']['starters'][0])
-            self.assertEqual(doc['counts'], {'matches': 3, 'standard': 1, 'predicted': 1, 'not_read': 1})
+            self.assertEqual(doc['counts'], {'matches': 3, 'standard': 1, 'predicted': 1, 'not_indexed': 1})
             self.assertEqual(doc['dropped_index_keys'], 1)
             self.assertNotIn('2026-12-07|09:00|old|key', doc['matches'])
             self.assertEqual(doc['index_updated_at'], IDX_STAMP)
@@ -112,6 +112,18 @@ class BuilderTest(unittest.TestCase):
             doc = B.build('2026-12-07', root=r.d)
             self.assertEqual(doc['counts'].get('predicted_not_carried'), 1)
             self.assertNotIn('predicted', doc['counts'])
+
+    def test_closed_and_unindexed_are_stated(self):
+        with Repo() as r:
+            fp = os.path.join(r.d, 'match_center.json')
+            feed = json.load(open(fp))
+            for m in feed['matches']:
+                if m['match_key'] == '2026-12-08|12:00|e|f':
+                    m['status'] = 'Postponed'
+            json.dump(feed, open(fp, 'w'))
+            self.assertEqual(B.build('2026-12-08', root=r.d)['counts'], {'matches': 1, 'postponed': 1})
+            doc = B.build('2026-12-07', root=r.d)
+            self.assertEqual(doc['matches']['2026-12-07|15:00|n|o']['state'], 'not_indexed')
 
     def test_an_unchanged_rebuild_does_not_rewrite(self):
         with Repo() as r:

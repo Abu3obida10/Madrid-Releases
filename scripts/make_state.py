@@ -6,6 +6,7 @@ Row count = length of the file's main collection (see MAIN). A file with no know
 so a new data file cannot be published without being counted."""
 import hashlib, json, os, sys, glob, subprocess
 
+import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = {
     "ys_match_page.json": "pages",  # file -> (path of the collection, kind)
@@ -105,6 +106,8 @@ def entry(name, prev):
     raw = open(p, "rb").read()
     d = json.loads(raw)
     key = MAIN.get(name)
+    if key is None and re.match(r"^lineups_\d{8}\.json$", name):
+        key = "matches"  # per-matchday lineup shards (build_lineups_day.py, 2026-12-07): one pattern, not one line per day
     if key == "cycle_at":
         # a stamp file carries no rows: it is one cycle, and its own stamp is what it reports
         return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": d.get("cycle_at"), "rows": 1,

@@ -107,6 +107,33 @@ def restore_lost_arabic(rec):
     return True
 
 
+def dedupe_record_lists(rec):
+    """Drop repeated entries from every list on a team record, keeping the first occurrence and its order.
+
+    Owner 2026-12-07. merged_from is history, and the same history written fifteen times is still one fact.
+    The published table carried 278 duplicate list entries across 21 teams (the same merged_from name 14-15
+    times each), accumulated cycle after cycle because a name a lane folds in is appended again every time and
+    the merge below copies a record's history wholesale. A rebuild of identical content then held 3563 values
+    against the published 3845 and could not publish. The comparison is on the PARSED value, so two entries
+    that merely print alike are still two values; only a real repeat is dropped.
+    """
+    removed = 0
+    for k, v in list(rec.items()):
+        if not isinstance(v, list) or len(v) < 2:
+            continue
+        seen, kept = set(), []
+        for item in v:
+            key = json.dumps(item, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+            if key in seen:
+                removed += 1
+                continue
+            seen.add(key)
+            kept.append(item)
+        if len(kept) != len(v):
+            rec[k] = kept
+    return removed
+
+
 def main():
     write = '--write' in sys.argv
     stubs = '--stubs' in sys.argv
@@ -297,7 +324,8 @@ def main():
             # provenance travels with the record (owner 2026-12-06 04:49Z): the rebuild recomputes names and
             # ids, not the history of how a club was merged or why a shared name was refused. Dropping those
             # fields made the table look 44 values lighter than the published one and the guard refused it.
-            for k in ('merged_from', 'disambiguate', 'country', 'shared_with', 'name_resolution', 'source'):
+            for k in ('merged_from', 'disambiguate', 'country', 'shared_with', 'name_resolution', 'source',
+                      'names_ar_from'):
                 if k not in rec or rec.get(k) in (None, '', [], {}):
                     if old.get(k) not in (None, '', [], {}):
                         rec[k] = old[k]
@@ -318,9 +346,17 @@ def main():
         aa, ac = apply_alias_additions(teams)
         if aa or ac:
             print('canon_alias_additions: %d name(s) added, %d record(s) created' % (aa, ac))
+        # the file is shaped where it is written: a repeated list entry is one fact, not many, and dropping
+        # the repetition here is what lets a rebuild of identical content publish (owner 2026-12-07).
+        removed = sum(dedupe_record_lists(rec) for rec in teams.values())
+        if removed:
+            print('duplicate list entries removed: %d' % removed)
         doc = {'note': 'Team identity table behind the canon key. cid = <source>:<id>; canon = kickoff_utc|cid|cid. '
                            'Aliases marked "aligned from match_center" were learned by matching two rows on the same '
-                           'kickoff with similar Arabic names (min 0.60, mutual best) - reviewable and removable.',
+                           'kickoff with similar Arabic names (min 0.60, mutual best) - reviewable and removable. '
+                           'Patched 2026-12-06 01:41Z from canon_patch v2: placeholder cids merged into the real ys '
+                           'cid, and 14 shared Arabic names marked so name-only resolution refuses them. The row own '
+                           'canon is the identity; the name index is only a fallback.',
                    'teams': sorted(teams.values(), key=lambda r: r['cid'])}
         # owner 2026-12-06 04:14Z: the stamp describes the CONTENT. generated_at moves with the content,
         # and content_sha256 says what that content is, so a stale copy cannot read as a fresh one.

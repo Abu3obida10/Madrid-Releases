@@ -29,6 +29,7 @@ Usage: build_match_center.py [--no-network] [--print-summary]
 """
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -1325,7 +1326,20 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         doc.pop('held', None)
     doc['schema'] = prev_doc.get('schema') or 4
     doc['block'] = prev_doc.get('block') or 'match_center'
-    doc['updated_at'] = stamp
+    # owner 2026-12-07: the marker is derived from the content, not from the clock. It used to be the build
+    # second, so two different files written in the same second carried the same stamp - which is how a served
+    # centre with nine filled team ids and a repo centre without them both read 10:00:00Z.
+    _body = {k: v for k, v in doc.items() if k not in ('updated_at', 'updated')}
+    _prev = {k: v for k, v in prev_doc.items() if k not in ('updated_at', 'updated')}
+    if _body == _prev:
+        doc['updated_at'] = prev_doc.get('updated_at')
+    elif prev_doc.get('updated_at') == stamp:
+        # two different bodies inside the same second: the clock alone cannot tell them apart, so the marker
+        # carries a digest of the body it describes. Only in this collision case, so ordinary markers stay plain.
+        doc['updated_at'] = '%s#%s' % (stamp, hashlib.sha256(
+            json.dumps(_body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:8])
+    else:
+        doc['updated_at'] = stamp
     summary = dict(rows=len(out), previous_rows=len(prev_rows), added=len(added_from_channels),
                    live_matched=len(live_for), scorers_matched=len(sc_for),
                    ticks=len(ticks), venue_filled=venue_filled[0], venue_layer=len(vr_rows),
@@ -1417,10 +1431,14 @@ def main(argv=None):
         print('no content change: file left alone')
         return 0
 
-    with open(CENTER, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
-        f.write('\n')
-    print('wrote match_center.json at %s' % doc['updated_at'])
+    try:
+        from feed_stamp import save_feed
+    except ImportError:  # running from another cwd
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from feed_stamp import save_feed
+    changed, marker = save_feed(CENTER, doc)
+    print('wrote match_center.json at %s (changed: %s)' % (marker, changed))
     return 0
 
 

@@ -194,6 +194,16 @@ class T(unittest.TestCase):
         self.assertEqual(out['note'], 'n')
         self.assertEqual(out['schema'], 4)
 
+    def test_two_bodies_in_the_same_second_get_different_stamps(self):
+        """Owner 2026-12-07: a clock stamp cannot tell two bodies apart inside one second, which is how a served
+        centre and a repo centre both read 10:00:00Z while holding different rows."""
+        first, _ = B.build(doc([centre_row()]), [channels_row(broadcasts=[{'channel': 'قناة أ'}])],
+                           [], [], {}, STAMP)
+        second, _ = B.build(first, [channels_row(broadcasts=[{'channel': 'قناة ب'}])], [], [], {}, STAMP)
+        self.assertEqual(first['updated_at'], STAMP)
+        self.assertNotEqual(first['updated_at'], second['updated_at'])
+        self.assertTrue(second['updated_at'].startswith(STAMP))
+
 
 class ChannelRanks(unittest.TestCase):
     """Owner 2026-12-07: the first channel on the ysscores page is channel_primary, the second is channel_alt,

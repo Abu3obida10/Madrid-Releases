@@ -445,3 +445,90 @@ class Bylines(unittest.TestCase):
 
     def test_a_missing_list_is_an_empty_set_not_a_crash(self):
         self.assertEqual(B.load_bylines('/tmp/definitely-not-here.json'), frozenset())
+
+
+class FeedLayerTests(unittest.TestCase):
+    """Owner 2026-12-07 (parent): Telegram alone held the screen up, so the build reads a second layer of outlet
+    RSS desks. A feed headline is already a headline, a desk that fails is named rather than silent, and a desk
+    that failed a run does not take its headlines off the screen with it."""
+
+    def test_a_feed_headline_needs_no_sport_word(self):
+        items, _ = B.build({}, NOW, feeds=[{
+            'name': 'youm7_sport', 'publish': True,
+            'rows': [('2026-12-06T20:00:00Z', 'الأهلى يفتقد جهود توفيق محمد 15 يوماً بسبب جزع الركبة',
+                      'https://www.youm7.com/story/1')]}])
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['source'], 'youm7_sport')
+        self.assertEqual(items[0]['url'], 'https://www.youm7.com/story/1')
+
+    def test_a_non_arabic_desk_publishes_nothing(self):
+        items, _ = B.build({}, NOW, feeds=[{
+            'name': 'kicker', 'publish': False,
+            'rows': [('2026-12-06T20:00:00Z', 'Bayern gewinnt in Dortmund', 'https://x')]}])
+        self.assertEqual(items, [])
+
+    def test_a_mixed_feed_keeps_only_sport(self):
+        rows = [('2026-12-06T20:00:00Z', 'غولدن غلوب 2027: الأوديسة يتصدر الترشيحات', 'u1'),
+                ('2026-12-06T19:00:00Z', 'منتخب مصر يفوز على كولومبيا في كأس العالم', 'u2')]
+        items, _ = B.build({}, NOW, feeds=[{'name': 'bbc_arabic_sport', 'publish': True,
+                                            'filter_sport': True, 'rows': rows}])
+        self.assertEqual([i['title_ar'] for i in items], ['منتخب مصر يفوز على كولومبيا في كأس العالم'])
+
+    def test_a_failed_source_keeps_its_headlines_on_screen(self):
+        prev = [{'id': 'abc123', 'title_ar': 'خبر قديم من اليوم السابع', 'published_at': '2026-12-06T22:00:00Z',
+                 'source': 'youm7_sport', 'url': 'u'}]
+        items, _ = B.build({}, NOW, prev_items=prev, failed_sources=['youm7_sport'])
+        self.assertEqual(len(items), 1)
+        self.assertIn('carried_at', items[0])
+
+    def test_a_live_source_still_carries_a_headline_inside_the_window(self):
+        # Owner 2026-12-07 (parent): this test used to assert the opposite - that only a failed source carried.
+        # The ruling reversed it: a t.me preview holds about twenty posts, so a post leaves the preview while it
+        # is still inside the six-hour window, and a source that answered perfectly would drop it. The depth is a
+        # guarantee now, so a live source's old headline inside the window is carried and marked.
+        prev = [{'id': 'abc123', 'title_ar': 'خبر قديم من اليوم السابع', 'published_at': '2026-12-06T22:00:00Z',
+                 'source': 'youm7_sport', 'url': 'u'}]
+        items, _ = B.build({}, NOW, prev_items=prev, failed_sources=[])
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['id'], 'abc123')
+        self.assertIn('carried_at', items[0])
+
+    def test_a_carried_headline_outside_the_display_window_is_dropped(self):
+        prev = [{'id': 'abc123', 'title_ar': 'خبر قديم من اليوم السابع', 'published_at': '2026-12-06T10:00:00Z',
+                 'source': 'youm7_sport', 'url': 'u'}]
+        items, _ = B.build({}, NOW, prev_items=prev, failed_sources=['youm7_sport'])
+        self.assertEqual(items, [])
+
+    def test_an_arabic_dated_feed_is_dated(self):
+        xml = ('<rss><channel><item><title><![CDATA[الأهلي يفوز على الزمالك في الدوري]]></title>'
+               '<link>https://www.youm7.com/story/9</link>'
+               '<pubDate>الإثنين، 07 ديسمبر 2026 06:00 م</pubDate></item></channel></rss>')
+        rows = B.parse_feed(xml, {'name': 'youm7_sport'})
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0], '2026-12-07T16:00:00Z')
+
+    def test_a_google_news_row_from_another_desk_is_dropped(self):
+        xml = ('<rss><channel>'
+               '<item><title>عنوان من موقع تاني</title><link>u</link>'
+               '<pubDate>Mon, 07 Dec 2026 15:00:00 GMT</pubDate>'
+               '<source url="https://other.example">موقع تاني</source></item>'
+               '<item><title>خبر كووورة</title><link>u2</link>'
+               '<pubDate>Mon, 07 Dec 2026 14:00:00 GMT</pubDate>'
+               '<source url="https://www.kooora.com">كووورة</source></item>'
+               '</channel></rss>')
+        rows = B.parse_feed(xml, {'name': 'kooora', 'host': 'kooora.com'})
+        self.assertEqual([r[1] for r in rows], ['خبر كووورة'])
+
+    def test_a_403_is_named_a_throttle_not_an_empty_desk(self):
+        import urllib.error
+        err = urllib.error.HTTPError('https://news.google.com/rss', 403, 'Forbidden', {}, None)
+        row = B.feed_failure(err)
+        self.assertFalse(row['ok'])
+        self.assertTrue(row['throttled'])
+        self.assertIn('throttled', row['error'])
+
+    def test_a_real_failure_is_not_called_a_throttle(self):
+        row = B.feed_failure(ValueError('boom'))
+        self.assertFalse(row['ok'])
+        self.assertFalse(row['throttled'])
+        self.assertIn('ValueError', row['error'])

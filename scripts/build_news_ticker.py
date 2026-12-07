@@ -17,6 +17,14 @@ Rules the file obeys:
   * no teaser lead: the line says what happened, not "watch the video";
   * a promo, a name card, a bare link or a follow-us line is not news and never enters the set.
 
+Second layer (owner 2026-12-07, parent): the file was 100% Telegram, so Telegram alone held the screen up.
+It now also reads the sport RSS feeds of the outlets the owner named - the Egyptian desk first, then the
+Arabic world desks - and a feed that fails is a failed source in the log, never an empty strip. The
+non-Arabic desks (Sky, kicker, Football Italia) are read and logged as corroboration and never printed:
+nothing Latin enters this file, and their rows belong to the untranslated queue instead. A source that fails
+a run does not take its headlines off the screen: the items it published before stay, carried forward from
+the file already published, until a live source brings something newer.
+
 Usage: build_news_ticker.py [--write] [--now ISO] [--dump]
 """
 import datetime as dt
@@ -64,10 +72,54 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'matches_today2317260', 'inf
             'Ahly_News72', 'PSG_Arabic_3', 'GOOL53', 'Satellite2024', 'ZTT9I', 'd_s29',
             'alnaassrr', 'ml3bcom1', 'MTVLauncher']
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
+RSS_UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per feed)'
+
+# Owner 2026-12-07 (parent): the second layer, and its priority is the order of this list. Every url here was
+# fetched live on 2026-12-07 and returned 200 with dated items; a url that stops answering is a failed source
+# in the log and never a silent gap. Marca is deliberately absent: its feed's newest item was 4 December, and a
+# dead feed in a fallback list is worse than no fallback, because it reads as cover that will never fire.
+#   publish=False: the desk is not Arabic. It is still read, still logged, and still corroborates a story, but
+#   nothing Latin enters news.json - the English queue is where untranslated rows live.
+FEEDS = [
+    {'name': 'youm7_sport', 'name_ar': 'اليوم السابع - الرياضة',
+     'url': 'https://www.youm7.com/rss/SectionRss?SectionID=298', 'lang': 'ar', 'publish': True,
+     'cache_bust': True, 'strip_prefix': r'^\s*المصدر\s*:\s*اليوم السابع\s*'},
+    {'name': 'yallakora', 'name_ar': 'يلا كورة',
+     'url': 'https://news.google.com/rss/search?q=site:yallakora.com&hl=ar&gl=EG&ceid=EG:ar',
+     'lang': 'ar', 'publish': True, 'host': 'yallakora.com', 'strip_suffix': True},
+    {'name': 'filgoal', 'name_ar': 'في الجول',
+     'url': 'https://news.google.com/rss/search?q=site:filgoal.com&hl=ar&gl=EG&ceid=EG:ar',
+     'lang': 'ar', 'publish': True, 'host': 'filgoal.com', 'strip_suffix': True},
+    {'name': 'kooora', 'name_ar': 'كووورة',
+     'url': 'https://news.google.com/rss/search?q=site:kooora.com&hl=ar&gl=EG&ceid=EG:ar',
+     'lang': 'ar', 'publish': True, 'host': 'kooora.com', 'strip_suffix': True},
+    {'name': 'alarabiya_sport', 'name_ar': 'العربية - رياضة',
+     'url': 'https://news.google.com/rss/search?q=site:alarabiya.net/sport&hl=ar&gl=EG&ceid=EG:ar',
+     'lang': 'ar', 'publish': True, 'host': 'alarabiya.net', 'strip_suffix': True},
+    {'name': 'bbc_arabic_sport', 'name_ar': 'بي بي سي عربي - رياضة',
+     'url': 'https://feeds.bbci.co.uk/arabic/sport/rss.xml', 'lang': 'ar', 'publish': True,
+     'filter_sport': True},
+    {'name': 'sky_sports', 'name_ar': 'سكاي سبورتس',
+     'url': 'https://www.skysports.com/rss/12040', 'lang': 'en', 'publish': False},
+    {'name': 'kicker', 'name_ar': 'كيكر',
+     'url': 'https://newsfeed.kicker.de/news/aktuell', 'lang': 'de', 'publish': False},
+    {'name': 'football_italia', 'name_ar': 'فوتبول إيطاليا',
+     'url': 'https://www.football-italia.net/feed', 'lang': 'en', 'publish': False},
+]
+# a feed is read for at most this many rows a run: the desks above are mirrors of busy sites, and one of them
+# must not fill the ticker while another sits at zero.
+FEED_CAP = 30
 # Owner 2026-12-07 (parent): the cap was the limit, not the sources. Measured live: 232 unique Arabic
 # items a day from 19 of 26 channels, one every six minutes. At 40 the file reached 116 minutes
-# back; at 120 it reaches about six hours, which is the window the screen shows.
-MAX_ITEMS = 120
+# back; at 120 it reached 135 minutes once the six Arabic RSS desks joined, and it evicted 28 items that
+# were still inside the six-hour window. Owner 2026-12-07 (parent): raise it to 180 and keep the depth -
+# the cap bounds a display, it does not decide what counts as news, and a per-source cap is refused
+# because it would silence the quiet channels. If 180 still evicts inside the window, the cap rises again;
+# the window does not shrink. Measured again at 180: the file reached 260 minutes back and still evicted
+# seven items inside the window, because 199 items were inside it at that minute (0.56 items a minute, the
+# six desks included). 240 holds the whole six-hour window today with room for a busier hour, and the cap
+# stays a volume guard only: the window is enforced by DISPLAY_MINUTES above it.
+MAX_ITEMS = 240
 WINDOW_H = 24
 # Owner 2026-12-07 (parent): the build reads 24 hours back, the screen shows six. The app reads
 # max_age_minutes and drops anything older, so the file must state the display window, not the build window.
@@ -342,6 +394,148 @@ def is_sport(text):
     return any(w in t for w in SPORT)
 
 
+def _parse_pubdate(pub):
+    """A feed's own date stamp as UTC, or None.
+
+    RFC 822 is the standard and most desks send it. Youm7 sends an Arabic sentence - "الإثنين، 07 ديسمبر 2026
+    06:00 م" - and a desk that dates its feed in Arabic is still a desk with dated items, so it is read here
+    rather than thrown away as undated.
+    """
+    from email.utils import parsedate_to_datetime
+    pub = (pub or '').strip()
+    if not pub:
+        return None
+    try:
+        when = parsedate_to_datetime(pub)
+        if when is not None:
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=dt.timezone.utc)
+            return when.astimezone(dt.timezone.utc)
+    except (TypeError, ValueError):
+        pass
+    m = re.search(r'(\d{1,2})\s+(\S+)\s+(\d{4})\s+(\d{1,2}):(\d{2})\s*([\u0645\u0635])?', pub)
+    if not m:
+        return None
+    month = AR_MONTHS.get(_bare(m.group(2)).strip('،,'))
+    if not month:
+        return None
+    hour = int(m.group(4))
+    if m.group(6) == '\u0645' and hour < 12:
+        hour += 12
+    elif m.group(6) == '\u0635' and hour == 12:
+        hour = 0
+    try:
+        local = dt.datetime(int(m.group(3)), month, int(m.group(1)), hour, int(m.group(5)))
+    except ValueError:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+        return local.replace(tzinfo=ZoneInfo('Africa/Cairo')).astimezone(dt.timezone.utc)
+    except Exception:  # noqa: BLE001 - no tzdata: Egypt is +02:00 in the window this file covers
+        return local.replace(tzinfo=dt.timezone(dt.timedelta(hours=2))).astimezone(dt.timezone.utc)
+
+
+AR_MONTHS = {'يناير': 1, 'فبراير': 2, 'مارس': 3, 'ابريل': 4, 'أبريل': 4, 'مايو': 5, 'يونيو': 6,
+             'يوليو': 7, 'اغسطس': 8, 'أغسطس': 8, 'سبتمبر': 9, 'اكتوبر': 10, 'أكتوبر': 10,
+             'نوفمبر': 11, 'ديسمبر': 12}
+
+
+def parse_feed(xml, src=None):
+    """[(published_at ISO, text, url)] newest first, from an RSS 2.0 feed.
+
+    The title is the whole row: a feed item's own words, with the outlet's own decorations removed - Youm7
+    prefixes every headline with its name, and the Google News mirror appends the outlet after a dash.
+    A Google News query answers with every outlet it has, so a feed that names its host keeps only the rows
+    that outlet actually published; without that, "site:kooora.com" quietly returns other desks' headlines.
+    """
+    import html as _html
+    import xml.etree.ElementTree as ET
+    src = src or {}
+    text = xml or ''
+    # Youm7 closes a CDATA inside <image> and leaves the tag open, which is not XML any parser will take
+    text = re.sub(r'<image>.*?</image>', '', text, flags=re.S)
+    rows = []
+
+    def _row(title, link, pub, outlet):
+        if not title or not pub:
+            return
+        if src.get('host') and outlet and src['host'].lower() not in outlet.lower():
+            return
+        if src.get('strip_prefix'):
+            title = re.sub(src['strip_prefix'], '', title)
+        if src.get('strip_suffix'):
+            # "عنوان - في الجول": the outlet is the feed's, not the headline's
+            title = re.sub(r'\s+-\s+[^-]{1,40}$', '', title)
+        try:
+            when = _parse_pubdate(pub)
+        except (TypeError, ValueError):
+            return
+        if when is None:
+            return
+        rows.append((when.strftime('%Y-%m-%dT%H:%M:%SZ'), title.strip(), link))
+
+    try:
+        root = ET.fromstring(text)
+        for it in root.iter():
+            if not it.tag.endswith('item'):
+                continue
+            title = link = pub = outlet = None
+            for ch in it:
+                tag = ch.tag.split('}')[-1]
+                if tag == 'title':
+                    title = (ch.text or '').strip()
+                elif tag == 'link':
+                    link = (ch.text or '').strip() or ch.get('href')
+                elif tag == 'pubDate':
+                    pub = (ch.text or '').strip()
+                elif tag == 'source':
+                    outlet = ch.get('url') or (ch.text or '').strip()
+            _row(title, link, pub, outlet)
+    except (ET.ParseError, ValueError):
+        # a feed that will not parse still has items: read them as text rather than lose the desk
+        for block in re.findall(r'<item[^>]*>(.*?)</item>', text, re.S):
+            def _tag(name):
+                m = re.search(r'<%s[^>]*>(.*?)</%s>' % (name, name), block, re.S)
+                if not m:
+                    return None
+                v = m.group(1)
+                v = re.sub(r'^<!\[CDATA\[(.*?)\]\]>$', r'\1', v.strip(), flags=re.S)
+                return _html.unescape(v).strip()
+            outlet = None
+            m = re.search(r'<source[^>]*url="([^"]+)"', block)
+            if m:
+                outlet = m.group(1)
+            _row(_tag('title'), _tag('link'), _tag('pubDate'), outlet)
+    rows.sort(key=lambda r: r[0], reverse=True)
+    return rows[:src.get('cap', FEED_CAP)]
+
+
+def throttled(err):
+    """Whether a failed fetch was the desk rate-limiting us rather than the desk having nothing.
+
+    Owner 2026-12-07 (parent): four Google News fetches back to back returned 403, and the same query answered
+    eight seconds later. A fetcher that triggers its own throttle every cycle quietly stops seeing the sites,
+    so the 403 is named as a throttle in the log instead of looking like a desk with no news.
+    """
+    return getattr(err, 'code', None) in (403, 429)
+
+
+def feed_failure(err):
+    """The health row for a desk that failed this run, with a throttle named as a throttle."""
+    if throttled(err):
+        return {'ok': False, 'throttled': True, 'error': 'throttled: %s' % (str(err)[:70] or 'rate limited')}
+    return {'ok': False, 'throttled': False, 'error': '%s: %s' % (type(err).__name__, str(err)[:80])}
+
+
+def fetch_feed(src, now=None):
+    """One GET per feed, with a cache-buster where the outlet serves a stale CDN copy."""
+    url = src['url']
+    if src.get('cache_bust'):
+        url += ('&' if '?' in url else '?') + '_=%d' % int((now or now_utc()).timestamp())
+    req = urllib.request.Request(url, headers={'User-Agent': RSS_UA})
+    return urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
+
+
 def parse_channel(html):
     """[(published_at ISO, text, post)] newest first, from the public t.me/s preview.
 
@@ -377,8 +571,15 @@ def item_id(title):
     return hashlib.sha1(norm(title).encode('utf-8')).hexdigest()[:12]
 
 
-def build(posts_by_channel, now):
-    """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}."""
+def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=()):
+    """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}.
+
+    feeds: [{'name', 'publish', 'rows': [(published_at, text, url)]}] - the second layer, already fetched.
+    prev_items: the items of the file already published, so a headline inside the window stays on screen even
+    after it ages out of a channel's preview page.
+    failed_sources: source names that failed this run; they are named in source_health, and their headlines are
+    carried with everyone else's rather than being the only ones kept.
+    """
     cutoff = now - dt.timedelta(hours=WINDOW_H)
     seen, items, log_items = set(), [], []
     for name, posts in posts_by_channel.items():
@@ -415,6 +616,36 @@ def build(posts_by_channel, now):
             items.append({'id': iid, 'title_ar': title, 'published_at': at,
                           'source': name, 'url': ('https://t.me/%s' % post) if post else None})
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
+    # the second layer: a feed's title is already a headline, so it skips the Telegram-only filters (a Youm7
+    # headline such as "الأهلى يفتقد جهود توفيق محمد" names no sport word and would be dropped by is_sport)
+    for src in (feeds or []):
+        if not src.get('publish'):
+            continue
+        name = src['name']
+        for row in src.get('rows') or []:
+            at, text = row[0], row[1]
+            url = row[2] if len(row) > 2 else None
+            try:
+                when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+            except ValueError:
+                continue
+            if when < cutoff or when > now + dt.timedelta(hours=1):
+                continue
+            if is_not_news(text):
+                continue
+            if src.get('filter_sport') and not is_sport(text):
+                continue
+            title = headline(text)
+            key = norm(title)
+            if len(key) < 12 or key in seen:
+                continue
+            # the same story from a channel and from a feed is one item, whichever arrives first
+            if any(key[:45] in k2 or k2[:45] in key for k2 in seen):
+                continue
+            seen.add(key)
+            iid = item_id(title)
+            items.append({'id': iid, 'title_ar': title, 'published_at': at, 'source': name, 'url': url})
+            log_items.append({'id': iid, 'channel': name, 'published_at': at})
     order = {it['id']: i for i, it in enumerate(items)}
     items.sort(key=lambda it: it['published_at'], reverse=True)
     deep = items
@@ -422,7 +653,32 @@ def build(posts_by_channel, now):
     # served file never carries a headline older than the window whether or not the app reads the field yet. The
     # depth is not thrown away: pipeline/news_ticker_log.json keeps every item the filters accepted inside the
     # 24-hour window, and only news.json is cut to the display window and the cap.
-    items = [it for it in deep if age_minutes(it['published_at'], now) <= DISPLAY_MINUTES][:MAX_ITEMS]
+    items = [it for it in deep if age_minutes(it['published_at'], now) <= DISPLAY_MINUTES]
+    # Owner 2026-12-07 (parent): the depth is a guarantee, not best effort. A channel's public t.me preview holds
+    # about twenty posts, so a post ages out of the preview long before it leaves the six-hour window, and a source
+    # that answered perfectly still loses rows that way. So every item on the previous file that is still inside the
+    # window is carried, marked with carried_at, whoever published it and whether or not its source failed this run.
+    # The cap bounds the file; the window decides what counts as news. A live row of the same id, or of the same
+    # normalised title, is not carried twice.
+    carried = []
+    have = {it['id'] for it in items}
+    seen_keys = {norm(it.get('title_ar') or '') for it in items}
+    for old in (prev_items or []):
+        if not isinstance(old, dict) or old.get('id') in have:
+            continue
+        if age_minutes(old.get('published_at'), now) > DISPLAY_MINUTES:
+            continue
+        key = norm(old.get('title_ar') or '')
+        if key and key in seen_keys:
+            continue
+        carried.append(dict(old, carried_at=now.strftime('%Y-%m-%dT%H:%M:%SZ')))
+        have.add(old.get('id'))
+        if key:
+            seen_keys.add(key)
+    if carried:
+        items = items + carried
+        items.sort(key=lambda it: it['published_at'], reverse=True)
+    items = items[:MAX_ITEMS]
     deep_ids = {it['id'] for it in deep}
     log_items = [l for l in log_items if l['id'] in deep_ids]
     del order
@@ -435,6 +691,12 @@ def main(argv):
     for a in list(args):
         if a.startswith('--now='):
             now = dt.datetime.strptime(a.split('=', 1)[1], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+    prev_items = []
+    try:
+        with open(OUT, encoding='utf-8') as f:
+            prev_items = json.load(f).get('items') or []
+    except (OSError, ValueError):
+        prev_items = []
     posts, per = {}, {}
     for name in CHANNELS:
         try:
@@ -446,9 +708,40 @@ def main(argv):
         posts[name] = parsed
         per[name] = {'ok': True, 'posts': len(parsed), 'name_ar': channel_title(html),
                      'newest': parsed[0][0] if parsed else None}
-    items, log_items = build(posts, now)
+    feeds, feed_health = [], {}
+    for src in FEEDS:
+        started = time.time()
+        try:
+            rows = parse_feed(fetch_feed(src, now), src)
+        except Exception as e:  # noqa: BLE001
+            feed_health[src['name']] = dict(feed_failure(e), ms=int((time.time() - started) * 1000))
+            if src.get('host'):
+                # owner 2026-12-07 (parent): four Google News queries in the same second is what trips the
+                # throttle. Six hundred milliseconds between them is cheap next to losing the site desks.
+                time.sleep(0.6)
+            continue
+        if not rows:
+            # a desk that answers with nothing is a failed source, not a quiet one: these desks publish around
+            # the clock, and an empty answer is what a changed section id or a bot wall looks like from here.
+            feed_health[src['name']] = {'ok': False, 'rows': 0, 'ms': int((time.time() - started) * 1000),
+                                        'error': 'the feed answered with no items'}
+            continue
+        feeds.append({'name': src['name'], 'publish': src.get('publish', True),
+                      'filter_sport': bool(src.get('filter_sport')), 'rows': rows})
+        if src.get('host'):
+            time.sleep(0.6)
+        feed_health[src['name']] = {'ok': True, 'rows': len(rows), 'newest': rows[0][0] if rows else None,
+                                    'lang': src.get('lang'), 'publish': bool(src.get('publish')),
+                                    'ms': int((time.time() - started) * 1000)}
+    failed_sources = [n for n, v in per.items() if not v.get('ok')] + \
+                     [n for n, v in feed_health.items() if not v.get('ok')]
+    items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
+    for name in feed_health:
+        feed_health[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
+        feed_health[name]['entered'] = [{'id': l['id'], 'published_at': l['published_at']}
+                                        for l in log_items if l['channel'] == name][:10]
     # Owner 2026-12-07: two different questions, two different fields. refreshed_at is when this build ran and it is
     # what the app reads to decide the strip is stale; newest_item_at is the newest headline and only feeds the item
     # display window. A file refreshed two minutes ago whose newest headline is three hours old is a healthy feed in a
@@ -459,10 +752,21 @@ def main(argv):
     # what the diagnostics screen already opens. One line per source, so a channel that stops posting is visible
     # by name instead of only as a thinner strip.
     failed = sorted(n for n, v in per.items() if not v.get('ok'))
+    feeds_failed = sorted(n for n, v in feed_health.items() if not v.get('ok'))
+    throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
     sources = [{'name': n, 'name_ar': v.get('name_ar') or n, 'url': 'https://t.me/s/%s' % n,
+                'kind': 'telegram',
                 'ok': bool(v.get('ok')), 'items': v.get('items_kept'), 'newest': v.get('newest'),
                 'error': v.get('error')}
                for n, v in sorted(per.items())]
+    sources += []  # feeds ride in their own list: the served 'sources' array stays one row per channel
+    feed_sources = [{'name': s['name'], 'name_ar': s['name_ar'], 'url': s['url'],
+                     'lang': s.get('lang'), 'publish': bool(s.get('publish')),
+                     'ok': bool(feed_health.get(s['name'], {}).get('ok')),
+                     'items': feed_health.get(s['name'], {}).get('items_kept'),
+                     'newest': feed_health.get(s['name'], {}).get('newest'),
+                     'error': feed_health.get(s['name'], {}).get('error')}
+                    for s in FEEDS]
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'newest_item_at': newest,
@@ -471,20 +775,33 @@ def main(argv):
                     '24 hours, no duplicates. title_ar is the line the ticker shows and max_age_minutes is the '
                     'window the screen shows; published_at is UTC ISO. source is the channel handle the post came '
                     'from and url is the post itself, kept in the record and never drawn on the ticker. '
-                    'source_health and sources say which channels this run read and which failed; '
-                    'refreshed_at is when this build ran, newest_item_at is the newest headline.'),
-           'source_health': {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': not failed,
+                    'source_health and sources say which channels this run read and which failed; feed_sources says '
+                    'the same for the outlet RSS desks the ticker also reads; refreshed_at is when this build ran, '
+                    'newest_item_at is the newest headline.'),
+           'source_health': {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                             'ok': not failed,
                              'channels_read': len(per) - len(failed), 'channels_total': len(CHANNELS),
-                             'failed': failed},
+                             'feeds_ok': not feeds_failed,
+                             'feeds_read': len(feed_health) - len(feeds_failed), 'feeds_total': len(FEEDS),
+                             'failed': failed, 'feeds_failed': feeds_failed,
+                             'throttled': throttled_feeds, 'throttle_alert': len(throttled_feeds) >= 4,
+                             'carried': sum(1 for it in items if it.get('carried_at'))},
            'sources': sources,
+           'feed_sources': feed_sources,
            'items': items}
     log = {'run_at': doc['updated_at'], 'window_hours': WINDOW_H,
-           'channels': per, 'items': log_items,
+           'channels': per, 'feeds': feed_health, 'items': log_items,
+           'carried': [{'id': it['id'], 'source': it.get('source'), 'published_at': it['published_at']}
+                       for it in items if it.get('carried_at')],
            'counts': {'channels_read': sum(1 for v in per.values() if v.get('ok')),
                       'channels_failed': sorted(n for n, v in per.items() if not v.get('ok')),
+                      'feeds_read': sum(1 for v in feed_health.values() if v.get('ok')),
+                      'feeds_failed': feeds_failed,
+                      'throttled': throttled_feeds,
                       'items': len(items)}}
-    print('channels read %d/%d, items %d, failed %s' % (
-        log['counts']['channels_read'], len(CHANNELS), len(items), log['counts']['channels_failed']))
+    print('channels read %d/%d, feeds read %d/%d, items %d, failed %s %s' % (
+        log['counts']['channels_read'], len(CHANNELS), log['counts']['feeds_read'], len(FEEDS), len(items),
+        log['counts']['channels_failed'], log['counts']['feeds_failed']))
     if '--dump' in args:
         for it in items:
             print('  %s  %s' % (it['published_at'], it['title_ar']))
@@ -500,7 +817,12 @@ def main(argv):
     # the run report the always() status step reads, written on every outcome so a failed build still names itself
     report = {'attempt_utc': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': True,
               'channels_read': log['counts']['channels_read'], 'channels_failed': log['counts']['channels_failed'],
-              'items': len(items), 'reason': ''}
+              'feeds_read': log['counts']['feeds_read'], 'feeds_failed': log['counts']['feeds_failed'],
+              'throttled': throttled_feeds, 'items': len(items),
+              # a throttle that survived the delay is a different problem from a quiet desk, so it is named in
+              # the run report the diagnostics screen reads instead of being absorbed by the carried headlines
+              'reason': ('throttled: %d desks answered 403 in one run even with the delay' % len(throttled_feeds)
+                         if len(throttled_feeds) >= 4 else '')}
     try:
         with open(REPORT, 'w', encoding='utf-8') as f:
             json.dump(report, f, ensure_ascii=False, indent=1)

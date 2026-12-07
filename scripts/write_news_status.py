@@ -56,6 +56,10 @@ def main(argv):
         'reason': report.get('reason') or '',
         'channels_read': report.get('channels_read'),
         'channels_failed': report.get('channels_failed'),
+        # owner 2026-12-07 (parent): the ticker reads a second layer of outlet RSS desks, and a diagnostics
+        # screen that only counts channels would report a healthy feed while every desk was down.
+        'feeds_read': report.get('feeds_read'),
+        'feeds_failed': report.get('feeds_failed'),
         'items': report.get('items'),
     }
     if write:

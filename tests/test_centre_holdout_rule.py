@@ -1,11 +1,19 @@
-"""A match with no announced kickoff is still a match.
+"""A match with no announced kickoff is still a match, and a row with no time has to say why.
 
 Owner 2026-12-07 (parent): a postponed fixture keyed `2026-12-05|NA|...` left the centre when the hold-out rule took
 every row whose key carries no time. A postponed match that leaves the centre does not show as postponed in the app, it
 simply disappears, and the user looking for a match he knows is postponed finds nothing.
 
-The rule now: a key with no time is held out only when the row is not postponed. A postponed row is published, flagged
-kickoff_time_unknown, and its reason is kept in held[] as a record rather than used as a gate.
+Owner 2026-12-07 (parent, second decision): a finished fixture can be in the same position. Two rows arrived whose site
+page pairs the wrong clubs and prints no kickoff at all; the user is better served seeing بلاك بولز v اتحاد العاصمة 2-3
+with no time than not seeing it. So the rule names two unknown-time states rather than loosening the time requirement:
+
+  postponed             the fixture is not being played as scheduled, time unknown
+  kickoff_time_unknown  the fixture was played and the time was never published
+
+A row whose key carries no time must name one of those two, and kickoff_time_unknown is a required field on it, so a
+bare no-time key still fails exactly as hard as before. The second state is allowed on exactly the two rows named below:
+a third row needs a decision, not a test edit, and test_only_the_named_rows_use_the_finished_state is what says so.
 """
 import json
 import os
@@ -17,16 +25,29 @@ DOC = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))
 ROWS = DOC.get('matches') or []
 TIME = re.compile(r'^\d{1,2}:\d{2}$')
 
+# the two rows the owner named for the finished-fixture state, 2026-12-07
+NAMED_FINISHED_UNKNOWN_TIME = {
+    '2026-11-29|NA|ys:1379116|ys:101628',
+    '2026-11-29|NA|ys:1426272|ys:102106',
+}
+
 
 def key_time(row):
     parts = str(row.get('match_key') or '').split('|')
     return parts[1].strip() if len(parts) >= 2 else ''
 
 
+def unknown_time_state(row):
+    """Which of the two named states this row claims, or None when it claims none."""
+    if row.get('kickoff_time_unknown') is not True:
+        return None
+    return 'postponed' if (row.get('status') or '') == 'postponed' else 'kickoff_time_unknown'
+
+
 class Holdout(unittest.TestCase):
-    def test_no_published_row_carries_a_key_without_a_time_unless_it_is_postponed(self):
+    def test_no_published_row_carries_a_key_without_a_time_unless_it_names_a_state(self):
         bad = [(r.get('match_key'), r.get('status')) for r in ROWS
-               if not TIME.match(key_time(r)) and (r.get('status') or '') != 'postponed']
+               if not TIME.match(key_time(r)) and unknown_time_state(r) is None]
         self.assertEqual(bad, [])
 
     def test_a_published_row_without_a_time_says_so(self):
@@ -44,6 +65,16 @@ class Holdout(unittest.TestCase):
         self.assertEqual(len(hit), 1)
         self.assertEqual(hit[0].get('status'), 'postponed')
         self.assertTrue(hit[0].get('kickoff_time_unknown'))
+
+    def test_only_the_named_rows_use_the_finished_state(self):
+        got = {r.get('match_key') for r in ROWS if unknown_time_state(r) == 'kickoff_time_unknown'}
+        self.assertEqual(got, NAMED_FINISHED_UNKNOWN_TIME)
+
+    def test_a_finished_row_in_that_state_carries_its_score(self):
+        bad = [r.get('match_key') for r in ROWS
+               if unknown_time_state(r) == 'kickoff_time_unknown'
+               and (r.get('score_home') is None or r.get('score_away') is None)]
+        self.assertEqual(bad, [])
 
     def test_every_held_key_really_has_no_time(self):
         bad = [h.get('match_key') for h in DOC.get('held') or [] if TIME.match(

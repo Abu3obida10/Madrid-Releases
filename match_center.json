@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T10:25:32Z",
+ "updated_at": "2026-12-07T10:53:40Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -36945,6 +36945,42 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null
+  },
+  {
+   "match_key": "2026-11-29|NA|ys:1379116|ys:101628",
+   "date": "2026-11-29",
+   "kickoff_utc": null,
+   "competition_ar": "كأس الكونفيدرالية",
+   "home_ar": "بلاك بولز",
+   "away_ar": "اتحاد العاصمة",
+   "home_team_id": 1379116,
+   "away_team_id": 101628,
+   "status": "finished",
+   "score_home": 2,
+   "score_away": 3,
+   "canon": "|ys:1379116|ys:101628",
+   "source_url": "https://www.ysscores.com/ar/match/74857422",
+   "note": "the site match page prints no kickoff time; no time is written rather than a guessed one",
+   "kickoff_state": "time_unread",
+   "kickoff_time_unknown": true
+  },
+  {
+   "match_key": "2026-11-29|NA|ys:1426272|ys:102106",
+   "date": "2026-11-29",
+   "kickoff_utc": null,
+   "competition_ar": "كأس الكونفيدرالية",
+   "home_ar": "ريال باماكو",
+   "away_ar": "الصفاقسي",
+   "home_team_id": 1426272,
+   "away_team_id": 102106,
+   "status": "finished",
+   "score_home": 1,
+   "score_away": 4,
+   "canon": "|ys:1426272|ys:102106",
+   "source_url": "https://www.ysscores.com/ar/match/31087831",
+   "note": "the site match page prints no kickoff time; no time is written rather than a guessed one",
+   "kickoff_state": "time_unread",
+   "kickoff_time_unknown": true
   }
  ],
  "commentators_checked_at": "2026-12-05T23:01:56Z",
@@ -36994,5 +37030,5 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T10:24:32Z"
+ "updated": "2026-12-07T10:53:40Z"
 }

@@ -366,16 +366,38 @@ def build_rows(fot, ys, fm_url, ys_url, read_at):
 
 
 # ------------------------------------------------------------------ main
-def read_allowed(ko_dt, horizon_past, horizon_future, backfill_reason, has_stats):
+BACKFILL_WINDOW_H = 24
+
+
+def backfill_eligible(added_at, now_dt, has_stats):
+    """Whether a data/stats_backfill.json entry may buy a read right now.
+
+    Two conditions, and no counter: the row still has no stats, and the entry is inside the 24 hours
+    that start at its added_at. The window is what keeps the list from becoming an open loop - an
+    entry whose read comes back empty would otherwise be retried every cycle for ever, which is the
+    same disease this lane was fixed for tonight: a row that says "working on it" that nobody is
+    working on. After the window the row carries backfill_gap and stays a gap on screen.
+    An entry with no readable added_at is not eligible: the window is the safety, so it fails closed.
+    """
+    if has_stats:
+        return False
+    try:
+        added = datetime.datetime.strptime(str(added_at), '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+    except Exception:
+        return False
+    return (now_dt - added) <= datetime.timedelta(hours=BACKFILL_WINDOW_H)
+
+
+def read_allowed(ko_dt, horizon_past, horizon_future, backfill_ok, has_stats):
     """Whether this run may spend a fetch on the fixture.
 
-    Inside the window: yes. Outside it: only for a fixture named in data/stats_backfill.json, and only
-    while that fixture still has no stats - so the list can never turn into a rolling re-read of old
-    matches, and an entry that has been filled is out of the way for good.
+    Inside the window: yes. Outside it: only for a fixture whose stats_backfill.json entry is
+    eligible right now (backfill_eligible above), so the list can never turn into a rolling re-read
+    of old matches.
     """
     if ko_dt is not None and horizon_past <= ko_dt <= horizon_future:
         return True
-    return bool(backfill_reason) and not has_stats
+    return bool(backfill_ok) and not has_stats
 
 
 def main():
@@ -432,10 +454,10 @@ def main():
     try:
         bf = json.load(open(os.path.join(ROOT, 'data', 'stats_backfill.json'), encoding='utf-8'))
         for bk, bv in (bf.get('matches') or {}).items():
-            if isinstance(bv, dict) and (bv.get('reason') or '').strip():
+            if isinstance(bv, dict) and (bv.get('reason') or '').strip() and (bv.get('added_at') or '').strip():
                 backfill[str(bk)] = bv
             else:
-                print('WARN stats_backfill.json entry without a reason ignored: %s' % bk)
+                print('WARN stats_backfill.json entry without a reason or an added_at ignored: %s' % bk)
     except FileNotFoundError:
         pass
     except Exception as e:
@@ -589,13 +611,21 @@ def main():
             entry['state'] = 'no_fotmob_id'
             continue
         status = (r.get('status') or '').lower()
-        backfill_reason = (backfill.get(key) or backfill.get(key_raw) or {}).get('reason')
+        bf_entry = backfill.get(key) or backfill.get(key_raw) or {}
+        backfill_reason = bf_entry.get('reason')
+        has_stats = bool(old.get('stats'))
+        bf_ok = backfill_eligible(bf_entry.get('added_at'), NOW_DT, has_stats) if bf_entry else False
         if backfill_reason or old.get('backfill_reason'):
             # set before the window gate, so the record survives: a row read through the backfill list
             # keeps saying why it was read outside the window, otherwise the reason would vanish on the
             # very next cycle and the row would look like any other ys_only match.
             entry['backfill_reason'] = old.get('backfill_reason') or backfill_reason
-        if not read_allowed(ko_dt, horizon_past, horizon_future, backfill_reason, bool(old.get('stats'))):
+        if bf_entry and not bf_ok and not has_stats:
+            # the window closed and the read never landed: say so on the row and stop trying, instead
+            # of queueing the same fixture every cycle.
+            entry['backfill_gap'] = (old.get('backfill_gap') or
+                                     'backfill window closed with no read: %s' % (backfill_reason or 'no reason recorded'))
+        if not read_allowed(ko_dt, horizon_past, horizon_future, bf_ok, has_stats):
             # outside this file's window: keep whatever it had, never claim freshness
             continue
         if status in ('not_started', 'ns', 'postponed', 'cancelled') and not old.get('stats'):
@@ -672,7 +702,8 @@ def main():
                   'YSscores; not_started = not played yet; not_read = outside the read window of this run. '
                   'A row is rewritten only when it needs a read: a finished match is read once and kept. '
                   'backfill_reason = the row was read outside the normal window on purpose, and the reason '
-                  'is recorded in data/stats_backfill.json: an entry there buys one read only.')
+                  'is recorded in data/stats_backfill.json, where an entry is eligible for 24 hours from its '
+                  'added_at and never after; a row whose window closed with no read carries backfill_gap.')
     # ---- key reconciliation against match_channels (the match list) ----
     kept, orphans = {}, []
     dropped_no_time = []

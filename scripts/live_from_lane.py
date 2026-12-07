@@ -298,11 +298,16 @@ def append_missing(live, lane, now_iso, channel_rows):
         if not (c.get('home_name_ar') or c.get('home')) or not (c.get('away_name_ar') or c.get('away')):
             skipped_noname += 1
             continue
-        ys_match = None
+        # Owner 2026-12-07 19:56: this loop took the id out of a 365scores source ('365:<id>') and wrote it into
+        # ys_match_id. Eight of the nine ids on appended rows return 404 on ysscores and one redirects to a Belgian
+        # match, so the value was a 365scores id sitting in a field named after ys. The id is not guessed into a ys
+        # id - we do not know one - and it is kept under the name of the source that gave it. A field named ys may
+        # only hold an id that came from ys.
+        source_match = None
         for s in (t or {}).get('seen_by') or []:
             src = str((s or {}).get('source') or '')
             if src.startswith('365:'):
-                ys_match = src.split(':', 1)[1]
+                source_match = src.split(':', 1)[1]
                 break
         row = {
             'match_key': key, 'date': d, 'kickoff_utc': kick,
@@ -311,7 +316,9 @@ def append_missing(live, lane, now_iso, channel_rows):
             'stadium_ar': None, 'referee_ar': None, 'channel_ar': None, 'commentator_ar': None,
             'status': None, 'minute': None,
             'ys_home_team_id': int(hid) if hid else None, 'ys_away_team_id': int(aid) if aid else None,
-            'ys_match_id': ys_match,
+            'ys_match_id': None,
+            'source_match_id': source_match,
+            'source_match_id_source': '365scores' if source_match else None,
             'read_at_utc': gen,
             'state': 'appended_by_mirror',
             'note': ('row appended by the mirror from a lane tick dated %s: match_live carried no row for this '

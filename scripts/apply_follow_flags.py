@@ -24,6 +24,8 @@ import json
 import os
 import sys
 
+import feed_stamp
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALIAS_TABLE = os.path.join(ROOT, 'data', 'competition_alias_table.json')
 ALIAS_SCHEMA = 'competition-alias-table/5'
@@ -144,7 +146,9 @@ def apply(doc, alias_path=ALIAS_TABLE, clubs_path=CLUBS):
         # verifier's tolerance goes away. The nested alias_table/club_file objects are gone with them: the flat
         # fields carry the same facts, and the counts are stated once, under counts.
         'schema': STAMP_SCHEMA,
-        'decided_at': doc.get('updated_at') or doc.get('generated_at'),
+        # the instant the decision was made, not the file's previous marker: the build moves the marker after this
+        # runs, so reading it here made decided_at describe the build before this one
+        'decided_at': feed_stamp.now_z(),
         'alias_table_schema': alias.get('schema'),
         'alias_table_sha256': sha_of(alias_path),
         'alias_table_competitions_followed': len(followed_comps),
@@ -169,10 +173,12 @@ def main():
     doc = load(a.centre)
     stamp = apply(doc, a.alias_table, a.clubs)
     if a.write:
-        with open(a.centre, 'w', encoding='utf-8') as f:
-            json.dump(doc, f, ensure_ascii=False, indent=1)
-            f.write('\n')          # a rewrite must not strip the file's last newline; that is a diff nobody meant
-    print(json.dumps(stamp, ensure_ascii=False, indent=1))
+        # Owner 2026-12-07 (parent): a write that changes the document must move its marker in the same write. This
+        # used to dump the file raw, so a standalone run rewrote the follow_filter stamp while updated_at stayed put
+        # and the feed gate read that as a stamp that lies (match_center.json stamp_frozen at commit 33d9990).
+        changed, moved = feed_stamp.save_feed(a.centre, doc)
+        print('written %s (%s, %s)' % (os.path.relpath(a.centre, ROOT), 'changed' if changed else 'unchanged', moved))
+    print(json.dumps(doc['follow_filter'], ensure_ascii=False, indent=1))
     return 0
 
 

@@ -47,15 +47,28 @@ def apply(patch, root, dry_run=False, with_untimed_centre=False):
             continue
         row['match_key'] = new
         row['rekeyed_from'] = old
+        # Owner 2026-12-07 (parent): an op that says same_fixture is a key the row carried before its ids were
+        # resolved, and it still names this fixture - a consumer holding it must still find the row, so it stays a
+        # legacy key. Without the flag the old key named a different fixture (the namesake case) and goes in
+        # rejected_legacy_keys, where a join on it cannot land on the wrong match.
         legacy = [k for k in (row.get('legacy_keys') or []) if k != old]
+        if op.get('same_fixture'):
+            legacy = [old] + legacy
         if legacy:
             row['legacy_keys'] = legacy
         else:
             row.pop('legacy_keys', None)
-        rej = list(row.get('rejected_legacy_keys') or [])
-        if old not in rej:
-            rej.append(old)
-        row['rejected_legacy_keys'] = rej
+        if op.get('same_fixture'):
+            rej = [k for k in (row.get('rejected_legacy_keys') or []) if k != old]
+            if rej:
+                row['rejected_legacy_keys'] = rej
+            else:
+                row.pop('rejected_legacy_keys', None)
+        else:
+            rej = list(row.get('rejected_legacy_keys') or [])
+            if old not in rej:
+                rej.append(old)
+            row['rejected_legacy_keys'] = rej
         moved.append((old, new))
 
     added = []

@@ -15,7 +15,7 @@ Exit 0 always when the lane is readable; 2 when the lane is unreadable or paused
 import argparse, datetime as dt, json, os, sys, time, urllib.request
 
 from feed_stamp import save_feed
-from live_identity import rekey_rows, row_canon, row_ids
+from live_identity import rekey_rows, row_canon, row_ids, row_key
 
 DEFAULT_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
 
@@ -262,9 +262,26 @@ def main():
     if moved:
         print('rekey: %d row(s) moved to their channel key | %d ambiguous left | %d unjoinable left | %d collision(s)'
               % (len(moved), len(ambiguous), len(unjoinable), len(collisions)))
+    # owner 2026-12-07 (parent): the key comes from the ids when the row has them. rekey_rows() above moves a row to
+    # its channel row's key, and match_channels' keys are the name shape, so on its own it left every row joining the
+    # centre only through legacy_keys. A row with both ids keys on them now; a row without keeps what it had.
+    taken = {r.get('match_key') for r in live.get('rows') or []}
+    keyed = keyed_collisions = 0
     for r in live.get('rows') or []:
         hid, aid = row_ids(r, feed_by.get(r.get('match_key')))
         r['home_id'], r['away_id'] = hid, aid
+        new_key, _shape = row_key(r.get('date'), r.get('kickoff_utc'), hid, aid, r.get('match_key'))
+        if new_key and new_key != r.get('match_key'):
+            if new_key in taken:
+                # two rows one key would make two fixtures one: leave both exactly as they are and count it
+                keyed_collisions += 1
+            else:
+                taken.discard(r.get('match_key'))
+                r.setdefault('rekeyed_from', r.get('match_key'))
+                r['match_key'] = new_key
+                taken.add(new_key)
+                keyed += 1
+        r['match_key_shape'] = 'ys' if (new_key and r.get('match_key') == new_key) else 'name'
         # a row that states a kickoff and carries both ids can name its own canon; an existing canon is never rewritten
         if not r.get('canon'):
             c = row_canon(r, hid, aid)
@@ -275,6 +292,8 @@ def main():
             no_id += 1
     print('identity: rows with both ids %d | rows without %d'
           % (len(live.get('rows') or []) - no_id, no_id))
+    print('key shape: %d row(s) keyed on their ys ids | %d collision(s) left on their name key'
+          % (keyed, keyed_collisions))
     # owner 2026-12-07: the marker is derived from the content, never hand-set. A row or id change under an
     # unmoved stamp is invisible to a cache keyed on the stamp, and that has now cost us twice.
     ch, stamp = save_feed(p, live)

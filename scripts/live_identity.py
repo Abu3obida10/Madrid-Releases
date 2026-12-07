@@ -10,6 +10,8 @@ None and is counted. A guessed identity is worse than none.
 """
 import re
 
+import match_identity  # the one place the key string is formatted (match_identity.match_key)
+
 _YS = re.compile(r'ys:(\d+)')
 _KO = re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})')
 _HASH = re.compile(r'\|([xh][0-9a-f]{6})\|([xh][0-9a-f]{6})')
@@ -57,6 +59,27 @@ def row_canon(row, home_id, away_id):
     if not m:
         return None
     return '%s|%s|%s' % (m.group(1), home_id, away_id)
+
+
+def row_key(date, kickoff_utc, home_id, away_id, fallback=None):
+    """(key, shape): the centre's key shape when the row carries both ys ids, else the key it already had.
+
+    Owner 2026-12-07 (parent): build match_key from the ys ids when the row has them, and only fall back to the name
+    shape when it does not, recording which shape was used. 262 of the 285 served rows carried a non-null
+    ys_match_id and still keyed on club names, so 4 of them joined the centre by their own match_key and 277 only
+    through legacy_keys - a lookup nobody performs. That is the shared key shape abandoned while still appearing to
+    be in use, the same shape as channel_key() writing a display value into channel_id.
+
+    The shape is forward_walk.build_key's: date|HH:MM|ys:home|ys:away, HH:MM in UTC from the row's own kickoff. A
+    row with no kickoff cannot be keyed this way, so it keeps the key it had rather than inventing a time.
+    """
+    ko = _KO.match(str(kickoff_utc or ''))
+    day = date or (ko.group(1)[:10] if ko else None)
+    if home_id and away_id and ko and day:
+        # formatted by match_identity.match_key, never here: a second copy of the format is what made the served
+        # files disagree about the same fixture in the first place
+        return match_identity.match_key(day, ko.group(1), home_id, away_id), 'ys'
+    return fallback, ('name' if fallback else None)
 
 
 def rekey_map(channel_rows):

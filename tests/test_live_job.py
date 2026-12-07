@@ -72,5 +72,30 @@ class Run(unittest.TestCase):
         self.assertLessEqual(len(calls), 2)
 
 
+
+class RowKeyShape(unittest.TestCase):
+    """The hourly rebuild must not put a name key back on a row whose ids it already carries.
+
+    Owner 2026-12-07: live_job copies match_channels' key, and match_channels is name-keyed, so every hourly rebuild
+    wiped the re-key that live_from_lane had just applied. That is why a base from 10:18:49Z still keyed 284 of 285
+    rows on club names while 262 of them carried a non-null ys_match_id."""
+
+    def feed_row(self, **kw):
+        m = {'match_key': '2026-12-07|18:15|al-hilal|al-nassr', 'date': '2026-12-07',
+             'kickoff_utc': '2026-12-07T18:15:00Z', 'canon': None, 'ys_match_id': None,
+             'home_name_ar': 'الهلال', 'away_name_ar': 'النصر', 'pairs': []}
+        m.update(kw)
+        return m
+
+    def test_a_feed_row_with_ids_is_keyed_on_them(self):
+        row = L.row_from_feed(self.feed_row(canon='2026-12-07T18:15:00Z|ys:101614|ys:102145', ys_match_id='999'))
+        self.assertEqual(row['match_key'], '2026-12-07|18:15|ys:101614|ys:102145')
+        self.assertEqual(row['match_key_shape'], 'ys')
+
+    def test_a_feed_row_without_ids_keeps_the_feed_key(self):
+        row = L.row_from_feed(self.feed_row())
+        self.assertEqual(row['match_key'], '2026-12-07|18:15|al-hilal|al-nassr')
+        self.assertEqual(row['match_key_shape'], 'name')
+
 if __name__ == '__main__':
     unittest.main()

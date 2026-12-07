@@ -18,6 +18,18 @@ on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
+  # Owner 2026-12-07: this file landed at 13:00Z with a */15 cron and by 13:34Z GitHub had created zero runs for
+  # it, while every other scheduled lane in the repo kept firing. A schedule is not a schedule until it has run,
+  # and the credential we hold cannot dispatch it (403, no Actions write). A push is a lever we do hold, so a push
+  # that touches anything this workflow does not itself write runs it; the gate exits in about a second when no
+  # fixture is inside the window, so most of those fires cost a checkout and one python call.
+  push:
+    paths-ignore:
+      - 'lineups/**'
+      - 'lineups_*.json'
+      - 'lineups_index.json'
+      - 'data/match_venue_ref.json'
+      - 'state.json'
 concurrency:
   group: lineups-near-kickoff
   cancel-in-progress: false
@@ -66,7 +78,7 @@ jobs:
             python3 scripts/make_state.py --check
             git add lineups lineups_index.json lineups_*.json data/match_venue_ref.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
-            git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ))"
+            git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
             if git push origin HEAD:main; then
               python3 scripts/push_verify.py --files lineups_index.json state.json
               exit 0

@@ -58,6 +58,11 @@ the pipe into four fields.
   date, and the two ids are the same identities the normal key uses. It is a documented shape, not a fallback: the
   fallback wrote `2026-12-08|NA|had607ef5|h7070a0d7`, and `NA` in the time field is what the app cannot read.
   `scripts/match_identity.py: postponed_key()` is the one place that formats it.
+
+  **Only a postponed fixture with no time at all takes this shape. One with a real date keeps its dated key.**
+  Owner decision 2026-12-07: nine of the ten postponed fixtures already carried dated keys, and `match_stats`,
+  `match_events`, `match_h2h` and `match_details` all join on the dated shape, so re-shaping them to repair one
+  row would break nine joins. This is settled - do not reopen it.
 * **No ys key at all.** A row missing a team id cannot be keyed on the ys space and the app can form no stats key
   for it. It stays in `matches[]` so the card shows it by name, it carries `key_state: "no_team_id"`, and it is
   listed in `match_center.json` under `no_team_id` with the side that has no id, e.g.

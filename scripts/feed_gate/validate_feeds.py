@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.request
 
@@ -265,6 +266,37 @@ def parse_iso(value):
     if d.tzinfo is None:
         d = d.replace(tzinfo=dt.timezone.utc)
     return d
+
+
+STAMP_AHEAD_MINUTES = 10
+
+
+def git_dirty_paths(directory):
+    """Paths with uncommitted changes, or None when the directory is not a git checkout.
+
+    The ahead check is only honest about committed content: a file written but not yet committed
+    legitimately carries a stamp later than its last commit, and that is not a lie.
+    """
+    try:
+        out = subprocess.run(["git", "status", "--porcelain"], cwd=directory,
+                             capture_output=True, text=True, timeout=20)
+        if out.returncode != 0:
+            return None
+        return {line[3:].strip() for line in (out.stdout or "").splitlines() if line.strip()}
+    except Exception:                          # noqa: BLE001 - no git is not a failure
+        return None
+
+
+def last_commit_time(directory, name):
+    """When the bytes currently on disk were committed, or None without git history."""
+    try:
+        out = subprocess.run(["git", "log", "-1", "--format=%cI", "--", name], cwd=directory,
+                             capture_output=True, text=True, timeout=20)
+        if out.returncode != 0:
+            return None
+        return parse_iso((out.stdout or "").strip())
+    except Exception:                          # noqa: BLE001
+        return None
 
 
 def is_http(value):
@@ -1055,6 +1087,20 @@ def validate_file(name, path, spec, ctx):
             add_warning(res, "stale", 1, "stamp is %.0f minutes old (allowance %d min)"
                         % (age, spec["max_age_min"]), [res.get("stamp")])
 
+    # The opposite lie from a frozen stamp, and nobody looks for it: a stamp later than the content it
+    # describes says the file was written after itself, so its age cannot be read at all.
+    if stamp and ctx.get("dirty") is not None and name not in ctx["dirty"]:
+        committed = last_commit_time(ctx.get("dir") or ".", name)
+        if committed:
+            ahead = (stamp - committed).total_seconds() / 60.0
+            if ahead > STAMP_AHEAD_MINUTES:
+                add_error(res, "stamp_ahead", 1,
+                          "stamp reads %s, %.0f minutes after the content was committed at %s"
+                          % (res.get("stamp"), ahead,
+                             committed.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")),
+                          [res.get("stamp")])
+                res["status"] = "fail"
+
     required = spec["required"]
     for _key, row in rows:
         present = [f for f in required if nonempty(row.get(f))]
@@ -1227,7 +1273,8 @@ def main(argv=None):
     sample = a.sample if a.sample is not None else limits.get("crest_sample", 10)
 
     wanted = [n.strip() for n in a.only.split(",") if n.strip()] or list(SPECS)
-    ctx = {"now": now_utc(), "sample": 0 if a.no_http else sample, "offline": a.no_http}
+    ctx = {"now": now_utc(), "sample": 0 if a.no_http else sample, "offline": a.no_http,
+           "dir": a.dir, "dirty": git_dirty_paths(a.dir)}
 
     ch_path = os.path.join(a.dir, "channels_frequencies.json")
     channels_doc = None

@@ -12,7 +12,7 @@ Exit 0 = ok, 1 = a check failed, 2 = coverage regressed against the baseline.
 
 | severity | meaning | examples |
 | --- | --- | --- |
-| **error** (fails the run) | something wrong reaches a screen | a file whose content changed since the last run while its stamp stayed identical, em/en dash where a value belongs, `غير معروف` or `unknown` or `-` or `N/A`, empty string instead of null, duplicate match key, timestamp that does not parse or falls outside the window, score/minute/shirt that is not an integer in range (a `-1` goal), a stat that is a number in one row and `"59%"` in the next, a crest or photo that is not an http(s) URL, a crest URL that does not answer with an image, a broadcast frequency that is not in `channels_frequencies.json` for that channel, a channel name that does not resolve, a builder template leaked into a line (`• [ ]`) |
+| **error** (fails the run) | something wrong reaches a screen | a file whose content changed since the last run while its stamp stayed identical, a stamp later than the commit that carries the content, em/en dash where a value belongs, `غير معروف` or `unknown` or `-` or `N/A`, empty string instead of null, duplicate match key, timestamp that does not parse or falls outside the window, score/minute/shirt that is not an integer in range (a `-1` goal), a stat that is a number in one row and `"59%"` in the next, a crest or photo that is not an http(s) URL, a crest URL that does not answer with an image, a broadcast frequency that is not in `channels_frequencies.json` for that channel, a channel name that does not resolve, a builder template leaked into a line (`• [ ]`) |
 | **metric** (fails only when it gets worse than the baseline) | a backlog, not a bad refresh | past matches with no score, empty `stats[]` sections, team ids with no crest, headlines cut with an ellipsis, stale statuses |
 | **warning** | freshness and prose | a stamp older than the file's allowance, a dash used as punctuation inside a note or a headline, a file that is announced but not published |
 
@@ -77,6 +77,13 @@ Each run records, in `health/history.json`, every file's `sha256` and its stamp 
 compares: if the bytes differ from the previous run while the stamp reads exactly the same, the file
 is failing `stamp_frozen` (an error, not a warning), because the one thing it is telling the reader
 about itself is untrue. If the bytes moved and the stamp moved with them, there is nothing to say.
+
+The opposite lie is checked too, and it is the one nobody looks for: a stamp later than the content
+it describes. In a git checkout the gate reads the commit that last changed each file and fails
+`stamp_ahead` when the stamp sits more than ten minutes after it, because a file cannot have been
+written after the commit that carries it. Files with uncommitted changes are skipped, since a stamp
+ahead of the last commit is normal while a file is still being written, and a directory that is not
+a checkout skips the check entirely.
 
 Two limits worth knowing. A file with no stamp at all cannot be checked this way (`crests_by_id.json`
 carries none), and the first run after a fresh history has nothing to compare against, so the check

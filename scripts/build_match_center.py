@@ -1035,7 +1035,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['away_team_id'] = team_id_from_canon(ch.get('canon'), 'away')
         rec['home_fotmob_id'] = ch.get('fotmob_home_id')
         rec['away_fotmob_id'] = ch.get('fotmob_away_id')
-        rec['status'] = ch.get('match_state')
+        # a row added here carries the same three fields every other row carries: without them the app gets a
+        # fixture whose status and state are null while its neighbours say single-source and not_started.
+        # Owner 2026-12-07: ch['match_state'] is the live state and is usually null; the published status is
+        # ch['status'].
+        rec['status'] = ch.get('match_state') or ch.get('status')
+        rec['state'] = ch.get('state_default')
+        rec['source'] = 'match_channels_projection'
         rec['scorers'] = {'home': [], 'away': []}
         rec['legacy_keys'] = [a for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])) if a] or None
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))

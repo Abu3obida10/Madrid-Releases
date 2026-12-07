@@ -2025,9 +2025,27 @@ def main(argv=None):
              ' '.join('%s=%d' % kv for kv in sorted(label_channel_gaps.counts.items()))))
 
     _ff = apply_follow_flags.apply(doc)
-    print('follow flags: shown %d, hidden %d, unclassified %d (alias %s, clubs %s)'
-          % (_ff['shown'], _ff['hidden'], _ff['unclassified'],
-             _ff['alias_table']['sha256'][:12], _ff['club_file']['sha256'][:12]))
+    # The numbers below are counted from the rows this build is about to write, not echoed from the stamp: a log
+    # line that repeats the stamp can only ever agree with itself, which is how this one kept printing numbers
+    # nobody had checked. The stamp's own counts must equal them, and a key the stamp no longer carries raises
+    # with its name instead of being read under an older spelling.
+    _counted = {True: 0, False: 0, None: 0}
+    _reasons = {}
+    for _row in doc['matches']:
+        _counted[_row.get('followed')] += 1
+        _reason = _row.get('follow_reason')
+        _reasons[_reason] = _reasons.get(_reason, 0) + 1
+    _stamp_counts = _ff['counts']
+    if (_counted[True], _counted[False], _counted[None]) != (
+            _stamp_counts['followed'], _stamp_counts['not_followed'], _stamp_counts['unclassified']):
+        raise ValueError('follow flags disagree with the stamp: rows say shown %d hidden %d unclassified %d, '
+                         'stamp says %d/%d/%d'
+                         % (_counted[True], _counted[False], _counted[None], _stamp_counts['followed'],
+                            _stamp_counts['not_followed'], _stamp_counts['unclassified']))
+    print('follow flags: shown %d, hidden %d, unclassified %d (%s) alias %s, clubs %s, schema %s'
+          % (_counted[True], _counted[False], _counted[None],
+             ' '.join('%s=%d' % kv for kv in sorted(_reasons.items(), key=lambda kv: str(kv[0]))),
+             _ff['alias_table_sha256'][:12], _ff['clubs_sha256'][:12], _ff['schema']))
 
     if want_array:
         with_array = sum(1 for r in doc['matches'] if r.get('channels'))

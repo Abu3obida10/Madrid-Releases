@@ -225,7 +225,11 @@ def build(directory, ours, operator=None):
                             'kingofsat_candidates': cands,
                             'operator_candidates': len((operator or {}).get(ch.get('channel_id')) or [])})
         channels.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
-                         'match_key': key, 'candidates': cands, 'source_count': count,
+                         # Owner 2026-12-07 (parent): this is the KingOfSat name the channel row was matched
+                         # under, not a match key. It was called match_key and carried values like "sharjah 2" -
+                         # a channel name in a field named after fixtures. Nothing reads it as a key; the name is
+                         # now honest, and a reader can never join on it by mistake.
+                         'channel_match_key': key, 'candidates': cands, 'source_count': count,
                          'entries': [{'position': g['entry'].get('position'),
                                       'frequency_mhz': freq_mhz(g['entry']),
                                       'polarity': g['entry'].get('polarity'),

@@ -143,6 +143,12 @@ SPECS = {
         "enum_paths": ["confidence", "covered_by"],
         "kickoff_fields": [],
         "key_has_kickoff": True,
+        # The clock only exists while the match is being played. A row outlives its clock: the lane keeps
+        # every fixture it has seen and strips the minute at FT (worker 2026-12-06T18:00Z, minute_at kept as
+        # the evidence it was ticking). Coverage of `minute` is therefore asked of these rows only, and the
+        # finished rows are counted and reported beside them. See check_in_play_clock.
+        "in_play": ("LIVE", "HT"),
+        "clock_field": "minute",
         "max_age_min": 120,     # a mirror: the repo copy runs up to an hour behind the worker
         # Exempt from stamp_ahead (parent 2026-12-07): generated_utc is deliberately the lane's own generation
         # time and this repo copy is a mirror written later, so a stamp behind the commit is the honest
@@ -1470,8 +1476,40 @@ CUSTOM = {
 
 # ---------------------------------------------------------------- file driver
 
+def check_in_play_clock(res, rows, spec):
+    """Every row in play carries its clock. A row that is over does not, and that is not a loss.
+
+    A minute is a clock: it exists while the match is being played, and it stops existing when the match
+    ends. live_ticks holds a row for every fixture it has seen, so most of its rows are FT, and the lane
+    strips the minute at FT by design (worker 2026-12-06T18:00Z: kept before that, stripped after, with
+    minute_at left behind as the evidence it was ticking).
+
+    Counting those rows against a baseline taken before that change made the count fall every time a match
+    ended - 87 -> 84 on 2026-12-07 while 21 matches finished that night - and it could only ever fall, so
+    the check could not tell a lost clock from a finished match. The failure is asked of the population that
+    can answer it: a row in play with no minute is a lost clock, and fails here, whatever the baseline says.
+    The finished rows are counted in the metrics and named in the report, so a change to the strip rule
+    still shows on the run page instead of being discovered weeks later.
+    """
+    playing = tuple(str(x).upper() for x in (spec.get("in_play") or ()))
+    clock = spec.get("clock_field") or "minute"
+    in_play = [(k, r) for k, r in rows if str(r.get("status") or "").upper() in playing]
+    missing = [str(k) for k, r in in_play if not nonempty(field_value(r, clock))]
+    done = [(k, r) for k, r in rows if str(r.get("status") or "").upper() not in playing]
+    done_with = sum(1 for _k, r in done if nonempty(field_value(r, clock)))
+    res["metrics"]["in_play_rows"] = {"count": len(in_play)}
+    res["metrics"]["in_play_with_clock"] = {"count": len(in_play) - len(missing)}
+    res["metrics"]["finished_with_clock"] = {"count": done_with}
+    res["metrics"]["finished_without_clock"] = {"count": len(done) - done_with}
+    if missing:
+        add_error(res, "in_play_no_clock", len(missing),
+                  "%d row(s) in play carry no %s: %s" % (len(missing), clock, ", ".join(missing[:6])),
+                  missing[:50])
+        res["status"] = "fail"
+
+
 def validate_file(name, path, spec, ctx):
-    res = {"status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
+    res = {"file": name, "status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
            "fields": {}, "metrics": {}, "errors": [], "warnings": []}
     if not os.path.exists(path):
         if spec.get("required_present", True):
@@ -1574,6 +1612,9 @@ def validate_file(name, path, spec, ctx):
     # with nothing in them is the short side, and the baseline already carries every key.
     res.setdefault("sets", {})["empty_rows"] = sorted({str(k) for k, _ in rows} - set(content_keys))
     res["complete_ratio"] = round(res["complete"] / len(rows), 4) if rows else 0.0
+    if spec.get("in_play"):
+        check_in_play_clock(res, rows, spec)
+        res["clock_field"] = spec.get("clock_field") or "minute"
 
     check_text_hygiene(res, rows, spec)
     if spec.get("key"):
@@ -1852,6 +1893,7 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                         "detail": "records %d -> %d and the rows carrying content %d -> %d: the rows that left "
                                   "carried nothing"
                                   % (b_rec, n_rec, b_cr_rec, now_cov.get("content_records", 0))})
+    clock_field = res.get("clock_field")
     for f, b in (base_cov.get("fields") or {}).items():
         if f not in now_cov["fields"]:
             continue
@@ -1865,6 +1907,23 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
         by_content = b_cf is not None and n_cf is not None
         if by_content:
             b_c, n_c = b_cf, n_cf
+        if clock_field and f == clock_field:
+            # A clock is not a value a row keeps: see check_in_play_clock. The rows that can answer "did we
+            # lose a clock" are the rows in play, and they fail there. This line keeps the whole-file count
+            # and the finished rows on the run page, so a change to the strip rule is visible the day it
+            # changes instead of three weeks later.
+            m = res.get("metrics") or {}
+            reports.append({"check": "clock_field_out_of_play",
+                            "detail": "%s carried by %d -> %d of the rows with content; this field is a clock, so "
+                                      "the count that fails is the rows in play: %d of %d carry it. Finished rows: "
+                                      "%d carry it, %d carry none (records %d -> %d)"
+                                      % (f, b_c, n_c,
+                                         (m.get("in_play_with_clock") or {}).get("count", 0),
+                                         (m.get("in_play_rows") or {}).get("count", 0),
+                                         (m.get("finished_with_clock") or {}).get("count", 0),
+                                         (m.get("finished_without_clock") or {}).get("count", 0),
+                                         b_rec, n_rec)})
+            continue
         if b_c and n_c < b_c - 1:
             if by_content:
                 out.append({"check": "field_lost_records",

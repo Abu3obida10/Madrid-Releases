@@ -115,14 +115,27 @@ The remaining 44 are not a stats defect - see the next section.
 
 ## The 46 match_center rows with no team id
 
-44 of the 366 stats rows belong to a `match_center` row with no `home_team_id` and/or no `away_team_id`. The app cannot
-form the key for those fixtures either, so no stats key can reach them: 14 rows miss an away id, 8 a home id, 22 both.
-46 centre rows are affected; two of them carry no stats row.
+44 of the 366 stats rows belong to a `match_center` row with no `home_team_id` and/or no `away_team_id`. The app
+cannot form the key for those fixtures either, so no stats key can reach them: 14 rows miss an away id, 8 a home id,
+22 both. 46 centre rows are affected; two of them carry no stats row.
 
-They are not blank by accident. `build_match_center.py` leaves a team id empty on purpose when the id its `match_key`
-names and the id its `canon` names disagree - "nothing drawn beats the wrong badge" - and every affected row carries
-`home_team_id_source`/`away_team_id_source`, with a `*_refused` note on ten of them. The rest are `stub_channel_only`
-rows built from the channel list, where the canon never named either side.
+The cause is not one thing, and "the two disagree, so the id was withheld" is true for seven of them and misleading
+for the rest. Classified by the shape of the row's `canon` (which is `<kickoff>` plus two sides, each either
+`ys:<id>` or `n:<name>`):
 
-Reaching 366 of 366 means establishing those ids fixture by fixture. That is identity work, not a rekey, and nothing
-here invents an id to make the count go up.
+| canon shape | rows | what is actually missing |
+| --- | --- | --- |
+| `n:name` + `n:name` | 22 | no identity at all: neither side was ever given an id. Nothing to resolve, the ids have to be sourced. |
+| `ys:id` + `n:name` | 12 | one side has an id, the other is a name only. Absent, not withheld. |
+| `n:name` + `ys:id` | 3 | the same, reversed. |
+| `ys:id` + `ys:id` | 7 | the only real conflicts: both sides carry an id and at least one differs from the id the stats row's key names. |
+
+So 37 of the 44 need an id sourced and 7 are disagreements. For those seven, filling the centre's ids from the canon
+does not by itself fix the join: the app would then compute a key from the canon's ids, and that still would not
+equal the key the stats row carries. They need either the stats row regenerated on the canon's ids or the canon
+corrected - a decision about which id set is the fixture's identity, not a fill. `build_match_center.py`'s refusal
+path exists for exactly this case, and one of the seven is the CAF fixture its own comment describes: `ys:2529`, the
+Saudi Al Hilal, named against `ys:102769`, Al Hilal Omdurman.
+
+Reaching 366 of 366 therefore means sourcing 37 ids and settling 7 identities. Nothing here invents an id to make the
+count go up.

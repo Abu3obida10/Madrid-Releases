@@ -515,14 +515,37 @@ def load_freq_index():
 
 
 def channels_for(rec, sat_by_ident, freq_idx):
-    """The broadcasters this match can prove, each with the transponders of its channel.
+    """The broadcasters this match carries, each with the transponders of its channel.
 
-    Nothing is invented: an entry exists only when the satellite layer names the broadcaster for this match, and
-    its satellites[] holds only transponders a source gave us. A channel we know with no transponder keeps its
-    entry with an empty satellites[] - the card shows the channel and says no satellite, rather than a guess.
+    Owner 2026-12-07, reading B: the tab asks which channel carries the match, then the others on other
+    satellites. A row whose own channel fields name a broadcaster keeps that broadcaster as an entry even when no
+    source proves which transponder it sits on - the card shows the channel and no satellite line, which is what
+    the row already says. Nothing is invented either way: a satellite enters satellites[] only when a source gave
+    it, a platform carries no frequency at all, and an entry with nothing known keeps an empty satellites[].
     """
     k = ident(rec.get('date'), rec.get('home_ar'), rec.get('away_ar'))
-    entries, seen = [], set()
+    entries, by_name = [], {}
+
+    def add(name, sats, channel_id=None, kind=None, platform=None, scope=None, commentator=None):
+        n = norm(name)
+        if not n:
+            return
+        cur = by_name.get(n)
+        if cur is None:
+            cur = {'name': name, 'channel_id': channel_id, 'kind': kind, 'platform': platform,
+                   'scope': scope, 'commentator_ar': commentator, 'satellites': []}
+            by_name[n] = cur
+            entries.append(cur)
+        for s in sats:
+            sig = (s.get('satellite'), s.get('position'), s.get('frequency_mhz'), s.get('polarity'))
+            if not any((x.get('satellite'), x.get('position'), x.get('frequency_mhz'), x.get('polarity')) == sig
+                       for x in cur['satellites']):
+                cur['satellites'].append(s)
+        for fld, val in (('channel_id', channel_id), ('kind', kind), ('platform', platform),
+                         ('scope', scope), ('commentator_ar', commentator)):
+            if cur.get(fld) in (None, '') and val not in (None, ''):
+                cur[fld] = val
+
     for b in sat_by_ident.get(k) or []:
         name = (b.get('channel') or '').strip()
         if not name:
@@ -533,17 +556,21 @@ def channels_for(rec, sat_by_ident, freq_idx):
             sats = [{'satellite': b.get('satellite'), 'position': b.get('position'),
                      'frequency_mhz': b.get('frequency_mhz'), 'polarity': b.get('polarity'),
                      'encryption': b.get('encryption')}]
-        key = (name, sats[0].get('position') if sats else None)
-        if key in seen:
+        add(name, sats, b.get('channel_id') or f.get('channel_id'), b.get('channel_kind') or f.get('kind'),
+            b.get('platform'), b.get('broadcast_scope'), b.get('commentator_ar'))
+
+    primary = rec.get('channel_primary') if isinstance(rec.get('channel_primary'), str) else ''
+    named = [primary]
+    for fld in ('channel_alt', 'channel_others'):
+        v = rec.get(fld)
+        named += [v] if isinstance(v, str) else [x for x in (v or []) if isinstance(x, str)]
+    for name in named:
+        name = (name or '').strip()
+        if not name:
             continue
-        seen.add(key)
-        entries.append({'name': name,
-                        'channel_id': b.get('channel_id') or f.get('channel_id'),
-                        'kind': b.get('channel_kind') or f.get('kind'),
-                        'platform': b.get('platform'),
-                        'scope': b.get('broadcast_scope'),
-                        'commentator_ar': b.get('commentator_ar'),
-                        'satellites': sats})
+        f = freq_idx.get(norm(name)) or {}
+        add(name, list(f.get('satellites') or []), f.get('channel_id'), f.get('kind'), None, None,
+            rec.get('commentator_ar') if norm(name) == norm(primary) else None)
     return entries
 
 

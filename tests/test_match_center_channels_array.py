@@ -51,10 +51,11 @@ class Build(unittest.TestCase):
         self.assertEqual([e['name'] for e in out], ['بي إن سبورت 2', 'الكأس 6'])
 
     def test_a_broadcast_with_no_channel_name_is_not_an_entry(self):
-        self.assertEqual(bmc.channels_for(row(), sat_layer([{'commentator_ar': 'x'}, {'channel': '  '}]), {}), [])
+        self.assertEqual(bmc.channels_for(row(channel_primary=None), sat_layer([{'commentator_ar': 'x'},
+                                                                               {'channel': '  '}]), {}), [])
 
     def test_a_channel_with_no_transponder_keeps_the_channel_and_no_satellite(self):
-        out = bmc.channels_for(row(), sat_layer([{'channel': 'تطبيق ثمانية'}]), {})
+        out = bmc.channels_for(row(channel_primary=None), sat_layer([{'channel': 'تطبيق ثمانية'}]), {})
         self.assertEqual(len(out), 1)
         self.assertEqual(out[0]['satellites'], [])
 
@@ -64,9 +65,39 @@ class Build(unittest.TestCase):
                                                   'polarity': 'V', 'encryption': 'Clear'}]), {})
         self.assertEqual(out[0]['satellites'][0]['frequency_mhz'], 12000)
 
-    def test_a_match_the_layer_does_not_know_gets_nothing(self):
-        self.assertEqual(bmc.channels_for(row(away_ar='فريق آخر'), sat_layer([{'channel': 'بي إن سبورت 2'}]),
-                                          freq_index()), [])
+    def test_a_row_the_layer_does_not_know_keeps_its_channel_with_its_transponders(self):
+        out = bmc.channels_for(row(away_ar='فريق آخر'), sat_layer([{'channel': 'بي إن سبورت 2'}]), freq_index())
+        self.assertEqual([e['name'] for e in out], ['بي إن سبورت 2'])
+        self.assertEqual([s['position'] for s in out[0]['satellites']], ['26.0E', '8.0W'])
+
+    def test_a_row_channel_nobody_can_place_keeps_the_channel_and_no_satellite(self):
+        out = bmc.channels_for(row(away_ar='فريق آخر', channel_primary='منصة شاشا'), {}, {})
+        self.assertEqual([(e['name'], e['satellites']) for e in out], [('منصة شاشا', [])])
+
+    def test_a_row_with_no_channel_and_no_layer_gets_nothing(self):
+        self.assertEqual(bmc.channels_for(row(channel_primary=None), {}, {}), [])
+
+    def test_the_alt_and_others_join_the_array_after_the_primary(self):
+        out = bmc.channels_for(row(channel_alt='TIME Sport (free terrestrial, Egypt)',
+                                   channel_others=['الكأس 6']), {}, {})
+        self.assertEqual([e['name'] for e in out],
+                         ['بي إن سبورت 2', 'TIME Sport (free terrestrial, Egypt)', 'الكأس 6'])
+        self.assertTrue(all(e['satellites'] == [] for e in out))
+
+    def test_the_same_channel_from_both_sides_is_one_entry(self):
+        out = bmc.channels_for(row(), sat_layer([{'channel': 'بي إن سبورت 2'}]), freq_index())
+        self.assertEqual(len(out), 1)
+
+    def test_the_commentator_rides_the_primary_only(self):
+        out = bmc.channels_for(row(channel_alt='TIME Sport', commentator_ar='حسن'), {}, {})
+        self.assertEqual([e['commentator_ar'] for e in out], ['حسن', None])
+
+    def test_a_platform_keeps_its_kind_and_carries_no_frequency(self):
+        idx = freq_index()
+        idx[bmc.norm('stc tv')] = {'channel_id': 'stc-tv', 'kind': 'app', 'app_only': True, 'satellites': []}
+        out = bmc.channels_for(row(channel_primary='stc tv'), {}, idx)
+        self.assertEqual(out[0]['kind'], 'app')
+        self.assertEqual(out[0]['satellites'], [])
 
 
 class Guard(unittest.TestCase):

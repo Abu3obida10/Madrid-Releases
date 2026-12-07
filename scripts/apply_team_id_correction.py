@@ -124,7 +124,7 @@ def apply_to_channels(doc, c):
 
 
 def apply_to_centre(doc, c):
-    r = find_row(doc.get('matches') or [], [c.get('match_key'), c.get('stats_from')])
+    r = find_row(doc.get('matches') or [], [c.get('match_key'), c.get('key_to'), c.get('stats_from')])
     if r is None:
         return 'refused', 'no match_center row for %s' % c.get('match_key')
     wanted = entry_sides(c)
@@ -135,9 +135,14 @@ def apply_to_centre(doc, c):
         if named_to is not None and named_to != tid:
             return 'refused', ('entry binds ys:%d on the %s side but canon_to names ys:%d: the id and the canon it '
                                'writes would disagree' % (tid, side, named_to))
+    id_from = c.get('id_from')
     for side, tid in wanted:
         cur = r.get(side + '_team_id')
-        if cur not in (None, tid):
+        if id_from is not None:
+            if cur not in (int(id_from), tid):
+                return 'refused', ('%s_team_id is %r, entry says it replaces %d'
+                                   % (side, cur, int(id_from)))
+        elif cur not in (None, tid):
             return 'refused', '%s_team_id is %r, entry expects null or %d' % (side, cur, tid)
         named = side_id(r.get('canon'), side)
         if named is not None and named != tid and not c.get('canon_from'):
@@ -146,6 +151,12 @@ def apply_to_centre(doc, c):
     if c.get('canon_to') and sides(r.get('canon')) != sides(c['canon_to']):
         if c.get('canon_from') and sides(r.get('canon')) != sides(c['canon_from']):
             return 'refused', 'canon is %r, entry expects %r' % (r.get('canon'), c['canon_from'])
+    key_to = c.get('key_to')
+    if key_to:
+        if r.get('match_key') == key_to:
+            key_to = None
+        elif r.get('match_key') != c.get('match_key'):
+            return 'refused', 'row key is %r, entry expects %r' % (r.get('match_key'), c.get('match_key'))
     changed = []
     for side, tid in wanted:
         if r.get(side + '_team_id') == tid:
@@ -158,6 +169,14 @@ def apply_to_centre(doc, c):
         before = r.get('canon')
         r['canon'] = rewrite_canon(r.get('canon'), sides(c['canon_to']))
         changed.append('canon %s -> %s' % (before, r['canon']))
+    if key_to:
+        old = r['match_key']
+        r['match_key'] = key_to
+        legacy = list(r.get('legacy_keys') or [])
+        if old not in legacy:
+            legacy.append(old)
+        r['legacy_keys'] = legacy
+        changed.append('match_key %s -> %s (old key kept in legacy_keys)' % (old, key_to))
     if c.get('note'):
         r['team_id_note'] = c['note']
     if not changed:
@@ -224,19 +243,28 @@ def apply_entry(docs, c):
 
 def proof(docs, c):
     """The app's key for the centre row against the key the stats row carries."""
-    centre = find_row(docs['centre'].get('matches') or [], [c.get('match_key'), c.get('stats_from')])
+    centre = find_row(docs['centre'].get('matches') or [],
+                      [c.get('match_key'), c.get('key_to'), c.get('stats_from')])
     if centre is None:
         return '%s | no centre row' % c.get('patch')
     app = app_stats_key(centre)
-    carried = [r.get('match_key') for r in (docs['stats'].get('matches') or [])
-               if r.get('match_key') == c.get('stats_to')]
-    if not carried:
-        for r in (docs['stats'].get('matches') or []):
-            if c.get('stats_to') in (r.get('rekeyed_from') or []):
-                carried.append(r.get('match_key'))
-    carried = carried[0] if carried else None
-    return '%s | app computes %s | stats carries %s | %s' % (
-        c.get('patch'), app, carried, 'EQUAL' if app and app == carried else 'NOT EQUAL')
+    carried = None
+    for r in docs['stats'].get('matches') or []:
+        if r.get('match_key') == app:
+            carried = r.get('match_key')
+            break
+    old = c.get('stats_from')
+    if carried is None and old:
+        for r in docs['stats'].get('matches') or []:
+            kept = r.get('rekeyed_from') or []
+            if not isinstance(kept, list):
+                kept = [kept]
+            if old in kept or r.get('match_key') == old:
+                carried = r.get('match_key')
+                break
+    return '%s | %s | app computes %s | stats carries %s | %s' % (
+        c.get('patch'), centre.get('match_key'), app, carried,
+        'EQUAL' if app and app == carried else 'NOT EQUAL')
 
 
 def main(argv):

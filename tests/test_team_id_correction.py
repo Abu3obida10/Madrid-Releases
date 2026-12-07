@@ -92,6 +92,43 @@ class CentreTest(unittest.TestCase):
         self.assertEqual(status, 'already')
 
 
+class IdMoveAndKeyMoveTest(unittest.TestCase):
+    def test_id_from_moves_a_wrong_id(self):
+        doc = centre_doc()
+        doc['matches'][0]['home_team_id'] = 2529
+        c = dict(CORR)
+        c['id_from'] = 2529
+        self.assertEqual(fix.apply_to_centre(doc, c)[0], 'ok')
+        self.assertEqual(doc['matches'][0]['home_team_id'], 102769)
+
+    def test_id_from_refuses_when_the_row_carries_another_id(self):
+        doc = centre_doc()
+        doc['matches'][0]['home_team_id'] = 1111
+        c = dict(CORR)
+        c['id_from'] = 2529
+        self.assertEqual(fix.apply_to_centre(doc, c)[0], 'refused')
+        self.assertEqual(doc['matches'][0]['home_team_id'], 1111)
+
+    def test_key_to_moves_the_row_key_and_keeps_the_old_one(self):
+        doc = centre_doc()
+        old = '2026-11-29|19:00|ys:101714|ys:164919'
+        doc['matches'][0]['match_key'] = old
+        c = dict(CORR)
+        c['match_key'] = old
+        c['key_to'] = '2026-11-29|19:00|ys:102769|ys:164919'
+        self.assertEqual(fix.apply_to_centre(doc, c)[0], 'ok')
+        self.assertEqual(doc['matches'][0]['match_key'], c['key_to'])
+        self.assertIn(old, doc['matches'][0]['legacy_keys'])
+
+    def test_key_to_refuses_when_the_row_is_not_on_the_key_the_entry_names(self):
+        doc = centre_doc()
+        doc['matches'][0]['match_key'] = '2026-11-29|19:00|ys:777|ys:164919'
+        c = dict(CORR)
+        c['match_key'] = '2026-11-29|19:00|ys:101714|ys:164919'
+        c['key_to'] = '2026-11-29|19:00|ys:102769|ys:164919'
+        self.assertEqual(fix.apply_to_centre(doc, c)[0], 'refused')
+
+
 class ChannelsTest(unittest.TestCase):
     def test_moves_the_canon_and_records_the_source(self):
         doc = channels_doc()

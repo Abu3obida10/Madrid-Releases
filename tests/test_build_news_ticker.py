@@ -53,3 +53,40 @@ class TickerTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class ServedSourceHealth(unittest.TestCase):
+    """The app reads news.json and nothing else: the source health has to be in there.
+
+    Owner 2026-12-07 (parent): a status file under health/ is unreachable to the app, because the worker serves root
+    names only. So the served ticker file carries the health of its own sources, and a channel that failed is named
+    with its error rather than only thinning the strip.
+    """
+
+    def setUp(self):
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'news.json')
+        with open(path, encoding='utf-8') as f:
+            self.doc = json.load(f)
+
+    def test_the_served_file_carries_source_health(self):
+        h = self.doc.get('source_health') or {}
+        for field in ('checked_at', 'ok', 'channels_read', 'channels_total', 'failed'):
+            self.assertIn(field, h)
+        self.assertIsInstance(h['failed'], list)
+        self.assertEqual(h['ok'], not h['failed'])
+
+    def test_every_source_is_named_and_a_failure_carries_its_reason(self):
+        sources = self.doc.get('sources')
+        self.assertIsInstance(sources, list)
+        self.assertTrue(sources, 'the served file must say which sources it read')
+        for s in sources:
+            self.assertTrue(s.get('name'))
+            self.assertTrue(str(s.get('url') or '').startswith('https://t.me/s/'))
+            if not s.get('ok'):
+                self.assertTrue(str(s.get('error') or '').strip(), s.get('name'))
+
+    def test_the_counts_agree_with_the_list(self):
+        h = self.doc['source_health']
+        self.assertEqual(len(self.doc['sources']), h['channels_total'])
+        self.assertEqual(h['channels_read'], sum(1 for s in self.doc['sources'] if s.get('ok')))
+        self.assertEqual(h['failed'], sorted(s['name'] for s in self.doc['sources'] if not s.get('ok')))
+

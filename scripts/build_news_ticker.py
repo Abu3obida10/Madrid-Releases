@@ -195,12 +195,26 @@ def main(argv):
     # display window. A file refreshed two minutes ago whose newest headline is three hours old is a healthy feed in a
     # quiet hour, so hiding on newest_item_at would blank the strip every night for no reason.
     newest = max((i['published_at'] for i in items), default=None)
+    # Owner 2026-12-07 (parent): the source health rides in the file the app reads. The worker serves root names
+    # only, so a status file under health/ is unreachable to the app whatever it says; news.json is served and is
+    # what the diagnostics screen already opens. One line per source, so a channel that stops posting is visible
+    # by name instead of only as a thinner strip.
+    failed = sorted(n for n, v in per.items() if not v.get('ok'))
+    sources = [{'name': n, 'url': 'https://t.me/s/%s' % n, 'ok': bool(v.get('ok')),
+                'items': v.get('items_kept'), 'newest': v.get('newest'), 'error': v.get('error')}
+               for n, v in sorted(per.items())]
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'newest_item_at': newest,
            'max_age_minutes': WINDOW_H * 60,
            'note': ('Home-screen news ticker. One line per item, Arabic, newest first, last 24 hours, '
-                    'no duplicates. title_ar is the line the ticker shows; published_at is UTC ISO.'),
+                    'no duplicates. title_ar is the line the ticker shows; published_at is UTC ISO. '
+                    'source_health and sources say which channels this run read and which failed; '
+                    'refreshed_at is when this build ran, newest_item_at is the newest headline.'),
+           'source_health': {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': not failed,
+                             'channels_read': len(per) - len(failed), 'channels_total': len(CHANNELS),
+                             'failed': failed},
+           'sources': sources,
            'items': items}
     log = {'run_at': doc['updated_at'], 'window_hours': WINDOW_H,
            'channels': per, 'items': log_items,

@@ -31,10 +31,26 @@ jobs:
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -m "live: commentator_ar refresh"
           B="${GITHUB_REF_NAME}"
           git checkout -B "$B"
-          for i in 1 2 3; do git pull --rebase -X theirs origin "$B" && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push origin "$B" && exit 0; sleep 5; done
+          # 2026-12-07 06:54Z: this loop merged on a lost race. A generated file has no merge, and this lane's
+          # product is the only copy of what commentator_job just read, so it is carried across the reset rather
+          # than re-scraped.
+          for i in 1 2 3; do
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            git add -A
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "live: commentator_ar refresh"
+            if git push origin "$B"; then
+              python3 scripts/push_verify.py --files state.json
+              exit 0
+            fi
+            keep=$(git diff --name-only HEAD^ HEAD)
+            rm -rf /tmp/keep && mkdir -p /tmp/keep
+            for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; done
+            git fetch -q origin "$B" && git reset -q --hard origin/"$B"
+            for f in $keep; do mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; done
+            sleep 5
+          done
           exit 1

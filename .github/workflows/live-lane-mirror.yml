@@ -34,8 +34,23 @@ jobs:
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -m "live-lane: match_live status/score and live_ticks from the worker lane"
-          for i in 1 2 3; do git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0; sleep 5; done
+          # 2026-12-07 06:54Z: this loop merged on a lost race, so a mangled merge was amended in and published.
+          # A generated file has no merge: a lost race throws the build away and re-reads the worker lane, which is
+          # what this step mirrors, on the new base.
+          for i in 1 2 3; do
+            if [ "$i" -gt 1 ]; then
+              sleep 5
+              git fetch -q origin main && git reset -q --hard origin/main
+              python3 scripts/live_from_lane.py
+            fi
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            git add -A
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files match_live.json live_ticks.json state.json
+              exit 0
+            fi
+          done
           exit 1

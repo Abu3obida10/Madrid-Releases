@@ -1,8 +1,14 @@
-"""The competition_standings thinning guard: it must catch a real loss and ignore a diagnostic or a re-sort.
+"""The competition_standings thinning guard: it must catch a real loss and allow a build that loses nothing.
 
-Owner 2026-12-07: the guard fired on a build where nothing was lost - the published_table.diff diagnostic list
-emptied because the sources agreed. It also had to stop reacting to crests moving with their teams when a table
-is re-sorted. Both exceptions are narrow: every other field still counts.
+The guard is a plain count of non-null leaves compared before and after a write, and a write is refused when
+the count would drop. It carries no field exceptions: an earlier attempt to skip the published_table.diff
+diagnostic and to tolerate crests moving with their teams was reverted on 2026-12-07, so a build that empties
+a diagnostic list is refused like any other loss and the remedy is to keep the file whole, not to widen the
+guard. Changing the guard is the guard owner's call, not this test's.
+
+2026-12-07: the renames guard_nonnull -> nonnull and crest_teams -> crest_for (dropped, crests are read off
+the source team id) left four tests pointing at names that no longer exist, so the suite was red. The tests
+below are written against the functions the module actually exports.
 """
 import importlib.util
 import json
@@ -32,19 +38,23 @@ def comp(rows, diff=()):
 
 
 class Counts(unittest.TestCase):
-    def test_only_the_diagnostic_list_inside_published_table_is_skipped(self):
+    def test_every_non_null_leaf_counts(self):
         d = {'a': 1, 'published_table': {'diff': ['x', 'y'], 'agrees': True, 'diff_n': 2},
-             'b': {'diff': ['still', 'counted']}}
-        # a, agrees, diff_n, and both strings under b.diff
-        self.assertEqual(bct.guard_nonnull(d), 5)
+             'b': {'diff': ['also', 'counted']}}
+        # a, agrees, diff_n, and all four strings: no field is skipped
+        self.assertEqual(bct.nonnull(d), 7)
 
-    def test_crest_is_not_counted_as_a_leaf(self):
-        self.assertEqual(bct.guard_nonnull({'crest': 'x', 'points': 3}), 1)
+    def test_a_crest_is_a_leaf_like_any_other_field(self):
+        self.assertEqual(bct.nonnull({'crest': 'x', 'points': 3}), 2)
 
-    def test_crest_teams_is_by_name(self):
+    def test_none_is_not_counted(self):
+        self.assertEqual(bct.nonnull({'crest': None, 'points': 3, 'name_ar': 'أ'}), 2)
+
+    def test_rows_are_counted_through_the_nested_tables(self):
         d = {'competitions': {'c': comp([row('أ'), row('ب', crest=None)])}}
-        # the set is keyed by the normalised name, the same key the guard compares
-        self.assertEqual(bct.crest_teams(d), {bct.norm('أ')})
+        # 11 fields on the first row and 10 on the second (one crest is None), 4 on the table, 5 in
+        # published_table, 4 at competition level
+        self.assertEqual(bct.nonnull(d), 34)
 
 
 class Write(unittest.TestCase):
@@ -66,14 +76,20 @@ class Write(unittest.TestCase):
         new = {'competitions': {'c': comp([row('أ', crest=None), row('ب')])}}
         self.assertFalse(bct.write(self.path, new))
 
-    def test_the_diagnostic_list_emptying_is_not_thinning(self):
+    def test_an_emptied_diagnostic_list_is_refused_too(self):
+        # the guard has no exceptions: a build that loses the diff list is refused like any other loss
         self.put({'competitions': {'c': comp([row('أ')], diff=['أ: points published 9, 365 now 10'] * 3)}})
-        self.assertTrue(bct.write(self.path, {'competitions': {'c': comp([row('أ')])}}))
+        self.assertFalse(bct.write(self.path, {'competitions': {'c': comp([row('أ')])}}))
 
     def test_a_lost_stat_cell_is_still_refused(self):
         self.put({'competitions': {'c': comp([row('أ', points=10)])}})
         new = {'competitions': {'c': comp([row('أ', points=None)])}}
         self.assertFalse(bct.write(self.path, new))
+
+    def test_a_growing_file_is_written(self):
+        self.put({'competitions': {'c': comp([row('أ')])}})
+        new = {'competitions': {'c': comp([row('أ'), row('ب', rank=2)])}}
+        self.assertTrue(bct.write(self.path, new))
 
 
 if __name__ == '__main__':

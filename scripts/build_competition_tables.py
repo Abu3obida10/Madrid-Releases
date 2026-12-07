@@ -125,19 +125,17 @@ UNREACHABLE = {
 }
 
 # scorers file competition names -> the feed's competition string
-# The English fallback list (league_scorers.json) is only a cross-check unless nothing Arabic exists.
-# Two of its keys carry another competition's players, so a fallback row from them is not a row for this
-# competition at all: the key repeats a different league's list club for club, which is a defect upstream,
-# not a gap in our data. Publishing it would put the wrong players under a real competition name, so the
-# competition stays no_source and the reason travels with it. Delete an entry here once the upstream list
-# for that key is fixed.
-FALLBACK_REJECT = {
-    'كأس السوبر الإسباني': ('fotmob league 139 returns the Egyptian Premier League list club for club '
-                            '(مودرن سبورت 8، المصري البورسعيدي 5 - the same rows as league 519); '
-                            'the Spanish Super Cup has no row we can publish'),
-    'كأس السوبر السعودي': ('fotmob league 10074 returns the Conference League list club for club '
-                           '(بران 4، لوجانو 3 - the same rows as league 10216); '
-                           'the Saudi Super Cup has no row we can publish'),
+# Two competitions have no scorer stats page at all. The English list once carried rows under their keys
+# anyway - stale copies from a build that republished what it could not refetch, which is how the Egyptian
+# Premier League's players ended up under the Spanish Super Cup. No stats page means no scorers to publish:
+# the competition is no_source with that reason, whatever rows the upstream file happens to still hold.
+NO_STATS_PAGE = {
+    'كأس السوبر الإسباني': 'fotmob league 139 has no stats page: no scorer list exists for this competition. '
+                           'The rows that once sat under this key were stale copies from a build that '
+                           'republished what it could not refetch, not this competition\'s scorers',
+    'كأس السوبر السعودي': 'fotmob league 10074 has no stats page: no scorer list exists for this competition. '
+                          'The rows that once sat under this key were stale copies from a build that '
+                          'republished what it could not refetch, not this competition\'s scorers',
 }
 
 SCORERS_ALIAS = {
@@ -262,6 +260,88 @@ def tables_of(d, crests):
             'league', None, 0)
 
 
+YSTAT_COLS = ('played', 'won', 'drawn', 'lost', 'goals_for', 'goals_against', 'points')
+
+
+def _ys_pair(ys_rows, my_rows):
+    """{ys name: my row} for one ys table against one competition, exact then a unique close spelling."""
+    import difflib
+    xmap = {norm(r['name_ar']): r for r in my_rows}
+    used, pairs = set(), {}
+    for r in ys_rows:
+        n = norm(r.get('name_ar'))
+        if n in xmap and id(xmap[n]) not in used:
+            pairs[r['name_ar']] = xmap[n]
+            used.add(id(xmap[n]))
+    rest = [r for r in my_rows if id(r) not in used]
+    for r in [r for r in ys_rows if r.get('name_ar') not in pairs]:
+        n = norm(r.get('name_ar'))
+        scored = sorted(((difflib.SequenceMatcher(None, n, norm(x['name_ar'])).ratio(), x) for x in rest),
+                        key=lambda q: -q[0])
+        if scored and scored[0][0] >= 0.85 and (len(scored) == 1 or scored[1][0] < 0.75):
+            pairs[r['name_ar']] = scored[0][1]
+            rest = [x for x in rest if x is not scored[0][1]]
+    return pairs
+
+
+def verify_with_ys(tables, published):
+    """Cross-check every row against the second table source (ysscores, via match_table.json).
+
+    A row becomes verified only when both sources carry the same matches played AND the same value in
+    every column. When the two disagree on matches played the row is not a disagreement, it is one source
+    being a round behind, so the row keeps its 365 values and the gap is counted, not published as a
+    conflict. A real disagreement (same matches played, different numbers) keeps the 365 value and records
+    the other source's value next to it, so nothing is averaged and nothing is quietly picked.
+    """
+    mine = [r for t in tables for r in t['rows']]
+    if not mine:
+        return
+    mynames = {norm(r['name_ar']) for r in mine}
+    for y in published.get('tables') or []:
+        ys_rows = y.get('rows') or []
+        if len(ys_rows) < 4:
+            continue
+        pairs = _ys_pair(ys_rows, mine)
+        if len(pairs) < 8 or len(pairs) < 0.5 * min(len(ys_rows), len(mine)):
+            continue
+        ymap = {r.get('name_ar'): r for r in ys_rows}
+        counts = {'compared': 0, 'verified': 0, 'stale': 0, 'conflict': 0, 'unmatched': len(ys_rows) - len(pairs)}
+        cols_hit = {}
+        for yname, xrow in pairs.items():
+            yr = ymap.get(yname) or {}
+            yv = {'played': (yr.get('won') or 0) + (yr.get('drawn') or 0) + (yr.get('lost') or 0),
+                  'won': yr.get('won'), 'drawn': yr.get('drawn'), 'lost': yr.get('lost'),
+                  'goals_for': yr.get('goals_for'), 'goals_against': yr.get('goals_against'),
+                  'points': yr.get('points')}
+            counts['compared'] += 1
+            if yv['played'] != xrow.get('played'):
+                counts['stale'] += 1
+                continue
+            diffs = [k for k in YSTAT_COLS if yv.get(k) != xrow.get(k)]
+            if not diffs:
+                counts['verified'] += 1
+                xrow['status'] = 'verified'
+            else:
+                counts['conflict'] += 1
+                xrow['status'] = 'conflict'
+                xrow['conflict'] = {'against': 'ysscores', 'ys_table': y.get('league_name_latin'),
+                                    'columns': diffs,
+                                    'ys': {k: yv.get(k) for k in diffs}}
+                for k in diffs:
+                    cols_hit[k] = cols_hit.get(k, 0) + 1
+        note = ('ysscores table %s (%s): %d rows compared, %d agree on every column, %d are a round apart '
+                '(matches played differ, 365 kept), %d disagree' % (
+                    y.get('league_id'), y.get('league_name_latin'), counts['compared'],
+                    counts['verified'], counts['stale'], counts['conflict']))
+        for t in tables:
+            t.setdefault('cross_check', []).append({
+                'source': 'ysscores', 'table': 'match_table.json', 'ys_league_id': y.get('league_id'),
+                'ys_table_name': y.get('league_name_latin'), **counts, 'note': note})
+        print('      ys cross-check %-28s compared=%-3d verified=%-3d stale=%-3d conflict=%-3d' % (
+            str(y.get('league_name_latin'))[:28], counts['compared'], counts['verified'],
+            counts['stale'], counts['conflict']))
+
+
 def compare_published(name, tables, published_by_name, published_by_league, lmap):
     """How this competition's tables compare with what match_table.json already publishes."""
     cand = None
@@ -345,6 +425,7 @@ def build_standings(only):
         if excluded:
             rec['excluded_rows'] = excluded
             rec['excluded_reason'] = 'rows in the same stage with no groupNum (qualifier rows) - not group members'
+        verify_with_ys(tables, published)
         rec['published_table'] = compare_published(name, tables, by_name, by_league, lmap)
         doc['competitions'][name] = rec
         print('  %-32s %-9s tables=%-2d rows=%-3d excluded=%-3d published_agrees=%s' % (
@@ -444,15 +525,8 @@ def build_scorers(only):
             rec['sources'].append({'name': 'fotmob', 'competition': k,
                                    'url': 'https://www.fotmob.com/leagues/%s/stats/x/players' % (t.get('fotmob_league_id')),
                                    'updated': t.get('updated'), 'names_ar': False})
-            if feed in FALLBACK_REJECT:
-                rec['no_source_reason'] = FALLBACK_REJECT[feed]
-                if t.get('scorers') and not rec['scorers']:
-                    # keep the rejected list in the file under its own key: nothing is dropped, it is just not
-                    # presented as this competition's scorers, so the published table shows no rows here
-                    rec['withheld'] = {'reason': FALLBACK_REJECT[feed], 'source': 'fotmob',
-                                       'fotmob_league_id': t.get('fotmob_league_id'),
-                                       'scorers': scorers_rows(t.get('scorers'), 'fotmob', arabic=False),
-                                       'assists': scorers_rows(t.get('assists'), 'fotmob', arabic=False)}
+            if feed in NO_STATS_PAGE:
+                rec['no_source_reason'] = NO_STATS_PAGE[feed]
             elif not rec['scorers'] and t.get('scorers'):
                 rec['scorers'] = scorers_rows(t.get('scorers'), 'fotmob', arabic=False)
                 rec['assists'] = scorers_rows(t.get('assists'), 'fotmob', arabic=False)

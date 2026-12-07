@@ -47,6 +47,8 @@ ROOT = os.path.dirname(HERE)
 CENTER = os.path.join(ROOT, 'match_center.json')
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
+# the commentators/details lane's own read of each fixture's page: a build input read from the tree
+VENUE_FILL = os.path.join(ROOT, 'pipeline', 'venue_fill.json')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 SCORE_BACKFILL = os.path.join(ROOT, 'data', 'score_backfill.json')
@@ -1558,6 +1560,39 @@ def apply_venue_ref(rec, vr):
     return n
 
 
+def load_venue_fill():
+    """match_key -> the lane's venue row, or {} when the file is not there yet."""
+    try:
+        with open(VENUE_FILL, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
+
+
+def apply_venue_fill(rec, vf):
+    """Stadium and referee from the lane's page read: fills an empty field and never overwrites one.
+
+    Owner 2026-12-07 (parent): pipeline/venue_fill.json carries the stadium and referee the details lane read off
+    each fixture's own page. The rule is one line - fill what is empty, touch nothing that is already there - so a
+    value another lane published wins even where this one disagrees, because a wrong stadium on the card is worse
+    than a missing one. A Latin string is never written into an Arabic field.
+    """
+    if not vf:
+        return 0
+    n = 0
+    for field in ('stadium_ar', 'referee_ar'):
+        if (rec.get(field) or '').strip():
+            continue
+        value = (vf.get(field) or '').strip()
+        if not value or not ARABIC_RE.search(value):
+            continue
+        rec[field] = value
+        rec[field + '_provenance'] = {'source': 'venue_fill', 'source_label': 'pipeline/venue_fill.json'}
+        n += 1
+    return n
+
+
 def apply_name_corrections(rows):
     """Write the Arabic form of a team, competition or stadium name, and say how it was obtained.
 
@@ -1844,6 +1879,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
     idx = Index(prev_rows)
+    vf_by_key = load_venue_fill()
 
     ch_for = {}
     added_from_channels = []
@@ -1923,6 +1959,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         label_provenance(rec, lv, ch)
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
+        venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         out.append(rec)
@@ -1964,6 +2001,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['scorers'] = {'home': [], 'away': []}
         rec['legacy_keys'] = [a for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])) if a] or None
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
+        venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         out.append(rec)
@@ -2124,6 +2162,9 @@ def main(argv=None):
         scorers_rows = []
         sources['match_scorers.json'] = 'FAILED %r' % (e,)
 
+    vf_by_key = load_venue_fill()
+    sources['pipeline/venue_fill.json'] = (('ok %d rows' % len(vf_by_key)) if vf_by_key
+                                           else 'absent (stadium/referee not filled from the lane read)')
     vr_n = len(load_venue_ref())
     sources['data/match_venue_ref.json'] = ('ok %d rows' % vr_n) if vr_n else 'absent (stadium/referee Arabic not filled)'
 

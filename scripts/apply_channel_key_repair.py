@@ -10,6 +10,11 @@ Two fixtures are genuinely wrong on the site side and would be added as centre r
 status. That addition is held behind --with-untimed-centre: a finished centre row whose key carries no time is not a
 shape the centre has ever published, and tests/test_centre_holdout_rule.py refuses it. Re-keying the channel rows is
 unconditional; only the two new centre rows wait for a decision.
+
+Owner 2026-12-07 (parent): this tool formats no key of its own. It used to mint `date|NA|ys:H|ys:A` here, outside
+every workflow, so one manual run would have put the retired shape back after the build was moved off it. A centre
+addition now asks match_identity for its key, and a row match_identity mints no key for is refused and named instead
+of being given a shape nobody publishes.
 and no kickoff, because the site prints no time: بلاك بولز v اتحاد العاصمة 2-3 and ريال باماكو v الصفاقسي 1-4.
 
 Usage: apply_channel_key_repair.py PATCH --root DIR [--dry-run]
@@ -22,6 +27,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from feed_stamp import save_feed  # noqa: E402
+from match_identity import postponed_key  # noqa: E402
 
 
 def apply(patch, root, dry_run=False, with_untimed_centre=False):
@@ -75,7 +81,12 @@ def apply(patch, root, dry_run=False, with_untimed_centre=False):
     held = []
     ce_by_key = {r.get('match_key'): r for r in ce['matches']}
     for add in (patch.get('centre_additions') or []) if with_untimed_centre else []:
-        key = add.get('match_key') or '%s|NA|ys:%s|ys:%s' % (add['date'], add['home_team_id'], add['away_team_id'])
+        key = add.get('match_key') or postponed_key(add)
+        if not key:
+            refused.append((add.get('home_ar') or add.get('date') or '?',
+                            'no documented key shape: match_identity mints no key for a %r row with no kickoff'
+                            % (add.get('status'),)))
+            continue
         if key in ce_by_key:
             skipped.append(key)
             continue
@@ -102,7 +113,7 @@ def apply(patch, root, dry_run=False, with_untimed_centre=False):
         added.append(key)
 
     if not with_untimed_centre:
-        held = [(add.get('match_key') or '%s|NA|ys:%s|ys:%s' % (add['date'], add['home_team_id'], add['away_team_id']))
+        held = [(add.get('match_key') or postponed_key(add) or '<no documented key shape>')
                 for add in patch.get('centre_additions') or []]
 
     if not dry_run:

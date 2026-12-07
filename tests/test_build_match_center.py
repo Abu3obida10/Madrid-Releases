@@ -898,3 +898,35 @@ class ScorersAreNeverListedTwice(unittest.TestCase):
         ]
         out = self.finalise(rows, {'home': 2, 'away': 0})
         self.assertEqual(len(out), 2)
+
+
+class VenueFillFillsOnlyWhatIsEmpty(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the details lane's page read fills an empty stadium or referee and never
+    overwrites one. A wrong stadium on the card is worse than a missing one."""
+
+    def test_an_empty_stadium_is_filled(self):
+        rec = centre_row(stadium_ar=None)
+        n = B.apply_venue_fill(rec, {'stadium_ar': 'استاد القاهرة'})
+        self.assertEqual(n, 1)
+        self.assertEqual(rec['stadium_ar'], 'استاد القاهرة')
+        self.assertEqual(rec['stadium_ar_provenance']['source'], 'venue_fill')
+
+    def test_a_stadium_already_there_is_never_replaced(self):
+        rec = centre_row(stadium_ar='ملعب إيميراتيس')
+        n = B.apply_venue_fill(rec, {'stadium_ar': 'الامارات'})
+        self.assertEqual(n, 0)
+        self.assertEqual(rec['stadium_ar'], 'ملعب إيميراتيس')
+
+    def test_the_referee_is_filled_the_same_way(self):
+        rec = centre_row(referee_ar=None)
+        B.apply_venue_fill(rec, {'referee_ar': 'عبدالرحمن الجاسم'})
+        self.assertEqual(rec['referee_ar'], 'عبدالرحمن الجاسم')
+
+    def test_a_latin_name_is_never_written_into_an_arabic_field(self):
+        rec = centre_row(stadium_ar=None)
+        self.assertEqual(B.apply_venue_fill(rec, {'stadium_ar': 'Cairo Stadium'}), 0)
+        self.assertIsNone(rec.get('stadium_ar'))
+
+    def test_no_row_for_this_fixture_changes_nothing(self):
+        rec = centre_row(stadium_ar=None)
+        self.assertEqual(B.apply_venue_fill(rec, None), 0)

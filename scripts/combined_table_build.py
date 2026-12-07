@@ -103,6 +103,30 @@ def read_marker(p):
 GENERIC = {nk('بي إن سبورت'), 'بيإنسبورت', 'mbc', 'bein'}
 
 
+# Every name that can reach the screen is Arabic (owner rule 2026-12-07): a channel takes its name from the
+# registry, and a platform takes its name here. A label with no entry is recorded in flags.platform_ar_missing
+# rather than rendering in Latin, so the gap is named instead of shown.
+PLATFORM_AR = {
+    'beIN': 'بي إن سبورت',
+    'MBC': 'إم بي سي',
+    'شاهد': 'شاهد',
+    'Starz Play': 'ستارزبلاي',
+    'StarzPlay': 'ستارزبلاي',
+    'Shasha': 'شاشا',
+    'STC': 'إس تي سي تي في',
+    'stc tv': 'إس تي سي تي في',
+    'Apple TV': 'أبل تي في',
+    'Thmanyah': 'ثمانية',
+    'TIME Sport': 'تايم سبورت',
+    'Abu Dhabi Sports': 'أبو ظبي الرياضية',
+    'Dubai Sports': 'دبي الرياضية',
+    'Sharjah Sports': 'الشارقة الرياضية',
+    'Iraqiya Sports': 'الرياضية العراقية',
+    'يوتيوب': 'يوتيوب',
+}
+PLATFORM_AR_MISSING = set()
+
+
 def resolve(row):
     k = row['match_key']
     if k in mc:
@@ -474,6 +498,26 @@ for row in cen['matches']:
             b['channel_listing_label'] = b.get('channel')
             b['channel'] = reg_name
 
+    # A platform label and an alternative channel reach the screen too, so they get the same treatment as the
+    # channel: an Arabic name for display, the lane's own string kept beside it as provenance.
+    for b in bcs:
+        alt_id = b.get('alternative_channel_id')
+        alt_ar = (cf.get(alt_id) or {}).get('channel_ar') if alt_id else None
+        if alt_ar and alt_ar != b.get('alternative_channel'):
+            b['alternative_channel_listing_label'] = b.get('alternative_channel')
+            b['alternative_channel'] = alt_ar
+        plat = b.get('platform')
+        if plat:
+            b['platform_ar'] = PLATFORM_AR.get(plat, plat)
+            if plat not in PLATFORM_AR:
+                PLATFORM_AR_MISSING.add(plat)
+    for lead in family_leads:
+        fam = lead.get('family') or ''
+        if fam:
+            lead['family_ar'] = PLATFORM_AR.get(fam, fam)
+            if fam not in PLATFORM_AR and not re.search('[\u0621-\u064a]', fam):
+                PLATFORM_AR_MISSING.add(fam)
+
     # ---------------- duplicate gate ----------------
     def regname(b):
         c = cf.get(b.get('channel_id') or '')
@@ -821,7 +865,7 @@ doc = {
     'commentator_state_counts': dict(cstate),
     'channel_state_counts': dict(cstate4),
     'frequency_state_counts': dict(fstate),
-    'flags': dict(flags),
+    'flags': dict(flags, platform_ar_missing=sorted(PLATFORM_AR_MISSING)),
     'matches': out}
 
 json.dump(doc, open(_out('combined_match_table.json'), 'w', encoding='utf-8'),

@@ -23,6 +23,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import publish_stamp  # noqa: E402  (one definition of "the bytes changed, so the stamp moves")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, '/downloads')
@@ -165,6 +168,10 @@ def main(argv):
         return 0
     crests['count'] = len(crests.get('teams') or [])
     crests['checked_at'] = NOW
+    # 2026-12-07: a patched file kept the last full build's stamp, so a reader could not tell a fresh patch from a
+    # stale file. The applier stamps the write, exactly as the builder does.
+    publish_stamp.touch(ch)
+    publish_stamp.touch(ct)
     json.dump(ch, open(ch_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     json.dump(ct, open(ct_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if crest_added:

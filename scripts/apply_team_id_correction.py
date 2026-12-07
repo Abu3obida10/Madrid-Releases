@@ -37,6 +37,7 @@ CORRECTIONS = os.path.join(os.path.dirname(HERE), 'data', 'team_id_corrections.j
 sys.path.insert(0, HERE)
 
 from match_identity import app_stats_key  # noqa: E402
+from publish_stamp import touch  # noqa: E402
 
 
 def load(path):
@@ -45,6 +46,9 @@ def load(path):
 
 
 def dump(path, doc):
+    # 2026-12-07: the applier stamps the write as well as the builder, so updated_at means "last time these bytes
+    # changed" rather than "last full build". touch() only acts on a document that already carries the field.
+    touch(doc)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
         f.write('\n')

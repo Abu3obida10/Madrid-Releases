@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""health/news_status.json: the file the diagnostics screen reads, so a silent scheduler names itself.
+
+Owner 2026-12-07: refresh-news-ticker stopped firing at 06:52Z and the only symptom was a news strip that quietly aged.
+Nothing said "last success four hours ago". This writes news_status.json on every run, including a failed one, from an
+always() step: last_attempt_utc, last_success_utc, ok, channels_read, channels_failed, items. A failed build keeps the
+previous last_success_utc, which is the whole point - the gap is the evidence.
+
+It reads the run report build_news_ticker.py writes on every outcome, so a build that dies before reporting is recorded
+as a failed attempt with no counts rather than as no run at all.
+
+Usage: write_news_status.py [--write] [--report PATH]
+"""
+import datetime as dt
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import feed_stamp  # noqa: E402
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'health', 'news_status.json')
+DEFAULT_REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
+
+
+def main(argv):
+    write = '--write' in argv
+    report_path = DEFAULT_REPORT
+    for i, a in enumerate(argv):
+        if a == '--report' and i + 1 < len(argv):
+            report_path = argv[i + 1]
+    now = dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+    previous = {}
+    if os.path.exists(OUT):
+        try:
+            previous = json.load(open(OUT, encoding='utf-8'))
+        except ValueError:
+            previous = {}
+    try:
+        report = json.load(open(report_path, encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        report = {'attempt_utc': now, 'ok': False, 'reason': 'the build did not report an outcome',
+                  'channels_read': None, 'channels_failed': None, 'items': None}
+    ok = bool(report.get('ok'))
+    doc = {
+        'schema': 'news-status/1',
+        'note': ('Written on every ticker run including a failed one. The diagnostics screen reads this, not news.json: '
+                 'a scheduler that stops firing shows up as an old last_success_utc instead of an empty strip with no '
+                 'explanation.'),
+        'last_attempt_utc': report.get('attempt_utc') or now,
+        # a success is stamped with the build's own attempt time, not with the moment this step ran: the file must say
+        # when the data was built, and the two are only seconds apart until a slow step makes them minutes apart
+        'last_success_utc': (report.get('attempt_utc') or now) if ok else (previous.get('last_success_utc') or None),
+        'ok': ok,
+        'reason': report.get('reason') or '',
+        'channels_read': report.get('channels_read'),
+        'channels_failed': report.get('channels_failed'),
+        'items': report.get('items'),
+    }
+    if write:
+        d = os.path.dirname(OUT)
+        if d and not os.path.isdir(d):
+            os.makedirs(d)
+        changed, stamp = feed_stamp.save_feed(OUT, doc)
+        print('health/news_status.json written: ok=%s last_success=%s (%s)'
+              % (ok, doc['last_success_utc'], 'changed' if changed else 'unchanged'))
+    else:
+        print(json.dumps(doc, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

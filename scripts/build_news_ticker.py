@@ -25,6 +25,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'news.json')
+REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
 LOG = os.path.join(ROOT, 'pipeline', 'news_ticker_log.json')
 
 # The owner's channel list (2026-12-07): the eight the channels lane already reads, plus the news channels
@@ -189,7 +190,15 @@ def main(argv):
     items, log_items = build(posts, now)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
+    # Owner 2026-12-07: two different questions, two different fields. refreshed_at is when this build ran and it is
+    # what the app reads to decide the strip is stale; newest_item_at is the newest headline and only feeds the item
+    # display window. A file refreshed two minutes ago whose newest headline is three hours old is a healthy feed in a
+    # quiet hour, so hiding on newest_item_at would blank the strip every night for no reason.
+    newest = max((i['published_at'] for i in items), default=None)
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+           'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+           'newest_item_at': newest,
+           'max_age_minutes': WINDOW_H * 60,
            'note': ('Home-screen news ticker. One line per item, Arabic, newest first, last 24 hours, '
                     'no duplicates. title_ar is the line the ticker shows; published_at is UTC ISO.'),
            'items': items}
@@ -212,6 +221,15 @@ def main(argv):
             json.dump(log, f, ensure_ascii=False, indent=1)
             f.write('\n')
         print('written %s and %s' % (OUT, LOG))
+    # the run report the always() status step reads, written on every outcome so a failed build still names itself
+    report = {'attempt_utc': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': True,
+              'channels_read': log['counts']['channels_read'], 'channels_failed': log['counts']['channels_failed'],
+              'items': len(items), 'reason': ''}
+    try:
+        with open(REPORT, 'w', encoding='utf-8') as f:
+            json.dump(report, f, ensure_ascii=False, indent=1)
+    except OSError:
+        pass
     return 0
 
 

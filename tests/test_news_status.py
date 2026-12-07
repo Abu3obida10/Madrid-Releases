@@ -1,0 +1,78 @@
+"""health/news_status.json says what the ticker did, including when it failed.
+
+Owner 2026-12-07: the scheduler stopped firing the ticker at 06:52Z and the only symptom was a news strip that quietly
+aged. Nothing anywhere said "last success four hours ago". These tests pin the three outcomes that matter: a good run
+moves last_success, a failed run keeps the previous last_success and carries the reason, and a run that dies before
+reporting still writes a file naming the gap. They also pin the location, because a root *.json would be counted by
+make_state.py and refused by file_manifest_guard.py unless the worker serves it.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT = os.path.join(ROOT, "scripts", "write_news_status.py")
+
+
+def run(report_doc, existing=None):
+    tmp = tempfile.mkdtemp()
+    out = os.path.join(tmp, "health", "news_status.json")
+    os.makedirs(os.path.dirname(out))
+    if existing is not None:
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(existing, f)
+    rp = os.path.join(tmp, "report.json")
+    if report_doc is not None:
+        with open(rp, "w", encoding="utf-8") as f:
+            json.dump(report_doc, f)
+    env = dict(os.environ, MR_ROOT=tmp, NEWS_RUN_REPORT=rp)
+    r = subprocess.run([sys.executable, SCRIPT, "--write"], capture_output=True, text=True, env=env)
+    doc = json.load(open(out, encoding="utf-8")) if os.path.exists(out) else None
+    return r, doc
+
+
+class NewsStatus(unittest.TestCase):
+    def test_a_good_run_moves_last_success(self):
+        r, doc = run({"attempt_utc": "2026-12-07T09:15:00Z", "ok": True, "channels_read": 26,
+                      "channels_failed": 0, "items": 40, "reason": ""})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(doc["ok"])
+        self.assertEqual(doc["last_attempt_utc"], "2026-12-07T09:15:00Z")
+        self.assertEqual(doc["last_success_utc"], doc["last_attempt_utc"])
+        self.assertEqual((doc["channels_read"], doc["channels_failed"], doc["items"]), (26, 0, 40))
+
+    def test_a_failed_run_keeps_the_previous_success_and_names_the_reason(self):
+        previous = {"schema": "news-status/1", "last_attempt_utc": "2026-12-07T08:00:00Z",
+                    "last_success_utc": "2026-12-07T06:52:41Z", "ok": True,
+                    "channels_read": 26, "channels_failed": 0, "items": 40, "reason": ""}
+        r, doc = run({"attempt_utc": "2026-12-07T09:15:00Z", "ok": False, "reason": "3 of 26 channels failed",
+                      "channels_read": 26, "channels_failed": 3, "items": 40}, existing=previous)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(doc["ok"])
+        self.assertEqual(doc["last_attempt_utc"], "2026-12-07T09:15:00Z")
+        self.assertEqual(doc["last_success_utc"], "2026-12-07T06:52:41Z", "a failed run must not claim a success")
+        self.assertEqual(doc["reason"], "3 of 26 channels failed")
+        self.assertEqual(doc["channels_failed"], 3)
+
+    def test_a_build_that_dies_before_reporting_still_writes_a_file(self):
+        r, doc = run(None, existing={"last_success_utc": "2026-12-07T06:52:41Z", "ok": True})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(doc["ok"])
+        self.assertEqual(doc["last_success_utc"], "2026-12-07T06:52:41Z")
+        self.assertIn("did not report", doc["reason"])
+        self.assertIsNone(doc["items"])
+
+    def test_it_lives_under_health_not_at_the_repo_root(self):
+        src = open(SCRIPT, encoding="utf-8").read()
+        self.assertIn("os.path.join(ROOT, 'health', 'news_status.json')", src,
+                      "a root *.json is counted by make_state.py and refused by file_manifest_guard.py")
+        wf = open(os.path.join(ROOT, ".github", "workflows", "refresh-news-ticker.yml"), encoding="utf-8").read()
+        self.assertIn("health/news_status.json", wf)
+        self.assertNotIn("      - 'news_status.json'\n", wf)
+
+
+if __name__ == "__main__":
+    unittest.main()

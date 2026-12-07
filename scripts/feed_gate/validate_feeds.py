@@ -875,6 +875,7 @@ def check_satellites(res, rows, ctx):
 def check_match_scorers(res, rows, ctx):
     TYPES = ("normal", "penalty", "own", "disallowed")
     bad_type, bad_side, bad_name, bad_score, no_score = [], [], [], [], []
+    name_unknown, scorers_unknown, empty_scorers = [], [], []
     for key, r in rows:
         fs = r.get("final_score")
         if fs is None:
@@ -892,12 +893,31 @@ def check_match_scorers(res, rows, ctx):
                 bad_type.append((key, s.get("player_name_ar"), s.get("type")))
             if s.get("side") not in ("home", "away"):
                 bad_side.append((key, s.get("player_name_ar"), s.get("side")))
-            if not str(s.get("player_name_ar") or s.get("player_name") or "").strip():
+            # Owner 2026-12-07: null means the source did not name the scorer, the same kind of value as a null goal
+            # type - the screen prints nothing rather than a blank or a dash. An empty string is a lie: it says the
+            # field was filled and the answer is nothing.
+            nm = s.get("player_name_ar", s.get("player_name"))
+            if nm is None:
+                name_unknown.append((key, s.get("minute")))
+            elif not str(nm).strip():
                 bad_name.append((key, s.get("minute")))
+        # A row whose score says goals happened and whose scorers list is empty claims there were none. Null is the
+        # honest value for "not known"; an empty list on a scored match reads as a fact.
+        if r.get("scorers") is None:
+            scorers_unknown.append(key)
+        elif r.get("scorers") == [] and isinstance(fs, list) and len(fs) == 2 and all(
+                isinstance(x, int) and not isinstance(x, bool) for x in fs) and sum(fs) > 0:
+            empty_scorers.append((key, fs))
     add_error(res, "scorer_type", len(bad_type),
               "goal type is neither null (the source did not state it) nor one of normal/penalty/own/disallowed", bad_type)
     add_error(res, "scorer_side", len(bad_side), "goal side is not home or away", bad_side)
-    add_error(res, "scorer_name", len(bad_name), "goal carries no player name", bad_name)
+    add_error(res, "scorer_name", len(bad_name), "goal name is an empty string rather than null", bad_name)
+    add_error(res, "scorers_empty", len(empty_scorers),
+              "a match with goals carries an empty scorers list instead of null", empty_scorers)
+    add_metric(res, "scorer_name_unknown", len(name_unknown), None,
+               "goals whose source did not name the scorer (null, not a placeholder)", name_unknown)
+    add_metric(res, "scorers_unknown", len(scorers_unknown), len(rows),
+               "rows whose scorer list is unknown (null) rather than empty", scorers_unknown)
     add_error(res, "final_score_shape", len(bad_score), "final_score is not [home, away]", bad_score)
     add_metric(res, "final_score_missing", len(no_score), len(rows),
                "row carries no final score (expected only before kickoff)", no_score)

@@ -227,6 +227,30 @@ game page, not from a live tick. `page_read_365` belongs in the vocabulary for e
 row carries the whole provenance itself (`source`, `url`, `athlete_id`, `sub_type_365`, `verified_by`), so the state is not
 the only thing saying where the goal came from.
 
+## An open question: a source correcting a value we already hold
+
+`apply_channels` fills only what is empty. So does most of the centre merge. That is deliberate - it is what keeps a
+rebuild from erasing a value somebody verified - but it has a consequence nobody wrote down until 2026-12-07: a value
+we have already filled is frozen at whatever it held the first time, and a source that later says otherwise cannot
+correct it. Only an empty field can be filled, and only a pass that runs after the merge (like the channel-descriptor
+strip) can override one.
+
+Found the hard way, not by reading: the source said «TIME Sport», the rebuild came back byte-identical with
+«TIME Sport (free terrestrial, Egypt)» still in it, because the published value was non-empty and the fill rule kept it.
+The visible symptom was a wrong channel name; the same freeze applies to a score, a kickoff, a competition, a venue.
+
+Recorded as a question, not a task, because each answer costs something:
+
+* **last writer wins, older value kept as history** - corrections land by themselves, but a bad source read overwrites a
+  good verified value and the card shows it until somebody notices;
+* **a source-priority order** - corrections land only from a source ranked above the one that filled the field, so the
+  ranking has to be written down and kept honest per field;
+* **a manual correction file that outranks both** - `data/channel_corrections.json` is already a small version of this
+  for the centre, and it works, but every correction becomes a hand-written row that must be re-verified when the
+  source changes again.
+
+Not implemented. The next time a score or a kickoff looks wrong and the source plainly says otherwise, this is why.
+
 ## Two things to fix, recorded rather than done
 
 `match_scorers.json`'s own `updated` field read `2026-12-05T22:18:19Z` while the file was published at `00:49Z`: the

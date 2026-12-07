@@ -87,8 +87,12 @@ class Registry(unittest.TestCase):
     def test_a_line_says_whether_this_round_verified_it(self):
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if not isinstance(s.get('verified_in_round'), bool)], [])
+        # 2026-12-07: a line can cite the source that lists its transponder and still not be verified this round -
+        # that is exactly what the four single-source channels are - so an unverified line is required to say what
+        # it rests on, not to be silent about it. What stays forbidden is an unverified line with no source and no
+        # attribution at all, which would be a number nobody stands behind.
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
-                          if s['verified_in_round'] is False and (s['sources'] or not s.get('attributed_to'))], [])
+                          if s['verified_in_round'] is False and not (s['sources'] or s.get('attributed_to'))], [])
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if s['verified_in_round'] is True and s['status'] == 'recorded'
                           and not s['sources']], [])

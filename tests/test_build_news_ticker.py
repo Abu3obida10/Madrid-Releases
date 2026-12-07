@@ -206,6 +206,26 @@ class Decoration(unittest.TestCase):
         text = 'محمد صلاح | سجل هدفا رائعا في الدوري المصري'
         self.assertEqual(B.tidy(text), text)
 
+    def test_a_label_on_its_own_line_does_not_keep_its_pipe(self):
+        # the shape that was actually leaking: the label and its pipe on one line, the story on the next
+        text = 'رسميًا |\nالألماني سفين جابلونسكي حكمًا لمباراة ارسنال ضد ريال مدريد يوم الأربعاء'
+        self.assertEqual(B.headline(text),
+                         'الألماني سفين جابلونسكي حكمًا لمباراة ارسنال ضد ريال مدريد يوم الأربعاء')
+
+    def test_a_byline_on_its_own_line_does_not_keep_its_pipe(self):
+        text = 'كوبي |\nعاد إبراهيما كوناتي إلى التدريبات وهو يستعد ليكون جاهزاً لمباراة أرسنال'
+        self.assertEqual(B.headline(text),
+                         'عاد إبراهيما كوناتي إلى التدريبات وهو يستعد ليكون جاهزاً لمباراة أرسنال')
+
+    def test_a_name_card_on_its_own_line_is_stripped_too(self):
+        text = 'خافي هيرارز (صحفي) | ⤵\nفي المواسم الثلاث اشتكى المدرب من التحكيم بشكل واضح'
+        self.assertEqual(B.headline(text), 'في المواسم الثلاث اشتكى المدرب من التحكيم بشكل واضح')
+
+    def test_a_subject_on_its_own_line_keeps_its_pipe(self):
+        # the reason this is a rule about labels: a subject before the pipe is not a label
+        text = 'ريال مدريد |\nيفوز على إشبيلية بثلاثية في الليغا'
+        self.assertEqual(B.headline(text), 'ريال مدريد | يفوز على إشبيلية بثلاثية في الليغا')
+
     def test_a_label_word_inside_the_sentence_is_kept(self):
         text = 'الاتحاد يعلن رسميا تعيين الحكم لمباراة الأهلي'
         self.assertEqual(B.tidy(text), text)

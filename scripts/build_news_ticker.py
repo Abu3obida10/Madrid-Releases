@@ -325,6 +325,10 @@ def headline(text):
             break
         title = (title + ' ' + extra).strip()
     title = ' '.join(title.split())
+    # Owner 2026-12-07: the label usually sits on its own line with its pipe, and the story starts on the next
+    # line. _drop_decoration_head cannot strip it there, because the line it is looking at has no story after the
+    # pipe to keep, so the joined line goes through it once more.
+    title = _drop_decoration_head(title)
     cleaned = strip_teasers(title)
     if cleaned != title and not reads_as_sentence(cleaned):
         return ''

@@ -1585,10 +1585,18 @@ def label_channel_gaps(rows, lanes_failed, now=None):
     channel, and otherwise from data/channel_boxes_by_competition.json, because one fixture today shows no such
     row. `box_overdue` is what keeps a wrong entry on that list visible instead of waiting forever.
     """
+    try:
+        canon = apply_follow_flags.canonical_map(apply_follow_flags.load(apply_follow_flags.ALIAS_TABLE))
+    except (OSError, ValueError):
+        canon = {}
+
+    def one_competition(name):
+        return canon.get(str(name or '').strip(), str(name or '').strip())
+
     comp_has_channel = {}
     for rec in rows:
         if rec.get('channel_ar'):
-            comp_has_channel[rec.get('competition_ar')] = True
+            comp_has_channel[one_competition(rec.get('competition_ar'))] = True
     boxes = channel_box_competitions()
     now = now or now_utc()
     n, counts = 0, {}
@@ -1599,14 +1607,14 @@ def label_channel_gaps(rows, lanes_failed, now=None):
             continue
         if rec.get('channel_state') == 'family_only':
             continue
-        comp = str(rec.get('competition_ar') or '').strip()
+        comp = one_competition(rec.get('competition_ar'))
         if lanes_failed:
             state, note = 'lookup_failed', 'تعذر قراءة مصدر القنوات في هذه الدورة، فغياب الناقل ليس خبراً'
-        elif comp_has_channel.get(rec.get('competition_ar')) or comp in boxes:
+        elif comp_has_channel.get(comp) or comp in boxes:
             if _kickoff_passed(rec.get('kickoff_utc'), now):
                 state = 'box_overdue'
                 note = 'كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها'
-                if comp in boxes and not comp_has_channel.get(rec.get('competition_ar')):
+                if comp in boxes and not comp_has_channel.get(comp):
                     note += '، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها'
             else:
                 state, note = 'not_published_yet', 'لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل'

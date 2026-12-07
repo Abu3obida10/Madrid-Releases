@@ -32,8 +32,12 @@ def row(key, comp, home=None, away=None, hid=None, aid=None):
 
 class Inputs(unittest.TestCase):
     def test_the_two_inputs_are_the_pair_main_named(self):
+        # The pin is provenance, not a constant: main delivered the alias table as 85eb8d2b2d9a on 2026-12-07
+        # 16:02, and it became d615c48be61b at 16:07 when he told us to join الدوري البرتغالي to الدوري البرتغالي
+        # الممتاز in this table rather than in the box list. Anyone who edits the table moves this number on
+        # purpose, with the reason in the commit; nobody edits it to make a failing test pass.
         with open(ALIAS, "rb") as f:
-            self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "85eb8d2b2d9a")
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "d615c48be61b")
         with open(CLUBS, "rb") as f:
             self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "1490c31b199a")
 
@@ -94,9 +98,9 @@ class Stamp(unittest.TestCase):
     def test_the_stamp_names_both_inputs_and_reconciles(self):
         d = doc(row("k", "الدوري الإنجليزي"), row("j", "دوري غير متابع"))
         stamp = ff.apply(d, ALIAS, CLUBS)
-        self.assertEqual(stamp["alias_table"]["schema"], "competition-alias-table/4")
+        self.assertEqual(stamp["alias_table"]["schema"], "competition-alias-table/5")
         self.assertEqual(stamp["club_file"]["schema"], "follow-filter-clubs/2")
-        self.assertEqual(stamp["alias_table"]["sha256"][:12], "85eb8d2b2d9a")
+        self.assertEqual(stamp["alias_table"]["sha256"][:12], "d615c48be61b")
         self.assertEqual(stamp["club_file"]["sha256"][:12], "1490c31b199a")
         self.assertEqual(stamp["shown"] + stamp["hidden"], stamp["rows"])
         self.assertEqual(stamp["unclassified"], 0)
@@ -112,3 +116,38 @@ class Stamp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Aliases(unittest.TestCase):
+    """Two names for one competition are joined in the alias table, and the join carries its evidence."""
+
+    def test_the_portuguese_league_is_one_competition_under_two_names(self):
+        canon = ff.canonical_map(ff.load(ALIAS))
+        self.assertEqual(canon.get("الدوري البرتغالي"), "الدوري البرتغالي الممتاز")
+        self.assertNotIn("الدوري البرتغالي الممتاز", canon)   # the entry that carries the evidence stays itself
+
+    def test_a_join_does_not_put_a_league_on_his_list(self):
+        # both Portuguese strings are still hidden: joining names is not following a competition
+        table = ff.load(ALIAS)
+        for e in table["entries"]:
+            if e["centre_string"] in ("الدوري البرتغالي", "الدوري البرتغالي الممتاز"):
+                self.assertIsNone(e.get("maps_to"))
+                self.assertEqual(e.get("render"), "hide")
+
+    def test_a_join_to_a_string_that_is_not_an_entry_is_refused(self):
+        import tempfile
+        bad = {"schema": "competition-alias-table/5",
+               "entries": [{"centre_string": "أ", "same_competition_as": "ب"}]}
+        tmp = tempfile.mkdtemp()
+        path = os.path.join(tmp, "alias.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(bad, f, ensure_ascii=False)
+        with self.assertRaises(ValueError):
+            ff.canonical_map(json.load(open(path, encoding="utf-8")))
+
+    def test_a_loop_is_refused(self):
+        bad = {"schema": "competition-alias-table/5",
+               "entries": [{"centre_string": "أ", "same_competition_as": "ب"},
+                           {"centre_string": "ب", "same_competition_as": "أ"}]}
+        with self.assertRaises(ValueError):
+            ff.canonical_map(bad)

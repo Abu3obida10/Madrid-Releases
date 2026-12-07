@@ -536,6 +536,16 @@ class ChannelGaps(unittest.TestCase):
         B.label_channel_gaps(rows, False, now="2026-12-07T14:00:00Z")
         self.assertEqual(rows[0]["channel_state"], "not_published_yet")
 
+    def test_a_second_name_for_the_same_competition_inherits_its_channel_evidence(self):
+        # The Portuguese league is filed under two names. The long name's fixture carries a channel, so the short
+        # name's fixture is not "no source names a broadcaster" - it is the same competition, not published yet.
+        rows = [{"match_key": "p1", "competition_ar": "الدوري البرتغالي الممتاز", "channel_ar": "منصة شاشا",
+                 "kickoff_utc": "2026-12-05T18:00:00Z"},
+                {"match_key": "p2", "competition_ar": "الدوري البرتغالي", "channel_ar": None,
+                 "kickoff_utc": "2026-12-08T20:15:00Z"}]
+        B.label_channel_gaps(rows, False, now="2026-12-07T14:00:00Z")
+        self.assertEqual(rows[1]["channel_state"], "not_published_yet")
+
     def test_a_box_that_never_came_is_visible_instead_of_waiting_forever(self):
         rows = [{"match_key": "f", "competition_ar": "الدوري اليوناني", "channel_ar": None,
                  "kickoff_utc": "2026-12-07T18:00:00Z"}]

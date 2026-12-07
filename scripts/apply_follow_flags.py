@@ -24,6 +24,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALIAS_TABLE = os.path.join(ROOT, 'data', 'competition_alias_table.json')
+ALIAS_SCHEMA = 'competition-alias-table/5'
 CLUBS = os.path.join(ROOT, 'data', 'follow_filter_clubs.json')
 
 FAVOURITE = 'favourite'
@@ -45,6 +46,33 @@ def sha_of(path):
 
 def norm(s):
     return ' '.join(str(s or '').split())
+
+
+def canonical_map(alias):
+    """centre string -> the one competition it belongs to, from `same_competition_as` in the alias table.
+
+    Owner 2026-12-07 (parent): the centre files the Portuguese league under two names, so a channel one name
+    carries was invisible to the other and those fixtures read as if no source had named a broadcaster. Joining
+    them is the alias layer's job, not the box list's. A target that is not itself an entry raises rather than
+    being ignored: an alias pointing nowhere is how a name silently stops resolving.
+    """
+    entries = {norm(e.get('centre_string')): e for e in alias.get('entries') or []
+               if norm(e.get('centre_string'))}
+    out = {}
+    for name, e in entries.items():
+        target = norm(e.get('same_competition_as'))
+        if not target:
+            continue
+        if target not in entries:
+            raise ValueError('same_competition_as %r is not an entry in the table (on %r)' % (target, name))
+        seen = {name}
+        while entries.get(target, {}).get('same_competition_as'):
+            if target in seen:
+                raise ValueError('same_competition_as loops at %r' % (target,))
+            seen.add(target)
+            target = norm(entries[target].get('same_competition_as'))
+        out[name] = target
+    return out
 
 
 def ids_of(row):
@@ -80,10 +108,11 @@ def apply(doc, alias_path=ALIAS_TABLE, clubs_path=CLUBS):
     """Mark the rows in place and return the stamp. Raises when the two inputs do not reconcile."""
     alias = load(alias_path)
     club_file = load(clubs_path)
-    if alias.get('schema') != 'competition-alias-table/4':
-        raise ValueError('alias table schema is %r, expected competition-alias-table/4' % alias.get('schema'))
+    if alias.get('schema') != ALIAS_SCHEMA:
+        raise ValueError('alias table schema is %r, expected %s' % (alias.get('schema'), ALIAS_SCHEMA))
     if club_file.get('schema') != 'follow-filter-clubs/2':
         raise ValueError('club file schema is %r, expected follow-filter-clubs/2' % club_file.get('schema'))
+    canonical_map(alias)          # a broken join fails the build here rather than quietly not resolving
     followed_comps = {norm(c) for c in alias.get('followed') or []}
     comp_map = {norm(e.get('centre_string')): e.get('maps_to')
                 for e in alias.get('entries') or []

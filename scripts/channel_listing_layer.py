@@ -1,0 +1,678 @@
+#!/usr/bin/env python3
+"""Fill match channels and commentators from the live-feed.net TV guide.
+
+Why this source: goal.com/ar's daily table is the only listing `refresh_channels.py` reads, and it
+covers a handful of competitions. The TV guide at https://live-feed.net/tv-guide is a server-rendered
+per-match listing - one page, every match of the day, each row naming the broadcaster and, where the
+page knows it, the commentator and the satellite transponders. One GET covers a whole day, so it is
+cheap enough to ride the publisher's cycle.
+
+The other URL the owner sent, https://liveonsat.com/quickindex.html, is NOT fetched here: every
+non-browser request comes back HTTP 403 behind a Cloudflare interstitial (measured 2026-12-07 01:05Z
+with four user agents, http and https, with and without www). A page that only answers a browser
+cannot live inside a urllib cycle, so the pick is the guide that does.
+
+Rules this module follows, all of them the parent's:
+  * one GET per round, and a written line per round in pipeline/channel_listing_fetch_log.json;
+  * a row maps to a fixture only when the DATE, BOTH TEAM NAMES and the KICKOFF TIME agree. Kickoff is
+    the hard gate (SITE_UTC_OFFSET below, +/-KICK_TOLERANCE_MIN of drift); the names then have to clear
+    NAME_MIN and beat the runner-up by NAME_MARGIN. A row that cannot be mapped that way is dropped
+    with a reason and written down - never guessed onto the nearest fixture with the same kickoff;
+  * nothing is invented: a row gets a channel only when the page names one for that specific match,
+    copied verbatim, with the page URL and the read time on the row;
+  * goal.com/ar wins. When the published row already names a channel and the guide names a different
+    one, the published value stays the value the app reads and the disagreement is written onto the row
+    with both values and both sources. The second source never overwrites the first silently.
+
+This module writes `channel_listing_layer.json` (its own file). It never writes match_channels.json
+except through `apply_layer`, which the publisher calls inside refresh_channels.py - the same contract
+`ys_channel_layer` has, because match_channels.json has exactly one writer (docs/publishing-rules.md).
+
+Usage:
+  channel_listing_layer.py --fetch            one GET, build the layer for the day
+  channel_listing_layer.py --fetch --page FILE --date YYYY-MM-DD   replay a saved page (no network)
+  channel_listing_layer.py --apply            merge the layer into match_channels.json (no network)
+  channel_listing_layer.py --apply --dry-run  print what would change, write nothing
+  channel_listing_layer.py --report           what the layer would add, against the published file
+"""
+import datetime as dt
+import difflib
+import html
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.request
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CHANNELS = os.path.join(ROOT, 'match_channels.json')
+LAYER = os.path.join(ROOT, 'pipeline', 'channel_listing_layer.json')
+# The layer lives under pipeline/, not at the repo root: `file_manifest_guard.py` fails a cycle when a root
+# .json is not in the worker's servable list, and this file is an intermediate the publisher reads, not a
+# file the app serves. Nothing outside refresh_channels.py needs it.
+FETCH_STATE = os.path.join(ROOT, 'pipeline', 'channel_listing_state.json')
+FETCH_LOG = os.path.join(ROOT, 'pipeline', 'channel_listing_fetch_log.json')
+
+SOURCE_URL = 'https://live-feed.net/tv-guide'
+SOURCE_NAME = 'live-feed.net/tv-guide'
+UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+
+# The page renders every kickoff in its own zone, not UTC and not Cairo. Measured 2026-12-07 against
+# the published kickoff_utc of the same fixtures: Venezia-Sassuolo 20:30 on the page is 17:30Z, and
+# Fiorentina-Cagliari 22:45 is 19:45Z. Sweeping the whole day at +2/+3/+4 found 4/11/0 kickoff hits
+# and 0/8/0 name agreements, so +3 is the page's zone and every other offset is wrong.
+# Cairo (the owner's clock, and the zone the channels lane reports in) is UTC+2, so the page reads one
+# hour LATER than the Arabic report for the same fixture. Everything this module stores is UTC.
+SITE_UTC_OFFSET = 3
+KICK_TOLERANCE_MIN = 5   # a listing row may drift a few minutes from the fixture's kickoff
+NAME_MIN = 0.82          # both names must reach this, after normalisation
+NAME_MARGIN = 0.05       # ... and the winner must beat the runner-up by this much, or the row is dropped
+MAX_DAY_SKEW_DAYS = 1    # a row may sit on the neighbouring day (after-midnight kickoffs)
+
+# words that say what kind of thing a channel is, never which one. Both spellings of the ta-marbuta are
+# listed because channel_key() has already folded ة to ه by the time it looks a word up here.
+STOP = {'قناة', 'قناه', 'قنوات', 'منصة', 'منصه', 'تطبيق', 'channel', 'channels', 'network', 'tv', 'the'}
+
+
+# ---------------------------------------------------------------- fetch
+
+def now():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def stamp(d=None):
+    return (d or now()).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def get(url, timeout=35):
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode('utf-8', 'replace')
+
+
+# ---------------------------------------------------------------- parse
+
+def _txt(v):
+    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', v or ''))).strip()
+
+
+def parse(page, page_url=SOURCE_URL, read_at=None):
+    """[row] for every match card on the guide page.
+
+    One <article class="sch-match"> per match. The card carries its own server-rendered date and time
+    in data-server-date / data-server-time, both team names in data-i18n-en / data-i18n-ar, and one
+    .sch-ch-row per named channel with that channel's commentator. data-full-channels is stripped
+    before anything else is read: it is an escaped copy of the same block, and reading it twice is how
+    a team name ends up parsed out of a channel row.
+    """
+    out = []
+    for chunk in re.split(r'(?=<article class="sch-match)', page)[1:]:
+        art = chunk.split('</article>')[0]
+        attrs = dict(re.findall(
+            r'data-(league-title|league-title-ar|league-icon|server-date|server-time|server-next-day)="([^"]*)"',
+            art))
+        body = re.sub(r'data-full-channels="[^"]*"', '', art, flags=re.S)
+        teams = re.findall(
+            r'<span class="sch-i18n-name" data-i18n-en="([^"]*)" data-i18n-ar="([^"]*)"', body)
+        if len(teams) < 2:
+            continue
+        channels = []
+        for rowm in re.split(r'<div class="sch-ch-row"', body)[1:]:
+            nm = re.search(r'<div class="sch-ch-name"><strong>(.*?)</strong>', rowm, re.S)
+            if not nm:
+                continue
+            cm = re.search(r'<div class="sch-ch-commentator">(.*?)</div>', rowm, re.S)
+            country = re.search(r'sch-row-icon-country"><img[^>]*title="([^"]*)"', rowm)
+            channels.append({
+                'name': _txt(nm.group(1)),
+                'commentator': re.sub(r'^\W*🎤\s*', '', _txt(cm.group(1))) or None if cm else None,
+                'country': html.unescape(country.group(1)) if country else None,
+                'transponders': [_txt(x) for x in re.findall(r'<span class="sch-ch-tp">(.*?)</span>', rowm, re.S)],
+            })
+        out.append({
+            'league_en': html.unescape(attrs.get('league-title', '')),
+            'league_ar': html.unescape(attrs.get('league-title-ar', '')),
+            'sport': 'football' if '/football/' in attrs.get('league-icon', '') else 'other',
+            'server_date': attrs.get('server-date'),
+            'server_time': attrs.get('server-time'),
+            'next_day': attrs.get('server-next-day'),
+            'home_en': html.unescape(teams[0][0]), 'home_ar': html.unescape(teams[0][1]),
+            'away_en': html.unescape(teams[1][0]), 'away_ar': html.unescape(teams[1][1]),
+            'channels': channels,
+            'page_url': page_url,
+            'read_at': read_at or stamp(),
+        })
+    return out
+
+
+def page_meta(page):
+    """(page day, the server's own clock) as the guide states them, both in the site's zone."""
+    d = re.search(r'data-server-date-value="([^"]+)"', page)
+    n = re.search(r'data-server-now="([^"]+)"', page)
+    return {'page_date': d.group(1) if d else None, 'server_now': n.group(1) if n else None}
+
+
+def row_kickoff(row, site_offset=SITE_UTC_OFFSET):
+    """UTC kickoff of a listing row, or None when the card has no date/time."""
+    try:
+        d = dt.datetime.strptime('%s %s' % (row['server_date'], row['server_time']), '%Y-%m-%d %H:%M')
+    except (KeyError, TypeError, ValueError):
+        return None
+    if str(row.get('next_day') or '0') == '1':
+        d += dt.timedelta(days=1)
+    return (d - dt.timedelta(hours=site_offset)).replace(tzinfo=dt.timezone.utc)
+
+
+# ---------------------------------------------------------------- identity
+
+def norm(s):
+    """Comparable team name: no harakat/tatweel, unified alef/ya/ta-marbuta, no club noise."""
+    s = unicodedata.normalize('NFKC', s or '')
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
+    s = re.sub(r'\b(سبور|الرياضي|نادي|فريق|كلوب|sc|fc)\b', '', s, flags=re.I)
+    return re.sub(r'[^\w]+', '', s.lower())
+
+
+def name_score(names, target):
+    """Best similarity between any of `names` and `target`, 0.0 when either side is empty."""
+    nt = norm(target)
+    if not nt:
+        return 0.0
+    best = 0.0
+    for n in names:
+        nn = norm(n)
+        if not nn:
+            continue
+        best = max(best, difflib.SequenceMatcher(None, nn, nt).ratio())
+    return best
+
+
+def fixture_names(row, side):
+    """Every spelling the published row offers for one side."""
+    return [row.get('%s_name_ar' % side), row.get(side)] + list(row.get('%s_aliases' % side) or [])
+
+
+def kickoff_of(row):
+    try:
+        return dt.datetime.strptime(row['kickoff_utc'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def map_row(row, matches, kick=None, tolerance=KICK_TOLERANCE_MIN):
+    """(match, score, reason) for one listing row.
+
+    The kickoff is the gate, never the names on their own: candidates are the fixtures whose kickoff_utc
+    is within `tolerance` minutes of this row's, and the row is dropped unless exactly one of them
+    clears NAME_MIN on BOTH names and beats the runner-up by NAME_MARGIN. A day of the guide can carry
+    two fixtures at the same minute in different competitions (the page listed three AFC matches at
+    21:15), which is why names alone, or kickoff alone, is not enough either way.
+    """
+    k = kick or row_kickoff(row)
+    if k is None:
+        return None, 0.0, 'no date/time on the listing row'
+    window = dt.timedelta(minutes=tolerance)
+    scored = []
+    for m in matches:
+        mk = kickoff_of(m)
+        if mk is None or abs(mk - k) > window:
+            continue
+        hs = name_score(fixture_names(m, 'home'), row['home_ar']) if row.get('home_ar') else 0.0
+        hs = max(hs, name_score(fixture_names(m, 'home'), row['home_en']) if row.get('home_en') else 0.0)
+        as_ = name_score(fixture_names(m, 'away'), row['away_ar']) if row.get('away_ar') else 0.0
+        as_ = max(as_, name_score(fixture_names(m, 'away'), row['away_en']) if row.get('away_en') else 0.0)
+        scored.append((min(hs, as_), m))
+    if not scored:
+        return None, 0.0, 'no fixture at kickoff %s (+/-%d min)' % (k.strftime('%Y-%m-%dT%H:%MZ'), tolerance)
+    scored.sort(key=lambda x: -x[0])
+    best_s, best_m = scored[0]
+    runner = scored[1][0] if len(scored) > 1 else 0.0
+    if best_s < NAME_MIN:
+        return None, best_s, ('both team names did not match at kickoff %s (best %.2f, need %.2f)'
+                              % (k.strftime('%Y-%m-%dT%H:%MZ'), best_s, NAME_MIN))
+    if best_s - runner < NAME_MARGIN:
+        return None, best_s, ('ambiguous at kickoff %s: best %.2f vs runner-up %.2f'
+                              % (k.strftime('%Y-%m-%dT%H:%MZ'), best_s, runner))
+    return best_m, best_s, None
+
+
+# ---------------------------------------------------------------- channel identity
+
+_CHAN_FOLD = (
+    (r'\b(be ?in|bein)\b|بي إن|بي ان|بى إن|بيأن', 'bein'),
+    (r'\b(sport|sports)\b|سبورت|سبور', 'sport'),
+    (r'\b(hd|إتش دي)\b', 'hd'),
+    (r'thmanyah|ثمانية|ثمانيه', 'thmanyah'),
+    (r'shasha|شاشا', 'shasha'),
+    (r'shahid|شاهد', 'shahid'),
+    (r'shoof|شوف', 'shoof'),
+    (r'starz ?play|ستارزبلاي', 'starzplay'),
+    (r'stc ?tv', 'stc'),
+    (r'dubai sports|دبي الرياضية|دبي الرياضيه', 'dubai'),
+    (r'alkass|الكأس|الكاس', 'alkass'),
+    (r'ssc', 'ssc'),
+    (r'\bmbc\b', 'mbc'),
+    (r'on ?sport|أون سبورت|اون سبورت', 'onsport'),
+    (r'time sport', 'timesport'),
+    (r'watch ?it|watchit', 'watchit'),
+    (r'tod ?tv', 'tod'),
+)
+
+
+def channel_key(name):
+    """Identity of a channel name, so 'Bein Sport 2' and «بي إن سبورت 2» are the same channel.
+
+    Digits survive: 'beIN 1' and 'beIN 2' are different channels and must never fold together. The
+    brand folds, the number does not.
+    """
+    t = unicodedata.normalize('NFKC', name or '').lower()
+    t = re.sub(r'[\u064b-\u0652\u0640]', '', t)
+    t = t.translate(str.maketrans('أإآىةؤئ٠١٢٣٤٥٦٧٨٩', 'ااايهوي0123456789'))
+    for pat, rep in _CHAN_FOLD:
+        t = re.sub(pat, rep, t)
+    words = [w for w in re.split(r'[^a-z0-9\u0621-\u064a]+', t) if w and w not in STOP]
+    # 'sport' says nothing about which channel: «بي إن سبورت 2» and 'Bein Sport 2' have to fold to the
+    # same key, and 'Dubai Sports دبي الرياضية ١' carries the brand twice, once in each script. The
+    # number always survives, so beIN 1 and beIN 2 stay two channels.
+    words = [w for w in words if w != 'sport']
+    seen, out = set(), []
+    for w in words:
+        if w not in seen:
+            seen.add(w)
+            out.append(w)
+    return ' '.join(out)
+
+
+def channel_ar(name):
+    """The Arabic segment of a page channel name ('Thmanyah منصة ثمانية' -> 'منصة ثمانية'), else None."""
+    parts = re.findall(r'[\u0621-\u064a][\u0621-\u064a\s]*', name or '')
+    s = ' '.join(p.strip() for p in parts).strip()
+    return s or None
+
+
+# ---------------------------------------------------------------- layer
+
+def load(path, default):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write(path, obj):
+    tmp = path + '.tmp'
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLERANCE_MIN):
+    """{layer, stats}: one layer row per confidently mapped match, one dropped entry per unmapped row."""
+    layer_rows, dropped = [], []
+    football = [r for r in rows if r.get('sport') == 'football']
+    for r in football:
+        kick = row_kickoff(r, site_offset)
+        m, score, reason = map_row(r, matches, kick=kick, tolerance=tolerance)
+        if m is None:
+            dropped.append({'home': r.get('home_en') or r.get('home_ar'), 'away': r.get('away_en') or r.get('away_ar'),
+                            'league': r.get('league_en'), 'server_date': r.get('server_date'),
+                            'server_time': r.get('server_time'),
+                            'kickoff_utc': kick.strftime('%Y-%m-%dT%H:%M:%SZ') if kick else None,
+                            'reason': reason})
+            continue
+        first = r['channels'][0] if r['channels'] else {}
+        rec = {
+            'match_key': m.get('match_key'),
+            'kickoff_utc': m.get('kickoff_utc'),
+            'home': m.get('home_name_ar') or m.get('home'),
+            'away': m.get('away_name_ar') or m.get('away'),
+            'competition': m.get('competition'),
+            'channel': first.get('name') or None,
+            'channel_ar': channel_ar(first.get('name')) if first.get('name') else None,
+            'commentator': first.get('commentator') or None,
+            'channels': r['channels'],
+            'match_score': round(score, 2),
+            'page_url': r['page_url'],
+            'read_at': r['read_at'],
+            'source': SOURCE_NAME,
+            'channel_state': 'announced' if first.get('name') else 'not_yet',
+            'was_state': m.get('channel_state'),
+        }
+        layer_rows.append(rec)
+    layer_rows.sort(key=lambda x: (x.get('kickoff_utc') or '', x.get('match_key') or ''))
+    stats = {'page_rows': len(rows), 'football_rows': len(football),
+             'rows_with_channel': sum(1 for r in football if r['channels']),
+             'mapped': len(layer_rows),
+             'mapped_with_channel': sum(1 for r in layer_rows if r.get('channel')),
+             'dropped': len(dropped)}
+    layer = {'schema': 1, 'source': SOURCE_NAME, 'url': SOURCE_URL,
+             'site_utc_offset': site_offset, 'kick_tolerance_min': tolerance,
+             'read_at': rows[0]['read_at'] if rows else None,
+             'note': ('Per-match channel/commentator rows from the live-feed.net TV guide. A row maps only on '
+                      'date + both names + kickoff (UTC, +/-%d min); anything else is in `dropped` with its '
+                      'reason. Applied into match_channels.json by channel_listing_layer.py --apply, called '
+                      'from refresh_channels.py; goal.com/ar keeps the value when the two disagree.' % tolerance),
+             'counts': stats, 'matches': layer_rows, 'dropped': dropped}
+    return layer, stats
+
+
+def fetch(args=None):
+    """One GET of the guide, then write the layer. `--page` replays a saved page instead (no network)."""
+    args = args or {}
+    pub = load(CHANNELS, None)
+    if not pub or 'matches' not in pub:
+        sys.exit('match_channels.json not found next to this script')
+    page_path = args.get('--page')
+    if page_path:
+        with open(page_path, encoding='utf-8', errors='replace') as f:
+            page = f.read()
+        page_url = args.get('--page-url') or 'file://' + os.path.abspath(page_path)
+        read_at = args.get('--read-at') or stamp()
+    else:
+        t0 = now()
+        page = get(SOURCE_URL)
+        page_url = SOURCE_URL
+        read_at = stamp(t0)
+    rows = parse(page, page_url=page_url, read_at=read_at)
+    if not rows:
+        print('no match cards parsed from %s - layer unchanged' % page_url)
+        return 2
+    layer, stats = build_layer(rows, pub['matches'],
+                               site_offset=int(args.get('--site-offset', SITE_UTC_OFFSET)),
+                               tolerance=int(args.get('--tolerance', KICK_TOLERANCE_MIN)))
+    layer.update(page_meta(page))
+    layer['updated'] = stamp()
+    if '--dry-run' in args:
+        print(json.dumps(stats, ensure_ascii=False))
+        for r in layer['matches'][:40]:
+            print('  %-34s %-26s %s' % ((r['home'] + ' - ' + r['away'])[:34], (r['channel'] or '-')[:26], r['commentator'] or ''))
+        return 0
+    write(LAYER, layer)
+    print('layer written: %d rows (%d with a channel, %d dropped) from %d football rows'
+          % (stats['mapped'], stats['mapped_with_channel'], stats['dropped'], stats['football_rows']))
+    for d in layer['dropped']:
+        print('  dropped %s - %s: %s' % (d['home'], d['away'], d['reason']))
+    return 0
+
+
+def maybe_fetch_in_cycle(max_pages=1, gap_min=30):
+    """Fetch a round from inside the publisher's cycle, bounded and logged.
+
+    One GET is enough for a whole day, so `max_pages` exists only to keep the signature the sibling
+    layer has; a round never issues more than one request. The gap keeps the cycle from hitting the
+    site every few minutes, and every round writes a line to pipeline/channel_listing_fetch_log.json -
+    a lane that stops has to say so.
+    """
+    state = load(FETCH_STATE, {'schema': 1})
+    try:
+        age_min = (now() - dt.datetime.strptime(state.get('last_round_at') or '',
+                                                '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+                   ).total_seconds() / 60
+    except (TypeError, ValueError):
+        age_min = 1e9
+    if age_min < gap_min:
+        print('channel listing round skipped: last round %.0f min ago (gap %d min)' % (age_min, gap_min))
+        return 0
+    entry = {'at': stamp(), 'pages': 0, 'rows': 0, 'with_channel': 0, 'dropped': 0, 'first_error': None}
+    try:
+        pub = load(CHANNELS, None) or {'matches': []}
+        page = get(SOURCE_URL)
+        entry['pages'] = 1
+        rows = parse(page)
+        if not rows:
+            # a page that parsed to nothing is a page whose markup moved, not a day without football: keep
+            # the last good layer rather than replacing it with an empty one
+            raise ValueError('no match cards parsed from %s' % SOURCE_URL)
+        layer, stats = build_layer(rows, pub['matches'])
+        layer.update(page_meta(page))
+        layer['updated'] = stamp()
+        write(LAYER, layer)
+        entry.update({'rows': stats['mapped'], 'with_channel': stats['mapped_with_channel'],
+                      'dropped': stats['dropped']})
+    except Exception as e:  # noqa: BLE001 - a fetch problem must not stop the publish
+        entry['first_error'] = '%s: %s' % (type(e).__name__, e)
+    log = load(FETCH_LOG, {'schema': 1, 'rounds': []})
+    log['rounds'] = (log.get('rounds') or []) + [entry]
+    log['rounds'] = log['rounds'][-400:]
+    log['updated'] = entry['at']
+    write(FETCH_LOG, log)
+    state['schema'] = 1
+    state['last_round_at'] = entry['at']
+    write(FETCH_STATE, state)
+    print('channel listing round %s: pages=%d rows=%d with_channel=%d dropped=%d first_error=%s'
+          % (entry['at'], entry['pages'], entry['rows'], entry['with_channel'], entry['dropped'], entry['first_error']))
+    return 0
+
+
+# ---------------------------------------------------------------- merge
+
+def incumbent_of(row):
+    """(channel, source_label) the published row already carries, goal.com/ar first.
+
+    A pair tagged origin 'goal' is the daily table's value and outranks everything; otherwise the first
+    named pair is the incumbent. Nothing is ever removed from `pairs`.
+    """
+    pairs = [p for p in (row.get('pairs') or []) if (p.get('channel') or '').strip()]
+    for p in pairs:
+        if 'goal' in set((p.get('origin_set') or []) + ([p.get('origin')] if p.get('origin') else [])):
+            return p.get('channel'), (p.get('source_label') or 'goal.com/ar')
+    if pairs:
+        return pairs[0].get('channel'), (pairs[0].get('source_label') or pairs[0].get('origin') or 'published')
+    return None, None
+
+
+def find_row(rec, pub):
+    """The published row this layer row describes: by key, then legacy key, then kickoff + both names."""
+    by_key = {r.get('match_key'): r for r in pub['matches']}
+    row = by_key.get(rec.get('match_key'))
+    if row is not None:
+        return row, 'key'
+    by_legacy = {}
+    for r in pub['matches']:
+        for lk in r.get('legacy_keys') or []:
+            by_legacy.setdefault(lk, []).append(r)
+    old = by_legacy.get(rec.get('match_key')) or []
+    if len(old) == 1:
+        return old[0], 'legacy'
+    k = rec.get('kickoff_utc')
+    hits = []
+    for r in pub['matches']:
+        if r.get('kickoff_utc') != k:
+            continue
+        hs = min(name_score(fixture_names(r, 'home'), rec.get('home') or ''),
+                 name_score(fixture_names(r, 'away'), rec.get('away') or ''))
+        if hs >= NAME_MIN:
+            hits.append((hs, r))
+    if len(hits) == 1:
+        return hits[0][1], 'fixture'
+    return None, None
+
+
+def apply_layer(args=None):
+    """Merge the layer into match_channels.json. Called by refresh_channels.py inside its own write."""
+    args = args or {}
+    dry = '--dry-run' in args
+    pub = load(CHANNELS, None)
+    layer = load(LAYER, None)
+    if not pub or 'matches' not in pub:
+        sys.exit('match_channels.json not found')
+    if not layer or not layer.get('matches'):
+        print('no channel listing rows to apply')
+        return 0
+
+    filled = conflicts = agreed = missed = already = 0
+    changed = False
+    conflict_rows, filled_rows = [], []
+    for rec in layer['matches']:
+        ch = (rec.get('channel') or '').strip()
+        if not ch:
+            continue  # the page named no channel for this match: nothing to write, nothing to claim
+        row, how = find_row(rec, pub)
+        if row is None:
+            missed += 1
+            continue
+        incumbent, inc_source = incumbent_of(row)
+        pair = {'channel': ch, 'commentator': rec.get('commentator') or None,
+                'sources': ['%s (read %s)' % (SOURCE_NAME, rec.get('read_at'))], 'platform': None,
+                'tags': [{'origin': 'tvguide', 'source': SOURCE_NAME}],
+                'origin': 'tvguide', 'origin_set': ['tvguide'],
+                'source_label': SOURCE_NAME, 'channel_id': channel_key(ch)}
+        if incumbent:
+            if channel_key(incumbent) == channel_key(ch):
+                agreed += 1
+                # same channel, and the page names a commentator the pair does not have yet
+                for p in row.get('pairs') or []:
+                    if channel_key(p.get('channel')) == channel_key(ch) and not p.get('commentator') and rec.get('commentator'):
+                        p['commentator'] = rec['commentator']
+                        if SOURCE_NAME not in (p.get('sources') or []):
+                            p.setdefault('sources', []).append(SOURCE_NAME)
+                        origins = set(p.get('origin_set') or ([p['origin']] if p.get('origin') else []))
+                        origins.add('tvguide')
+                        p['origin_set'] = sorted(origins)
+                        if not row.get('commentator_ar'):
+                            row['commentator_ar'] = rec['commentator']
+                        changed = True
+                        break
+                continue
+            # a disagreement: the published value keeps the field the app reads, both values are recorded
+            already_conflict = any(
+                c.get('chosen') == incumbent and c.get('second_channel') == ch
+                for c in (row.get('broadcast_conflict') or []))
+            if not already_conflict:
+                row['broadcast_conflict'] = (row.get('broadcast_conflict') or []) + [{
+                    'kept_after': [incumbent],
+                    'chosen': incumbent,
+                    'source': inc_source,
+                    'second_channel': ch,
+                    'second_source': SOURCE_NAME,
+                    'page_url': rec.get('page_url'),
+                    'read_at': rec.get('read_at'),
+                    'fetched_at': rec.get('read_at'),
+                    'reason': ('%s names %s for this match and the published row names %s; the published value '
+                               'is kept and both are recorded, nothing is overwritten' % (SOURCE_NAME, ch, incumbent)),
+                }]
+                conflicts += 1
+                changed = True
+                conflict_rows.append({'fixture': '%s - %s' % (rec.get('home'), rec.get('away')),
+                                      'kickoff_utc': rec.get('kickoff_utc'), 'published': incumbent,
+                                      'published_source': inc_source, 'second': ch,
+                                      'commentator': rec.get('commentator')})
+            # the second value stays visible on the row as a later pair, never first and never as row['channel']
+            ids = {channel_key(p.get('channel')) for p in (row.get('pairs') or [])}
+            if channel_key(ch) not in ids:
+                row.setdefault('pairs', []).append(pair)
+                changed = True
+            continue
+        # no channel on the row at all: this is the case the whole module exists for
+        ids = {channel_key(p.get('channel')) for p in (row.get('pairs') or [])}
+        if channel_key(ch) in ids:
+            already += 1
+            continue
+        row.setdefault('pairs', []).append(pair)
+        row['channel'] = ch
+        if rec.get('commentator') and not row.get('commentator_ar'):
+            row['commentator_ar'] = rec['commentator']
+        row['channel_state'] = 'announced'
+        filled += 1
+        changed = True
+        filled_rows.append({'fixture': '%s - %s' % (rec.get('home'), rec.get('away')),
+                            'kickoff_utc': rec.get('kickoff_utc'), 'competition': rec.get('competition'),
+                            'channel': ch, 'commentator': rec.get('commentator'),
+                            'was_state': rec.get('was_state')})
+
+    print('channel listing: %d filled, %d conflicts, %d agreed, %d already present, %d rows not in the published file'
+          % (filled, conflicts, agreed, already, missed))
+    for f in filled_rows:
+        print('  FILLED  %-40s %-22s %s' % ((f['fixture'])[:40], (f['competition'] or '')[:22], f['channel']))
+    for c in conflict_rows:
+        print('  CONFLICT %-38s published %s (%s) vs %s' % ((c['fixture'])[:38], c['published'],
+                                                            c['published_source'], c['second']))
+    if dry:
+        print('WOULD apply: %d filled, %d conflicts' % (filled, conflicts))
+        return 0
+    if not changed:
+        print('channel listing already applied - no change')
+        return 0
+    pub['updated'] = stamp()
+    from refresh_channels import channel_state_of
+    for m in pub['matches']:
+        m['channel_state'] = channel_state_of(m)
+    write(CHANNELS, pub)
+    print('applied to match_channels.json: %d filled, %d conflicts' % (filled, conflicts))
+    return 0
+
+
+def report(args=None):
+    """What the layer would add, measured against the published file as it stands now."""
+    pub = load(CHANNELS, None)
+    layer = load(LAYER, None)
+    if not pub or 'matches' not in pub:
+        sys.exit('match_channels.json not found')
+    if not layer:
+        sys.exit('no layer at %s - run --fetch first' % LAYER)
+    ms = pub['matches']
+    no_chan = [m for m in ms if not any((p.get('channel') or '').strip() for p in (m.get('pairs') or []))]
+    not_yet = [m for m in ms if m.get('channel_state') == 'not_yet']
+    out = {'published': {'fixtures': len(ms), 'no_channel': len(no_chan), 'not_yet': len(not_yet)},
+           'layer': layer.get('counts') or {}, 'fills': 0, 'fills_of_no_channel': 0, 'fills_of_not_yet': 0,
+           'conflicts': 0, 'agreed': 0, 'unmatched_layer_rows': 0, 'rows': []}
+    for rec in layer.get('matches') or []:
+        ch = (rec.get('channel') or '').strip()
+        if not ch:
+            continue
+        row, how = find_row(rec, pub)
+        if row is None:
+            out['unmatched_layer_rows'] += 1
+            continue
+        incumbent, inc_source = incumbent_of(row)
+        is_no_chan = not any((p.get('channel') or '').strip() for p in (row.get('pairs') or []))
+        same = bool(incumbent) and channel_key(incumbent) == channel_key(ch)
+        item = {'fixture': '%s - %s' % (rec.get('home'), rec.get('away')), 'kickoff_utc': rec.get('kickoff_utc'),
+                'competition': rec.get('competition'), 'channel': ch, 'commentator': rec.get('commentator'),
+                'published_channel': incumbent, 'published_source': inc_source,
+                'published_state': row.get('channel_state'), 'no_channel': is_no_chan, 'agrees': same,
+                'joined_by': how}
+        if same:
+            out['agreed'] += 1
+        elif incumbent:
+            out['conflicts'] += 1
+        else:
+            out['fills'] += 1
+            out['fills_of_no_channel'] += 1 if is_no_chan else 0
+            out['fills_of_not_yet'] += 1 if row.get('channel_state') == 'not_yet' else 0
+        out['rows'].append(item)
+    print(json.dumps({k: v for k, v in out.items() if k != 'rows'}, ensure_ascii=False, indent=1))
+    for r in out['rows']:
+        tag = 'AGREE' if r['agrees'] else ('CONFLICT' if r['published_channel'] else 'FILL')
+        print('  %-8s %-38s %-24s published=%s' % (tag, r['fixture'][:38], (r['channel'] or '')[:24],
+                                                   r['published_channel'] or '-'))
+    return 0
+
+
+def main():
+    args, mode = {}, 'fetch'
+    i = 1
+    while i < len(sys.argv):
+        a = sys.argv[i]
+        if a in ('--fetch', '--apply', '--report'):
+            mode = a[2:]
+        elif a in ('--page', '--page-url', '--read-at', '--site-offset', '--tolerance'):
+            i += 1
+            args[a] = sys.argv[i]
+        else:
+            args[a] = True
+        i += 1
+    if mode == 'apply':
+        return apply_layer(args)
+    if mode == 'report':
+        return report(args)
+    return fetch(args)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

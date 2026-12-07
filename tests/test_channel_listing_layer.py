@@ -1,0 +1,237 @@
+"""Tests for the live-feed.net listing layer and its merge into the published match_channels.json.
+
+The contract these pin, all of it the parent's:
+
+  * a listing row maps only when the DATE, BOTH TEAM NAMES and the KICKOFF TIME agree - a row that
+    shares the kickoff but names other teams is dropped with a reason, never attached to the nearest
+    fixture (the 2026-12-07 page listed Esteghlal-Neftchi at the same 21:15 as Al-Sadd-Al-Jawiya);
+  * the page renders in UTC+3, so 20:30 on the card is 17:30Z in the published file;
+  * goal.com/ar wins a disagreement, both values and both sources land on the row, and the published
+    value keeps the field the app reads;
+  * a row the page gives no channel for writes nothing, and a second apply changes nothing.
+
+No network: the excerpt fixture is four real cards copied out of the 2026-12-07 page.
+"""
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'scripts'))
+import channel_listing_layer as cl  # noqa: E402
+
+FIXTURE = os.path.join(HERE, 'fixtures', 'tvguide_excerpt.html')
+KICK = '2026-12-07T17:30:00Z'
+
+
+def page():
+    with open(FIXTURE, encoding='utf-8') as f:
+        return f.read()
+
+
+def fixture(key, home, away, kick=KICK, comp='الدوري الإيطالي', pairs=None, state='not_yet'):
+    pairs = pairs or []
+    return {'match_key': key, 'legacy_keys': [], 'kickoff_utc': kick, 'home_name_ar': home,
+            'away_name_ar': away, 'home': home, 'away': away, 'competition': comp,
+            'pairs': pairs, 'channel': next((p.get('channel') for p in pairs if p.get('channel')), None),
+            'channel_state': state, 'date': (kick or '')[:10]}
+
+
+def goal_pair(channel):
+    return {'channel': channel, 'commentator': None, 'sources': ['goal.com/ar daily table'],
+            'tags': [{'origin': 'goal', 'source': 'goal.com/ar daily table'}], 'origin': 'goal',
+            'origin_set': ['goal'], 'source_label': 'goal.com/ar daily table'}
+
+
+def layer_row(key, channel, home='فينيسيا', away='ساسولو', kick=KICK, commentator=None):
+    return {'match_key': key, 'kickoff_utc': kick, 'home': home, 'away': away,
+            'competition': 'الدوري الإيطالي', 'channel': channel, 'commentator': commentator,
+            'page_url': cl.SOURCE_URL, 'read_at': '2026-12-07T01:05:00Z', 'source': cl.SOURCE_NAME,
+            'channel_state': 'announced'}
+
+
+class Parse(unittest.TestCase):
+
+    def test_cards_and_channels(self):
+        rows = cl.parse(page(), page_url='https://example/tv-guide', read_at='2026-12-07T01:05:00Z')
+        self.assertEqual(len(rows), 4)
+        by_home = {r['home_en']: r for r in rows}
+        self.assertEqual(by_home['Venezia']['channels'][0]['name'], 'Starzplay')
+        self.assertEqual(by_home['Venezia']['channels'][0]['commentator'], 'فيصل الهندي')
+        self.assertEqual(by_home['River Plate']['channels'], [])
+        self.assertEqual(by_home['Venezia']['read_at'], '2026-12-07T01:05:00Z')
+        self.assertEqual(by_home['Venezia']['page_url'], 'https://example/tv-guide')
+        self.assertTrue(all(r['sport'] == 'football' for r in rows))
+
+    def test_team_names_are_not_read_out_of_the_escaped_channel_blob(self):
+        rows = cl.parse(page())
+        for r in rows:
+            self.assertNotIn('sch-ch-name', r['home_en'] + r['away_en'])
+
+    def test_kickoff_is_site_offset_not_cairo(self):
+        rows = {r['home_en']: r for r in cl.parse(page())}
+        # 20:30 on the card, and the published file has 17:30Z for the same fixture
+        self.assertEqual(cl.row_kickoff(rows['Venezia']).strftime('%Y-%m-%dT%H:%M:%SZ'), '2026-12-07T17:30:00Z')
+        self.assertEqual(cl.SITE_UTC_OFFSET, 3)
+
+
+class Identity(unittest.TestCase):
+
+    def test_both_names_required_at_the_same_kickoff(self):
+        matches = [fixture('k1', 'فينيسيا', 'ساسولو')]
+        row = {'home_en': 'Esteghlal FC', 'home_ar': 'استقلال', 'away_en': 'Neftchi', 'away_ar': 'نفطجي',
+               'server_date': '2026-12-07', 'server_time': '20:30'}
+        m, score, reason = cl.map_row(row, matches)
+        self.assertIsNone(m)
+        self.assertIn('names did not match', reason)
+
+    def test_names_alone_never_map(self):
+        # same two names, wrong kickoff: the kickoff is the gate
+        matches = [fixture('k1', 'فينيسيا', 'ساسولو', kick='2026-12-07T20:00:00Z')]
+        row = {'home_en': 'Venezia', 'home_ar': 'فينيسيا', 'away_en': 'Sassuolo', 'away_ar': 'ساسولو',
+               'server_date': '2026-12-07', 'server_time': '20:30'}
+        m, _s, reason = cl.map_row(row, matches)
+        self.assertIsNone(m)
+        self.assertIn('no fixture at kickoff', reason)
+
+    def test_small_drift_is_tolerated(self):
+        matches = [fixture('k1', 'فينيسيا', 'ساسولو', kick='2026-12-07T17:33:00Z')]
+        row = {'home_en': 'Venezia', 'home_ar': 'فينيسيا', 'away_en': 'Sassuolo', 'away_ar': 'ساسولو',
+               'server_date': '2026-12-07', 'server_time': '20:30'}
+        m, score, reason = cl.map_row(row, matches)
+        self.assertIsNotNone(m)
+        self.assertIsNone(reason)
+
+    def test_two_candidates_at_one_kickoff_is_ambiguous(self):
+        matches = [fixture('k1', 'الوصل', 'الاتحاد', kick='2026-12-07T16:00:00Z'),
+                   fixture('k2', 'الوصل', 'الاتحاد', kick='2026-12-07T16:00:00Z', comp='دوري أبطال آسيا')]
+        row = {'home_en': 'Al-Wasl', 'home_ar': 'الوصل', 'away_en': 'Al-Ittihad', 'away_ar': 'الاتحاد',
+               'server_date': '2026-12-07', 'server_time': '19:00'}
+        m, _s, reason = cl.map_row(row, matches)
+        self.assertIsNone(m)
+        self.assertIn('ambiguous', reason)
+
+    def test_channel_identity_folds_script_but_not_number(self):
+        self.assertEqual(cl.channel_key('بي إن سبورت 2'), cl.channel_key('Bein Sport 2'))
+        self.assertEqual(cl.channel_key('قنوات ثمانية'), cl.channel_key('Thmanyah منصة ثمانية'))
+        self.assertEqual(cl.channel_key('StarzPlay'), cl.channel_key('Starzplay'))
+        self.assertNotEqual(cl.channel_key('beIN 1'), cl.channel_key('beIN 2'))
+        self.assertNotEqual(cl.channel_key('Shasha منصة شاشا'), cl.channel_key('StarzPlay'))
+
+
+class Apply(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        os.makedirs(os.path.join(self.root, 'pipeline'), exist_ok=True)
+        self._paths = (cl.CHANNELS, cl.LAYER)
+        cl.CHANNELS = os.path.join(self.root, 'match_channels.json')
+        cl.LAYER = os.path.join(self.root, 'channel_listing_layer.json')
+
+    def tearDown(self):
+        cl.CHANNELS, cl.LAYER = self._paths
+        self.tmp.cleanup()
+
+    def run_apply(self, pub, layer):
+        with open(cl.CHANNELS, 'w', encoding='utf8') as f:
+            json.dump(pub, f, ensure_ascii=False)
+        with open(cl.LAYER, 'w', encoding='utf8') as f:
+            json.dump(layer, f, ensure_ascii=False)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cl.apply_layer({})
+        with open(cl.CHANNELS, encoding='utf8') as f:
+            return json.load(f), out.getvalue()
+
+    def test_fills_a_row_with_no_channel(self):
+        pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو')]}
+        merged, log = self.run_apply(pub, {'matches': [layer_row('k1', 'Starzplay', commentator='فيصل الهندي')]})
+        row = merged['matches'][0]
+        self.assertEqual(row['channel'], 'Starzplay')
+        self.assertEqual(row['commentator_ar'], 'فيصل الهندي')
+        self.assertEqual(row['pairs'][0]['origin'], 'tvguide')
+        self.assertEqual(row['pairs'][0]['source_label'], cl.SOURCE_NAME)
+        self.assertEqual(row['channel_state'], 'announced')
+        self.assertIn('1 filled', log)
+
+    def test_goal_wins_a_disagreement_and_both_values_are_recorded(self):
+        pub = {'matches': [fixture('k1', 'فينورنتينا', 'كالياري', pairs=[goal_pair('StarzPlay')],
+                                   state='announced')]}
+        merged, log = self.run_apply(
+            pub, {'matches': [layer_row('k1', 'Shasha منصة شاشا', home='فيورنتينا', away='كالياري')]})
+        row = merged['matches'][0]
+        self.assertEqual(row['channel'], 'StarzPlay')          # the published value still leads
+        self.assertEqual(row['pairs'][0]['channel'], 'StarzPlay')
+        self.assertEqual(row['pairs'][1]['channel'], 'Shasha منصة شاشا')  # the second value is kept, later
+        conflict = row['broadcast_conflict'][0]
+        self.assertEqual(conflict['chosen'], 'StarzPlay')
+        self.assertEqual(conflict['second_channel'], 'Shasha منصة شاشا')
+        self.assertEqual(conflict['source'], 'goal.com/ar daily table')
+        self.assertEqual(conflict['second_source'], cl.SOURCE_NAME)
+        self.assertEqual(conflict['page_url'], cl.SOURCE_URL)
+        self.assertIn('1 conflicts', log)
+
+    def test_same_channel_is_agreement_not_conflict(self):
+        pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو', pairs=[goal_pair('StarzPlay')], state='announced')]}
+        merged, log = self.run_apply(pub, {'matches': [layer_row('k1', 'Starzplay', commentator='فيصل الهندي')]})
+        row = merged['matches'][0]
+        self.assertNotIn('broadcast_conflict', row)
+        self.assertEqual(len(row['pairs']), 1)
+        self.assertEqual(row['pairs'][0]['commentator'], 'فيصل الهندي')  # the page adds the commentator
+        self.assertIn('1 agreed', log)
+
+    def test_a_row_without_a_channel_writes_nothing(self):
+        pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو')]}
+        merged, log = self.run_apply(pub, {'matches': [layer_row('k1', None)]})
+        self.assertEqual(merged['matches'][0]['pairs'], [])
+        self.assertIsNone(merged['matches'][0].get('channel'))
+
+    def test_a_row_with_no_fixture_writes_nothing(self):
+        pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو')]}
+        merged, log = self.run_apply(
+            pub, {'matches': [layer_row('nope', 'Starzplay', home='ريفر بلايت', away='إنديبندينتي')]})
+        self.assertEqual(merged['matches'][0]['pairs'], [])
+        self.assertIn('not in the published file', log)
+
+    def test_second_apply_changes_nothing(self):
+        pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو')]}
+        layer = {'matches': [layer_row('k1', 'Starzplay', commentator='فيصل الهندي')]}
+        merged, _ = self.run_apply(pub, layer)
+        merged2, log2 = self.run_apply(merged, layer)
+        self.assertEqual(len(merged2['matches'][0]['pairs']), 1)
+        self.assertIn('no change', log2)
+
+    def test_conflict_is_recorded_once(self):
+        pub = {'matches': [fixture('k1', 'فينورنتينا', 'كالياري', pairs=[goal_pair('StarzPlay')], state='announced')]}
+        layer = {'matches': [layer_row('k1', 'Shasha منصة شاشا', home='فيورنتينا', away='كالياري')]}
+        merged, _ = self.run_apply(pub, layer)
+        merged2, _ = self.run_apply(merged, layer)
+        self.assertEqual(len(merged2['matches'][0]['broadcast_conflict']), 1)
+        self.assertEqual(len(merged2['matches'][0]['pairs']), 2)
+
+
+class BuildLayer(unittest.TestCase):
+
+    def test_layer_rows_carry_url_and_read_time(self):
+        matches = [fixture('k1', 'فينيسيا', 'ساسولو', kick=KICK)]
+        rows = cl.parse(page(), page_url='https://example/tv-guide', read_at='2026-12-07T01:05:00Z')
+        layer, stats = cl.build_layer(rows, matches)
+        self.assertEqual(stats['football_rows'], 4)
+        self.assertEqual(len(layer['matches']), 1)
+        rec = layer['matches'][0]
+        self.assertEqual(rec['channel'], 'Starzplay')
+        self.assertEqual(rec['page_url'], 'https://example/tv-guide')
+        self.assertEqual(rec['read_at'], '2026-12-07T01:05:00Z')
+        self.assertEqual(rec['match_key'], 'k1')
+        # everything the page could not place is written down with a reason
+        self.assertEqual(len(layer['dropped']), 3)
+        self.assertTrue(all(d['reason'] for d in layer['dropped']))
+
+
+if __name__ == '__main__':
+    unittest.main()

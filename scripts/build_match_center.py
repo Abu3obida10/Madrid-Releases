@@ -586,13 +586,36 @@ def merge_score(rec, lv):
 
 def apply_live(rec, lv, tick):
     void = tick_void_state(tick)
-    if void:
+    # Owner 2026-12-07 (parent 21:15): finished is final here too, and this is the same rule the channels lane
+    # already runs. The live row is a mirror and it lags: 2026-12-07|13:45|ys:102141|ys:176352 was recorded
+    # finished with the score filgoal published, then a live read at 19:10Z came back 'scheduled' with
+    # status_note 'delayed' and the card drew "not started" over a result the row was still carrying. The score
+    # beside a finished row is the proof the fixture was played, so nothing the live row says moves it back -
+    # not scheduled, not postponed, not a void tick.
+    _word = str(lv.get('status') or '').strip().lower()
+    _src = str(lv.get('status_source') or '').strip().lower()
+    _verified_result = (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)
+                        and bool((rec.get('score') or {}).get('verified_url')))
+    if str(rec.get('status') or '').strip().lower() == 'finished':
+        final = True
+    elif _verified_result and _word in ('scheduled', 'not_started', 'delayed') and _src in ('', 'schedule'):
+        # The row carries a result a source page confirmed (score_home/away with a verified_url), and the word
+        # that would demote it was produced by the schedule - the tick says status_source 'schedule' - not by a
+        # live read. A schedule cannot unplay a match whose result is already on the row, so it is restored to
+        # finished here instead of waiting for a source that has nothing left to say.
+        rec['status'] = 'finished'
+        if str(rec.get('status_note') or '').strip().lower() == 'delayed':
+            rec.pop('status_note', None)
+        final = True
+    else:
+        final = False
+    if void and not final:
         rec['status'] = void
         rec['minute'] = None
         text = str((tick or {}).get('status_text') or '').strip()
         if text:
             rec['status_note'] = text
-    elif lv.get('status'):
+    elif lv.get('status') and not final:
         rec['status'] = lv['status']
         # Owner 2026-12-07 (parent 20:43): the mirror records the lane's own word for a kick-off that is late -
         # status 'scheduled' with status_note 'delayed'. 'scheduled' is not one of the four states the app knows, so

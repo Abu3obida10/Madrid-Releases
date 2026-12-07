@@ -686,6 +686,70 @@ class DelayedFromTheLiveRow(unittest.TestCase):
         self.assertEqual(rec.get('status'), 'not_started')
 
 
+class FinishedIsFinal(unittest.TestCase):
+    """A row the centre recorded as finished never goes backwards, whatever the lagging mirror says.
+
+    Owner 2026-12-07 (parent 21:15): 2026-12-07|13:45|ys:102141|ys:176352 was finished with the score filgoal
+    published and a live read at 19:10Z came back 'scheduled' + status_note 'delayed'. The centre wiped
+    finished, wrote not_started, and left the result beside it - the card drew "not started" over a match that
+    had ended hours earlier.
+    """
+
+    def test_a_delayed_scheduled_row_does_not_unfinish_a_finished_row(self):
+        rec = {'match_key': 'k', 'status': 'finished', 'score_home': 3, 'score_away': 2}
+        B.apply_live(rec, {'status': 'scheduled', 'status_note': 'delayed', 'state': 'appended_by_mirror'}, None)
+        self.assertEqual(rec['status'], 'finished')
+        self.assertIsNone(rec.get('status_note'))
+        self.assertEqual((rec['score_home'], rec['score_away']), (3, 2))
+
+    def test_a_postponed_tick_does_not_beat_finished(self):
+        rec = {'match_key': 'k', 'status': 'finished', 'score_home': 1, 'score_away': 1}
+        B.apply_live(rec, {'status': 'finished'}, {'status': 'FT', 'status_text': 'Postponed'})
+        self.assertEqual(rec['status'], 'finished')
+
+    def test_a_cancelled_tick_does_not_beat_finished(self):
+        rec = {'match_key': 'k', 'status': 'finished'}
+        B.apply_live(rec, {'status': 'finished'}, {'status': 'FT', 'status_text': 'Cancelled'})
+        self.assertEqual(rec['status'], 'finished')
+
+    def test_a_lagging_live_word_does_not_unfinish_a_finished_row(self):
+        rec = {'match_key': 'k', 'status': 'finished', 'score_home': 2, 'score_away': 0}
+        B.apply_live(rec, {'status': 'live', 'score_home': 2, 'score_away': 0}, {'status': 'LIVE', 'minute': 71})
+        self.assertEqual(rec['status'], 'finished')
+
+    def test_a_finished_live_row_leaves_it_finished(self):
+        rec = {'match_key': 'k', 'status': 'finished', 'score_home': 2, 'score_away': 1}
+        B.apply_live(rec, {'status': 'finished', 'score_home': 2, 'score_away': 1}, {'status': 'FT'})
+        self.assertEqual(rec['status'], 'finished')
+
+    def test_a_verified_result_is_not_demoted_by_a_schedule_word(self):
+        # 2026-12-07|13:45|ys:102141|ys:176352: filgoal's page gave the result, the tick says 'delayed' with
+        # status_source 'schedule', and the row was published as not_started with 3-2 beside it
+        rec = {'match_key': 'k', 'status': 'not_started', 'status_note': 'delayed',
+               'score_home': 3, 'score_away': 2, 'score': {'home': 3, 'away': 2, 'verified_url': 'https://x/1'}}
+        B.apply_live(rec, {'status': 'scheduled', 'status_note': 'delayed', 'status_source': 'schedule'}, None)
+        self.assertEqual(rec['status'], 'finished')
+        self.assertIsNone(rec.get('status_note'))
+        self.assertEqual((rec['score_home'], rec['score_away']), (3, 2))
+
+    def test_a_verified_result_is_not_restored_when_the_live_word_is_play(self):
+        rec = {'match_key': 'k', 'status': 'not_started',
+               'score_home': 1, 'score_away': 0, 'score': {'home': 1, 'away': 0, 'verified_url': 'https://x/1'}}
+        B.apply_live(rec, {'status': 'live', 'status_source': 'page'}, {'status': 'LIVE'})
+        self.assertEqual(rec['status'], 'live')
+
+    def test_a_score_with_no_verified_url_is_not_a_result(self):
+        rec = {'match_key': 'k', 'status': 'not_started', 'score_home': 3, 'score_away': 2, 'score': {}}
+        B.apply_live(rec, {'status': 'scheduled', 'status_note': 'delayed', 'status_source': 'schedule'}, None)
+        # no verified_url on the score block, so there is no result to protect: the ordinary path still runs
+        self.assertEqual(rec['status'], 'not_started')
+
+    def test_a_row_that_has_not_finished_still_takes_the_live_status(self):
+        rec = {'match_key': 'k', 'status': 'not_started'}
+        B.apply_live(rec, {'status': 'live', 'score_home': 1, 'score_away': 0}, {'status': 'LIVE'})
+        self.assertEqual(rec['status'], 'live')
+
+
 class NoScoreWithoutASource(unittest.TestCase):
     """A published score names who published it; numbers with no source are not published."""
 

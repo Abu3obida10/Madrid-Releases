@@ -372,7 +372,8 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
         out.append(new)
     doc = dict(doc)
     doc['rows'] = out
-    doc['updated_at'] = nows
+    # owner 2026-12-07: this line was the clock, not the content. It is now set at the write (feed_stamp.save_feed),
+    # which moves the marker only when a row actually changed. 21 of the 111 stamp lies in the history are this file.
     return doc, stats
 
 
@@ -406,8 +407,10 @@ def main():
     for r in st['refused']:
         print('REFUSED', r['match_key'], 'score', r['final_score'], 'before', r['before'], 'after', r['after'])
     if a.write:
-        json.dump(doc2, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        print('written', OUT)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import feed_stamp
+        changed, marker = feed_stamp.save_feed(OUT, doc2)
+        print('written', OUT, '| changed %s | marker %s' % (changed, marker))
 
 
 if __name__ == '__main__':

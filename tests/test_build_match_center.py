@@ -461,3 +461,19 @@ class TeamIdRefusal(unittest.TestCase):
         self.assertEqual(B.key_side_id('2026-11-29|19:00|ys:102769|ys:164919', 'away'), 164919)
         self.assertIsNone(B.key_side_id('2026-12-06|15:45|ado-den-haag|excelsior-rotterdam', 'home'))
         self.assertIsNone(B.key_side_id('2026-12-06|15:45|h967e627d|hb0d35517', 'home'))
+
+
+class CanonWithoutAKickoff(unittest.TestCase):
+    """A postponed fixture has no kickoff to name, so its canon names only the two clubs.
+
+    Owner 2026-12-07: the row 2026-12-08|NA|had607ef5|h7070a0d7 carried the two Orlando ids as a hand edit, which the
+    next build overwrote, because the ids are derived from canon and the canon was null. The canon now carries them.
+    """
+
+    def test_ids_are_read_from_a_canon_with_an_empty_kickoff(self):
+        canon = '|ys:7866|ys:207873'
+        self.assertEqual(B.team_id_from_canon(canon, 'home'), 7866)
+        self.assertEqual(B.team_id_from_canon(canon, 'away'), 207873)
+
+    def test_a_canon_that_is_not_three_parts_still_names_nothing(self):
+        self.assertIsNone(B.team_id_from_canon('ys:7866|ys:207873', 'home'))

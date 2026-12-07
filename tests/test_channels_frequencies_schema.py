@@ -43,6 +43,20 @@ class Registry(unittest.TestCase):
                if s.get('position') not in POSITIONS]
         self.assertEqual(bad, [])
 
+    def test_a_named_spacecraft_carries_its_own_position(self):
+        # 7.0W is Nilesat 201, 7.3W is Eutelsat 7 West A: two spacecraft on one dish. A line that names one of them
+        # must carry that spacecraft's own position, or the card shows a satellite at the wrong slot.
+        slots = [('eutelsat 7 west a', '7.3W'), ('nilesat', '7.0W'), ('eutelsat 8 west', '8.0W'),
+                 ('badr', '26.0E'), ("es'hail", '26.0E'), ('turksat', '42.0E')]
+        bad = []
+        for c in CHANNELS:
+            for s in c.get('satellites') or []:
+                name = (s.get('satellite') or '').lower()
+                for word, slot in slots:
+                    if word in name and s.get('position') != slot:
+                        bad.append((c['channel_ar'], s['satellite'], s['position']))
+        self.assertEqual(bad, [])
+
     def test_every_line_carries_the_whole_shape(self):
         bad = [(c['channel_ar'], k) for c in CHANNELS for s in c.get('satellites') or []
                for k in LINE_FIELDS if k not in s]

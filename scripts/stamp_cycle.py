@@ -32,6 +32,7 @@ at 04:16:52Z, so the published stamp claimed a two-hour lane outage that did not
 """
 import hashlib
 import json
+import re
 import os
 import subprocess
 import sys
@@ -59,15 +60,37 @@ FLAG_PATH = "/tmp/stamp_flags.txt"
 # DEFECT, and this agent reports it instead of letting the history show a silent rewrite.
 AHEAD_DEFECT_MIN = 5
 
+def newest_lineups():
+    """The file the lineups lane actually publishes today.
+
+    The lane moved to dated snapshots (lineups_YYYYMMDD.json, stamped with updated_at and generated_at);
+    ys_lineups.json stayed behind as a rolling window whose only stamp is generated_utc. LANE_FILES pointed
+    at it, own_time() found no generated_at/updated_at in it, and the rule "a lane with no known file is left
+    exactly as it is" froze lanes.lineups at 2026-12-05T22:14:01Z for two days while the lane was publishing
+    a fresh file every day (owner, 2026-12-08 01:47Z). Fall back to ys_lineups.json when no dated file is in
+    the tree, so this cannot make the lane disappear.
+    """
+    best = None
+    try:
+        names = os.listdir(".")
+    except OSError:
+        names = []
+    for name in names:
+        m = re.match(r"lineups_(\d{8})\.json$", name)
+        if m and (best is None or m.group(1) > best[0]):
+            best = (m.group(1), name)
+    return best[1] if best else "ys_lineups.json"
+
+
 LANE_FILES = {
-    "lineups": ("ys_lineups.json", ("generated_at", "updated_at")),
-    "scores": ("match_live.json", ("updated_at", "generated_at")),
-    "channels": ("match_channels.json", ("updated_at", "generated_at")),
-    "stats": ("match_stats.json", ("updated_at", "generated_at")),
+    "lineups": (newest_lineups(), ("updated_at", "generated_at", "generated_utc")),
+    "scores": ("match_live.json", ("updated_at", "generated_at", "generated_utc")),
+    "channels": ("match_channels.json", ("updated_at", "generated_at", "generated_utc")),
+    "stats": ("match_stats.json", ("updated_at", "generated_at", "generated_utc")),
     # kickoff_map.json carries generated_at today; the schedule owner is adding updated_at so it uses the
     # same key as every other lane (main, 01:02 Dec 6). Until that lands the second field is the fallback,
     # and every change line names the field it read so the history shows when the fallback stops being used.
-    "kickoff": ("kickoff_map.json", ("updated_at", "generated_at")),
+    "kickoff": ("kickoff_map.json", ("updated_at", "generated_at", "generated_utc")),
 }
 LANE_ALIASES = {"kickoff_map": "kickoff"}
 

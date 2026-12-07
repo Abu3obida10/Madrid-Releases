@@ -65,6 +65,9 @@ def main():
     ap.add_argument("--frequencies", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--stamp", default=None)
+    ap.add_argument("--channel-map", default=None,
+                    help="JSON file mapping a match channel name to a channel_id, used only when the "
+                         "match row carries no channel_id; unresolved names stay access:unknown")
     ap.add_argument("--drop-empty-matches", action="store_true", default=True,
                     help="leave out matches that end up with no broadcast row (default)")
     ap.add_argument("--keep-empty-matches", dest="drop_empty_matches", action="store_false",
@@ -73,6 +76,13 @@ def main():
 
     matches_in = load(args.matches)
     freq = load(args.frequencies)
+    name_map = {}
+    map_unresolved = {}
+    if args.channel_map:
+        cm = load(args.channel_map)
+        name_map = {k.strip(): v.get("channel_id") for k, v in (cm.get("map") or {}).items()}
+        map_unresolved = {k.strip(): (v.get("reason") if isinstance(v, dict) else str(v))
+                          for k, v in (cm.get("unresolved") or {}).items()}
     stamp = args.stamp or datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
     sat_lines = {}
@@ -119,8 +129,14 @@ def main():
         order, seen, meta = [], set(), {}
         for b in m.get("broadcasts", []):
             cid = b.get("channel_id")
+            resolved_by_map = False
             if not cid:
-                cid = "no-id:" + str(b.get("channel") or "")
+                nm = str(b.get("channel") or "").strip()
+                if nm in name_map and name_map[nm]:
+                    cid = name_map[nm]
+                    resolved_by_map = True
+                else:
+                    cid = "no-id:" + nm
             if cid in seen:
                 continue
             seen.add(cid)
@@ -128,6 +144,7 @@ def main():
             meta[cid] = {
                 "channel": b.get("channel"),
                 "channel_id": cid,
+                "resolved_by_name_map": resolved_by_map,
                 "encryption": b.get("encryption"),
                 "commentator_ar": b.get("commentator_ar"),
             }
@@ -147,9 +164,17 @@ def main():
                     note = f"شاهد على {platform}" if platform else "شاهد على التطبيق"
                 else:
                     access = "unknown"
-                    evidence = ("not in channels_frequencies.json" if not ch else
-                                "in channels_frequencies.json but no publishable satellite line "
-                                "and not marked app-only")
+                    if not ch:
+                        nm = str(meta[cid]["channel"] or "").strip()
+                        if nm in map_unresolved:
+                            evidence = "no channel_id in the match row; name not resolvable: " + map_unresolved[nm]
+                        else:
+                            evidence = "no channel_id in the match row and the name is not in channels_frequencies.json"
+                    elif ch.get("kind") == "terrestrial":
+                        evidence = "channels_frequencies.json: terrestrial channel, no satellite line"
+                    else:
+                        evidence = ("in channels_frequencies.json but no publishable satellite line "
+                                    "and not marked app-only")
                     note = None
                 rows.append({
                     "channel": meta[cid]["channel"],
@@ -166,6 +191,7 @@ def main():
                     "encryption": meta[cid]["encryption"],
                     "commentator_ar": meta[cid]["commentator_ar"],
                     "note_ar": note,
+                    "channel_id_source": ("channel_id_map.json" if meta[cid].get("resolved_by_name_map") else "match row"),
                     "frequency_source": None,
                 })
                 if access == "app":

@@ -1,0 +1,41 @@
+{
+ "schema": "channel-id-map/1",
+ "generated_at": "2026-12-07T03:25:00+02:00",
+ "rule": "A match row that carries no channel_id is resolved only when the channel name matches a channel that already exists in channels_frequencies.json, or when the source itself names the channel. Nothing here is inferred from a partial name. A name that could be more than one channel stays unresolved and the row publishes access:unknown with the reason attached.",
+ "used_by": "derive_match_satellite.py --channel-map",
+ "map": {
+  "beIN Sports HD 2 TR": {
+   "channel_id": "beinsports2turkey",
+   "basis": "exact channel_ar match in channels_frequencies.json; the file keeps beinsports2turkey separate from beinsports2 (MENA) on purpose, and flysat 48274 is this Turkish channel, not beIN MENA 2",
+   "flysat_id": "48274",
+   "canonical_en": "beIN Sports 2 Türkiye"
+  },
+  "الجزائرية السادسة": {
+   "channel_id": "algeria-six",
+   "basis": "exact channel_ar match in channels_frequencies.json (kind terrestrial, no satellite line)",
+   "flysat_id": "28154 / 30199",
+   "flysat_note": "two flysat entries for the channel, most likely SD and HD; which one is primary is not stated by the source, so both are recorded and neither is chosen",
+   "canonical_en": "TV 6 Algérie"
+  },
+  "الوطنية 1": {
+   "channel_id": "watania-1",
+   "basis": "exact channel_ar match in channels_frequencies.json (kind terrestrial, no satellite line)",
+   "flysat_id": "27855",
+   "canonical_en": "Watania 1 Tunisia"
+  },
+  "الوطنية 2": {
+   "channel_id": "watania-2",
+   "basis": "exact channel_ar match in channels_frequencies.json (kind terrestrial, no satellite line)",
+   "flysat_id": "28141",
+   "canonical_en": "Watania 2 Tunisia"
+  },
+  "المغربية الرياضية": {
+   "channel_id": "arryadia",
+   "basis": "exact channel_ar match in channels_frequencies.json",
+   "canonical_en": "Arryadia"
+  }
+ },
+ "unresolved": {
+  "MBC": "MBC alone names a family, not a channel: MBC 1, MBC 2, MBC Action and MBC مصر are different channels on different frequencies. The source row for Dortmund - Bayer Leverkusen (2026-11-29 18:30) names the channel \"MBC\" with channel_kind tv and carries the alias \"MBC شاهد | رياضة\" on four sources (d_s29, serverlinksat, onsidear2, YSscores). The alias points at the app channel شاهد while channel_kind says tv, so the row contradicts itself. Picking either one would be a guess, so it stays unknown."
+ }
+}

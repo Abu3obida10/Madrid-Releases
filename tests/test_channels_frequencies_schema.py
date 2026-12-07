@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = json.load(open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8'))
 CHANNELS = DOC['channels']
 KINDS = {'tv', 'app', 'terrestrial'}
-POSITIONS = {'26.0E', '7.0W', '7.3W', '8.0W', '42.0E'}
+POSITIONS = {'26.0E', '25.5E', '13.0E', '7.0W', '7.3W', '8.0W', '42.0E'}
 LINE_FIELDS = ('satellite', 'position', 'frequency', 'polarity', 'symbol_rate', 'fec', 'system',
                'encryption', 'sources', 'status')
 
@@ -37,9 +37,9 @@ class Registry(unittest.TestCase):
     def test_a_satellite_has_one_spelling(self):
         # The card groups by satellite: two spellings of one spacecraft would become two sections.
         self.assertEqual(sorted({s['satellite'] for c in CHANNELS for s in c.get('satellites') or []}),
-                         sorted(['Arabsat Badr 4', 'Arabsat Badr 8', "Es'hail-2", 'Eutelsat 7 West A',
-                                 'Eutelsat 8 West A', 'Eutelsat 8 West B', 'Nilesat 201', 'Turksat 4A',
-                                 'Turksat 5B']))
+                         sorted(['Arabsat Badr 4', 'Arabsat Badr 8', "Es'hail-1", "Es'hail-2",
+                                 'Eutelsat 7 West A', 'Eutelsat 8 West A', 'Eutelsat 8 West B', 'Hot Bird 13F',
+                                 'Nilesat 201', 'Turksat 4A', 'Turksat 5B']))
 
     def test_a_channel_has_one_name(self):
         names = [c['channel_ar'] for c in CHANNELS]
@@ -58,7 +58,8 @@ class Registry(unittest.TestCase):
         # 7.0W is Nilesat 201, 7.3W is Eutelsat 7 West A: two spacecraft on one dish. A line that names one of them
         # must carry that spacecraft's own position, or the card shows a satellite at the wrong slot.
         slots = [('eutelsat 7 west a', '7.3W'), ('nilesat', '7.0W'), ('eutelsat 8 west', '8.0W'),
-                 ('badr', '26.0E'), ("es'hail", '26.0E'), ('turksat', '42.0E')]
+                 ('badr', '26.0E'), ("es'hail-1", '25.5E'), ("es'hail-2", '26.0E'),
+                 ('hot bird', '13.0E'), ('turksat', '42.0E')]
         bad = []
         for c in CHANNELS:
             for s in c.get('satellites') or []:

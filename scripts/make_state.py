@@ -151,6 +151,7 @@ if __name__ == "__main__":
     for cmd in ([sys.executable, os.path.join(ROOT, "scripts", "derive_match_satellite.py"),
                  "--matches", os.path.join(ROOT, "match_channels.json"),
                  "--frequencies", os.path.join(ROOT, "channels_frequencies.json"),
+                 "--channel-map", os.path.join(ROOT, "data", "channel_id_map.json"),
                  "--out", os.path.join(ROOT, "match_satellite_verified.json")],
                 [sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"),
                  os.path.join(ROOT, "match_satellite_verified.json"),

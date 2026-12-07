@@ -1,11 +1,11 @@
 {
  "schema": "channels-frequencies/1",
- "updated_at": "2026-12-07T00:36:55Z",
+ "updated_at": "2026-12-07T03:05:24+02:00",
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
   "channels": 70,
-  "lines": 96,
+  "lines": 99,
   "with_frequency": 54,
   "app_only": 8,
   "terrestrial": 6,
@@ -1705,11 +1705,72 @@
      ],
      "status": "recorded",
      "verified_in_round": true
+    },
+    {
+     "satellite": "Es'hail-1",
+     "position": "25.5E",
+     "frequency": 11180,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "version": "SD SID 3 (MPEG-2 132/133) and HD SID 13 (MPEG-4 1301/1302)",
+     "sources": [
+      "KingOfSat (Es'hail 1 11180.20 V TP B12 MENA, SNRT-TNT, Arryadia HD SID 13 and Arriadia SID 3, checked 2026-12-07)",
+      "Flysat Morocco table (Es'hail-1 TP B12 11180 V, Arryadia (3) TNT SID 3 and Arryadia (3) MPEG-4/HD SID 13, source date 2024-12-20)"
+     ],
+     "status": "recorded",
+     "verified_in_round": true
+    },
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 10872.5,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "version": "HD SID 10 (MPEG-4 2562/2563)",
+     "sources": [
+      "KingOfSat (Hot Bird 13F 10872.50 V TP 118 Wide, SNRT Hotbird, Arryadia HD SID 10, checked 2026-12-07)",
+      "Flysat Morocco table (Hot Bird 13F TP 118 10873 V, Arryadia (3) MPEG-4/HD SID 10, source date 2024-10-22)"
+     ],
+     "status": "recorded",
+     "verified_in_round": true
+    },
+    {
+     "satellite": "Es'hail-1",
+     "position": "25.5E",
+     "frequency": 11623,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "system": "DVB-S2 8PSK",
+     "encryption": "clear",
+     "version": "HD SID 1 plus Arryadia HD 1/2/3 on SID 2/3/4",
+     "sources": [
+      "Flysat Morocco table (Es'hail-1 TP D10 11623 V, SNRT, Arryadia (3) MPEG-4/HD SID 1 and HD 1/2/3, source date 2025-03-21)"
+     ],
+     "status": "single_source",
+     "verified_in_round": true
     }
    ],
    "ledger_name": "Arriadia",
    "source_count": 2,
-   "platform": null
+   "platform": null,
+   "identifiers": {
+    "kingofsat_names": [
+     "Arriadia",
+     "Arryadia HD"
+    ],
+    "flysat": "no single numeric channel id confirmed; the channel appears in flysat's Morocco table as \"Arryadia (3)\" across four transponders, listed below",
+    "sid_map": {
+     "SD": "SID 3 (MPEG-2, VPID 301/302 on 7.3W and 25.5E)",
+     "HD": "SID 130 / SID 13 / SID 10 depending on transponder (MPEG-4/HD)"
+    }
+   }
   },
   {
    "channel_id": "iraqiasport",
@@ -2490,12 +2551,16 @@
   }
  ],
  "name_matching": "ledger_name is the name this channel carries in sat_frequencies_ledger.json. Where our name and the ledger name differ only by the word \"Sports\" (beIN MAX 1 vs beIN Sports Max 1) the match was made on the name with that word removed; every such pair is visible as ledger_name next to channel_ar.",
- "generated_at": "2026-12-07T02:35:00+02:00",
+ "generated_at": "2026-12-07T03:05:24+02:00",
  "file_owner": "feed lane",
  "shape_note": "Feed-builder input. One object per channel, satellites[] per channel, each entry carrying satellite, position, frequency, polarity, symbol_rate, fec, system, encryption and its recorded sources. status=recorded for sourced values, status=open_alternative for a value held open with no recorded source (sources is empty for those). Conflicts are never collapsed to one resolved value. The platform field and the terrestrial kind are the feed lane's to add; they are absent here on purpose.",
  "source_policy": "Recorded sources only: beIN's own frequencies page, the CNE beIN tuning page, KingOfSat, LyngSat, Al Kass's own page, Thmanyah's own FAQ, dubaisports.ae, sporsat, reference.org, tarddat, storesat. Unattributed aggregators never appear in a sources field and are never printed on a card.",
  "position_note": "7.0W is Nilesat 201; 7.3W is Eutelsat 7 West A. Two distinct spacecraft 0.3 degrees apart, confirmed as separate pages on LyngSat (Nilesat 201 at 7.0W, Eutelsat 7 West A at 7.3W), both in the Nilesat 201/301 & Eutelsat 7 West A cluster. They stay as separate sections; one dish covers both. This is not the same-position-spelled-two-ways case.",
  "recent_changes": [
+  {
+   "at": "2026-12-07",
+   "change": "Arryadia gained three sourced lines (Es'hail-1 11180 V, Es'hail-1 11623 V, Hot Bird 13F 10872.5 V). Its Eutelsat 7 West A entry stays at the one line already recorded: four readings from three sources at 11470.9, 11474, 11475 and 11514 are not settled, and none of the four is published as confirmed."
+  },
   "Thmanyah left Nilesat entirely and now broadcasts exclusively on Arabsat Badr 8 from August 2026 (Thmanyah's own FAQ). Any Nilesat frequency for Thmanyah is dead.",
   "ON Sport changed frequency in 2026: current 11977 V (and 12015 V), older 11862 still appears on stale pages (koraplus 2026-03-26, migosat 2026-04-22).",
   "No frequency change found for beIN MENA in 2026: 11013 H / 11054 H / 12604 H / 12245 V all current in KingOfSat's 2026-11-23 transport-stream refresh, and 26E values match beIN's own live page.",

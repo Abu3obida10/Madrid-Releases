@@ -506,7 +506,7 @@ def load_freq_index():
                  'symbol_rate_ksps': s.get('symbol_rate_ksps'), 'fec': s.get('fec'),
                  'encryption': s.get('encryption'), 'source_count': s.get('source_count')}
                 for s in c.get('satellites') or []]
-        rec = {'channel_id': c.get('channel_id'), 'kind': c.get('kind'),
+        rec = {'channel_id': c.get('channel_id'), 'kind': c.get('kind'), 'platform': c.get('platform'),
                'app_only': bool(c.get('app_only')), 'satellites': sats}
         for n in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
             if n:
@@ -557,7 +557,7 @@ def channels_for(rec, sat_by_ident, freq_idx):
                      'frequency_mhz': b.get('frequency_mhz'), 'polarity': b.get('polarity'),
                      'encryption': b.get('encryption')}]
         add(name, sats, b.get('channel_id') or f.get('channel_id'), b.get('channel_kind') or f.get('kind'),
-            b.get('platform'), b.get('broadcast_scope'), b.get('commentator_ar'))
+            b.get('platform') or f.get('platform'), b.get('broadcast_scope'), b.get('commentator_ar'))
 
     primary = rec.get('channel_primary') if isinstance(rec.get('channel_primary'), str) else ''
     named = [primary]
@@ -569,7 +569,7 @@ def channels_for(rec, sat_by_ident, freq_idx):
         if not name:
             continue
         f = freq_idx.get(norm(name)) or {}
-        add(name, list(f.get('satellites') or []), f.get('channel_id'), f.get('kind'), None, None,
+        add(name, list(f.get('satellites') or []), f.get('channel_id'), f.get('kind'), f.get('platform'), None,
             rec.get('commentator_ar') if norm(name) == norm(primary) else None)
     return entries
 

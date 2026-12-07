@@ -23,7 +23,8 @@ def row(**kw):
 
 
 def freq_index():
-    return {bmc.norm('بي إن سبورت 2'): {'channel_id': 'beinsports2', 'kind': 'tv', 'app_only': False,
+    return {bmc.norm('بي إن سبورت 2'): {'channel_id': 'beinsports2', 'kind': 'tv', 'platform': None,
+                                       'app_only': False,
                                         'satellites': [{'satellite': "Es'hail-2", 'position': '26.0E',
                                                         'frequency_mhz': 10810, 'polarity': 'H'},
                                                        {'satellite': 'Eutelsat 8 West B', 'position': '8.0W',
@@ -92,12 +93,28 @@ class Build(unittest.TestCase):
         out = bmc.channels_for(row(channel_alt='TIME Sport', commentator_ar='حسن'), {}, {})
         self.assertEqual([e['commentator_ar'] for e in out], ['حسن', None])
 
-    def test_a_platform_keeps_its_kind_and_carries_no_frequency(self):
+    def test_a_platform_carries_the_service_name_and_no_frequency(self):
         idx = freq_index()
-        idx[bmc.norm('stc tv')] = {'channel_id': 'stc-tv', 'kind': 'app', 'app_only': True, 'satellites': []}
-        out = bmc.channels_for(row(channel_primary='stc tv'), {}, idx)
-        self.assertEqual(out[0]['kind'], 'app')
-        self.assertEqual(out[0]['satellites'], [])
+        idx[bmc.norm('MBC شاهد | رياضة')] = {'channel_id': 'shahid', 'kind': 'app', 'platform': 'شاهد',
+                                            'app_only': True, 'satellites': []}
+        out = bmc.channels_for(row(channel_primary='MBC شاهد | رياضة'), {}, idx)
+        self.assertEqual((out[0]['kind'], out[0]['platform'], out[0]['satellites']), ('app', 'شاهد', []))
+
+    def test_a_terrestrial_channel_carries_no_frequency(self):
+        idx = freq_index()
+        idx[bmc.norm('TIME Sport (free terrestrial, Egypt)')] = {'channel_id': 'time-sport',
+                                                                 'kind': 'terrestrial', 'platform': None,
+                                                                 'app_only': False, 'satellites': []}
+        out = bmc.channels_for(row(channel_primary='TIME Sport (free terrestrial, Egypt)'), {}, idx)
+        self.assertEqual((out[0]['kind'], out[0]['satellites']), ('terrestrial', []))
+
+    def test_the_platform_comes_from_the_registry_when_the_layer_gives_none(self):
+        idx = freq_index()
+        idx[bmc.norm('تطبيق ثمانية')] = {'channel_id': 'thmanyahapp', 'kind': 'app', 'platform': 'ثمانية',
+                                         'app_only': True, 'satellites': []}
+        out = bmc.channels_for(row(channel_primary=None),
+                               sat_layer([{'channel': 'تطبيق ثمانية'}]), idx)
+        self.assertEqual((out[0]['kind'], out[0]['platform']), ('app', 'ثمانية'))
 
 
 class Guard(unittest.TestCase):

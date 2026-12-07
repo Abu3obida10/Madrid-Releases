@@ -104,8 +104,14 @@ jobs:
             git commit -qm "feed-gate: health ${GITHUB_SHA:0:7} $([ "$RC" = "0" ] && echo ok || echo not-ok)"
             if git push origin HEAD:main; then exit 0; fi
             echo "push raced, retrying in $((i*4))s"
-            git fetch -q origin main
-            git pull -q --rebase -X theirs origin main || { git rebase --abort || true; exit 1; }
+            # 2026-12-07 06:54Z: this used to rebase with -X theirs. A generated file has no merge. health.json is
+            # written for the commit this run judged and must never be regenerated here, so it is carried across
+            # the reset unchanged rather than rebuilt.
+            keep=$(git diff --name-only HEAD^ HEAD)
+            rm -rf /tmp/keep && mkdir -p /tmp/keep
+            for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; done
+            git fetch -q origin main && git reset -q --hard origin/main
+            for f in $keep; do mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; done
             sleep $((i*4))
           done
           echo "could not publish health.json after 5 pushes"

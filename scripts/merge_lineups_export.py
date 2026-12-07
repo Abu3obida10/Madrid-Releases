@@ -37,7 +37,11 @@ LINEUPS = os.path.join(ROOT, 'lineups')
 
 LANE_SOURCES = ('365scores', 'sofascore')
 INDEX_FIELDS = ('file', 'lineup_type', 'source', 'source_by_side', 'status_by_side', 'name_script',
-                'checked_at', 'rows', 'kickoff_utc', 'competition_ar', 'home_name_ar', 'away_name_ar')
+                'checked_at', 'rows', 'kickoff_utc', 'competition_ar', 'home_name_ar', 'away_name_ar',
+                # Owner 2026-12-07 (parent): the lane records how it read and how old the read was, and this whitelist
+                # is what survives into the index. A field that exists upstream and is dropped here is the same loss as
+                # a field that stopped being true, so both travel with the entry.
+                'read_mode', 'read_age_s')
 
 
 def local_path(root, rel):
@@ -100,6 +104,7 @@ def fixture_entry(e):
            'state': 'predicted', 'checked_at': e.get('checked_at'),
            'source': e.get('source'), 'source_by_side': e.get('source_by_side'),
            'status_by_side': e.get('status_by_side'), 'name_script': e.get('name_script'),
+           'read_mode': e.get('read_mode'), 'read_age_s': e.get('read_age_s'),
            'rows': e.get('rows')}
     for side in ('home', 'away'):
         if sides.get(side):
@@ -171,6 +176,15 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
             st['predicted_merged'] += 1
     st['sheets_after'] = sum(1 for e in matches.values()
                              if carries_a_sheet(e, sheet_paths(e, lineups_dir, files_dir)))
+    # Owner 2026-12-07 (parent): "Stamp what it merged: the export's own generated time and the number of entries it
+    # touched, so the next reader can tell a merged run from a skipped one." A skipped run leaves this untouched, so
+    # its absence is the record that no export was merged on that fire.
+    index['export_merge'] = {
+        'export_generated_at_utc': export.get('generated_at_utc') or export.get('generated_at'),
+        'export_oldest_checked_at': export.get('oldest_checked_at'),
+        'entries_in_export': st['incoming'],
+        'entries_touched': st['merged_index'] + st['predicted_merged'],
+    }
     return st
 
 

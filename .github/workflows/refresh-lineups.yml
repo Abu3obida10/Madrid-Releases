@@ -70,6 +70,13 @@ jobs:
           # never carries yesterday's XIs. Owner 2026-12-07: until now nothing in the repo wrote this file, so the
           # shards published `unavailable` for most fixtures.
           python3 scripts/build_expected_lineups.py --days 2 --limit 200
+          # Owner 2026-12-07 (parent): the export is produced by the lineups lane and reaches this repo only when it
+          # is committed by hand as data/expected_lineups_export.json. Merge it when it is present, immediately before
+          # the index rebuild; skip silently when it is not, because a fire without a fresh export must neither fail
+          # nor merge a stale one. The merge stamps the export's own generated time and what it touched.
+          if [ -f data/expected_lineups_export.json ]; then
+            python3 scripts/merge_lineups_export.py --export data/expected_lineups_export.json --write
+          fi
           python3 scripts/index_lineups_window.py --write --window 2
           python3 scripts/build_lineups_day.py --window 2
           # Owner 2026-12-07: lineups_index.json is deliberately NOT in KEEP. Restoring it after a reset put a

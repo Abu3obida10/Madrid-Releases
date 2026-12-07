@@ -311,6 +311,58 @@ def write(path, obj):
     os.replace(tmp, path)
 
 
+COVERAGE_HOURS = 24
+
+
+def coverage_block(rows, matches, layer_rows, hours=COVERAGE_HOURS):
+    """For the no-channel fixtures inside the next `hours`, did the page carry them at all?
+
+    `dropped` records cards that failed to map. A fixture the page never carries appears nowhere, and the two
+    are different facts: one is a join worth chasing, the other is a source that does not list that competition
+    and never will. This block answers the second direction, one entry per upcoming no-channel fixture.
+    """
+    nowd = now()
+    horizon = nowd + dt.timedelta(hours=hours)
+    mapped = {r.get('match_key') for r in layer_rows}
+    football = [r for r in rows if r.get('sport') == 'football']
+    out = []
+    for m in matches:
+        if m.get('channel'):
+            continue
+        k = kickoff_of(m)
+        if k is None or k < nowd - dt.timedelta(hours=3) or k > horizon:
+            continue
+        key = m.get('match_key')
+        status, score = 'absent', 0.0
+        if key in mapped:
+            status = 'mapped'
+        else:
+            for r in football:
+                h = max([name_score(fixture_names(m, 'home'), r.get(x))
+                         for x in ('home_ar', 'home_en') if r.get(x)] or [0.0])
+                a = max([name_score(fixture_names(m, 'away'), r.get(x))
+                         for x in ('away_ar', 'away_en') if r.get(x)] or [0.0])
+                score = max(score, min(h, a))
+            if score >= NAME_MIN:
+                status = 'dropped'   # the page carries this match and our join refused the card
+        out.append({'match_key': key, 'kickoff_utc': m.get('kickoff_utc'),
+                    'home': m.get('home_name_ar') or m.get('home'),
+                    'away': m.get('away_name_ar') or m.get('away'),
+                    'competition': m.get('competition'), 'page_status': status,
+                    'name_score': round(score, 2) if status == 'dropped' else None})
+    out.sort(key=lambda x: (x.get('kickoff_utc') or '', x.get('match_key') or ''))
+    counts = {}
+    for x in out:
+        counts[x['page_status']] = counts.get(x['page_status'], 0) + 1
+    return {'hours': hours, 'targets': len(out), 'counts': counts,
+            'note': ('One entry per fixture with no channel in the next %d hours. mapped: the page carried it and '
+                     'the join took it. dropped: the page carries this match and the join refused the card, so it '
+                     'is a join to chase. absent: the page does not mention it at all, so this source will never '
+                     'fill it - absent is not dropped, and a competition the page never carries leaves no trace '
+                     'in dropped[]' % hours),
+            'rows': out}
+
+
 def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLERANCE_MIN):
     """{layer, stats}: one layer row per confidently mapped match, one dropped entry per unmapped row."""
     layer_rows, dropped = [], []
@@ -357,7 +409,8 @@ def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLER
                       'date + both names + kickoff (UTC, +/-%d min); anything else is in `dropped` with its '
                       'reason. Applied into match_channels.json by channel_listing_layer.py --apply, called '
                       'from refresh_channels.py; goal.com/ar keeps the value when the two disagree.' % tolerance),
-             'counts': stats, 'matches': layer_rows, 'dropped': dropped}
+             'counts': stats, 'matches': layer_rows, 'dropped': dropped,
+             'page_coverage': coverage_block(rows, matches, layer_rows)}
     return layer, stats
 
 

@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill
+        run: python3 -m unittest tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry
       - name: Channels
         run: |
           python3 scripts/refresh_channels.py
@@ -34,6 +34,11 @@ jobs:
           python3 scripts/merge_channel_fill.py --write
           python3 scripts/build_broadcasts.py --write
           python3 scripts/channel_merge.py --write
+      - name: Channel id gate
+        # Owner 2026-12-07: the gate runs on the file the build just produced, before anything is committed,
+        # so a channel_id outside the registry or a name carrying two ids that disagree fails the publish and
+        # names the row instead of reaching a screen. channel_merge.py is the last writer, so this is after it.
+        run: python3 -m unittest tests.test_channel_id_registry
       - name: State, check, commit, push
         run: |
           python3 scripts/make_state.py

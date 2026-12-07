@@ -42,6 +42,37 @@ def parse(h):
     return ch, co
 
 
+ROW_SUB = re.compile(
+    r'<div class="match-info-item sub">\s*<div class="title"><a[^>]*channel_id="(\d+)"[^>]*>(.*?)</a></div>'
+    r'\s*<div class="content">(.*?)</div>', re.S)
+
+
+def parse_channels(h):
+    """Every channel the page prints, each with its own commentator.
+
+    A one-channel match prints «القناة» and «المعلق» as two items; a two-channel match prints one row per
+    channel (beIN and Al Kass, for instance), each with a different commentator. Both shapes are read so the
+    second name is kept instead of lost. Nothing is invented: a row whose commentator cell is empty keeps
+    commentator_ar=None.
+    """
+    out = []
+    if 'match-info-item sub' in h:
+        for m in ROW_SUB.finditer(h):
+            out.append({'channel_ar': T(m.group(2)) or None, 'commentator_ar': T(m.group(3)) or None})
+    else:
+        ch, co = parse(h)
+        if ch or co:
+            out.append({'channel_ar': ch, 'commentator_ar': co})
+    seen, uniq = set(), []
+    for x in out:
+        k = (x['channel_ar'], x['commentator_ar'])
+        if k in seen:
+            continue
+        seen.add(k)
+        uniq.append(x)
+    return uniq
+
+
 def load(p):
     with open(os.path.join(ROOT, p), encoding='utf8') as f:
         return json.load(f)
@@ -90,18 +121,28 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         if not h:
             continue
         ch, co = parse(h)
-        if ch and r.get('channel_ar') and r.get('channel_ar') != ch:
+        chans = parse_channels(h)
+        # a column title read as a channel is not a discrepancy: on the two-channel markup the old parse()
+        # returned «المعلق» as the channel, and logging that would put a fake conflict in the report.
+        if ch and ch not in ('القناة', 'المعلق') and r.get('channel_ar') and r.get('channel_ar') != ch:
             seen.append({'match_key': r['match_key'], 'file_channel': r.get('channel_ar'), 'page_channel': ch})
         for tgt in (r, cmap.get(r['match_key'])):
             if tgt is None:
                 continue
+            if chans and tgt.get('commentators') != chans:
+                log.append({'match_key': r['match_key'], 'field': 'commentators',
+                            'old': tgt.get('commentators'), 'new': chans})
+                tgt['commentators'] = chans
+                changed += 1
             for key, val in (('commentator_ar', co),):
                 if val and tgt.get(key) != val:
                     log.append({'match_key': r['match_key'], 'field': key, 'old': tgt.get(key), 'new': val})
                     tgt[key] = val
                     changed += 1
     stamp = now.strftime('%Y-%m-%dT%H:%M:%SZ')
-    if changed:
+    # A run that read pages says so even when every field already agreed. A stamp that only moves on a change
+    # reads as «nobody has looked since the last change», which is not what happened.
+    if changed or pages:
         live['commentators_checked_at'] = stamp
         center['commentators_checked_at'] = stamp
         dump('match_live.json', live)

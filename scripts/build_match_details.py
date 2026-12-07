@@ -698,18 +698,28 @@ def main():
                 for _p in _s.get(_grp) or []:
                     _p['photo'] = photo_of.get(str(_p.get('player_id')))
 
-    idx = {'schema': 'lineups-index/1', 'updated_at': None,
-           'note': 'one file per match under lineups/. lineup_type is the source value: standard means '
-                   'announced. predicted / lastStarting11 / unavailable are never written as a lineup.',
-           'counts': {'matches': len(keys), 'with_fotmob_id': len(fid_for),
-                      'lineup_standard': len(present | {slug(k) for k in lineups}),
-                      'errors': 0},
-           'matches': {}}
+    fresh = {'schema': 'lineups-index/1', 'updated_at': None,
+             'note': 'one file per match under lineups/. lineup_type is the source value: standard means '
+                     'announced. predicted / lastStarting11 / unavailable are never written as a lineup.',
+             'counts': {'matches': len(keys), 'with_fotmob_id': len(fid_for),
+                        'lineup_standard': len(present | {slug(k) for k in lineups}),
+                        'errors': 0},
+             'matches': {}}
+    # Owner 2026-12-07: this writer replaces a file other lanes also write, so it starts from the document
+    # it read rather than from a fresh dict. Building a new one dropped every top-level key this builder
+    # does not author - the merge's export_merge stamp and the read-time aggregates - and every entry it
+    # rewrote lost checked_at, source, source_by_side, rows and read_mode, because `ent` below carries four
+    # fields. A writer that replaces a shared file has to know what it is not allowed to drop.
     try:
         prev = json.load(open(os.path.join(ROOT, INDEX), encoding='utf-8'))
-        idx['matches'].update(prev.get('matches') or {})
     except Exception:  # noqa: BLE001 - a first run has no previous index
         prev = None
+    if isinstance(prev, dict) and isinstance(prev.get('matches'), dict):
+        idx = prev
+        idx['counts'] = dict(prev.get('counts') or {})
+        idx['counts'].update(fresh['counts'])
+    else:
+        idx = fresh
     kept_owned = 0
     for k in keys:
         # one owner per lineup_type: an entry the 365scores lane wrote (source == OWNED_SOURCE) is not overwritten
@@ -738,7 +748,12 @@ def main():
             ent = {'file': None, 'lineup_type': None, 'error': errors[k]}
         else:
             continue  # this run did not look at the match: keep what the previous index said
-        idx['matches'][k] = ent
+        # merge into the entry that is there, never replace it: the fields this builder did not
+        # author - checked_at, source, source_by_side, status_by_side, rows, read_mode - are not its
+        # to drop, and dropping checked_at is how a fresh entry starts claiming to be a fresh read.
+        merged = dict(idx['matches'].get(k) or {})
+        merged.update(ent)
+        idx['matches'][k] = merged
     idx['counts']['errors'] = sum(1 for v in idx['matches'].values() if v.get('error'))
     idx['counts']['kept_owned_by_365'] = kept_owned
     # the app reads the index and never tries a file that is not there: every entry says whether the file
@@ -800,6 +815,9 @@ def main():
         except OSError:
             ent['bytes'] = None
 
+    # the count is the list, not this run's key set: a run that looked at three matches used to leave
+    # counts.matches saying three while the file carried five hundred
+    idx['counts']['matches'] = len(idx['matches'])
     print('lineup files %d, team files %d' % (len(lineups), len(teams)))
     if not write:
         print('dry run: nothing written')

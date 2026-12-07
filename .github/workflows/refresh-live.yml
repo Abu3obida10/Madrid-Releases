@@ -33,15 +33,26 @@ jobs:
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -m "live: ys_cards stadium/referee refresh (match_live.json owned by scores owner)"
+          # 2026-12-07 06:54Z: this loop merged on a lost race with -X theirs, which is the merge that published a
+          # 165-row match_center.json from another lane. A generated file has no merge. ys_cards.json is what the
+          # page reads in the Refresh step produced, so it is carried across the reset by hand and the rest is
+          # rebuilt on the new base, the same shape the channels step below already uses.
           for i in 1 2 3 4; do
-            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
-            # 'fi git pull' was a bash syntax error: the step died after committing, before the push, and every
-            # run since 05:00Z lost its work and never reached the channels step that now runs last.
-            git pull --rebase -X theirs && python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add -A && (git diff --cached --quiet || git commit --amend --no-edit) && git push && exit 0
-            sleep 5
+            if [ "$i" -gt 1 ]; then
+              case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac
+              cp ys_cards.json /tmp/ys_cards_ours.json
+              git fetch -q origin main --depth=1 && git reset -q --hard origin/main
+              cp /tmp/ys_cards_ours.json ys_cards.json
+            fi
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            git add -A
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "live: ys_cards stadium/referee refresh (match_live.json owned by scores owner)"
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files ys_cards.json state.json
+              exit 0
+            fi
           done
           exit 1
 

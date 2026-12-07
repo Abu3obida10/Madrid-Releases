@@ -566,6 +566,15 @@ def main():
             entry['state'] = 'not_started'
             continue
         needs = not old.get('stats')
+        # Owner 2026-12-08: a match read while it was still being played keeps the numbers from that
+        # minute forever, because "a finished match is read once and kept" assumes the one read
+        # happened after the whistle. Sevilla 6-1 Malaga served minute-39 numbers for three hours
+        # this way. A row whose stored state is live while the centre now says finished is a
+        # correction of numbers already published, so it is read again - and queued ahead of
+        # first-time reads, or the oldest finished fixtures take the whole batch every run.
+        correction = status in ('finished', 'ft') and (old.get('state') or '') in ('live', 'ht')
+        if correction and not needs:
+            needs = True
         if not needs and status in ('live', 'ht', 'ft'):
             # a live match's numbers move; refresh one read older than 10 minutes
             ra = None
@@ -580,9 +589,14 @@ def main():
                 except Exception:
                     needs = True
         if needs:
-            wanted.append((0 if status in ('finished', 'ft') else 1, ko, entry, mid, status))
+            rank = 0 if correction else (1 if status in ('finished', 'ft') else 2)
+            wanted.append((rank, ko, entry, mid, status))
 
-    wanted.sort(key=lambda x: (x[0], x[1] or ''), reverse=False)
+    # corrections (numbers published from a match still in play) first, newest kickoff first: the match
+    # that just finished is the one on screen. Then first-time reads of finished fixtures, oldest first.
+    corr = sorted([w for w in wanted if w[0] == 0], key=lambda x: x[1] or '', reverse=True)
+    rest = sorted([w for w in wanted if w[0] != 0], key=lambda x: (x[0], x[1] or ''))
+    wanted = corr + rest
     fetched = 0
     for _p, _ko, entry, mid, status in wanted:
         if fetched >= N_PER_RUN:

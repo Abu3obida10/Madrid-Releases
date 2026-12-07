@@ -57,6 +57,123 @@ EVENT_A = re.compile(r'<a\b([^>]*\bevent_name="[^"]*"[^>]*)>', re.S)
 GOAL_TYPES = {'هدف': 'normal', 'ضربة جزاء': 'penalty', 'هدف في مرماه': 'own', 'هدف ملغي': 'disallowed'}
 GOAL_ENTRY_TYPES = ('normal', 'penalty', 'own')   # disallowed goals do not count towards the score
 
+# The reason a goal was disallowed lives in one place only: the 365scores game detail. eventType.id 11 is a cancelled
+# goal and its eventType.subTypeName is the reason, with subTypeId as the source's own code. Verified 2026-12-07 on
+# gameId 4741965 (Man Utd-Coventry), where the 43' cancelled goal carries subTypeId 25 / subTypeName "Var" and no
+# playerId - the reason is the one thing that source knows about the event and ysscores does not.
+REASON_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo'
+              '&userCountryId=21&sports=1&gameId=%s')
+DISALLOWED_EVENT_ID = 11
+CENTRE = os.path.join(ROOT, 'match_center.json')
+TICKS = os.path.join(ROOT, 'live_ticks.json')
+
+
+def game_ids(centre=None, ticks=None):
+    """{match_key: '365 game id'} for the matches a 365 game id can actually be read for.
+
+    Two sources, both read from files this job already has: match_center's source_url, which for 17 matches is the
+    game-detail URL itself, and live_ticks' seen_by, which records the source each live row was seen under as
+    '365:<id>'. A match neither names gets no entry, and its disallowed goals carry no reason - which is the truth.
+    """
+    out = {}
+    if centre is None:
+        try:
+            centre = json.load(open(CENTRE, encoding='utf-8'))
+        except Exception:                  # noqa: BLE001 - no centre, nothing to resolve
+            centre = {}
+    for m in (centre or {}).get('matches') or []:
+        key = m.get('match_key')
+        hit = re.search(r'[?&]gameId=(\d+)', m.get('source_url') or '')
+        if key and hit:
+            out[key] = hit.group(1)
+    if ticks is None:
+        try:
+            ticks = json.load(open(TICKS, encoding='utf-8'))
+        except Exception:                  # noqa: BLE001 - ticks are optional here
+            ticks = {}
+    for key, m in ((ticks or {}).get('matches') or {}).items():
+        if key in out or not isinstance(m, dict):
+            continue
+        for s in m.get('seen_by') or []:
+            s = s if isinstance(s, str) else str(s)
+            if s.startswith('365:'):
+                out[key] = s[4:]
+                break
+    return out
+
+
+def disallowed_reasons(payload):
+    """[{side, minute, sub_type_id, label_ar}] for the disallowed goals in a 365 game detail payload.
+
+    A subtype the source did not state is left out entirely (subTypeId -1, or no subTypeName): the row then carries
+    no reason rather than a guess, and never an empty string in a field the app draws. Side comes from the event's
+    competitorId against homeCompetitor/awayCompetitor.
+    """
+    try:
+        g = (json.loads(payload) or {}).get('game') or {}
+    except Exception:                      # noqa: BLE001 - a payload we cannot read states no reason
+        return []
+    side_of = {}
+    for side in ('home', 'away'):
+        cid = (g.get(side + 'Competitor') or {}).get('id')
+        if cid is not None:
+            side_of[cid] = side
+    out = []
+    for e in g.get('events') or []:
+        et = e.get('eventType') or {}
+        if et.get('id') != DISALLOWED_EVENT_ID:
+            continue
+        sub = et.get('subTypeId')
+        label = (et.get('subTypeName') or '').strip()
+        if sub in (None, -1, '-1') or not label:
+            continue
+        minute = e.get('gameTime')
+        out.append({'side': side_of.get(e.get('competitorId')),
+                    'minute': int(minute) if isinstance(minute, (int, float)) else None,
+                    'sub_type_id': sub, 'label_ar': label})
+    return out
+
+
+def attach_reasons(row, reasons):
+    """Write the source's own reason on the row's disallowed goals, and remove it where the source states none.
+
+    Owner 2026-12-07 (parent): reason_ar is the label exactly as the source wrote it, reason_state is
+    'source_subtype' because the reason is the source's own subtype rather than our reading of the event, and
+    reason_code is that subtype's id. The field is absent when there is no subtype. Per-field provenance rides on the
+    entry: the type and the reason come from 365, the player from ysscores. Returns (row, count attached).
+    """
+    rows = [dict(e) for e in (row.get('scorers') or [])]
+    used, attached = set(), 0
+    for e in rows:
+        if (e.get('type') or '') != 'disallowed':
+            continue
+        hit = None
+        for j, r in enumerate(reasons or []):
+            if j in used:
+                continue
+            if r['side'] and e.get('side') and r['side'] != e.get('side'):
+                continue
+            if r['minute'] is None or e.get('minute') is None or abs(r['minute'] - e.get('minute')) > 1:
+                continue
+            hit = j
+            break
+        if hit is None:
+            for k in ('reason_ar', 'reason_state', 'reason_code', 'provenance'):
+                e.pop(k, None)
+            continue
+        used.add(hit)
+        r = reasons[hit]
+        e['reason_ar'] = r['label_ar']
+        e['reason_state'] = 'source_subtype'
+        e['reason_code'] = r['sub_type_id']
+        prov = dict(e.get('provenance') or {})
+        prov.update({'type': '365', 'reason': '365', 'player': 'ysscores'})
+        e['provenance'] = prov
+        attached += 1
+    out = dict(row)
+    out['scorers'] = rows
+    return out, attached
+
 
 def now_utc():
     return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -256,9 +373,6 @@ def needs_work(row):
     return True
 
 
-CENTRE = os.path.join(ROOT, 'match_center.json')
-
-
 def seed_from_centre(doc, nows=None, centre=None):
     """Give the job a row for every finished fixture the centre carries and the file does not have.
 
@@ -311,12 +425,15 @@ def content_signature(doc):
                       sort_keys=True, ensure_ascii=False)
 
 
-def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=0, keys=None, skip_done=False):
+def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=0, keys=None, skip_done=False,
+          reason_ids=None):
     """Fill both sides of every row this run reaches. Returns (doc, stats)."""
     rows = doc.get('rows') or []
     nows = now_utc()
     stats = {'rows': len(rows), 'reached': 0, 'added': 0, 'named': 0, 'deduped': 0, 'no_page': 0,
-             'no_events': 0, 'refused': [], 'requests': 0, 'budget_stop': False, 'seconds': 0.0, 'http_error': None}
+             'no_events': 0, 'refused': [], 'requests': 0, 'budget_stop': False, 'seconds': 0.0,
+             'http_error': None, 'reasons': 0}
+    gids = game_ids() if reason_ids is None else reason_ids
     t0 = time.time()
     out = []
     for n, row in enumerate(rows):
@@ -363,6 +480,16 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
                                      'final_score': row.get('final_score')})
             out.append(row)
             continue
+        # the reason a disallowed goal was disallowed: asked of the source that states it, only for rows that have
+        # one, and only when that row resolves to a 365 game id. A row that does not resolve keeps no reason rather
+        # than a guess, and a reason the source no longer states is removed (attach_reasons owns both directions).
+        if any((e.get('type') or '') == 'disallowed' for e in new.get('scorers') or []):
+            gid = gids.get(key)
+            if gid:
+                payload = fetch(REASON_URL % gid) if fetch else get(REASON_URL % gid, pace, budget, stats=stats)
+                if payload:
+                    new, got = attach_reasons(new, disallowed_reasons(payload))
+                    stats['reasons'] += got
         if new.get('scorers') != (row.get('scorers') or []):
             stats['added'] += rep['added']
             stats['named'] += rep['named']
@@ -401,9 +528,9 @@ def main():
         return 0
     if len(doc2['rows']) < prev_n:
         raise SystemExit('refusing to write: %d rows over the published %d' % (len(doc2['rows']), prev_n))
-    print('rows %d | reached %d | added %d | named %d | deduped %d | no_page %d | no_events %d | refused %d | stop %s'
+    print('rows %d | reached %d | added %d | named %d | deduped %d | no_page %d | no_events %d | refused %d | reasons %d | stop %s'
           % (st['rows'], st['reached'], st['added'], st['named'], st['deduped'], st['no_page'], st['no_events'],
-             len(st['refused']), st.get('stop') or st.get('http_error')))
+             len(st['refused']), st.get('reasons') or 0, st.get('stop') or st.get('http_error')))
     for r in st['refused']:
         print('REFUSED', r['match_key'], 'score', r['final_score'], 'before', r['before'], 'after', r['after'])
     if a.write:

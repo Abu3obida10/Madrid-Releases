@@ -47,14 +47,231 @@ class TickerTests(unittest.TestCase):
             self.assertGreater(len(it['title_ar']), 110)
             self.assertTrue(it['id'])
 
-    def test_item_carries_no_source_name(self):
-        items, log = B.build(posts(('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري')), NOW)
-        self.assertEqual(sorted(items[0]), ['id', 'published_at', 'title_ar'])
+    def test_nothing_older_than_the_display_window_is_served(self):
+        """Owner 2026-12-07 (parent): max_age_minutes is six hours, and the file enforces it, not only states it.
+
+        The build still reads 24 hours so the log and the queue keep the whole day; what is served stops at six.
+        """
+        items, _ = B.build(posts(
+            ('2026-12-06T13:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا مساء اليوم'),
+            ('2026-12-06T22:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري مساء اليوم')), NOW)
+        self.assertEqual(len(items), 1)
+        self.assertIn('الأهلي', items[0]['title_ar'])
+        self.assertEqual(B.age_minutes('2026-12-06T18:00:00Z', NOW), 360)
+
+    def test_the_log_keeps_the_day_the_served_file_does_not(self):
+        items, log = B.build(posts(
+            ('2026-12-06T05:00:00Z', 'مباراة الأهلي والزمالك في الدوري المصري اليوم'),
+            ('2026-12-06T22:30:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا اليوم')), NOW)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(len(log), 2)
+        self.assertGreater(B.age_minutes('not-a-date', NOW), 360)
+
+    def test_the_cap_is_the_display_window_not_a_forty_item_budget(self):
+        """Owner 2026-12-07 (parent): the cap was what limited reach to 116 minutes, so it is raised to 120.
+
+        232 unique Arabic items a day is one every six minutes; a 40-item file covered under two hours of it.
+        """
+        rows = [('2026-12-06T20:%02d:00Z' % i, 'خبر رقم %d عن مباراة فريق %d ضد فريق %d في الدوري المصري' % (i, i, i))
+                for i in range(0, 60)]
+        items, _ = B.build(posts(*rows), NOW)
+        self.assertEqual(len(items), 60)
+        self.assertGreater(len(items), 40)
+
+    def test_item_carries_its_source_and_url(self):
+        """Owner 2026-12-07 (parent): the served file keeps source and url per item.
+
+        The screen still draws neither of them. The file is the record, so a headline that cannot be traced
+        back to the post it came from is a headline nobody can check later.
+        """
+        items, log = B.build({'chan': [('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري', 'chan/412')]}, NOW)
+        self.assertEqual(sorted(items[0]), ['id', 'published_at', 'source', 'title_ar', 'url'])
+        self.assertEqual(items[0]['source'], 'chan')
+        self.assertEqual(items[0]['url'], 'https://t.me/chan/412')
         self.assertEqual(log[0]['channel'], 'chan')
+
+    def test_an_item_without_a_post_id_keeps_a_null_url_rather_than_a_guess(self):
+        items, _ = B.build(posts(('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري')), NOW)
+        self.assertIn('url', items[0])
+        self.assertIsNone(items[0]['url'])
+
+
+class DisplayWindow(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the build reads 24 hours back, the screen shows six.
+
+    max_age_minutes is what the app reads, so it states the display window and nothing else. A build window
+    written into that field is how a two day old headline stays on the screen.
+    """
+
+    def test_display_window_is_six_hours(self):
+        self.assertEqual(B.DISPLAY_MINUTES, 360)
+        self.assertEqual(B.WINDOW_H, 24)
+
+
+class BilingualPost(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the Arabic half of a bilingual post is the headline.
+
+    ml3bcom1 posts the English line first and the Arabic second. Dropping the channel lost real news; a
+    translation engine would invent wording the channel never used. The Arabic line is already there.
+    """
+
+    def test_arabic_half_is_taken_when_the_english_comes_first(self):
+        text = ('Real Madrid 3-1 Sevilla | All Goals & Highlights\n'
+                'ريال مدريد يفوز على إشبيلية بثلاثية في الليغا')
+        self.assertEqual(B.headline(text), 'ريال مدريد يفوز على إشبيلية بثلاثية في الليغا')
+
+    def test_a_leading_number_is_not_a_foreign_half(self):
+        self.assertEqual(B.arabic_run('5 انتصارات متتالية لريال مدريد'), '5 انتصارات متتالية لريال مدريد')
+
+    def test_a_post_with_no_arabic_has_no_headline_here(self):
+        self.assertEqual(B.headline('Real Madrid win 3-1 at Sevilla'), '')
+
+    def test_an_english_only_post_never_reaches_the_file(self):
+        items, _ = B.build(posts(
+            ('2026-12-06T20:00:00Z', 'Real Madrid win 3-1 at Sevilla'),
+            ('2026-12-06T19:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا')), NOW)
+        self.assertEqual([i['title_ar'] for i in items], ['مباراة ريال مدريد وإشبيلية في الليغا'])
+
+
+class Decoration(unittest.TestCase):
+    """Owner 2026-12-07 (parent): three rules, each with its own test.
+
+    The ticker is one line. Decoration at the head of a post costs characters a reader needs for the news,
+    and a stretched word or a stray underscore is not a headline. A hashtag inside a real sentence is the
+    post's own emphasis and stays.
+    """
+
+    def test_tatweel_is_removed(self):
+        # a stretched word is written with U+0640 between its letters; the character is spelled out here on
+        # purpose, so a constant that stops being U+0640 fails this test instead of agreeing with itself
+        stretched = '\u0645\u0640\u062f\u064a\u0640\u062f \u0631\u064a\u0627\u0644 \u0645\u062f\u0631\u064a\u062f'
+        self.assertEqual(B.TATWEEL, '\u0640')
+        self.assertIn('\u0640', stretched)
+        self.assertEqual(B.tidy(stretched), '\u0645\u062f\u064a\u062f \u0631\u064a\u0627\u0644 \u0645\u062f\u0631\u064a\u062f')
+
+    def test_underscore_between_arabic_letters_becomes_a_space(self):
+        self.assertEqual(B.tidy('ريال_مدريد_يفوز_بالليغا'), 'ريال مدريد يفوز بالليغا')
+
+    def test_underscore_inside_a_latin_handle_is_kept(self):
+        self.assertEqual(B.tidy('MD_Official: ريال مدريد يفوز'), 'MD_Official: ريال مدريد يفوز')
+
+    def test_a_label_before_the_first_pipe_is_dropped(self):
+        text = 'رسميا | ريال مدريد يفوز على إشبيلية بثلاثية في الليغا'
+        self.assertEqual(B.tidy(text), 'ريال مدريد يفوز على إشبيلية بثلاثية في الليغا')
+
+    def test_a_hashtag_right_after_the_pipe_goes_with_the_label(self):
+        # the label run does not end at the pipe: a hashtag tacked onto it is the same decoration
+        text = 'رسميا | #الدوري_الاسباني ريال مدريد يفوز على إشبيلية بثلاثية'
+        self.assertEqual(B.tidy(text), 'ريال مدريد يفوز على إشبيلية بثلاثية')
+
+    def test_an_emoji_or_symbol_in_the_label_does_not_make_it_content(self):
+        # a star before the label, and the arrow a post ends its label with, are not words
+        self.assertEqual(B.tidy('⭐ رسميًا | جود بيلينغهام ضمن القائمة النهائية للمرشحين'),
+                         'جود بيلينغهام ضمن القائمة النهائية للمرشحين')
+
+    def test_a_hashtag_inside_the_sentence_is_kept(self):
+        text = 'ريال مدريد يفوز على إشبيلية #الليغا في مباراة مثيرة'
+        self.assertEqual(B.tidy(text), text)
+
+    def test_a_pipe_inside_a_real_sentence_is_kept(self):
+        text = 'ريال مدريد 3 | إشبيلية 1 في مباراة الليغا'
+        self.assertEqual(B.tidy(text), text)
+
+    def test_a_head_that_is_part_of_the_news_is_kept(self):
+        text = 'إشبيلية | ريال مدريد يفوز على إشبيلية بثلاثية في الليغا'
+        self.assertEqual(B.tidy(text), text)
+
+
+class TeaserAndFragment(unittest.TestCase):
+    """Owner 2026-12-07 (parent): no teaser leads, and a fragment never ships in their place.
+
+    "بالفيديو" and "شاهد" at the head of a post are selling the post. The line has to say what happened. But
+    stripping a teaser off a two word caption leaves a fragment, and a fragment is a different kind of broken,
+    so an item that loses its sentence does not ship at all.
+    """
+
+    def test_an_arabic_teaser_before_a_separator_is_stripped(self):
+        text = 'بالفيديو | ريال مدريد يفوز على إشبيلية بثلاثية في الليغا'
+        self.assertEqual(B.headline(text), 'ريال مدريد يفوز على إشبيلية بثلاثية في الليغا')
+
+    def test_a_bare_arabic_teaser_is_stripped(self):
+        self.assertEqual(B.headline('شاهد هدف بنزيما الرائع في شباك إشبيلية'),
+                         'هدف بنزيما الرائع في شباك إشبيلية')
+
+    def test_an_english_teaser_is_stripped_too(self):
+        self.assertEqual(B.strip_teasers('WATCH: Real Madrid 3-1 Sevilla'), 'Real Madrid 3-1 Sevilla')
+        self.assertEqual(B.strip_teasers('Highlights - Real Madrid 3-1 Sevilla'), 'Real Madrid 3-1 Sevilla')
+        self.assertEqual(B.strip_teasers('in pictures: the Bernabeu at night'), 'the Bernabeu at night')
+
+    def test_a_fragment_left_by_a_strip_does_not_ship(self):
+        self.assertEqual(B.headline('بالفيديو | ملخص'), '')
+        self.assertEqual(B.headline('شاهد'), '')
+
+    def test_a_teaser_inside_the_sentence_is_kept(self):
+        text = 'اتحاد الكرة ينشر فيديو الواقعة ويطالب بعقوبة'
+        self.assertEqual(B.strip_teasers(text), text)
+        self.assertEqual(B.headline(text), text)
+
+    def test_exclusive_doing_work_in_the_sentence_is_kept(self):
+        text = 'ريال مدريد يحسم صفقة حصريا لجماهيره'
+        self.assertEqual(B.strip_teasers(text), text)
+
+    def test_a_leading_outlet_with_a_colon_is_dropped(self):
+        self.assertEqual(B.headline('MD: ريال مدريد يفوز على إشبيلية بثلاثية'),
+                         'ريال مدريد يفوز على إشبيلية بثلاثية')
+
+    def test_a_colon_after_a_real_subject_is_kept(self):
+        text = 'ريال مدريد: يفوز على إشبيلية بثلاثية في الليغا'
+        self.assertEqual(B.headline(text), text)
+
+
+class NotNews(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a promo, a name card, a bare link or a follow-us line never enters the set.
+
+    Three of the forty served items are a journalist's name, a pipe and a down arrow. There is no sentence in
+    the post to clean, so the post is not taken in the first place. Cheaper than cleaning, and it stops the
+    same shape arriving from a wider pull at five-minute cadence.
+    """
+
+    def test_a_promo_post_does_not_enter_the_set(self):
+        items, _ = B.build(posts(
+            ('2026-12-06T20:00:00Z', 'مباراة ريال مدريد وإشبيلية اليوم - تابعونا على قناتنا للمزيد'),
+            ('2026-12-06T19:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا')), NOW)
+        self.assertEqual([i['title_ar'] for i in items], ['مباراة ريال مدريد وإشبيلية في الليغا'])
+
+    def test_a_name_card_does_not_enter_the_set(self):
+        self.assertTrue(B.is_not_news('خافي هيرارز (صحفي) | ⤵'))
+        self.assertTrue(B.is_not_news('دافيد سانشيز (صحفي) | ⤵'))
+
+    def test_a_bare_link_does_not_enter_the_set(self):
+        self.assertTrue(B.is_not_news('https://t.me/OWSR_3/12345'))
+
+    def test_a_follow_us_line_does_not_enter_the_set(self):
+        self.assertTrue(B.is_not_news('Follow us on Telegram for more news'))
+
+    def test_a_real_headline_is_not_dropped(self):
+        self.assertFalse(B.is_not_news('ريال مدريد يفوز على إشبيلية بثلاثية في الليغا'))
+        self.assertFalse(B.is_not_news('الاتحاد يعلن موعد مباراة الأهلي والزمالك'))
+
+
+class ChannelName(unittest.TestCase):
+    """Owner 2026-12-07 (parent): sources[].name_ar is the channel's own name, the handle stays separate.
+
+    A settings list that shows ml3bcom1 tells the reader nothing. The display name is in the preview page
+    title, which the build already fetches, so naming a source costs no extra request.
+    """
+
+    def test_name_comes_from_the_page_title(self):
+        html = '<html><head><title>ملعبكم – Telegram</title></head><body></body></html>'
+        self.assertEqual(B.channel_title(html), 'ملعبكم')
+
+    def test_no_title_means_no_name_rather_than_the_handle_repeated(self):
+        self.assertIsNone(B.channel_title('<html><head></head></html>'))
 
 
 if __name__ == '__main__':
     unittest.main()
+
 
 class ServedSourceHealth(unittest.TestCase):
     """The app reads news.json and nothing else: the source health has to be in there.
@@ -91,4 +308,3 @@ class ServedSourceHealth(unittest.TestCase):
         self.assertEqual(len(self.doc['sources']), h['channels_total'])
         self.assertEqual(h['channels_read'], sum(1 for s in self.doc['sources'] if s.get('ok')))
         self.assertEqual(h['failed'], sorted(s['name'] for s in self.doc['sources'] if not s.get('ok')))
-

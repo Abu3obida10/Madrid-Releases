@@ -16,6 +16,7 @@ on:
       - 'news.json'
       - 'health/news_status.json'
       - 'pipeline/news_ticker_log.json'
+      - 'pipeline/news_queue_en.json'
       - 'state.json'
 concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file
@@ -32,9 +33,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_build_news_ticker tests.test_news_status
+        run: python3 -m unittest tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en
       - name: Build the ticker
         run: python3 scripts/build_news_ticker.py --write
+      - name: English queue, held untranslated and never served
+        # Owner 2026-12-07 (parent): English items wait here until a translation step exists. This file is not
+        # served, and nothing Latin may enter news.json, so a dead feed costs a queue row and never the ticker.
+        continue-on-error: true
+        run: python3 scripts/build_news_queue_en.py --write
       - name: News status, written even when the build failed
         # Owner 2026-12-07: the scheduler stopped firing this workflow and nothing said so. This file is what the
         # diagnostics screen reads, so a failed or missing run shows up as an old last_success_utc.

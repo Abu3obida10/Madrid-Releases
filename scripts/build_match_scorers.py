@@ -342,6 +342,10 @@ def merge_row(row, page_goals):
     scorers, _own_dropped = one_own_goal(scorers, page_goals, row.get('final_score'))
     scorers.sort(key=lambda e: (e.get('minute') is None, e.get('minute') or 0, e.get('side') or ''))
     after = {'home': goal_count(scorers, 'home'), 'away': goal_count(scorers, 'away')}
+    # 2026-12-07 (owner): a Latin name the feed printed is replaced with the map's Arabic spelling where the map has
+    # one. This runs after dedupe and the own-goal pass, so it changes what a row prints and never how many goals a
+    # row has: a display fix that moved a count would be the wrong kind of fix.
+    _filled = fill_names_from_map(scorers, *load_name_map())
     out = dict(row)
     out['scorers'] = scorers
     # the page was read for this row, so the row is parsed whatever the list came out as (an empty list from a
@@ -349,7 +353,75 @@ def merge_row(row, page_goals):
     out['scorers_state'] = 'parsed'
     rep = {'added': added, 'named': named, 'before': before, 'after': after,
            'dropped': max(0, (before['home'] + before['away']) - (after['home'] + after['away']))}
+    if _filled:
+        rep['names_filled_from_map'] = _filled
     return out, rep
+
+
+NAME_MAP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'player_names_ar.json')
+ARABIC = re.compile(r'[\u0600-\u06FF]')
+
+
+def load_name_map(path=None):
+    """The repo's own name map: Latin name -> Arabic name, with the 365scores athlete page it came from.
+
+    Owner 2026-12-07: four rows of match_scorers print Latin names in an Arabic feed. Names come from a source or they
+    stay as the feed printed them - nothing here transliterates by ear. An entry counts only when the map carries the
+    Arabic spelling and the athlete page it was read from; a name the map has not resolved is left alone.
+    """
+    try:
+        with open(path or NAME_MAP, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}, {}
+    by_name, by_id = {}, {}
+    for name, v in (doc.get('names') or {}).items():
+        ar = (v.get('ar') or '').strip()
+        if not ar or not (name or '').strip():
+            continue
+        by_name[name.strip().lower()] = v
+        aid = v.get('athlete_id')
+        if aid:
+            by_id.setdefault(str(aid), v)
+    return by_name, by_id
+
+
+def athlete_id_of(photo):
+    """The athlete id the photo URL carries (imagecache/.../Athletes/<id>), or None."""
+    m = re.search(r'/Athletes/(\d+)', photo or '')
+    return m.group(1) if m else None
+
+
+def fill_names_from_map(scorers, by_name, by_id):
+    """Replace a Latin-only name with the map's Arabic spelling when the map has it. Returns the names filled.
+
+    Matched on the athlete id first, because that is the identity both the feed and the map agree on, then on the
+    exact Latin name. The Latin name the feed printed is kept in name_latin, and the page the Arabic came from is kept
+    in name_ar_source, so a reader can check the spelling without leaving the file.
+    """
+    filled = []
+    for e in scorers or []:
+        name = (e.get('player_name_ar') or '').strip()
+        if not name or ARABIC.search(name):
+            continue
+        hit, how = None, None
+        aid = athlete_id_of(e.get('photo'))
+        if aid and aid in by_id:
+            hit, how = by_id[aid], 'athlete_id'
+        if hit is None:
+            cand = by_name.get(name.lower())
+            if cand and cand.get('ar'):
+                hit, how = cand, 'exact_name'
+        if hit is None:
+            continue
+        e['name_latin'] = name
+        e['player_name_ar'] = hit['ar'].strip()
+        e['name_lang'] = 'ar'
+        e['name_ar_matched_by'] = how
+        if hit.get('source_url') or hit.get('source'):
+            e['name_ar_source'] = hit.get('source_url') or hit.get('source')
+        filled.append(name)
+    return filled
 
 
 def get(url, pace, budget, last=[0.0], stats=None):

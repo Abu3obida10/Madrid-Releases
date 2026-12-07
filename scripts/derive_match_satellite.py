@@ -67,6 +67,30 @@ def load(path):
         return json.load(f)
 
 
+# Arabic names for the spacecraft the frequency file names in Latin. The card is Arabic-first, so it never has to
+# translate a satellite name itself, and it cannot invent one: a spacecraft missing here publishes its Latin name.
+SAT_AR = {
+    "Nilesat 201": "نايل سات ٢٠١", "Nilesat 102": "نايل سات ١٠٢", "Nilesat 103": "نايل سات ١٠٣",
+    "Eutelsat 7 West A": "يوتلسات ٧ غرب أ", "Eutelsat 8 West A": "يوتلسات ٨ غرب أ",
+    "Eutelsat 8 West B": "يوتلسات ٨ غرب ب",
+    "Arabsat Badr 4": "عربسات بدر ٤", "Arabsat Badr 6": "عربسات بدر ٦", "Arabsat Badr 7": "عربسات بدر ٧",
+    "Arabsat Badr 8": "عربسات بدر ٨",
+    "Es'hail-1": "سهيل ١", "Es'hail-2": "سهيل ٢",
+    "Turksat 4A": "تركسات ٤أ", "Turksat 5B": "تركسات ٥ب",
+    "Hot Bird 13F": "هوت بيرد ١٣ف", "Hot Bird 13G": "هوت بيرد ١٣ج",
+}
+POL_AR = {"H": "أفقي", "V": "رأسي", "L": "يساري", "R": "يميني"}
+
+
+def fmt_num(v):
+    """10810, not 10810.0: a card must not print a decimal point the receiver does not show."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    return str(int(f)) if f == int(f) else ("%.1f" % f)
+
+
 def position_norm(p):
     return str(p or "").replace(" ", "").replace("\u00b0", "").upper()
 
@@ -177,6 +201,22 @@ def main():
                 if k and len(k) >= 4:
                     contain_list.append((k, cid, field))
 
+    # Names that belong to an app: an entry's platform label ("ثمانية" on thmanyahapp) and its own names. Used
+    # only for rows the channel layer marks channel_kind "app", so an app row can never be resolved onto a
+    # television channel's transponder by a name that names no channel.
+    app_index = {}
+    for cid, ch in channel_meta.items():
+        if not (ch.get("app_only") or ch.get("kind") == "app"):
+            continue
+        for v in [ch.get("platform"), ch.get("channel_ar")] + list(ch.get("aliases_ar") or []):
+            kk = nkey(v)
+            if kk and kk not in app_index:
+                app_index[kk] = cid
+
+    def app_for_name(nm):
+        """The app entry a name belongs to, when the channel layer says the row is an app."""
+        return app_index.get(nkey(nm))
+
     out_matches = []
     satellite_rows = 0
     app_rows = 0
@@ -189,7 +229,7 @@ def main():
     dropped = {}
     stale_compared = []
 
-    def resolve_name(nm):
+    def _resolve_by_name(nm):
         """Return (channel_id, source_string) for a channel name, or (None, None).
 
         Exact match first on channel_ar, then aliases_ar, then ledger_name, all after punctuation-insensitive
@@ -213,6 +253,27 @@ def main():
             return cid, "channels_frequencies.json:" + field + " (contained)"
         return None, None
 
+    def resolve_name(nm, row_kind=None):
+        """Resolve a name, then let the row's own channel_kind settle what the name left open.
+
+        ONE RULE: the name decides the identity when the name names a channel; the kind decides only when the
+        name names no channel. A row the channel layer marks "app" resolves to an app entry - the network's app
+        when the name is a network name - and never to a television channel.
+        """
+        cid, how = _resolve_by_name(nm)
+        if str(row_kind or "").strip().lower() != "app":
+            return cid, how, None
+        entry = channel_meta.get(cid) or {}
+        if cid and (entry.get("app_only") or entry.get("kind") == "app"):
+            return cid, how, None
+        app_cid = app_for_name(nm)
+        if app_cid:
+            return app_cid, "channels_frequencies.json: app platform match (row channel_kind app)", None
+        if cid and entry.get("kind") != "network":
+            return cid, how, ("the row is channel_kind app but its name %s names the television channel %s; "
+                              "the name decides, so the row keeps its transponder" % (nm, cid))
+        return None, None, None
+
     def has_arabic(v):
         return any("\u0600" <= ch <= "\u06ff" for ch in str(v or ""))
 
@@ -230,6 +291,24 @@ def main():
                     candidates.append(v)
             resolved_by = "match row" if cid and cid in channel_meta else None
             shown = nm
+            kind_conflict = None
+            # A row can carry a ready id and a channel_kind that contradicts that id's kind in the registry.
+            # Taking the id silently is how an app listing ends up wearing a television channel's transponder.
+            # The kind decides what the row IS, so it is resolved to the app entry the name belongs to, and the
+            # contradiction is written on the row for the channel layer to fix.
+            if resolved_by and str(b.get("channel_kind") or "").strip().lower() == "app":
+                carried = channel_meta.get(cid) or {}
+                if not (carried.get("app_only") or carried.get("kind") == "app"):
+                    app_cid = app_for_name(nm) or app_for_name(str(b.get("channel_ar") or ""))
+                    if app_cid:
+                        kind_conflict = ("the row carries channel_id %s (%s, kind %s) together with channel_kind app; "
+                                         "an app row never takes a television channel's transponder, so it resolves to %s"
+                                         % (cid, carried.get("channel_ar"), carried.get("kind") or "tv", app_cid))
+                        cid, resolved_by, shown = app_cid, "channels_frequencies.json: app platform match (row channel_kind app)", nm
+                    else:
+                        kind_conflict = ("the row carries channel_id %s (%s, kind %s) but is marked channel_kind app and "
+                                         "no app entry claims the name %s; the id is kept and the contradiction is recorded"
+                                         % (cid, carried.get("channel_ar"), carried.get("kind") or "tv", nm))
             if not resolved_by:
                 if nm in map_unresolved:
                     # a name the map deliberately refuses to resolve wins over every fallback. The key is
@@ -244,7 +323,9 @@ def main():
                     cid, resolved_by = name_map[str(cid)], "channel_id_map"
                 else:
                     for cand in candidates:
-                        got, how = resolve_name(cand)
+                        got, how, kconf = resolve_name(cand, b.get("channel_kind"))
+                        if kconf:
+                            kind_conflict = kconf
                         if got:
                             cid, resolved_by, shown = got, how, cand
                             break
@@ -254,7 +335,9 @@ def main():
                         elif str(cid) not in channel_meta:
                             # a carried id the registry does not know: try its name, else keep the id for the
                             # evidence string so the row says which id failed
-                            got, how = resolve_name(nm)
+                            got, how, kconf = resolve_name(nm, b.get("channel_kind"))
+                            if kconf:
+                                kind_conflict = kconf
                             if got:
                                 cid, resolved_by = got, how
             # Arabic before English on the card: when the resolving name has no Arabic letters and the
@@ -272,6 +355,7 @@ def main():
                 "channel_source_name": nm,
                 "channel_id": cid,
                 "resolved_by": resolved_by,
+                "kind_conflict": kind_conflict,
                 "encryption": b.get("encryption"),
                 "commentator_ar": b.get("commentator_ar"),
             }
@@ -322,6 +406,7 @@ def main():
                     "commentator_ar": meta[cid]["commentator_ar"],
                     "note_ar": note,
                     "channel_id_source": meta[cid].get("resolved_by") or "unresolved",
+                    "channel_kind_conflict": meta[cid].get("kind_conflict"),
                     "frequency_source": None,
                 })
                 if access == "app":
@@ -337,7 +422,18 @@ def main():
                                              "with no tuning numbers")
                 continue
             published_channels.add(cid)
-            for ln in lines:
+            # When a channel sits on more than one transponder the card shows one line: the one the most
+            # recorded sources agree on, and on a tie the lower frequency. Deterministic, so the card does not
+            # depend on the order the registry lists its lines in; the other lines stay on the row set with
+            # primary_line false for the details screen.
+            def line_rank(pair):
+                idx, ln = pair
+                return (-len(ln.get("sources") or []), ln.get("frequency_mhz") or 0, idx)
+
+            primary_idx = min(enumerate(lines), key=line_rank)[0]
+            for idx, ln in enumerate(lines):
+                sat_ar = SAT_AR.get(ln["satellite"], ln["satellite"])
+                pol_ar = POL_AR.get(str(ln["polarity"] or "").upper(), ln["polarity"])
                 rows.append({
                     "channel": meta[cid]["channel"],
                     "channel_source_name": meta[cid].get("channel_source_name"),
@@ -345,6 +441,7 @@ def main():
                     "access": "satellite",
                     "access_evidence": "channels_frequencies.json: satellite line with recorded sources",
                     "channel_id_source": meta[cid].get("resolved_by") or "match row",
+                    "channel_kind_conflict": meta[cid].get("kind_conflict"),
                     "satellite": ln["satellite"],
                     "position": ln["position"],
                     "frequency_mhz": ln["frequency_mhz"],
@@ -355,6 +452,16 @@ def main():
                     "encryption": meta[cid]["encryption"],
                     "commentator_ar": meta[cid]["commentator_ar"],
                     "frequency_source": "channels_frequencies.json",
+                    # frequency_mhz is the number a viewer types (the recorded frequency_tune where the registry
+                    # has one); frequency_centre_mhz keeps the two-decimal value the listing prints.
+                    "frequency_centre_mhz": ln.get("frequency_centre"),
+                    "frequency_tune_mhz": ln["frequency_mhz"],
+                    "satellite_ar": sat_ar,
+                    "polarity_ar": pol_ar,
+                    "satellite_sources": list(ln.get("sources") or []),
+                    "satellite_source_count": len(ln.get("sources") or []),
+                    "primary_line": idx == primary_idx,
+                    "card_line_ar": (f"{sat_ar} — {fmt_num(ln['frequency_mhz'])} {pol_ar}" if idx == primary_idx else None),
                 })
                 satellite_rows += 1
                 sat_here += 1

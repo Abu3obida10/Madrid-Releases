@@ -45,6 +45,26 @@ more correct than anything the builder can produce without them.
 carried a crest field. If the app needs a value to render something, that value belongs in the data
 file, with `null` (never a placeholder string) when it is unknown.
 
+## A stated value is the value; a measurement is a measurement
+
+A number in a served file is the value the publisher states. A transponder-centre measurement is a different
+fact, recorded as a measurement, and never written into the field the app prints as the number a viewer types.
+
+`dubaisports2` is the case that taught us this. The channel states 12418 H on 7.3W and 12130 V on 26E, and those
+are the integers the registry holds. The transponder listings print centres of 12417.7 and 12131.2 for the same
+two transponders. Both numbers were in the data, the stored integer was right, and the source string was what
+put a decimal in front of a viewer: a card reading the measurement prints a frequency no receiver accepts as
+typed. So the registry keeps the stated integer in `frequency`, keeps the measured centre beside it, and names
+which one it is - `frequency_tune` where the publisher states an integer, `frequency_note` where a listing
+disagrees.
+
+Two consequences for anyone writing these files:
+
+- Never compute a stated value. Rounding a centre picks the neighbouring integer on 7 of the 21 lines where we
+  hold a stated one, so a computed tune is a plausible number that is wrong.
+- Where a line has only a measurement and no stated value, write the measurement and say that it is one. Do not
+  invent an integer, and do not present the measurement as the value.
+
 ## A channel field carries the brand; an English descriptor sits beside it
 
 Some feed names arrive with an English parenthetical describing the platform: «TIME Sport (free terrestrial, Egypt)».

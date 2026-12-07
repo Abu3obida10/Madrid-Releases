@@ -18,10 +18,7 @@ on:
     paths: [cycle_stamp.json]   # the publisher's heartbeat; the gate keeps it to one run per 20 min
   workflow_dispatch:
 concurrency:
-  # 2026-12-07: shared with every lane that writes a published file. Two rebuilds of the same generated
-  # file in flight at once is what produced a 165-row match_center.json and a truncated match_stats.json.
-  # Queued, never cancelled.
-  group: publish-lanes
+  group: match-details
   cancel-in-progress: false
 permissions:
   contents: write

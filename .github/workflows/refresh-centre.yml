@@ -31,9 +31,10 @@ on:
     types: [completed]
   workflow_dispatch:
 concurrency:
-  # shared with every lane that writes a published file: this lane and refresh-stats collided on the same
-  # push at 06:54Z and both published damaged files. Queued, never cancelled.
-  group: publish-lanes
+  # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file
+  # rebuilds cannot be in flight at once. The group is per published file, not global: a single group
+  # for every lane cancelled queued runs outright (feed-gate and cycle-stamp within a minute).
+  group: match-center
   cancel-in-progress: false
 permissions:
   contents: write

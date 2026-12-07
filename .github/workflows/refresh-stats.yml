@@ -23,9 +23,10 @@ on:
     paths: [match_channels.json, cycle_stamp.json]
   workflow_dispatch:
 concurrency:
-  # shared with every lane that writes a published file: two rebuilds of the same file in flight at once is
-  # what produced the 165-row centre on 2026-12-07. Queued, never cancelled.
-  group: publish-lanes
+  # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file
+  # rebuilds cannot be in flight at once. The group is per published file, not global: a single group
+  # for every lane cancelled queued runs outright (feed-gate and cycle-stamp within a minute).
+  group: match-stats
   cancel-in-progress: false
 permissions:
   contents: write

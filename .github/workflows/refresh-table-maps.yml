@@ -18,10 +18,7 @@ on:
     paths: [match_table.json, match_center.json]
   workflow_dispatch:
 concurrency:
-  # 2026-12-07: shared with every lane that writes a published file. Two rebuilds of the same generated
-  # file in flight at once is what produced a 165-row match_center.json and a truncated match_stats.json.
-  # Queued, never cancelled.
-  group: publish-lanes
+  group: refresh-table-maps
   cancel-in-progress: false
 permissions:
   contents: write

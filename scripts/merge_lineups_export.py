@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Merge the lineups lane's export into the served files as data, never as a second producer.
+
+Owner 2026-12-07 (parent): the lane that reads 365scores and SofaScore writes to a clone with no credentials, so
+nothing it read ever reached the served index - the served shard said `predicted 4` for a day whose real build said
+`predicted 10`. The lane exports its work in the index's own shape and this script merges it. Two builders against
+one source would be the same defect in a new coat, so this one only merges: build_expected_lineups.py does not run.
+
+The rules, in the order they decide:
+  * ownership is the incoming entry's `source`. Only a lane entry (365scores, sofascore) is merged; an entry the
+    bot itself read is never replaced by a lane entry that is older.
+  * `checked_at` is per fixture and is never inherited. An entry keeps the time of the read that produced it. The
+    document never claims to be fresher than the oldest entry it vouches for: it carries `oldest_checked_at` and
+    the count of entries that have no read time at all.
+  * a fixture the export does not carry keeps whatever the index already had. The merge adds and replaces by key;
+    it never deletes, and it never blanks a sheet the bot read itself.
+  * the per-match files the entries point at travel with them, and a predicted XI also lands in
+    expected_lineups.json's `fixtures` (same per-fixture checked_at rule), which is what the shard builder reads.
+
+usage: merge_lineups_export.py --export PATH [--files-dir DIR] [--write] [--rebuild-shards]
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import feed_stamp  # noqa: E402
+
+INDEX = os.path.join(ROOT, 'lineups_index.json')
+PREDICTED = os.path.join(ROOT, 'expected_lineups.json')
+LINEUPS = os.path.join(ROOT, 'lineups')
+
+LANE_SOURCES = ('365scores', 'sofascore')
+INDEX_FIELDS = ('file', 'lineup_type', 'source', 'source_by_side', 'status_by_side', 'name_script',
+                'checked_at', 'rows', 'kickoff_utc', 'competition_ar', 'home_name_ar', 'away_name_ar')
+
+
+def local_path(root, rel):
+    """The index's `file` is `lineups/<name>`, and the export uses the same form: joining the two must not nest."""
+    rel = str(rel or '').lstrip('/')
+    if rel.startswith('lineups/'):
+        rel = rel[len('lineups/'):]
+    return os.path.join(root, rel)
+
+
+def load(path):
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def ts(value):
+    """An ISO instant from either lane, or None. Never raises: a stamp that cannot be read is not a stamp."""
+    if not value:
+        return None
+    try:
+        return dt.datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+
+
+def newer(incoming, current):
+    """Is the incoming entry's own read newer than what the target already holds?
+
+    An incoming entry with no read time never wins: it cannot say it is newer, and assuming it is would be the
+    carried-forward stamp this merge exists to stop.
+    """
+    a, b = ts(incoming), ts(current)
+    if a is None:
+        return False
+    if b is None:
+        return True
+    return a >= b
+
+
+def index_entry(e, files_dir):
+    """The entry in the index's shape: the per-match file carries the sides, the index carries where it is."""
+    out = {k: e.get(k) for k in INDEX_FIELDS if e.get(k) is not None}
+    sides = e.get('sides') or {}
+    for side in ('home', 'away'):
+        tid = (sides.get(side) or {}).get('team_id')
+        if tid is not None:
+            out[side + '_team_id'] = tid
+    src = local_path(files_dir, e.get('file'))
+    if e.get('file') and os.path.exists(src):
+        out['bytes'] = os.path.getsize(src)
+    return out
+
+
+def fixture_entry(e):
+    """The same read in expected_lineups.json's shape, which is what the day shard's `predicted` block reads."""
+    sides = e.get('sides') or {}
+    out = {'match_key': e['match_key'], 'kickoff_utc': e.get('kickoff_utc'),
+           'competition_ar': e.get('competition_ar'),
+           'home_name_ar': e.get('home_name_ar'), 'away_name_ar': e.get('away_name_ar'),
+           'state': 'predicted', 'checked_at': e.get('checked_at'),
+           'source': e.get('source'), 'source_by_side': e.get('source_by_side'),
+           'status_by_side': e.get('status_by_side'), 'name_script': e.get('name_script'),
+           'rows': e.get('rows')}
+    for side in ('home', 'away'):
+        if sides.get(side):
+            out[side] = sides[side]
+    return out
+
+
+def sheet_paths(entry, lineups_dir, files_dir):
+    """Where this entry's per-match file could be: the repo's lineups/ first, then the export root."""
+    rel = entry.get('file') or ''
+    return [local_path(lineups_dir, rel), os.path.join(files_dir, rel)]
+
+
+def carries_a_sheet(entry, paths):
+    """A fixture carries a sheet when its own per-match file has starters on at least one side."""
+    if not entry or not entry.get('file'):
+        return False
+    for path in paths:
+        if not os.path.exists(path):
+            continue
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            return False
+        return any((doc.get(s) or {}).get('starters') for s in ('home', 'away'))
+    return False
+
+
+def merge(export, index, predicted, files_dir, lineups_dir, write):
+    st = {'incoming': 0, 'not_lane_source': 0, 'merged_index': 0, 'kept_existing_newer': 0,
+          'predicted_merged': 0, 'predicted_kept_newer': 0, 'files_copied': 0, 'files_unchanged': 0,
+          'sheets_before': 0, 'sheets_after': 0}
+    matches = index.setdefault('matches', {})
+    st['sheets_before'] = sum(1 for e in matches.values()
+                              if carries_a_sheet(e, sheet_paths(e, lineups_dir, files_dir)))
+    fixtures = {f.get('match_key'): i for i, f in enumerate(predicted.setdefault('fixtures', []))}
+    for key, e in (export.get('matches') or {}).items():
+        st['incoming'] += 1
+        if e.get('source') not in LANE_SOURCES:
+            st['not_lane_source'] += 1
+            continue
+        cur = matches.get(key)
+        if cur is not None and not newer(e.get('checked_at'), cur.get('checked_at')):
+            st['kept_existing_newer'] += 1
+            continue
+        if write and e.get('file'):
+            src = os.path.join(files_dir, e['file'])
+            dst = local_path(lineups_dir, e['file'])
+            if os.path.exists(src):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                if not os.path.exists(dst) or open(src, 'rb').read() != open(dst, 'rb').read():
+                    shutil.copyfile(src, dst)
+                    st['files_copied'] += 1
+                else:
+                    st['files_unchanged'] += 1
+        matches[key] = index_entry(e, files_dir)
+        st['merged_index'] += 1
+        if e.get('lineup_type') == 'predicted':
+            i = fixtures.get(key)
+            if i is not None and not newer(e.get('checked_at'), (predicted['fixtures'][i] or {}).get('checked_at')):
+                st['predicted_kept_newer'] += 1
+                continue
+            entry = fixture_entry(e)
+            if i is None:
+                predicted['fixtures'].append(entry)
+                fixtures[key] = len(predicted['fixtures']) - 1
+            else:
+                predicted['fixtures'][i] = entry
+            st['predicted_merged'] += 1
+    st['sheets_after'] = sum(1 for e in matches.values()
+                             if carries_a_sheet(e, sheet_paths(e, lineups_dir, files_dir)))
+    return st
+
+
+def recount(index):
+    """The index's own counts, recomputed from its entries. A count that no longer matches the list is a lie.
+
+    `with_fotmob_id` and `indexed_from_center` are the bot's counts of things this merge cannot see (the entries
+    carry no fotmob id), so they are left as they were rather than guessed.
+    """
+    matches = index.get('matches') or {}
+    counts = index.get('counts') or {}
+    counts.update({'matches': len(matches),
+                   'lineup_standard': sum(1 for e in matches.values() if e.get('lineup_type') == 'standard'),
+                   'predicted': sum(1 for e in matches.values() if e.get('lineup_type') == 'predicted'),
+                   'kept_owned_by_365': sum(1 for e in matches.values() if e.get('source') in LANE_SOURCES),
+                   'errors': sum(1 for e in matches.values() if e.get('error'))})
+    index['counts'] = counts
+    return counts
+
+
+def restamp(index):
+    """The document says how old its oldest entry is, instead of implying it is as fresh as its own write."""
+    times = [ts(e.get('checked_at')) for e in (index.get('matches') or {}).values()]
+    known = sorted(t for t in times if t)
+    index['entries_with_checked_at'] = len(known)
+    index['entries_without_checked_at'] = len(times) - len(known)
+    index['oldest_checked_at'] = known[0].strftime('%Y-%m-%dT%H:%M:%SZ') if known else None
+    index['newest_checked_at'] = known[-1].strftime('%Y-%m-%dT%H:%M:%SZ') if known else None
+    return index['oldest_checked_at']
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--export', required=True)
+    ap.add_argument('--files-dir', default=None, help='directory holding lineups/ for the export')
+    ap.add_argument('--index', default=INDEX)
+    ap.add_argument('--predicted', default=PREDICTED)
+    ap.add_argument('--lineups', default=LINEUPS)
+    ap.add_argument('--write', action='store_true')
+    ap.add_argument('--rebuild-shards', action='store_true')
+    a = ap.parse_args(argv)
+    export = load(a.export)
+    files_dir = a.files_dir or os.path.dirname(os.path.abspath(a.export))
+    index, predicted = load(a.index), load(a.predicted)
+    st = merge(export, index, predicted, files_dir, a.lineups, a.write)
+    oldest = restamp(index)
+    st['counts'] = recount(index)
+    st['oldest_checked_at'] = oldest
+    st['entries_without_checked_at'] = index['entries_without_checked_at']
+    st['index_entries'] = len(index.get('matches') or {})
+    if a.write:
+        feed_stamp.save_feed(a.index, index)
+        feed_stamp.save_feed(a.predicted, predicted)
+    print(json.dumps(st, ensure_ascii=False, indent=1))
+    if a.rebuild_shards and a.write:
+        subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'build_lineups_day.py'),
+                        '--window', '7'], check=False)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

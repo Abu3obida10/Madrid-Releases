@@ -151,6 +151,19 @@ def build(date, photos=True, root=None, predicted_path=None):
         elif st == "read_error":
             rec["error"] = m.get("error")
         matches[key] = rec
+    # Owner 2026-12-07 (parent): the document stamp must never be newer than the oldest entry it vouches for
+    # without saying so. Every match carries its own `checked_at` - the read that produced it, never inherited -
+    # and the document states the oldest of them plus how many matches carry no read time at all. A shard rebuilt
+    # at 14:15 from a read at 07:53 now says 07:53 instead of implying it is fresh.
+    def _instant(value):
+        try:
+            return datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            return None
+
+    for r in matches.values():
+        r["checked_at"] = r.get("read_at_utc") or (r.get("predicted") or {}).get("checked_at")
+    _known = sorted(t for t in (_instant(r.get("checked_at")) for r in matches.values()) if t)
     dropped = sorted(k for k in ent if k[:10] == date and k not in feed_keys)
     doc = {"schema": "lineups-day/1", "date": date, "updated_at": None, "generated_at": None,
            "index_updated_at": idx.get("updated_at"),
@@ -161,6 +174,9 @@ def build(date, photos=True, root=None, predicted_path=None):
     for r in matches.values():
         c[r["state"]] = c.get(r["state"], 0) + 1
     doc["counts"] = {"matches": len(matches), **c}
+    doc["oldest_read_at"] = _known[0].strftime("%Y-%m-%dT%H:%M:%SZ") if _known else None
+    doc["newest_read_at"] = _known[-1].strftime("%Y-%m-%dT%H:%M:%SZ") if _known else None
+    doc["matches_without_read_at"] = len(matches) - len(_known)
     return doc
 
 

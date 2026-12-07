@@ -1,0 +1,103 @@
+"""The lineups export is merged as data: per-fixture ownership, a checked_at that is never inherited, and a
+document that says how old its oldest entry is.
+
+Owner 2026-12-07 (parent): the lineups lane reads 365scores and SofaScore in a clone with no credentials, so nothing
+it read reached the served index - the served shard said `predicted 4` for a day whose real build said `predicted 10`.
+These tests pin the three properties that make the merge safe: only a lane-owned entry replaces anything, a newer
+read wins per fixture and an entry with no read time never wins, and a fixture the export does not carry keeps what
+the index already had.
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import merge_lineups_export as M  # noqa: E402
+
+
+def write_json(path, doc):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False)
+    return path
+
+
+def entry(key, source="365scores", checked="2026-12-07T14:25:21+00:00", lt="standard", file=None):
+    return {"match_key": key, "lineup_type": lt, "source": source, "checked_at": checked,
+            "file": file, "sides": {"home": {"team_id": 1, "starters": [{"player_id": 9}]},
+                                    "away": {"team_id": 2, "starters": [{"player_id": 8}]}}}
+
+
+class Merge(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.files = os.path.join(self.tmp, "export")
+        self.lineups = os.path.join(self.tmp, "lineups")
+        os.makedirs(self.lineups)
+        self.index = {"schema": "lineups-index/1", "matches": {
+            "old|key": {"file": "lineups/old.json", "lineup_type": "standard"},
+            "bot|key": {"file": "lineups/bot.json", "lineup_type": "standard"}}}
+        self.predicted = {"fixtures": []}
+
+    def merge(self, export, write=True):
+        return M.merge({"matches": export}, self.index, self.predicted, self.files, self.lineups, write)
+
+    def test_a_lane_entry_replaces_the_entry_for_that_key(self):
+        st = self.merge({"old|key": entry("old|key")})
+        self.assertEqual(st["merged_index"], 1)
+        self.assertEqual(self.index["matches"]["old|key"]["source"], "365scores")
+        self.assertEqual(self.index["matches"]["old|key"]["checked_at"], "2026-12-07T14:25:21+00:00")
+
+    def test_an_entry_that_is_not_the_lanes_never_replaces_anything(self):
+        st = self.merge({"bot|key": entry("bot|key", source=None)})
+        self.assertEqual(st["not_lane_source"], 1)
+        self.assertNotIn("source", self.index["matches"]["bot|key"])
+
+    def test_an_older_read_does_not_overwrite_a_newer_one(self):
+        self.index["matches"]["old|key"] = {"file": "lineups/old.json", "source": "365scores",
+                                            "checked_at": "2026-12-07T15:00:00+00:00"}
+        st = self.merge({"old|key": entry("old|key", checked="2026-12-07T14:25:21+00:00")})
+        self.assertEqual(st["kept_existing_newer"], 1)
+        self.assertEqual(self.index["matches"]["old|key"]["checked_at"], "2026-12-07T15:00:00+00:00")
+
+    def test_an_entry_with_no_read_time_never_wins(self):
+        st = self.merge({"old|key": entry("old|key", checked=None)})
+        self.assertEqual(st["kept_existing_newer"], 1)
+        self.assertNotIn("checked_at", self.index["matches"]["old|key"])
+
+    def test_a_fixture_the_export_does_not_carry_is_left_alone(self):
+        self.merge({"old|key": entry("old|key")})
+        self.assertEqual(self.index["matches"]["bot|key"], {"file": "lineups/bot.json", "lineup_type": "standard"})
+
+    def test_the_document_says_how_old_its_oldest_entry_is(self):
+        self.index["matches"]["bot|key"]["checked_at"] = "2026-12-07T07:53:25+00:00"
+        self.merge({"old|key": entry("old|key")})
+        self.assertEqual(M.restamp(self.index), "2026-12-07T07:53:25Z")
+        self.assertEqual(self.index["entries_without_checked_at"], 0)
+        self.assertEqual(self.index["newest_checked_at"], "2026-12-07T14:25:21Z")
+
+    def test_the_counts_are_recomputed_from_the_entries(self):
+        self.merge({"old|key": entry("old|key")})
+        counts = M.recount(self.index)
+        self.assertEqual(counts["matches"], 2)
+        self.assertEqual(counts["kept_owned_by_365"], 1)
+        self.assertEqual(counts["lineup_standard"], 2)
+
+    def test_a_predicted_entry_also_lands_in_the_predicted_fixtures(self):
+        st = self.merge({"old|key": entry("old|key", lt="predicted")})
+        self.assertEqual(st["predicted_merged"], 1)
+        self.assertEqual(self.predicted["fixtures"][0]["match_key"], "old|key")
+        self.assertEqual(self.predicted["fixtures"][0]["checked_at"], "2026-12-07T14:25:21+00:00")
+
+    def test_a_per_match_file_travels_with_its_entry(self):
+        write_json(os.path.join(self.files, "lineups", "new.json"),
+                   {"home": {"starters": [{"player_id": 1}]}, "away": {"starters": []}})
+        st = self.merge({"old|key": entry("old|key", file="lineups/new.json")})
+        self.assertEqual(st["files_copied"], 1)
+        self.assertTrue(os.path.exists(os.path.join(self.lineups, "new.json")))
+        self.assertEqual(st["sheets_before"], 0)
+        self.assertEqual(st["sheets_after"], 1)

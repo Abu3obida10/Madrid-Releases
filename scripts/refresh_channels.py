@@ -147,10 +147,42 @@ def _kind_norm(s):
     return re.sub(r'\s+', ' ', s)
 
 
+_REGISTRY_CACHE = {}
+
+
+def registry_kind(name):
+    """The kind channels_frequencies.json gives a channel, or None when the registry does not know it.
+
+    Owner 2026-12-07: the registry decides, the source only proposes. A channel with a satellite line is tv, full stop,
+    even when a list somewhere calls it an app (eight of them did, and 24 rows carried an app badge on a channel with a
+    transponder). It is app only when the registry marks that channel app_only."""
+    if 'doc' not in _REGISTRY_CACHE:
+        try:
+            _REGISTRY_CACHE['doc'] = json.load(open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8'))
+        except Exception:                  # noqa: BLE001 - no registry, fall back to the name lists
+            _REGISTRY_CACHE['doc'] = {}
+    n = _kind_norm(name)
+    if not n:
+        return None
+    for c in (_REGISTRY_CACHE['doc'].get('channels') or []):
+        names = [c.get('channel_ar'), c.get('ledger_name')] + list(c.get('aliases_ar') or [])
+        if not any(_kind_norm(x) and _kind_norm(x) == n for x in names):
+            continue
+        if c.get('satellites'):
+            return 'tv'
+        if c.get('app_only'):
+            return 'app'
+        return c.get('kind') or 'tv'
+    return None
+
+
 def channel_kind_of(name):
     n = _kind_norm(name)
     if not n:
         return None
+    from_registry = registry_kind(name)
+    if from_registry:
+        return from_registry
     if any(_kind_norm(a) in n for a in _KIND_APP):
         return 'app'
     if any(_kind_norm(w) in n for w in _KIND_WEB):

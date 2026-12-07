@@ -468,35 +468,72 @@ def name_map():
     return {k: v for k, v in (d.get('names') or {}).items() if isinstance(v, dict) and v.get('ar')}
 
 
-def apply_name_map(rec, nmap):
-    """Fill player_ar on a row that still carries a Latin name, from the name map and nothing else.
+KNOWN_NAMES = set()
 
-    A row whose Latin name the map does not carry keeps the Latin name it came with: the count of both
-    kinds travels with the competition so a renderer can see exactly how much of it is Arabic."""
+
+def known_names():
+    """Every name the published map already speaks for: resolved, or listed unresolved with its reason.
+
+    A name in that set is not searched again here. The map builder owns the retries, so this build only
+    pays for a name it has never seen - which is the two or three a cycle that would otherwise sit in a
+    Latin name on an Arabic row until the next hour."""
+    try:
+        d = json.load(open(os.path.join(ROOT, 'player_names_ar.json'), encoding='utf-8'))
+    except Exception:
+        return set()
+    out = set((d.get('names') or {}).keys())
+    out |= {u.get('name') for u in (d.get('unresolved') or []) if u.get('name')}
+    return out
+
+
+def apply_name_map(rec, nmap):
+    """Put the Arabic name on a row that still carries a Latin one.
+
+    Two steps, both sourced: the published name map first, then - only for a name the map has never seen -
+    the same 365scores name search the map builder uses, accepted only when exactly one Arabic-named
+    athlete sits at the club the row names. A row that neither step resolves keeps the Latin name it came
+    with, and the count of both kinds travels with the competition so a renderer can see how much is Arabic.
+    """
+    import build_player_names_ar as pn
     ar = re.compile(r'[\u0600-\u06FF]')
-    got = 0
+    got = inline = 0
     rows = [r for key in ('scorers', 'assists') for r in (rec.get(key) or [])]
     for r in rows:
         cur = r.get('player_ar') or ''
         if cur and ar.search(cur):
             got += 1
             continue
-        m = nmap.get(r.get('player_en') or '')
+        name = r.get('player_en') or ''
+        m = nmap.get(name)
         if m:
             r['player_ar'] = m['ar']
             r['name_source'] = 'player_names_ar.json'
             got += 1
+            continue
+        if not name or name in KNOWN_NAMES:
+            continue
+        entry, _reason = pn.search_one(name, [r.get('team_ar')] if r.get('team_ar') else [])
+        KNOWN_NAMES.add(name)
+        if entry:
+            r['player_ar'] = entry['ar']
+            r['name_source'] = '365scores name search, same cycle'
+            r['name_source_url'] = entry.get('source_url')
+            got += 1
+            inline += 1
     if rows:
         rec['names_ar_rows'] = got
         rec['names_latin_rows'] = len(rows) - got
+        if inline:
+            rec['names_resolved_inline'] = inline
     return rec
 
 NMAP = {}
 
 
 def build_scorers(only):
-    global NMAP
+    global NMAP, KNOWN_NAMES
     NMAP = name_map()
+    KNOWN_NAMES = known_names()
     ls = load('league_scorers.json')
     ar = load('league_scorers_ar.json')
     eg = load('league_scorers_eg.json')

@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T18:11:09Z",
+ "updated_at": "2026-12-07T18:25:29Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -39851,7 +39851,7 @@
     "competition_ar": "دوري أبطال آسيا للنخبة",
     "maps_to": "دوري أبطال آسيا للنخبة"
    },
-   "read_at_utc": "2026-12-07T18:11:08.774Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "score_home": 3,
    "score_away": 2,
    "source_url": "https://www.filgoal.com/matches/376743",
@@ -40103,8 +40103,8 @@
    "away_team_id": 102145,
    "home_fotmob_id": null,
    "away_fotmob_id": null,
-   "status": "not_started",
-   "state": "not_started",
+   "status": null,
+   "state": "worker_derived",
    "score": {},
    "channel_ar": "بي إن سبورت 3",
    "channel_disputed": null,
@@ -40131,7 +40131,7 @@
     "channel_alt": null,
     "channel_others": []
    },
-   "status_raw": "single-source",
+   "status_raw": "scheduled",
    "kickoff_state": "single_source",
    "rejected_legacy_keys": [
     {
@@ -40173,7 +40173,9 @@
    "follow_evidence": {
     "competition_ar": "دوري أبطال آسيا للنخبة",
     "maps_to": "دوري أبطال آسيا للنخبة"
-   }
+   },
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "match_key": "2026-12-07|17:30|ys:7881|ys:7943",
@@ -40242,7 +40244,7 @@
     "competition_ar": "الدوري الإيطالي",
     "maps_to": "الدوري الإيطالي"
    },
-   "read_at_utc": "2026-12-07T18:11:08.774Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
@@ -40258,9 +40260,13 @@
    "away_team_id": 101656,
    "home_fotmob_id": null,
    "away_fotmob_id": null,
-   "status": "not_started",
-   "state": "not_started",
-   "score": {},
+   "status": "live",
+   "state": "worker_derived",
+   "score": {
+    "home": 2,
+    "away": 0,
+    "as_of": "2026-12-07T18:25:28.632Z"
+   },
    "channel_ar": "بي إن سبورت 2",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -40302,6 +40308,15 @@
    "follow_evidence": {
     "competition_ar": "دوري أبطال آسيا للنخبة",
     "maps_to": "دوري أبطال آسيا للنخبة"
+   },
+   "score_home": 2,
+   "score_away": 0,
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
+   "minute": 11,
+   "status_note": "11'",
+   "scorers": {
+    "home": [],
+    "away": []
    }
   },
   {
@@ -40317,9 +40332,13 @@
    "away_team_id": 102117,
    "home_fotmob_id": null,
    "away_fotmob_id": null,
-   "status": "not_started",
-   "state": "not_started",
-   "score": {},
+   "status": "live",
+   "state": "worker_derived",
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-07T18:25:28.632Z"
+   },
    "channel_ar": "بي إن سبورت 1",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -40368,7 +40387,12 @@
    "follow_evidence": {
     "competition_ar": "دوري أبطال آسيا للنخبة",
     "maps_to": "دوري أبطال آسيا للنخبة"
-   }
+   },
+   "score_home": 0,
+   "score_away": 0,
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
+   "minute": 9,
+   "status_note": "9'"
   },
   {
    "match_key": "2026-12-07|19:45|ys:8535|ys:8529",
@@ -44015,7 +44039,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T18:11:08.774Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": null,
    "round_ar": null,
    "score": null,
@@ -44696,7 +44720,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T18:11:08.774Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
@@ -44781,13 +44805,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T15:02:17.519Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-07T16:10:12.096Z",
+    "as_of": "2026-12-07T18:25:28.632Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -44866,13 +44890,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T15:54:56.286Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": "روساريو أبيسو",
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-07T17:00:16.655Z",
+    "as_of": "2026-12-07T18:25:28.632Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -44979,13 +45003,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T16:01:08.627Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-07T17:50:35.923Z",
+    "as_of": "2026-12-07T18:25:28.632Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -45027,7 +45051,7 @@
    "stadium_ar": null,
    "state": "appended_by_mirror",
    "stats": null,
-   "status": "live",
+   "status": "finished",
    "status_note": "120'",
    "team_id_note": null,
    "kickoff_state": "single_source",
@@ -45090,7 +45114,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T18:11:08.774Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": "مورتن كروغ",
    "round_ar": null,
    "score": null,
@@ -45104,7 +45128,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": null,
-   "state": "worker_derived",
+   "state": "appended_by_mirror",
    "stats": null,
    "status": null,
    "status_note": null,
@@ -45248,7 +45272,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T18:11:08.774Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": "سبيريدون زامبالاس",
    "round_ar": null,
    "score": null,
@@ -45321,20 +45345,20 @@
    "match_key": "2026-12-07|17:00|ys:10162|ys:175388",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 55,
+   "minute": 69,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T18:11:08.774Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": "باتريك بافليشيتش",
    "round_ar": null,
    "score": {
-    "home": 0,
+    "home": 1,
     "away": 0,
-    "as_of": "2026-12-07T18:11:08.774Z"
+    "as_of": "2026-12-07T18:25:28.632Z"
    },
    "score_away": 0,
-   "score_home": 0,
+   "score_home": 1,
    "scorers": {
     "home": [],
     "away": []
@@ -45346,7 +45370,7 @@
    "state": "appended_by_mirror",
    "stats": null,
    "status": "live",
-   "status_note": "55'",
+   "status_note": "69'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -45405,7 +45429,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T18:11:08.774Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": "بيوتر لاسيك",
    "round_ar": null,
    "score": null,
@@ -45419,7 +45443,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": null,
-   "state": "worker_derived",
+   "state": "appended_by_mirror",
    "stats": null,
    "status": null,
    "status_note": null,
@@ -45482,7 +45506,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T18:11:08.774Z",
+   "read_at_utc": "2026-12-07T18:25:28.632Z",
    "referee_ar": null,
    "round_ar": null,
    "score": null,
@@ -48842,10 +48866,10 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T18:11:09Z",
+ "updated": "2026-12-07T18:25:29Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-07T18:11:09Z",
+  "decided_at": "2026-12-07T18:25:29Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "d615c48be61ba81ac147139e73ec9eadf353af734107c4440d7f41664b16ca11",
   "alias_table_competitions_followed": 34,

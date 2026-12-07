@@ -167,7 +167,45 @@ def fill_from_365(doc, game, game_id):
 
 
 
-def note_dropped(doc, prev_row):
+def played(rec):
+    """Whether this fixture has been played, so statistics can exist for it at all.
+
+    Owner 2026-12-07 (parent): the return leg of a tie was published with has.stats true while it was still
+    not_started, because the played match's row is filed under the return leg's key.
+    """
+    return (rec or {}).get('status') in ('finished', 'live')
+
+
+def stats_for(rec, stats, key_map, mk):
+    """(block, filed_under): this fixture's statistics, and the key the row was actually filed under.
+
+    A row is read only when its key is this fixture's key, this fixture's legacy key, or an alias of this
+    fixture that key_map points at. A key_map alias is followed only when it starts on one of this row's own
+    keys, so a fixture can never pick up another fixture's row by being the target of somebody else's alias.
+    A fixture that has not been played has no statistics, whatever a row filed under its key says.
+    """
+    if not played(rec):
+        return None, None
+    own_key, row = pick_keyed(stats, rec)
+    if row and same_fixture_key(rec, own_key):
+        block = stats_block(row)
+        if block:
+            return block, own_key
+    for alt in (app_stats_key(rec), canon_stat_key(rec)):
+        if alt and same_fixture_key(rec, alt):
+            block = stats_block(stats.get(alt) or {})
+            if block:
+                return block, alt
+    for k in [rec.get('match_key')] + [x for x in (rec.get('legacy_keys') or []) if x]:
+        target = (key_map or {}).get(k)
+        if target and target in stats:
+            block = stats_block(stats[target] or {})
+            if block:
+                return block, target
+    return None, None
+
+
+def note_dropped(doc, prev_row, allow=()):
     """Record the fields a previous build published that this one cannot prove, and never stop the cycle.
 
     Owner 2026-12-07 (parent): this used to raise SystemExit, so one fixture without a value stopped the whole
@@ -177,11 +215,21 @@ def note_dropped(doc, prev_row):
     """
     prev_has = (prev_row or {}).get('has') or {}
     dropped = sorted(f for f in (doc.get('absent') or {}) if prev_has.get(f))
+    allowed = sorted(f for f in dropped if f in (allow or ()))
+    stopped = [f for f in dropped if f not in allowed]
     if dropped:
-        doc['dropped'] = {'fields': dropped,
+        doc['dropped'] = {'fields': dropped, 'allowed': allowed,
                           'reason': 'the previous build published these and no source read this cycle states '
                                     'them; nothing here restates a value it cannot prove'}
-    return dropped
+    if stopped:
+        # Owner 2026-12-07 (parent): a field that had a value and now has none is not published quietly. The
+        # row is stopped: this build's version is not written and the last published row stands, with the
+        # fields named. A correction the build can prove - statistics on a fixture that was never played - is
+        # in `allow` and publishes, because there the value was wrong rather than lost.
+        doc['stopped'] = {'fields': stopped,
+                          'reason': 'a field the previous build published has no value in this build; the row is '
+                                    'stopped and the last published version stands'}
+    return stopped, allowed
 
 
 def carry_forward(prev_index, index_rows):
@@ -703,6 +751,7 @@ def main():
     g365 = load_365_ids()
     unread = 0
     docs, index_rows, publication = {}, {}, {}
+    stopped_rows = []
     conflicts_total = 0
 
     for rec in rows:
@@ -865,10 +914,15 @@ def main():
         # the app's own key first (2026-12-07): match_stats carries the key StatsBook computes from this centre
         # row, so that is the lookup that works. The older ones stay in order for a row the centre cannot key,
         # which keeps its own key, and for a client holding the centre's key through key_map.
-        sb = stats_block(pick(stats, rec) or stats.get(app_stats_key(rec) or '') or
-                         stats.get(stats_key_map.get(mk) or '') or stats.get(canon_stat_key(rec) or ''))
+        # Owner 2026-12-07 (parent): statistics are read from this fixture's own row only. The old expression
+        # took stats_key_map.get(mk) and read whatever key it pointed at, so 2026-11-29 Ahly x Deportivo took the
+        # 2027-01-15 return leg's row while that leg - never played - kept has.stats true. stats_for() proves the
+        # key belongs to this fixture and refuses a fixture that has not been played.
+        sb, sb_key = stats_for(rec, stats, stats_key_map, mk)
         if sb:
             doc['stats'] = sb
+            if sb_key != mk:
+                doc['stats_filed_under'] = sb_key
         gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
         if gb:
             doc['goals'] = gb
@@ -909,6 +963,8 @@ def main():
             fid = None
         if fid and not (doc.get('venue') and doc.get('referee') and doc.get('round')):
             fill_from_365(doc, game_365(fid), fid)
+        if not played(rec) and 'stats' in (doc.get('absent') or {}):
+            doc['absent']['stats'] = 'not_played'
         if not has_fotmob and not fid:
             for fname in ('venue', 'referee', 'round'):
                 if fname in (doc.get('absent') or {}):
@@ -917,7 +973,7 @@ def main():
         # Owner 2026-12-07 (parent): a rebuild may not turn a published field into not_probed. If this build has no
         # value for a field the previous index published, either a source lost it or a probe result was dropped -
         # both are bugs, and both must stop the build instead of quietly relabelling themselves.
-        dropped = note_dropped(doc, prev_row)
+        stopped, allowed = note_dropped(doc, prev_row, allow=('stats',) if not played(rec) else ())
         index_rows[mk] = {
             'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
             'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),
@@ -934,8 +990,14 @@ def main():
         index_rows[mk]['file'] = _file_for_key(mk, ldir)
         if not index_rows[mk]['file']:
             index_rows[mk]['file_absent_reason'] = 'no file for this key in the %s/ directory listing' % OUT_DIR
+        if stopped:
+            index_rows[mk] = dict(prev_row, stopped=doc['stopped'])
+            stopped_rows.append(mk)
+            continue
         docs[mk] = doc
 
+    if stopped_rows:
+        print('stopped %d rows that lost a published field: %s' % (len(stopped_rows), ', '.join(sorted(stopped_rows)[:5])))
     carried = carry_forward(prev_index, index_rows)
     if carried:
         print('carried forward %d entries this cycle did not rebuild' % len(carried))

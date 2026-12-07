@@ -232,22 +232,32 @@ class OneBadFixtureDoesNotStopTheCycle(unittest.TestCase):
     """Owner 2026-12-07 (parent): the guard that used to raise SystemExit is why the details index stopped
     updating. One fixture missing a value must not cost the other 425 their cycle."""
 
-    def test_a_field_the_previous_build_published_is_recorded_not_raised(self):
+    def test_a_field_the_previous_build_published_stops_the_row(self):
         doc = {'absent': {'venue': 'probed_empty', 'referee': 'probed_empty', 'round': 'probed_empty'}}
         prev = {'has': {'venue': True, 'referee': False, 'round': True}}
-        dropped = b.note_dropped(doc, prev)          # must not raise
-        self.assertEqual(dropped, ['round', 'venue'])
+        stopped, allowed = b.note_dropped(doc, prev)          # must not raise
+        self.assertEqual(stopped, ['round', 'venue'])
+        self.assertEqual(allowed, [])
         self.assertEqual(doc['dropped']['fields'], ['round', 'venue'])
         self.assertIn('no source read this cycle', doc['dropped']['reason'])
+        self.assertIn('the last published version stands', doc['stopped']['reason'])
+
+    def test_a_proven_correction_publishes_instead_of_stopping_the_row(self):
+        doc = {'absent': {'stats': 'not_played'}}
+        prev = {'has': {'stats': True}}
+        stopped, allowed = b.note_dropped(doc, prev, allow=('stats',))
+        self.assertEqual(stopped, [])
+        self.assertEqual(allowed, ['stats'])
+        self.assertNotIn('stopped', doc)
 
     def test_a_fixture_that_kept_its_fields_records_nothing(self):
         doc = {'absent': {}, 'venue': {'name_ar': 'ملعب'}}
-        self.assertEqual(b.note_dropped(doc, {'has': {'venue': True}}), [])
+        self.assertEqual(b.note_dropped(doc, {'has': {'venue': True}}), ([], []))
         self.assertNotIn('dropped', doc)
 
     def test_no_previous_row_is_not_a_drop(self):
         doc = {'absent': {'venue': 'no_source'}}
-        self.assertEqual(b.note_dropped(doc, {}), [])
+        self.assertEqual(b.note_dropped(doc, {}), ([], []))
 
 
 class AnEntryIsNeverRemoved(unittest.TestCase):
@@ -409,3 +419,46 @@ class ThePageBlockIsASourceWithoutALineup(unittest.TestCase):
     def test_no_block_is_none(self):
         self.assertIsNone(b.page_h2h_block({}))
         self.assertIsNone(b.page_h2h_block({'h2h': None}))
+
+
+class StatisticsBelongToTheMatchThatWasPlayed(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the return leg of a tie was published with has.stats true while it was still
+    not_started, because the played match's row is filed under the return leg's key."""
+
+    ROW = {'match_key': '2026-11-29|16:00|ys:101745|ys:101667', 'status': 'finished',
+           'legacy_keys': ['2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto']}
+    LEG2 = {'match_key': '2027-01-15|17:00|ys:101667|ys:101745', 'status': 'not_started',
+            'legacy_keys': ['2027-01-15|17:00|cd-1º-de-agosto|al-ahly-egypt']}
+    BLOCK = {'stats': [{'key': 'possession', 'label_ar': 'الاستحواذ', 'home': 57, 'away': 43,
+                        'sources': [{'source': 'FotMob', 'url': 'u', 'read_at_utc': 't'}]}]}
+    KM = {'2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto': '2027-01-15|17:00|ys:101667|ys:101745'}
+
+    def test_the_played_match_takes_the_row_filed_under_the_return_leg(self):
+        stats = {'2027-01-15|17:00|ys:101667|ys:101745': self.BLOCK}
+        block, key = b.stats_for(self.ROW, stats, self.KM, self.ROW['match_key'])
+        self.assertIsNotNone(block)
+        self.assertEqual(key, '2027-01-15|17:00|ys:101667|ys:101745')
+
+    def test_the_unplayed_return_leg_has_no_statistics(self):
+        stats = {'2027-01-15|17:00|ys:101667|ys:101745': self.BLOCK}
+        block, key = b.stats_for(self.LEG2, stats, self.KM, self.LEG2['match_key'])
+        self.assertIsNone(block)
+        self.assertIsNone(key)
+
+    def test_a_row_filed_under_another_fixture_is_not_read(self):
+        stats = {'2026-12-02|20:15|ys:10261|ys:10260': self.BLOCK}
+        block, key = b.stats_for(self.ROW, stats, {}, self.ROW['match_key'])
+        self.assertIsNone(block)
+
+    def test_its_own_row_is_read(self):
+        stats = {self.ROW['match_key']: self.BLOCK}
+        block, key = b.stats_for(self.ROW, stats, {}, self.ROW['match_key'])
+        self.assertIsNotNone(block)
+        self.assertEqual(key, self.ROW['match_key'])
+
+    def test_played_is_finished_or_live_only(self):
+        self.assertTrue(b.played({'status': 'finished'}))
+        self.assertTrue(b.played({'status': 'live'}))
+        self.assertFalse(b.played({'status': 'not_started'}))
+        self.assertFalse(b.played({'status': 'postponed'}))
+        self.assertFalse(b.played({}))

@@ -50,8 +50,9 @@ A served frequency can be wrong in three different ways, and they are not the sa
 | `frequency_on_other_channel` | warning | the transponder is in the file, under another channel: an attribution difference between two of the owner's files, not an invented number |
 | `satellite_position_drift` | warning | same satellite, same frequency, different position string (Eutelsat 7 West A served at 7.0W where the file records 7.3W) |
 | `transponder_unsourced` | error | a transponder in the frequency file with an empty `sources` list: published with no provenance |
-| `frequency_missing` | error | the frequency file does give that channel a sourced transponder, and the served row carries no frequency: the number was knowable and is absent |
+| `frequency_missing` | error | the frequency file does give that channel a publishable transponder, the served row carries no frequency, and the row claims a satellite line (`access: satellite`): the number was knowable and is absent. A line the file has demoted (`contradicted_by_listing`, `unconfirmed_alt_candidate`) is not publishable, and a row that says `unknown` with no frequency is the honest state - neither is failed here, both are warned about below |
 | `channel_no_sourced_transponder` | warning | the frequency file lists no transponder with provenance for that channel (MBC, «بي إن سبورت» unnumbered), so no number may be published there and the gap is in that file |
+| `frequency_withheld_on_publishable_channel` | warning | the row carries no frequency and does not claim a satellite line, while the frequency file can publish one for that channel: one of the two is wrong, and the row is not failed for it |
 | `frequency_precision_drift` | warning | the served number is the file's own transponder written to another precision (12131.2 served where the file reads 12130), so the carrier matches and only the rounding differs |
 | `channel_id_drift` | warning | the broadcast resolves by name but its `channel_id` is not the one the file uses (`thmanyah` against `thmanyahapp`) |
 

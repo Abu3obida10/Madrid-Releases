@@ -600,6 +600,12 @@ def channels_index(doc):
     return by_name, by_id, owners
 
 
+# The states in which the frequency lane records a carrier but forbids printing it: two listings
+# disagree about it, or only one listing names it. Mirrors set_primary_lines.NOT_PRINTED, the
+# tuple derive_match_satellite.py filters on, so the gate and the layer that publishes agree on
+# what a publishable transponder is.
+NOT_PRINTED = ("contradicted_by_listing", "unconfirmed_alt_candidate")
+
 VENDOR = re.compile(r"^(arabsat|nilesat|eutelsat|ses|intelsat)\s*")
 
 
@@ -621,12 +627,20 @@ def sourced_transponders(channel):
     derive_match_satellite.py skips a transponder whose sources list is empty, so a channel whose
     only line is unsourced correctly carries no frequency. Only a sourced line makes the number
     knowable, and only then is its absence on the served row a defect.
+
+    A line the frequency lane has demoted is not publishable either. set_primary_lines.NOT_PRINTED
+    names the two states - contradicted_by_listing, unconfirmed_alt_candidate - and
+    derive_match_satellite.py drops those lines before it builds a row, so a channel whose every
+    line sits in one of them is served with no tuning numbers on purpose. Counting a demoted line
+    here would demand a frequency the layer is right to withhold, and fail a correct row.
     """
     out = set()
     for s in channel.get("satellites") or []:
         if not isinstance(s, dict) or s.get("frequency") is None:
             continue
         if not (s.get("sources") or []):
+            continue
+        if s.get("status") in NOT_PRINTED:
             continue
         try:
             freq = int(round(float(s["frequency"])))
@@ -718,6 +732,7 @@ def check_frequencies(res, rows, ctx):
     by_name, by_id, owners = ctx["channels"]
     absent, other_sat, other_chan, no_channel, zero, missing, drift, id_drift = [], [], [], [], [], [], [], []
     no_transponder = []
+    withheld = []
     near = []
     total = 0
     for key, row in rows:
@@ -738,10 +753,20 @@ def check_frequencies(res, rows, ctx):
                 # file marks its kind, so demanding a frequency there would fail a correct file.
                 if ch.get("app_only") or ch.get("kind") not in (None, "tv"):
                     continue
-                # A channel the frequency file gives no transponder at all cannot have a frequency
-                # in the served row: the gap is in that file, so it is not this file's error.
-                if not sourced_transponders(ch):
+                # A channel the frequency file gives no publishable transponder cannot have a
+                # frequency in the served row: the gap is in that file, so it is not this file's
+                # error. A channel whose every line the file has demoted is this case, not a miss.
+                publishable = sourced_transponders(ch)
+                if not publishable:
                     no_transponder.append((key, ch.get("channel_ar")))
+                    continue
+                # A row that does not call itself a satellite row states it carries no tuning
+                # number: "unknown" with a null frequency is the honest state, not a gap, and it is
+                # never failed here. The row and the frequency file still disagree - the file can
+                # publish a number for that channel and the row withholds it - so it is said out
+                # loud as a warning instead of being dropped in silence.
+                if str(b.get("access") or "").strip().lower() != "satellite":
+                    withheld.append((key, ch.get("channel_ar"), b.get("access")))
                     continue
                 missing.append((key, ch.get("channel_ar")))
                 continue
@@ -796,6 +821,9 @@ def check_frequencies(res, rows, ctx):
               "broadcast channel_id does not resolve in channels_frequencies.json", no_channel)
     add_warning(res, "channel_no_sourced_transponder", len(no_transponder),
                 "the frequency file lists no sourced transponder for this channel, so no frequency may be published", no_transponder)
+    add_warning(res, "frequency_withheld_on_publishable_channel", len(withheld),
+                "the row carries no frequency and does not claim a satellite line, while the frequency "
+                "file can publish one for that channel: one of the two is wrong", withheld)
     add_warning(res, "channel_id_drift", len(id_drift),
                 "channel resolves by name but the served channel_id is not the one the file uses", id_drift)
 

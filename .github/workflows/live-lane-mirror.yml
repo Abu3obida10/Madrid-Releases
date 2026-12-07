@@ -9,7 +9,11 @@ concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file
   # rebuilds cannot be in flight at once. The group is per published file, not global: a single group
   # for every lane cancelled queued runs outright (feed-gate and cycle-stamp within a minute).
-  group: match-channels
+  # Owner 2026-12-07 (parent): the mirror publishes match_live.json and live_ticks.json and nothing else, so it
+  # gets its own group. The shared match-channels group was hiding a race rather than preventing one: with
+  # `git add -A` this lane would commit whatever else happened to be in the tree, including another workflow's
+  # half-written match_channels.json. The group and the named files below are one change; either alone is worse.
+  group: live-mirror
   cancel-in-progress: false
 permissions:
   contents: write
@@ -70,7 +74,8 @@ jobs:
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add -A
+            # named files, never -A: this lane publishes these three and must not sweep up another lane's work
+            git add match_live.json live_ticks.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"
             if git push origin HEAD:main; then

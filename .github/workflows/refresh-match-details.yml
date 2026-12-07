@@ -1,0 +1,79 @@
+name: refresh-match-details
+# Every 30 minutes: the deep per-match dataset (match_details/) plus its index.
+#
+# What this lane owns: referee, venue and its city, the round, both coaches, team form, head-to-head,
+# match stats and goal events - each value with the source and the time it was read, field by field.
+# It does NOT own the channel / commentator / satellite half: that is the channel lane's file.
+#
+# Why a workflow: the same reason refresh-stats exists. A lane that only runs while a sandbox is
+# alive stops being current the moment the sandbox is not, and this screen would show last night's
+# referee on tonight's match.
+#
+# Cost: filgoal is public HTML, one GET per day page (37) plus one per matched fixture, all cached
+# between runs. A fixture already read and unchanged is not re-read in the same run.
+on:
+  schedule:
+    - cron: '12,42 * * * *'
+  push:
+    paths: [cycle_stamp.json]   # the publisher's heartbeat; the gate keeps it to one run per 20 min
+  workflow_dispatch:
+concurrency:
+  group: refresh-match-details
+  cancel-in-progress: false
+permissions:
+  contents: write
+  actions: read
+jobs:
+  gate:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh-match-details.yml/runs?per_page=10" \
+                 --jq '[.workflow_runs[] | select(.conclusion=="success")][0].created_at' || true)
+          if [ -z "$last" ] || [ "$last" = "null" ]; then echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+          if [ "$age" -lt 1200 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+  refresh:
+    needs: gate
+    if: always() && needs.gate.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .fg_cache
+          key: fg-cache-${{ github.run_id }}
+          restore-keys: fg-cache-
+      - name: Unit tests
+        run: python3 -m unittest tests.test_build_match_details_feed
+      - name: Every repo data file is served by the worker
+        # This is the guard that caught crests_by_id.json. match_details_index.json must be added to
+        # __LV_FILES in the worker before this step can pass; until then this workflow fails loudly
+        # rather than publishing a file the app cannot fetch.
+        run: python3 scripts/file_manifest_guard.py
+      - name: Read filgoal pages, rebuild the deep dataset, commit
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-details-bot"
+          git config user.email "madrid-details-bot@users.noreply.github.com"
+          python3 scripts/fetch_filgoal_pages.py
+          python3 scripts/build_match_details_feed.py --write
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check
+          git add data/filgoal_match_pages.json match_details match_details_index.json state.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"
+          for p in 1 2 3 4 5 6; do
+            if git push origin HEAD:main; then exit 0; fi
+            git pull -q --rebase -X theirs origin main || { echo "rebase conflicted"; git rebase --abort || true; exit 1; }
+            sleep 3
+          done
+          exit 1

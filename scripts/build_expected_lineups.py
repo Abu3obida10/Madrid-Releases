@@ -37,10 +37,106 @@ POSITION = {1: ('GK', 'حارس مرمى'), 2: ('DF', 'الدفاع'), 3: ('MF',
 PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 NO_XI_AR = 'المصدر لا يحمل تشكيلة متوقعة لهذه المباراة'
 
+# How a fixture was resolved to a game, in the order the resolver tries. Recorded on every fixture, so a reader can
+# tell an exact id pair from a name that merely looked close, and so the next person can see which rule carried the
+# day. Owner 2026-12-07 (parent): 32 unmapped against 44 resolved is not a tail, so the buckets have to be visible.
+BY_PAIR_ANY_TIME = 'crosswalk_pair_any_time'      # both ys ids resolve and one game in the day carries that pair
+BY_PAIR_AT_KICKOFF = 'crosswalk_pair_at_kickoff'  # the same, and the kickoff also agrees
+BY_NAMES_AT_KICKOFF = 'names_at_kickoff'          # both names agree at that minute and the competition agrees
+BY_NAMES_COMP_OFF = 'names_at_kickoff_competition_differs'  # unique, strong names at that minute, other league label
+BY_ONE_SIDE_AT_KICKOFF = 'one_side_at_kickoff_in_same_competition'  # one name agrees, one minute, one league candidate
+
+
+def resolve(row, games, cross):
+    """The one game that is this fixture, with how it was found, or (None, why).
+
+    Exact ids first: when both sides resolve through the crosswalk and exactly one game in the day carries that
+    pair, that pair is the evidence and the kickoff does not have to agree - a source that lists the fixture at
+    another minute is a time disagreement to record, not a reason to lose the fixture. Then the shared matcher
+    (names at the kickoff, competition agreeing). Then, only when the two names agree strongly and exactly one
+    game sits at that minute, that game with the league label recorded as differing: the Championship is
+    'تشامبيونشيب' to the source and 'الدوري الإنجليزي | الدرجة الأولى' to us, and that is a naming difference,
+    not a different fixture.
+    """
+    t = b365.parse_iso(row.get('kickoff_utc'))
+    h, a = b365.canon_ids(row)
+    ch, ca = cross.get(h), cross.get(a)
+    if ch and ca:
+        exact = [g for g in games
+                 if str((g.get('homeCompetitor') or {}).get('id')) == str(ch)
+                 and str((g.get('awayCompetitor') or {}).get('id')) == str(ca)]
+        if len(exact) == 1:
+            g = exact[0]
+            gu = b365.game_utc(g)
+            agree = bool(gu and t and abs((gu - t).total_seconds()) <= b365.KICK_WINDOW_MIN * 60)
+            return g, (BY_PAIR_AT_KICKOFF if agree else BY_PAIR_ANY_TIME)
+    g, why, ev = b365.pick_game(row, games, cross)
+    if g:
+        return g, BY_NAMES_AT_KICKOFF
+    if not t:
+        return None, why
+    near = []
+    for g in games:
+        gu = b365.game_utc(g)
+        if not gu or abs((gu - t).total_seconds()) > b365.KICK_WINDOW_MIN * 60:
+            continue
+        hn = (g.get('homeCompetitor') or {}).get('name')
+        an = (g.get('awayCompetitor') or {}).get('name')
+        straight = min(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an))
+        crossed = min(b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn))
+        near.append((max(straight, crossed), g))
+    near.sort(key=lambda x: -x[0])
+    if near and near[0][0] >= 0.90 and (len(near) == 1 or near[0][0] - near[1][0] >= b365.NAME_MARGIN):
+        g = near[0][1]
+        g = dict(g)
+        g['_competition_differs'] = (row.get('competition_ar'), g.get('competitionDisplayName'))
+        return g, BY_NAMES_COMP_OFF
+    # One side spelled the way the source spells it, the other spelled differently (مالقا against مالاجا,
+    # تراکتورسازي against تراكتور), and exactly one game at that minute plays in a competition that agrees.
+    # A single name is not evidence on its own; a single name plus the minute plus the league, with no second
+    # candidate, is. Two games at that minute in that league stay unresolved, because then it is a guess.
+    same_comp = []
+    for score, g in near:
+        ok, _ = b365.competition_agrees(row.get('competition_ar'), g.get('competitionDisplayName'))
+        if not ok:
+            continue
+        hn = (g.get('homeCompetitor') or {}).get('name')
+        an = (g.get('awayCompetitor') or {}).get('name')
+        side = max(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an),
+                   b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn))
+        same_comp.append((side, g))
+    same_comp.sort(key=lambda x: -x[0])
+    if len(same_comp) == 1 and same_comp[0][0] >= 0.85:
+        return same_comp[0][1], BY_ONE_SIDE_AT_KICKOFF
+    return None, why
+
 
 def load(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
+
+
+def _reason_class(detail):
+    """A coarse bucket for an unmapped fixture, from the matcher's own words. Published per run."""
+    d = str(detail or '')
+    if 'within' in d and 'listing' in d:
+        return 'no_game_near_kickoff'
+    if 'both names matching' in d:
+        return 'names_disagree_at_kickoff'
+    if 'plays in' in d:
+        return 'competition_differs'
+    if 'equally well' in d:
+        return 'two_candidates'
+    return 'unresolved'
+
+
+def _bucket(rows, field='reason'):
+    """Rows counted by one field, so a run publishes its own coverage instead of leaving it to be discovered."""
+    counts = {}
+    for r in rows:
+        k = str(r.get(field) or 'unknown')
+        counts[k] = counts.get(k, 0) + 1
+    return counts
 
 
 def cairo_day(iso):
@@ -153,12 +249,23 @@ def main():
         base = {'match_key': key, 'kickoff_utc': row.get('kickoff_utc'),
                 'competition_ar': row.get('competition_ar'),
                 'home_name_ar': row.get('home_ar'), 'away_name_ar': row.get('away_ar')}
-        if not game:
+        resolved, how = resolve(row, days.get(day) or [], cross)
+        if not resolved:
             unmapped.append(dict(base, home_ar=row.get('home_ar'), away_ar=row.get('away_ar'),
-                                 reason='no_365_game', detail=why))
+                                 reason=_reason_class(how), detail=how))
+            # The fixture still gets a row. Owner 2026-12-07 (parent): a fixture with no sheet has to say there is no
+            # sheet yet; it must never read as "there are no lineups today". A reader that only sees it missing from
+            # this file cannot tell the two apart.
+            fixtures.append(dict(base, state='not_mapped', checked_at=now.isoformat(), source_has_lineups=None,
+                                 reason_ar='لم تُحدَّد صفحة المصدر لهذه المباراة بعد',
+                                 resolved_by=None, home=None, away=None))
             continue
+        game = resolved
         gid = game.get('id')
-        base.update({'game_365_id': gid, 'match_score': None, 'competition_match': ev})
+        base.update({'game_365_id': gid, 'match_score': None, 'resolved_by': how,
+                     'competition_match': {'source_competition': game.get('competitionDisplayName'),
+                                           'ours': row.get('competition_ar')},
+                     'competition_note': game.get('_competition_differs')})
         if fetched >= a.limit:
             base.update({'state': 'not_read', 'checked_at': None, 'source_has_lineups': None,
                          'reason_ar': 'لم تُقرأ هذه المباراة في هذه الدورة: بلغ القارئ حده الأقصى',
@@ -208,6 +315,8 @@ def main():
             'one_side': sum(1 for f in fixtures if f.get('state') == 'one_side'),
             'none': sum(1 for f in fixtures if f.get('state') == 'none'),
             'unmapped': len(unmapped),
+            'unmapped_by_reason': dict(sorted(_bucket(unmapped).items())),
+            'resolved_by': dict(sorted(_bucket(fixtures, 'resolved_by').items())),
             'sides_predicted': sum(1 for s in sides if s.get('status') == 'predicted'),
             'sides_confirmed': sum(1 for s in sides if s.get('status') == 'confirmed'),
         },

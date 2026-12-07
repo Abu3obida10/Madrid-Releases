@@ -130,6 +130,72 @@ def norm_channel(s):
     return re.sub(r'\s+', ' ', s)
 
 
+ARABIC_RE = re.compile(r'[\u0600-\u06ff]')
+LATIN_RE = re.compile(r'[A-Za-z]')
+DESCRIPTOR_RE = re.compile(r'^(?P<brand>.*?)\s*[\(（](?P<desc>[^\)）]*)[\)）]\s*$')
+
+
+def channel_brand(name):
+    """The name a channel prints under, and the descriptor the feed hung on it.
+
+    Owner 2026-12-07: some feed names arrive as "TIME Sport (free terrestrial, Egypt)". The parenthetical
+    describes the platform - terrestrial, a country - and is not part of the name, so the published channel
+    field carries the brand only and the descriptor keeps its own field beside it. Nothing is dropped and no
+    brand is translated. A name with no trailing parenthetical is returned unchanged.
+    """
+    s = (name or '').strip()
+    m = DESCRIPTOR_RE.match(s)
+    if m and m.group('brand').strip():
+        desc = m.group('desc').strip()
+        # Only an English descriptor is a platform note rather than part of the name. «الوطنية (بث أرضي)» is a
+        # terrestrial feed of its own in the registry, with الوطنية 1 and الوطنية 2 as separate channels, so its
+        # parenthetical is what tells it apart and stays. Owner 2026-12-07.
+        if desc and ARABIC_RE.search(desc) is None and LATIN_RE.search(desc):
+            return m.group('brand').strip(), desc
+    return s, None
+
+
+def strip_channel_descriptors(rec):
+    """A published channel field carries the brand; the descriptor the feed hung on it sits beside it.
+
+    Owner 2026-12-07: apply_channels only fills empty fields, so a name that reached the published file once
+    stays there however the source is corrected. This runs last, over every row, so both a name carried forward
+    from the published file and one read from match_channels end up as the brand, and the descriptor is kept in
+    channel_descriptors keyed by the brand instead of being dropped. A row with no descriptor loses the field.
+    """
+    descs = {}
+    for fld in ('channel_ar', 'channel_primary', 'channel_alt'):
+        v = rec.get(fld)
+        if isinstance(v, str) and v.strip():
+            brand, desc = channel_brand(v)
+            if desc:
+                rec[fld] = brand
+                descs[brand] = desc
+    others = rec.get('channel_others')
+    if isinstance(others, list) and others:
+        kept = []
+        for v in others:
+            if isinstance(v, str) and v.strip():
+                brand, desc = channel_brand(v)
+                if desc:
+                    descs[brand] = desc
+                kept.append(brand)
+            else:
+                kept.append(v)
+        rec['channel_others'] = kept
+    for e in rec.get('channels') or []:
+        if isinstance(e, dict) and isinstance(e.get('name'), str):
+            brand, desc = channel_brand(e['name'])
+            if desc:
+                e['name'] = brand
+                e['descriptor'] = desc
+    if descs:
+        rec['channel_descriptors'] = descs
+    else:
+        rec.pop('channel_descriptors', None)
+    return rec
+
+
 def channel_ranks(ch, fallback=None):
     """The first two channels in the source's own order, and the rest kept aside.
 
@@ -643,6 +709,8 @@ def channels_for(rec, sat_by_ident, freq_idx):
     entries, by_name = [], {}
 
     def add(name, sats, channel_id=None, kind=None, platform=None, scope=None, commentator=None):
+        raw = name
+        name, descriptor = channel_brand(name)
         n = norm(name)
         if not n:
             return
@@ -650,8 +718,12 @@ def channels_for(rec, sat_by_ident, freq_idx):
         if cur is None:
             cur = {'name': name, 'channel_id': channel_id, 'kind': kind, 'platform': platform,
                    'scope': scope, 'commentator_ar': commentator, 'satellites': []}
+            if descriptor:
+                cur['descriptor'] = descriptor
             by_name[n] = cur
             entries.append(cur)
+        elif descriptor and not cur.get('descriptor'):
+            cur['descriptor'] = descriptor
         for s in sats:
             sig = (s.get('satellite'), s.get('position'), s.get('frequency_mhz'), s.get('polarity'))
             if not any((x.get('satellite'), x.get('position'), x.get('frequency_mhz'), x.get('polarity')) == sig
@@ -666,7 +738,7 @@ def channels_for(rec, sat_by_ident, freq_idx):
         name = (b.get('channel') or '').strip()
         if not name:
             continue
-        f = freq_idx.get(norm(name)) or {}
+        f = freq_idx.get(norm(name)) or freq_idx.get(norm(channel_brand(name)[0])) or {}
         sats = list(f.get('satellites') or [])
         if not sats and b.get('frequency_mhz') and b.get('satellite'):
             sats = [{'satellite': b.get('satellite'), 'position': b.get('position'),
@@ -1116,6 +1188,9 @@ def main(argv=None):
     want_array = bool(args.channels_array or CHANNELS_ARRAY)
     doc, summary = build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, now_utc(),
                          channels_array=want_array)
+    for rec in doc['matches']:
+        strip_channel_descriptors(rec)
+
     if want_array:
         with_array = sum(1 for r in doc['matches'] if r.get('channels'))
         entries = sum(len(r.get('channels') or []) for r in doc['matches'])

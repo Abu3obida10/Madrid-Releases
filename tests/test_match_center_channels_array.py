@@ -81,9 +81,32 @@ class Build(unittest.TestCase):
     def test_the_alt_and_others_join_the_array_after_the_primary(self):
         out = bmc.channels_for(row(channel_alt='TIME Sport (free terrestrial, Egypt)',
                                    channel_others=['الكأس 6']), {}, {})
-        self.assertEqual([e['name'] for e in out],
-                         ['بي إن سبورت 2', 'TIME Sport (free terrestrial, Egypt)', 'الكأس 6'])
+        self.assertEqual([e['name'] for e in out], ['بي إن سبورت 2', 'TIME Sport', 'الكأس 6'])
         self.assertTrue(all(e['satellites'] == [] for e in out))
+        # Owner 2026-12-07: the English descriptor is not part of the name, but it is not lost either.
+        self.assertEqual(out[1].get('descriptor'), 'free terrestrial, Egypt')
+
+    def test_an_english_descriptor_is_split_off_the_name(self):
+        self.assertEqual(bmc.channel_brand('TIME Sport (free terrestrial, Egypt)'),
+                         ('TIME Sport', 'free terrestrial, Egypt'))
+        self.assertEqual(bmc.channel_brand('TIME Sport'), ('TIME Sport', None))
+
+    def test_an_arabic_parenthetical_is_part_of_the_name(self):
+        # الوطنية (بث أرضي) is its own terrestrial feed in the registry, beside الوطنية 1 and الوطنية 2.
+        self.assertEqual(bmc.channel_brand('الوطنية (بث أرضي)'), ('الوطنية (بث أرضي)', None))
+
+    def test_a_published_row_carries_the_brand_and_keeps_the_descriptor(self):
+        rec = {'channel_ar': 'TIME Sport (free terrestrial, Egypt)',
+               'channel_primary': 'بي إن سبورت 3',
+               'channel_alt': 'TIME Sport (free terrestrial, Egypt)', 'channel_others': []}
+        bmc.strip_channel_descriptors(rec)
+        self.assertEqual(rec['channel_alt'], 'TIME Sport')
+        self.assertEqual(rec['channel_ar'], 'TIME Sport')
+        self.assertEqual(rec['channel_descriptors'], {'TIME Sport': 'free terrestrial, Egypt'})
+        rec2 = {'channel_primary': 'بي إن سبورت 3', 'channel_alt': 'الوطنية (بث أرضي)', 'channel_others': []}
+        bmc.strip_channel_descriptors(rec2)
+        self.assertEqual(rec2['channel_alt'], 'الوطنية (بث أرضي)')
+        self.assertNotIn('channel_descriptors', rec2)
 
     def test_the_same_channel_from_both_sides_is_one_entry(self):
         out = bmc.channels_for(row(), sat_layer([{'channel': 'بي إن سبورت 2'}]), freq_index())

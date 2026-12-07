@@ -45,6 +45,24 @@ more correct than anything the builder can produce without them.
 carried a crest field. If the app needs a value to render something, that value belongs in the data
 file, with `null` (never a placeholder string) when it is unknown.
 
+## A channel field carries the brand; an English descriptor sits beside it
+
+Some feed names arrive with an English parenthetical describing the platform: «TIME Sport (free terrestrial, Egypt)».
+That is not a name. It is a descriptor, and on an Arabic screen it prints exactly as it arrived.
+
+The published channel field carries the brand only. The descriptor moves to its own field so nothing is lost:
+`channel_descriptor` on the match_channels pair or broadcast row, and `channel_descriptors` on the centre row,
+keyed by the brand (one map, because a row can carry two channels and either can have one).
+
+The strip runs at publish time in `strip_channel_descriptors`, not only in the source, because `apply_channels`
+only fills empty fields: a name that reached the published file once stays there however the source is corrected.
+A registry lookup tries the brand first and then the name as the source spelled it, so a line keyed on the full
+string still resolves.
+
+An Arabic parenthetical stays part of the name. «الوطنية (بث أرضي)» is its own terrestrial feed in the registry
+beside الوطنية 1 and الوطنية 2; stripping it would put three different channels on one display name. A brand with
+no Arabic form is never translated: StarzPlay and STC TV stay as they are.
+
 ## One owner per root data file: the channel lane's contract
 
 `match_channels.json` has exactly one writer: `scripts/refresh_channels.py`, run by the

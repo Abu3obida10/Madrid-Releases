@@ -541,6 +541,14 @@ def main():
             entry['rekeyed_from'] = old.get('rekeyed_from') or [key_raw]
         if old.get('stats'):
             entry['stats'] = old['stats']
+        # Owner 2026-12-07 (parent 20:43): a row carried forward kept its numbers and lost the fields that say when
+        # they were read and which sources were read for them, so the served file showed 380 rows of stats with no
+        # provenance at all - the content never shrank, the statement of where it came from did. A carried row
+        # carries its provenance with it; a row read in this run overwrites both below.
+        if old.get('read_at_utc'):
+            entry['read_at_utc'] = old['read_at_utc']
+        if old.get('sources_read'):
+            entry['sources_read'] = old['sources_read']
         if old.get('h2h'):
             entry['h2h'] = old['h2h']
         if old.get('teamInfo'):

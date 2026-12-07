@@ -859,3 +859,42 @@ class DatedPostponedKeyStays(unittest.TestCase):
                          status='postponed', home_team_id=316652, away_team_id=102032)
         self.assertEqual(B.rekey_to_id_pair([rec]), 0)
         self.assertEqual(rec['match_key'], '2026-12-07|17:00|ys:316652|ys:102032')
+
+
+class ScorersAreNeverListedTwice(unittest.TestCase):
+    """One goal is one row.
+
+    Owner 2026-12-07 (parent): a 6-2 fixture carried eight goal rows and only six names, because the source
+    printed two goals twice and the copies carried the same player, the same minute and the same photo. A brace
+    is two different minutes, so the same player at the same minute is one goal. A row with no minute cannot be
+    told apart from a second goal of the same player, so it is left alone.
+    """
+
+    def finalise(self, rows, score):
+        sc = {'home': [dict(r) for r in rows], 'away': []}
+        return B.finalise_scorers(sc, score)['home']
+
+    def test_the_same_goal_twice_is_one_row(self):
+        rows = [
+            {'player': 'Harry Boyes', 'minute': 17, 'type': 'goal', 'photo': 'p/94797'},
+            {'player': 'Harry Boyes', 'minute': 17, 'type': 'goal', 'photo': 'p/94797'},
+            {'player': 'Joe Grey', 'minute': 49, 'type': 'goal', 'photo': None},
+        ]
+        out = self.finalise(rows, {'home': 6, 'away': 2})
+        self.assertEqual([e['player'] for e in out], ['Harry Boyes', 'Joe Grey'])
+
+    def test_a_real_brace_is_two_rows(self):
+        rows = [
+            {'player': 'Jovan Malcolm', 'minute': 55, 'type': 'goal', 'photo': None},
+            {'player': 'Jovan Malcolm', 'minute': 71, 'type': 'goal', 'photo': None},
+        ]
+        out = self.finalise(rows, {'home': 2, 'away': 0})
+        self.assertEqual([e['minute'] for e in out], [55, 71])
+
+    def test_a_row_with_no_minute_is_not_deduped(self):
+        rows = [
+            {'player': 'Joe Grey', 'minute': None, 'type': 'goal', 'photo': None},
+            {'player': 'Joe Grey', 'minute': None, 'type': 'goal', 'photo': None},
+        ]
+        out = self.finalise(rows, {'home': 2, 'away': 0})
+        self.assertEqual(len(out), 2)

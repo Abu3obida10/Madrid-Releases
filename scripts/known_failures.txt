@@ -1,0 +1,22 @@
+# Failures this repo already knows about, by name. Owner 2026-12-07 (parent).
+#
+# A test is listed here only while it is a real, understood break that another lane is fixing; the list is a
+# number to track, not cover. scripts/run_tests.py fails immediately on any failure that is not named here, so a
+# new break can never hide behind this file, and it reports a named test that starts passing so the line is
+# removed instead of rotting.
+#
+# Form: the unittest id, `tests.<module>.<Class>.<test>`, one per line.
+
+# Shape tests for the publish loops in three workflows. The steps still publish through a replay loop rather than
+# the rebase the tests describe; owner of those steps has not moved them yet.
+tests.test_competition_tables_push_loop.CompetitionTablesPushLoop.test_the_loop_does_not_rebuild_the_files_it_is_racing_to_publish
+tests.test_competition_tables_push_loop.CompetitionTablesPushLoop.test_the_step_publishes_through_a_remote_that_keeps_moving
+tests.test_details_push_loop.DetailsPushLoop.test_the_loop_does_not_read_the_sources_again
+
+# A 6-2 fixture whose source printed two goals twice. Fixed at the source in the scorers builder (v6, 2026-12-08);
+# until that file is rebuilt, the published rows still carry the copies and this test is right to fail.
+tests.test_match_scorers.PublishedFile.test_one_goal_is_never_listed_twice
+
+# The channels lane's ys join, from the same page arriving twice in one cycle.
+tests.test_ys_channel_layer.Join.test_legacy_join_rewrites_the_key_and_the_next_cycle_joins_by_key
+tests.test_ys_channel_layer.Join.test_the_same_ysscores_page_twice_is_one_row

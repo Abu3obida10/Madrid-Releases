@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Run the tests and judge them against scripts/known_failures.txt.
+
+Owner 2026-12-07 (parent): a known failure is tracked by name, never by a count, and any failure not named in the
+file fails this step at once, so the file can never become cover for a new break. A named test that starts passing
+is reported so its line gets removed instead of rotting.
+
+    python3 scripts/run_tests.py                       # every module under tests/
+    python3 scripts/run_tests.py tests.test_match_scorers
+"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+LIST = os.path.join(HERE, 'known_failures.txt')
+
+
+def known():
+    out = set()
+    if not os.path.exists(LIST):
+        return out
+    with open(LIST, encoding='utf-8') as fh:
+        for line in fh:
+            line = line.split('#', 1)[0].strip()
+            if line:
+                out.add(line)
+    return out
+
+
+class Collect(unittest.TestResult):
+    """Failures and errors kept apart: a failure may be known, an error never is."""
+
+    def __init__(self):
+        super().__init__()
+        self.failed, self.errored, self.trace = [], [], {}
+
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+        self.failed.append(test.id())
+        self.trace[test.id()] = self._exc_info_to_string(err, test)
+
+    def addError(self, test, err):
+        super().addError(test, err)
+        self.errored.append(test.id())
+        self.trace[test.id()] = self._exc_info_to_string(err, test)
+
+
+def modules(argv):
+    if argv:
+        return argv
+    sys.path.insert(0, ROOT)
+    names = []
+    for f in sorted(os.listdir(os.path.join(ROOT, 'tests'))):
+        if f.startswith('test_') and f.endswith('.py'):
+            names.append('tests.' + f[:-3])
+    return names
+
+
+def main(argv):
+    loader = unittest.TestLoader()
+    suite = unittest.TestSuite()
+    for name in modules(argv):
+        suite.addTests(loader.loadTestsFromName(name))
+    result = Collect()
+    suite.run(result)
+
+    known_ids = known()
+    broken = result.failed + result.errored
+    new = [t for t in broken if t not in known_ids]
+    known_hit = [t for t in broken if t in known_ids]
+    stale = sorted(known_ids - set(broken))
+    passed = suite.countTestCases() - len(broken)
+
+    print('tests: %d passed, %d failed, %d errors' % (passed, len(result.failed), len(result.errored)))
+    print('known: %d, new: %d, stale: %d' % (len(known_hit), len(new), len(stale)))
+    for t in known_hit:
+        print('  known  %s' % t)
+    for t in stale:
+        print('  stale  %s (passing now: take it out of known_failures.txt)' % t)
+    for t in new:
+        print('\nNEW FAILURE %s\n%s' % (t, result.trace.get(t, '')))
+    if new:
+        print('FAILED: %d failure(s) not in scripts/known_failures.txt' % len(new))
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

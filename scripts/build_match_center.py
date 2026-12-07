@@ -707,19 +707,44 @@ def sort_scorers(sc):
     return sc
 
 
-def finalise_scorers(sc, score):
-    """What the card is allowed to print: no goal row without a name, and never more rows for a side than its goals.
+def finalise_scorers(sc, score, label=''):
+    """What the card is allowed to print: no goal row without a name, no goal listed twice, and never more rows
+    for a side than its goals.
 
     Owner 2026-12-07 (audit): Juventus 2-1 with three home goal rows, El Dakhlia 2-2 with four, and goal rows whose
     player is null printing a minute with nothing after it. A row no source could name is dropped rather than shown
     blank, and when a side still carries more rows than its score the extras are dropped, earliest goals surviving.
     A side with fewer rows than goals is left alone: that is a missing goal, not a contradiction.
+
+    Owner 2026-12-07 (parent): the same goal twice is one goal. A 6-2 fixture arrived with eight rows and six names
+    because the source printed two goals twice, copies identical down to the player, the minute and the photo. The
+    real fix is at the source, where an event with no event_id needs a stand-in key; this is the last line of
+    defence, because the builder that writes that file is not this one and can regress. A brace is two different
+    minutes, so the same player at the same minute is one goal. A row with no minute cannot be told apart from a
+    second goal by the same player and is left alone.
     """
     for side in ('home', 'away'):
         rows = [e for e in (sc.get(side) or []) if e.get('player')]
+        kept, seen = [], set()
+        for e in rows:
+            minute = e.get('minute')
+            key = (str(e.get('player')).strip().casefold(), minute, e.get('type') or 'goal')
+            if minute is not None and key in seen:
+                continue
+            if minute is not None:
+                seen.add(key)
+            kept.append(e)
+        dropped = len(rows) - len(kept)
+        rows = kept
         n = (score or {}).get(side)
         if isinstance(n, int) and len(rows) > n:
             rows = rows[:n]
+        if isinstance(n, int) and (len(rows) != n or dropped):
+            # The count and the score disagreeing is a fact about the source, so it is said out loud every time
+            # rather than absorbed: a side with fewer names than goals is a missing name, more is a contradiction.
+            print('scorers %s %s: %d rows for %d goals (dropped %d duplicate) %s'
+                  % (label or '?', side, len(rows), n, dropped,
+                     'missing name' if len(rows) < n else 'more rows than goals'))
         sc[side] = rows
     return sc
 
@@ -743,7 +768,7 @@ def apply_scorers(rec, sc_row, tick):
         chosen = from_tick or from_file
     if chosen:
         score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
-        rec['scorers'] = finalise_scorers(sort_scorers(chosen), score)
+        rec['scorers'] = finalise_scorers(sort_scorers(chosen), score, label=rec.get('match_key') or '')
 
 
 def key_has_time(match_key):

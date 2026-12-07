@@ -138,12 +138,42 @@ except (IOError, OSError, ValueError):
 # Premier League's players ended up under the Spanish Super Cup. No stats page means no scorers to publish:
 # the competition is no_source with that reason, whatever rows the upstream file happens to still hold.
 NO_STATS_PAGE = {
-    'كأس السوبر الإسباني': 'fotmob league 139 has no stats page: no scorer list exists for this competition. '
-                           'The rows that once sat under this key were stale copies from a build that '
-                           'republished what it could not refetch, not this competition\'s scorers',
-    'كأس السوبر السعودي': 'fotmob league 10074 has no stats page: no scorer list exists for this competition. '
-                          'The rows that once sat under this key were stale copies from a build that '
-                          'republished what it could not refetch, not this competition\'s scorers',
+    'كأس السوبر الإسباني': 'the FotMob league this build fell back on (139) has no stats page, and the rows that once '
+                           'sat under this key were stale copies of another competition. 365 does have this '
+                           'competition\'s own list: /web/stats/?competitions=15 answers 10 goals (leader رافينيا) and '
+                           '7 assists (leader فيرمين لوبيز) on 2026-12-07. It is not served from here because '
+                           'competition_scorers.json reads league_scorers_ar.json, which does not carry id 15 yet',
+    'كأس السوبر السعودي': 'the FotMob league this build fell back on (10074) has no stats page, and the rows that '
+                          'once sat under this key were stale copies of another competition. 365 does have this '
+                          'competition\'s own list: /web/stats/?competitions=6164 answers 10 goals (leader فرانك '
+                          'كيسي) and 6 assists (leader رياض محرز) on 2026-12-07. It is not served from here because '
+                          'competition_scorers.json reads league_scorers_ar.json, which does not carry id 6164 yet',
+}
+
+# Competitions whose scorer and assist lists exist at 365 and are still not served from this file, because
+# competition_scorers.json reads league_scorers_ar.json and that file does not carry their 365 id yet. The
+# reason says which list exists, how many rows it had and who led it, and where the gap actually is, so the
+# next reader does not re-derive it and nobody reads "no_source" as "the source has nothing".
+# Measured 2026-12-07 with /web/stats/?<common query>&competitions=<id>, list id 1 = الأهداف, list id 3 = صناعة.
+SCORER_LIST_NOT_SERVED = {
+    'كأس السوبر الإسباني': ('365 has this competition\'s own list: /web/stats/?competitions=15 answers 10 goals '
+                            '(leader رافينيا) and 7 assists (leader فيرمين لوبيز) on 2026-12-07. What has no stats page '
+                            'is the FotMob league this build fell back on (139), and the rows that once sat under this '
+                            'key were stale copies of another competition. Not served here because '
+                            'competition_scorers.json reads league_scorers_ar.json, which does not carry id 15 yet'),
+    'كأس السوبر السعودي': ('365 has this competition\'s own list: /web/stats/?competitions=6164 answers 10 goals '
+                          '(leader فرانك كيسي) and 6 assists (leader رياض محرز) on 2026-12-07. What has no stats page '
+                          'is the FotMob league this build fell back on (10074), and the rows that once sat under this '
+                          'key were stale copies of another competition. Not served here because '
+                          'competition_scorers.json reads league_scorers_ar.json, which does not carry id 6164 yet'),
+    'كأس السوبر الإيطالي': ('365 answers id 23 as السوبر الإيطالي with no standings (a single-match cup has no table) '
+                           'but it does have the list: /web/stats/?competitions=23 answers 4 goals (leader ديفيد نيريس) '
+                           'and 3 assists (leader أليساندرو باستوني) on 2026-12-07. Not served here because '
+                           'competition_scorers.json reads league_scorers_ar.json, which does not carry id 23 yet'),
+    'دوري الأمم الأوروبية': ('365 has this competition\'s list: /web/stats/?competitions=7016 answers 20 goals '
+                            '(list id 1, الأهداف) and 20 assists (list id 3, صناعة) on 2026-12-07, and the four level '
+                            'keys this file used to carry (المستوى A-D) were name-only. Not served here because '
+                            'competition_scorers.json reads league_scorers_ar.json, which does not carry id 7016 yet'),
 }
 
 SCORERS_ALIAS = {
@@ -867,11 +897,23 @@ def fill_scorers_scope(sc, st):
         elif h == 'كأس عاصمة مصر':
             reason = ('no competition by this name in the feed and none on 365, so there is nothing to read a list from')
         elif h == 'كأس السوبر الإيطالي':
-            reason = ('365 answers id 23 as السوبر الإيطالي with no standings and no stats page, and no other source '
-                      'lists scorers for a single-match super cup')
+            reason = ('365 answers id 23 as السوبر الإيطالي with no standings (a single-match cup has no table) but '
+                      'it does have the competition\'s own scorer list: /web/stats/?competitions=23 answers 4 goals '
+                      '(leader ديفيد نيريس) and 3 assists (leader أليساندرو باستوني) on 2026-12-07. It is not served '
+                      'from here because competition_scorers.json reads league_scorers_ar.json, which does not carry '
+                      'id 23 yet')
+        elif h == 'دوري الأمم الأوروبية':
+            reason = ('365 has this competition\'s list: /web/stats/?competitions=7016 answers 20 goals (list id 1, '
+                      'الأهداف) and 20 assists (list id 3, صناعة) on 2026-12-07, and the four level keys this file '
+                      'used to carry (المستوى A-D) were name-only. It is not served from here because '
+                      'competition_scorers.json reads league_scorers_ar.json, which does not carry id 7016 yet')
         comps[h] = {'status': 'no_source', 'scorers': [], 'assists': [], 'sources': [],
                     'no_source_reason': reason, 'row_counts': {'scorers': 0, 'assists': 0},
                     'names_ar': False, 'primary_source': None}
+    # a reason that was measured beats a reason that was assumed, on every entry, new or already there
+    for h, reason in SCORER_LIST_NOT_SERVED.items():
+        if h in comps:
+            comps[h]['no_source_reason'] = reason
     return sc
 
 def nonnull(o):

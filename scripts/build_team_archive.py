@@ -189,7 +189,8 @@ def main():
                         continue
                     sc = sim(norm(nm), norm(e['name']))
                     if sc >= 0.85:
-                        fuzzy.append({'id': r.get('%s_id' % side), 'name': nm, 'sim': round(sc, 3)})
+                        fuzzy.append({'id': r.get('%s_id' % side), 'name': nm, 'sim': round(sc, 3),
+                                      'source': 'archive_row'})
         fuzzy.sort(key=lambda f: f['sim'], reverse=True)
         if fuzzy:
             seen_ids, uniq = set(), []
@@ -253,15 +254,26 @@ def main():
             have = {c['id'] for c in cands}
             cands = list(cands) + [f for f in fuzzy_cands if f['id'] not in have]
         used_latin = None
-        if not cands and latin.get(key):
-            try:
-                cands = search(latin[key])
+        if latin.get(key):
+            lkey = key + '|latin'
+            lcands = searches.get(lkey)
+            if lcands is None:
+                try:
+                    lcands = search(latin[key])
+                    stats['latin_searches'] += 1
+                except (urllib.error.URLError, OSError, ValueError):
+                    lcands = []
+                searches[lkey] = lcands
+                time.sleep(SLEEP)
+            lcands = [dict(x, source='latin_probe') for x in lcands
+                      if not any(k in (x.get('name') or '') for k in DROP)]
+            if lcands:
+                have = {c['id'] for c in cands}
+                for c in cands:
+                    if c['id'] in {x['id'] for x in lcands}:
+                        c['source'] = 'latin_probe'
+                cands = list(cands) + [x for x in lcands if x['id'] not in have]
                 used_latin = latin[key]
-                stats['latin_searches'] += 1
-            except (urllib.error.URLError, OSError, ValueError):
-                stats['failed'] += 1
-                continue
-            time.sleep(SLEEP)
         if not cands:
             doc['unresolved'][tid] = {'name_ar': e['name'],
                                       'reason': '365 search matched no competitor name, and no feed we hold '
@@ -300,8 +312,21 @@ def main():
         scored.sort(key=lambda s: s['score'], reverse=True)
         best = scored[0]
         tie = len(scored) > 1 and scored[1]['score'] == best['score']
-        latin_ok = bool(used_latin) and best['comp'] >= 1 and not tie
-        if tie or (best['score'] < 2 and not latin_ok):
+        if tie:
+            # the card needs an Arabic name, so when the tie is one club listed twice (Arabic and Latin) the
+            # Arabic entry is the one to keep
+            arabic = re.compile(r'[\u0600-\u06FF]')
+            tied = [x for x in scored if x['score'] == best['score']]
+            ar = [x for x in tied if arabic.search(x['cand']['name'] or '')]
+            if len(ar) == 1 and len(ar) < len(tied):
+                best = ar[0]
+                tie = False
+                stats['tie_broken_by_arabic_name'] += 1
+        latin_ok = best['cand'].get('source') == 'latin_probe' and best['comp'] >= 1 and not tie
+        # a candidate that came out of a match row we already hold played a team we resolved: near-identical
+        # spelling there is real evidence, unlike a bare search hit
+        archive_ok = best['cand'].get('source') == 'archive_row' and best['name_sim'] >= 0.9 and not tie
+        if tie or (best['score'] < 2 and not latin_ok and not archive_ok):
             stats['ambiguous'] += 1
             doc['unresolved'][tid] = {
                 'name_ar': e['name'],
@@ -315,7 +340,8 @@ def main():
         save_team(tid, best['cand']['id'], best['cand']['name'], best['rows'],
                   {'exact_name': best['exact'], 'name_sim': best['name_sim'], 'opponent_rows': best['opp'],
                    'competition_rows': best['comp'], 'score': best['score'],
-                   'latin_probe': used_latin})
+                   'latin_probe': used_latin,
+                   'source': best['cand'].get('source') or 'search'})
         stats['resolved'] += 1
 
     doc['updated_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')

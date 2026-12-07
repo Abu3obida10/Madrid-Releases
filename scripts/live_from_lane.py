@@ -298,7 +298,16 @@ def append_missing(live, lane, now_iso, channel_rows):
     added = skipped_stale = skipped_noname = 0
     for key, t in (lane.get('matches') or {}).items():
         key = str(key)
-        d = key.split('|')[0]
+        # Owner 2026-12-07 (parent): the day was read off the key's prefix, and a postponed fixture is keyed
+        # `postponed|ys:HOME|ys:AWAY` - which names no date, so a postponed row coming from the lane could never be
+        # appended however well the lane knew it. The day is a fact on the row: the tick's own date first, then the
+        # channel row's, and only then a prefix that actually looks like a date.
+        d = str((t or {}).get('date') or '')[:10]
+        if not _is_day(d):
+            d = str((ch_by_key.get(key) or {}).get('date') or '')[:10]
+        if not _is_day(d):
+            head = key.split('|')[0]
+            d = head if _is_day(head) else ''
         if d not in (day, prev) or key in have:
             continue
         if (t or {}).get('stale'):
@@ -354,6 +363,11 @@ def append_missing(live, lane, now_iso, channel_rows):
         print('append: %d row(s) added from the lane | %d stale tick(s) not appended | %d unnamed tick(s) not appended'
               % (added, skipped_stale, skipped_noname))
     return added
+
+
+def _is_day(v):
+    """True for a `YYYY-MM-DD` string. A match key's first part is a date only for a fixture that has one."""
+    return bool(re.match(r'^\d{4}-\d{2}-\d{2}$', str(v or '')))
 
 
 def apply_lane(live, lane, now_iso):

@@ -76,7 +76,11 @@ def main():
           for r in mc["matches"] if r.get("match_key")}
     joined = promoted = added = 0
     for m in ms["matches"]:
-        slugs = (m.get("match_key") or "").split("|")[2:]
+        # Owner 2026-12-07 (parent): the key's tail was handed to the matcher as team-slug aliases, but a
+        # postponed key is `postponed|ys:HOME|ys:AWAY`, so its tail is two ids and the first was matched as a
+        # slug. A wrong alias is worse than none: only the parts that are not ids are slugs.
+        slugs = [x for x in (m.get("match_key") or "").split("|")[2:]
+                 if x and not re.match(r"^(?:ys|365):\d+$", x)]
         row = pick_row(sf, m, al.get(m.get("match_key"), []) + slugs)
         if not row: continue
         joined += 1

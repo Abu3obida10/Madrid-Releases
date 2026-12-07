@@ -120,9 +120,12 @@ def ys_ids_of(match):
     """('ys:1', 'ys:2') for a centre row, or (None, None)."""
     h, a = match.get('home_team_id'), match.get('away_team_id')
     if h is None or a is None:
-        parts = (match.get('match_key') or '').split('|')
-        if len(parts) >= 4 and parts[2].startswith('ys:') and parts[3].startswith('ys:'):
-            return parts[2], parts[3]
+        # Owner 2026-12-07 (parent): a postponed fixture is keyed `postponed|ys:HOME|ys:AWAY` - three parts, not
+        # four - so the pair sat where this never looked and the fixture lost both ids. The ids are the parts that
+        # name them, wherever the key puts them.
+        ids = [x for x in (match.get('match_key') or '').split('|') if str(x).startswith('ys:')]
+        if len(ids) >= 2:
+            return ids[0], ids[1]
         return None, None
     return 'ys:%s' % h, 'ys:%s' % a
 

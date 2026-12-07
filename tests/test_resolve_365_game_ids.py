@@ -130,3 +130,22 @@ class AgeGroupNames(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheIdPairWhereverTheKeyPutsIt(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a postponed fixture is keyed `postponed|ys:HOME|ys:AWAY` - three parts, not four -
+    so the pair sat where ys_ids_of never looked and the fixture lost both ids. It only stayed invisible while every
+    such row also carried home_team_id/away_team_id."""
+
+    def test_a_postponed_key_still_names_its_two_ids(self):
+        import resolve_365_game_ids as R
+        self.assertEqual(R.ys_ids_of({'match_key': 'postponed|ys:7866|ys:207873'}), ('ys:7866', 'ys:207873'))
+
+    def test_a_normal_key_is_unchanged(self):
+        import resolve_365_game_ids as R
+        self.assertEqual(R.ys_ids_of({'match_key': '2026-12-07|19:00|ys:1|ys:2'}), ('ys:1', 'ys:2'))
+
+    def test_the_fields_win_over_the_key(self):
+        import resolve_365_game_ids as R
+        self.assertEqual(R.ys_ids_of({'match_key': 'postponed|ys:1|ys:2', 'home_team_id': 9, 'away_team_id': 8}),
+                         ('ys:9', 'ys:8'))

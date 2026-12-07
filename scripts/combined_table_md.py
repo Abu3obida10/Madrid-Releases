@@ -183,7 +183,11 @@ if sup.get('count'):
     w('| date | fixture | kickoff Cairo | sources |')
     w('|---|---|---|---|')
     for f in sup['fixtures']:
-        w('| %s | %s v %s | %s | %s |' % (f['match_key'][:10], f['home_ar'], f['away_ar'],
+        # Owner 2026-12-07 (parent): the date column printed the key's first ten characters, so a postponed
+        # fixture printed the word "postponed" as its date. The row's own date is the fact; the key is the fallback.
+        head = str(f.get('match_key') or '')[:10]
+        day = f.get('date') or (head if len(head) == 10 and head[4] == '-' else '—')
+        w('| %s | %s v %s | %s | %s |' % (day, f['home_ar'], f['away_ar'],
                                           f['kickoff_cairo'][11:], '; '.join(f.get('sources') or [])[:180]))
     w()
 w('## Named gaps')

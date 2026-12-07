@@ -309,3 +309,39 @@ class AStartedMatchCarriesItsScore(unittest.TestCase):
         self.assertEqual(r.get('status'), 'scheduled')
         self.assertIsNone(r.get('score_home'))
         self.assertIsNone(r.get('score'))
+
+
+class APostponedTickIsNotDropped(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the day a tick belongs to was read off the key's prefix. A postponed fixture is
+    keyed `postponed|ys:HOME|ys:AWAY`, which names no date, so a postponed row coming from the lane could never be
+    appended - it was not a wrong date, it was no row at all. The day is a fact on the row."""
+
+    def setUp(self):
+        from live_from_lane import append_missing
+        self.append = append_missing
+
+    def test_the_rows_own_date_puts_the_tick_in_todays_file(self):
+        live = {'rows': []}
+        lane = {'generated_utc': '2026-12-07T20:00:00Z',
+                'matches': {'postponed|ys:7866|ys:207873': {'status': 'POSTPONED', 'stale': False}}}
+        channels = [{'match_key': 'postponed|ys:7866|ys:207873', 'date': '2026-12-07',
+                     'canon': 'postponed|ys:7866|ys:207873', 'home_name_ar': 'الزمالك', 'away_name_ar': 'الأهلي'}]
+        added = self.append(live, lane, '2026-12-07T20:00:00Z', channels)
+        self.assertEqual(added, 1)
+        self.assertEqual(live['rows'][0]['match_key'], 'postponed|ys:7866|ys:207873')
+
+    def test_a_tick_with_no_date_anywhere_is_still_skipped(self):
+        live = {'rows': []}
+        lane = {'generated_utc': '2026-12-07T20:00:00Z',
+                'matches': {'postponed|ys:7866|ys:207873': {'status': 'POSTPONED', 'stale': False}}}
+        channels = [{'match_key': 'postponed|ys:7866|ys:207873',
+                     'canon': 'postponed|ys:7866|ys:207873', 'home_name_ar': 'الزمالك', 'away_name_ar': 'الأهلي'}]
+        self.assertEqual(self.append(live, lane, '2026-12-07T20:00:00Z', channels), 0)
+
+    def test_a_normal_key_still_lands_by_its_prefix(self):
+        live = {'rows': []}
+        lane = {'generated_utc': '2026-12-07T20:00:00Z',
+                'matches': {'2026-12-07|19:00|ys:1|ys:2': {'status': 'LIVE', 'stale': False}}}
+        channels = [{'match_key': '2026-12-07|19:00|ys:1|ys:2', 'date': '2026-12-07',
+                     'canon': '2026-12-07T19:00:00|ys:1|ys:2', 'home_name_ar': 'أ', 'away_name_ar': 'ب'}]
+        self.assertEqual(self.append(live, lane, '2026-12-07T20:00:00Z', channels), 1)

@@ -21,6 +21,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Start from origin's head
+        # Owner 2026-12-07 (parent): "fetch and reset to origin's head before the build". The checkout is made when the
+        # job starts and the builders can take minutes, so the first push was landing on a base that had already moved:
+        # that is the "! [rejected] HEAD -> main (fetch first)" this lane hit three times at 08:05Z and three at 11:28Z,
+        # and the retry loop could not help because the first attempt never even fetched. Build on the base this run
+        # will push onto; the loop below still keeps the built files and puts them back on any newer base.
+        run: |
+          git fetch -q origin main
+          git reset -q --hard FETCH_HEAD
       - name: Guard tests
         run: python3 -m unittest tests.test_competition_tables_guard
       # The name map is built first: the tables build reads it to put the Arabic name on a scorer row in

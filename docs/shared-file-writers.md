@@ -48,3 +48,23 @@ The shape of the fix, as applied in `scripts/build_match_details.py` and `script
 Before changing a shared file, grep the repo for every writer of that path, and for every reader of each field you
 touch. If two lanes write it, the change is not done until both either preserve the field or agree who owns it. The
 same rule covers renames: grep the consumers and fix them in the same commit.
+
+## Three shapes of the same symptom
+
+2026-12-07 produced three failures that looked identical from outside - a number that is wrong and looks fine - and
+each had a different cause. They are worth reading together, because fixing one does not fix the others.
+
+1. **A writer replacing a document it does not own.** Covered above. `build_match_details.py` wrote a fresh dict over
+   the publisher's entries every run. The cure is update-in-place with an owned-field whitelist, never a replacement.
+
+2. **A workflow losing a race.** A job builds on the checkout it was given, the base moves while it builds, the push is
+   rejected, and the retry either does not exist or re-runs the expensive build on the new base. The cure, as applied in
+   `refresh-match-details.yml` and `refresh-competition-tables.yml`: fetch and reset to origin's head *before* the build,
+   keep the built files, put them back on any newer base, and treat a lost race as a retry rather than a failure. A hand
+   push on a file the workflow also writes is not a workaround for this: it is what makes the next run lose.
+
+3. **A check that cannot fail.** `data/competition_coverage.json`'s write-if-changed compared a field the document does
+   not have, so `None` equalled `None` forever and the file would have been written once and never updated again. The
+   coverage page's per-day channel column counted a state value the four-state change had removed, so it read zero on
+   every row while the data underneath was right. Both report success while being unable to fail. The test for a check
+   is the same test as for a guard: it must have been seen to fail on the old code, and pass on the new.

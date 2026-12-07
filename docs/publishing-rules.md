@@ -364,3 +364,19 @@ fixture list.
 So when a source refuses a lane, retry once with a browser user agent before the refusal is recorded as a source
 limitation, and record the limitation with the client that hit it and the minute it was hit. A limitation carried
 into the record outlives the condition that caused it, and the next person reads it as a fact about the source.
+
+## A push that rebases proves it kept the fields the commit set
+
+Owner 2026-12-07 07:34Z, after a push of two home_team_id fills went out empty: "A push that rebases and silently
+drops a field is the same class of failure as everything we chased this morning... make it mechanical."
+
+The publish path fetches, rebases onto main and amends, and a rebase resolves a conflict by taking one side. On
+2026-12-07 it took the incoming centre rebuild's side of the hunk carrying two home_team_id fills, so the committed
+file said `home_team_id_source: canon ys:101919` with an empty id while the working tree was right. Only a person
+re-reading the committed file caught it.
+
+So every push runs `scripts/push_guard.py`. `--snapshot` before the fetch records each leaf field the commit changed
+relative to its parent, keyed by the row's own id so the row is found again after a key move; `--verify` after the
+rebase compares the tree against that snapshot and exits 1, listing every lost field, instead of pushing the merged
+result. A field the commit removed is recorded as absent, so a rebase cannot bring a stale note back either.
+`state.json` is excluded because make_state rewrites it after the rebase.

@@ -139,21 +139,30 @@ def priority(m, row, now):
     return (2, read)
 
 
-def guard_shrink(new_count, old_count, allow=False):
+def guard_shrink(new_count, old_count, allow=False, published_stamp=None, run=None):
     """Refuse a rebuild that loses a large share of the published live rows in one go.
 
     Owner 2026-12-07 (parent): running this job offline on the tree produced a 2-row match_live.json against the
     284-row file that was being served - every live score in the app would have vanished at once, and the app would
     have looked broken rather than empty. A rebuild may drop rows as fixtures leave its window, so a small drop is
-    normal; a large one has to be deliberate, which is what --allow-shrink is for. The refusal names the numbers.
+    normal; a large one has to be deliberate, which is what --allow-shrink is for.
+
+    Owner 2026-12-07 (parent), later the same day: this guard stays strict. The 13:15Z run of refresh-live built 2
+    rows over 262 and the guard refused it, and that refusal was right - the drop was real, and a tolerance wide
+    enough to wave through 262 to 260 would have waved through the wipe as well. What was wrong was where the guard
+    spoke: it ran before the --skip-match-live branch, so a run that never writes match_live.json was failed by a
+    guard about a file it does not touch, and the whole run died with it. A guard only speaks for a write the run
+    would actually make (see run()). The refusal is also an alarm rather than a line in a log: it names the served
+    file's own stamp, both row counts and the run it happened in, and it fails the step.
     """
     if allow or not old_count:
         return None
     allowed = max(5, int(old_count * 0.1))
     if new_count < old_count - allowed:
-        return ('refusing to publish %d live rows over the %d already published: a rebuild that loses %d rows at '
-                'once takes every live score with it. Pass --allow-shrink when the drop is real.'
-                % (new_count, old_count, old_count - new_count))
+        return ('refusing to publish %d live rows over the %d already published (served stamp %s, run %s): a '
+                'rebuild that loses %d rows at once takes every live score with it. Pass --allow-shrink when the '
+                'drop is real.'
+                % (new_count, old_count, published_stamp or 'unknown', run or 'unknown', old_count - new_count))
     return None
 
 
@@ -227,12 +236,18 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         rate_limits='one GET per page; at most %d GETs per hourly run; stop on 403/429' % max_pages,
         updated_at=iso(now), stopped=stopped,
         rows=sorted(rows.values(), key=lambda r: (r['kickoff_utc'] or '', r['ys_match_id'])))
-    refusal = guard_shrink(len(out['rows']), len(old), allow_shrink)
-    if refusal:
-        return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped, cards_changed=0,
-                    refused=refusal, rows=len(out['rows']), published=len(old))
+    # Owner 2026-12-07 (parent): the guard speaks only for a write this run would make. refresh-live passes
+    # --skip-match-live because the results agent owns that file, and until this ran after the branch a run that
+    # wrote nothing was refused for the file it does not write - which killed the ys_cards work in the same run.
+    if not skip_match_live:
+        refusal = guard_shrink(len(out['rows']), len(old), allow_shrink,
+                               published_stamp=(load(lp).get('updated') if os.path.exists(lp) else None),
+                               run=os.environ.get('GITHUB_RUN_ID'))
+        if refusal:
+            return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped, cards_changed=0,
+                        refused=refusal, rows=len(out['rows']), published=len(old))
     if skip_match_live:
-        pass   # match_live.json يملكه وكيل النتائج (ملف كل 5 دقائق بمصدرين) — هذه المهمة لا تكتبه
+        print('match_live.json is not written by this run (--skip-match-live): the guard does not apply to it')
     else:
         # owner 2026-12-07: the marker is derived from the content, never hand-set (updated_at=iso(now) below
         # would move it on a no-op run and hide a real change on a rebuild that kept the same rows)

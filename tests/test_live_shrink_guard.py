@@ -49,6 +49,32 @@ class LiveShrinkGuard(unittest.TestCase):
         self.assertEqual(run.returncode, 1, 'the refusal did not fail the run: %s' % run.stdout[-800:])
         self.assertIn('refusing to publish', run.stderr)
 
+    def test_a_run_that_does_not_write_the_file_is_not_failed_by_its_guard(self):
+        # Owner 2026-12-07 (parent): refresh-live passes --skip-match-live, so it never writes match_live.json. The
+        # guard ran before that branch and failed the whole run - including the ys_cards work in it - for a file the
+        # run does not touch. The 13:15Z run died that way with a two-row window.
+        published = len(json.loads(self.before.decode('utf-8')).get('rows') or [])
+        self.assertGreater(published, 50)
+        run = subprocess.run(['python3', os.path.join(self.tmp, 'scripts', 'live_job.py'), '--offline',
+                              '--skip-match-live'], capture_output=True, text=True, timeout=180, cwd=self.tmp)
+        after = open(os.path.join(self.tmp, 'match_live.json'), 'rb').read()
+        self.assertEqual(after, self.before, 'the run wrote the file it said it would not write')
+        self.assertEqual(run.returncode, 0,
+                         'a run that writes nothing was failed by the guard: %s' % run.stderr[-600:])
+        self.assertIn('the guard does not apply', run.stdout)
+        self.assertNotIn('refusing to publish', run.stderr)
+
+    def test_a_refusal_names_the_served_stamp_and_the_run(self):
+        import importlib.util
+        sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+        spec = importlib.util.spec_from_file_location('live_job', os.path.join(ROOT, 'scripts', 'live_job.py'))
+        lj = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lj)
+        msg = lj.guard_shrink(2, 262, published_stamp='2026-12-07T12:52:07Z', run='47828496427')
+        self.assertIn('2026-12-07T12:52:07Z', msg)
+        self.assertIn('47828496427', msg)
+        self.assertIn('262', msg)
+
     def test_a_small_drop_is_allowed_and_a_large_one_is_not(self):
         import importlib.util
         sys.path.insert(0, os.path.join(ROOT, 'scripts'))

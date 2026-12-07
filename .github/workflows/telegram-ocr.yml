@@ -29,8 +29,18 @@ jobs:
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -q -m "ocr: telegram schedule pictures read (own cadence)"
           for i in 1 2 3; do
-            if [ "$i" -gt 1 ]; then sleep $((i*5)); fi
-            git pull --rebase -X theirs -q origin main || true
+            if [ "$i" -gt 1 ]; then
+              sleep $((i*5))
+              # 2026-12-07 06:54Z: this used to merge on a lost race. The OCR output is the only copy of the read
+              # and does not depend on the new base, so it is carried across the reset rather than re-OCR'd.
+              keep=$(git diff --name-only HEAD^ HEAD)
+              rm -rf /tmp/keep && mkdir -p /tmp/keep
+              for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; done
+              git fetch -q origin main && git reset -q --hard origin/main
+              for f in $keep; do mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; done
+              git add pipeline/telegram_ocr.json
+              git commit -q -m "ocr: telegram schedule pictures read (own cadence)"
+            fi
             if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
           done
           exit 1

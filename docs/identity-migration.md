@@ -69,3 +69,24 @@ empties because commits were made.
    `2026-12-06|20:00|x6fad8f|x4dfaae`, `2026-12-06|20:30|x9d3fc2|x0b0149`, `2026-12-06|13:00|xe2c2d6|x9a4fd0`,
    `2026-12-06|18:00|x74dea5|xb61d53`. That is the identity problem landing in a second file: the goals are sourced and
    correct, but the key they hang on is an opaque pair no other lane can join by name.
+
+## The stats file's key space: 320 of 366 rows sit outside match_channels
+
+Measured 2026-12-07 03:42 on main `0a89e5b`, joining `match_stats.json`'s `match_key` against `match_channels.json`:
+
+* 366 stat rows, **320 of them keyed to something match_channels does not carry** (87%);
+* 297 of those 320 are the same fixture under a key match_channels keeps in `legacy_keys`;
+* 11 more share a `fotmob_match_id` with a match_channels row;
+* 12 are explained by neither, all slug-form: `2026-12-05|15:00|manchester-united|coventry-city`,
+  `2026-12-06|12:00|al-jeel|al-anwar`, `2026-12-06|12:00|burnley-fc|preston-north-end`,
+  `2026-12-06|12:20|al-oruba|al-tai`, `2026-12-06|13:00|beşiktaş-jk|samsunspor`.
+
+Among the 320, the key shapes are 278 slug-form (`date|time|home-slug|away-slug`), 33 hash (`h........`) and 9 `ys:` ids.
+So this is mostly one key-shape difference rather than 320 different fixtures: the stats file was built on slug keys while
+the centre moved to id keys, and `legacy_keys` is the bridge that already exists. A normalisation that follows
+`legacy_keys` first and falls back to `fotmob_match_id` closes 308 of the 320; the 12 residuals need a look of their own,
+because nothing in match_channels claims them.
+
+`stats_guard.py` reports this as a WARN ("identity gap, published anyway"), which is why it stayed invisible: a row keyed
+outside the match list can never join to a fixture card, so a match can carry full stats and show none, and neither file
+calls it an error. Read this before deciding the stats rekey.

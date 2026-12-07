@@ -250,6 +250,11 @@ def key_has_time(match_key):
     Owner 2026-12-07 (gate): one fixture was keyed `2026-12-05|NA|...` in the centre and `2026-12-08|NA|...` here,
     and the app splits match_key on the pipe, so the row was unusable in both files. A row whose key carries no
     time is not dropped: it goes to orphans[] with its reason and walks back in when the time is announced.
+
+    Owner 2026-12-07 (relayed 03:42): unless match_channels already carries the key. An orphan is a row the match
+    list does not know, so an orphan whose key match_channels carries is a contradiction, and stats_guard fails
+    on it. A postponed fixture with no announced kickoff has no stats to report, so that row is dropped here; one
+    that does carry stats is kept in matches[], because losing numbers is worse than a row the app cannot place.
     """
     parts = str(match_key or '').split('|')
     return len(parts) >= 2 and bool(re.match(r'^\d{1,2}:\d{2}$', parts[1].strip()))
@@ -607,6 +612,7 @@ def main():
                   'A row is rewritten only when it needs a read: a finished match is read once and kept.')
     # ---- key reconciliation against match_channels (the match list) ----
     kept, orphans = {}, []
+    dropped_no_time = []
     new_orphans = 0
     if channels:
         ch_by_fm = {}
@@ -617,6 +623,19 @@ def main():
         for k in sorted(have):
             m = have[k]
             if not key_has_time(k):
+                cm = channels.get(k)
+                if cm is None:
+                    for a in list(m.get('rekeyed_from') or []) + list(m.get('legacy_keys') or []):
+                        if a in channels:
+                            cm = channels[a]
+                            break
+                if cm is not None:
+                    # Owner 2026-12-07 (relayed 03:42): the match list carries this key, so it is not an orphan.
+                    if m.get('stats'):
+                        kept[k] = m
+                    else:
+                        dropped_no_time.append(k)
+                    continue
                 orphans.append({
                     'match_key': k,
                     'reason': ('match_key carries no kickoff time: the app splits the key on the pipe and reads the '
@@ -850,6 +869,9 @@ def main():
           % (len(doc['matches']), withstats, fetched, NOW))
     print('KEYMAP cumulative %d | this run %d' % (len(key_map), len(rekeyed)))
     print('DEDUP dropped %d duplicate fotmob id(s)' % len(dropped_dups))
+    if dropped_no_time:
+        print('DROPPED %d row(s) with no kickoff time whose key match_channels already carries (no stats to lose): %s'
+              % (len(dropped_no_time), ', '.join(sorted(dropped_no_time)[:5])))
     print('KEYAUDIT channels %d | matches keyed by it %d | orphans %d (stat rows kept %d) | unkeyed resolved %d'
           % (len(channels), len(kept), len(orphans), sum(o['stats_rows'] for o in orphans), len(resolved)))
 

@@ -31,32 +31,61 @@ jobs:
           set +e
           python3 scripts/live_from_lane.py
           echo "rc=$?" >> "$GITHUB_OUTPUT"
-      - name: A served file with numbers older than five minutes fails the run
+      - name: A stale file fails the run only while matches are live
         # Owner 2026-12-07: the worker lane reports paused when nothing is in play, and the mirror then leaves the
         # files untouched - so the job went green for ten hours while the served copy aged from 23:25Z to 09:35Z
         # and nobody was told. A quiet night is not a fault; a served file carrying numbers nobody refreshed is.
         # Owner 2026-12-08 01:44Z: the worker now stamps the served copy at read time (version c4c8c9ef:
         # served_utc, age_s, stale_ms, lane_state, paused_at_generation), so this check stops guessing from the
-        # generation clock: the age below is the age of the data itself, and anything past the lane's own 300 s
-        # tolerance is a red run, not a warning. A file that serves old numbers must never look green.
+        # generation clock: the age below is the age of the data itself.
+        # Owner 2026-12-08 01:52Z: two questions, not one. A lane standing still on a night with no match in play
+        # is doing its job: green, and one line saying when the last real data landed. A lane standing still while
+        # the centre has a live match is a real failure: red, with the lane, the age and how many matches wait.
+        # A run that is red every five minutes all night teaches everyone to ignore red.
         if: steps.m.outputs.rc != '0'
         run: |
           python3 - <<'PY'
-          import datetime as dt, json
+          import datetime as dt, json, os, urllib.request
+          LANE = 'live-lane-mirror'
+          TOL = 300
+          URL = os.environ.get('LIVE_LANE_URL') or 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
+
+          def age_s(stamp):
+              try:
+                  at = dt.datetime.strptime(str(stamp)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+              except (TypeError, ValueError):
+                  return None
+              return (dt.datetime.now(dt.timezone.utc) - at).total_seconds()
+
           d = json.load(open('live_ticks.json', encoding='utf-8'))
-          stamp = str(d.get('last_poll_utc') or d.get('generated_utc') or '')
+          stamp = d.get('last_poll_utc') or d.get('generated_utc')
+          a = age_s(stamp)
           try:
-              at = dt.datetime.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
-              age = (dt.datetime.now(dt.timezone.utc) - at).total_seconds()
-          except ValueError:
-              age = 1e9
-          print('live_ticks.json carries data from %s, %.0f seconds old' % (stamp, age))
-          if age > 300:
-              print('::error::live_ticks.json is serving numbers %.0f seconds old (last real data %s); the lane is '
-                    'not publishing and the app would read a stale screen' % (age, stamp))
+              with urllib.request.urlopen(URL, timeout=20) as r:
+                  lane = json.load(r)
+          except Exception as e:
+              print('::error::%s cannot read the worker live lane at %s (%s), so this run cannot say whether a '
+                    'match is in play' % (LANE, URL, e))
               raise SystemExit(1)
-          print('::warning::the lane is paused or empty this cycle and the served numbers are %.0f seconds old, '
-                'inside the 300 s tolerance' % age)
+          playing = [k for k, m in (lane.get('matches') or {}).items()
+                     if str(m.get('status') or '') in ('LIVE', 'HT')]
+          in_play = (lane.get('paused') is False) or bool(playing)
+          waiting = ('%d match(es) LIVE/HT' % len(playing)) if playing else \
+                    'a fixture inside the centre live window with no row LIVE/HT yet'
+          if not in_play:
+              print('%s: no match is live in the centre right now, so live_ticks.json standing still is correct. '
+                    'Last real data %s%s.' % (LANE, stamp, '' if a is None else ', %.0f s old' % a))
+              raise SystemExit(0)
+          if a is None:
+              print('::error::%s is not publishing: the centre has %s waiting for data and live_ticks.json carries '
+                    'no usable stamp (%r)' % (LANE, waiting, stamp))
+              raise SystemExit(1)
+          if a > TOL:
+              print('::error::%s is %.0f s behind while the centre has %s: the served live_ticks.json was last '
+                    'refreshed %s and holds %d matches, so the app reads a frozen screen'
+                    % (LANE, a, waiting, stamp, len(d.get('matches') or {})))
+              raise SystemExit(1)
+          print('%s: current. The centre has %s and the served data is %.0f s old.' % (LANE, waiting, a))
           PY
 
       - name: State, check, commit, push

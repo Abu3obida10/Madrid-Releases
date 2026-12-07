@@ -97,6 +97,15 @@ Order inside `refresh_channels.py` (load-bearing, do not reorder):
 4b. fetch and apply the second listing layer (`channel_listing_layer.maybe_fetch_in_cycle` then `apply_layer`) -
    one GET of the live-feed.net TV guide per round, 30 minutes apart. goal.com/ar keeps the value when the two
    disagree: the guide's value is added as a later pair and both values land in `broadcast_conflict`;
+
+   **Two sources naming two platforms for one match is not a conflict.** goal.com/ar still owns the `channel`
+   field; the row also carries `platforms` - every channel named for that match, each with the source that named
+   it - for a detail pane to read. `broadcast_conflict` keeps the evidence (`status: both kept: different
+   platforms`). Do not mark these rows unresolved and do not drop the second platform: StarzPlay and Shasha are
+   both right about the same match.
+
+   **The guide renders times in UTC+3, Cairo is UTC+2.** Normalise kickoff as page time minus 3 hours
+   (`kickoff_utc`); normalising it as Cairo time shifts every row by an hour and the join silently misses.
 5. fill `channel_kind` on the pairs the layer just added;
 6. `build_match_sat_verified.main()` in the same process;
 7. publish.

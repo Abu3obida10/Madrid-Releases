@@ -544,7 +544,16 @@ def apply_layer(args=None):
                 c.get('chosen') == incumbent and c.get('second_channel') == ch
                 for c in (row.get('broadcast_conflict') or []))
             if not already_conflict:
+                # Two sources naming two platforms for one match is not a contradiction: both belong on the
+                # row as a list a detail pane can read. The published channel stays the one the app shows.
+                plats = row.get('platforms') or []
+                for name, src in ((incumbent, inc_source), (ch, SOURCE_NAME)):
+                    if name and not any(channel_key(x.get('channel')) == channel_key(name) for x in plats):
+                        plats.append({'channel': name, 'source': src})
+                row['platforms'] = plats
                 row['broadcast_conflict'] = (row.get('broadcast_conflict') or []) + [{
+                    'kind': 'two platforms for one match',
+                    'status': 'both kept: different platforms',
                     'kept_after': [incumbent],
                     'chosen': incumbent,
                     'source': inc_source,

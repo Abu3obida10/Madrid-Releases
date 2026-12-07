@@ -116,7 +116,9 @@ class Fill(unittest.TestCase):
 
 class WiredTest(unittest.TestCase):
     def test_the_channels_workflow_runs_the_fill_before_it_builds_broadcasts(self):
-        for name in ('refresh-channels-30.yml', 'refresh-live.yml'):
+        # 2026-12-07: the lane moved out of refresh-live.yml into refresh-channels-live.yml, so it can hold the
+        # match-channels concurrency group; the assertion is unchanged, only the file that carries it
+        for name in ('refresh-channels-30.yml', 'refresh-channels-live.yml'):
             src = open(os.path.join(ROOT, '.github', 'workflows', name)).read()
             self.assertIn('merge_channel_fill.py --write', src, name)
             self.assertLess(src.index('merge_channel_fill.py --write'),

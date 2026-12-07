@@ -1,0 +1,77 @@
+name: refresh-team-numbers
+# Every 30 minutes: match_team_numbers.json - each team's season row and the last five meetings.
+#
+# Why a workflow: the details screen's numbers half was being built by hand, once, in a sandbox
+# (team_stats.json has not moved since 2026-12-06T01:16Z and nothing in the repo builds it). A lane
+# that only runs while a sandbox is alive goes stale the moment the sandbox is not.
+#
+# What this lane owns: match_team_numbers.json only. It reads match_center.json,
+# competition_standings.json, ys_365_crosswalk.json, data/club_name_aliases.json and match_h2h.json,
+# and writes nothing else. The 365 standings call is one GET per competition, for the season name
+# only, and a season read less than seven days old is reused.
+on:
+  schedule:
+    - cron: '23,53 * * * *'
+  push:
+    paths: [cycle_stamp.json]
+  workflow_dispatch:
+concurrency:
+  group: match-team-numbers
+  cancel-in-progress: false
+permissions:
+  contents: write
+  actions: read
+jobs:
+  gate:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh-team-numbers.yml/runs?per_page=10" \
+                 --jq '[.workflow_runs[] | select(.conclusion=="success")][0].created_at' || true)
+          if [ -z "$last" ] || [ "$last" = "null" ]; then echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+          if [ "$age" -lt 900 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+  refresh:
+    needs: gate
+    if: always() && needs.gate.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest tests.test_build_match_team_numbers
+      - name: Every repo data file is served by the worker
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/file_manifest_guard.py
+      - name: Rebuild, state, commit, push (rebuilds on the new base if the push races)
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-team-numbers-bot"
+          git config user.email "madrid-team-numbers-bot@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 scripts/build_match_team_numbers.py --write
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            git add match_team_numbers.json state.json
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "team numbers cycle $(date -u +%H:%MZ): season rows and last five meetings rebuilt"
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files match_team_numbers.json state.json
+              exit 0
+            fi
+            echo "push raced; rebuilding on the new base"
+            git reset -q --hard HEAD^
+            sleep 5
+          done
+          echo "::error::refresh-team-numbers lost four races on main; the file was built but not published"
+          exit 1

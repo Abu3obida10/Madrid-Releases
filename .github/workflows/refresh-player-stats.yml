@@ -1,0 +1,51 @@
+name: refresh-player-stats
+# Per-fixture player numbers in player_stats/index.json, from the FotMob public player page.
+#
+# Why a workflow and not a sandbox cron: the stats lane died with the 2026-12-05 outage and left
+# the details page with nothing to draw. This one is a directory file (player_stats/index.json),
+# not a root file, so it never touches scripts/file_manifest_guard.py.
+#
+# Budget: one page read per player, cached. A run reads at most N_PLAYERS uncached players,
+# nearest fixture first, so the file grows into coverage instead of hammering one site.
+on:
+  schedule:
+    - cron: '23,53 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: player-stats
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/cache@v4
+        with:
+          path: .stats_cache/player_*.json
+          key: player-stats-${{ github.run_id }}
+          restore-keys: player-stats-
+      - name: build
+        env:
+          N_PLAYERS: '400'
+          PLAYER_WORKERS: '4'
+          PLAYER_SPACING: '0.25'
+        run: python3 scripts/build_player_stats.py
+      - name: commit
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-bot"
+          git config user.email "madrid-bot@users.noreply.github.com"
+          git add player_stats/index.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "player stats: rebuild from FotMob player pages [skip ci]"
+          # rebase before every push: a rebuild pushed from a stale base is how the lineups index
+          # kept losing its aggregate fields (refresh-lineups retry loop, 2026-12-07)
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push && break
+            sleep 5
+          done

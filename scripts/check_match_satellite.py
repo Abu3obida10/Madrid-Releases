@@ -17,13 +17,53 @@ Fails when:
   - a delivery:app row carries a tuning number, or a satellite row has no
     frequency at all
   - a channel appears in the file but is absent from the frequency file
-  - the satellite layer is older than the frequency file it is supposed to come
-    from (the tuning numbers on screen must never be older than the file)
+  - the satellite layer was built from different channels_frequencies.json
+    content than the file it is checked against: the layer records the content
+    stamp it was derived from, so a layer built from an older registry is
+    caught by content rather than by a clock
 """
+import hashlib
 import json
 import sys
+from datetime import datetime, timezone
 
 TOL = 0.5
+
+# Labels we have decided cannot resolve to one channel, each with its reason. They are printed on every run with a
+# count, so a row that is skipped is never a silent skip: adding a second entry shows up as a diff in this file, and a
+# label that starts carrying tuning numbers is drift like any other. Owner 2026-12-07.
+EXCLUDED_LABELS = {
+    "MBC": ("MBC alone names a family, not a channel: MBC 1, MBC 2, MBC Action and MBC \u0645\u0635\u0631 are different "
+            "channels on different frequencies, and the one source row that names it also carries an alias pointing at "
+            "the app channel \u0634\u0627\u0647\u062f. Decided in data/channel_id_map.json: it stays unresolved rather "
+            "than borrow one member's transponder."),
+}
+
+
+def content_stamp(cf):
+    """The registry's content, not its bytes: two files with the same channels are the same registry.
+
+    A build that only moved channels_frequencies.json's own updated_at must not make the layer look stale, and a build
+    made from different channel content must never look current. Hashing the channels array gets both: the stamp moves
+    when a fact moves, and not when a clock does. Same definition in derive_match_satellite.py, asserted by
+    tests/test_satellite_provenance.py.
+    """
+    raw = json.dumps(cf.get("channels") or [], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def instant(v):
+    """Parse a stamp to an aware datetime, or None. 'Z' and a bare offset both parse; comparing the strings does not."""
+    t = str(v or "").strip()
+    if not t:
+        return None
+    if t.endswith("Z"):
+        t = t[:-1] + "+00:00"
+    try:
+        d = datetime.fromisoformat(t)
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
 def load(p):
@@ -49,12 +89,18 @@ def main():
     index = {}
     for ch in cf.get("channels", []):
         index[ch.get("channel_id")] = [
-            (s.get("satellite"), pos_norm(s.get("position")), float(s.get("frequency") or 0))
+            # centre is the two-decimal number the transponder listing prints; tune is the integer a viewer types where
+            # the line records one. A published row matches when its number is within TOL of the centre, or equals the
+            # recorded tune exactly (owner 2026-12-07). Nothing else is loosened: a neighbouring transponder 1 MHz away
+            # is still drift, and a tune of 12523 does not let 12524 through.
+            {"sat": s.get("satellite"), "pos": pos_norm(s.get("position")), "centre": float(s.get("frequency")),
+             "tune": (float(s["frequency_tune"]) if s.get("frequency_tune") not in (None, "", 0) else None)}
             for s in (ch.get("satellites") or [])
             if s.get("frequency") not in (None, "", 0) and (s.get("sources") or [])
         ]
 
     bad_freq, bad_sat, no_freq, missing_channel = [], [], [], []
+    excluded_rows, excluded_with_tuning = [], []
     no_sr, no_fec, no_system, app_with_number = [], [], [], []
     sat_rows = app_rows = 0
     matches_with_sat = 0
@@ -64,6 +110,13 @@ def main():
         for b in mt.get("broadcasts", []):
             access = b.get("access", "satellite")
             fr = b.get("frequency_mhz")
+            label = str(b.get("channel") or "").strip() or str(b.get("channel_source_name") or "").strip()
+            if label in EXCLUDED_LABELS:
+                # a label we decided cannot resolve is accounted for, not skipped, and it must stay tuning-free
+                excluded_rows.append((mt.get("match_key"), label, b.get("channel_id"), fr))
+                if fr not in (None, "", 0) or b.get("satellite"):
+                    excluded_with_tuning.append((mt.get("match_key"), label, b.get("satellite"), fr))
+                continue
             if access in ("app", "unknown"):
                 app_rows += 1
                 if fr not in (None, "", 0) or b.get("satellite"):
@@ -87,23 +140,36 @@ def main():
             if lines is None:
                 missing_channel.append((mt.get("match_key"), cid, fr))
                 continue
-            same = [l for l in lines if abs(l[2] - fr) <= TOL]
+            same = [l for l in lines if abs(l["centre"] - fr) <= TOL or (l["tune"] is not None and fr == l["tune"])]
             if not same:
                 bad_freq.append((mt.get("match_key"), cid, b.get("satellite"), b.get("position"), fr,
-                                 sorted({(l[0], l[1], l[2]) for l in lines})))
+                                 sorted({(l["sat"], l["pos"], l["centre"], l["tune"]) for l in lines})))
                 continue
-            if not any(l[1] == pos_norm(b.get("position")) and sat_norm(l[0]) == sat_norm(b.get("satellite"))
+            if not any(l["pos"] == pos_norm(b.get("position")) and sat_norm(l["sat"]) == sat_norm(b.get("satellite"))
                        for l in same):
                 bad_sat.append((mt.get("match_key"), cid, b.get("satellite"), b.get("position"), fr,
-                                sorted({(l[0], l[1]) for l in same})))
+                                sorted({(l["sat"], l["pos"]) for l in same})))
         if has_sat:
             matches_with_sat += 1
 
+    # Provenance by content, not by clock (owner 2026-12-07). A layer rebuilt a second before the registry's last write
+    # used to look stale for ever, and a layer built from an older registry looked current as long as its clock was
+    # later. The layer records the content stamp it was derived from; the guard recomputes it from the file it is
+    # checking. Equal stamps mean the layer is in front of this registry by construction, whatever the times say.
     stale = None
-    g = str(msv.get("generated_at") or "")
-    u = str(cf.get("updated_at") or cf.get("generated_at") or "")
-    if g and u and len(g) <= 10 and g < u:
-        stale = (g, u)
+    recorded = str(msv.get("frequencies_sha256") or "")
+    current = content_stamp(cf)
+    if recorded:
+        if recorded != current:
+            stale = ("built from different channels_frequencies.json content: layer recorded %s, file now %s"
+                     % (recorded[:12], current[:12]))
+    else:
+        # a layer from before the stamp existed: fall back to the timestamps, compared as instants rather than as
+        # strings, because "2026-12-07T08:41:00+02:00" < "2026-12-07T08:41:00Z" as text and that is the same moment
+        g, u = instant(msv.get("generated_at")), instant(cf.get("updated_at") or cf.get("generated_at"))
+        if g and u and g < u:
+            stale = ("no content stamp in the layer; its clock %s is behind the registry's %s"
+                     % (msv.get("generated_at"), cf.get("updated_at")))
 
     print(f"satellite rows: {sat_rows}   app/unknown rows: {app_rows}   matches with a satellite row: {matches_with_sat}")
     print(f"frequencies not in the frequency file: {len(bad_freq)}")
@@ -130,10 +196,18 @@ def main():
     print(f"channels absent from the frequency file: {len(missing_channel)}")
     for x in missing_channel[:10]:
         print("   !", x)
-    print(f"satellite layer older than the frequency file: {stale if stale else 'no'}")
+    print(f"rows carrying an excluded label (cannot resolve by decision): {len(excluded_rows)}"
+          f" of {len(EXCLUDED_LABELS)} excluded label(s)")
+    for name, why in sorted(EXCLUDED_LABELS.items()):
+        n = sum(1 for r in excluded_rows if r[1] == name)
+        print(f"   - {name}: {n} row(s). {why}")
+    print(f"excluded rows carrying a tuning number: {len(excluded_with_tuning)}")
+    for x in excluded_with_tuning[:10]:
+        print("   !", x)
+    print(f"layer built from this registry's content: {'no: ' + stale if stale else 'yes'}")
 
     ok = not (bad_freq or bad_sat or no_freq or no_sr or no_fec or no_system
-              or app_with_number or missing_channel or stale)
+              or app_with_number or missing_channel or excluded_with_tuning or stale)
     print("\nRESULT:", "CLEAN" if ok else "DRIFT")
     return 0 if ok else 1
 

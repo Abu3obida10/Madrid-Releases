@@ -39,9 +39,21 @@ value, so the screen is never built on a guess.
 A satellite row is never published from a line with no recorded source.
 """
 import argparse
+import hashlib
 import json
 import sys
 from datetime import datetime, timezone
+
+
+def content_stamp(cf):
+    """The registry's content, not its bytes. Same definition as check_match_satellite.content_stamp.
+
+    Recorded in the layer as frequencies_sha256 so the guard can ask "was this built from the file in front of me"
+    instead of "was this written after it". A clock comparison called two files written seconds apart in the wrong order
+    stale for ever; a content comparison is true by construction.
+    """
+    raw = json.dumps(cf.get("channels") or [], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 DEFAULT_RULE = ("only a channel that appears in channels_frequencies.json or is named by the match "
@@ -402,6 +414,7 @@ def main():
         "rule": matches_in.get("rule") or DEFAULT_RULE,
         "frequencies_derived_from": "channels_frequencies.json",
         "frequencies_updated_at": freq.get("updated_at") or freq.get("generated_at"),
+        "frequencies_sha256": content_stamp(freq),
         "build_rule": ("every satellite, position, frequency, polarity, symbol rate, FEC and system in this "
                        "file is read from channels_frequencies.json during this build; no tuning value is "
                        "carried over from an earlier build of this file; a channel with no satellite line "

@@ -380,3 +380,14 @@ relative to its parent, keyed by the row's own id so the row is found again afte
 rebase compares the tree against that snapshot and exits 1, listing every lost field, instead of pushing the merged
 result. A field the commit removed is recorded as absent, so a rebase cannot bring a stale note back either.
 `state.json` is excluded because make_state rewrites it after the rebase.
+
+## The gate does not count a postponed, cancelled or abandoned fixture as a missing score
+
+Owner 2026-12-07 07:38Z: "a postponed, cancelled or abandoned fixture legitimately has no score, so counting it as an
+error is the gate reporting a permanent false positive, and a gate that cries about rows nobody can fix is how a real
+error gets ignored. So the fifth change goes in, but it goes in named."
+
+`past_match_without_score` now exempts a past row whose status is exactly `postponed`, `cancelled` or `canceled`
+(the two spellings) or `abandoned`. Nothing wider: a null status, an empty status, any other value and any
+capitalisation are still counted, because those are rows a lane can fix or wrote wrongly. The exemption is for a
+fixture that cannot have a score, not a loosening of the check.

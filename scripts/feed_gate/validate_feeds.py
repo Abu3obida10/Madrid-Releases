@@ -464,6 +464,11 @@ def check_int_ranges(res, rows):
     add_error(res, "integer_range", len(bad), "score/minute/shirt is not an integer in range", bad)
 
 
+# A transponder is one carrier. The served layer may write it to a decimal (12131.2) where the
+# frequency file writes the whole number (12130); transponder spacing is 5 MHz or more, so a window
+# of 1.5 MHz can only ever join the same carrier and never two neighbours.
+NEAR_MHZ = 1.5
+
 PHOTO_BAD = ("placeholder", "default", "no-photo", "nophoto", "player.png", "silhouette",
              "assets/", "drawable", "1x1", "blank")
 
@@ -545,6 +550,10 @@ def channels_index(doc):
         for a in c.get("aliases_ar") or []:
             if isinstance(a, str) and a.strip():
                 by_name.setdefault(a.strip(), c)
+        # ledger_name is the name the other lanes write (the channel layer prints "ON Sport"
+        # where the frequency file prints "أون سبورت"): same channel, so it must resolve.
+        if isinstance(c.get("ledger_name"), str) and c["ledger_name"].strip():
+            by_name.setdefault(c["ledger_name"].strip(), c)
         if c.get("channel_id"):
             by_id[c["channel_id"]] = c
         for pair in transponders(c):
@@ -565,6 +574,27 @@ def norm_sat(name):
     s = str(name or "").strip().lower()
     s = VENDOR.sub("", s)
     return re.sub(r"[^a-z0-9]", "", s)
+
+
+def sourced_transponders(channel):
+    """The lines the satellite layer is allowed to publish: a number with provenance.
+
+    derive_match_satellite.py skips a transponder whose sources list is empty, so a channel whose
+    only line is unsourced correctly carries no frequency. Only a sourced line makes the number
+    knowable, and only then is its absence on the served row a defect.
+    """
+    out = set()
+    for s in channel.get("satellites") or []:
+        if not isinstance(s, dict) or s.get("frequency") is None:
+            continue
+        if not (s.get("sources") or []):
+            continue
+        try:
+            freq = int(round(float(s["frequency"])))
+        except (TypeError, ValueError):
+            continue
+        out.add((norm_sat(s.get("satellite")), freq))
+    return out
 
 
 def transponders(channel):
@@ -603,7 +633,8 @@ def check_match_center(res, rows, ctx):
     past = [(k, r) for k, r in rows if (parse_iso(r.get("kickoff_utc")) or now) < now]
     res["past_matches"] = len(past)
     no_score = [(k, r.get("status")) for k, r in past
-                if r.get("score_home") is None and r.get("score_away") is None]
+                if r.get("score_home") is None and r.get("score_away") is None
+                and r.get("status") not in ("postponed", "cancelled", "canceled", "abandoned")]
     add_metric(res, "past_match_without_score", len(no_score), len(past),
                "kickoff has passed and the row carries no score", no_score)
     stale = [(k, r.get("status")) for k, r in past
@@ -645,8 +676,10 @@ def check_frequencies(res, rows, ctx):
         owner's own files, not a missing frequency. Kept apart so a channel-number mapping problem
         is never reported as an invented frequency.
     """
-    _by_name, by_id, owners = ctx["channels"]
-    absent, other_sat, other_chan, no_channel, zero, missing, drift = [], [], [], [], [], [], []
+    by_name, by_id, owners = ctx["channels"]
+    absent, other_sat, other_chan, no_channel, zero, missing, drift, id_drift = [], [], [], [], [], [], [], []
+    no_transponder = []
+    near = []
     total = 0
     for key, row in rows:
         for b in row.get("broadcasts") or []:
@@ -654,12 +687,23 @@ def check_frequencies(res, rows, ctx):
                 continue
             total += 1
             ch = by_id.get(b.get("channel_id"))
+            if ch is None and nonempty(b.get("channel")):
+                ch = by_name.get(str(b.get("channel")).strip())
+                if ch is not None and nonempty(b.get("channel_id")):
+                    id_drift.append((key, b.get("channel"), b.get("channel_id"), ch.get("channel_id")))
             if ch is None:
                 no_channel.append((key, b.get("channel"), b.get("channel_id")))
                 continue
             if b.get("frequency_mhz") is None:
-                if ch.get("app_only") or ch.get("kind") == "app":
-                    continue          # an app-only platform carries no frequency, by rule
+                # An app or terrestrial platform carries no transponder, by rule: the frequency
+                # file marks its kind, so demanding a frequency there would fail a correct file.
+                if ch.get("app_only") or ch.get("kind") not in (None, "tv"):
+                    continue
+                # A channel the frequency file gives no transponder at all cannot have a frequency
+                # in the served row: the gap is in that file, so it is not this file's error.
+                if not sourced_transponders(ch):
+                    no_transponder.append((key, ch.get("channel_ar")))
+                    continue
                 missing.append((key, ch.get("channel_ar")))
                 continue
             try:
@@ -678,6 +722,13 @@ def check_frequencies(res, rows, ctx):
                 if served_pos and file_pos and served_pos.replace("°", "") != file_pos.replace("°", ""):
                     drift.append((key, ch.get("channel_ar"), b.get("satellite"), served_pos, file_pos))
                 continue
+            # A number written to a different precision is the same transponder: 12131.2 served where
+            # the file reads 12130 is one carrier, not a missing frequency. Kept apart from a real
+            # miss so a rounding difference never reads as an invented number.
+            close = sorted({f for (sname, f) in known if sname == pair[0] and abs(f - freq) <= NEAR_MHZ})
+            if close:
+                near.append((key, ch.get("channel_ar"), freq, close))
+                continue
             if freq in {f for _s, f in known}:
                 other_sat.append((key, ch.get("channel_ar"), b.get("satellite"), freq))
                 continue
@@ -695,6 +746,8 @@ def check_frequencies(res, rows, ctx):
                 "the transponder is in the file but under another channel", other_chan)
     add_warning(res, "frequency_wrong_satellite", len(other_sat),
                 "frequency exists for the channel but under a different satellite", other_sat)
+    add_warning(res, "frequency_precision_drift", len(near),
+                "the served frequency is the file's transponder written to a different precision", near)
     add_warning(res, "satellite_position_drift", len(drift),
                 "satellite name matches but the served position differs from the file", drift)
     add_error(res, "frequency_missing", len(missing),
@@ -702,6 +755,10 @@ def check_frequencies(res, rows, ctx):
     add_error(res, "frequency_zero", len(zero), "broadcast carries frequency 0", zero)
     add_error(res, "frequency_channel_unknown", len(no_channel),
               "broadcast channel_id does not resolve in channels_frequencies.json", no_channel)
+    add_warning(res, "channel_no_sourced_transponder", len(no_transponder),
+                "the frequency file lists no sourced transponder for this channel, so no frequency may be published", no_transponder)
+    add_warning(res, "channel_id_drift", len(id_drift),
+                "channel resolves by name but the served channel_id is not the one the file uses", id_drift)
 
 
 def check_channel_frequencies(res, rows, ctx):

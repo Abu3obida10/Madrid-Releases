@@ -45,8 +45,13 @@ def order_key(line):
 
 
 def publishable(channel):
-    """The lines the layer publishes: recorded ones. A conflict with no source never reaches a card."""
-    return [s for s in channel.get('satellites') or [] if (s.get('status') or 'recorded') == 'recorded']
+    """The lines the layer publishes: any line that carries a source, whatever its verification stamp.
+
+    The derive publishes a line on its sources, not on status - a single_source line reaches a card - so the flag
+    has to choose among the same lines, or it would name a primary the card never shows.
+    """
+    return [s for s in channel.get('satellites') or []
+            if (s.get('sources') or []) and s.get('frequency') not in (None, '', 0)]
 
 
 def mark(channel):

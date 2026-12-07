@@ -83,6 +83,29 @@ class ServedRegistry(unittest.TestCase):
         disagree = [(k, served[k], ours[k]) for k in shared if served[k] != ours[k]]
         self.assertEqual(disagree, [])
 
+    def test_every_channel_with_a_line_carries_exactly_one_primary(self):
+        bad = []
+        for c in self.doc['channels']:
+            live = P.publishable(c)
+            if not live:
+                continue
+            n = sum(1 for s in live if s.get('primary_line') is True)
+            if n != 1:
+                bad.append((c.get('channel_id'), n))
+        self.assertEqual(bad, [])
+
+    def test_the_primary_is_the_one_the_rule_names(self):
+        bad = []
+        for c in self.doc['channels']:
+            live = P.publishable(c)
+            if not live:
+                continue
+            want = sorted(live, key=P.order_key)[0]
+            got = [s for s in live if s.get('primary_line') is True]
+            if len(got) != 1 or got[0] is not want:
+                bad.append((c.get('channel_id'), want.get('frequency'), [g.get('frequency') for g in got]))
+        self.assertEqual(bad, [])
+
     def test_a_run_changes_no_stored_value(self):
         before = P.values(json.loads(json.dumps(self.doc)))
         copy = json.loads(json.dumps(self.doc))

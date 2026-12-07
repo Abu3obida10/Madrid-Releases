@@ -783,6 +783,57 @@ def resolve_status(rec, now):
                          'cannot be told apart from this row')
 
 
+def refuse_team_ids(rows):
+    """Clear a team id the key and canon disagree about, and say why a side has no id at all.
+
+    Two cases, one pass, because both end with a side the card cannot draw:
+      * the key and the canon name different clubs - the id is cleared and the disagreement is the reason;
+      * neither names the side - the id stays empty and the row says the club is unidentified, instead of drawing
+        nothing and leaving the reader to guess whether the badge failed or the club is unknown.
+    Owner 2026-12-07 (parent): two finished rows (تشيلي v المغرب, عجمان v يونايتد إف سي) carried a blank side and
+    nothing marked it.
+    """
+    n = 0
+    for rec in rows:
+        bad = team_id_refusal(rec)
+        for side in ('home', 'away'):
+            why = bad.get(side)
+            if why:
+                if rec.get(side + '_team_id') is not None or rec.get(side + '_team_id_refused'):
+                    rec[side + '_team_id_refused'] = why
+                    n += 1
+                rec[side + '_team_id'] = None
+                continue
+            if rec.get(side + '_team_id') is None and not rec.get(side + '_team_id_refused'):
+                rec[side + '_team_id_refused'] = (
+                    'no id from the match_key or the canon: this club is unidentified, so no badge is drawn')
+                n += 1
+    return n
+
+
+def relabel_seeded_states(rows):
+    """A row that began as a channel row stops calling itself a stub once it carries a real score.
+
+    Owner 2026-12-07 (parent): 25 served rows still said stub_channel_only (21) or stub_saudi_fd (4) while 23 of
+    them were finished with a score object, both team ids and, on 14, a channel. The label was describing how the
+    row was created yesterday and a reader had no way to tell a finished 2-2 from a placeholder. So the state says
+    what the row is now: `seeded_from_channel_scored` when it carries a score with a source, `seeded_from_channel`
+    when it does not. The old label is kept in `state_origin`, because which channel row seeded it is still true
+    and the provenance should not be lost with the word. No row may keep a `stub_` state in the served file.
+    """
+    n = 0
+    for rec in rows:
+        st = str(rec.get('state') or '')
+        if not st.startswith('stub'):
+            continue
+        sc = rec.get('score') or {}
+        scored = bool(sc.get('source')) and sc.get('home') is not None and sc.get('away') is not None
+        rec['state_origin'] = st
+        rec['state'] = 'seeded_from_channel_scored' if scored else 'seeded_from_channel'
+        n += 1
+    return n
+
+
 def normalise_statuses(rows, now):
     """Apply the app's vocabulary to every row, and return what could not be settled.
 
@@ -1803,15 +1854,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         print('rows marked postponed (data/postponements.json): %d' % _post)
 
     # an id is written only where the key and the canon agree about which club the side is
-    refused_ids = 0
-    for rec in out:
-        bad = team_id_refusal(rec)
-        for side, why in bad.items():
-            if rec.get(side + '_team_id') is not None or rec.get(side + '_team_id_refused'):
-                rec[side + '_team_id_refused'] = why
-                refused_ids += 1
-            rec[side + '_team_id'] = None
-
+    refused_ids = refuse_team_ids(out)
     corr = load_corrections()
     corrections_applied = sum(apply_corrections(rec, corr) for rec in out)
     out, merged_keys, merged_rows = dedupe_matches(out)
@@ -1825,6 +1868,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     except (TypeError, ValueError):
         now = dt.datetime.utcnow()
     statuses = normalise_statuses(out, now)
+    _seeded = relabel_seeded_states(out)
+    if _seeded:
+        print('rows relabelled from a stub state to what they are: %d' % _seeded)
 
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
     # serving a row the app cannot place. A row comes back on its own once its key carries a time.

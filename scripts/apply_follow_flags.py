@@ -142,6 +142,16 @@ def apply(doc, alias_path=ALIAS_TABLE, clubs_path=CLUBS):
                       'favourites': len(favourites), 'followed_clubs': len(clubs)},
         'rows': rows, 'shown': shown, 'hidden': counts[HIDDEN], 'unclassified': counts[UNCLASSIFIED],
         'reasons': counts,
+        # Owner 2026-12-07 (parent): the stamp was nested while the contract the verifier reads is flat, so every
+        # field it looked for was None and it fell back to "client trust false, show every row" - a trust gate that
+        # silently decides to trust nothing, which is the worst failure available. These flat fields are the
+        # contract; the nested detail above stays beside them because it names the same two inputs in full.
+        'alias_table_schema': alias.get('schema'),
+        'alias_table_sha256': sha_of(alias_path),
+        'club_file_schema': club_file.get('schema'),
+        'club_file_sha256': sha_of(clubs_path),
+        'counts': {'rows': rows, 'shown': shown, 'hidden': counts[HIDDEN],
+                   'unclassified': counts[UNCLASSIFIED], 'reasons': counts},
     }
     doc['follow_filter'] = stamp
     return stamp

@@ -95,6 +95,22 @@ class Decision(unittest.TestCase):
 
 
 class Stamp(unittest.TestCase):
+    def test_the_stamp_carries_the_flat_fields_the_verifier_reads(self):
+        # the nested shape made every flat lookup None, and the verifier's fallback was "trust nothing, show
+        # every row" - so the flat fields are the contract and the nested detail stays beside them
+        d = doc(row("k", "الدوري الإنجليزي"), row("j", "دوري غير متابع"))
+        stamp = ff.apply(d, ALIAS, CLUBS)
+        self.assertEqual(stamp["alias_table_schema"], "competition-alias-table/5")
+        with open(ALIAS, "rb") as f:
+            self.assertEqual(stamp["alias_table_sha256"], hashlib.sha256(f.read()).hexdigest())
+        self.assertEqual(stamp["club_file_schema"], "follow-filter-clubs/2")
+        self.assertEqual(stamp["counts"]["rows"], 2)
+        self.assertEqual(stamp["counts"]["shown"], 1)
+        self.assertEqual(stamp["counts"]["hidden"], 1)
+        self.assertEqual(stamp["counts"]["unclassified"], 0)
+        self.assertEqual(stamp["counts"]["reasons"]["competition"], 1)
+        self.assertEqual(stamp["counts"]["shown"] + stamp["counts"]["hidden"], stamp["counts"]["rows"])
+
     def test_the_stamp_names_both_inputs_and_reconciles(self):
         d = doc(row("k", "الدوري الإنجليزي"), row("j", "دوري غير متابع"))
         stamp = ff.apply(d, ALIAS, CLUBS)

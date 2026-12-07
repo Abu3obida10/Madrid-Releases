@@ -579,3 +579,61 @@ class ChannelGaps(unittest.TestCase):
             self.assertTrue(e.get("evidence"), e)
             self.assertIn("page_checked_at", e, "an entry must say whether its own page was ever checked")
         self.assertTrue(raw.get("rule") and raw.get("source") and raw.get("how_to_change"))
+
+
+class SeededRows(unittest.TestCase):
+    """A row created from a channel row stops calling itself a stub once it carries a score."""
+
+    def test_a_scored_row_is_labelled_by_what_it_is(self):
+        rows = [{"state": "stub_channel_only", "score": {"home": 2, "away": 2, "source": "ysscores"}}]
+        self.assertEqual(B.relabel_seeded_states(rows), 1)
+        self.assertEqual(rows[0]["state"], "seeded_from_channel_scored")
+        self.assertEqual(rows[0]["state_origin"], "stub_channel_only")
+
+    def test_a_row_with_no_score_is_seeded_but_not_scored(self):
+        rows = [{"state": "stub_saudi_fd", "score": {}}]
+        B.relabel_seeded_states(rows)
+        self.assertEqual(rows[0]["state"], "seeded_from_channel")
+        self.assertEqual(rows[0]["state_origin"], "stub_saudi_fd")
+
+    def test_a_score_with_no_source_does_not_count_as_scored(self):
+        # a score object without a source is not evidence that anyone read the goals
+        rows = [{"state": "stub_channel_only", "score": {"home": 1, "away": 0}}]
+        B.relabel_seeded_states(rows)
+        self.assertEqual(rows[0]["state"], "seeded_from_channel")
+
+    def test_any_other_state_is_untouched(self):
+        rows = [{"state": "two_source_agree"}, {}]
+        self.assertEqual(B.relabel_seeded_states(rows), 0)
+        self.assertEqual(rows[0], {"state": "two_source_agree"})
+
+    def test_no_row_keeps_a_stub_state_after_the_pass(self):
+        rows = [{"state": "stub_channel_only", "score": {}}, {"state": "stub_saudi_fd"}]
+        B.relabel_seeded_states(rows)
+        self.assertFalse([r["state"] for r in rows if str(r["state"]).startswith("stub")])
+
+
+class UnidentifiedSide(unittest.TestCase):
+    """A side with no id says why, instead of drawing nothing and leaving the reader to guess."""
+
+    def test_a_blank_side_is_marked_with_its_reason(self):
+        rows = [{"match_key": "2026-11-30|15:30|n:تشيلي|ys:482938",
+                 "canon": "2026-11-30T15:30:00Z|n:تشيلي|ys:482938",
+                 "home_team_id": None, "away_team_id": 482938}]
+        self.assertEqual(B.refuse_team_ids(rows), 1)
+        self.assertIn("unidentified", rows[0]["home_team_id_refused"])
+        self.assertNotIn("away_team_id_refused", rows[0])
+
+    def test_an_existing_refusal_keeps_its_own_reason(self):
+        rows = [{"match_key": "k", "canon": "c", "home_team_id": None,
+                 "home_team_id_refused": "match_key names ys:1, canon names ys:2"}]
+        B.refuse_team_ids(rows)
+        self.assertEqual(rows[0]["home_team_id_refused"], "match_key names ys:1, canon names ys:2")
+
+    def test_a_row_with_both_ids_is_untouched(self):
+        rows = [{"match_key": "2026-12-07|19:30|ys:4096|ys:9819",
+                 "canon": "2026-12-07T19:30:00Z|ys:4096|ys:9819",
+                 "home_team_id": 4096, "away_team_id": 9819}]
+        before = dict(rows[0])
+        self.assertEqual(B.refuse_team_ids(rows), 0)
+        self.assertEqual(rows[0], before)

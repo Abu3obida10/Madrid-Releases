@@ -36,6 +36,12 @@ SCHEMA = 'expected-lineups/1'
 POSITION = {1: ('GK', 'حارس مرمى'), 2: ('DF', 'الدفاع'), 3: ('MF', 'الوسط'), 4: ('FW', 'الهجوم')}
 PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 NO_XI_AR = 'المصدر لا يحمل تشكيلة متوقعة لهذه المباراة'
+ALIAS_PATH = os.path.join(ROOT, 'data', 'team_spellings_365.json')
+ALIASES = {}
+try:
+    ALIASES = {k: v for k, v in (json.load(open(ALIAS_PATH, encoding='utf-8')).get('aliases') or {}).items() if k and v}
+except (OSError, ValueError):
+    ALIASES = {}
 
 # How a fixture was resolved to a game, in the order the resolver tries. Recorded on every fixture, so a reader can
 # tell an exact id pair from a name that merely looked close, and so the next person can see which rule carried the
@@ -82,8 +88,8 @@ def resolve(row, games, cross):
             continue
         hn = (g.get('homeCompetitor') or {}).get('name')
         an = (g.get('awayCompetitor') or {}).get('name')
-        straight = min(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an))
-        crossed = min(b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn))
+        straight = min(sim(row.get('home_ar'), hn), sim(row.get('away_ar'), an))
+        crossed = min(sim(row.get('home_ar'), an), sim(row.get('away_ar'), hn))
         near.append((max(straight, crossed), g))
     near.sort(key=lambda x: -x[0])
     if near and near[0][0] >= 0.90 and (len(near) == 1 or near[0][0] - near[1][0] >= b365.NAME_MARGIN):
@@ -102,13 +108,58 @@ def resolve(row, games, cross):
             continue
         hn = (g.get('homeCompetitor') or {}).get('name')
         an = (g.get('awayCompetitor') or {}).get('name')
-        side = max(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an),
-                   b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn))
+        side = max(sim(row.get('home_ar'), hn), sim(row.get('away_ar'), an),
+                   sim(row.get('home_ar'), an), sim(row.get('away_ar'), hn))
         same_comp.append((side, g))
     same_comp.sort(key=lambda x: -x[0])
     if len(same_comp) == 1 and same_comp[0][0] >= 0.85:
         return same_comp[0][1], BY_ONE_SIDE_AT_KICKOFF
     return None, why
+
+
+# Arabic orthographic folding, for COMPARISON ONLY. Owner 2026-12-07 (parent): fold one way, and never publish the
+# folded spelling - the row keeps the name it was given. The point is that a source writing Persian letters or a
+# different hamza is naming the same club: تراکتورسازي against تراكتور, غوز تبة against جوزتيبي, فيسوا بووتسك
+# against فيسلا بلوك. Folding is a normalization, not a lowered threshold, so two different clubs stay different.
+FOLD = str.maketrans({
+    '\u06a9': '\u0643',  # persian kaf -> arabic kaf
+    '\u06af': '\u0643',  # gaf -> kaf (both are the /g/ the source transliterates)
+    '\u0686': '\u062c',  # tcheh -> jeem
+    '\u067e': '\u0628',  # peh -> beh
+    '\u0698': '\u0632',  # jeh -> zain
+    '\u0623': '\u0627', '\u0625': '\u0627', '\u0622': '\u0627',  # hamza forms -> alef
+    '\u0629': '\u0647',  # teh marbuta -> heh
+    '\u0649': '\u064a',  # alef maksura -> yeh
+    '\u0626': '\u064a', '\u0624': '\u0648',
+})
+TASHKEEL = dict.fromkeys(range(0x064B, 0x0653))
+
+
+def fold(s):
+    """The comparison form of a name. Never written to a file."""
+    t = str(s or '').translate(FOLD).translate(TASHKEEL)
+    t = t.replace('\u0640', '')
+    return ' '.join(t.split())
+
+
+def alias(name):
+    """A recorded spelling of a club, keyed on the source's own name, with the competitor id that proves it."""
+    return ALIASES.get(str(name or '').strip())
+
+
+def sim(ours, theirs):
+    """Similarity between our name and the source's, folding both and honouring a recorded alias.
+
+    A recorded alias is proof, not a hint: when the source's spelling is recorded as another name for the club we
+    are holding, the two are the same club and the similarity is 1.0. Folding alone cannot do that (مالقا against
+    مالاجا differ by a letter, not by an orthographic convention), which is why the alias exists.
+    """
+    if not ours or not theirs:
+        return 0.0
+    recorded = alias(theirs)
+    if recorded and fold(recorded) == fold(ours):
+        return 1.0
+    return max(b365.team_sim(fold(recorded or ours), fold(theirs)), b365.team_sim(fold(ours), fold(theirs)))
 
 
 def load(path):

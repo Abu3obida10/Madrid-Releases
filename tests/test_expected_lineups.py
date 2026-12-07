@@ -85,3 +85,47 @@ class Players(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Folding(unittest.TestCase):
+    """Folding is a comparison aid, one way, and it never reaches a published name."""
+
+    def test_persian_and_hamza_letters_fold(self):
+        self.assertEqual(builder.fold("تراکتورسازي"), builder.fold("تراكتورسازي"))
+        self.assertEqual(builder.fold("أحمد"), builder.fold("احمد"))
+        self.assertEqual(builder.fold("مكة"), builder.fold("مكه"))
+
+    def test_folding_is_one_way_and_the_input_is_untouched(self):
+        name = "تراکتورسازي"
+        builder.fold(name)
+        self.assertEqual(name, "تراکتورسازي")
+
+    def test_folding_joins_the_convention_pairs_and_leaves_the_rest_alone(self):
+        import backfill_scores as b365
+        # a kaf written in persian letters is the same club: folding makes the two names identical
+        ours, theirs = "تراكتورسازي", "تراکتورسازي"
+        self.assertNotEqual(ours, theirs)
+        self.assertEqual(builder.fold(ours), builder.fold(theirs))
+        self.assertEqual(builder.sim(ours, theirs), 1.0)
+        # and folding does not invent a match for a name that is simply a different spelling
+        self.assertLess(b365.team_sim("مالاجا", "مالقا"), 0.85)
+        self.assertLess(builder.sim("مالاجا", "مالقا"), 0.85)
+
+    def test_a_pair_folding_cannot_reach_stays_below_the_bar(self):
+        import backfill_scores as b365
+        # ج against غ is a different letter, not a convention: only a recorded alias can join these two
+        self.assertLess(builder.sim("جوزتيبي", "غوز تبة"), 0.85)
+        self.assertLess(b365.team_sim("جوزتيبي", "غوز تبة"), 0.85)
+
+    def test_a_recorded_alias_is_honoured_and_an_unknown_one_is_not(self):
+        self.assertIsNone(builder.alias("لا يوجد"))
+        builder.ALIASES["مالقا"] = "مالاجا"
+        try:
+            self.assertGreater(builder.sim("مالاجا", "مالقا"), 0.9)
+        finally:
+            builder.ALIASES.pop("مالقا", None)
+
+    def test_the_published_side_keeps_the_spelling_the_source_printed(self):
+        rows = [member(i, 2, "Starting") for i in range(1, 12)]
+        s = builder.side(competitor(name="تراکتورسازي", rows=rows), members(*range(1, 12)), None)
+        self.assertEqual(s["team_name_ar"], "تراکتورسازي")

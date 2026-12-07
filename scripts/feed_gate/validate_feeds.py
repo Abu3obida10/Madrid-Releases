@@ -1048,17 +1048,14 @@ def check_channel_entries(directory, ctx):
         res["status"] = "fail"
         return res
     rows = [(m.get("match_key") or str(i), m) for i, m in enumerate(doc.get("matches") or [])]
-    no_id, no_platform, entries, seen = [], [], 0, set()
+    no_id, no_platform, entries = [], [], 0
     for key, m in rows:
         for e in (m.get("pairs") or []) + (m.get("broadcasts") or []):
             if not isinstance(e, dict) or not e.get("channel"):
                 continue
-            # pairs and broadcasts overlap (12 identical entries on 2026-12-07): the count is of distinct entries,
-            # because a raw row count double-counts the same fact and would let one entry's repair look like two
-            ident = (key, e.get("channel"), e.get("channel_id"), e.get("platform"))
-            if ident in seen:
-                continue
-            seen.add(ident)
+            # The population is the raw union of pairs and broadcasts (632 on 2026-12-07), because that is what the
+            # app reads; 12 of them are the same entry in both layers, and deduping made the file, the matcher and the
+            # reports quote two numbers for one fact. Owner 2026-12-07: one population everywhere.
             entries += 1
             cid = e.get("channel_id")
             if not cid or cid not in by_id:

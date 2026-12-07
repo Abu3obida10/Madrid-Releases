@@ -1073,6 +1073,15 @@ def main():
     events = {v['match_key']: v for v in (load('match_events.json') or {}).get('matches') or []}
     stats_id_flags_doc = load('data/stats_id_flags.json') or {}
     stats_id_flags = stats_id_flags_doc.get('matches') or {}
+    # Owner 2026-12-08 (parent): the map is the proof, not a placeholder. An id is verified when the map read
+    # that page and it carried this fixture's two teams and kickoff, and the document cites that same id. The
+    # audit's classes are the second half: unconfirmed_name and a missing map id are not proof either.
+    fotmob_map_doc = load('data/fotmob_match_ids.json') or {}
+    fotmob_map = fotmob_map_doc.get('ids') or {}
+    # a page that carries both of this fixture's teams but a round-wide placeholder date is not proof:
+    # the teams say which match it is, the date says nothing about when this fixture kicks off
+    fotmob_placeholder = fotmob_map_doc.get('team_match_date_placeholder') or {}
+    cited_audit = (load('data/fotmob_cited_ids.json') or {}).get('fixtures') or {}
     ys_doc = load('ys_match_page.json') or {}
     ys_pages = ys_doc.get('pages') or {}
     ys_read = ys_doc.get('ingested_at')
@@ -1276,6 +1285,45 @@ def main():
             # ysscores and fotmob share a match id space, so when the fixture's fotmob id is wrong both reads
             # land on the same wrong page and "two sources agree" proves nothing. data/stats_id_flags.json is the
             # evidence file; it is applied on every build so the flag cannot be lost by the next cycle.
+            _mp = fotmob_map.get(mk) or {}
+            # the map writes a proven id as status "verified" (363 entries) or "found" (10); both carry the page's
+            # own teams and kickoff, which is the rule's test. The 17 "dead" ids are a separate list, never here.
+            _map_id = str(_mp.get('fotmob_id') or '') if _mp.get('status') in ('verified', 'found') else ''
+            _cited = []
+            for _r in (doc['stats'].get('rows') or []):
+                for _x in (_r.get('sources') or []):
+                    _u = str(_x.get('url') or '')
+                    if 'fotmob.com/match/' in _u:
+                        _cited.append(_u.rsplit('/match/', 1)[-1].split('/')[0].split('?')[0])
+            _cited = sorted(set(_cited))
+            _audit = (cited_audit.get(mk) or {})
+            _bad_audit = any((e.get('status') or '') == 'unconfirmed_name' for e in (_audit.get('ids') or []))
+            if _map_id and _cited and all(c == _map_id for c in _cited) and not _bad_audit:
+                doc['stats']['verified_by_map'] = {'fotmob_id': _map_id, 'page_url': _mp.get('page_url'),
+                                                   'page_home': _mp.get('page_home'),
+                                                   'page_away': _mp.get('page_away'),
+                                                   'checked_at_utc': (load('data/fotmob_match_ids.json') or {}).get('generated_at')}
+            else:
+                _why = []
+                if not _map_id:
+                    _why.append('the id map has no proven id for this fixture')
+                if _cited and _map_id and any(c != _map_id for c in _cited):
+                    _why.append('the cited id %s is not the proven id %s' % (','.join(_cited), _map_id))
+                if not _cited:
+                    _why.append('the block cites no fotmob id at all')
+                if _bad_audit:
+                    _why.append('the cited id page carries no matching Latin team name')
+                if mk in fotmob_placeholder:
+                    _why.append('the id map read a page carrying both of this fixture\'s teams but a round-wide '
+                                'placeholder date, so the kickoff time is unconfirmed')
+                    doc['stats']['unverified_state'] = 'placeholder_date'
+                _n = 0
+                for _r in doc['stats'].get('rows') or []:
+                    if _r.get('state') == 'verified':
+                        _r['state'] = 'id_unverified'
+                        _n += 1
+                doc['stats']['unverified_reason'] = '; '.join(_why)
+                doc['stats']['rows_unverified'] = _n
             fl = stats_id_flags.get(mk)
             if fl:
                 for _r in doc['stats'].get('rows') or []:
@@ -1360,7 +1408,7 @@ def main():
         if goals_corrected:
             allow.append('goals')
         # a flagged stats block is a correction, not a loss: the rows changed state on purpose
-        if (doc.get('stats') or {}).get('flagged'):
+        if (doc.get('stats') or {}).get('flagged') or (doc.get('stats') or {}).get('unverified_reason'):
             allow.append('stats')
         allow = tuple(allow)
         stopped, allowed = note_dropped(doc, prev_row, allow=allow)

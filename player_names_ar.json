@@ -1,46 +1,25 @@
 {
  "schema": 1,
  "block": "player_names_ar",
- "updated_at": "2026-12-07T02:21:09Z",
- "feed_updated_at": "2026-12-07T01:30:22Z",
+ "updated_at": "2026-12-07T02:33:00Z",
+ "feed_updated_at": "2026-12-07T02:25:47Z",
  "feed_source": "worker",
- "note": "Key is the Latin player name exactly as match_center.json prints it (or as competition_scorers.json prints it for the competitions whose scorer rows are still Latin). Value is the Arabic name 365scores prints for that athlete, with the URL it came from. Nothing is transliterated and no name is guessed: an id is asked for directly where the row carries one, and a name search is accepted only when exactly one Arabic-named athlete sits at the club the row names. Everything else is listed in unresolved with its reason and never mapped. Added 2026-12-07 04:07Z: the lineup extension reads two 365 game calls per fixture (langId=1 and langId=27, the same gameId), joins them on athlete id, and stores the Arabic name under the Latin spelling our lineup file prints. No name search and no transliteration: an id that comes back Latin in langId=27 is dropped and counted in counts.lineup_dropped_latin_only rather than stored as an Arabic name. Bench added 2026-12-07 04:14Z from the same 134 cached game payloads: the members array carries both squads (40 to 57 members a game), so the bench join needed no new calls. Of 1259 bench players in those 67 fixtures, 1116 matched a 365 member by name and 869 had Arabic at langId=27; 247 came back Latin and 143 did not match a member name. One override and one withdrawal, 2026-12-07 04:19Z. Quinten Timber: 365 carries كوينتن مادورو for member 50752231 in the game payload and for his athlete record, which is another man; FilGoal names him كوينتن تيمبر and that is the value now stored. Ryley Towler: 365 carries سوني برادلي for member 50948048 while the same string sits on member 491410 whose Latin is Sonny Bradley, so the Arabic was the other man and the entry was withdrawn rather than replaced, because no Arabic source spells Towler. Fixture-gap extension 2026-12-07 04:21Z: 116 of the 199 fixtures without a game id were resolved from the allscores endpoint (8 daily calls, one per date 29 Nov to 6 Dec), matched on the normalised home/away pair and confirmed on kickoff within 5 minutes; 1 candidate was dropped for a kickoff that did not match. The same id-keyed join then read both squads from the cached payloads.",
+ "note": "Key is the Latin player name exactly as match_center.json prints it (or as competition_scorers.json prints it for the competitions whose scorer rows are still Latin). Value is the Arabic name 365scores prints for that athlete, with the URL it came from. Nothing is transliterated and no name is guessed: an id is asked for directly where the row carries one, and a name search is accepted only when exactly one Arabic-named athlete sits at the club the row names. Everything else is listed in unresolved with its reason and never mapped.",
  "counts": {
   "latin_names": 253,
   "latin_names_in_scorer_file": 106,
   "resolved": 3896,
-  "resolved_from_feed": 191,
-  "resolved_from_scorer_file": 67,
-  "unresolved": 101,
-  "unresolved_from_scorer_file": 39,
+  "resolved_fresh": 266,
+  "resolved_fresh_previous": 258,
+  "fresh_drop_tolerance": 5,
+  "carried_from_previous": 3630,
+  "resolved_from_feed": 194,
+  "resolved_from_scorer_file": 75,
+  "unresolved": 90,
+  "unresolved_from_scorer_file": 31,
   "sources_used": 1,
   "names_with_a_365_id": 228,
-  "name_searches_this_run": 39,
-  "resolved_from_lineup_games": 1021,
-  "lineup_games_read": 67,
-  "lineup_starters_seen": 1474,
-  "lineup_starters_covered": 1116,
-  "lineup_dropped_latin_only": 201,
-  "lineup_unmatched_by_name": 158,
-  "resolved_fresh": 258,
-  "resolved_fresh_previous": null,
-  "fresh_drop_tolerance": 5,
-  "carried_from_previous": 3638,
-  "bench_fixtures_walked": 67,
-  "bench_players_seen": 1259,
-  "bench_matched_by_name": 1116,
-  "bench_arabic_available": 869,
-  "bench_dropped_latin_only": 247,
-  "bench_unmatched_by_name": 143,
-  "overrides_applied": 1,
-  "entries_withdrawn": 1,
-  "gap_fixtures_matched": 116,
-  "gap_fixtures_without_id": 199,
-  "gap_kickoff_mismatch_dropped": 1,
-  "gap_starters_arabic": 1644,
-  "gap_bench_arabic": 1463,
-  "gap_dropped_latin": 1162,
-  "gap_unmatched_by_name": 652
+  "name_searches_this_run": 31
  },
  "sources": {
   "365scores": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=<id>"
@@ -1401,6 +1380,12 @@
    "nationality_ar": null,
    "resolved_by": "name search, tied to the club the row names"
   },
+  "Adam Ennaffati": {
+   "ar": "آدم النفاتي",
+   "source": "365scores",
+   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886727",
+   "athlete_id": "50538380"
+  },
   "Adam Wharton": {
    "ar": "آدم وارتون",
    "source": "365scores",
@@ -1499,6 +1484,12 @@
    "club_ar": "تفينتي",
    "nationality_ar": null,
    "resolved_by": "name search, tied to the club the row names"
+  },
+  "Beni Namboka": {
+   "ar": "بني نامبوكا",
+   "source": "365scores",
+   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886724",
+   "athlete_id": "76796288"
   },
   "Benjamin Tanimu": {
    "ar": "بنجامين تانيمو",
@@ -1608,6 +1599,12 @@
    "nationality_ar": null,
    "resolved_by": "name search, tied to the club the row names"
   },
+  "Floyd Samba": {
+   "ar": "فلويد سامبا",
+   "source": "365scores",
+   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4741992",
+   "athlete_id": "77472464"
+  },
   "Francisco Conceição": {
    "ar": "فرانشيسكو كونسيساو",
    "source": "365scores",
@@ -1634,6 +1631,12 @@
    "club_ar": "بنفيكا",
    "nationality_ar": null,
    "resolved_by": "name search, tied to the club the row names"
+  },
+  "Hamdou El Houni": {
+   "ar": "حمدو الهوني",
+   "source": "365scores",
+   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886726",
+   "athlete_id": "3139744"
   },
   "Harvey Barnes": {
    "ar": "هارفي بارينيس",
@@ -1680,6 +1683,12 @@
    "nationality_ar": null,
    "resolved_by": "name search, tied to the club the row names"
   },
+  "Jack Clarke": {
+   "ar": "جاك كلارك",
+   "source": "365scores",
+   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4741966",
+   "athlete_id": "3489202"
+  },
   "Jaidon Anthony": {
    "ar": "جيدون أنتوني",
    "source": "365scores",
@@ -1688,6 +1697,12 @@
    "club_ar": "برينتفورد",
    "nationality_ar": null,
    "resolved_by": "name search, tied to the club the row names"
+  },
+  "Jean-Claude Girumugisha": {
+   "ar": "جان كلود",
+   "source": "365scores",
+   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886726",
+   "athlete_id": "71103664"
   },
   "Jocelin Ta Bi": {
    "ar": "جوسلين طابي",
@@ -1706,6 +1721,12 @@
    "club_ar": "بشكتاش",
    "nationality_ar": null,
    "resolved_by": "name search, tied to the club the row names"
+  },
+  "Keito Nakamura": {
+   "ar": "كايتو ناكامورا",
+   "source": "365scores",
+   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4735194",
+   "athlete_id": "4941908"
   },
   "Kyle Jurgens": {
    "ar": "كايل يورجنز",
@@ -1805,6 +1826,12 @@
    "club_ar": "الأهلي طرابلس",
    "nationality_ar": null,
    "resolved_by": "name search, tied to the club the row names"
+  },
+  "Muaid El Lafi": {
+   "ar": "مؤيد اللافي",
+   "source": "365scores",
+   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886726",
+   "athlete_id": "3084407"
   },
   "Omari Hutchinson": {
    "ar": "أوماري هاتشينسون",
@@ -2969,12 +2996,6 @@
    "source": "365scores",
    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886724",
    "athlete_id": "76798256"
-  },
-  "Beni Namboka": {
-   "ar": "بني نامبوكا",
-   "source": "365scores",
-   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886724",
-   "athlete_id": "76796288"
   },
   "Mola Otinga": {
    "ar": "مولا اوتينجا",
@@ -7014,29 +7035,11 @@
    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886726",
    "athlete_id": "60069991"
   },
-  "Hamdou El Houni": {
-   "ar": "حمدو الهوني",
-   "source": "365scores",
-   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886726",
-   "athlete_id": "3139744"
-  },
   "Mamadou Lamine Camara": {
    "ar": "مامادو لامين كمارا",
    "source": "365scores",
    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886726",
    "athlete_id": "63781503"
-  },
-  "Muaid El Lafi": {
-   "ar": "مؤيد اللافي",
-   "source": "365scores",
-   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886726",
-   "athlete_id": "3084407"
-  },
-  "Jean-Claude Girumugisha": {
-   "ar": "جان كلود",
-   "source": "365scores",
-   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886726",
-   "athlete_id": "71103664"
   },
   "Nadir Lougmani": {
    "ar": "نادر اللكماني",
@@ -10493,12 +10496,6 @@
    "source": "365scores",
    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4741966",
    "athlete_id": "14151805"
-  },
-  "Jack Clarke": {
-   "ar": "جاك كلارك",
-   "source": "365scores",
-   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4741966",
-   "athlete_id": "3489202"
   },
   "Azor Matusiwa": {
    "ar": "آزور ماتوسيوا",
@@ -14887,12 +14884,6 @@
    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4741992",
    "athlete_id": "63793924"
   },
-  "Floyd Samba": {
-   "ar": "فلويد سامبا",
-   "source": "365scores",
-   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4741992",
-   "athlete_id": "77472464"
-  },
   "Ángel Arcos": {
    "ar": "أنخيل أركوس",
    "source": "365scores",
@@ -15468,12 +15459,6 @@
    "source": "365scores",
    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4735194",
    "athlete_id": "77138837"
-  },
-  "Keito Nakamura": {
-   "ar": "كايتو ناكامورا",
-   "source": "365scores",
-   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4735194",
-   "athlete_id": "4941908"
   },
   "Kaïl Boudache": {
    "ar": "كايل بوداش",
@@ -21451,12 +21436,6 @@
    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886727",
    "athlete_id": "66082630"
   },
-  "Adam Ennaffati": {
-   "ar": "آدم النفاتي",
-   "source": "365scores",
-   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4886727",
-   "athlete_id": "50538380"
-  },
   "Aymen Barkok": {
    "ar": "أيمن برقوق",
    "source": "365scores",
@@ -24063,13 +24042,6 @@
    ]
   },
   {
-   "name": "Mamadou Koné",
-   "reason": "the feed carries no athlete id for this name (photo from another source or none)",
-   "clubs": [
-    "لوريان"
-   ]
-  },
-  {
    "name": "Marcelino Carreazo",
    "reason": "365 has this athlete but prints his name in Latin, so it has no Arabic name to copy",
    "clubs": [
@@ -24161,24 +24133,10 @@
    ]
   },
   {
-   "name": "Ricky Banda",
-   "reason": "the feed carries no athlete id for this name (photo from another source or none)",
-   "clubs": [
-    "ريد أروز"
-   ]
-  },
-  {
    "name": "S. Ligendza",
    "reason": "the feed carries no athlete id for this name (photo from another source or none)",
    "clubs": [
     "بارو"
-   ]
-  },
-  {
-   "name": "Samuel Chukwudi",
-   "reason": "the feed carries no athlete id for this name (photo from another source or none)",
-   "clubs": [
-    "رييد"
    ]
   },
   {
@@ -24252,13 +24210,6 @@
    ]
   },
   {
-   "name": "Adam Ennaffati",
-   "reason": "no 365 athlete at this club carries this name",
-   "clubs": [
-    "الرجاء الرياضي"
-   ]
-  },
-  {
    "name": "Alexander Lind",
    "reason": "the row carries no club, so a name search hit cannot be tied to it",
    "clubs": []
@@ -24287,13 +24238,6 @@
    "name": "Ben Woods",
    "reason": "the row carries no club, so a name search hit cannot be tied to it",
    "clubs": []
-  },
-  {
-   "name": "Beni Namboka",
-   "reason": "no 365 athlete at this club carries this name",
-   "clubs": [
-    "مانيما"
-   ]
   },
   {
    "name": "Biel",
@@ -24359,20 +24303,6 @@
    ]
   },
   {
-   "name": "Floyd Samba",
-   "reason": "no 365 athlete at this club carries this name",
-   "clubs": [
-    "مان سيتي"
-   ]
-  },
-  {
-   "name": "Hamdou El Houni",
-   "reason": "no 365 athlete at this club carries this name",
-   "clubs": [
-    "الأهلي طرابلس"
-   ]
-  },
-  {
    "name": "Harley Mills",
    "reason": "the row carries no club, so a name search hit cannot be tied to it",
    "clubs": []
@@ -24388,30 +24318,9 @@
    "clubs": []
   },
   {
-   "name": "Jack Clarke",
-   "reason": "no 365 athlete at this club carries this name",
-   "clubs": [
-    "إيبسويتش"
-   ]
-  },
-  {
    "name": "Javi Vázquez",
    "reason": "the row carries no club, so a name search hit cannot be tied to it",
    "clubs": []
-  },
-  {
-   "name": "Jean-Claude Girumugisha",
-   "reason": "no 365 athlete at this club carries this name",
-   "clubs": [
-    "الأهلي طرابلس"
-   ]
-  },
-  {
-   "name": "Keito Nakamura",
-   "reason": "no 365 athlete at this club carries this name",
-   "clubs": [
-    "ليون"
-   ]
   },
   {
    "name": "Kristoffer Zachariassen",
@@ -24436,13 +24345,6 @@
    "name": "Luka Juričić",
    "reason": "the row carries no club, so a name search hit cannot be tied to it",
    "clubs": []
-  },
-  {
-   "name": "Muaid El Lafi",
-   "reason": "no 365 athlete at this club carries this name",
-   "clubs": [
-    "الأهلي طرابلس"
-   ]
   },
   {
    "name": "Niklas Castro",

@@ -1003,6 +1003,18 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         if key_has_time(rec.get('match_key')):
             usable.append(rec)
             continue
+        if (rec.get('status') or '') == 'postponed':
+            # Owner 2026-12-07 (parent): a postponed fixture with no announced kickoff is a real match with a real
+            # state, and holding it out of matches[] does not protect the app from an odd key - it deletes a match the
+            # user is looking for. He knows it is postponed; what he must not find is nothing at all. So it is
+            # published, flagged, and the reason stays in held[] as a record rather than as a gate.
+            rec['kickoff_time_unknown'] = True
+            usable.append(rec)
+            held = [h for h in held if h.get('match_key') != rec.get('match_key')]
+            held.append({'match_key': rec.get('match_key'),
+                         'reason': 'postponed with no announced kickoff: published with kickoff_time_unknown, '
+                                   'the key still carries no time'})
+            continue
         held = [h for h in held if h.get('match_key') != rec.get('match_key')]
         held.append({'match_key': rec.get('match_key'),
                      'reason': 'match_key carries no kickoff time (the source has not announced one)',

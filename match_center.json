@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T01:10:19Z",
+ "updated_at": "2026-12-07T01:14:46Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -18740,6 +18740,12 @@
     ],
     "away": [
      {
+      "player": "فيليب تيتز",
+      "minute": 2,
+      "type": "goal",
+      "photo": null
+     },
+     {
       "player": "Lee Jae-Sung",
       "minute": 83,
       "type": "goal",
@@ -19596,6 +19602,12 @@
    "stadium_ar": "الملعب الشرفي بمكناس",
    "scorers": {
     "home": [
+     {
+      "player": "أنس المهراوي",
+      "minute": 16,
+      "type": "goal",
+      "photo": null
+     },
      {
       "player": "Adil Rhaili",
       "minute": 37,
@@ -20739,6 +20751,12 @@
      {
       "player": "Jalen Jones",
       "minute": 61,
+      "type": "goal",
+      "photo": null
+     },
+     {
+      "player": "كاليب أوكولي",
+      "minute": 89,
       "type": "goal",
       "photo": null
      }
@@ -22823,6 +22841,12 @@
       "minute": 37,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/114962"
+     },
+     {
+      "player": "دونوفان باينز",
+      "minute": 43,
+      "type": "goal",
+      "photo": null
      }
     ]
    },
@@ -23328,24 +23352,30 @@
    "scorers": {
     "home": [
      {
-      "player": "Romano Floriani",
+      "player": "رومانو فلورياني",
       "minute": 35,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/106797"
+      "photo": null
      },
      {
-      "player": "Mattia Zaccagni",
+      "player": "ماتيا زاكاني",
       "minute": 46,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/38259"
+      "photo": null
      }
     ],
     "away": [
      {
-      "player": "Nikola Krstovic",
+      "player": "فرانك كيسي",
+      "minute": 20,
+      "type": "penalty_goal",
+      "photo": null
+     },
+     {
+      "player": "نيكولا كرستوفيتش",
       "minute": 27,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/70313"
+      "photo": null
      }
     ]
    },
@@ -23528,10 +23558,10 @@
     "home": [],
     "away": [
      {
-      "player": "Serhou Guirassy",
+      "player": "سيرو جيراسي",
       "minute": 19,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/38053"
+      "photo": null
      }
     ]
    },
@@ -23752,48 +23782,48 @@
    "scorers": {
     "home": [
      {
-      "player": "Esteban Lepaul",
+      "player": "استيبان ليبول",
       "minute": 34,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/151512"
+      "photo": null
      },
      {
-      "player": "Eliezer Mayenda",
+      "player": "إيليزر ماييدا",
       "minute": 37,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/115435"
+      "photo": null
      },
      {
-      "player": "Esteban Lepaul",
+      "player": "استيبان ليبول",
       "minute": 72,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/151512"
+      "photo": null
      },
      {
-      "player": "Arnaud Nordin",
+      "player": "ارنو نوردين",
       "minute": 90,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/45489"
+      "photo": null
      }
     ],
     "away": [
      {
-      "player": "Giovani Versini",
+      "player": "جيوفاني فيرسيني",
       "minute": 23,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/218553"
+      "photo": null
      },
      {
-      "player": "Ludovic Ajorque",
+      "player": "لودوفيتش أجورك",
       "minute": 78,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/60318"
+      "photo": null
      },
      {
-      "player": "Gautier Lloris",
+      "player": "جوتيير لوريس",
       "minute": 90,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v39/Athletes/2163"
+      "photo": null
      }
     ]
    },
@@ -23852,10 +23882,10 @@
    "scorers": {
     "home": [
      {
-      "player": "Pierre-Emile Hojbjerg",
+      "player": "بيير اميل هوبيرج",
       "minute": 90,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v72/Athletes/1841"
+      "photo": null
      }
     ],
     "away": []
@@ -24419,30 +24449,36 @@
       "photo": null
      },
      {
-      "player": "Greg Olley",
+      "player": "جريج اولي",
       "minute": 57,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v1/Athletes/44617"
+      "photo": null
      }
     ],
     "away": [
      {
-      "player": "Jordan Clark",
+      "player": "جوردن كلارك",
       "minute": 10,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v31/Athletes/80633"
-     },
-     {
-      "player": "A. Lang",
-      "minute": 18,
       "type": "goal",
       "photo": null
      },
      {
-      "player": "Jamie Donley",
+      "player": "A. Lang",
+      "minute": 18,
+      "type": "own_goal",
+      "photo": null
+     },
+     {
+      "player": "كالوم مارشال",
+      "minute": 50,
+      "type": "goal",
+      "photo": null
+     },
+     {
+      "player": "جيمي دونلي",
       "minute": 55,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v14/Athletes/142280"
+      "photo": null
      }
     ]
    },
@@ -24493,30 +24529,30 @@
    "scorers": {
     "home": [
      {
-      "player": "Jordan Gibson",
+      "player": "جوردان جيبسون",
       "minute": 20,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v25/Athletes/138178"
+      "photo": null
      },
      {
       "player": "Matúš Holíček",
       "minute": 85,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/141773"
-     },
-     {
-      "player": "Adrien Thibaut",
-      "minute": 101,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/183856"
+      "photo": null
      }
     ],
     "away": [
      {
-      "player": "Alex Mitchell",
+      "player": "ماثياس روس",
+      "minute": 48,
+      "type": "goal",
+      "photo": null
+     },
+     {
+      "player": "اليكس ميتشل",
       "minute": 55,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/138375"
+      "photo": null
      }
     ]
    },
@@ -24622,54 +24658,54 @@
    "scorers": {
     "home": [
      {
-      "player": "Dusan Vlahović",
+      "player": "دوشان فلاهوفيتش",
       "minute": 19,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/56096"
+      "photo": null
      },
      {
-      "player": "Fabio Miretti",
+      "player": "فابيو ميريتي",
       "minute": 70,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/105325"
+      "photo": null
      },
      {
-      "player": "Oh Hyeon-Gyu",
+      "player": "أوه هيون جيو",
       "minute": 73,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/79888"
+      "photo": null
      },
      {
-      "player": "Fabio Miretti",
+      "player": "فابيو ميريتي",
       "minute": 83,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/105325"
+      "photo": null
      },
      {
-      "player": "Fabio Miretti",
+      "player": "فابيو ميريتي",
       "minute": 88,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/105325"
+      "photo": null
      },
      {
-      "player": "Oh Hyeon-Gyu",
+      "player": "أوه هيون جيو",
       "minute": 90,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/79888"
+      "photo": null
      }
     ],
     "away": [
      {
-      "player": "Mohamed Bayo",
+      "player": "محمد بايو",
       "minute": 53,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v58/Athletes/80119"
+      "photo": null
      },
      {
-      "player": "Mohamed Bayo",
+      "player": "محمد بايو",
       "minute": 76,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v58/Athletes/80119"
+      "photo": null
      }
     ]
    },
@@ -24721,22 +24757,22 @@
    "scorers": {
     "home": [
      {
-      "player": "Mohamed Salah",
+      "player": "محمد صلاح",
       "minute": 10,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v91/Athletes/1439"
+      "photo": null
      },
      {
-      "player": "Ali Habesoglu",
+      "player": "علي هابيسو أوغلو",
       "minute": 24,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/231487"
+      "photo": null
      },
      {
-      "player": "Paul Onuachu",
+      "player": "بول أوناتشو",
       "minute": 90,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v52/Athletes/38965"
+      "photo": null
      }
     ],
     "away": []
@@ -24909,22 +24945,28 @@
    "scorers": {
     "home": [
      {
-      "player": "Tolu Arokodare",
+      "player": "تولو أروكوداري",
       "minute": 39,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v53/Athletes/81278"
+      "photo": null
      },
      {
-      "player": "Tolu Arokodare",
+      "player": "تولو أروكوداري",
       "minute": 45,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v53/Athletes/81278"
+      "photo": null
      },
      {
-      "player": "Julian Brandt",
+      "player": "جوليان براندت",
       "minute": 66,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v59/Athletes/1830"
+      "photo": null
+     },
+     {
+      "player": "ريان بونيدا",
+      "minute": 78,
+      "type": "goal",
+      "photo": null
      }
     ],
     "away": []
@@ -25271,10 +25313,10 @@
    "scorers": {
     "home": [
      {
-      "player": "Oumar Diakité",
+      "player": "عمر دياكيتي",
       "minute": 75,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/110915"
+      "photo": null
      }
     ],
     "away": []
@@ -25891,24 +25933,30 @@
    "scorers": {
     "home": [
      {
-      "player": "Béchir Yacoub",
-      "minute": 60,
+      "player": "بشير يعقوب",
+      "minute": 61,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/132444"
+      "photo": null
      },
      {
-      "player": "Rayane Azzouz",
+      "player": "ريان عزوز",
       "minute": 63,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/246678"
+      "photo": null
      }
     ],
     "away": [
      {
-      "player": "Oussama Bahri",
+      "player": "محمد ريان الحمروني",
+      "minute": 42,
+      "type": "goal",
+      "photo": null
+     },
+     {
+      "player": "أسامة بحري",
       "minute": 66,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/135115"
+      "photo": null
      }
     ]
    },
@@ -26421,22 +26469,22 @@
    "scorers": {
     "home": [
      {
-      "player": "Billel Messaoudi",
+      "player": "بلال مسعودي",
       "minute": 14,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/105469"
+      "type": "penalty_goal",
+      "photo": null
      },
      {
-      "player": "Badis Bouamama",
+      "player": "باديس بوعمامة",
       "minute": 62,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/219397"
+      "photo": null
      },
      {
-      "player": "Ayoub Sadahine",
+      "player": "أيوب صداحين",
       "minute": 76,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/182615"
+      "photo": null
      }
     ],
     "away": []
@@ -26774,22 +26822,22 @@
    "scorers": {
     "home": [
      {
-      "player": "Georgios Koutsias",
+      "player": "جورج كوتسياس",
       "minute": 45,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/81782"
+      "photo": null
      },
      {
-      "player": "Georgios Koutsias",
+      "player": "جورج كوتسياس",
       "minute": 75,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/81782"
+      "type": "penalty_goal",
+      "photo": null
      },
      {
-      "player": "Tamás Szűcs",
+      "player": "تاماش سوتش",
       "minute": 90,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/176246"
+      "photo": null
      }
     ],
     "away": [
@@ -26797,7 +26845,7 @@
       "player": "Paulinho",
       "minute": 79,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/127143"
+      "photo": null
      }
     ]
    },
@@ -31263,7 +31311,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T01:10:18.412Z"
+    "as_of": "2026-12-07T01:14:46.341Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -31280,7 +31328,7 @@
    ],
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T01:10:18.412Z",
+   "read_at_utc": "2026-12-07T01:14:46.341Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -32471,6 +32519,68 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": []
+  },
+  {
+   "alias_patch": null,
+   "away_ar": "ستيلينبوش",
+   "away_fotmob_id": null,
+   "away_team_id": null,
+   "away_team_id_refused": null,
+   "away_team_id_source": null,
+   "broadcast_scope": null,
+   "canon": null,
+   "channel_alt": null,
+   "channel_ar": null,
+   "channel_disputed": null,
+   "channel_others": [],
+   "channel_primary": null,
+   "commentator_ar": null,
+   "commentators": null,
+   "competition_ar": "دوري جنوب إفريقيا الممتاز",
+   "competition_full_ar": null,
+   "competition_note": null,
+   "date": "2026-12-08",
+   "fix": null,
+   "home_ar": "أورلاندو بايرتس",
+   "home_fotmob_id": null,
+   "home_team_id": null,
+   "home_team_id_refused": null,
+   "home_team_id_source": null,
+   "kickoff_conflict": null,
+   "kickoff_conflict_source": null,
+   "kickoff_source": null,
+   "kickoff_utc": null,
+   "legacy_keys": [
+    "2026-12-08|NA|had607ef5|h7070a0d7",
+    "2026-12-05|NA|had607ef5|h7070a0d7",
+    "postponed|2026-12-05|orlando-pirates|stellenbosch"
+   ],
+   "match_key": "2026-12-08|NA|had607ef5|h7070a0d7",
+   "match_key_previous": null,
+   "merged_keys": null,
+   "minute": null,
+   "minute_stale": null,
+   "note": null,
+   "opponent_conflict": null,
+   "read_at_utc": null,
+   "referee_ar": null,
+   "round_ar": null,
+   "score": null,
+   "score_away": null,
+   "score_home": null,
+   "scorers": {
+    "home": [],
+    "away": []
+   },
+   "source": null,
+   "source_url": null,
+   "stadium_ar": null,
+   "state": null,
+   "stats": null,
+   "status": "postponed",
+   "status_note": null,
+   "team_id_note": null,
+   "kickoff_time_unknown": true
   }
  ],
  "commentators_checked_at": "2026-12-05T23:01:56Z",
@@ -32517,68 +32627,7 @@
   },
   {
    "match_key": "2026-12-08|NA|had607ef5|h7070a0d7",
-   "reason": "match_key carries no kickoff time (the source has not announced one)",
-   "row": {
-    "alias_patch": null,
-    "away_ar": "ستيلينبوش",
-    "away_fotmob_id": null,
-    "away_team_id": null,
-    "away_team_id_refused": null,
-    "away_team_id_source": null,
-    "broadcast_scope": null,
-    "canon": null,
-    "channel_alt": null,
-    "channel_ar": null,
-    "channel_disputed": null,
-    "channel_others": [],
-    "channel_primary": null,
-    "commentator_ar": null,
-    "commentators": null,
-    "competition_ar": "دوري جنوب إفريقيا الممتاز",
-    "competition_full_ar": null,
-    "competition_note": null,
-    "date": "2026-12-08",
-    "fix": null,
-    "home_ar": "أورلاندو بايرتس",
-    "home_fotmob_id": null,
-    "home_team_id": null,
-    "home_team_id_refused": null,
-    "home_team_id_source": null,
-    "kickoff_conflict": null,
-    "kickoff_conflict_source": null,
-    "kickoff_source": null,
-    "kickoff_utc": null,
-    "legacy_keys": [
-     "2026-12-08|NA|had607ef5|h7070a0d7",
-     "2026-12-05|NA|had607ef5|h7070a0d7",
-     "postponed|2026-12-05|orlando-pirates|stellenbosch"
-    ],
-    "match_key": "2026-12-08|NA|had607ef5|h7070a0d7",
-    "match_key_previous": null,
-    "merged_keys": null,
-    "minute": null,
-    "minute_stale": null,
-    "note": null,
-    "opponent_conflict": null,
-    "read_at_utc": null,
-    "referee_ar": null,
-    "round_ar": null,
-    "score": null,
-    "score_away": null,
-    "score_home": null,
-    "scorers": {
-     "home": [],
-     "away": []
-    },
-    "source": null,
-    "source_url": null,
-    "stadium_ar": null,
-    "state": null,
-    "stats": null,
-    "status": "postponed",
-    "status_note": null,
-    "team_id_note": null
-   }
+   "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ]
 }

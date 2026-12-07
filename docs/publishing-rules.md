@@ -199,3 +199,14 @@ One imprecision to fix next time somebody touches the scorer vocabulary: a goal 
 game page, not from a live tick. `page_read_365` belongs in the vocabulary for exactly this. It is not urgent because the
 row carries the whole provenance itself (`source`, `url`, `athlete_id`, `sub_type_365`, `verified_by`), so the state is not
 the only thing saying where the goal came from.
+
+## Two things to fix, recorded rather than done
+
+`match_scorers.json`'s own `updated` field read `2026-12-05T22:18:19Z` while the file was published at `00:49Z`: the
+stamp inside the file does not move with the publish. A file that lies about its own age is worse than one with no stamp,
+because a reader trusts it.
+
+On the 244 finished keys the coverage baseline was measured on, both-sides scorers went 125 -> 127 and one-side went
+98 -> 107 while the empty band fell 21 -> 10. The empty band falling is the win; the one-sided band growing by 9 is what
+happens when a source reports the goals for one side of a match and not the other. Not a regression, and worth knowing
+before anyone reads the totals as a single number.

@@ -883,14 +883,17 @@ def check_match_scorers(res, rows, ctx):
         for s in r.get("scorers") or []:
             if not isinstance(s, dict):
                 continue
-            if s.get("type") not in TYPES:
+            # Owner 2026-12-07: null means the source did not state what kind of goal it was, and that is a
+            # legitimate value. Accepting only the four words would make inventing one the only way to pass, and
+            # the screen prints no type for these rather than a dash.
+            if s.get("type") is not None and s.get("type") not in TYPES:
                 bad_type.append((key, s.get("player_name_ar"), s.get("type")))
             if s.get("side") not in ("home", "away"):
                 bad_side.append((key, s.get("player_name_ar"), s.get("side")))
             if not str(s.get("player_name_ar") or s.get("player_name") or "").strip():
                 bad_name.append((key, s.get("minute")))
     add_error(res, "scorer_type", len(bad_type),
-              "goal type is not one of normal/penalty/own/disallowed", bad_type)
+              "goal type is neither null (the source did not state it) nor one of normal/penalty/own/disallowed", bad_type)
     add_error(res, "scorer_side", len(bad_side), "goal side is not home or away", bad_side)
     add_error(res, "scorer_name", len(bad_name), "goal carries no player name", bad_name)
     add_error(res, "final_score_shape", len(bad_score), "final_score is not [home, away]", bad_score)

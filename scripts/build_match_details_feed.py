@@ -594,6 +594,18 @@ def main():
             state = 'published' if c['pages_with'] else ('probed_empty' if c['pages_read'] else 'not_probed')
             pub_summary[comp][f] = {'fixtures': c['pages_read'], 'with_field': c['pages_with'], 'state': state}
 
+    # Owner 2026-12-07 (gate): a match_key whose second field is not a time is unusable, because the app splits
+    # the key on the pipe. Same rule as the centre and match_stats: hold the row out with its reason, keep it whole,
+    # and let it walk back in when a kickoff is announced.
+    held_details = {}
+    for mk in list(index_rows):
+        parts = str(mk).split('|')
+        if len(parts) >= 2 and re.match(r'^\d{1,2}:\d{2}$', parts[1].strip()):
+            continue
+        held_details[mk] = index_rows.pop(mk)
+    if held_details:
+        print('held %d match(es) whose key carries no kickoff time: %s' % (len(held_details), ', '.join(held_details)))
+
     counts = {f: sum(1 for r in index_rows.values() if r['has'][f]) for f in
               ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
     counts['city'] = sum(1 for r in index_rows.values() if r['has_city'])
@@ -616,6 +628,8 @@ def main():
                        renderings=sum(len(d.get('renderings') or []) for d in docs.values())),
         'source_publication': pub_summary,
         'matches': index_rows,
+        'held': ({mk: {'reason': 'match_key carries no kickoff time (the source has not announced one)',
+                       'detail': doc} for mk, doc in held_details.items()} if held_details else None),
     }
 
     if write:

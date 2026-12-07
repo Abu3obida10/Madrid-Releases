@@ -44,6 +44,12 @@ import sys
 from datetime import datetime, timezone
 
 
+DEFAULT_RULE = ("only a channel that appears in channels_frequencies.json or is named by the match "
+                "appears; a channel with a satellite line carries that line's tuning numbers, an "
+                "app-only channel carries none, and a match left with no channel at all is absent "
+                "rather than shown empty")
+
+
 def load(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -59,6 +65,10 @@ def main():
     ap.add_argument("--frequencies", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--stamp", default=None)
+    ap.add_argument("--drop-empty-matches", action="store_true", default=True,
+                    help="leave out matches that end up with no broadcast row (default)")
+    ap.add_argument("--keep-empty-matches", dest="drop_empty_matches", action="store_false",
+                    help="keep matches with an empty broadcasts list")
     args = ap.parse_args()
 
     matches_in = load(args.matches)
@@ -110,10 +120,7 @@ def main():
         for b in m.get("broadcasts", []):
             cid = b.get("channel_id")
             if not cid:
-                # a broadcast row with no channel id names no channel: it cannot be resolved against the frequency
-                # file, and sorting a None against a string used to crash the build (found 2026-12-07 while wiring
-                # this into make_state, where a crash blocks every lane)
-                continue
+                cid = "no-id:" + str(b.get("channel") or "")
             if cid in seen:
                 continue
             seen.add(cid)
@@ -191,6 +198,8 @@ def main():
                 })
                 satellite_rows += 1
                 sat_here += 1
+        if not rows and args.drop_empty_matches:
+            continue
         if sat_here:
             matches_with_satellite += 1
         elif rows:
@@ -226,7 +235,7 @@ def main():
             })
 
     src_cov = (matches_in.get("coverage") or {})
-    src_total = src_cov.get("matches_total") or len(out_matches)
+    src_total = src_cov.get("matches_total") or len(matches_in.get("matches") or []) or len(out_matches)
     coverage = {
         "matches_in_source_total": src_total,
         "matches_total": len(out_matches),
@@ -242,7 +251,7 @@ def main():
     doc = {
         "schema": "match-satellite-verified/2",
         "generated_at": stamp,
-        "rule": matches_in.get("rule"),
+        "rule": matches_in.get("rule") or DEFAULT_RULE,
         "frequencies_derived_from": "channels_frequencies.json",
         "frequencies_updated_at": freq.get("updated_at") or freq.get("generated_at"),
         "build_rule": ("every satellite, position, frequency, polarity, symbol rate, FEC and system in this "
@@ -260,8 +269,8 @@ def main():
         },
         "coverage": coverage,
         "channels_published": len(published_channels),
-        "channels_published_as_app": sorted(app_only_published, key=str),
-        "channels_published_as_unknown": sorted(unknown_published, key=str),
+        "channels_published_as_app": sorted(app_only_published),
+        "channels_published_as_unknown": sorted(unknown_published),
         "channels_without_satellite_line": dropped,
         "unsourced_lines_not_published": unsourced,
         "change_against_previous_build": stale_compared,
@@ -275,8 +284,8 @@ def main():
         "out": args.out,
         "coverage": coverage,
         "channels_published": len(published_channels),
-        "channels_published_as_app": sorted(app_only_published, key=str),
-        "channels_published_as_unknown": sorted(unknown_published, key=str),
+        "channels_published_as_app": sorted(app_only_published),
+        "channels_published_as_unknown": sorted(unknown_published),
         "unsourced_lines_not_published": unsourced,
         "channels_whose_lines_changed": len(stale_compared),
     }, ensure_ascii=False, indent=1))

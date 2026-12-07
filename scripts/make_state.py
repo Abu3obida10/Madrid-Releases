@@ -143,6 +143,23 @@ def build():
     return {"schema": 1, "version": 1, "generated_at": old.get("generated_at"), "conflicts": old.get("conflicts", []), "files": files}
 
 if __name__ == "__main__":
+    # The satellite layer is derived from channels_frequencies.json and then checked against it on every build
+    # (owner 2026-12-07). This runs before state.json is built, not after, because state.json records the sha256 of
+    # match_satellite_verified.json: a derive that ran after the hash would leave state.json one build stale and turn
+    # every --check red. A derive or a check that fails stops the build here rather than publishing a disagreement.
+    import subprocess
+    for cmd in ([sys.executable, os.path.join(ROOT, "scripts", "derive_match_satellite.py"),
+                 "--matches", os.path.join(ROOT, "match_channels.json"),
+                 "--frequencies", os.path.join(ROOT, "channels_frequencies.json"),
+                 "--out", os.path.join(ROOT, "match_satellite_verified.json")],
+                [sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"),
+                 os.path.join(ROOT, "match_satellite_verified.json"),
+                 os.path.join(ROOT, "channels_frequencies.json")]):
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.stderr.write(((r.stdout or "") + (r.stderr or ""))[-2000:])
+            print("satellite layer: derive/check failed, nothing written")
+            sys.exit(1)
     new = build()
     sp = os.path.join(ROOT, "state.json")
     old = json.load(open(sp)) if os.path.exists(sp) else {}

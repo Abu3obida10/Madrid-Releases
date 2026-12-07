@@ -42,9 +42,11 @@ class TickerTests(unittest.TestCase):
         self.assertEqual(len(items), 2)
         self.assertGreater(items[0]['published_at'], items[1]['published_at'])
         for it in items:
-            # the data carries the whole title: no ellipsis added here, however long the post is
-            self.assertFalse(it['title_ar'].endswith('…'))
-            self.assertGreater(len(it['title_ar']), 110)
+            # Owner 2026-12-08: the strip shows one line and does not ellipsize, so a long post is cut here at a
+            # word boundary and ends in an ellipsis - the ellipsis is the signal that it was cut, not a defect.
+            self.assertLessEqual(len(it['title_ar']), B.TITLE_MAX)
+            self.assertTrue(it['title_ar'].endswith('...'))
+            self.assertGreater(len(it['title_ar']), 100)
             self.assertTrue(it['id'])
 
     def test_nothing_older_than_the_display_window_is_served(self):

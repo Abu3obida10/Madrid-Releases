@@ -108,3 +108,96 @@ class VideoTagStripTest(unittest.TestCase):
     def test_the_word_inside_a_line_is_not_touched(self):
         title = 'معسكر لمنح رخص تقنية الفيديو لـ25 حكما مصريا'
         self.assertEqual(B.strip_video_tag(title), title)
+
+
+class NextMatchCardTest(unittest.TestCase):
+    """A graphic announcing the next fixture is a listing. A preview story that mentions it is news."""
+
+    def test_the_cards_are_listings(self):
+        for title in ('المباراة القادمة',
+                      'المباراة القادمة: 𝐍𝐄𝐗𝐓 𝐌𝐀𝐓𝐂𝐇 أرسنال ريال مدريد',
+                      '#المباراة القادمة | #NEXT_MATCH',
+                      'المباراه القادمه ريال مدريد ارسنال'):
+            self.assertEqual(B.clip_reason(title), 'listing', title)
+
+    def test_a_preview_story_survives(self):
+        self.assertIsNone(B.clip_reason('ريال مدريد يستعد للمباراة القادمة أمام أرسنال بغيابات مؤثرة'))
+
+
+class BroadcastMarkerOnTheRawLineTest(unittest.TestCase):
+    """A card whose «جدول البث» sits on the second line is still the TV guide."""
+
+    def test_the_card_from_owsr_is_a_listing(self):
+        raw = ('‌ ‌ ‌ ‌ ‌ | دوري أبطال أوروبا | الجولة (6) | 8–9 ديسمبر | جدول البثS.K.Y | تفاصيل أكثر')
+        self.assertEqual(B._raw_pointer_reason(raw), 'listing')
+
+    def test_the_marker_on_a_later_line_counts(self):
+        raw = 'دوري أبطال أوروبا الجولة (6)\nجدول البث والقنوات\nتفاصيل أكثر'
+        self.assertEqual(B._raw_pointer_reason(raw), 'listing')
+
+    def test_the_daily_guide_is_still_caught(self):
+        self.assertEqual(B._raw_pointer_reason('جدول القنوات العربية والعالمية الناقلة لمباريات الاثنين'), 'listing')
+
+    def test_a_real_multi_line_post_is_kept(self):
+        raw = 'الأهلي يفوز على الزمالك في قمة الدوري\nسجل الهدف محمد شريف في الدقيقة 67'
+        self.assertIsNone(B._raw_pointer_reason(raw))
+
+
+class CarryCannotResurrectARawDroppedItemTest(unittest.TestCase):
+    """The carry has only the cleaned title, so a raw-line drop has to be remembered for the rest of the run."""
+
+    def test_the_card_does_not_come_back_through_the_carry(self):
+        now = B.dt.datetime(2026, 12, 7, 18, 0, tzinfo=B.dt.timezone.utc)
+        title = 'دوري أبطال أوروبا الجولة (6)'
+        prev = [{'id': B.item_id(title), 'title_ar': title, 'published_at': '2026-12-07T17:31:50Z',
+                 'source': 'OWSR_3', 'url': 'https://t.me/OWSR_3/1522'}]
+        raw = '\u200c | دوري أبطال أوروبا\n| الجولة (6)\n| 8–9 ديسمبر\n| جدول البثS.K.Y\n| تفاصيل أكثر'
+        out = B.build({'OWSR_3': [('2026-12-07T17:31:50Z', raw)]}, now, prev_items=prev)
+        items = out[0] if isinstance(out, tuple) else out
+        self.assertEqual([i for i in items if i['id'] == prev[0]['id']], [])
+
+
+class RoundFixturesTest(unittest.TestCase):
+    """A fixtures list is a listing; a results round-up is news, and the results word is the guard."""
+
+    def test_the_fixtures_list_is_a_listing(self):
+        for title in ('إليكم مُباريات الجولة ال 10 من بطولة الدوري المصري.',
+                      'مباريات الجولة العاشرة تنطلق غدا'):
+            self.assertEqual(B.clip_reason(title), 'listing', title)
+
+    def test_the_round_up_survives(self):
+        for title in ('نتائج مباريات الجولة العاشرة من الدوري المصري',
+                      'ملخص مباريات الجولة العاشرة',
+                      'أهداف مباريات الجولة العاشرة'):
+            self.assertIsNone(B.clip_reason(title), title)
+
+
+class StandingsCardTest(unittest.TestCase):
+    """A table snapshot is not a story: it opens with ترتيب and says بعد الجولة."""
+
+    def test_the_five_that_were_on_the_strip_are_listings(self):
+        for title in ('جدول ترتيب الدوريات الخمسة الكبرى بعد نهاية الجولات الأسبوعية.',
+                      'ترتيب الاسباني بعد الجولة: 15',
+                      'جدول ترتيب الدوري الإسباني بعد نهاية الجولة الـ15',
+                      'ترتيب الايطالي بعد الجولة: 14',
+                      'ترتيب دورى المحترفين بعد نهاية الجولة الخامسة عشرة من المسابقة',
+                      'ترتيب مباريات الجولة بعد نهاية الجولة العاشرة'):
+            self.assertEqual(B.clip_reason(title), 'listing', title)
+
+    def test_a_standing_that_is_a_story_survives(self):
+        self.assertIsNone(B.clip_reason('ترتيب الأهلي في صدارة الدوري بعد الفوز على الزمالك'))
+
+
+class TitleCapTest(unittest.TestCase):
+    """The strip shows one line and does not ellipsize, so the cut has to happen here, and say so."""
+
+    def test_a_long_line_is_cut_at_a_word_with_an_ellipsis(self):
+        long = ('أحمد عبدالباسط: الاهلي هيغير الاستراتيجية بتاعته في التعاقد مع المحترفين، فكرة انك تجيب '
+                'لعيب من اوروبا ويكون شبع وخلص وياخد فلوس كبيرة')
+        out = B.cap_title(long)
+        self.assertLessEqual(len(out), B.TITLE_MAX)
+        self.assertTrue(out.endswith('...'))
+        self.assertFalse(out.rstrip('...').endswith(' '))
+
+    def test_a_short_line_is_untouched(self):
+        self.assertEqual(B.cap_title('الأهلي يفوز على الزمالك'), 'الأهلي يفوز على الزمالك')

@@ -424,6 +424,28 @@ def strip_video_tag(title):
     return title
 
 
+# Owner 2026-12-08 (parent, from the owner's own screen): "the ticker cuts off suddenly". The longest line on
+# the file was 269 characters - a whole quote from a channel - and the strip shows one line and does not
+# ellipsize, so it ended mid-word with nothing to say it had been cut. The earlier rule here was "never cut for
+# length, the surface ellipsizes on its own"; the screen says it does not. So the cut happens here, at a word
+# boundary, with three dots, and the full text stays in the post the item links to. Three dots, not «…»:
+# Noto Sans Arabic has no U+2026 glyph, and the app's font is not ours to assume - a missing glyph would put a
+# box on the strip instead of a full stop.
+TITLE_MAX = 120
+
+
+def cap_title(title):
+    """One line that ends in an ellipsis when it had to end early, rather than in the middle of a word."""
+    text = (title or '').strip()
+    if len(text) <= TITLE_MAX:
+        return text
+    cut = text[:TITLE_MAX - 3]  # the three dots are part of the line, not an extra
+    space = cut.rfind(' ')
+    if space > TITLE_MAX // 2:
+        cut = cut[:space]
+    return cut.rstrip(' ،,.:؛') + '...'
+
+
 def headline(text):
     """One line from the post, in the post's own words, never cut for length.
 
@@ -453,7 +475,7 @@ def headline(text):
     cleaned = strip_teasers(title)
     if cleaned != title and not reads_as_sentence(cleaned):
         return ''
-    return latin_clean(strip_video_tag(cleaned))[0]
+    return cap_title(latin_clean(strip_video_tag(cleaned))[0])
 
 
 # Owner 2026-12-07 (parent): matching a sport word as a substring let a maritime-port story into the ticker
@@ -734,6 +756,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     """
     cutoff = now - dt.timedelta(hours=WINDOW_H)
     seen, items, log_items = set(), [], []
+    # ids the raw-line rule killed this run: the carry has only the cleaned title, so without this the same
+    # item comes straight back through the carry in the same run
+    raw_dropped = set()
     for name, posts in posts_by_channel.items():
         for row in posts:
             at, text = row[0], row[1]
@@ -765,8 +790,13 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if re.match(r'^د\s*\d', text.strip()) or re.search(r'([\u0600-\u06ff])\1{5,}', text):
                 continue
             title = headline(text)
-            reason = clip_reason(title) or _raw_pointer_reason(text)
+            raw_reason = _raw_pointer_reason(text)
+            reason = clip_reason(title) or raw_reason
             if reason:
+                # the carry has only the cleaned title, so an item the raw-line rule kills has to be remembered
+                # here or it comes straight back through the carry in the same run
+                if raw_reason:
+                    raw_dropped.add(item_id(title))
                 # Owner 2026-12-07 (parent): counted, never silent. A filter that removes a fifth of the file
                 # without saying so looks exactly like a quiet afternoon on the screen below.
                 if clips is not None:
@@ -813,8 +843,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if src.get('filter_sport') and not is_sport(text, strict=True):
                 continue
             title = headline(text)
-            reason = clip_reason(title) or _raw_pointer_reason(text)
+            raw_reason = _raw_pointer_reason(text)
+            reason = clip_reason(title) or raw_reason
             if reason:
+                if raw_reason:
+                    raw_dropped.add(item_id(title))
                 if clips is not None:
                     clips[name] = clips.get(name, 0) + 1
                 if stats is not None:
@@ -852,6 +885,8 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         if not isinstance(old, dict) or old.get('id') in have:
             continue
         if age_minutes(old.get('published_at'), now) > DISPLAY_MINUTES:
+            continue
+        if old.get('id') in raw_dropped:
             continue
         # Owner 2026-12-07 (parent): the filter also runs on what is already on the file. Without this a clip
         # that shipped before the filter existed would sit on the screen for the whole six-hour window, and a
@@ -1273,6 +1308,23 @@ WATCH = ('بث مباشر', 'بث المباراة', 'القنوات الناق�
          'أونلاين', 'روابط اليوم', 'بث اليوم', 'مباشر مباراة')
 # Owner 2026-12-07 (parent): a schedule is not a story. "المباريات المنقولة ليوم الثلاثاء" and "مباريات اليوم"
 # are the TV guide the owner refused, and they carry none of the words that made a line look like a clip.
+# Owner 2026-12-07 (parent): the third costume of the TV guide - a graphic announcing the next fixture, which
+# the listing list never caught because it never says «مباريات اليوم». Measured on the four channels that post
+# them: 1 of 20 posts on RealMadridNewsHD, 1 of 19 on RealMadridWorldHD, 0 on Madrid50k and Ahly_News72 - two
+# worthless items a cycle. Only a title that BEGINS with the phrase: a preview story that mentions the next
+# match mid-sentence is real news and stays.
+_NEXT_MATCH_CARD = re.compile(r'^(?:#\s*)?(?:المباراة القادمة|المباراه القادمه)')
+# Owner 2026-12-07 (parent): "إليكم مباريات الجولة ال 10 من بطولة الدوري المصري" is a fixtures list, and the
+# listing list never had the phrase. The guard is the whole rule: a fixtures list never says نتائج, and a
+# results round-up always does, so a title carrying a results word keeps its place.
+# Owner 2026-12-08 (parent, from the owner's own screen): "ترتيب الدوري الإيطالي بعد الجولة 14 - I don't
+# understand what that means. If you don't have it, why write the phrase at all." Five of these were on the
+# strip at once, from four desks. They all say the same two things: they open with ترتيب, and they say بعد
+# الجولة or بعد نهاية - a table snapshot, with the table inside an image.
+_STANDINGS = re.compile(r'^(?:جدول\s+)?ترتيب\s')
+_STANDINGS_MARKS = ('بعد الجولة', 'بعد نهاية', 'بعد نهايه')
+ROUND_FIXTURES = ('مباريات الجولة', 'مباريات الدور', 'مباريات الأسبوع')
+RESULT_WORDS = ('نتائج', 'أهداف', 'اهداف', 'ملخص', 'ترتيب')
 LISTINGS = ('المباريات المنقولة', 'مباريات اليوم', 'مواعيد المباريات', 'مواعيد مباريات', 'جدول المباريات',
             'جدول مباريات', 'برنامج المباريات', 'مباريات الغد', 'مباريات الأسبوع', 'حصاد مباريات')
 # Owner 2026-12-07 (parent): the ticker is the present. A post about a 2025 shirt, "آخر مرة" or "في مثل هذا
@@ -1375,6 +1427,13 @@ def _year_reads_as_archive(t):
     return False
 
 
+# Owner 2026-12-07 (parent): a broadcast schedule is the TV guide even when its words sit on the second or
+# third line of the post - headline() keeps the first Arabic line, so a card that says «جدول البث» further down
+# looks like a bare competition line. Measured on OWSR_3: 2 of 16 posts carry one of these in the raw text, and
+# only one of them was caught, by «القنوات الناقلة» in the line that survived.
+_BROADCAST_MARKERS = ('جدول البث', 'جدول بث', 'جدول القنوات', 'مواعيد البث', 'مواعيد بث', 'ترددات القنوات')
+
+
 def _raw_pointer_reason(text):
     """A pointer that the teaser strip already took out of the headline.
 
@@ -1385,6 +1444,8 @@ def _raw_pointer_reason(text):
     t = ' '.join(_bare(re.sub(r'[\u200b-\u200f\u061c\u202a-\u202e\ufeff]', ' ', text or '')).split())
     if _SHAHED_POINTER.search(t) and not _EYEWITNESS.search(t):
         return 'watch'
+    if any(m in t for m in _BROADCAST_MARKERS):
+        return 'listing'
     return None
 
 
@@ -1409,6 +1470,13 @@ def clip_reason(title):
         return 'watch'
     if any(w in t for w in WATCH) or _LIVE_WORD.search(t):
         return 'watch'
+    if _NEXT_MATCH_CARD.match(t):
+        return 'listing'
+    if _STANDINGS.match(t) and any(m in t for m in _STANDINGS_MARKS):
+        return 'listing'
+    if (any(p in t for p in ROUND_FIXTURES)
+            and not any(g in t for g in RESULT_WORDS)):
+        return 'listing'
     if any(w in t for w in LISTINGS):
         return 'listing'
     if any(w in t for w in ARCHIVE) or _year_reads_as_archive(t):

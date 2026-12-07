@@ -1,0 +1,40 @@
+# The listing-family queue
+
+Owner 2026-12-07 (parent): the TV-guide family keeps arriving in new costumes, one item a cycle. Shipping a
+patch per costume costs a round trip per line, so they queue here instead:
+
+- **A single item that pollutes the strip badly ships immediately.**
+- **A single item a cycle joins this list** and ships as one patch when the list has three entries, or when a
+  day has passed, whichever comes first.
+
+Each entry carries its measured rate and its proposed guard, so the next person sees what is queued and why
+each one waited. Add the entry before writing the rule; the number is the reason it waits.
+
+## Shipped
+
+| Date | Shape | Example | Measured rate | Guard | Shipped in |
+|---|---|---|---|---|---|
+| 2026-12-07 | next-match card | «المباراة القادمة: 𝐍𝐄𝐗𝐓 𝐌𝐀𝐓𝐂𝐇 أرسنال ريال مدريد» | 1 of 20 and 1 of 19 posts on two Real Madrid channels, 0 on Madrid50k and Ahly_News72 — 2 items a cycle | a title that *begins* with «المباراة القادمة» / «المباراه القادمه» is a listing | v7 |
+| 2026-12-07 | broadcast schedule below the first line | «دوري أبطال أوروبا الجولة (6)» whose post says «جدول البث» on line 5 | 1 of 16 posts on OWSR_3 | raw-line markers: جدول البث، جدول بث، جدول القنوات، مواعيد البث، مواعيد بث، ترددات القنوات | v8 |
+| 2026-12-08 | standings card, five at once | «ترتيب الاسباني بعد الجولة: 15»، «جدول ترتيب الدوري الإسباني بعد نهاية الجولة الـ15» | 5 items across 4 desks in one cycle (d_s29 ×2، yallakora، sport_news_6، youm7_sport); 1 was on the served strip when the owner opened the app, the other 4 had aged past the 6-hour window | a title that begins with «ترتيب» / «جدول ترتيب» and carries «بعد الجولة» / «بعد نهاية» is a listing | v10 - shipped immediately: the owner saw it on his own screen, so it was polluting, not queuing |
+| 2026-12-07 | round fixtures list | «إليكم مُباريات الجولة ال 10 من بطولة الدوري المصري.» | 1 item a cycle, 1 desk (Offsideahdaff); 1 of 16 on OWSR_3 already caught by `watch` | «مباريات الجولة / الدور / الأسبوع» is a listing **unless** the title carries a results word: نتائج، أهداف، اهداف، ملخص، ترتيب | v9 |
+
+## Queued
+
+| Date seen | Shape | Example | Measured rate | Proposed guard | Status |
+|---|---|---|---|---|---|
+| 2026-12-07 | bare competition line, no story, no broadcast word | «دوري أبطال أوروبا الجولة (6)» with nothing else | 1 item a cycle, 1 desk | rejected by the owner: a headline with no verb can still be a real round-up | not doing it |
+
+## Not a listing rule: the length cap
+
+The owner's "the ticker cuts off suddenly" is not a listing shape, but it belongs here because it is the other
+thing the strip says about a post. The strip draws one line and does not ellipsize, so a 269-character channel
+quote ended mid-word. `TITLE_MAX = 120` cuts at a word boundary and appends «…», so a cut line looks cut. It is
+not a filter: nothing is dropped, and the full text stays in the post the item links to.
+
+## Why the guard words matter
+
+Every rule above is a marker, not a shape guess. The two times a shape was proposed — "no verb" and "only a
+competition and a round" — the owner refused it, because a real round-up can look like a card and the cost of
+keeping one junk item is lower than the cost of dropping one real story. When a new costume appears, look for
+the word the card says about itself: «جدول البث», «المباراة القادمة», «إليكم مباريات». That word is the rule.

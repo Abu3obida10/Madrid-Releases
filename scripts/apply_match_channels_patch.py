@@ -1,0 +1,256 @@
+"""Apply a matcher's match_channels patch: a corrected kickoff re-keys its row in place.
+
+Owner 2026-12-07: match_key is `utc date|HH:MM|ys id|ys id`, so correcting a kickoff time mints a new key. The
+append path (fixture_layer_merge.py) would then publish the corrected fixture beside the wrong one - two rows for
+one match, one of them at a time nobody plays. So a correction never appends: it moves the existing row onto the new
+key, keeps the retired key in legacy_keys, and carries the new time's provenance. A retired key can never come back:
+both this script and the append path refuse a key that any row lists in legacy_keys or that the patch's key_map names.
+
+Only the time and its provenance move. A correction says nothing about a channel, a crest, a commentator or a match
+state, so those fields stay exactly as the row already had them - the patch row's empty pairs/broadcasts are not an
+instruction to clear a stated channel.
+
+Refusals are whole-patch: one bad correction lands none of them. Applying the same patch twice is a no-op, not a
+second edit.
+"""
+import json
+import os
+import re
+
+KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|(ys:\d+)\|(ys:\d+)$')
+ISO = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
+
+# what a correction may write: when the fixture is played, and how that time was established
+CORRECTED = ('date', 'kickoff_utc', 'kickoff_gmt', 'match_key', 'canon', 'key_basis',
+             'kickoff_source', 'kickoff_sources', 'kickoff_source_count', 'kickoff_agreement',
+             'kickoff_state', 'kickoff_conflict', 'kickoff_conflict_source')
+
+
+def _pair(key):
+    m = KEY.match(str(key or ''))
+    return (m.group(3), m.group(4)) if m else (None, None)
+
+
+def retired_keys(feed):
+    """Every key that has been moved away from: a row's legacy_keys, its rekeyed_from, its rejected keys, and
+    the patch file's key_map."""
+    out = set()
+    for m in feed.get('matches') or []:
+        for k in m.get('legacy_keys') or []:
+            out.add(k)
+        if m.get('rekeyed_from'):
+            out.add(m['rekeyed_from'])
+        for j in m.get('rejected_legacy_keys') or []:
+            if isinstance(j, dict) and j.get('key'):
+                out.add(j['key'])
+    return out
+
+
+def apply_patch(feed, patch):
+    """Apply patch to feed in place. Returns the counts and every refusal; a refusal changes nothing."""
+    out = {'before': len(feed.get('matches') or []), 'rekeyed': 0, 'appended': 0, 'skipped': 0, 'problems': []}
+    rows = feed.setdefault('matches', [])
+    by_key = {m.get('match_key'): m for m in rows}
+    key_map = dict(patch.get('key_map') or {})
+    retired = retired_keys(feed) | set(key_map)
+    problems = []
+
+    def bad(msg):
+        problems.append(msg)
+
+    for c in patch.get('corrections') or []:
+        old_key, new_key, row = c.get('retired_key'), c.get('new_key'), c.get('row') or {}
+        if not KEY.match(str(old_key or '')) or not KEY.match(str(new_key or '')):
+            bad('%s -> %s: a key is not the id-pair shape' % (old_key, new_key)); continue
+        if _pair(old_key) != _pair(new_key):
+            bad('%s -> %s: the two keys name different clubs' % (old_key, new_key)); continue
+        if str(row.get('match_key')) != str(new_key):
+            bad('%s: the patch row carries key %r' % (new_key, row.get('match_key'))); continue
+        ko = str(row.get('kickoff_utc') or '')
+        m = KEY.match(new_key)
+        if not ISO.match(ko) or ko[:10] != m.group(1) or ko[11:16] != m.group(2):
+            bad('%s: kickoff_utc %r disagrees with the new key' % (new_key, ko)); continue
+        old = by_key.get(old_key)
+        if old is None:
+            cur = by_key.get(new_key)
+            already = cur is not None and (
+                old_key in (cur.get('legacy_keys') or [])
+                or cur.get('rekeyed_from') == old_key
+                or any(isinstance(j, dict) and j.get('key') == old_key
+                       for j in cur.get('rejected_legacy_keys') or []))
+            if already:
+                out['skipped'] += 1     # this correction is already in the file
+                continue
+            bad('%s: no row carries the retired key' % old_key); continue
+        if new_key in by_key:
+            bad('%s: a row already carries the new key' % new_key); continue
+        for side in ('home_slug', 'away_slug'):
+            want = row.get(side)
+            if want and old.get(side) and want != old.get(side):
+                bad('%s: %s is %r on the row and %r in the patch' % (new_key, side, old.get(side), want)); continue
+        out['rekeyed'] += 1
+
+    fresh = list(patch.get('new_rows') or [])
+    if patch.get('new_row'):
+        fresh.insert(0, patch['new_row'])
+    # one row per key, first wins: a patch that names the same fixture twice appends it once
+    seen_fresh, uniq = set(), []
+    for nr in fresh:
+        k = str((nr.get('row') or {}).get('match_key') or '')
+        if k in seen_fresh:
+            continue
+        seen_fresh.add(k)
+        uniq.append(nr)
+    fresh = uniq
+    for nr in fresh:
+        row = nr.get('row') or {}
+        k = str(row.get('match_key') or '')
+        if not KEY.match(k):
+            bad('new row: key %r is not the id-pair shape' % k); continue
+        if k in by_key:
+            out['skipped'] += 1
+            continue
+        if k in retired:
+            bad('new row: %s is a retired key' % k); continue
+        ko = str(row.get('kickoff_utc') or '')
+        m = KEY.match(k)
+        if not ISO.match(ko) or ko[:10] != m.group(1) or ko[11:16] != m.group(2):
+            bad('new row: kickoff_utc %r disagrees with its key' % ko); continue
+        if not str(row.get('home_name_ar') or '').strip() or not str(row.get('away_name_ar') or '').strip():
+            bad('new row: a club name is missing'); continue
+        out['appended'] += 1
+
+    if problems:
+        out['problems'] = problems
+        out['rekeyed'] = out['appended'] = out['skipped'] = 0
+        return out
+
+    # nothing is refused, so the edits land
+    for c in patch.get('corrections') or []:
+        old_key, new_key, row = c['retired_key'], c['new_key'], c['row']
+        old = by_key.get(old_key)
+        if old is None:
+            continue                    # already applied, counted as a skip above
+        # the retired key names the OLD time, so it cannot be a legacy key: legacy_keys promises the same kickoff
+        # as the row that carries it (tests/test_legacy_key_kickoff.py). It is kept where a moved key belongs -
+        # rekeyed_from, the patch's key_map, and rejected_legacy_keys with the reason.
+        rejected = list(old.get('rejected_legacy_keys') or [])
+        if not any(isinstance(j, dict) and j.get('key') == old_key for j in rejected):
+            rejected.append({'key': old_key,
+                             'why': 'retired by a kickoff correction to %s; the old key names the old time'
+                                    % str(row.get('kickoff_utc') or new_key)})
+        for f in CORRECTED:
+            if row.get(f) is not None:
+                old[f] = row[f]
+        old['match_key'] = new_key
+        old['rejected_legacy_keys'] = rejected
+        old['rekeyed_from'] = old_key
+        by_key.pop(old_key, None)
+        by_key[new_key] = old
+        retired.add(old_key)
+    for nr in fresh:
+        row = nr['row']
+        if row['match_key'] in by_key:
+            continue
+        rows.append(row)
+        by_key[row['match_key']] = row
+    out['after'] = len(rows)
+    return out
+
+
+
+def apply_centre(centre, patch):
+    """Move the same keys in match_center.json: the app joins the centre to the fixture it clicked."""
+    out = {'moved': 0, 'absent': 0}
+    rows = centre.get('matches') or []
+    by_key = {r.get('match_key'): r for r in rows}
+    for c in patch.get('corrections') or []:
+        old_key, new_key, row = c.get('retired_key'), c.get('new_key'), c.get('row') or {}
+        if old_key not in by_key:
+            out['absent'] += 1
+            continue
+        if new_key in by_key:
+            continue
+        r = by_key.pop(old_key)
+        r['match_key'] = new_key
+        r['date'] = row.get('date') or str(row.get('kickoff_utc') or '')[:10]
+        r['kickoff_utc'] = row.get('kickoff_utc')
+        if 'canon' in r:
+            r['canon'] = row.get('canon')
+        rejected = list(r.get('rejected_legacy_keys') or [])
+        if not any(isinstance(j, dict) and j.get('key') == old_key for j in rejected):
+            rejected.append({'key': old_key,
+                             'why': 'retired by a kickoff correction to %s; the old key names the old time'
+                                    % str(row.get('kickoff_utc') or new_key)})
+        r['rejected_legacy_keys'] = rejected
+        r['rekeyed_from'] = old_key
+        by_key[new_key] = r
+        out['moved'] += 1
+    return out
+
+
+def apply_stats(stats, patch):
+    """Move the same keys in match_stats.json and repoint its key_map, so a stats row is not orphaned."""
+    out = {'moved': 0, 'absent': 0}
+    rows = stats.get('matches') or []
+    by_key = {r.get('match_key'): r for r in rows}
+    km = stats.setdefault('key_map', {})
+    for c in patch.get('corrections') or []:
+        old_key, new_key, row = c.get('retired_key'), c.get('new_key'), c.get('row') or {}
+        if old_key not in by_key:
+            out['absent'] += 1
+            km.pop(old_key, None)
+            continue
+        if new_key in by_key:
+            continue
+        r = by_key.pop(old_key)
+        r['match_key'] = new_key
+        if row.get('kickoff_utc'):
+            r['kickoff_utc'] = row['kickoff_utc']
+        r['rekeyed_from'] = old_key
+        km[old_key] = new_key
+        by_key[new_key] = r
+        out['moved'] += 1
+    return out
+
+
+def main(argv):
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--patch', required=True)
+    ap.add_argument('--root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    a = ap.parse_args(argv)
+    p = os.path.join(a.root, 'match_channels.json')
+    feed = json.load(open(p, encoding='utf-8'))
+    patch = json.load(open(a.patch, encoding='utf-8'))
+    res = apply_patch(feed, patch)
+    print(json.dumps({k: res[k] for k in ('before', 'after', 'rekeyed', 'appended', 'skipped') if k in res}))
+    for x in res['problems'][:20]:
+        print('  !', x)
+    if res['problems']:
+        return 1
+    import sys
+    sys.path.insert(0, os.path.join(a.root, 'scripts'))
+    from feed_stamp import save_feed
+    if res['rekeyed'] or res['appended']:
+        changed, stamp = save_feed(p, feed)
+        print('channels changed:', changed, '| marker', stamp)
+    else:
+        print('channels already carry the patch')
+    # the centre and the stats are keyed by the same string: a correction that stops at match_channels leaves the
+    # app's detail screen pointing at a key nothing else carries
+    for name, fn in (('match_center.json', apply_centre), ('match_stats.json', apply_stats)):
+        q = os.path.join(a.root, name)
+        if not os.path.exists(q):
+            continue
+        doc = json.load(open(q, encoding='utf-8'))
+        side = fn(doc, patch)
+        print(name, side)
+        if side['moved']:
+            ch, st = save_feed(q, doc)
+            print('  changed:', ch, '| marker', st)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main(None if len(__import__('sys').argv) < 2 else __import__('sys').argv[1:]))

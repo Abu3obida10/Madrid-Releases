@@ -9,7 +9,12 @@ commentator or lineup fill can ever reach.
 
 The rules, in code rather than in prose:
   append only     a row whose key is already in the file is skipped, never merged into an existing row
-  never re-key    an existing row is not touched, whatever the layer says about it
+  re-key a move   the SAME id pair under a DIFFERENT time is a correction, not a new fixture: the existing row takes
+                  the new key, its kickoff and canon move with it, and the retired key is kept in legacy_keys. Owner
+                  2026-12-07: four round-13 fixtures sat at 15:00Z where every source said 18:00Z, and appending the
+                  correction beside them would have published two rows for one fixture. A count that rises by more
+                  than the genuinely new fixtures means this path did not run.
+  never invent    an existing row is not otherwise touched: no name, channel, id or country is written from the layer
   fail closed     one invalid row refuses the WHOLE layer and appends nothing: a half-merged layer is worse than none
   key shape       <utc date>|<utc HH:MM>|ys:<home id>|ys:<away id>, and the key's date and time must equal the row's own
                   kickoff_utc. The key time is UTC, not Cairo: a Cairo key is two hours wrong on every row, which is the
@@ -107,19 +112,64 @@ def to_row(r):
     }
 
 
+def id_pair(match_key):
+    m = KEY.match(str(match_key or ''))
+    return (m.group(3), m.group(4)) if m else (None, None)
+
+
+# the fields a correction carries: the time it moves to, and the provenance of that time
+CORRECTION_FIELDS = ('date', 'kickoff_utc', 'canon', 'status', 'status_ar', 'kickoff_state',
+                     'kickoff_source', 'country_source', 'fixture_layer_source')
+
+
 def merge(feed, layer):
-    """Append the layer's new rows to feed in place. Returns the three numbers, every run."""
-    out = {'appended': 0, 'skipped': 0, 'refused': len(layer.get('refused') or []), 'problems': []}
+    """Append the layer's new rows to feed in place, and re-key a row whose time it corrects."""
+    out = {'appended': 0, 'skipped': 0, 'rekeyed': 0, 'retired': 0, 'refused': len(layer.get('refused') or []), 'problems': []}
     out['problems'] = validate(layer, feed)
     if out['problems']:
         return out
     have = {m.get('match_key') for m in feed.get('matches') or []}
+    by_pair = {}
+    moved_away = set()
+    for m in feed.get('matches') or []:
+        by_pair.setdefault(id_pair(m.get('match_key')), m)
+        for k in m.get('legacy_keys') or []:
+            moved_away.add(k)
+        if m.get('rekeyed_from'):
+            moved_away.add(m['rekeyed_from'])
     for r in layer.get('rows') or []:
-        if r.get('match_key') in have:
+        k = r.get('match_key')
+        if k in have:
             out['skipped'] += 1
             continue
+        if k in moved_away:
+            # owner 2026-12-07: a key a row has been moved away from is not a new fixture. Without this a
+            # resurfaced seed re-opens the duplicate the re-key path closed, which is the whole bug.
+            out['retired'] += 1
+            continue
+        pair = id_pair(k)
+        old = by_pair.get(pair) if pair[0] else None
+        if old is not None:
+            # the same fixture under a different time: a correction, not a second fixture
+            retired = old.get('match_key')
+            legacy = list(old.get('legacy_keys') or [])
+            if retired not in legacy:
+                legacy.append(retired)
+            old['legacy_keys'] = legacy
+            new = to_row(r)
+            for f in CORRECTION_FIELDS:
+                if new.get(f) is not None:
+                    old[f] = new[f]
+            old['match_key'] = k
+            old['rekeyed_from'] = retired
+            have.add(k)
+            have.discard(retired)
+            by_pair[pair] = old
+            out['rekeyed'] += 1
+            continue
         feed['matches'].append(to_row(r))
-        have.add(r['match_key'])
+        have.add(k)
+        by_pair[pair] = feed['matches'][-1]
         out['appended'] += 1
     return out
 

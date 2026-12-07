@@ -86,6 +86,31 @@ class Merge(unittest.TestCase):
         res = M.merge({"matches": []}, layer([], refused=[{"reason": "not men's football"}] * 25))
         self.assertEqual(res["refused"], 25)
 
+    def test_a_retired_key_is_never_appended(self):
+        """Owner 2026-12-07: a key a row has been moved away from is not a new fixture."""
+        f = {"matches": [{"match_key": "2026-12-27|18:00|ys:101754|ys:687954",
+                          "legacy_keys": ["2026-12-27|15:00|ys:101754|ys:687954"]}]}
+        lay = {"schema": "fixture-layer/1", "rows": [
+            row(key="2026-12-27|15:00|ys:101754|ys:687954", ko="2026-12-27T15:00:00Z")]}
+        res = M.merge(f, lay)
+        self.assertEqual(res["problems"], [])
+        self.assertEqual(res["appended"], 0)
+        self.assertEqual(res["retired"], 1)
+        self.assertEqual(len(f["matches"]), 1)
+
+    def test_a_corrected_time_rekeys_instead_of_appending(self):
+        f = {"matches": [{"match_key": "2026-12-27|15:00|ys:101754|ys:687954", "date": "2026-12-27",
+                          "kickoff_utc": "2026-12-27T15:00:00Z", "legacy_keys": []}]}
+        lay = {"schema": "fixture-layer/1", "rows": [
+            row(key="2026-12-27|18:00|ys:101754|ys:687954", ko="2026-12-27T18:00:00Z")]}
+        res = M.merge(f, lay)
+        self.assertEqual(res["problems"], [])
+        self.assertEqual(res["appended"], 0)
+        self.assertEqual(res["rekeyed"], 1)
+        self.assertEqual(len(f["matches"]), 1)
+        self.assertEqual(f["matches"][0]["match_key"], "2026-12-27|18:00|ys:101754|ys:687954")
+        self.assertEqual(f["matches"][0]["legacy_keys"], ["2026-12-27|15:00|ys:101754|ys:687954"])
+
 
 if __name__ == "__main__":
     unittest.main()

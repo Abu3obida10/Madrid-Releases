@@ -159,12 +159,13 @@ def apply_to_centre(doc, c):
             return 'refused', 'row key is %r, entry expects %r' % (r.get('match_key'), c.get('match_key'))
     changed = []
     for side, tid in wanted:
-        if r.get(side + '_team_id') == tid:
+        before_id = r.get(side + '_team_id')
+        if before_id == tid:
             continue
         r[side + '_team_id'] = tid
         r[side + '_team_id_source'] = 'correction ys:%d %s' % (tid, c.get('source_url') or '')
         r.pop(side + '_team_id_refused', None)
-        changed.append('%s_team_id null -> %d' % (side, tid))
+        changed.append('%s_team_id %r -> %d' % (side, before_id, tid))
     if c.get('canon_to') and sides(r.get('canon')) != sides(c['canon_to']):
         before = r.get('canon')
         r['canon'] = rewrite_canon(r.get('canon'), sides(c['canon_to']))

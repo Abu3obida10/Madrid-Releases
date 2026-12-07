@@ -431,6 +431,20 @@ def strip_video_tag(title):
 # boundary, with three dots, and the full text stays in the post the item links to. Three dots, not «…»:
 # Noto Sans Arabic has no U+2026 glyph, and the app's font is not ours to assume - a missing glyph would put a
 # box on the strip instead of a full stop.
+# Owner 2026-12-08 (parent): "after the Latin strip, remove an empty bracket pair together with the dangling
+# word before it. That's not a judgement call, it's a rendering bug." The Latin strip takes the English token
+# out of «عبرَ ال [X]» and leaves the bracket standing, so the line reads as a hole. Measured on the served
+# file: 3 lines, all RealMadRIdArabic18 and mercato077.
+_EMPTY_BRACKET = re.compile(r'(?:\s+(?:ال|ب|ل|ف|و|ك))?\s*[\(\[]\s*[\)\]]')
+
+
+def drop_empty_brackets(text):
+    """A bracket left holding nothing after the Latin strip is removed, and the word it hung on goes with it."""
+    t = _EMPTY_BRACKET.sub('', text or '')
+    t = re.sub(r'\s+([:،.؛])', r'\1', t)
+    return ' '.join(t.split()).strip()
+
+
 TITLE_MAX = 120
 
 
@@ -475,7 +489,7 @@ def headline(text):
     cleaned = strip_teasers(title)
     if cleaned != title and not reads_as_sentence(cleaned):
         return ''
-    return cap_title(latin_clean(strip_video_tag(cleaned))[0])
+    return cap_title(drop_empty_brackets(latin_clean(strip_video_tag(cleaned))[0]))
 
 
 # Owner 2026-12-07 (parent): matching a sport word as a substring let a maritime-port story into the ticker
@@ -914,7 +928,10 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         key = norm(old.get('title_ar') or '')
         if key and key in seen_keys:
             continue
-        carried.append(dict(old, carried_at=now.strftime('%Y-%m-%dT%H:%M:%SZ')))
+        # Owner 2026-12-08: a carried line is the same line, so it gets the same cleanup - otherwise a fix
+        # only reaches the strip once the old copy ages out of the window, and the hole stays on screen.
+        carried.append(dict(old, carried_at=now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                            title_ar=cap_title(drop_empty_brackets(old.get('title_ar') or ''))))
         have.add(old.get('id'))
         if key:
             seen_keys.add(key)

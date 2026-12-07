@@ -201,3 +201,21 @@ class TitleCapTest(unittest.TestCase):
 
     def test_a_short_line_is_untouched(self):
         self.assertEqual(B.cap_title('الأهلي يفوز على الزمالك'), 'الأهلي يفوز على الزمالك')
+
+
+class EmptyBracketTest(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a bracket left empty by the Latin strip is a rendering bug, not a judgement call."""
+
+    def test_the_three_lines_on_the_strip_lose_the_hole(self):
+        for title, kept in (('حساب النادي عبرَ ال [ ]: ⏩ المباراة القادمة.', 'حساب النادي'),
+                            ('نادي لايبزيغ يُهنئ يان ديوماندي بفوزه بجائزة أفضل لاعب شاب أفريقي للعام عبرَ ال [ ]', 'لايبزيغ'),
+                            ('رودري [ ]: لاعب الوسط المحوري يجب أن يكون بمثابة مدرب داخل الملعب.', 'رودري')):
+            out = B.drop_empty_brackets(title)
+            self.assertNotIn('[', out)
+            self.assertNotIn(']', out)
+            self.assertIn(kept, out)
+            self.assertNotIn('  ', out)
+
+    def test_a_real_parenthesis_is_kept(self):
+        self.assertEqual(B.drop_empty_brackets('ميسي (الأرجنتين) يصل إلى 800 هدف'),
+                         'ميسي (الأرجنتين) يصل إلى 800 هدف')

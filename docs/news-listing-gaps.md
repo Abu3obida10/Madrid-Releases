@@ -32,6 +32,14 @@ thing the strip says about a post. The strip draws one line and does not ellipsi
 quote ended mid-word. `TITLE_MAX = 120` cuts at a word boundary and appends «…», so a cut line looks cut. It is
 not a filter: nothing is dropped, and the full text stays in the post the item links to.
 
+## Also not a listing rule: the empty bracket
+
+Owner 2026-12-08 (parent): "after the Latin strip, remove an empty bracket pair together with the dangling word
+before it. That's not a judgement call, it's a rendering bug." The Latin strip takes the English token out of
+«عبرَ ال [X]» and leaves the bracket holding nothing, so the line reads as a hole on the strip. Measured on the
+served file: 3 lines, from RealMadRIdArabic18 and mercato077 - «حساب النادي عبرَ ال [ ]: المباراة القادمة.»,
+«رودري [ ]: لاعب الوسط المحوري...». `drop_empty_brackets` removes the pair and the «ال»/connector it hung on.
+
 ## Why the guard words matter
 
 Every rule above is a marker, not a shape guess. The two times a shape was proposed — "no verb" and "only a

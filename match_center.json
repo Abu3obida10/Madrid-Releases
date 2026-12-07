@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T16:41:47Z",
+ "updated_at": "2026-12-07T16:51:06Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -39794,7 +39794,7 @@
    "away_team_id": 176352,
    "home_fotmob_id": null,
    "away_fotmob_id": null,
-   "status": "live",
+   "status": "finished",
    "state": "appended_by_mirror",
    "score": {
     "home": 3,
@@ -39851,7 +39851,7 @@
     "competition_ar": "دوري أبطال آسيا للنخبة",
     "maps_to": "دوري أبطال آسيا للنخبة"
    },
-   "read_at_utc": "2026-12-07T16:41:46.840Z",
+   "read_at_utc": "2026-12-07T16:51:05.451Z",
    "score_home": 3,
    "score_away": 2,
    "source_url": "https://www.filgoal.com/matches/376743",
@@ -39873,9 +39873,9 @@
    "status": "live",
    "state": "appended_by_mirror",
    "score": {
-    "home": 1,
+    "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T16:41:46.840Z",
+    "as_of": "2026-12-07T16:51:05.451Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -39928,11 +39928,11 @@
     "competition_ar": "دوري أبطال آسيا للنخبة",
     "maps_to": "دوري أبطال آسيا للنخبة"
    },
-   "score_home": 1,
+   "score_home": 2,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T16:41:46.840Z",
-   "minute": 42,
-   "status_note": "42'",
+   "read_at_utc": "2026-12-07T16:51:05.451Z",
+   "minute": 45,
+   "status_note": "45'",
    "scorers": {
     "home": [
      {
@@ -39940,6 +39940,12 @@
       "minute": 16,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v35/Athletes/44031"
+     },
+     {
+      "player": "Mateo Retegui",
+      "minute": 45,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/64506"
      }
     ],
     "away": []
@@ -39963,7 +39969,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T16:41:46.840Z",
+    "as_of": "2026-12-07T16:51:05.451Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -40017,9 +40023,9 @@
    },
    "score_home": 2,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T16:41:46.840Z",
-   "minute": 42,
-   "status_note": "42'",
+   "read_at_utc": "2026-12-07T16:51:05.451Z",
+   "minute": 45,
+   "status_note": "45'",
    "scorers": {
     "home": [
      {
@@ -41721,7 +41727,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-07T16:23:28.049Z",
+    "as_of": "2026-12-07T16:31:42.748Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -41750,7 +41756,7 @@
    "stadium_ar": null,
    "state": "appended_by_mirror",
    "stats": null,
-   "status": "live",
+   "status": "finished",
    "status_note": "90'",
    "team_id_note": null,
    "kickoff_state": "single_source",
@@ -44641,7 +44647,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T16:41:46.840Z",
+   "read_at_utc": "2026-12-07T16:51:05.451Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
@@ -44807,17 +44813,17 @@
    "match_key": "2026-12-07|15:00|ys:685307|ys:1068865",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 84,
+   "minute": 94,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T16:41:46.840Z",
+   "read_at_utc": "2026-12-07T16:51:05.451Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-07T16:41:46.840Z",
+    "as_of": "2026-12-07T16:51:05.451Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -44848,7 +44854,7 @@
    "state": "appended_by_mirror",
    "stats": null,
    "status": "live",
-   "status_note": "84'",
+   "status_note": "90+3'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -44906,17 +44912,17 @@
    "match_key": "2026-12-07|16:00|ys:6585|ys:78789",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 42,
+   "minute": 45,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T16:41:46.840Z",
+   "read_at_utc": "2026-12-07T16:51:05.451Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-07T16:41:46.840Z",
+    "as_of": "2026-12-07T16:51:05.451Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -44940,7 +44946,7 @@
    "state": "appended_by_mirror",
    "stats": null,
    "status": "live",
-   "status_note": "42'",
+   "status_note": "45'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -45387,7 +45393,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T16:41:46.840Z",
+   "read_at_utc": "2026-12-07T16:51:05.451Z",
    "referee_ar": null,
    "round_ar": null,
    "score": null,
@@ -48747,10 +48753,10 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T16:41:47Z",
+ "updated": "2026-12-07T16:51:06Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-07T16:41:47Z",
+  "decided_at": "2026-12-07T16:51:06Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "d615c48be61ba81ac147139e73ec9eadf353af734107c4440d7f41664b16ca11",
   "alias_table_competitions_followed": 34,

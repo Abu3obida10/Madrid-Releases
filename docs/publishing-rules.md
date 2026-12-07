@@ -432,3 +432,36 @@ One thing this taught: a provenance label is not a reference. `match_satellite_v
 `channel_id_source: "channel_id_map.json"`, naming a file the app never fetches, and the guard could only guess.
 The label is now `channel_id_map`, without the extension, so the data says what it means and the guard does not
 need an exception for it.
+
+## A lane publishes only what it changed, and only from current main
+
+Two lanes can be in flight over the same tree. The lane that loses the push race is fine, because a lost push is
+rejected. The lane that wins while holding a stale checkout is the dangerous one: its push succeeds, its files
+parse, the row counts are right, and `push_verify` compares the commit to the bytes its own builder wrote and finds
+them equal, because they are - the builder's base was the stale thing. That is how a 407-row `match_center.json`
+was replaced by a 165-row one on 2026-12-07, with a valid file and a fresh stamp.
+
+`scripts/stage_guard.py` closes it without an ownership list, because a list of files per lane would rot the moment
+a new published file appears. The rule is a property of the run, not of the lane: a lane may publish only files
+whose content it changed during its own run, and its commit must sit on current `origin/main`.
+
+    stage_guard.py --snapshot              after checkout, before the build
+    stage_guard.py --check                 after git add, before git commit (the pre-commit hook runs this too)
+    stage_guard.py --check-commit [REV]    after the commit, before the push
+
+A file that differs from `origin/main` but that this run never touched was already different when the run started:
+it is somebody else's newer bytes about to be overwritten, and the guard refuses it. A commit that is not built on
+current `origin/main` is refused whole, because a stale base poisons every whole-file rebuild in it, not one file.
+
+The two failure kinds are kept apart on purpose. A **finding** exits 1 and stops the lane. A guard that cannot do
+its job - no snapshot, an unreadable file, a git command that failed - prints `INTERNAL ERROR` and exits 0, because
+a bug in the guard must not be able to take out a lane that feeds the card. The run output always says which of the
+two happened.
+
+A lane that runs a reset-and-rebuild retry loop treats a refusal as what it is, a lost race: the check runs inside
+the same `if` as the push, so a refusal falls through to the next iteration, which resets to the new main and
+rebuilds. A refusal is never a reason to retry the same commit.
+
+What it does not cover: a file that was current at checkout and goes stale *during* the run. That is the race, and
+rebuild-on-race is what covers it - reset to the new base and rebuild, never merge two whole-file rebuilds. The
+snapshot rule catches a stale checkout, not a stale run.

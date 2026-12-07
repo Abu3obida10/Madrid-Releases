@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T09:14:07Z",
+ "updated_at": "2026-12-07T09:23:31Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -20223,10 +20223,22 @@
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/94797"
      },
      {
+      "player": "Harry Boyes",
+      "minute": 17,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/94797"
+     },
+     {
       "player": "Joe Grey",
       "minute": 49,
       "type": "goal",
       "photo": null
+     },
+     {
+      "player": "Jovan Malcolm",
+      "minute": 55,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/101444"
      },
      {
       "player": "Jovan Malcolm",
@@ -20620,6 +20632,12 @@
      }
     ],
     "away": [
+     {
+      "player": "Matthew Dennis",
+      "minute": 3,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/143582"
+     },
      {
       "player": "Matthew Dennis",
       "minute": 3,
@@ -22302,6 +22320,12 @@
       "minute": 15,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v64/Athletes/37869"
+     },
+     {
+      "player": "Mateus Mané",
+      "minute": 24,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/198793"
      },
      {
       "player": "Mateus Mané",
@@ -26834,16 +26858,22 @@
       "photo": null
      },
      {
-      "player": "أليكس باينا",
+      "player": "Álex Baena",
       "minute": 64,
       "type": "goal",
-      "photo": null
+      "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/78052"
      },
      {
-      "player": "جوناثان دايفيد",
+      "player": "Jonathan David",
       "minute": 67,
       "type": "goal",
-      "photo": null
+      "photo": "https://imagecache.365scores.com/image/upload/v41/Athletes/59838"
+     },
+     {
+      "player": "Alex Grimaldo",
+      "minute": 81,
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v63/Athletes/39937"
      }
     ],
     "away": [
@@ -31599,7 +31629,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T09:00:53.973Z"
+    "as_of": "2026-12-07T09:23:31.026Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -31616,7 +31646,7 @@
    ],
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T09:00:53.973Z",
+   "read_at_utc": "2026-12-07T09:23:31.026Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {

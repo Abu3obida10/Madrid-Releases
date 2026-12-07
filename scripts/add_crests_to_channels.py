@@ -27,9 +27,24 @@ import os
 import re
 import sys
 
-CH = "/downloads/match_channels.json"
-CRESTS = "/downloads/team_crests.json"
-EXTRA = "/downloads/crests_extra.json"
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _p(name):
+    """The repo copy when this runs in the repo, the /downloads copy when it runs on a scratch download.
+
+    2026-12-07: every path here was hard-wired to /downloads, so a run in the repo read a stale 406-row copy and
+    wrote back to it: the 47 fixtures the matcher layer appended never got a crest and nothing said so."""
+    for cand in (os.path.join(_ROOT, name), '/downloads/' + name):
+        if os.path.exists(cand):
+            return cand
+    return '/downloads/' + name
+
+
+CH = _p('match_channels.json')
+BY_ID = _p('crests_by_id.json')
+CRESTS = _p('team_crests.json')
+EXTRA = _p('crests_extra.json')
 if not os.path.exists(CRESTS):
     CRESTS = "/tmp/mr/team_crests.json"
 
@@ -110,10 +125,13 @@ def main():
     # crests_by_id.json: ids the crest build left null, each one read off that club's own page (og:image) with
     # the page printing the club name beside it. Bound to the source team id, so it cannot put one club's crest
     # on another club that shares its Arabic name.
-    if os.path.exists('/downloads/crests_by_id.json'):
-        by_id = json.load(open('/downloads/crests_by_id.json', encoding='utf-8')).get('teams') or []
+    # The file lives in the repo and is published; reading it from /downloads only was why this build refused to
+    # write on a clean checkout: the ids it needed were in the repo the whole time (2026-12-07).
+    by_id_path = BY_ID
+    if os.path.exists(by_id_path):
+        by_id = json.load(open(by_id_path, encoding='utf-8')).get('teams') or []
         teams = teams + by_id
-        print('crests_by_id: %d teams merged' % len(by_id))
+        print('crests_by_id: %d teams merged from %s' % (len(by_id), by_id_path))
 
     pairs = {}
     if os.path.exists(EXTRA):

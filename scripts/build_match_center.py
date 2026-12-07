@@ -1796,10 +1796,16 @@ def enforce_postponed_support(rows):
         if reason and label:
             continue
         seeded = str(rec.get('state') or '').startswith('seeded_from_channel')
+        why = ('صف قناة بلا صف مركز ولا مصدر يذكر التأجيل' if seeded
+               else 'لا يوجد مصدر يذكر التأجيل')
         rec['status'] = None
         rec['postponed_unsupported'] = True
-        rec['status_note'] = ('صف قناة بلا صف مركز ولا مصدر يذكر التأجيل' if seeded
-                              else 'لا يوجد مصدر يذكر التأجيل')
+        rec['status_note'] = why
+        # The row now carries no status, and the served-file rule is that a row with no status names its
+        # reason in status_unresolved. resolve_status wrote one only while the status was still set, and it
+        # popped it here because postponed is a known word; clearing the status without writing the reason
+        # leaves a row the vocabulary test rejects, which failed every centre rebuild from 21:09Z on.
+        rec['status_unresolved'] = why
         n += 1
     return n
 

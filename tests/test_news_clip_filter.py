@@ -85,6 +85,47 @@ class ClipKeepsRealNewsTests(unittest.TestCase):
             self.assertIsNone(B.clip_reason(title), title)
 
 
+class CarriedIsStillCheckedTests(unittest.TestCase):
+    """The carry skips the fetch, never the check: a bad line leaves the file the day the filter learns about it."""
+
+    def test_a_carried_offtopic_line_is_dropped(self):
+        prev = [{'id': 'd' * 12, 'title_ar': 'مستشار النقل البحري: تطوير ميناء السخنة يستهدف تداول 35 مليون حاوية',
+                 'published_at': '2026-12-07T17:40:00Z', 'source': 'elwatannews', 'url': 'https://x/1'},
+                {'id': 'e' * 12, 'title_ar': 'الأهلي يهزم الزمالك في قمة الدوري المصري',
+                 'published_at': '2026-12-07T17:30:00Z', 'source': 'elwatannews', 'url': 'https://x/2'}]
+        stats = {}
+        items, _ = B.build({}, NOW, feeds=[{'name': 'elwatannews', 'publish': True, 'filter_sport': True,
+                                            'rows': []}], prev_items=prev, stats=stats)
+        self.assertEqual([i['title_ar'] for i in items], ['الأهلي يهزم الزمالك في قمة الدوري المصري'])
+        self.assertEqual(stats.get('reasons', {}).get('not_sport'), 1)
+
+    def test_a_carried_listing_is_dropped(self):
+        prev = [{'id': 'f' * 12, 'title_ar': 'المباريات المنقولة ليوم الثلاثاء',
+                 'published_at': '2026-12-07T17:40:00Z', 'source': 'kooora', 'url': 'https://x/3'}]
+        stats = {}
+        items, _ = B.build({}, NOW, prev_items=prev, stats=stats)
+        self.assertEqual(items, [])
+        self.assertEqual(stats.get('reasons', {}).get('listing'), 1)
+
+
+class SportWordBoundaryTests(unittest.TestCase):
+    """A sport word inside a longer word is not a sport story."""
+
+    def test_istahdaf_is_not_a_goal(self):
+        self.assertFalse(B.is_sport('مستشار النقل البحري: تطوير ميناء السخنة يستهدف تداول 35 مليون حاوية'))
+        self.assertFalse(B.is_sport('مستشار النقل البحري: تطوير ميناء السخنة يستهدف تداول 35 مليون حاوية',
+                                    strict=True))
+
+    def test_a_prefixed_goal_still_counts(self):
+        for title in ('بهدف قاتل في الدقيقة 94 يخطف الأهلي الفوز', 'الهدف الثاني لريال مدريد في مرمى إشبيلية'):
+            self.assertTrue(B.is_sport(title), title)
+
+    def test_a_general_desk_needs_a_context_word_too(self):
+        # a sport word on its own, from a paper that publishes the whole front page, is not enough
+        self.assertFalse(B.is_sport('هدف الحكومة من رفع أسعار الوقود', strict=True))
+        self.assertTrue(B.is_sport('هدف قاتل يمنح الأهلي فوزًا على الزمالك في الدوري', strict=True))
+
+
 class OffTopicTests(unittest.TestCase):
     """The Egyptian desks publish the whole paper: a sport word is not enough to make a court story sport."""
 
@@ -240,6 +281,77 @@ class CarriedVideoTests(unittest.TestCase):
             B.fetch_post_video = original
         self.assertEqual(len(kept), 1)
         self.assertEqual(calls, [])
+
+
+class ListingAndArchiveTests(unittest.TestCase):
+    """A TV guide is not a story, and the ticker is the present, not the archive."""
+
+    def test_a_schedule_list_is_not_a_story(self):
+        for title in ('المباريات المنقولة ليوم الثلاثاء', 'مباريات اليوم في الدوري المصري',
+                      'مواعيد مباريات الجولة الرابعة عشر', 'جدول مباريات كأس مصر'):
+            self.assertEqual(B.clip_reason(title), 'listing', title)
+
+    def test_an_archive_post_is_dropped(self):
+        for title in ('تشكيلة ريال مدريد لآخر مرة لعب فيها ضد أرسنال، أبريل 2025',
+                      'في مثل هذا اليوم.. ريال مدريد يفوز على برشلونة',
+                      'ذكريات الجماهير مع كأس أوروبا 2024'):
+            self.assertEqual(B.clip_reason(title), 'archive', title)
+
+    def test_a_number_that_is_not_a_year_is_not_archive(self):
+        # "كلمة عمرها 2000 عام" is today's story: a number followed by "عام" is an age, not a date
+        for title in ('الكاميرات تفضح فينيسيوس.. شتم مورينيو بكلمة عمرها 2000 عام',
+                      'حصيلة حالات الطرد في الدوري الإسباني منذ 2001 ولحد الآن'):
+            self.assertIsNone(B.clip_reason(title), title)
+
+    def test_a_year_that_names_a_past_season_is_archive(self):
+        for title in ('موسم 2025: ريال مدريد يخسر من برشلونة في النهائي',
+                      'عاقبوه على الشهرة.. الاعتداء على أشهر مشجع في أمم أفريقيا 2025'):
+            self.assertEqual(B.clip_reason(title), 'archive', title)
+
+    def test_a_live_story_with_a_year_survives(self):
+        for title in ('كأس العالم 2026: إسبانيا تقصي الأرجنتين بركلات الترجيح',
+                      'ريال مدريد يستعد لمواجهة أرسنال في دوري أبطال أوروبا 2026-2027'):
+            self.assertIsNone(B.clip_reason(title), title)
+
+
+class StoryDedupeTests(unittest.TestCase):
+    """Twenty-seven sources, one story: the same event worded two ways is one line."""
+
+    def _build(self, *rows, feeds=()):
+        return B.build({'chan': list(rows)}, NOW, feeds=list(feeds))[0]
+
+    def test_two_desks_word_the_same_story_once(self):
+        items = self._build(
+            ('2026-12-07T17:50:00Z', 'نتائج سحب قرعة الدور الثالث ل كأس الاتحاد الإنجليزي موسم 2026/27.'),
+            ('2026-12-07T17:40:00Z', 'قرعة الدور الثالث من كأس الاتحاد الإنجليزي.'))
+        self.assertEqual(len(items), 1)
+        # the earlier line ships
+        self.assertEqual(items[0]['published_at'], '2026-12-07T17:40:00Z')
+
+    def test_two_wordings_of_one_story_are_one_line(self):
+        items = self._build(
+            ('2026-12-07T17:50:00Z', 'قرعة الدور الثالث من كأس الاتحاد الإنجليزي'),
+            ('2026-12-07T17:40:00Z', 'نتائج سحب قرعة الدور الثالث من كأس الاتحاد الإنجليزي موسم 2026/27'))
+        self.assertEqual(len(items), 1)
+
+    def test_two_different_teams_are_two_stories(self):
+        items = self._build(
+            ('2026-12-07T17:50:00Z', 'إسبانيا تقصي الأرجنتين من كأس العالم تحت 17 بعد الفوز بركلات الترجيح'),
+            ('2026-12-07T17:40:00Z', 'ايطاليا لنصف نهائي كأس العالم تحت 17 بعد الفوز على البرازيل بركلات الترجيح'))
+        self.assertEqual(len(items), 2)
+
+    def test_two_rounds_are_two_stories(self):
+        items = self._build(
+            ('2026-12-07T17:50:00Z', 'قرعة الدور الثالث من كأس الاتحاد الإنجليزي'),
+            ('2026-12-07T17:40:00Z', 'قرعة الدور الرابع من كأس الاتحاد الإنجليزي'))
+        self.assertEqual(len(items), 2)
+
+    def test_the_dupes_are_counted(self):
+        stats = {}
+        B.build({'chan': [
+            ('2026-12-07T17:50:00Z', 'نتائج سحب قرعة الدور الثالث ل كأس الاتحاد الإنجليزي موسم 2026/27.'),
+            ('2026-12-07T17:40:00Z', 'قرعة الدور الثالث من كأس الاتحاد الإنجليزي.')]}, NOW, stats=stats)
+        self.assertEqual(stats.get('story_dupes'), 1)
 
 
 if __name__ == '__main__':

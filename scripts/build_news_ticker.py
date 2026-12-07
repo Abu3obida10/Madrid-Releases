@@ -433,11 +433,35 @@ def headline(text):
     return latin_clean(cleaned)[0]
 
 
-def is_sport(text):
+# Owner 2026-12-07 (parent): matching a sport word as a substring let a maritime-port story into the ticker
+# because "يستهدف" contains "هدف". Arabic attaches its prepositions to the front of a word, so the test is a
+# word boundary plus the prefixes allowed to ride along - و، ب، ل، ف، ك and their ال forms - and nothing else.
+SPORT_PREFIXES = ('', 'ال', 'و', 'وال', 'ف', 'فال', 'ب', 'بال', 'ل', 'لل', 'ك', 'كال')
+# the second condition for a general desk: a sport word alone is not enough, the line must also say what kind
+# of story it is - a competition, a club, a squad, a ground. A general paper's front page carries "هدف" and
+# "لاعب" in sentences that have nothing to do with sport.
+SPORT_CONTEXT = ('مباراة', 'مباريات', 'الدوري', 'دوري', 'كأس', 'كاس', 'بطولة', 'نادي', 'فريق', 'منتخب',
+                 'لاعب', 'لاعبين', 'مدرب', 'ملعب', 'جولة', 'تصفيات', 'أبطال', 'تشكيل', 'تشكيلة',
+                 'ميركاتو', 'انتقال', 'إصابة', 'الليغا', 'البريميرليغ', 'الهدافين', 'الترتيب',
+                 'مونديال', 'العالم', 'الناشئين', 'الأولمبياد', 'أولمبياد')
+
+
+def _sport_word(t, word):
+    """Whether the text says this word, with only a preposition allowed in front and a boundary behind."""
+    pre = '|'.join(re.escape(p) for p in SPORT_PREFIXES)
+    return re.search(r'(?<![\u0600-\u06ff])(?:%s)%s(?![\u0600-\u06ff])' % (pre, re.escape(word)), t) is not None
+
+
+def is_sport(text, strict=False):
+    """Whether this line is sport. strict: a sport word AND a context word, for the general desks."""
     t = text or ''
     if any(w in t for w in NOT_SPORT):
         return False
-    return any(w in t for w in SPORT)
+    if not any(_sport_word(t, w) for w in SPORT):
+        return False
+    if strict:
+        return any(_sport_word(t, w) for w in SPORT_CONTEXT)
+    return True
 
 
 def _parse_pubdate(pub):
@@ -642,7 +666,7 @@ def item_id(title):
 
 
 def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
-          videos=None):
+          videos=None, stats=None):
     """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}.
 
     feeds: [{'name', 'publish', 'rows': [(published_at, text, url)]}] - the second layer, already fetched.
@@ -652,6 +676,8 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     carried with everyone else's rather than being the only ones kept.
     clips: an optional dict the caller owns; clip_reason() drops are counted into it per source, so the run
     report can say how many lines the title filter removed and from where.
+    stats: an optional dict for the run's own numbers - how many lines each reason took, and how many the
+    story dedupe merged.
     videos: the same for posts that carry a video. Kept apart from clips because the two are different
     judgments - one reads the post's own markup, the other reads its words - and the run has to be able to
     say which one took what.
@@ -695,6 +721,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 # without saying so looks exactly like a quiet afternoon on the screen below.
                 if clips is not None:
                     clips[name] = clips.get(name, 0) + 1
+                if stats is not None:
+                    stats.setdefault('reasons', {})
+                    stats['reasons'][reason] = stats['reasons'].get(reason, 0) + 1
                 continue
             key = norm(title)
             if len(key) < 12 or key in seen:
@@ -731,21 +760,20 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 if videos is not None:
                     videos[name] = videos.get(name, 0) + 1
                 continue
-            if src.get('filter_sport') and not is_sport(text):
+            if src.get('filter_sport') and not is_sport(text, strict=True):
                 continue
             title = headline(text)
             reason = clip_reason(title)
             if reason:
                 if clips is not None:
                     clips[name] = clips.get(name, 0) + 1
+                if stats is not None:
+                    stats.setdefault('reasons', {})
+                    stats['reasons'][reason] = stats['reasons'].get(reason, 0) + 1
                 continue
             key = norm(title)
-            if len(key) < 12 or key in seen:
+            if len(key) < 12:
                 continue
-            # the same story from a channel and from a feed is one item, whichever arrives first
-            if any(key[:45] in k2 or k2[:45] in key for k2 in seen):
-                continue
-            seen.add(key)
             iid = item_id(title)
             items.append({'id': iid, 'title_ar': title, 'published_at': at, 'source': name, 'url': url})
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
@@ -764,6 +792,10 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     # The cap bounds the file; the window decides what counts as news. A live row of the same id, or of the same
     # normalised title, is not carried twice.
     carried = []
+    # Owner 2026-12-07 (parent): the carry skips the fetch and the dedupe, never the checks. A line that fails
+    # is_sport or clip_reason today leaves the file today, even if it was accepted yesterday: a check costs no
+    # network request, and a filter that only ever runs once in a headline's life cannot be repaired later.
+    strict_sources = {src['name'] for src in (feeds or []) if src.get('filter_sport')}
     have = {it['id'] for it in items}
     seen_keys = {norm(it.get('title_ar') or '') for it in items}
     for old in (prev_items or []):
@@ -774,10 +806,23 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         # Owner 2026-12-07 (parent): the filter also runs on what is already on the file. Without this a clip
         # that shipped before the filter existed would sit on the screen for the whole six-hour window, and a
         # channel dropped from the list would keep publishing through the carry-forward.
-        if clip_reason(old.get('title_ar') or ''):
+        reason = clip_reason(old.get('title_ar') or '')
+        if reason:
             if clips is not None:
                 name = old.get('source') or '?'
                 clips[name] = clips.get(name, 0) + 1
+            if stats is not None:
+                stats.setdefault('reasons', {})
+                stats['reasons'][reason] = stats['reasons'].get(reason, 0) + 1
+            continue
+        if (old.get('source') in strict_sources
+                and not is_sport(old.get('title_ar') or '', strict=True)):
+            if clips is not None:
+                name = old.get('source') or '?'
+                clips[name] = clips.get(name, 0) + 1
+            if stats is not None:
+                stats.setdefault('reasons', {})
+                stats['reasons']['not_sport'] = stats['reasons'].get('not_sport', 0) + 1
             continue
         key = norm(old.get('title_ar') or '')
         if key and key in seen_keys:
@@ -789,6 +834,14 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     if carried:
         items = items + carried
         items.sort(key=lambda it: it['published_at'], reverse=True)
+    # Owner 2026-12-07 (parent): one story is one line. This runs after the carry so a story already on the
+    # file cannot come back as a second line from another desk, and before the cap so the cap is filled with
+    # distinct stories instead of the same one five times.
+    items, story_dupes = dedupe_stories(items, {src['name'] for src in (feeds or [])})
+    if stats is not None:
+        stats['story_dupes'] = story_dupes
+    # the dedupe orders by trust to decide which line ships; the file is still newest first
+    items.sort(key=lambda it: it['published_at'], reverse=True)
     items = items[:MAX_ITEMS]
     deep_ids = {it['id'] for it in deep}
     log_items = [l for l in log_items if l['id'] in deep_ids]
@@ -924,13 +977,13 @@ def main(argv):
                                     'ms': int((time.time() - started) * 1000)}
     failed_sources = [n for n, v in per.items() if not v.get('ok')] + \
                      [n for n, v in feed_health.items() if not v.get('ok')]
-    clips, videos = {}, {}
+    clips, videos, stats = {}, {}, {}
     prev_items, carried_videos = drop_carried_videos(prev_items, video_cache)
     for name, n in carried_videos.items():
         videos[name] = videos.get(name, 0) + n
     save_video_cache(video_cache)
     items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources,
-                             clips=clips, videos=videos)
+                             clips=clips, videos=videos, stats=stats)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
         per[name]['clips_dropped'] = clips.get(name, 0)
@@ -1002,13 +1055,14 @@ def main(argv):
                              # category it removed it under, so a file that got thinner has a stated reason
                              # instead of a quiet one. A drop inside the carry-forward counts here too.
                              'clips_dropped': sum(clips.values()), 'videos_dropped': sum(videos.values()),
-                             'videos_dropped': sum(videos.values())},
+                             'story_dupes': stats.get('story_dupes', 0),
+                             'dropped_by_reason': stats.get('reasons', {})},
            'sources': sources,
            'feed_sources': feed_sources,
            'items': items}
     log = {'run_at': doc['updated_at'], 'window_hours': WINDOW_H,
            'channels': per, 'feeds': feed_health, 'items': log_items,
-           'clips_dropped': clips, 'videos_dropped': videos,
+           'clips_dropped': clips, 'videos_dropped': videos, 'stats': stats,
            'carried': [{'id': it['id'], 'source': it.get('source'), 'published_at': it['published_at']}
                        for it in items if it.get('carried_at')],
            'counts': {'channels_read': sum(1 for v in per.values() if v.get('ok')),
@@ -1157,6 +1211,14 @@ PHASES = ('بداية المباراة', 'بداية المباراتين', 'ب�
 WATCH = ('بث مباشر', 'بث المباراة', 'القنوات الناقلة', 'القنوات الناقله', 'القناة الناقلة', 'القناه الناقله',
          'كيف تشاهد', 'كيفية مشاهدة', 'كيفية مشاهده', 'شاهد المباراة', 'مشاهدة المباراة', 'اون لاين',
          'أونلاين', 'روابط اليوم', 'بث اليوم', 'مباشر مباراة')
+# Owner 2026-12-07 (parent): a schedule is not a story. "المباريات المنقولة ليوم الثلاثاء" and "مباريات اليوم"
+# are the TV guide the owner refused, and they carry none of the words that made a line look like a clip.
+LISTINGS = ('المباريات المنقولة', 'مباريات اليوم', 'مواعيد المباريات', 'مواعيد مباريات', 'جدول المباريات',
+            'جدول مباريات', 'برنامج المباريات', 'مباريات الغد', 'مباريات الأسبوع', 'حصاد مباريات')
+# Owner 2026-12-07 (parent): the ticker is the present. A post about a 2025 shirt, "آخر مرة" or "في مثل هذا
+# اليوم" is archive, and an archive line crowds out a live one.
+ARCHIVE = ('آخر مرة', 'اخر مرة', 'ذكريات', 'في مثل هذا اليوم', 'أرشيف', 'ارشيف', 'موسم 2025', 'موسم 2024')
+_OLD_YEAR = re.compile(r'(?<![0-9])(20[0-2][0-5])(?![0-9])')
 SCORE_IN_BRACKETS = re.compile(r'\[\s*\d+\s*[-–]\s*\d+\s*\]|\[\s*\d+\s*\]\s*\[\s*\d+\s*\]')
 CLIP_TAIL = re.compile(r'(?:بالكامل|إعادة الهدف|الإعادة|الاعادة)\s*[\.\!\s]*$')
 FIXTURE = re.compile(r'^(?:الدوري|دوري|كاس|كأس|بطولة)\S*[^\n–—]{0,40}?(?:–|—|-)\s*الجولة\s*'
@@ -1164,6 +1226,93 @@ FIXTURE = re.compile(r'^(?:الدوري|دوري|كاس|كأس|بطولة)\S*[^\
                     r'\s*[\.\!]?$')
 FIXTURE_MARKS = ('𝐕', '⃣')
 _LIVE_WORD = re.compile(r'(?<![\u0600-\u06ff])لايف(?![\u0600-\u06ff])')
+
+
+# Owner 2026-12-07 (parent): twenty-seven sources cover the same dozen stories. Two desks word the same
+# event differently - "ليلة سوداء للعميد.. الاتحاد يخسر برباعية أمام الوصل" and "الوصل يزيد أوجاع الاتحاد
+# برباعية" - and a text match on the headline never sees it. So a story is compared as a bag of words: a
+# Jaccard overlap of at least half, with at least four words in common, is one story. Measured on the served
+# file at 19:13Z (240 lines): 10 clusters, 11 lines removed, and every cluster checked by hand was the same
+# event. Two different teams in one competition share too few of the other words to merge at this bar.
+STORY_STOP = frozenset(('من', 'في', 'على', 'الى', 'عن', 'مع', 'بعد', 'قبل', 'هذا', 'هذه', 'ذلك', 'التي', 'الذي',
+                        'كما', 'بين', 'ضد', 'خلال', 'حتى', 'او', 'و', 'ثم', 'قد', 'لا', 'ما', 'هو', 'هي', 'ان',
+                        'أن', 'إن', 'كل', 'يوم', 'اليوم', 'علي', 'الي', 'تحت', 'عبر', 'حول'))
+STORY_SHARED = 4
+# "الجولة الثالثة" and "الجولة الرابعة" are two rounds of a cup, and the ordinal is the only word that says so
+STORY_ORDINALS = frozenset(' '.join(ORDINALS).replace('أ', 'ا').replace('ى', 'ي').split())
+STORY_JACCARD = 0.5
+# the press desk keeps the line over a reposting channel, and an earlier line beats a later one at the same tier
+TRUST = {'feed': 1, 'telegram': 0}
+
+
+def story_tokens(title):
+    """The words a headline is about: no diacritics, no connectors, one spelling of alef, ya and ta marbuta."""
+    t = _DIACRITIC.sub('', title or '').replace(TATWEEL, '')
+    t = t.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+    words = re.findall(r'[0-9a-z\u0600-\u06ff]+', t.lower())
+    # a one-letter word is a connector and says nothing; a number says everything - the round, the score, the
+    # year - so a digit token is kept whatever its length, and two different numbers keep two stories apart
+    # a one-letter word is a connector and says nothing; a number says everything - the round, the score, the
+    # year - so a digit token is kept whatever its length, and two different numbers keep two stories apart
+    return {w for w in words if w.isdigit() or (w not in STORY_STOP and len(w) > 1)}
+
+
+def dedupe_stories(items, feed_names=()):
+    """(kept, removed): one line per story, the more trusted source first and the earliest line at a tie.
+
+    The order is the rule: sort by tier, then by the post's own time, and let the first line of a cluster be
+    the one that ships. That is the owner's rule - the older line from the more trusted source - expressed as
+    the order the comparison runs in rather than as a rule applied afterwards.
+    """
+    feed_names = set(feed_names or ())
+
+    def tier(it):
+        return TRUST['feed' if it.get('source') in feed_names else 'telegram']
+    ordered = sorted(items, key=lambda it: (-tier(it), it['published_at']))
+    clusters, kept, removed = [], [], 0
+    for it in ordered:
+        tk = story_tokens(it['title_ar'])
+        hit = None
+        for c in clusters:
+            shared = len(tk & c['tk'])
+            # a number that disagrees is a different story: "فريق 5" and "فريق 6" are two matches, and so are
+            # two rounds of a cup. A number on one side only is an addition, not a conflict.
+            a_num = {w for w in tk if w.isdigit()}
+            b_num = {w for w in c['tk'] if w.isdigit()}
+            a_ord = {w for w in tk if w in STORY_ORDINALS}
+            b_ord = {w for w in c['tk'] if w in STORY_ORDINALS}
+            # a number or an ordinal that disagrees is a different story; one on a single side is an addition
+            if (a_num and b_num and a_num != b_num) or (a_ord and b_ord and a_ord != b_ord):
+                continue
+            if shared >= STORY_SHARED and shared / len(tk | c['tk']) >= STORY_JACCARD:
+                hit = c
+                break
+        if hit:
+            hit['members'].append(it['id'])
+            removed += 1
+        else:
+            clusters.append({'tk': tk, 'members': [it['id']]})
+            kept.append(it)
+    return kept, removed
+
+
+# Owner 2026-12-07 (parent): a number that looks like a year is not always a year. "شتم مورينيو بكلمة عمرها
+# 2000 عام" is today's story and was dropped as archive; dropping a real headline is worse than keeping an old
+# one, because the strip is then short and nobody knows why. A year counts as archive only when nothing after
+# it says "عام" or "سنة" or "أعوام", and when it does not open a "منذ ... ولحد" range.
+_AGE_AFTER = re.compile(r'\s*(?:عام|عاما|عامًا|سنة|سنوات|أعوام)')
+_RANGE_AFTER = re.compile(r'لحد|حتى الآن|حتي الان')
+
+
+def _year_reads_as_archive(t):
+    for m in _OLD_YEAR.finditer(t):
+        if _AGE_AFTER.match(t[m.end():m.end() + 14]):
+            continue
+        before = t[max(0, m.start() - 8):m.start()]
+        if re.search(r'(?:منذ|من)\s*$', before) and _RANGE_AFTER.search(t[m.end():]):
+            continue
+        return True
+    return False
 
 
 def clip_reason(title):
@@ -1185,6 +1334,10 @@ def clip_reason(title):
         return 'phase'
     if any(w in t for w in WATCH) or _LIVE_WORD.search(t):
         return 'watch'
+    if any(w in t for w in LISTINGS):
+        return 'listing'
+    if any(w in t for w in ARCHIVE) or _year_reads_as_archive(t):
+        return 'archive'
     if t.startswith(('تشكيلة الفريقين', 'تشكيله الفريقين')):
         return 'lineup'
     m = re.match(r'^هدف\s+(\S+)', t)

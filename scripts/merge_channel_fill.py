@@ -204,6 +204,33 @@ def channel_note_for(row, ch=''):
     return NOTE_NO_CHANNEL
 
 
+COMMENTATOR_FILL = os.path.join(ROOT, 'pipeline', 'commentator_fill.json')
+
+
+def load_commentator_notes():
+    """{match_key: row} from the commentators lane's fill, or {} when it is not there.
+
+    Owner 2026-12-07 (parent): the note is not one source's sentence. A row can be missing the channel, the
+    commentator, or both, and the four statements say which. The commentators lane reads the same match page and
+    publishes its own verdict with the sentence already written (note_ar/display/note_state), so that sentence is
+    used as it stands rather than assembled a second time here - two assemblers would drift. When the file is
+    absent every row falls back to the channel-side sentence, which is what it says on its own evidence.
+    """
+    try:
+        doc = json.load(open(COMMENTATOR_FILL, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for r in doc.get('rows') or []:
+        k = r.get('match_key')
+        if k:
+            out[k] = r
+    return out
+
+
+PENDING_STATES = ('not_published_yet', 'pending', 'pending_announcement', 'for_announcement')
+
+
 def main():
     write = '--write' in sys.argv
     fill = json.load(open(FILL, encoding='utf-8'))
@@ -322,6 +349,35 @@ def main():
             alternatives += 1
     print('fill: %d written | %d already agreed | %d conflicted | %d noted only | %d rows not found | %d alternatives | %d ids fixed'
           % (filled, agreed, conflicted, noted, missing, alternatives, idfix))
+    # Owner 2026-12-07 (parent): the commentators lane's verdict on the same match, merged on the row the card
+    # reads. A pending verdict wins over the channel-side sentence because it was written from the same page
+    # with the channel and the commentator both in view. A row whose two sources disagree is counted and named
+    # in the run output: that is a defect to look at, not something to settle by preferring one silently.
+    notes_merged = notes_conflict = 0
+    conflicts = []
+    for key, r in load_commentator_notes().items():
+        m = idx.get(key)
+        if m is None:
+            continue
+        state = str(r.get('note_state') or r.get('state') or '').strip().lower()
+        display = str(r.get('display') or r.get('note_ar') or '').strip()
+        if not display:
+            continue
+        cur = m.get('channel_note')
+        if state in PENDING_STATES:
+            if cur and cur != display:
+                notes_conflict += 1
+                conflicts.append({'match_key': key, 'kept': display, 'dropped': cur})
+            m['channel_note'] = display
+            notes_merged += 1
+        elif state == 'announced' and cur in SERVED_NOTES:
+            # a channel-side "not announced" beside a commentator the page names is a contradiction
+            m.pop('channel_note', None)
+            notes_conflict += 1
+            conflicts.append({'match_key': key, 'kept': None, 'dropped': cur})
+    print('commentator notes merged: %d, conflicts: %d' % (notes_merged, notes_conflict))
+    for c in conflicts[:10]:
+        print('  conflict %s kept=%r dropped=%r' % (c['match_key'], c['kept'], c['dropped']))
     if write:
         # owner 2026-12-07: the fill adds pairs after refresh_channels.py has already reconciled kinds, so a row
         # that read 'none' when it had no channel line keeps that stale kind and a filter would hide it. The

@@ -270,13 +270,17 @@ def main():
     # sidecar the worker never serves - a sentence written for the screen that reached nothing. The three
     # served sentences carry no source name, so they stay on the row; every other note is still moved, which
     # is what the rule below is actually protecting.
-    from merge_channel_fill import SERVED_NOTES
+    import re as _re
 
     def strip(node, path, got):
-        """Every copy, not just the row: merged_duplicates carry their own note, and one of those named a source."""
+        """Every copy, not just the row: merged_duplicates carry their own note, and one of those named a source.
+
+        A note with no Latin letters in it is a sentence written for the card and stays; anything else is a
+        diagnostic that names a source or a URL and still leaves for the sidecar.
+        """
         if isinstance(node, dict):
             for f in ('channel_note', 'commentator_note'):
-                if f == 'channel_note' and node.get(f) in SERVED_NOTES:
+                if f == 'channel_note' and not _re.search(r'[A-Za-z]', str(node.get(f) or '')):
                     continue
                 v = node.pop(f, None)
                 if v:

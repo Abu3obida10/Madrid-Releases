@@ -38,13 +38,20 @@ class NoteForStateTests(unittest.TestCase):
 
 
 class ServedNoteStaysOnTheRow(unittest.TestCase):
-    def test_a_served_sentence_is_not_moved_to_the_sidecar(self):
+    """build_broadcasts moves a note off the row only when it names a source. The card's sentence stays."""
+
+    def test_the_guard_is_a_latin_check_and_runs_before_the_pop(self):
         import build_broadcasts as B
-        src = B.__file__
-        text = open(src, encoding='utf-8').read()
-        self.assertIn('SERVED_NOTES', text)
-        # the sentence is skipped before the pop, so the row keeps it
-        self.assertLess(text.index('node.get(f) in SERVED_NOTES'), text.index("v = node.pop(f, None)"))
+        text = open(B.__file__, encoding='utf-8').read()
+        guard = text.index("_re.search(r'[A-Za-z]'")
+        pop = text.index("v = node.pop(f, None)")
+        self.assertLess(guard, pop, 'the served note must be skipped before it is popped')
+
+    def test_the_arabic_sentences_carry_no_latin_and_the_diagnostics_do(self):
+        import re
+        for n in M.SERVED_NOTES:
+            self.assertIsNone(re.search(r'[A-Za-z]', n), n)
+        self.assertIsNotNone(re.search(r'[A-Za-z]', 'no broadcaster in goal.com/ar daily table (checked 19:02)'))
 
 
 if __name__ == '__main__':

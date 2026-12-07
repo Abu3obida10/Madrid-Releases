@@ -157,7 +157,7 @@ def hours_apart(a, b):
     return delta / 3600.0
 
 
-def build(fetched, feed, teams, comps):
+def build(fetched, feed, teams, comps, aliases=None):
     """The layer document, its rows and every row it refused, with the reason."""
     rows, skipped, problems, needs = [], [], [], []
     pairs = known_pairs(feed)
@@ -187,7 +187,14 @@ def build(fetched, feed, teams, comps):
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                 'match_id': r['match_id'], 'match_key': key, 'reason': 'duplicate key in this layer'})
                 continue
-            declared = comps.get(r['comp'])
+            # a listing label that names a competition already published under another label is mapped onto that
+            # label, never declared a second time: two labels for one round is how a table ends up with seven
+            # fixtures in one place and one in another (owner 2026-12-07).
+            label = r['comp']
+            declared = comps.get(label)
+            if declared is None and aliases and label in aliases:
+                label = aliases[label]
+                declared = comps.get(label)
             if not declared:
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                 'match_id': r['match_id'], 'match_key': key,
@@ -218,13 +225,14 @@ def build(fetched, feed, teams, comps):
             seen.add(key)
             rows.append({
                 'match_key': key, 'date': ko.strftime('%Y-%m-%d'), 'kickoff_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
-                'competition_ar': r['comp'], 'round_ar': r['round'],
+                'competition_ar': label, 'round_ar': r['round'],
                 'home_ar': r['home'], 'away_ar': r['away'],
                 'home_team_id': r['ids'][0], 'away_team_id': r['ids'][1],
                 'kickoff_state': 'single_source', 'status': None, 'score': None,
                 'country_source': countries,
                 'source': {'feed': 'ys_day', 'url': url, 'read_at_utc': now_utc(), 'match_id': r['match_id'],
-                           'champ_id': r['champ_id'], 'clock_zone': 'America/Los_Angeles'},
+                           'champ_id': r['champ_id'], 'clock_zone': 'America/Los_Angeles',
+                           'listing_label': r['comp']},
             })
     return rows, skipped, problems, needs
 
@@ -240,7 +248,9 @@ def main(argv=None):
 
     feed = json.load(open(CHANNELS, encoding='utf-8'))
     teams = (json.load(open(TEAM_COUNTRY, encoding='utf-8')) or {}).get('teams') or {}
-    comps = (json.load(open(COMP_COUNTRY, encoding='utf-8')) or {}).get('competitions') or {}
+    declared_doc = json.load(open(COMP_COUNTRY, encoding='utf-8')) or {}
+    comps = declared_doc.get('competitions') or {}
+    aliases = declared_doc.get('aliases') or {}
 
     fetched, sources = [], {}
     if args.page:
@@ -271,7 +281,7 @@ def main(argv=None):
                                  'sha256': hashlib.sha256(html.encode('utf-8')).hexdigest(),
                                  'fetched_at': now_utc()}
 
-    rows, skipped, problems, needs = build(fetched, feed, teams, comps)
+    rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases)
     doc = {
         'schema': 'fixture-layer/1',
         'generated_at': now_utc(),

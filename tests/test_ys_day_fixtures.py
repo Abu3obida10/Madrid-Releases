@@ -54,11 +54,12 @@ COMPS = {"دوري أبطال أوروبا": {"kind": "continental"},
 EMPTY_FEED = {"matches": []}
 
 
-def build(page, feed=None, teams=None, comps=None):
+def build(page, feed=None, teams=None, comps=None, aliases=None):
     return Y.build([(DAY, page, "https://example.test/match_date_to")],
                    feed if feed is not None else EMPTY_FEED,
                    teams if teams is not None else TEAMS,
-                   comps if comps is not None else COMPS)
+                   comps if comps is not None else COMPS,
+                   aliases)
 
 
 class Clock(unittest.TestCase):
@@ -178,6 +179,59 @@ class Layer(unittest.TestCase):
         feed = {"matches": []}
         M.merge(feed, {"schema": "fixture-layer/1", "rows": rows})
         self.assertIn("ys_day_layer.json", feed["matches"][0]["added_by"])
+
+
+def comp(title, cid="943230"):
+    return ('<div class="matches-wrapper is-collapsible " id="%s" champ_title="%s" >'
+            '<div class="header"><a href="https://www.ysscores.com/ar/championship/%s/x"'
+            ' class="champ-title"></a></div>' % (cid, title, cid))
+
+
+class Aliases(unittest.TestCase):
+    """One round is published under one label. A listing that names the same round
+    differently is mapped onto the published label, never declared a second time."""
+
+    def test_a_listing_label_is_mapped_onto_the_published_label(self):
+        comps = dict(COMPS, **{"الدوري الإنجليزي | الدرجة الأولى": {"kind": "national", "country": "إنجلترا"}})
+        teams = dict(TEAMS, **{"8634": {"country": "إنجلترا", "club": "بلاكبيرن"},
+                               "8456": {"country": "إنجلترا", "club": "نوريتش"}})
+        page = comp("دوري البطولة الإنجليزية") + row(home="بلاكبيرن", away="نوريتش", clock=("11", "45", "ص"))
+        rows, skipped, problems, needs = build(page, teams=teams, comps=comps,
+                                               aliases={"دوري البطولة الإنجليزية": "الدوري الإنجليزي | الدرجة الأولى"})
+        self.assertEqual(problems, [])
+        self.assertEqual(len(rows), 1, skipped)
+        self.assertEqual(rows[0]["competition_ar"], "الدوري الإنجليزي | الدرجة الأولى")
+        # the label the source printed is kept, so the mapping can be re-checked later
+        self.assertEqual(rows[0]["source"]["listing_label"], "دوري البطولة الإنجليزية")
+
+    def test_without_the_alias_the_fixture_is_refused_rather_than_declared_a_second_time(self):
+        comps = dict(COMPS, **{"الدوري الإنجليزي | الدرجة الأولى": {"kind": "national", "country": "إنجلترا"}})
+        teams = dict(TEAMS, **{"8634": {"country": "إنجلترا", "club": "بلاكبيرن"},
+                               "8456": {"country": "إنجلترا", "club": "نوريتش"}})
+        page = comp("دوري البطولة الإنجليزية") + row(home="بلاكبيرن", away="نوريتش", clock=("11", "45", "ص"))
+        rows, skipped, _, _ = build(page, teams=teams, comps=comps)
+        self.assertEqual(rows, [])
+        self.assertEqual(skipped[0]["reason"], "competition is not declared in competition_country.json")
+
+
+class WorkLists(unittest.TestCase):
+    def test_a_club_without_a_country_is_skipped_and_named_for_the_country_lane(self):
+        page = html(row(home="الشرطة", away="ايست بنغال", ids=("101655", "165184")))
+        rows, skipped, problems, needs = build(page)
+        self.assertEqual(rows, [])
+        self.assertEqual(problems, [])
+        self.assertEqual(len(needs), 1)
+        self.assertEqual(needs[0]["team_id"], "101655")
+        self.assertEqual(needs[0]["club"], "الشرطة")
+        self.assertEqual(needs[0]["side"], "home")
+        self.assertEqual(needs[0]["fixture"], "2026-12-08|20:00|ys:101655|ys:165184")
+
+    def test_a_national_competition_refuses_a_club_from_another_country(self):
+        page = html(row(home="الغرافة", away="النصر", ids=("101897", "101918")))
+        comps = dict(COMPS, **{"دوري أبطال أوروبا": {"kind": "national", "country": "إسبانيا"}})
+        rows, skipped, _, _ = build(page, comps=comps)
+        self.assertEqual(rows, [])
+        self.assertIn("is قطر and دوري أبطال أوروبا is declared إسبانيا", skipped[0]["reason"])
 
 
 if __name__ == "__main__":

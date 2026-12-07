@@ -1491,6 +1491,43 @@ def apply_family_only(rows):
     return n
 
 
+def apply_postponements(rows):
+    """A postponed fixture keeps its row, its key, its date and its identity; only the kickoff goes.
+
+    Owner 2026-12-07 (parent): the rule is written down here so no later build re-derives it. A postponed fixture
+    is excluded from day lists by its STATUS, never by losing its date. The date stays the originally scheduled
+    day, kickoff_utc becomes null, status is postponed, and the reason and the source that said so stay on the
+    row. A null date would have done the same job and is refused: the guard, the gate and the app all expect a
+    date, and a row they reject is worse than a row on the wrong day. When the competition announces a new date
+    the row moves to it and appears there normally; until then nothing may render it as an upcoming fixture and
+    nothing may render a kickoff time it does not have.
+
+    data/postponements.json is the record, one entry per match_key, each with the reason and the source. A row
+    that is not named there is never touched, so a postponement that is read back from a source later still wins.
+    """
+    try:
+        doc = json.load(open(os.path.join(ROOT, 'data', 'postponements.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return 0
+    idx = {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
+    n = 0
+    for rec in rows:
+        p = idx.get(rec.get('match_key'))
+        if not p:
+            continue
+        rec['status'] = 'postponed'
+        rec['status_note'] = 'مؤجلة'
+        rec['kickoff_utc'] = None
+        rec['postponed_reason_ar'] = p.get('reason_ar')
+        rec['postponed_source_label'] = p.get('source_label')
+        rec['postponed_source_url'] = p.get('source_url')
+        rec['postponed_source_date'] = p.get('source_date')
+        rec['postponed_announced_date'] = p.get('announced_date')
+        rec['postponed_recorded_at'] = p.get('recorded_at')
+        n += 1
+    return n
+
+
 def label_provenance(rec, lv, ch):
     """Which lane supplied the channel and the commentator, readable on the row.
 
@@ -1661,6 +1698,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     _fam = apply_family_only(out)
     if _fam:
         print('rows rendering no channel (family only, data/family_only_rows.json): %d' % _fam)
+    _post = apply_postponements(out)
+    if _post:
+        print('rows marked postponed (data/postponements.json): %d' % _post)
 
     # an id is written only where the key and the canon agree about which club the side is
     refused_ids = 0

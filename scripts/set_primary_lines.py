@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Mark one satellite line per channel as the primary one, so the app's ordering has something to sort by.
+
+Owner 2026-12-07 (parent): the app reads channels_frequencies.json, takes channels[] then satellites[], reads
+frequency_tune_mhz with frequency_mhz as fallback, and puts the row whose primary_line is true first. The registry
+carried no such flag, so the ordering was a no-op and a card printed whichever line the builder emitted first.
+
+The rule, in the owner's words: satellite position first - 7.0W, then 7.3W, then 8.0W, then 26E, then anything
+else - and inside one position the line with most sources, then the lowest frequency. It is an ordering flag and
+nothing else: not one stored frequency, polarity or source list is touched, and the run refuses to write if any of
+them would change.
+
+The flag half is switched on with --flags and lands on its own, after the value corrections: a primary line is
+only worth showing once the number on it is right.
+
+Usage: set_primary_lines.py [--write] [--flags]
+"""
+import datetime as dt
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FREQ = os.path.join(ROOT, 'channels_frequencies.json')
+
+# 7 west is the default dish in Egypt, so it leads; the rest keep their distance order inside the two groups.
+def position_rank(position):
+    s = str(position or '').strip().upper().replace(' ', '')
+    m = re.match(r'^(\d+(?:\.\d+)?)([EW])$', s)
+    if not m:
+        return (3, 0.0)
+    deg, side = float(m.group(1)), m.group(2)
+    if side == 'W' and 7.0 <= deg <= 8.0:
+        return (0, deg)
+    if side == 'E' and abs(deg - 26.0) < 0.01:
+        return (1, deg)
+    return (2, deg)
+
+
+def order_key(line):
+    return (position_rank(line.get('position')),
+            -len(line.get('sources') or []),
+            float(line.get('frequency') or line.get('frequency_mhz') or 0))
+
+
+def publishable(channel):
+    """The lines the layer publishes: recorded ones. A conflict with no source never reaches a card."""
+    return [s for s in channel.get('satellites') or [] if (s.get('status') or 'recorded') == 'recorded']
+
+
+def mark(channel):
+    """Set primary_line on every line of the channel. Returns (primary, changed) where changed counts flags set."""
+    lines = channel.get('satellites') or []
+    live = publishable(channel)
+    if not live:
+        for s in lines:
+            s.pop('primary_line', None)
+        return None, 0
+    primary = sorted(live, key=order_key)[0]
+    changed = 0
+    for s in lines:
+        want = s is primary
+        if s.get('primary_line') != want:
+            changed += 1
+        s['primary_line'] = want
+    return primary, changed
+
+
+def tune_value(line):
+    """The number a viewer types into a receiver: the published integer tune where a line carries one, else the
+    centre, which on every remaining line is a whole number (checked, 0 exceptions on 2026-12-07).
+
+    It is written under the name the app reads, frequency_tune_mhz, so a card cannot fall back to a fractional
+    centre and print a number nobody can key in. The derive's comment records why this cannot be computed by
+    rounding: on 7 of the 21 published lines the integer is the neighbouring one.
+    """
+    tune = line.get('frequency_tune')
+    if tune is not None:
+        return tune
+    f = line.get('frequency')
+    if f is None:
+        return None
+    return int(f) if float(f) == int(float(f)) else None
+
+
+def tune(channel):
+    """Set frequency_tune_mhz and its kind on every line of the channel. Returns (lines with no value, values written)."""
+    gaps = []
+    added = 0
+    for s in channel.get('satellites') or []:
+        v = tune_value(s)
+        if v is None:
+            s.pop('frequency_tune_mhz', None)
+            s.pop('frequency_tune_kind', None)
+            gaps.append((channel.get('channel_id'), s.get('satellite'), s.get('frequency')))
+        else:
+            # the owner's rule: a stated value is the value, a measurement is recorded as a measurement
+            kind = 'stated' if s.get('frequency_tune') is not None else 'measured'
+            if (s.get('frequency_tune_mhz'), s.get('frequency_tune_kind')) != (v, kind):
+                added += 1
+            s['frequency_tune_mhz'] = v
+            s['frequency_tune_kind'] = kind
+    return gaps, added
+
+
+def values(doc):
+    """Every stored number, keyed by channel and line, so a run can prove it changed none of them."""
+    out = {}
+    for c in doc.get('channels') or []:
+        for i, s in enumerate(c.get('satellites') or []):
+            out[(c.get('channel_id'), i)] = (s.get('satellite'), s.get('position'), s.get('frequency'),
+                                             s.get('frequency_mhz'), s.get('polarity'), s.get('symbol_rate'),
+                                             s.get('fec'), s.get('system'), s.get('encryption'),
+                                             tuple(s.get('sources') or []), s.get('status'))
+    return out
+
+
+def main():
+    write = '--write' in sys.argv
+    flags = '--flags' in sys.argv
+    doc = json.load(open(FREQ, encoding='utf-8'))
+    before = values(doc)
+    moved, changed, noprim, gaps, added = [], 0, [], [], 0
+    for c in doc.get('channels') or []:
+        g, a = tune(c)
+        gaps += g
+        added += a
+        if not flags:
+            continue
+        primary, ch = mark(c)
+        changed += ch
+        if primary is None:
+            continue
+        first = (c.get('satellites') or [None])[0]
+        if first is not None and first is not primary:
+            moved.append((c.get('channel_id'), first, primary))
+    after = values(doc)
+    if before != after:
+        bad = [k for k in before if before[k] != after.get(k)]
+        print('REFUSED: this run would change a stored value on %d lines: %s' % (len(bad), bad[:5]))
+        return 1
+    for c in doc.get('channels') or []:
+        if not flags:
+            break
+        n = sum(1 for s in c.get('satellites') or [] if s.get('primary_line') is True)
+        if publishable(c) and n != 1:
+            noprim.append((c.get('channel_id'), n))
+    print('lines with no publishable tune value: %d %s | tune values written %d' % (len(gaps), gaps[:3], added))
+    print('channels %d | lines flagged %d | first row was not the primary: %d | channels with a wrong primary count: %d'
+          % (len(doc.get('channels') or []), changed, len(moved), len(noprim)))
+    for m in moved:
+        print('  %-18s %s %s %s -> %s %s %s' % (m[0], m[1].get('satellite'), m[1].get('position'), m[1].get('frequency'),
+                                                m[2].get('satellite'), m[2].get('position'), m[2].get('frequency')))
+    if noprim:
+        print('REFUSED: a channel does not carry exactly one primary: %s' % (noprim[:5],))
+        return 1
+    if write:
+        # the gate reads a changed file with an unchanged updated_at as a frozen stamp, and it is right to
+        if changed or added:
+            doc['updated_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            print('updated_at ->', doc['updated_at'])
+        json.dump(doc, open(FREQ, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('written', FREQ)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

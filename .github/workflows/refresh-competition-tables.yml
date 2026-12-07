@@ -38,15 +38,21 @@ jobs:
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          # 2026-12-07: this loop merged on a lost race after the builders had already run once, so a mangled merge
-          # was amended into the commit and published. A generated file has no merge: a lost race throws the build
-          # away and re-runs both builders on the new base.
-          for i in 1 2 3; do
+          # 2026-12-07 (owner): three lost races in a row at 11:30, 11:32 and 11:34Z. The old loop re-ran both
+          # builders on the new base after a rejection, which takes about two minutes, and main moved again inside
+          # that window, so every attempt lost the same way. The builders are the slow part and their outputs are
+          # this lane's own files: keep the built files, and on a lost race reset to the new base and put them back.
+          # No merge of a generated file happens at any point, and the window between fetch and push is seconds.
+          # A race this lane cannot win in five tries is not quiet: it ends the step with an error annotation.
+          BUILT="competition_standings.json competition_scorers.json player_names_ar.json"
+          rm -rf /tmp/built && mkdir -p /tmp/built
+          cp $BUILT /tmp/built/
+          for i in 1 2 3 4 5; do
             if [ "$i" -gt 1 ]; then
-              sleep $((i*5))
-              git fetch -q origin main && git reset -q --hard origin/main
-              python3 scripts/build_player_names_ar.py --write
-              python3 scripts/build_competition_tables.py --write
+              sleep $((i*3))
+              git fetch -q origin main
+              git reset -q --hard FETCH_HEAD
+              cp /tmp/built/* .
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
@@ -58,4 +64,5 @@ jobs:
               exit 0
             fi
           done
+          echo "::error::refresh-competition-tables lost five races on main; the tables were built but not published"
           exit 1

@@ -168,6 +168,10 @@ def norm_channel(s):
     return re.sub(r'\s+', ' ', s)
 
 
+# a value that says "we do not know" is not a value: the gate lists these as placeholders and fails them
+PLACEHOLDER_STATES = {'unknown', 'n/a', 'na', 'none', 'null', '-', 'غير معروف', 'غير محدد'}
+
+
 ARABIC_RE = re.compile(r'[\u0600-\u06ff]')
 LATIN_RE = re.compile(r'[A-Za-z]')
 DESCRIPTOR_RE = re.compile(r'^(?P<brand>.*?)\s*[\(（](?P<desc>[^\)）]*)[\)）]\s*$')
@@ -385,14 +389,29 @@ def apply_channels(rec, ch):
         rec['channel_ar'] = resolved
         if listed and listed != resolved:
             rec['channel_as_listed'] = listed
+    # owner 2026-12-07 (parent): the card said «لم يعلن المعلق بعد» on every fixture while the pair record and
+    # broadcasts[] carried the name. A blank that means "we have it and do not serve it" is the same defect as a
+    # wrong value, so the row takes the commentator from the broadcast the card prints, then from the pair.
+    ch_comm = (
+        ch.get('commentator_ar')
+        or next((b.get('commentator_ar') for b in ch.get('broadcasts') or [] if b.get('commentator_ar')), None)
+        or next((p.get('commentator') for p in ch.get('pairs') or [] if p.get('commentator')), None))
+    # owner 2026-12-07 (parent): commentator_ar carried the channel on one row - the card read «StarzPlay» as the
+    # commentator beside the channel «ستارزبلاي» - and the value survived every rebuild because a row only ever took
+    # a commentator into an empty field, so a wrong one was never looked at again. A channel name, a platform or a
+    # registry name is not a person: the value is dropped, kept as the value it replaced, and the source's own
+    # commentator is read instead.
+    channel_words = {norm_channel(x) for x in (
+        listed, resolved, ch.get('channel'), rec.get('channel_ar'),
+        *(b.get('platform') for b in ch.get('broadcasts') or []),
+        *(b.get('channel') for b in ch.get('broadcasts') or [])) if x}
+    if rec.get('commentator_ar') and norm_channel(rec['commentator_ar']) in channel_words:
+        rec['commentator_ar_previous'] = rec['commentator_ar']
+        rec['commentator_ar'] = None
+    if ch_comm and norm_channel(ch_comm) in channel_words:
+        ch_comm = None
     if not rec.get('commentator_ar'):
-        # owner 2026-12-07 (parent): the card said «لم يعلن المعلق بعد» on every fixture while the pair record and
-        # broadcasts[] carried the name. A blank that means "we have it and do not serve it" is the same defect as a
-        # wrong value, so the row takes the commentator from the broadcast the card prints, then from the pair.
-        rec['commentator_ar'] = (
-            ch.get('commentator_ar')
-            or next((b.get('commentator_ar') for b in ch.get('broadcasts') or [] if b.get('commentator_ar')), None)
-            or next((p.get('commentator') for p in ch.get('pairs') or [] if p.get('commentator')), None))
+        rec['commentator_ar'] = ch_comm
     # owner 2026-12-07: the row served an empty commentator with no word on why, so a card could not tell "nobody
     # listed one" from "not announced yet". The state travels with the pair that was read; a row that has a name has
     # an announced commentator whatever the pair said before.
@@ -400,6 +419,12 @@ def apply_channels(rec, ch):
         rec['commentator_state'] = 'announced'
     elif not rec.get('commentator_state'):
         rec['commentator_state'] = ch.get('commentator_state') or None
+    # owner 2026-12-07 (parent): the served centre carried commentator_state "unknown" on 18 rows and the gate is
+    # right to fail a placeholder. A word that says nothing is not a state: it becomes null, and the card says
+    # nothing rather than a placeholder.
+    if str(rec.get('commentator_state') or '').strip().lower() in PLACEHOLDER_STATES:
+        rec['commentator_state_previous'] = rec['commentator_state']
+        rec['commentator_state'] = None
     if not rec.get('broadcast_scope'):
         rec['broadcast_scope'] = channel_scope(ch)
     # Owner 2026-12-07: the source is authoritative for the channel line, so the ranks are recomputed on

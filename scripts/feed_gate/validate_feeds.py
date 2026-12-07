@@ -861,8 +861,66 @@ def check_crest_coverage(res, rows, ctx):
                 ids.add(str(r[f]))
     missing = sorted(i for i in ids if i not in by_id)
     res["team_ids"] = len(ids)
+    # The set, not only the count: the baseline has to know which teams carried a crest, so that a team
+    # losing one fails while a team appearing without one is only reported (owner rule 2026-12-07).
+    res["sets"] = {"crest_missing_team_ids": missing, "team_ids": sorted(ids)}
     add_metric(res, "crest_missing_for_team_id", len(missing), len(ids),
                "team id appears in match_center with no crest row in crests_by_id.json", missing)
+
+
+def key_kickoff(key):
+    """The (date, time) a match key names, in either shape the pipeline has written.
+
+    Two forms are in service and both name the same kickoff: "2026-12-07|18:15|ys:1|ys:2" and the ISO
+    form "2026-12-07T18:15:00Z|ys:1|ys:2". Reading the second as a bare date reported a correct key as
+    dated on another day (2026-12-07, two rows), which is the kind of false error this gate exists to
+    avoid, so both are parsed here and compared as a date and a time.
+    """
+    parts = str(key or "").split("|")
+    if not parts:
+        return None
+    head = parts[0]
+    if "T" in head:
+        return (head[:10], head[11:16]) if len(head) >= 16 else None
+    if len(parts) < 2:
+        return None
+    return (head, parts[1])
+
+
+def check_legacy_keys(res, rows, ctx):
+    """A legacy key must still point at its own fixture: same kickoff date, and never another row's key.
+
+    A legacy key is the key a row used before the centre lane re-canonicalised it, kept so that a join
+    written against the old key still lands. That only holds while the key describes the same fixture.
+    On 2026-12-07 one row carried another fixture's key and handed that match the wrong live page and
+    lost its referee, which is why a cross-link is an error rather than a note.
+    """
+    by_key = {str(k): r for k, r in rows if k}
+    other_date, time_only, cross = [], [], []
+    for k, r in rows:
+        mk = key_kickoff(k)
+        if not mk:
+            continue
+        kd, kt = mk
+        for lk in (r.get("legacy_keys") or []):
+            lp = key_kickoff(lk)
+            if not lp:
+                continue
+            if str(lk) != str(k) and str(lk) in by_key:
+                cross.append("%s -> %s" % (k, lk))
+            elif lp[0] != kd:
+                other_date.append("%s -> %s" % (k, lk))
+            elif lp[1] != kt:
+                time_only.append("%s -> %s" % (k, lk))
+    add_error(res, "legacy_key_crosslink", len(cross),
+              "a legacy key on this row is another row's current match_key, so a join on it lands on the wrong fixture",
+              cross)
+    add_error(res, "legacy_key_other_date", len(other_date),
+              "a legacy key is dated a different day from its row's kickoff, so it cannot be the same fixture",
+              other_date)
+    add_warning(res, "legacy_key_time_differs", len(time_only),
+                "a legacy key shares the kickoff date but not the kickoff time: a corrected kickoff looks "
+                "like this, and so does a same-day swap", time_only)
 
 
 def check_lineups(res, rows, ctx):
@@ -1186,7 +1244,8 @@ def check_score_provenance(res, rows, ctx):
 
 
 CUSTOM = {
-    "match_center.json": [check_match_center, check_crest_coverage, check_score_provenance],
+    "match_center.json": [check_match_center, check_crest_coverage, check_legacy_keys,
+                          check_score_provenance],
     "match_stats.json": [check_match_stats],
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],
@@ -1437,22 +1496,57 @@ def write_history(path, health, keep=50):
 
 
 def coverage_of(res):
+    def _kept(v):
+        """A field or metric entry, with its absolute count when the check measured one.
+
+        The ratio alone cannot tell a real drop from a bigger denominator: on 2026-12-07 match_center
+        gained 47 unplayed fixtures, score_home's present count stayed at 340, and the ratio fell 8.6
+        points. The count is what the gate now compares; the ratio is kept for the record.
+        """
+        if not isinstance(v, dict):
+            return v
+        out = {"ratio": v.get("ratio", 0.0)}
+        for c in ("present", "count"):
+            if c in v:
+                out[c] = v[c]
+        return out
+
     return {"records": res.get("records", 0),
             "complete_ratio": res.get("complete_ratio", 0.0),
+            "sets": {k: list(v) for k, v in (res.get("sets") or {}).items()},
             # A field or metric is normally {"ratio": ...}; match_channels counts entries directly, so an int
             # is a real value here, not a malformed one (2026-12-07: --update-baseline crashed on it and left a
             # truncated baseline behind, which is why the writer is now total).
-            "fields": {k: (v.get("ratio", 0.0) if isinstance(v, dict) else v)
-                       for k, v in (res.get("fields") or {}).items()},
-            "metrics": {k: (v.get("ratio", 0.0) if isinstance(v, dict) else v)
-                        for k, v in (res.get("metrics") or {}).items()}}
+            "fields": {k: _kept(v) for k, v in (res.get("fields") or {}).items()},
+            "metrics": {k: _kept(v) for k, v in (res.get("metrics") or {}).items()}}
+
+
+def _ratio_of(v):
+    return v.get("ratio", 0.0) if isinstance(v, dict) else float(v or 0.0)
+
+
+def _count_of(v, records):
+    """The absolute count behind a field or metric entry, reconstructed from the ratio for old baselines."""
+    if isinstance(v, dict):
+        if "present" in v:
+            return v["present"]
+        if "count" in v:
+            return v["count"]
+    return int(round(_ratio_of(v) * (records or 0)))
 
 
 def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_margin=None):
-    """A refresh that keeps every record valid can still ship less data. Compare the counts."""
-    out = []
+    """A refresh that keeps every record valid can still ship less data. Compare the counts.
+
+    Fields gate on the number of records carrying the field, not on the ratio. A file that grows with
+    fixtures that legitimately have no value yet dilutes every ratio without losing one: on 2026-12-07
+    match_center gained 47 unplayed fixtures, score_home's present count stayed at 340, and the ratio
+    fell 8.6 points. That is reported, not failed. The count is what fails, because the count is what
+    a user sees.
+    """
+    out, reports = [], []
     if not base:
-        return out
+        return {"regressions": out, "reports": reports}
     metric_margin = metric_margin or {}
     now_cov, base_cov = coverage_of(res), base
     b_rec, n_rec = base_cov.get("records") or 0, now_cov["records"]
@@ -1472,18 +1566,57 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
         if f not in now_cov["fields"]:
             continue
         n = now_cov["fields"][f]
-        if b and n < b - allowed_cov:
-            out.append({"check": "field_coverage_dropped",
-                        "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%)" % (f, b * 100, n * 100, b * 100)})
+        b_r, n_r = _ratio_of(b), _ratio_of(n)
+        b_c, n_c = _count_of(b, b_rec), _count_of(n, n_rec)
+        if b_c and n_c < b_c - 1:
+            out.append({"check": "field_lost_records",
+                        "detail": "%s present %d -> %d while records went %d -> %d (ratio %.1f%% -> %.1f%%)"
+                                  % (f, b_c, n_c, b_rec, n_rec, b_r * 100, n_r * 100)})
+        elif b_r and n_r < b_r - allowed_cov:
+            reports.append({"check": "field_coverage_diluted",
+                            "detail": "%s %.1f%% -> %.1f%% with records %d -> %d and present %d -> %d: "
+                                      "the ratio fell, the count did not"
+                                      % (f, b_r * 100, n_r * 100, b_rec, n_rec, b_c, n_c)})
+    # Crest coverage is decided by the team ids themselves when the baseline carries them: a team that
+    # had a crest and lost it is a defect, a team that is new to the file and has none is inventory
+    # growing faster than the crest list, which is reported.
+    now_sets = now_cov.get("sets") or {}
+    base_sets = base_cov.get("sets") or {}
+    crest_sets = bool(now_sets.get("team_ids")) and bool(base_sets.get("team_ids"))
+    if crest_sets:
+        b_missing = set(base_sets.get("crest_missing_team_ids") or [])
+        n_missing = set(now_sets.get("crest_missing_team_ids") or [])
+        b_teams = set(base_sets.get("team_ids") or [])
+        lost = sorted(i for i in n_missing if i in b_teams and i not in b_missing)
+        fresh = sorted(i for i in n_missing if i not in b_teams)
+        back = sorted(b_missing - n_missing)
+        if lost:
+            out.append({"check": "crest_lost",
+                        "detail": "%d team(s) carried a crest in the baseline and carry none now: %s"
+                                  % (len(lost), ", ".join(lost[:6]))})
+        if fresh or back:
+            reports.append({"check": "crest_inventory_grew",
+                            "detail": "%d team id(s) are new to the file with no crest yet (%s); "
+                                      "%d missing crest(s) resolved"
+                                      % (len(fresh), ", ".join(fresh[:4]) or "-", len(back))})
     for m, b in (base_cov.get("metrics") or {}).items():
         if m not in now_cov["metrics"]:
             continue
         n = now_cov["metrics"][m]
         allowed = metric_margin.get(m, metric_margin.get("default", margin_ratio))
-        if n > b + allowed:                 # a metric is a defect count: rising is the regression
-            out.append({"check": "metric_worse",
-                        "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%)" % (m, b * 100, n * 100, b * 100)})
-    return out
+        if m == "crest_missing_for_team_id" and crest_sets:
+            continue                      # decided by the sets above
+        if _ratio_of(n) > _ratio_of(b) + allowed:   # a metric is a defect count: rising is the regression
+            if m == "crest_missing_for_team_id":
+                reports.append({"check": "metric_ratio_up",
+                                "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%); this baseline carries no "
+                                          "team sets, so it is reported until a green run re-baselines"
+                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _ratio_of(b) * 100)})
+            else:
+                out.append({"check": "metric_worse",
+                            "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%)"
+                                      % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _ratio_of(b) * 100)})
+    return {"regressions": out, "reports": reports}
 
 
 # ---------------------------------------------------------------- main
@@ -1569,16 +1702,20 @@ def main(argv=None):
         except Exception:                      # noqa: BLE001
             base_doc = {}
 
-    results, regressions = {}, []
+    results, regressions, reports = {}, [], []
     for name in wanted:
         res = validate_file(name, os.path.join(a.dir, name), SPECS[name], ctx)
         apply_allowances(res, (limits.get("allow") or {}).get(name) or {})
         if res["status"] != "absent":
-            for r in check_regression(res, (base_doc.get("files") or {}).get(name),
-                                      margin, record_margin, min_rows,
-                                      limits.get("metric_margin")):
+            verdict = check_regression(res, (base_doc.get("files") or {}).get(name),
+                                       margin, record_margin, min_rows,
+                                       limits.get("metric_margin"))
+            for r in verdict["regressions"]:
                 r["file"] = name
                 regressions.append(r)
+            for r in verdict["reports"]:
+                r["file"] = name
+                reports.append(r)
         results[name] = res
 
     shards = check_lineup_shards(a.dir, ctx["now"])
@@ -1640,9 +1777,11 @@ def main(argv=None):
             "errors": sum(len(r["errors"]) for r in results.values()),
             "warnings": sum(len(r["warnings"]) for r in results.values()),
             "regressions": len(regressions),
+            "reports": len(reports),
         },
         "reasons": reasons[:40],
         "regressions": regressions,
+        "reports": reports,
         "files": results,
         "limits": {"coverage_margin": margin, "record_margin": record_margin,
                    "min_rows": min_rows, "crest_sample": sample,
@@ -1698,6 +1837,8 @@ def main(argv=None):
                      res.get("partial", 0), res.get("empty", 0), len(res["errors"]), len(res["warnings"])))
         for line in reasons:
             print("  ! %s" % line)
+        for r in reports:
+            print("  ~ %s: %s - %s" % (r["file"], r["check"], r["detail"]))
     return 0 if ok else (2 if regressions and not any(r["errors"] for r in results.values()) else 1)
 
 

@@ -193,3 +193,9 @@ The rules that keep it honest, and each one exists because it could otherwise pu
   were genuine own goals and were typed `own` rather than given the opponent's name as the scorer;
 * Latin only when 365 has no Arabic name for the player, with the `athleteId` kept so a later source can resolve it;
 * a goal that is not on 365 keeps a null type, because null is unknown and unknown is allowed.
+
+One imprecision to fix next time somebody touches the scorer vocabulary: a goal filled from a game page is written with
+`state: live_ticks_365`, which is the nearest existing value but not the true one - the goal was read from the finished
+game page, not from a live tick. `page_read_365` belongs in the vocabulary for exactly this. It is not urgent because the
+row carries the whole provenance itself (`source`, `url`, `athlete_id`, `sub_type_365`, `verified_by`), so the state is not
+the only thing saying where the goal came from.

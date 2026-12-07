@@ -23,7 +23,11 @@ class T(unittest.TestCase):
                             row('k3', 'old', 'old2', '2026-12-04T11:00:00Z')], 'updated': 'x', 'updated_at': 'x'}
         r = R.apply(feed, R.parse_table(PAGE), dt.date(2026, 12, 5), 'goal', dt.datetime(2026, 12, 5, 12))
         self.assertEqual(r['added'], 1)
-        self.assertEqual(feed['matches'][0]['pairs'][0]['channel'], 'stc tv')
+        # owner 2026-12-07: the pair carries the registry's name and id, not the spelling the page used. A pair
+        # naming a registry channel without its id is what failed the channel id gate at 10:56Z.
+        self.assertEqual(feed['matches'][0]['pairs'][0]['channel'], '\u0625\u0633 \u062a\u064a \u0633\u064a \u062a\u064a \u0641\u064a')
+        self.assertEqual(feed['matches'][0]['pairs'][0]['channel_id'], 'stc-tv')
+        self.assertEqual(feed['matches'][0]['pairs'][0]['channel_as_listed'], 'stc tv')
         self.assertIsNone(feed['matches'][0]['pairs'][0]['commentator'])
         self.assertIn('no broadcaster', feed['matches'][1]['channel_note'])
         self.assertNotIn('channel_state', feed['matches'][1])
@@ -38,6 +42,16 @@ class T(unittest.TestCase):
             R.apply(feed, R.parse_table(PAGE), dt.date(2026, 12, 5), 'goal', dt.datetime(2026, 12, 5, 12))
         self.assertEqual(len(feed['matches'][0]['pairs']), 1)
 
+
+    def test_a_channel_the_registry_cannot_name_writes_no_pair(self):
+        """Owner 2026-12-07: fail closed and name it, rather than publish a channel nobody can resolve."""
+        page = ('<h2>\u0627\u0644\u062f\u0648\u0631\u064a</h2><table><tr><td><p>A\u0628 - \u062c\u0640</p></td>'
+                '<td>17:00 \u0627\u0644\u0633\u0639\u0648\u062f\u064a\u0629\u060c 18:00 \u0627\u0644\u0625\u0645\u0627\u0631\u0627\u062a</td>'
+                '<td><a href="x">Zzz Channel 9</a></td><td>c</td></tr></table>')
+        feed = {'matches': [row('k1', 'A\u0628', '\u062c', '2026-12-05T14:00:00Z')], 'updated': 'x', 'updated_at': 'x'}
+        r = R.apply(feed, R.parse_table(page), dt.date(2026, 12, 5), 'goal', dt.datetime(2026, 12, 5, 12))
+        self.assertEqual(feed['matches'][0]['pairs'], [])
+        self.assertEqual(r['channel_not_in_registry'], 1)
 
     def test_same_channel_other_spelling_not_duplicated(self):
         self.assertEqual(R.chan_keys('beIN SPORTS 1'), R.chan_keys('\u0628\u064a \u0625\u0646 \u0633\u0628\u0648\u0631\u062a 1'))

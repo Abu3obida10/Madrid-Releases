@@ -151,30 +151,52 @@ def _kind_norm(s):
 _REGISTRY_CACHE = {}
 
 
+def _registry_doc():
+    if 'doc' not in _REGISTRY_CACHE:
+        try:
+            _REGISTRY_CACHE['doc'] = json.load(open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8'))
+        except Exception:                  # noqa: BLE001 - no registry, fall back to the name lists
+            _REGISTRY_CACHE['doc'] = {}
+    return _REGISTRY_CACHE['doc']
+
+
+def registry_channel(name):
+    """The registry record a channel name names, or None.
+
+    Owner 2026-12-07: the goal.com table prints a channel the way the page writes it ('stc tv', 'stc tv / StarzPlay'),
+    and this lane used to copy that string into a pair with no id at all. Two spellings of ستارزبلاي reached the
+    published file that way, and a pair that names a registry channel without its id fails the channel id gate -
+    which is what stopped refresh-channels-30 at 10:56Z. The registry decides the name and the id; the source only
+    proposes a spelling. One spelling that folds to two different registry ids is ambiguous and resolves to nothing
+    rather than to a guess."""
+    n = _kind_norm(name)
+    if not n:
+        return None
+    hits = []
+    for c in (_registry_doc().get('channels') or []):
+        names = [c.get('channel_id'), c.get('channel_ar'), c.get('ledger_name')] + list(c.get('aliases_ar') or [])
+        if any(_kind_norm(x) and _kind_norm(x) == n for x in names):
+            hits.append(c)
+    ids = {c.get('channel_id') for c in hits if c.get('channel_id')}
+    if len(ids) != 1:
+        return None
+    return hits[0]
+
+
 def registry_kind(name):
     """The kind channels_frequencies.json gives a channel, or None when the registry does not know it.
 
     Owner 2026-12-07: the registry decides, the source only proposes. A channel with a satellite line is tv, full stop,
     even when a list somewhere calls it an app (eight of them did, and 24 rows carried an app badge on a channel with a
     transponder). It is app only when the registry marks that channel app_only."""
-    if 'doc' not in _REGISTRY_CACHE:
-        try:
-            _REGISTRY_CACHE['doc'] = json.load(open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8'))
-        except Exception:                  # noqa: BLE001 - no registry, fall back to the name lists
-            _REGISTRY_CACHE['doc'] = {}
-    n = _kind_norm(name)
-    if not n:
+    c = registry_channel(name)
+    if not c:
         return None
-    for c in (_REGISTRY_CACHE['doc'].get('channels') or []):
-        names = [c.get('channel_ar'), c.get('ledger_name')] + list(c.get('aliases_ar') or [])
-        if not any(_kind_norm(x) and _kind_norm(x) == n for x in names):
-            continue
-        if c.get('satellites'):
-            return 'tv'
-        if c.get('app_only'):
-            return 'app'
-        return c.get('kind') or 'tv'
-    return None
+    if c.get('satellites'):
+        return 'tv'
+    if c.get('app_only'):
+        return 'app'
+    return c.get('kind') or 'tv'
 
 
 def channel_kind_of(name):
@@ -212,6 +234,7 @@ def match_row(tr, day, matches, min_sim=0.7):
 def apply(feed, table, day, label, now):
     stamp = now.strftime('%Y-%m-%d %H:%M UTC')
     added = unmatched = 0
+    unresolved = []
     touched = set()
     for tr in table:
         m, s = match_row(tr, day, feed['matches'])
@@ -221,11 +244,24 @@ def apply(feed, table, day, label, now):
         touched.add(m['match_key'])
         if not tr['channel']:
             continue
+        rec = registry_channel(tr['channel'])
+        if not rec:
+            # Owner 2026-12-07: a channel the registry cannot name is not written as a guess. It is counted and
+            # named in the log instead, so the fix is a registry entry rather than a bad card.
+            unresolved.append(tr['channel'])
+            continue
+        name_ar = rec.get('channel_ar') or tr['channel']
+        # the dedupe is on the resolved name AND the resolved id: a row that already names this channel under
+        # another spelling must not gain a second pair for it, and a re-run must add nothing (owner 2026-12-07).
         have = set().union(*[chan_keys(p.get('channel')) for p in m['pairs']]) if m['pairs'] else set()
-        if chan_keys(tr['channel']) <= have:
+        have_ids = {p.get('channel_id') for p in m['pairs'] if p.get('channel_id')}
+        if chan_keys(name_ar) <= have or rec.get('channel_id') in have_ids:
             continue
         src = '%s (read %s)' % (label, stamp)
-        m['pairs'].append({'channel': tr['channel'], 'commentator': None, 'sources': [src], 'platform': None,
+        m['pairs'].append({'channel': name_ar, 'channel_id': rec.get('channel_id'),
+                           'channel_id_source': 'channels_frequencies.json registry',
+                           'channel_kind': channel_kind_of(name_ar), 'channel_as_listed': tr['channel'],
+                           'commentator': None, 'sources': [src], 'platform': rec.get('platform'),
                            'tags': [{'origin': 'goal', 'source': src}], 'origin': 'goal', 'origin_set': ['goal'], 'source_label': src})
         m.pop('channel_state', None)
         added += 1
@@ -236,7 +272,10 @@ def apply(feed, table, day, label, now):
             continue
         m['channel_note'] = 'no broadcaster in %s daily table (checked %s)' % (label, stamp)
         blanks += 1
-    return {'added': added, 'table_rows_unmatched': unmatched, 'marked_not_listed': blanks, 'table_rows': len(table)}
+    for _n in sorted(set(unresolved)):
+        print('channel not in the registry, no pair written: %s' % _n)
+    return {'added': added, 'table_rows_unmatched': unmatched, 'marked_not_listed': blanks,
+            'channel_not_in_registry': len(unresolved), 'table_rows': len(table)}
 
 
 def day_layer_window_is_current(window, today):

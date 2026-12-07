@@ -39,8 +39,8 @@ What it will not do
     merges this file through fixture_layer_merge, the same validated append path forward_walk.py uses.
 
 Usage:
-    ys_day_fixtures.py                       # today + 2 days, write pipeline/ys_day_layer.json
-    ys_day_fixtures.py --days 3 --dry-run    # print what would be written, write nothing
+    ys_day_fixtures.py                       # today + the next 3 days, write pipeline/ys_day_layer.json
+    ys_day_fixtures.py --days 4 --dry-run    # print what would be written, write nothing
     ys_day_fixtures.py --page tests/fixtures/ys_day_2026-12-08.html --day 2026-12-08   # replay, no network
 """
 import argparse
@@ -239,7 +239,7 @@ def build(fetched, feed, teams, comps, aliases=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('--days', type=int, default=3, help='how many days from today (default 3)')
+    ap.add_argument('--days', type=int, default=4, help='how many days from today, today included (default 4)')
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--page', help='replay a saved listing instead of fetching')
     ap.add_argument('--day', help='the day a replayed listing is for, YYYY-MM-DD')

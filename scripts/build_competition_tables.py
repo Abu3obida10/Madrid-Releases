@@ -32,6 +32,7 @@ Usage: build_competition_tables.py [--write] [--only NAME ...]   (default: repor
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -458,7 +459,44 @@ def scorers_rows(rows, source, arabic=True):
     return out
 
 
+def name_map():
+    """player_names_ar.json: Latin name -> Arabic name, each entry carrying its own source."""
+    try:
+        d = json.load(open(os.path.join(ROOT, 'player_names_ar.json'), encoding='utf-8'))
+    except Exception:
+        return {}
+    return {k: v for k, v in (d.get('names') or {}).items() if isinstance(v, dict) and v.get('ar')}
+
+
+def apply_name_map(rec, nmap):
+    """Fill player_ar on a row that still carries a Latin name, from the name map and nothing else.
+
+    A row whose Latin name the map does not carry keeps the Latin name it came with: the count of both
+    kinds travels with the competition so a renderer can see exactly how much of it is Arabic."""
+    ar = re.compile(r'[\u0600-\u06FF]')
+    got = 0
+    rows = [r for key in ('scorers', 'assists') for r in (rec.get(key) or [])]
+    for r in rows:
+        cur = r.get('player_ar') or ''
+        if cur and ar.search(cur):
+            got += 1
+            continue
+        m = nmap.get(r.get('player_en') or '')
+        if m:
+            r['player_ar'] = m['ar']
+            r['name_source'] = 'player_names_ar.json'
+            got += 1
+    if rows:
+        rec['names_ar_rows'] = got
+        rec['names_latin_rows'] = len(rows) - got
+    return rec
+
+NMAP = {}
+
+
 def build_scorers(only):
+    global NMAP
+    NMAP = name_map()
     ls = load('league_scorers.json')
     ar = load('league_scorers_ar.json')
     eg = load('league_scorers_eg.json')
@@ -548,6 +586,7 @@ def build_scorers(only):
             for r in rec['scorers']:
                 if r.get('player_ar') in other and other[r['player_ar']] == r.get('value'):
                     r['status'] = 'verified'
+        apply_name_map(rec, NMAP)
         n_sc = len(rec['scorers'])
         n_as = len(rec['assists'])
         if n_sc:

@@ -12,9 +12,14 @@ How a name is resolved, and why nothing is invented:
     same athlete. No transliteration, no search, no guessing.
   * a name whose athlete id 365 answers in Latin (it does for 35 English lower-league players) is
     NOT resolved: 365 has no Arabic name for him, so there is nothing to copy.
-  * a name with no athlete id at all stays unresolved. A name search is not used: 365's search
-    returns several athletes for one Latin name ("Mamadou Koné" returns three), and picking one
-    would be a guess.
+  * a name with no athlete id at all is searched by name at 365scores, and the answer is accepted
+    only when exactly one athlete 365 prints in Arabic sits at the same club the row names. Two
+    candidates at that club, or none, or a row with no club, stays unresolved: 365's search returns
+    several athletes for one Latin name ("Mamadou Koné" returns three), and picking one would be a
+    guess. The club is the tie, never the spelling.
+  * the same rule covers the Latin names in competition_scorers.json for the competitions whose rows
+    are still Latin (الدوري الأوروبي, دوري المؤتمر الأوروبي, كأس الكونفدرالية, كأس السوبر الأفريقي,
+    كأس الرابطة الإنجليزية). Those rows carry no athlete id, so they are searched, not looked up by id.
 
 Usage: build_player_names_ar.py [--write]
 Env: FEED_URL overrides the feed the names are read from.
@@ -24,7 +29,10 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
+import unicodedata
+import difflib
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'player_names_ar.json')
@@ -32,6 +40,8 @@ FEED = os.environ.get('FEED_URL') or 'https://madrid-live.mostafahassan1582000.w
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 ATHLETES = 'https://webws.365scores.com/web/athletes/?' + P + '&athletes=%s'
+SEARCH = 'https://webws.365scores.com/web/search/?' + P + '&query=%s'
+SCORERS = os.path.join(ROOT, 'competition_scorers.json')
 AR = re.compile(r'[\u0600-\u06FF]')
 
 
@@ -84,6 +94,78 @@ def athlete_id(rec):
     return None
 
 
+def norm_ar(s):
+    s = unicodedata.normalize('NFKC', s or '')
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
+    s = re.sub(r'^(ال)', '', s)
+    return re.sub(r'[^\w]+', '', s.lower())
+
+
+def club_ok(a, b):
+    """Two Arabic club names for the same club: equal, one a prefix of the other, or a close spelling.
+
+    A prefix only counts from five letters, so ميلان never swallows إنتر ميلان. Two names that pass
+    are only ever accepted when exactly one athlete passes, so a near miss turns into unresolved, not
+    into a wrong name."""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if len(a) >= 5 and len(b) >= 5 and (b.startswith(a) or a.startswith(b)):
+        return True
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.8
+
+
+def cup_names():
+    """Latin player names in competition_scorers.json for competitions whose rows are still Latin."""
+    try:
+        d = json.load(open(SCORERS, encoding='utf-8'))
+    except Exception:
+        return {}
+    out = {}
+    for name, c in (d.get('competitions') or {}).items():
+        if c.get('names_ar') or c.get('status') != 'ok':
+            continue
+        for key in ('scorers', 'assists'):
+            for r in (c.get(key) or []):
+                p = (r.get('player_en') or '').strip()
+                if not p or AR.search(p):
+                    continue
+                out.setdefault(p, set())
+                if r.get('team_ar'):
+                    out[p].add(r['team_ar'])
+    return out
+
+
+def search_one(name, clubs):
+    """(entry, None) when exactly one Arabic-named athlete at one of these clubs answers, else (None, reason)."""
+    try:
+        d = get_json(SEARCH % urllib.parse.quote(name))
+    except Exception as e:
+        return None, 'the 365 name search failed (%r)' % (e,)
+    ath = d.get('athletes') or []
+    want = [norm_ar(c) for c in clubs if c]
+    hits = [a for a in ath if AR.search(a.get('name') or '')
+            and any(club_ok(norm_ar(a.get('clubName')), w) for w in want)]
+    if len(hits) == 1:
+        a = hits[0]
+        return {'ar': ' '.join((a.get('name') or '').split()),
+                'source': '365scores',
+                'source_url': SEARCH % urllib.parse.quote(name),
+                'athlete_id': str(a.get('id')),
+                'club_ar': a.get('clubName'),
+                'nationality_ar': a.get('nationalityName'),
+                'resolved_by': 'name search, tied to the club the row names'}, None
+    if len(hits) > 1:
+        return None, ('365 returns %d Arabic-named athletes at a club this close to the row\'s - '
+                      'no way to tell which one' % len(hits))
+    if not want:
+        return None, 'the row carries no club, so a name search hit cannot be tied to it'
+    if not [a for a in ath if any(club_ok(norm_ar(a.get('clubName')), w) for w in want)]:
+        return None, 'no 365 athlete at this club carries this name'
+    return None, '365 prints this player in Latin, so it has no Arabic name to copy'
+
 def main():
     write = '--write' in sys.argv
     latin, arabic, src, feed_updated = feed_names()
@@ -117,6 +199,31 @@ def main():
             }
         time.sleep(1)
 
+    # the Latin names in the competitions whose scorer rows are still Latin carry no athlete id, so they
+    # are searched by name; a name already in the published file is reused rather than searched again
+    prev = {}
+    if os.path.exists(OUT):
+        try:
+            prev = json.load(open(OUT, encoding='utf-8')).get('names') or {}
+        except Exception:
+            prev = {}
+    extra = {n: v for n, v in cup_names().items() if n not in latin}
+    searched = 0
+    extra_unresolved = []
+    for n in sorted(extra):
+        if n in names:
+            continue
+        if n in prev:
+            names[n] = prev[n]
+            continue
+        entry, reason = search_one(n, sorted(extra[n]))
+        searched += 1
+        if entry:
+            names[n] = entry
+        else:
+            extra_unresolved.append({'name': n, 'reason': reason, 'clubs': sorted(extra[n])})
+        time.sleep(0.25)
+
     unresolved = []
     for n in sorted(latin):
         if n in names:
@@ -126,6 +233,7 @@ def main():
         else:
             reason = 'the feed carries no athlete id for this name (photo from another source or none)'
         unresolved.append({'name': n, 'reason': reason, 'clubs': sorted(latin[n]['clubs'])})
+    unresolved.extend(extra_unresolved)
 
     doc = {
         'schema': 1,
@@ -133,23 +241,31 @@ def main():
         'updated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         'feed_updated_at': feed_updated,
         'feed_source': src,
-        'note': ('Key is the Latin player name exactly as match_center.json prints it. Value is the Arabic '
-                 'name 365scores prints for the same athlete id, with the URL it came from. Nothing is '
-                 'transliterated and no name is guessed: a name 365 answers in Latin, or a name the feed has '
-                 'no athlete id for, is listed in unresolved and never mapped.'),
+        'note': ('Key is the Latin player name exactly as match_center.json prints it (or as '
+                 'competition_scorers.json prints it for the competitions whose scorer rows are still Latin). '
+                 'Value is the Arabic name 365scores prints for that athlete, with the URL it came from. '
+                 'Nothing is transliterated and no name is guessed: an id is asked for directly where the row '
+                 'carries one, and a name search is accepted only when exactly one Arabic-named athlete sits at '
+                 'the club the row names. Everything else is listed in unresolved with its reason and never '
+                 'mapped.'),
         'counts': {
             'latin_names': len(latin),
+            'latin_names_in_scorer_file': len(extra),
             'resolved': len(names),
+            'resolved_from_feed': sum(1 for n in names if n in latin),
+            'resolved_from_scorer_file': sum(1 for n in names if n in extra),
             'unresolved': len(unresolved),
+            'unresolved_from_scorer_file': len(extra_unresolved),
             'sources_used': 1,
             'names_with_a_365_id': len(with_id),
+            'name_searches_this_run': searched,
         },
         'sources': {'365scores': 'https://webws.365scores.com/web/athletes/?' + P + '&athletes=<id>'},
         'names': names,
         'unresolved': unresolved,
     }
-    print('latin %d | resolved %d | unresolved %d | with id %d | feed %s' % (
-        len(latin), len(names), len(unresolved), len(with_id), feed_updated))
+    print('latin %d (+%d in the scorer file) | resolved %d | unresolved %d | with id %d | searched %d | feed %s' % (
+        len(latin), len(extra), len(names), len(unresolved), len(with_id), searched, feed_updated))
     if not write:
         print('report only (pass --write to publish)')
         return 0

@@ -136,12 +136,16 @@ def main():
                     cid = name_map[nm]
                     resolved_by_map = True
                 else:
-                    cid = "no-id:" + nm
-            if cid in seen:
+                    # A channel the sources name but no id resolves for is not an id: publishing "no-id:<name>"
+                    # would put a string in the field the app reads as an id. The name stays, the id is null, and
+                    # the reason is written beside it.
+                    cid = None
+            key = cid or ("name:" + str(b.get("channel") or "").strip())
+            if key in seen:
                 continue
-            seen.add(cid)
-            order.append(cid)
-            meta[cid] = {
+            seen.add(key)
+            order.append(key)
+            meta[key] = {
                 "channel": b.get("channel"),
                 "channel_id": cid,
                 "resolved_by_name_map": resolved_by_map,
@@ -151,9 +155,10 @@ def main():
 
         rows = []
         sat_here = 0
-        for cid in order:
-            lines = sat_lines.get(cid) or []
-            ch = channel_meta.get(cid) or {}
+        for key in order:
+            cid = meta[key]["channel_id"]
+            lines = (sat_lines.get(cid) if cid else None) or []
+            ch = (channel_meta.get(cid) if cid else None) or {}
             if not lines:
                 # a channel that exists but has no transponder is still a channel
                 platform = ch.get("platform") or ""
@@ -165,7 +170,7 @@ def main():
                 else:
                     access = "unknown"
                     if not ch:
-                        nm = str(meta[cid]["channel"] or "").strip()
+                        nm = str(meta[key]["channel"] or "").strip()
                         if nm in map_unresolved:
                             evidence = "no channel_id in the match row; name not resolvable: " + map_unresolved[nm]
                         else:
@@ -177,7 +182,7 @@ def main():
                                     "and not marked app-only")
                     note = None
                 rows.append({
-                    "channel": meta[cid]["channel"],
+                    "channel": meta[key]["channel"],
                     "channel_id": cid,
                     "access": access,
                     "access_evidence": evidence,
@@ -188,26 +193,27 @@ def main():
                     "symbol_rate": None,
                     "fec": None,
                     "system": None,
-                    "encryption": meta[cid]["encryption"],
-                    "commentator_ar": meta[cid]["commentator_ar"],
+                    "encryption": meta[key]["encryption"],
+                    "commentator_ar": meta[key]["commentator_ar"],
                     "note_ar": note,
-                    "channel_id_source": ("channel_id_map.json" if meta[cid].get("resolved_by_name_map") else "match row"),
+                    "channel_id_source": ("channel_id_map.json" if meta[key].get("resolved_by_name_map") else
+                                         ("match row" if cid else None)),
                     "frequency_source": None,
                 })
                 if access == "app":
                     app_rows += 1
-                    app_only_published.add(cid)
+                    app_only_published.add(cid or meta[key]["channel"])
                 else:
                     unknown_rows += 1
-                    unknown_published.add(cid)
-                if cid not in dropped:
-                    dropped[cid] = (f"no publishable satellite line; published as access:{access} "
+                    unknown_published.add(cid or meta[key]["channel"])
+                if (cid or meta[key]["channel"]) not in dropped:
+                    dropped[cid or meta[key]["channel"]] = (f"no publishable satellite line; published as access:{access} "
                                     "with no tuning numbers")
                 continue
-            published_channels.add(cid)
+            published_channels.add(cid or meta[key]["channel"])
             for ln in lines:
                 rows.append({
-                    "channel": meta[cid]["channel"],
+                    "channel": meta[key]["channel"],
                     "channel_id": cid,
                     "access": "satellite",
                     "access_evidence": "channels_frequencies.json: satellite line with recorded sources",
@@ -218,8 +224,8 @@ def main():
                     "symbol_rate": ln["symbol_rate"],
                     "fec": ln["fec"],
                     "system": ln["system"],
-                    "encryption": meta[cid]["encryption"],
-                    "commentator_ar": meta[cid]["commentator_ar"],
+                    "encryption": meta[key]["encryption"],
+                    "commentator_ar": meta[key]["commentator_ar"],
                     "frequency_source": "channels_frequencies.json",
                 })
                 satellite_rows += 1

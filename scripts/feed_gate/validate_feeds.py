@@ -97,7 +97,9 @@ SPECS = {
         "key_pattern": True,
         "key_fields": ["broadcasts", "competition"],
         "free_text": ["rule", "note"],
-        "enum": set(),
+        # access is the layer's own vocabulary: satellite, app, unknown. "unknown" is a value the file documents
+        # and means "the match names the channel and no source proves how it is delivered", not a placeholder.
+        "enum": {"access", "channel_id_source"},
         "enum_paths": ["coverage", "source"],
         "kickoff_fields": [],
         "max_age_min": 1440,

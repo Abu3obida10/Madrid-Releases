@@ -268,6 +268,21 @@ def main(argv):
             print('  fixture layer refused: %s' % _p)
     except Exception as e:  # a broken layer must not stop the channel refresh that was already computed
         print('fixture layer not merged: %s' % e)
+    # The day-listing reader (scripts/ys_day_fixtures.py) appends the fixtures the forward walk cannot key from a
+    # name: it reads the two ys ids off the listing row itself. Same contract, same validated append path, its own
+    # file. It runs before the channel_state loop below, so a fixture it creates is decided with every other row.
+    # Owner 2026-12-07.
+    try:
+        import fixture_layer_merge
+        _dl = fixture_layer_merge.merge_from_repo(feed, path=os.path.join(ROOT, 'pipeline', 'ys_day_layer.json'))
+        report['ys_day_layer'] = {k: _dl.get(k) for k in ('appended', 'skipped', 'refused', 'absent') if k in _dl}
+        print('day layer: appended %d, skipped %d, refused %d%s'
+              % (_dl.get('appended', 0), _dl.get('skipped', 0), _dl.get('refused', 0),
+                 ' (no layer this cycle)' if _dl.get('absent') else ''))
+        for _p in (_dl.get('problems') or [])[:10]:
+            print('  day layer refused: %s' % _p)
+    except Exception as e:  # a broken day listing must not stop the refresh that was already computed
+        print('day layer not merged: %s' % e)
     rights = load_rights()
     for m in feed['matches']:
         st = channel_state_of(m, rights)

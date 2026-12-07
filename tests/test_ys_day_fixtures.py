@@ -1,0 +1,184 @@
+"""The day-listing reader creates fixtures from ids, never from a name.
+
+Owner 2026-12-07: eleven real men's fixtures over two days existed in no file, because the only creator of
+fixtures resolved a club name to a ysscores id and refused the row when the name was ambiguous (النصر,
+الأهلي, شاختار). ysscores prints both ids in the listing row, so this reader keys on the page's own ids and
+cannot put a fixture on the wrong club.
+
+These tests pin the four things that make that safe:
+  1. the clock on that listing is US Pacific, and the conversion is exact (the same fixture reads 11:00 PM on
+     the Riyadh page and 12:00 PM here);
+  2. a fixture that is already in match_channels is skipped by its id pair, whatever its names;
+  3. a row is only written when both clubs already carry a country and its competition is declared, because
+     the publish gate fails the whole cycle on either being missing;
+  4. the Pacific/Riyadh trap refuses the whole layer instead of appending a fixture three or eleven hours out.
+"""
+import datetime as dt
+import json
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import ys_day_fixtures as Y  # noqa: E402
+
+PAGE = os.path.join(ROOT, "tests", "fixtures", "ys_day_2026-12-08.html")
+DAY = dt.date(2026, 12, 8)
+
+
+def html(body=""):
+    """A listing in the page's own markup: a competition wrapper, then fixture rows."""
+    return ('<div class="matches-wrapper is-collapsible " id="943230" champ_title="دوري أبطال أوروبا" >'
+            '<div class="header"><a href="https://www.ysscores.com/ar/championship/12048/UEFA-Champions-League"'
+            ' class="champ-title"></a></div>' + body + '</div>')
+
+
+def row(home="برشلونة", away="مان سيتي", ids=("8634", "8456"), clock=("12", "00", "م"), status="0",
+        mid="6106262"):
+    return ('<div class="mb-row-shell"><a href="https://www.ysscores.com/ar/match/%s/x" title="الجولة 6"'
+            ' home_name="%s" away_name="%s" match_id="%s" data-status="%s"'
+            ' home_link="https://www.ysscores.com/ar/team/%s/Barcelona"'
+            ' away_link="https://www.ysscores.com/ar/team/%s/Man-City" class="ajax-match-item mb-row">'
+            '<b class="match-date">%s:%s<i class="mb-meridiem">%s</i></b></a></div>'
+            % (mid, home, away, mid, status, ids[0], ids[1], clock[0], clock[1], clock[2]))
+
+
+TEAMS = {"8634": {"country": "إسبانيا", "club": "برشلونة"},
+         "8456": {"country": "إنجلترا", "club": "مان سيتي"},
+         "101897": {"country": "قطر", "club": "الغرافة"},
+         "101918": {"country": "السعودية", "club": "النصر"}}
+COMPS = {"دوري أبطال أوروبا": {"kind": "continental"},
+         "الدوري الإسباني": {"kind": "national", "country": "إسبانيا"},
+         "دوري أبطال آسيا للنخبة": {"kind": "continental"}}
+EMPTY_FEED = {"matches": []}
+
+
+def build(page, feed=None, teams=None, comps=None):
+    return Y.build([(DAY, page, "https://example.test/match_date_to")],
+                   feed if feed is not None else EMPTY_FEED,
+                   teams if teams is not None else TEAMS,
+                   comps if comps is not None else COMPS)
+
+
+class Clock(unittest.TestCase):
+    def test_the_listing_clock_is_us_pacific(self):
+        # 09:45 AM Pacific is 17:45Z, the published UCL kickoff for 2026-12-08.
+        self.assertEqual(Y.kickoff_utc(DAY, ("09", "45", "ص")), dt.datetime(2026, 12, 8, 17, 45, tzinfo=dt.timezone.utc))
+        # 12:00 PM Pacific is 20:00Z.
+        self.assertEqual(Y.kickoff_utc(DAY, ("12", "00", "م")), dt.datetime(2026, 12, 8, 20, 0, tzinfo=dt.timezone.utc))
+        # 12:30 AM Pacific is 08:30Z, not 00:30 and not 12:30.
+        self.assertEqual(Y.kickoff_utc(DAY, ("12", "30", "ص")), dt.datetime(2026, 12, 8, 8, 30, tzinfo=dt.timezone.utc))
+
+    def test_a_riyadh_clock_would_be_eleven_hours_out(self):
+        riyadh = dt.datetime(2026, 12, 8, 23, 0, tzinfo=dt.timezone(dt.timedelta(hours=3)))
+        self.assertEqual(riyadh.astimezone(dt.timezone.utc), dt.datetime(2026, 12, 8, 20, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual(Y.kickoff_utc(DAY, ("12", "00", "م")), dt.datetime(2026, 12, 8, 20, 0, tzinfo=dt.timezone.utc))
+
+
+class Parse(unittest.TestCase):
+    def test_a_saved_page_keeps_every_row_with_its_own_two_ids(self):
+        with open(PAGE, encoding="utf-8") as fh:
+            rows = Y.parse_day(fh.read())
+        self.assertGreaterEqual(len(rows), 10, "the saved page carries two competitions")
+        first = rows[0]
+        self.assertEqual(first["ids"], ["8478", "10235"])
+        self.assertEqual((first["home"], first["away"]), ("فيكينغ", "فاينورد"))
+        self.assertEqual(first["comp"], "دوري أبطال أوروبا")
+        self.assertTrue(all(r["status"] == "0" for r in rows))
+
+    def test_a_row_with_no_clock_is_not_parsed_into_a_fixture(self):
+        page = html(row())
+        page = page.replace('<b class="match-date">12:00<i class="mb-meridiem">م</i></b>', "")
+        self.assertEqual(Y.parse_day(page), [])
+
+
+class Build(unittest.TestCase):
+    def test_a_new_fixture_is_keyed_on_the_pages_ids_and_carries_no_channel(self):
+        rows, skipped, problems, needs = build(html(row()))
+        self.assertEqual(problems, [])
+        self.assertEqual(len(rows), 1, skipped)
+        r = rows[0]
+        self.assertEqual(r["match_key"], "2026-12-08|20:00|ys:8634|ys:8456")
+        self.assertEqual((r["home_team_id"], r["away_team_id"]), ("8634", "8456"))
+        self.assertEqual(r["kickoff_utc"], "2026-12-08T20:00:00Z")
+        self.assertEqual(r["kickoff_state"], "single_source")
+        self.assertEqual(r["source"]["feed"], "ys_day")
+        self.assertNotIn("pairs", r, "a fixture is born without a channel claim")
+
+    def test_a_pair_already_in_match_channels_is_skipped_whatever_its_names(self):
+        feed = {"matches": [{"match_key": "2026-12-08|20:00|ys:8634|ys:8456",
+                             "home": "برشلونه", "away": "مانشستر سيتي"}]}
+        rows, skipped, _, _ = build(html(row(home="برشلونة", away="مان سيتي")), feed=feed)
+        self.assertEqual(rows, [])
+        self.assertEqual(skipped[0]["reason"], "the id pair is already in match_channels")
+
+    def test_a_legacy_key_is_identity_too(self):
+        feed = {"matches": [{"match_key": "2026-12-09|20:00|ys:1|ys:2",
+                             "legacy_keys": ["2026-12-08|20:00|ys:8634|ys:8456"]}]}
+        rows, _, _, _ = build(html(row()), feed=feed)
+        self.assertEqual(rows, [])
+
+    def test_a_finished_fixture_is_not_appended(self):
+        rows, skipped, _, _ = build(html(row(status="4")))
+        self.assertEqual(rows, [])
+        self.assertIn("not a fixture that has not started", skipped[0]["reason"])
+
+    def test_a_club_with_no_country_skips_the_row_instead_of_guessing(self):
+        rows, skipped, _, needs = build(html(row(ids=("8634", "999999"))))
+        self.assertEqual(rows, [])
+        self.assertIn("has no country in team_country.json", skipped[0]["reason"])
+        self.assertEqual(needs[0]["team_id"], "999999", "the country lane gets a work list, not a count")
+
+    def test_an_undeclared_competition_skips_the_row(self):
+        page = html(row()).replace('champ_title="دوري أبطال أوروبا"', 'champ_title="دوري أبطال الخليج"')
+        rows, skipped, _, _ = build(page)
+        self.assertEqual(rows, [])
+        self.assertIn("not declared in competition_country.json", skipped[0]["reason"])
+
+    def test_a_national_competition_refuses_a_club_from_another_country(self):
+        page = html(row(ids=("8634", "8456"))).replace('champ_title="دوري أبطال أوروبا"',
+                                                       'champ_title="الدوري الإسباني"')
+        teams = {"8634": {"country": "إسبانيا"}, "8456": {"country": "إنجلترا"}}
+        rows, skipped, _, _ = build(page, teams=teams)
+        self.assertEqual(rows, [])
+        self.assertIn("إنجلترا", skipped[0]["reason"])
+
+    def test_the_zone_trap_refuses_the_whole_layer(self):
+        # the same id pair, but match_channels holds the Riyadh reading of the same fixture
+        feed = {"matches": [{"match_key": "2026-12-08|17:00|ys:8634|ys:8456", "kickoff_utc": "2026-12-08T17:00:00Z"}]}
+        rows, _, problems, _ = build(html(row()), feed=feed)
+        self.assertEqual(rows, [])
+        self.assertTrue(problems, "a three-hour disagreement is the zone trap and must refuse the layer")
+        self.assertIn("zone trap", problems[0])
+
+    def test_a_moved_kickoff_is_not_corrected_here(self):
+        feed = {"matches": [{"match_key": "2026-12-08|19:30|ys:8634|ys:8456", "kickoff_utc": "2026-12-08T19:30:00Z"}]}
+        rows, skipped, problems, needs = build(html(row()), feed=feed)
+        self.assertEqual((rows, problems), ([], []))
+        self.assertEqual(skipped[0]["reason"], "the id pair is already in match_channels")
+
+
+class Layer(unittest.TestCase):
+    def test_the_written_layer_validates_through_the_merge_that_reads_it(self):
+        import fixture_layer_merge as M
+        rows, _, _, _ = build(html(row()))
+        doc = {"schema": "fixture-layer/1", "rows": rows}
+        feed = {"matches": []}
+        res = M.merge(feed, doc)
+        self.assertEqual(res["problems"], [], res["problems"])
+        self.assertEqual(res["appended"], 1)
+        self.assertEqual(feed["matches"][0]["match_key"], "2026-12-08|20:00|ys:8634|ys:8456")
+        self.assertEqual(feed["matches"][0]["pairs"], [])
+
+    def test_the_layer_names_the_file_it_came_from(self):
+        rows, _, _, _ = build(html(row()))
+        rows[0]["added_by"] = "pipeline/ys_day_layer.json - the day listing carried this fixture"
+        import fixture_layer_merge as M
+        feed = {"matches": []}
+        M.merge(feed, {"schema": "fixture-layer/1", "rows": rows})
+        self.assertIn("ys_day_layer.json", feed["matches"][0]["added_by"])
+
+
+if __name__ == "__main__":
+    unittest.main()

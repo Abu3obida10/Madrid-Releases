@@ -33,6 +33,7 @@ jobs:
       - name: Unit tests
         run: |
           python3 -m unittest tests.test_fixture_layer_merge
+          python3 -m unittest tests.test_ys_day_fixtures
           python3 -m unittest tests.test_apply_match_channels_patch
       - name: Channels lane (its own workflow so it shares the match-channels group)
         # 2026-12-06 08:19Z: this step used to sit before the state/commit/push step, so a stale-layer failure
@@ -47,6 +48,16 @@ jobs:
             echo "CHANNELS LANE: forward walk completed at $(date -u +%H:%M:%SZ)"
           else
             echo "::warning::CHANNELS LANE: forward walk FAILED at $(date -u +%H:%M:%SZ)"
+          fi
+          # owner 2026-12-07: the day listing, keyed on the site's own two ids. The forward walk above refuses a
+          # fixture whose club name does not land on exactly one ys id, and that refused 11 real men's fixtures over
+          # two days. This reader never resolves a name: it reads the ids off the listing row, appends to
+          # pipeline/ys_day_layer.json, and refresh_channels.py merges it through the same validated append path.
+          # A failure is a warning: no layer is a quiet cycle, not a stopped lane.
+          if python3 scripts/ys_day_fixtures.py --days 3; then
+            echo "CHANNELS LANE: day listing written at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: day listing FAILED at $(date -u +%H:%M:%SZ)"
           fi
           echo "CHANNELS LANE: starting refresh_channels.py at $(date -u +%H:%M:%SZ)"
           if python3 scripts/refresh_channels.py; then
@@ -85,7 +96,7 @@ jobs:
           # lines, so bash saw a literal '\' pathspec and `git add` died with 128 before the fallback on
           # the third line could run - the whole channels lane never published again (run 79, exit 128).
           # One line, no continuation: nothing to mis-escape.
-          git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json
+          git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json pipeline/ys_day_layer.json 2>/dev/null || git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json
           if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish"; exit 0; fi
           git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
           # 2026-12-06 16:00Z: a rebase in this job can never succeed. actions/checkout is a depth-1 clone,
@@ -109,7 +120,7 @@ jobs:
             python3 scripts/channel_merge.py --write >/dev/null 2>&1
             python3 scripts/kickoff_reread_queue.py --write >/dev/null 2>&1
             python3 scripts/make_state.py >/dev/null 2>&1
-            git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json 2>/dev/null || true
+            git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json pipeline/ys_day_layer.json 2>/dev/null || true
             git add pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || true
             if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish on attempt $i"; exit 0; fi
             git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"

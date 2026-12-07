@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Create fixture rows for the next days from ysscores' own day listing, keyed on the site's ids.
+
+Why this exists (owner, 2026-12-07): a fixture is born in match_channels.json and every other lane only
+enriches a row that already exists. Until now the only creator was forward_walk.py, which resolves a club
+NAME to a ys id through the site's search and refuses the row when the name does not land on exactly one
+id. On 2026-12-07 that refused 11 real men's fixtures over the next two days - الغرافة v النصر and
+الأهلي v شباب الأهلي دبي among them - so no channel, lineup or card could ever reach them. The fixtures
+were never dropped; they were never created.
+
+This reader never resolves a name. ysscores prints the two team ids in the row itself
+(home_link/away_link -> /ar/team/<id>/), so the key is built from the page's own ids and a name can never
+put a fixture on the wrong club.
+
+Where the data comes from, and the zone trap in it
+    GET  https://www.ysscores.com/ar/fixtures          (sets the session cookie the POST needs)
+    POST https://www.ysscores.com/ar/match_date_to     get_date=December 8,2026
+The POST returns the whole day: every competition the site lists, each row with its two team ids, the
+match id, the round and a clock time. Its clock is US PACIFIC (America/Los_Angeles), not Riyadh: the same
+fixture on the GET page reads 11:00 PM (Riyadh) and here reads 12:00 PM, eleven hours apart. Measured on
+all 32 fixtures of 2026-12-07 that appear on both pages, and confirmed against UCL round 6 (09:45 AM here
+= 17:45Z, the published kickoff). A fixture whose id pair is already in match_channels is therefore used
+as a ruler: a 3-hour or 11-hour disagreement refuses the WHOLE layer, because that is the zone trap, not
+a moved kickoff.
+
+What it will not do
+  * it appends only fixtures that have not started (data-status 0); a finished fixture is not a fixture
+    this lane has anything to add to;
+  * it adds a fixture only when both clubs already carry a country in team_country.json and the
+    competition is declared in competition_country.json. A club with no country, or a competition nobody
+    has declared, skips the row with the reason written down - a missing country is never filled in to
+    get past the publish gate (team_country_gate.py fails the cycle on one);
+  * it never corrects a kickoff. A fixture already in match_channels under the same id pair is skipped
+    whatever the time, unless the difference is the zone trap above. Moving a kickoff is the matcher
+    lane's call, not this reader's;
+  * a fixture it cannot write because a club has no country is listed in needs_country, with the id, so the
+    country lane can harvest exactly those pages instead of re-reading the count;
+  * it writes its own layer file. match_channels.json still has exactly one writer: refresh_channels.py
+    merges this file through fixture_layer_merge, the same validated append path forward_walk.py uses.
+
+Usage:
+    ys_day_fixtures.py                       # today + 2 days, write pipeline/ys_day_layer.json
+    ys_day_fixtures.py --days 3 --dry-run    # print what would be written, write nothing
+    ys_day_fixtures.py --page tests/fixtures/ys_day_2026-12-08.html --day 2026-12-08   # replay, no network
+"""
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.parse
+import urllib.request
+from zoneinfo import ZoneInfo
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'pipeline', 'ys_day_layer.json')
+CHANNELS = os.path.join(ROOT, 'match_channels.json')
+TEAM_COUNTRY = os.path.join(ROOT, 'team_country.json')
+COMP_COUNTRY = os.path.join(ROOT, 'competition_country.json')
+
+BASE = 'https://www.ysscores.com/ar/'
+FIXTURES_URL = BASE + 'fixtures'
+DATE_URL = BASE + 'match_date_to'
+UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
+PACIFIC = ZoneInfo('America/Los_Angeles')
+KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
+NOT_STARTED = '0'
+ZONE_TRAP_HOURS = (3, 11)
+MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+          'October', 'November', 'December')
+
+
+def now_utc():
+    return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def fetch(url, data=None, opener=None):
+    """One GET (or POST) with the UA the site already answers, and the cookie the POST needs."""
+    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    if data is not None:
+        req.data = urllib.parse.urlencode(data).encode()
+        req.add_header('X-Requested-With', 'XMLHttpRequest')
+        req.add_header('Referer', FIXTURES_URL)
+    r = opener.open(req, timeout=30) if opener else urllib.request.urlopen(req, timeout=30)
+    return r.read().decode('utf-8', 'replace')
+
+
+def locale_date(day):
+    """The string the page's own date picker posts: 'December 8,2026'."""
+    return '%s %d,%d' % (MONTHS[day.month - 1], day.day, day.year)
+
+
+def parse_day(html):
+    """[{'comp','round','match_id','home','away','ids','clock','status'}] in page order.
+
+    A competition block is a div.matches-wrapper carrying id + champ_title; a fixture is a div.mb-row-shell
+    inside it. The team ids come from the row's own home_link/away_link, in that order.
+    """
+    starts = [m.start() for m in
+              re.finditer(r'<div class="matches-wrapper[^"]*"\s*id="\d+"\s*champ_title="', html)]
+    heads = [re.match(r'<div class="matches-wrapper[^"]*"\s*id="(\d+)"\s*champ_title="([^"]*)"',
+                      html[s:]).groups() for s in starts]
+    rows = []
+    for n, s in enumerate(starts):
+        end = starts[n + 1] if n + 1 < len(starts) else len(html)
+        body, (champ_id, comp) = html[s:end], heads[n]
+        for block in re.split(r'<div class="mb-row-shell">', body)[1:]:
+            mid = re.search(r'/ar/match/(\d+)/', block)
+            names = re.search(r'home_name="([^"]*)"\s*away_name="([^"]*)"', block)
+            clock = re.search(r'class="match-date">(\d{1,2}):(\d{2})<i class="mb-meridiem">([صم])</i>', block)
+            ids = re.findall(r'/ar/team/(\d+)/', block)
+            status = re.search(r'data-status="(\d+)"', block)
+            rnd = re.search(r'title="([^"]*)"', block)
+            if not (mid and names and clock and len(ids) >= 2):
+                continue
+            rows.append({'comp': comp, 'champ_id': champ_id, 'match_id': mid.group(1),
+                         'round': rnd.group(1) if rnd else None,
+                         'home': names.group(1), 'away': names.group(2), 'ids': ids[:2],
+                         'clock': clock.groups(), 'status': status.group(1) if status else None})
+    return rows
+
+
+def kickoff_utc(day, clock):
+    """Pacific wall clock on the listing's day -> a UTC instant."""
+    hh, mm, meridiem = clock
+    hour = int(hh) % 12
+    if meridiem == 'م':
+        hour += 12
+    local = dt.datetime.combine(day, dt.time(hour, int(mm)), tzinfo=PACIFIC)
+    return local.astimezone(dt.timezone.utc)
+
+
+def key_of(kickoff, ids):
+    return '%s|%s|ys:%s|ys:%s' % (kickoff.strftime('%Y-%m-%d'), kickoff.strftime('%H:%M'), ids[0], ids[1])
+
+
+def known_pairs(feed):
+    """(home id, away id) -> the kickoff_utc match_channels already holds for that pair."""
+    out = {}
+    for m in feed.get('matches') or []:
+        for k in [m.get('match_key')] + list(m.get('legacy_keys') or []):
+            g = KEY.match(str(k or ''))
+            if g:
+                out.setdefault((g.group(3), g.group(4)), m.get('kickoff_utc') or '%sT%s:00Z' % (g.group(1), g.group(2)))
+    return out
+
+
+def hours_apart(a, b):
+    try:
+        da = dt.datetime.strptime(str(a)[:19], '%Y-%m-%dT%H:%M:%S')
+        db = dt.datetime.strptime(str(b)[:19], '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+    delta = abs((da - db).total_seconds())
+    return delta / 3600.0
+
+
+def build(fetched, feed, teams, comps):
+    """The layer document, its rows and every row it refused, with the reason."""
+    rows, skipped, problems, needs = [], [], [], []
+    pairs = known_pairs(feed)
+    seen = set()
+    for day, html, url in fetched:
+        for r in parse_day(html):
+            ko = kickoff_utc(day, r['clock'])
+            key = key_of(ko, r['ids'])
+            pair = tuple(r['ids'])
+            if r['status'] != NOT_STARTED:
+                skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+                                'match_id': r['match_id'], 'reason': 'not a fixture that has not started (data-status %s)' % r['status']})
+                continue
+            if pair in pairs:
+                gap = hours_apart(ko.strftime('%Y-%m-%dT%H:%M:%SZ'), pairs[pair])
+                if gap is not None and round(gap) in ZONE_TRAP_HOURS and abs(gap - round(gap)) < 1 / 60.0:
+                    problems.append('%s %s v %s: this listing says %s and match_channels says %s, %.0f hours apart - '
+                                    'the Pacific/Riyadh zone trap, refusing the layer'
+                                    % (r['comp'], r['home'], r['away'], ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                                       pairs[pair], gap))
+                else:
+                    skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+                                    'match_id': r['match_id'], 'match_key': key,
+                                    'reason': 'the id pair is already in match_channels'})
+                continue
+            if key in seen:
+                skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+                                'match_id': r['match_id'], 'match_key': key, 'reason': 'duplicate key in this layer'})
+                continue
+            declared = comps.get(r['comp'])
+            if not declared:
+                skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+                                'match_id': r['match_id'], 'match_key': key,
+                                'reason': 'competition is not declared in competition_country.json'})
+                continue
+            countries, why = {}, None
+            for side, tid in (('home', r['ids'][0]), ('away', r['ids'][1])):
+                entry = teams.get(str(tid)) or {}
+                country = str(entry.get('country') or '').strip()
+                if not country:
+                    why = '%s %s has no country in team_country.json' % (side, tid)
+                    # the country lane harvests one page per id, so it gets a work list rather than a count
+                    needs.append({'team_id': str(tid), 'side': side,
+                                  'club': r['home'] if side == 'home' else r['away'],
+                                  'fixture': key, 'competition_ar': r['comp']})
+                    break
+                if declared.get('kind') == 'national':
+                    allowed = [declared.get('country')] + list(declared.get('also_allowed') or [])
+                    if country not in allowed:
+                        why = '%s %s is %s and %s is declared %s' % (side, tid, country, r['comp'], allowed[0])
+                        break
+                countries[side] = {'country': country, 'status': 'observed',
+                                   'basis': 'ysscores team page h1 "%s - %s"' % (entry.get('club') or tid, country)}
+            if why:
+                skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+                                'match_id': r['match_id'], 'match_key': key, 'reason': why})
+                continue
+            seen.add(key)
+            rows.append({
+                'match_key': key, 'date': ko.strftime('%Y-%m-%d'), 'kickoff_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                'competition_ar': r['comp'], 'round_ar': r['round'],
+                'home_ar': r['home'], 'away_ar': r['away'],
+                'home_team_id': r['ids'][0], 'away_team_id': r['ids'][1],
+                'kickoff_state': 'single_source', 'status': None, 'score': None,
+                'country_source': countries,
+                'source': {'feed': 'ys_day', 'url': url, 'read_at_utc': now_utc(), 'match_id': r['match_id'],
+                           'champ_id': r['champ_id'], 'clock_zone': 'America/Los_Angeles'},
+            })
+    return rows, skipped, problems, needs
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--days', type=int, default=3, help='how many days from today (default 3)')
+    ap.add_argument('--out', default=OUT)
+    ap.add_argument('--page', help='replay a saved listing instead of fetching')
+    ap.add_argument('--day', help='the day a replayed listing is for, YYYY-MM-DD')
+    ap.add_argument('--dry-run', action='store_true')
+    args = ap.parse_args(argv)
+
+    feed = json.load(open(CHANNELS, encoding='utf-8'))
+    teams = (json.load(open(TEAM_COUNTRY, encoding='utf-8')) or {}).get('teams') or {}
+    comps = (json.load(open(COMP_COUNTRY, encoding='utf-8')) or {}).get('competitions') or {}
+
+    fetched, sources = [], {}
+    if args.page:
+        if not args.day:
+            print('--page needs --day'); return 2
+        html = open(args.page, encoding='utf-8', errors='replace').read()
+        day = dt.date.fromisoformat(args.day)
+        fetched.append((day, html, 'file://' + os.path.abspath(args.page)))
+        sources[str(day)] = {'url': 'file://' + os.path.abspath(args.page),
+                             'sha256': hashlib.sha256(html.encode('utf-8')).hexdigest()}
+    else:
+        import http.cookiejar
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        opener.addheaders = [('User-Agent', UA)]
+        try:
+            opener.open(FIXTURES_URL, timeout=30).read()
+        except Exception as e:  # noqa: BLE001 - no session cookie, the POST below will refuse and say so
+            print('the fixtures page did not answer: %s' % e); return 2
+        today = dt.date.today()
+        for n in range(args.days):
+            day = today + dt.timedelta(days=n)
+            try:
+                html = fetch(DATE_URL, {'get_date': locale_date(day)}, opener)
+            except Exception as e:  # noqa: BLE001
+                print('day %s did not answer: %s' % (day, e)); return 2
+            fetched.append((day, html, DATE_URL + '?' + locale_date(day)))
+            sources[str(day)] = {'url': DATE_URL, 'get_date': locale_date(day),
+                                 'sha256': hashlib.sha256(html.encode('utf-8')).hexdigest(),
+                                 'fetched_at': now_utc()}
+
+    rows, skipped, problems, needs = build(fetched, feed, teams, comps)
+    doc = {
+        'schema': 'fixture-layer/1',
+        'generated_at': now_utc(),
+        'window': [str(fetched[0][0]), str(fetched[-1][0])],
+        'rule': ('Append-only patch to match_channels. The key is <utc date>|<utc HH:MM>|ys:<home id>|ys:<away id>, '
+                 'and both ids are read off the listing row itself, never resolved from a name. Only a fixture that '
+                 'has not started is appended; a pair already in match_channels is skipped; a kickoff is never '
+                 'corrected here. A side is only appended when it already carries a country and its competition is '
+                 'declared, because the publish gate fails on either being missing.'),
+        'sources': sources,
+        'counts': {'rows': len(rows), 'skipped': len(skipped),
+                   'skipped_by_reason': {k: sum(1 for s in skipped if s['reason'].startswith(k))
+                                         for k in ('competition is not declared', 'the id pair is already',
+                                                   'not a fixture', 'home ', 'away ', 'duplicate key')}},
+        'rows': rows,
+        'skipped': skipped,
+        'needs_country': needs,
+    }
+    if problems:
+        print('REFUSED, nothing written:')
+        for p in problems:
+            print('  !', p)
+        return 1
+    print(json.dumps({k: doc[k] for k in ('window', 'counts')}, ensure_ascii=False, indent=1))
+    for s in skipped:
+        if s['reason'].startswith('competition is not declared'):
+            print('  undeclared: %-38s %s v %s' % (s['comp'], s['home_ar'], s['away_ar']))
+    if args.dry_run:
+        for r in rows:
+            print('  +', r['match_key'], '|', r['competition_ar'], '|', r['home_ar'], 'v', r['away_ar'])
+        return 0
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    with open(args.out, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=1)
+        fh.write('\n')
+    print('wrote %s (%d rows)' % (args.out, len(rows)))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

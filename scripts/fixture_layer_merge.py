@@ -108,7 +108,9 @@ def to_row(r):
         'channel_kind': None,
         'canon': '%s|ys:%s|ys:%s' % (ko.replace('Z', ''), r['home_team_id'], r['away_team_id']),
         'kickoff_state': r.get('kickoff_state'), 'country_source': r.get('country_source'),
-        'fixture_layer_source': r.get('source'), 'added_by': ADDED_BY,
+        'fixture_layer_source': r.get('source'),
+        # a layer that carries its own provenance names its own file; the forward walk's rows keep the default
+        'added_by': r.get('added_by') or ADDED_BY,
     }
 
 

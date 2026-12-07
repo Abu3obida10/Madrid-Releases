@@ -71,6 +71,28 @@ TATWEEL = '\u0640'
 # pipe: a label is decoration, the same word inside a sentence is content and is left alone.
 LABELS = ('\u0631\u0633\u0645\u064a\u0627', '\u0631\u0633\u0645\u064a\u064b\u0627', '\u0639\u0627\u062c\u0644',
           '\u062d\u0635\u0631\u064a\u0627', '\u062e\u0627\u0635')
+# Owner 2026-12-07 (parent): the served file showed why a closed list of three spellings is not enough.
+# Heads reading "رسميا |", "عاجل و رسميًا |" and "خافي هيرارز (صحفي) |" were still riding the
+# front of real headlines: the first two carry no tatweel, and the third is a name card rather than a label
+# word. A label is judged by what it says now, not by one spelling of it.
+LABEL_WORDS = frozenset(('رسميا', 'رسمياً', 'رسميًا', 'عاجل', 'حصريا',
+                        'حصرياً', 'خاص', 'مؤكد', 'اكيد', 'أكيد', 'الآن', 'عاجلا'))
+# a role in brackets is an attribution, not part of the sentence: "خافي هيرارز (صحفي)"
+ROLE_RE = re.compile(r'^[\(\[]?(?:صحفي|صحفية|مراسل|مراسلة|معلق|محلل|مذيع|مصدر)[\)\]]?$')
+_DIACRITIC = re.compile('[\u064b-\u0652\u0670]')
+_CONNECT = frozenset(('و', 'أو', 'او'))
+
+
+def _bare(tok):
+    return _DIACRITIC.sub('', tok or '').replace(TATWEEL, '')
+
+
+def _is_label_word(tok):
+    t = _bare(tok).strip('()[]').strip()
+    if t in LABEL_WORDS:
+        return True
+    # "ورسميا" is "and officially": the connector rides along with the label word
+    return t.startswith('و') and len(t) > 2 and t[1:] in LABEL_WORDS
 
 
 def _is_decoration(tok):
@@ -79,9 +101,12 @@ def _is_decoration(tok):
         return True
     if tok[0] in '#@':
         return True
+    # a token that is only diacritics or tatweel is a mark, not a word: "رسميا ً |" splits into the word and its mark
+    if not _bare(tok).strip():
+        return True
     if TATWEEL in tok:
         return True
-    if tok in LABELS:
+    if tok in LABELS or _bare(tok) in _CONNECT:
         return True
     # a token with no Arabic letter and no digit or Latin letter is punctuation or a symbol, never a word:
     # the arrow and the degree sign a post opens with belong to the label, not to the news
@@ -104,7 +129,11 @@ def _drop_decoration_head(t):
     head, tail = t[:at], t[at + 1:]
     head_tokens = head.split()
     tail_clean = ' '.join(tail.split())
-    label = bool(head_tokens) and all(_is_decoration(x) for x in head_tokens)
+    words = [x for x in head_tokens if not _is_decoration(x) and not ROLE_RE.match(_bare(x))]
+    label = bool(head_tokens) and (not words or all(_is_label_word(x) for x in words))
+    if not label and any(ROLE_RE.match(_bare(x)) for x in head_tokens):
+        # a name card: a person, a role in brackets, then the story after the separator
+        label = len(words) <= 3 and not any(v in ' '.join(words) for v in VERBS)
     if not label and len(head_tokens) <= 2:
         # a short non-Arabic tag like MD, or a one to three letter Arabic outlet name
         label = all((not AR_RE.search(x)) or len(x) <= 3 for x in head_tokens)
@@ -112,7 +141,7 @@ def _drop_decoration_head(t):
         return t
     toks = tail_clean.split()
     i = 0
-    while i < len(toks) and toks[i].startswith('#'):
+    while i < len(toks) and (toks[i].startswith('#') or _is_decoration(toks[i])):
         i += 1
     out = ' '.join(toks[i:])
     return out if len(out) >= 20 else t

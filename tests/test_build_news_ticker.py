@@ -169,6 +169,28 @@ class Decoration(unittest.TestCase):
         self.assertEqual(B.tidy('⭐ رسميًا | جود بيلينغهام ضمن القائمة النهائية للمرشحين'),
                          'جود بيلينغهام ضمن القائمة النهائية للمرشحين')
 
+    def test_a_label_without_tatweel_is_dropped(self):
+        # the served file proved a closed list of spellings was not enough: this head carries no tatweel
+        self.assertEqual(B.tidy('رسميا | #RMA ريال مدريد مرشح لجائزة غلوب سوكر 2026'),
+                         'ريال مدريد مرشح لجائزة غلوب سوكر 2026')
+
+    def test_two_label_words_and_a_connector_are_one_label(self):
+        self.assertEqual(B.tidy('عاجل و رسمياً | تعيين الحكم التركي حكماً لمباراة آيندهوفن'),
+                         'تعيين الحكم التركي حكماً لمباراة آيندهوفن')
+
+    def test_a_standalone_mark_does_not_keep_the_label(self):
+        # "رسميا ً |" splits into the word and its mark; the mark is not content
+        self.assertEqual(B.tidy('رسميا ً | #GLS يان ديوماندي ضمن القائمة النهائية للمرشحين'),
+                         'يان ديوماندي ضمن القائمة النهائية للمرشحين')
+
+    def test_a_name_card_before_a_separator_is_dropped(self):
+        self.assertEqual(B.tidy('خافي هيرارز (صحفي) | ⤵ في المواسم الثلاث، اشتكى المدرب من التحكيم'),
+                         'في المواسم الثلاث، اشتكى المدرب من التحكيم')
+
+    def test_a_label_word_inside_the_sentence_is_kept(self):
+        text = 'الاتحاد يعلن رسميا تعيين الحكم لمباراة الأهلي'
+        self.assertEqual(B.tidy(text), text)
+
     def test_a_hashtag_inside_the_sentence_is_kept(self):
         text = 'ريال مدريد يفوز على إشبيلية #الليغا في مباراة مثيرة'
         self.assertEqual(B.tidy(text), text)

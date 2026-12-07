@@ -4,7 +4,8 @@ name: refresh-competition-tables
 # 365scores web/standings: one GET per competition, one second apart, honest UA; every id is
 # verified against the name 365 answers with before a row is used. The scorers file is merged
 # from the three published scorer files (league_scorers.json, league_scorers_ar.json,
-# league_scorers_eg.json) - this workflow never writes those.
+# league_scorers_eg.json) - this workflow never writes those. Order: player_names_ar.json first, then the
+# two competition files, so the scorer rows carry the Arabic name in the same cycle.
 on:
   schedule:
     - cron: '23 * * * *'
@@ -22,10 +23,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Guard tests
         run: python3 -m unittest tests.test_competition_tables_guard
-      - name: Build the two competition files
-        run: python3 scripts/build_competition_tables.py --write
+      # The name map is built first: the tables build reads it to put the Arabic name on a scorer row in
+      # the same cycle, instead of a Latin name sitting in an Arabic row until the next hour. The map reads
+      # competition_scorers.json from the checkout, so a Latin name that appears for the first time in this
+      # cycle is resolved by the next cycle's run, not this one.
       - name: Build the player name map
         run: python3 scripts/build_player_names_ar.py --write
+      - name: Build the two competition files
+        run: python3 scripts/build_competition_tables.py --write
       - name: State, check, commit, push
         run: |
           set -euo pipefail

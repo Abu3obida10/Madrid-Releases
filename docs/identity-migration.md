@@ -65,3 +65,7 @@ empties because commits were made.
    backfill-channel-layer.yml` runs `ys_channel_layer.py --backfill` manually (one GET per page, 62 s apart, about 86
    minutes for 83 pages) and writes channel_ys_layer.json only; the next channels refresh applies it.
 6. `channel_not_in_frequency_file` on match_center (1 row), the same class as the satellite layer's 30.
+7. Four fixtures now carry scorer rows under x-id keys because no row existed to attach them to:
+   `2026-12-06|20:00|x6fad8f|x4dfaae`, `2026-12-06|20:30|x9d3fc2|x0b0149`, `2026-12-06|13:00|xe2c2d6|x9a4fd0`,
+   `2026-12-06|18:00|x74dea5|xb61d53`. That is the identity problem landing in a second file: the goals are sourced and
+   correct, but the key they hang on is an opaque pair no other lane can join by name.

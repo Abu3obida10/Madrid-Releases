@@ -14,6 +14,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location('bct', os.path.join(ROOT, 'scripts', 'build_competition_tables.py'))
 bct = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bct)
+# A test must never write a published file: the change log belongs in a throwaway directory, not in
+# pipeline/competition_tables_log.json, which is served.
+bct.LOG = os.path.join(tempfile.mkdtemp(), 'competition_tables_log.json')
 
 
 def row(name, crest='https://crest/1.png', points=10, rank=1):

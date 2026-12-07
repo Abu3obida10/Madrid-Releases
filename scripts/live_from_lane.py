@@ -186,8 +186,20 @@ def apply_lane(live, lane, now_iso):
         if st == 'FT':
             row['status'], row['minute'] = 'finished', None
         elif st in ('LIVE', 'HT'):
+            was_ht = row.get('minute') == 'HT'
             row['status'] = 'live'
             row['minute'] = 'HT' if st == 'HT' else (t.get('minute_text') or None)
+            if st == 'HT' and not was_ht:
+                # Owner 2026-12-07 (parent): the lane reports a status, not an event, so the end of the first half
+                # has no event of its own and nothing could announce it. The mirror records the transition and says
+                # it is derived: no source minute, no source text, so a reader cannot take it for something a source
+                # reported. One marker per half-time, replaced rather than appended on a re-read.
+                marks = [m for m in (row.get('derived_markers') or []) if m.get('type') != 'half_time']
+                marks.append({'type': 'half_time', 'derived_from': 'status_change', 'source_status': 'HT',
+                              'source_minute': None, 'source_text': None, 'observed_utc': now_iso,
+                              'note': 'derived by this mirror from the lane status turning HT; the source reports a '
+                                      'status, not an event'})
+                row['derived_markers'] = marks
         else:
             continue
         conf = (t.get('confidence') or {}).get('score')

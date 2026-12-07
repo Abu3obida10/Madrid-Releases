@@ -84,3 +84,46 @@ class VoidAndMinusOne(unittest.TestCase):
         lane = {'matches': {'a': {'status': 'FT', 'status_text': 'Postponed', 'home_goals': -1, 'away_goals': -1}}}
         sanitise_lane(lane)
         self.assertEqual(sanitise_lane(lane), 0)
+
+
+class HalfTimeMarker(unittest.TestCase):
+    """The lane reports a status, not an event, so the end of the first half is derived here and says so.
+
+    Owner 2026-12-07 (parent): the live feed carries goals and penalties only, and status_text has no half-time
+    value, so nothing could announce the end of the first half. The marker is recorded from the status turning HT,
+    carries no source minute and no source text, and must not multiply when the same status is re-read.
+    """
+
+    def lane(self, status):
+        return {'generated_utc': '2026-12-07T15:00:00Z',
+                'matches': {'a': {'status': status, 'minute_text': "45'", 'home_goals': 1, 'away_goals': 0,
+                                  'confidence': {'score': 'single'}, 'status_source': '365scores'}}}
+
+    def test_the_status_turning_ht_records_a_derived_marker(self):
+        live = {'rows': [row('a', status='live', minute="45'")]}
+        apply_lane(live, self.lane('HT'), '2026-12-07T15:00:05Z')
+        r = live['rows'][0]
+        self.assertEqual(r['minute'], 'HT')
+        marks = [m for m in r.get('derived_markers') or [] if m['type'] == 'half_time']
+        self.assertEqual(len(marks), 1)
+        m = marks[0]
+        self.assertEqual(m['derived_from'], 'status_change')
+        self.assertIsNone(m['source_minute'], 'a derived marker must not carry a minute no source gave')
+        self.assertIsNone(m['source_text'])
+        self.assertEqual(m['source_status'], 'HT')
+
+    def test_a_reread_of_the_same_status_does_not_add_a_second_marker(self):
+        live = {'rows': [row('a', status='live', minute="45'")]}
+        apply_lane(live, self.lane('HT'), '2026-12-07T15:00:05Z')
+        apply_lane(live, self.lane('HT'), '2026-12-07T15:01:05Z')
+        marks = [m for m in live['rows'][0]['derived_markers'] if m['type'] == 'half_time']
+        self.assertEqual(len(marks), 1)
+
+    def test_a_row_that_jumps_straight_to_ht_still_gets_the_marker(self):
+        # the mirror missed the first half (a delayed row, or a row the lane only just started carrying). The lane
+        # says HT now, so the half did end: the marker records that, and it still carries no source minute.
+        live = {'rows': [row('a', status='delayed')]}
+        apply_lane(live, self.lane('HT'), '2026-12-07T15:00:05Z')
+        marks = [m for m in live['rows'][0].get('derived_markers') or [] if m['type'] == 'half_time']
+        self.assertEqual(len(marks), 1)
+        self.assertIsNone(marks[0]['source_minute'])

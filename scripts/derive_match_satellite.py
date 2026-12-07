@@ -621,6 +621,17 @@ def main():
     # Owner 2026-12-07 (parent): a rebuild may not quietly delete the layer. A drop of more than GUARD_SLACK matches
     # against the file already on disk fails the build instead of publishing it - a second builder writing a different
     # schema to this same path once looked exactly like 73 deleted matches, and nobody reading the file could tell.
+    # Owner 2026-12-07 (parent): this guard shipped once as a NameError, because the constant it needs was added in a
+    # commit the running checkout did not have - and a NameError names neither the constant nor the file, so the step
+    # just died. The guard now fails closed with its own message: a missing constant refuses the write and says which
+    # constant, in which file, instead of crashing the workflow with a traceback nobody can act on.
+    guard_slack = globals().get("GUARD_SLACK")
+    if not isinstance(guard_slack, int):
+        sys.stderr.write("refusing to write %s: the delete guard cannot run because GUARD_SLACK is not defined in this "
+                         "checkout (it belongs at module level in scripts/derive_match_satellite.py). A rebuild that "
+                         "cannot be checked is not a rebuild to publish.\n" % args.out)
+        return 3
+
     prev_count = None
     try:
         with open(args.out, encoding="utf-8") as f:
@@ -628,11 +639,11 @@ def main():
     except (OSError, ValueError):
         prev_count = None
     new_count = len(doc.get("matches") or [])
-    if prev_count is not None and new_count < prev_count - GUARD_SLACK:
+    if prev_count is not None and new_count < prev_count - guard_slack:
         sys.stderr.write("refusing to write %s: %d matches against the %d already on disk, a fall of %d (the guard "
                          "allows %d). A rebuild that loses this many matches is a bug in the inputs or a second "
                          "writer on this path, not a result to publish.\n"
-                         % (args.out, new_count, prev_count, prev_count - new_count, GUARD_SLACK))
+                         % (args.out, new_count, prev_count, prev_count - new_count, guard_slack))
         return 3
 
     if not unchanged:

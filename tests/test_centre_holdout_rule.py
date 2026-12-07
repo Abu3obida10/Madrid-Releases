@@ -62,10 +62,15 @@ class Holdout(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_the_postponed_orlando_row_is_published(self):
-        hit = [r for r in ROWS if 'had607ef5' in str(r.get('match_key'))]
+        hit = [r for r in ROWS if 'had607ef5' in str(r.get('match_key'))
+               or any('had607ef5' in str(k) for k in (r.get('legacy_keys') or []))]
         self.assertEqual(len(hit), 1)
         self.assertEqual(hit[0].get('status'), 'postponed')
         self.assertTrue(hit[0].get('kickoff_time_unknown'))
+        # Owner 2026-12-07 (parent): the row keeps its place and its state, and the key it publishes is the
+        # documented postponed shape rather than the hash fallback with NA where the time goes. Found by the old
+        # key on legacy_keys, so the rule is unchanged and only the lookup follows the row.
+        self.assertEqual(hit[0].get('match_key'), 'postponed|ys:7866|ys:207873')
 
     def test_only_the_named_rows_use_the_finished_state(self):
         got = {r.get('match_key') for r in ROWS if unknown_time_state(r) == 'kickoff_time_unknown'}

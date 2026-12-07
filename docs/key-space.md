@@ -47,14 +47,15 @@ reason the check is cheap.
 
 ## The shapes a `match_key` takes
 
-Three shapes, documented here so a reader recognises one instead of guessing at it. Every one of them splits on
-the pipe into four fields.
+Three shapes, documented here so a reader recognises one instead of guessing at it. The normal key and the
+postponed key both end in the same two identity fields; the postponed key drops the date and time entirely.
 
 * **The normal key: `date|HH:MM|ys:HOME|ys:AWAY`.** The kickoff and both ys team ids, e.g.
   `2026-12-06|15:15|ys:8315|ys:8633`. This is the string the app computes itself in `StatsBook.key` and compares
   to `matches[].match_key` with exact string equality, so a row is reachable in `match_stats.json` only under it.
-* **The postponed key: `postponed|ys:HOME|ys:AWAY`.** A postponed fixture has no announced kickoff, so there is no
-  date and time to name; the word sits where the date would be, e.g. `postponed|ys:7866|ys:207873`. It invents no
+* **The postponed key: `postponed|ys:HOME|ys:AWAY`.** Three fields, not four: a postponed fixture has no
+  announced kickoff, so there is no date and time to name and both fields are dropped. The word sits first,
+  e.g. `postponed|ys:7866|ys:207873`. It invents no
   date, and the two ids are the same identities the normal key uses. It is a documented shape, not a fallback: the
   fallback wrote `2026-12-08|NA|had607ef5|h7070a0d7`, and `NA` in the time field is what the app cannot read.
   `scripts/match_identity.py: postponed_key()` is the one place that formats it.

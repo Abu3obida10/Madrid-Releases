@@ -548,6 +548,15 @@ def check_key_pattern(res, rows):
     """
     def excused(key, row):
         parts = str(key).split('|')
+        # Owner 2026-12-07 (parent): a postponed fixture with no announced kickoff is now keyed on the documented
+        # third shape `postponed|ys:HOME|ys:AWAY` (docs/key-space.md), where the word sits in the date field instead
+        # of an NA. It makes the same honest statement as the NA exception below, in the shape the key-space doc
+        # names, so it is excused on the same two facts: the row says the time is unknown and it is postponed.
+        if (len(parts) == 3 and parts[0].strip() == 'postponed'
+                and parts[1].startswith('ys:') and parts[2].startswith('ys:')
+                and row.get('kickoff_time_unknown') is True
+                and (row.get('status') or '') == 'postponed'):
+            return True
         return (len(parts) >= 2 and parts[1].strip() == 'NA'
                 and row.get('kickoff_time_unknown') is True
                 and (row.get('status') or '') in ('postponed', 'finished'))
@@ -1029,6 +1038,11 @@ def key_kickoff(key):
     if not parts:
         return None
     head = parts[0]
+    if head.strip().lower() == "postponed":
+        # Owner 2026-12-07 (parent): the postponed shape (postponed|ys:HOME|ys:AWAY) names no kickoff at all -
+        # three fields, the word where the date would be. None says that out loud, so callers do not read
+        # "postponed" as a date and "ys:7866" as a time.
+        return None
     if "T" in head:
         return (head[:10], head[11:16]) if len(head) >= 16 else None
     if len(parts) < 2:
@@ -1049,6 +1063,20 @@ def check_legacy_keys(res, rows, ctx):
     for k, r in rows:
         mk = key_kickoff(k)
         if not mk:
+            # Owner 2026-12-07 (parent): a postponed row with no announced kickoff is keyed on the documented
+            # `postponed|ys:HOME|ys:AWAY` shape, which names no kickoff. The fact to hold its legacy keys to is
+            # the row's own date, which survives a postponement by design - the same rule split_legacy_keys
+            # applies in the centre builder, so the gate and the builder cannot drift apart.
+            if str(k).split('|')[0].strip() == 'postponed':
+                own_date = str(r.get('date') or '')[:10]
+                for lk in (r.get('legacy_keys') or []):
+                    lp = key_kickoff(lk)
+                    if not lp:
+                        continue
+                    if str(lk) != str(k) and str(lk) in by_key:
+                        cross.append('%s -> %s' % (k, lk))
+                    elif lp[0] != own_date:
+                        other_date.append('%s -> %s' % (k, lk))
             continue
         kd, kt = mk
         for lk in (r.get("legacy_keys") or []):

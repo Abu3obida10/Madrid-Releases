@@ -123,6 +123,43 @@ def channel_display(ch):
     return None
 
 
+REGISTRY = os.path.join(ROOT, 'channels_frequencies.json')
+
+_REGISTRY_DISPLAY = None
+
+
+def registry_display_names():
+    """normalised registry name -> the registry's own channel_ar, built once from the registry and nothing else.
+
+    Owner 2026-12-07 (parent): where channel_ar is written for a resolved channel, write the registry's name, not
+    the listing's string. One id was published three ways (BEIN SPORTS XTRA 1 / beIN SPORTS XTRA 1 / beIN Xtra 1)
+    and 23 of the 70 registry names were Latin, so a display string was doing an identity's work.
+    """
+    global _REGISTRY_DISPLAY
+    if _REGISTRY_DISPLAY is None:
+        out = {}
+        try:
+            rows = json.load(open(REGISTRY, encoding='utf-8')).get('channels') or []
+        except (OSError, ValueError):
+            rows = []
+        for c in rows:
+            name = c.get('channel_ar')
+            if not name:
+                continue
+            for s in [c.get('channel_id'), name, c.get('ledger_name')] + list(c.get('aliases_ar') or []):
+                if s:
+                    out.setdefault(norm_channel(s), name)
+        _REGISTRY_DISPLAY = out
+    return _REGISTRY_DISPLAY
+
+
+def registry_channel_name(name):
+    """The registry's channel_ar for a name the registry resolves; the name unchanged when it does not."""
+    if not name:
+        return name
+    return registry_display_names().get(norm_channel(name), name)
+
+
 def norm_channel(s):
     """One channel written two ways gets one key: the same normalisation the channel lane merges on."""
     s = unicodedata.normalize('NFKC', s or '').strip().lower()
@@ -324,7 +361,10 @@ def apply_channels(rec, ch):
     if not rec.get('canon'):
         rec['canon'] = canon_for(rec.get('kickoff_utc'), ch.get('canon'))
     if not rec.get('channel_ar'):
-        rec['channel_ar'] = channel_display(ch)
+        listed = channel_display(ch)
+        rec['channel_ar'] = registry_channel_name(listed)
+        if listed and listed != rec['channel_ar']:
+            rec['channel_as_listed'] = listed
     if not rec.get('commentator_ar'):
         rec['commentator_ar'] = ch.get('commentator_ar')
     if not rec.get('broadcast_scope'):
@@ -834,7 +874,9 @@ def apply_corrections(rec, corr_by_key):
     rec['channel_primary'] = chans[0]
     rec['channel_alt'] = chans[1] if len(chans) > 1 else None
     rec['channel_others'] = chans[2:]
-    rec['channel_ar'] = chans[0]
+    rec['channel_ar'] = registry_channel_name(chans[0])
+    if chans[0] != rec['channel_ar']:
+        rec['channel_as_listed'] = chans[0]
     return 1
 
 
@@ -1215,7 +1257,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['competition_full_ar'] = ch.get('competition_full_ar')
         rec['round_ar'] = ch.get('round_ar')
         rec['canon'] = canon_for(ch.get('kickoff_utc'), ch.get('canon'))
-        rec['channel_ar'] = channel_display(ch)
+        listed = channel_display(ch)
+        rec['channel_ar'] = registry_channel_name(listed)
+        if listed and listed != rec['channel_ar']:
+            rec['channel_as_listed'] = listed
         rec['commentator_ar'] = ch.get('commentator_ar')
         rec['broadcast_scope'] = channel_scope(ch)
         rec['channel_primary'], rec['channel_alt'], rec['channel_others'] = channel_ranks(ch)

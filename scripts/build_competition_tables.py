@@ -1113,6 +1113,44 @@ def fill_scorers_scope(sc, st):
             comps[h]['no_source_reason'] = reason
     return sc
 
+# Owner 2026-12-07 (parent): the four levels are the same competition as the parent key, which now carries the
+# list, so they are folded into it rather than served as four keys with nothing behind them - on a scorers screen
+# four empty keys read as four competitions we failed to fill. The fold is recorded on the parent, never silent,
+# and this build never recreates a key it folded.
+FOLDED_LEVEL_KEYS = {
+    'دوري الأمم الأوروبية - المستوى A': 'دوري الأمم الأوروبية',
+    'دوري الأمم الأوروبية - المستوى B': 'دوري الأمم الأوروبية',
+    'دوري الأمم الأوروبية - المستوى C': 'دوري الأمم الأوروبية',
+    'دوري الأمم الأوروبية - المستوى D': 'دوري الأمم الأوروبية',
+}
+
+
+def fold_level_keys(doc):
+    """Fold a level key into the competition it belongs to and record the fold on that competition.
+
+    A key is only removed when the parent it folds into is in the file, so a fold can never drop rows without a
+    record of where they went.
+    """
+    comps = doc.get('competitions') or {}
+    folded = {}
+    for key, parent in FOLDED_LEVEL_KEYS.items():
+        if key in comps and isinstance(comps.get(parent), dict):
+            folded.setdefault(parent, []).append(key)
+    for parent, keys in folded.items():
+        rec = comps[parent].setdefault('folded_keys', [])
+        have = {e.get('key') for e in rec if isinstance(e, dict)}
+        for key in keys:
+            if key in have:
+                continue
+            rec.append({'key': key, 'folded_into': parent, 'folded_at': stamp(),
+                        'reason': ('the same competition as this key, which carries the list; a level key with no '
+                                   'data behind it reads on a scorers screen as a competition we failed to fill')})
+        for key in keys:
+            comps.pop(key, None)
+        print('  folded %d level key(s) into %s' % (len(keys), parent))
+    return sum(len(v) for v in folded.values())
+
+
 def nonnull(o):
     if isinstance(o, dict):
         return sum(nonnull(v) for v in o.values())
@@ -1150,6 +1188,7 @@ def main():
     annotate([sc])
     made, filled = mirror_aliases(sc)
     print('aliases: %d spelling(s) given a competition\'s rows, %d empty entry(ies) filled' % (made, filled))
+    fold_level_keys(sc)
     fill_scorers_scope(sc, st)
     annotate([sc])
     ok = True

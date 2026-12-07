@@ -15,6 +15,7 @@ name is not ambiguous, and a name alone never. The first version compared normal
 seven fixtures missing that were in the file under a longer name (شالكه x دورتموند vs شالكه x بوروسيا دورتموند).
 """
 import json
+import feed_stamp
 import sys
 
 import team_identity as T
@@ -138,9 +139,7 @@ def main():
               % (before_ids, after_ids, len(added), len(rows)))
         return 1
     doc['matches'] = rows
-    with open(CH, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
-        f.write('\n')
+    changed, stamp = feed_stamp.save_feed(CH, doc)
     print('fill_channels_from_centre: %d row(s) added | identities %d -> %d | rows %d -> %d'
           % (len(added), before_ids, after_ids, before_rows, len(rows)))
     for x in added:

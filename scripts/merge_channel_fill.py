@@ -23,6 +23,7 @@ Rules, in the order they matter:
 Usage: merge_channel_fill.py [--write]
 """
 import json
+import feed_stamp
 import os
 import sys
 import unicodedata
@@ -178,8 +179,9 @@ def main():
     print('fill: %d written | %d already agreed | %d conflicted | %d noted only | %d rows not found | %d alternatives | %d ids fixed'
           % (filled, agreed, conflicted, noted, missing, alternatives, idfix))
     if write:
-        json.dump(doc, open(CH, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        print('wrote match_channels.json')
+        changed, stamp = feed_stamp.save_feed(CH, doc)
+        print('wrote match_channels.json, version marker %s (%s)'
+              % (stamp, 'moved' if changed else 'unchanged: the write changed nothing'))
     return 0
 
 

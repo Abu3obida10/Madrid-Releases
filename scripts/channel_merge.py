@@ -17,6 +17,7 @@ Writes:
 Usage: channel_merge.py [--write] [--match KEY] [--disputed]
 """
 import json
+import feed_stamp
 import os
 import sys
 import time
@@ -572,9 +573,10 @@ def main():
                       'platform_entries': entries, 'platform_value': value, 'platform_null': null},
            'changes': (prev.get('changes') or [])[-200:] + changes}
     if write:
-        json.dump(doc, open(MC, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        changed, stamp = feed_stamp.save_feed(MC, doc)
         json.dump(log, open(LOG, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        print('written', MC, 'and', LOG)
+        print('written', MC, '(version marker %s, %s) and' % (stamp, 'moved' if changed else 'unchanged'),
+              LOG)
     return 0
 
 

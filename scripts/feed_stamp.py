@@ -1,0 +1,85 @@
+"""The one place that decides a feed's version marker.
+
+Owner 2026-12-07: a six-announcement change went out with match_channels.json's updated_at still ten minutes old,
+because only refresh_channels.py stamped the marker and the apply scripts (merge_channel_fill.py, channel_merge.py,
+fill_channels_from_centre.py) never touched it at all. A lane that caches that file then built on a cache it believed
+was fresh. A stamp that can lie is worse than a missing id, so every writer goes through save_feed():
+
+  * content changed  -> the marker moves to now
+  * write was a no-op -> the marker the file already carries is kept
+
+and the feed gate refuses a commit where the content moved and the marker did not.
+"""
+import datetime as dt
+import io
+import json
+import os
+import subprocess
+
+STAMP_FIELDS = ("updated", "updated_at")
+
+
+def body(doc):
+    """The document without its version markers: what the marker is supposed to describe."""
+    if not isinstance(doc, dict):
+        return doc
+    return {k: v for k, v in doc.items() if k not in STAMP_FIELDS}
+
+
+def _load(path):
+    try:
+        with io.open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (IOError, OSError, ValueError):
+        return None
+
+
+def save_feed(path, doc, now=None):
+    """Write doc to path, moving the version marker if and only if the content changed.
+
+    Returns (changed, stamp)."""
+    now = now or dt.datetime.utcnow()
+    stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    before = _load(path)
+    changed = before is None or body(before) != body(doc)
+    if changed:
+        for f in STAMP_FIELDS:
+            doc[f] = stamp
+    elif isinstance(before, dict):
+        # nothing changed, so the marker stays exactly where the last real change put it (or stays absent)
+        for f in STAMP_FIELDS:
+            if f in before:
+                doc[f] = before[f]
+            else:
+                doc.pop(f, None)
+    else:
+        for f in STAMP_FIELDS:
+            doc.pop(f, None)
+    tmp = path + ".tmp"
+    with io.open(tmp, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    os.replace(tmp, path)
+    return changed, stamp
+
+
+def head_doc(directory, name, ref="HEAD"):
+    """The committed copy of a feed at ref, or None when git cannot answer (never a reason to fail a publish)."""
+    try:
+        raw = subprocess.check_output(["git", "-C", directory, "show", "%s:%s" % (ref, name)],
+                                      stderr=subprocess.DEVNULL)
+    except (subprocess.CalledProcessError, OSError):
+        return None
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except ValueError:
+        return None
+
+
+def marker(doc):
+    if not isinstance(doc, dict):
+        return None
+    for f in STAMP_FIELDS:
+        if doc.get(f):
+            return str(doc[f])
+    return None

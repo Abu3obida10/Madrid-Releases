@@ -7,6 +7,7 @@ Existing pairs are kept. Commentator fields are not written here (owned by the c
 Rows in the table's day with no listed broadcaster get a channel_note saying so (explicit, not empty); their channel_state is then decided with every other row, before the write.
 """
 import datetime as dt, difflib, html, json, os, re, sys, unicodedata, urllib.parse, urllib.request
+import feed_stamp
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
@@ -235,7 +236,6 @@ def apply(feed, table, day, label, now):
             continue
         m['channel_note'] = 'no broadcaster in %s daily table (checked %s)' % (label, stamp)
         blanks += 1
-    feed['updated'] = feed['updated_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
     return {'added': added, 'table_rows_unmatched': unmatched, 'marked_not_listed': blanks, 'table_rows': len(table)}
 
 
@@ -281,7 +281,8 @@ def main(argv):
             k = (m.get('match_key') or '').split('|')[0]
             if re.match(r'^\d{4}-\d{2}-\d{2}$', k):
                 m['date'] = k
-    json.dump(feed, open(path, 'w'), ensure_ascii=False, indent=1)
+    _changed, _stamp = feed_stamp.save_feed(path, feed)
+    print('match_channels.json written, version marker %s (%s)' % (_stamp, 'moved' if _changed else 'unchanged'))
     # ORDER IS LOAD-BEARING (owner's contract): write -> apply the ys channel layer -> fill channel_kind on the
     # pairs the layer just added -> rebuild the alias/satellite layer -> publish. All in this one process, so the
     # published file has exactly one writer and nothing downstream reads a half-built file.
@@ -332,8 +333,8 @@ def main(argv):
                     b['channel_kind'] = channel_kind_of(b['channel'])
             if not m.get('channel_kind') and primary:
                 m['channel_kind'] = primary
-        json.dump(feed, open(path, 'w'), ensure_ascii=False, indent=1)
-        print('channel_kind filled on %d layer-added pairs' % filled)
+        _changed, _stamp = feed_stamp.save_feed(path, feed)
+        print('channel_kind filled on %d layer-added pairs, version marker %s' % (filled, _stamp))
     except Exception as e:
         print('channel_kind fill failed: %s' % e)
     # the channel-name layer is downstream of this file, so it is rebuilt here, in this process, right after the

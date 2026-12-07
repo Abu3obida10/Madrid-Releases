@@ -39,7 +39,17 @@ class Fill(unittest.TestCase):
 
     def run_fill(self, rows, matches, write=True):
         json.dump({'rows': rows}, open(M.FILL, 'w'))
-        json.dump({'matches': matches}, open(M.CH, 'w'))
+        # the file on disk keeps its version marker between runs, so the fixture has to as well: a run that changes
+        # nothing must leave the marker (and the bytes) where the previous run put them
+        doc = {'matches': matches}
+        try:
+            prev = json.load(open(M.CH))
+            for f in ('updated', 'updated_at'):
+                if prev.get(f):
+                    doc[f] = prev[f]
+        except (IOError, OSError, ValueError):
+            pass
+        json.dump(doc, open(M.CH, 'w'))
         argv = sys.argv
         sys.argv = ['merge_channel_fill.py'] + (['--write'] if write else [])
         try:

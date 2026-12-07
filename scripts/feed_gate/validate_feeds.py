@@ -1028,6 +1028,51 @@ def check_match_scorers(res, rows, ctx):
                "row carries no final score (expected only before kickoff)", no_score)
 
 
+def check_version_marker(directory, ctx):
+    """The version marker has to move when the content moves.
+
+    Owner 2026-12-07: a six-announcement change went out with match_channels.json's updated_at still at
+    2026-12-07T00:14:06Z, because only refresh_channels.py stamped the marker and the apply scripts never touched it, so
+    a lane built on that file trusted a cache it had no reason to trust. A stamp that can lie is worse than a missing id.
+    The comparison is against the file as committed at HEAD: when the working copy's content differs from HEAD's and the
+    marker did not move, the publish is refused. No git answer means no comparison, which is never a publish failure."""
+    name = "match_channels.json"
+    path = os.path.join(directory, name)
+    res = {"status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
+           "fields": {}, "metrics": {}, "errors": [], "warnings": []}
+    if not os.path.exists(path):
+        return None
+    try:
+        doc = json.load(open(path))
+    except Exception:                      # noqa: BLE001  (the parse error is reported by check_channel_entries)
+        return None
+    try:
+        raw = subprocess.check_output(["git", "-C", directory, "show", "HEAD:%s" % name],
+                                      stderr=subprocess.DEVNULL)
+        head = json.loads(raw.decode("utf-8"))
+    except Exception:                      # noqa: BLE001  no git, or the file is not committed yet
+        return None
+    if not isinstance(doc, dict) or not isinstance(head, dict):
+        return None
+    strip = ("updated", "updated_at")
+    if {k: v for k, v in doc.items() if k not in strip} == {k: v for k, v in head.items() if k not in strip}:
+        res["records"] = res["complete"] = 1
+        return res
+    cur = doc.get("updated_at") or doc.get("updated")
+    was = head.get("updated_at") or head.get("updated")
+    res["records"] = res["complete"] = 1
+    if not cur:
+        add_error(res, "version_marker_missing", 1,
+                  "the content changed and the file carries no updated_at at all", [str(was)])
+    elif str(cur) == str(was):
+        add_error(res, "version_marker_frozen", 1,
+                  "the content changed but updated_at is still %s, so every lane caching this file reads it as fresh"
+                  % was, [str(was)])
+    if res["errors"]:
+        res["status"] = "fail"
+    return res
+
+
 def check_channel_entries(directory, ctx):
     """Every entry that names a channel carries a registry id and a platform, or it is counted here.
 
@@ -1481,9 +1526,12 @@ def main(argv=None):
     if shards is not None:
         results["lineups_shards"] = shards
     ch_entries = check_channel_entries(a.dir, ctx)
+    ch_marker = check_version_marker(a.dir, ctx)
     if ch_entries is not None:
         apply_allowances(ch_entries, (limits.get("allow") or {}).get("match_channels_entries") or {})
         results["match_channels_entries"] = ch_entries
+    if ch_marker is not None:
+        results["match_channels_version"] = ch_marker
 
     # A file whose bytes moved while its stamp stood still lies about its age, and every freshness
     # check downstream inherits that lie: a frozen updated_at made a rebuilt file look untouched on

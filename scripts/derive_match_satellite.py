@@ -475,7 +475,7 @@ def main():
                     "satellite_sources": list(ln.get("sources") or []),
                     "satellite_source_count": len(ln.get("sources") or []),
                     "primary_line": idx == primary_idx,
-                    "card_line_ar": (f"{sat_ar} — {fmt_num(ln['frequency_mhz'])} {pol_ar}" if idx == primary_idx else None),
+                    "card_line_ar": (f"{sat_ar} · {fmt_num(ln['frequency_mhz'])} {pol_ar}" if idx == primary_idx else None),
                 })
                 satellite_rows += 1
                 sat_here += 1

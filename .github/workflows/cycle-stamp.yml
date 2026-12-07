@@ -60,7 +60,7 @@ jobs:
               printf '\nstate.json rebuilt from the tree at %s (derived, single writer: this workflow)\n' "$head_sha" >> /tmp/msg.txt
             fi
             git commit -F /tmp/msg.txt
-            if git push; then exit 0; fi
+            if git push; then git rev-parse HEAD > /tmp/pushed_sha.txt; exit 0; fi
             echo "push rejected on attempt $i, retrying on a fresh tree"
             sleep $((i * 2))
           done
@@ -86,7 +86,20 @@ jobs:
             echo "no stamp commit was made, so the flag lives in this annotation and the step summary (main, 01:02: a late producer is not this job failing its own work)"
           fi
       - name: Verify the pushed bytes
+        # Verify the commit THIS run pushed, not whatever origin/main happens to be. Another lane's commit landing
+        # between our push and this step used to fail the run on a tree we never built (main, 2026-12-07): a check
+        # that is red for a reason nobody caused stops being read, and then the real failure looks the same.
         run: |
-          git fetch origin main --depth=1
-          rm -rf /tmp/verify && git worktree add --detach /tmp/verify origin/main
-          cd /tmp/verify && python3 scripts/make_state.py --check
+          set -euo pipefail
+          if [ ! -s /tmp/pushed_sha.txt ]; then
+            echo "this run pushed nothing (nothing to commit), so there is nothing to verify"
+            exit 0
+          fi
+          SHA="$(cat /tmp/pushed_sha.txt)"
+          git fetch -q origin main
+          rm -rf /tmp/verify && git worktree add --detach /tmp/verify "$SHA"
+          ( cd /tmp/verify && python3 scripts/make_state.py --check )
+          echo "state.json checked against $SHA, the commit this run pushed"
+          if [ "$(git rev-parse origin/main)" != "$SHA" ]; then
+            echo "note: origin/main has moved past it since the push ($(git rev-parse --short origin/main)); that tree is that commit's business, not this run's"
+          fi

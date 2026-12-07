@@ -145,20 +145,106 @@ class T(unittest.TestCase):
         self.assertIsNone(row.get('match_state'))
         self.assertIn('carries no status', row['match_state_note'])
 
-    def test_a_state_the_row_already_carries_is_never_overwritten(self):
-        channels = feed([dict(CHANNEL_ROWS[0], match_state='not_started',
-                              match_key='2026-11-29|16:00|ys:102106|ys:1379116',
-                              canon='2026-11-29T16:00:00|ys:102106|ys:1379116',
-                              home='الصفاقسي', away='بلاك بولز')])
+    def _row(self, **kw):
+        base = dict(CHANNEL_ROWS[0], match_key='2026-11-29|16:00|ys:102106|ys:1379116',
+                    canon='2026-11-29T16:00:00|ys:102106|ys:1379116', home='الصفاقسي', away='بلاك بولز')
+        base.update(kw)
+        return base
+
+    def test_a_state_advances_along_the_ladder(self):
+        """Owner 2026-12-07 (parent): "never overwritten" froze the first reading, so a row that entered not_started
+        still said not_started after the centre had finished the match - 52 rows, 49 of them already played. The
+        ladder is one way: scheduled < not_started < live < finished."""
+        for before in ('scheduled', 'not_started', 'live'):
+            channels = feed([self._row(match_state=before)])
+            report = S.run(channels, CENTRE_ROWS, set())
+            row = channels['matches'][0]
+            self.assertEqual(row['match_state'], 'finished', before)
+            self.assertEqual(row['match_state_previous'], before, before)
+            self.assertEqual(row['match_state_source'], 'match_center.status')
+            self.assertEqual(report['state_counts'].get('state_advanced'), 1, before)
+        channels = feed([self._row(match_state='finished')])
         report = S.run(channels, CENTRE_ROWS, set())
-        self.assertEqual(channels['matches'][0]['match_state'], 'not_started')
+        self.assertEqual(channels['matches'][0]['match_state'], 'finished')
         self.assertEqual(report['state_counts'].get('state_present'), 1)
+
+    def test_a_state_never_goes_backwards(self):
+        """A source that reports an older state after a newer one is wrong, not news: the older reading is refused
+        and the row says which row said what."""
+        channels = feed([self._row(match_state='live')])
+        centre = [dict(CENTRE_ROWS[0], status='not_started')]
+        report = S.run(channels, centre, set())
+        row = channels['matches'][0]
+        self.assertEqual(row['match_state'], 'live')
+        self.assertNotIn('match_state_previous', row)
+        self.assertEqual(report['state_counts'].get('state_behind_refused'), 1)
+        self.assertIn('older state', row['match_state_note'])
+
+        channels = feed([self._row(match_state='finished')])
+        report = S.run(channels, [dict(CENTRE_ROWS[0], status='live')], set())
+        row = channels['matches'][0]
+        self.assertEqual(row['match_state'], 'finished')
+        self.assertEqual(report['state_counts'].get('state_behind_refused'), 1)
+        self.assertIn('finished is final', row['match_state_note'])
+
+    def test_postponed_beats_a_match_that_has_not_finished(self):
+        """A match that has not started, or is being played, can really be postponed, so postponed beats those."""
+        for before in ('scheduled', 'not_started', 'live'):
+            channels = feed([self._row(match_state=before)])
+            report = S.run(channels, [dict(CENTRE_ROWS[0], status='postponed')], set())
+            row = channels['matches'][0]
+            self.assertEqual(row['match_state'], 'postponed', before)
+            self.assertEqual(row['match_state_previous'], before, before)
+            self.assertEqual(report['state_counts'].get('state_advanced'), 1, before)
+
+    def test_postponed_does_not_beat_finished(self):
+        """Owner 2026-12-07 (parent): a match with a result is never turned back into "postponed". That erases the
+        result the user already saw, and a centre row saying so is a centre defect rather than a fact."""
+        channels = feed([self._row(match_state='finished')])
+        report = S.run(channels, [dict(CENTRE_ROWS[0], status='postponed')], set())
+        row = channels['matches'][0]
+        self.assertEqual(row['match_state'], 'finished')
+        self.assertNotIn('match_state_previous', row)
+        self.assertEqual(report['state_counts'].get('state_behind_refused'), 1)
+        self.assertIn('finished is final', row['match_state_note'])
+
+    def test_a_postponed_match_that_was_played_advances_to_finished(self):
+        """The one way out of postponed: the fixture is played later and the centre reports it finished."""
+        channels = feed([self._row(match_state='postponed')])
+        report = S.run(channels, CENTRE_ROWS, set())
+        row = channels['matches'][0]
+        self.assertEqual(row['match_state'], 'finished')
+        self.assertEqual(row['match_state_previous'], 'postponed')
+        self.assertEqual(report['state_counts'].get('state_advanced'), 1)
+
+    def test_a_row_with_no_id_pair_takes_the_state_from_the_centre_row(self):
+        """Owner 2026-12-07 (parent): the two blank-id sides kept match_state null with no note at all, because a row
+        with no id pair was left untouched. The state is not a side: it comes from the centre row matched on the key,
+        and the sides stay exactly as the listing gave them."""
+        row = {'date': '2026-11-30', 'kickoff_gmt': '15:30',
+               'match_key': '2026-11-30|15:30|h3aa82c0e|h94b11d17',
+               'canon': '2026-11-30T15:30:00|h3aa82c0e|h94b11d17',
+               'home': 'سيراميكا كليوباترا', 'away': 'المصري', 'home_name_ar': 'سيراميكا كليوباترا',
+               'away_name_ar': 'المصري', 'match_state': None, 'match_state_note': None}
+        centre = [{'match_key': '2026-11-30|15:30|h3aa82c0e|h94b11d17', 'date': '2026-11-30',
+                   'home_ar': 'سيراميكا كليوباترا', 'away_ar': 'المصري', 'status': 'finished'}]
+        channels = feed([row])
+        report = S.run(channels, centre, set())
+        got = channels['matches'][0]
+        self.assertEqual(report['counts'].get('no_id_pair'), 1)
+        self.assertEqual(got['match_state'], 'finished')
+        self.assertEqual(got['match_state_source'], 'match_center.status')
+        self.assertEqual(got['home'], 'سيراميكا كليوباترا')
+        self.assertEqual(got['away'], 'المصري')
+        self.assertEqual(got['match_key'], '2026-11-30|15:30|h3aa82c0e|h94b11d17')
 
     def test_the_state_rule_is_published_with_the_file(self):
         channels = feed([dict(CHANNEL_ROWS[0])])
         S.run(channels, CENTRE_ROWS, set())
         self.assertIn('match_state', channels['match_state_rule'])
         self.assertIn('never inferred from the clock', channels['match_state_rule'])
+        self.assertIn('never goes backwards', channels['match_state_rule'])
+        self.assertIn('finished is final', channels['match_state_rule'])
 
     def test_a_lying_canon_tag_is_derived_from_the_id_space(self):
         row = {'date': '2026-12-05', 'home': 'بريميرو دي أجوستو', 'away': 'الرجاء البيضاوي',

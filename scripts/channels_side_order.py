@@ -146,46 +146,86 @@ def _daynum(iso):
 # The match's own state, as the sources already say it. Nothing outside this list is ever written to match_state.
 MATCH_STATE_VALUES = ('finished', 'not_started', 'postponed', 'live', 'scheduled')
 
+# The match's own state moves along one ladder and never backwards. scheduled sits below not_started because a
+# scheduled fixture has not been confirmed to start. postponed sits between live and finished: it beats a match that
+# has not finished, and it is beaten by finished - a match with a result is never turned back into "postponed", because
+# that erases the result the user already saw, and a centre row saying so is a centre defect, not a fact.
+MATCH_STATE_RANK = {'scheduled': -1, 'not_started': 0, 'live': 1, 'postponed': 1.5, 'finished': 2}
+MATCH_STATE_FINAL = ('finished',)
+
 MATCH_STATE_RULE = (
     'match_state is the match own state, and the cycle that owns this file fills it. A row that enters with no '
     'state takes the centre row status for the same fixture on the next pass, and match_state_source names the '
     'supplier (match_live, match_center.status, match_channels.status). A centre row that carries no status of its '
     'own leaves the field null and says so in match_state_note: a state is never inferred from the clock, and a row '
-    'with no status anywhere stays null. A row that already carries a state is never overwritten. Added 2026-12-07 '
-    '(owner, option a: fill inside the cycle, so the rule is part of the published contract and the count stops '
-    'growing as fixtures are added).')
+    'with no status anywhere stays null. A row that already carries a state advances along one ladder only - '
+    'scheduled < not_started < live < postponed < finished - and never goes backwards, because a source that reports '
+    'an older state after a newer one is wrong, not news: the older reading is refused and match_state_note says so. '
+    'finished is final: nothing beats it, so a centre row reporting postponed on a match that already has a result is '
+    'refused and the row keeps its result. postponed beats a match that has not finished (scheduled, not_started, '
+    'live). The previous value is kept in match_state_previous. Added 2026-12-07 (owner, option a: fill inside the '
+    'cycle, so the rule is part of the published contract and the count stops growing as fixtures are added); the '
+    'ladder replaced "never overwritten" the same day, after 52 rows froze at not_started while the centre had moved '
+    'the same fixtures to finished.')
 
 
 def fill_match_state(row, centre, state_counts=None):
-    """A row that entered with no match_state takes the centre row's own status on the next pass.
+    """Advance a row's match_state along one ladder, never backwards.
 
-    The value is a status a source gave, read from the centre row for this same fixture - never a state computed
-    from the clock. Before this (2026-12-07) a row entered with match_state None and nothing ever filled it, so the
-    null count grew by one per fixture added: 133 of 406 in the morning, 223 of 496 by the evening.
+    Owner 2026-12-07 (parent): the first version of this rule was "a row that already carries a state is never
+    overwritten", which froze the first reading for the life of the file - 52 rows sat at not_started while the
+    centre had moved the same fixture to finished, 49 of them on matches already played. The state now advances in
+    one direction only, and a source reporting an older state is refused rather than believed. postponed sits between
+    live and finished: it beats a match that has not finished, and it never beats a match with a result.
     """
-    if row.get('match_state'):
-        act = 'state_present'
-    else:
-        status = (centre.get('status') or '').strip()
-        if status in MATCH_STATE_VALUES:
-            row['match_state'] = status
-            row['match_state_source'] = 'match_center.status'
-            row['match_state_note'] = ('filled from the centre row for this fixture (%s) on the pass after it '
-                                       'entered null' % (centre.get('match_key') or ''))
-            act = 'state_filled'
-        else:
-            row['match_state_note'] = ('no state: the centre row for this fixture (%s) carries no status either'
-                                       % (centre.get('match_key') or ''))
+    current = (row.get('match_state') or '').strip() or None
+    status = (centre.get('status') or '').strip()
+    key = centre.get('match_key') or ''
+    if status not in MATCH_STATE_VALUES:
+        if current is None:
+            row['match_state_note'] = ('no state: the centre row for this fixture (%s) carries no status either' % key)
             act = 'no_centre_status'
+        else:
+            act = 'state_present'
+    elif current is None:
+        row['match_state'] = status
+        row['match_state_source'] = 'match_center.status'
+        row['match_state_note'] = ('filled from the centre row for this fixture (%s) on the pass after it entered null'
+                                   % key)
+        act = 'state_filled'
+    elif current == status:
+        act = 'state_present'
+    elif MATCH_STATE_RANK.get(status, -1) > MATCH_STATE_RANK.get(current, -1):
+        row['match_state_previous'] = current
+        row['match_state'] = status
+        row['match_state_source'] = 'match_center.status'
+        row['match_state_note'] = ('advanced from %s to %s from the centre row for this fixture (%s)'
+                                   % (current, status, key))
+        act = 'state_advanced'
+    elif current in MATCH_STATE_FINAL:
+        # a match with a result is never turned back into "postponed": that erases what the user already saw
+        row['match_state_note'] = ('kept %s: the centre row for this fixture (%s) reports %s, and finished is final'
+                                   % (current, key, status))
+        act = 'state_behind_refused'
+    else:
+        row['match_state_note'] = ('kept %s: the centre row for this fixture (%s) reports the older state %s'
+                                   % (current, key, status))
+        act = 'state_behind_refused'
     if state_counts is not None:
         state_counts[act] = state_counts.get(act, 0) + 1
     return act
 
 
-def reconcile(row, idx, state_counts=None):
-    """Order one channels row's sides from the centre, and fill a missing match_state. Returns (action, key)."""
+def reconcile(row, idx, state_counts=None, by_key=None):
+    """Order one channels row's sides from the centre, and advance its match_state. Returns (action, key)."""
     pair = id_pair(row)
     if not pair:
+        # Owner 2026-12-07 (parent): a row with no id pair was left completely untouched, so the two blank-id sides
+        # kept match_state null while the centre carried a state for the same fixture. The state is not a side: it is
+        # filled from the centre row matched on the key, and the sides stay exactly as the listing gave them.
+        centre = (by_key or {}).get(row.get('match_key'))
+        if centre is not None:
+            fill_match_state(row, centre, state_counts)
         return 'no_id_pair', None
     centre, why = pick_centre(row, idx.get(pair))
     if centre is None:
@@ -252,6 +292,7 @@ def canon_tag(canon, ys_ids, pair=None):
 
 def run(channels, centre_rows, ys_ids, write=False):
     idx = build_index(centre_rows)
+    by_key = {m.get('match_key'): m for m in centre_rows if m.get('match_key')}
     counts, swapped, tagged, state_counts = {}, [], [], {}
     for row in channels.get('matches') or []:
         new_canon, changed = canon_tag(row.get('canon'), ys_ids, id_pair(row))
@@ -260,7 +301,7 @@ def run(channels, centre_rows, ys_ids, write=False):
             row['canon'] = new_canon
             tagged.append({'match_key': row.get('match_key'), 'canon': new_canon})
             counts['canon_tag_fixed'] = counts.get('canon_tag_fixed', 0) + 1
-        action, centre_key = reconcile(row, idx, state_counts)
+        action, centre_key = reconcile(row, idx, state_counts, by_key)
         counts[action] = counts.get(action, 0) + 1
         if action == 'swapped':
             swapped.append({'from_key': row.get('sides_from_key'), 'match_key': row.get('match_key'),

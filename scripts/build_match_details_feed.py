@@ -198,6 +198,48 @@ def carry_forward(prev_index, index_rows):
 
 
 
+def same_fixture_key(rec, key):
+    """Whether a value's own key names this row's fixture: its own key, or a legacy key of the same kickoff.
+
+    A key with no time prefix in common is another fixture, whatever the centre's legacy list says.
+    """
+    if not key:
+        return True
+    own = rec.get('match_key') or ''
+    if key == own:
+        return True
+    prefix = '|'.join(own.split('|')[:2])
+    return key in (rec.get('legacy_keys') or []) and '|'.join(key.split('|')[:2]) == prefix
+
+
+def pick_keyed(mapping, rec):
+    """pick() that also returns the key the value was filed under, so the caller can check where it came from."""
+    own = rec.get('match_key')
+    keys = [own] + [k for k in (rec.get('legacy_keys') or []) if k and k != own]
+    prefix = '|'.join((own or '').split('|')[:2])
+    same = [k for k in keys if '|'.join(k.split('|')[:2]) == prefix]
+    for k in same + [k for k in keys if k not in same]:
+        if k in mapping:
+            return k, mapping[k]
+    return None, {}
+
+
+def drop_foreign(rec, source, key, value):
+    """(value, mismatch): a value filed under another fixture's key is dropped and the row says so.
+
+    Owner 2026-12-07 (parent): Enzo Maresca reached the Barcelona x Manchester City row from a page filed
+    under manchester-city|leeds-united, so a coach was shown for a match it was never stated for. A value
+    carries the key it came from; when that key is another fixture the value is not shown, and the row
+    records key_mismatch with the key instead.
+    """
+    if not value or same_fixture_key(rec, key):
+        return value, None
+    return {}, {'source': source, 'key': key,
+                'reason': 'the value was filed under another fixture key; a value born for one match is '
+                          'not shown on another'}
+
+
+
 def pick(mapping, rec):
     """The row's own key first, then the keys the centre moved away from.
 
@@ -649,13 +691,23 @@ def main():
         comp = rec.get('competition_ar')
         pub = publication.setdefault(comp, {})
         lu = pick(lineups, rec)
-        vr = pick(venue_ref, rec)
-        fg = pick(fg_pages, rec)
+        vr_key, vr = pick_keyed(venue_ref, rec)
+        fg_key, fg = pick_keyed(fg_pages, rec)
         if fg.get('error'):
             fg = {}
         ymid = str(pick(live, rec).get('ys_match_id') or '')
         yp = ys_pages.get(ymid) or {}
-        pr = pick(probe_pages, rec)
+        pr_key, pr = pick_keyed(probe_pages, rec)
+        foreign = []
+        fg, mismatch = drop_foreign(rec, S_FILGOAL, fg_key, fg)
+        if mismatch:
+            foreign.append(mismatch)
+        vr, mismatch = drop_foreign(rec, 'data/match_venue_ref.json', vr_key, vr)
+        if mismatch:
+            foreign.append(mismatch)
+        pr, mismatch = drop_foreign(rec, S_YS, pr_key, pr)
+        if mismatch:
+            foreign.append(mismatch)
         if not yp and pr:
             ymid = ymid or str(pr.get('ys_match_id') or '')
             yp = {'venue': pr.get('venue_ar'), 'referee': pr.get('referee_ar'),
@@ -817,6 +869,9 @@ def main():
             doc.pop('renderings')
         conflicts_total += len(doc.get('conflicts') or [])
 
+        if foreign:
+            doc['key_mismatch'] = foreign
+
         # Owner 2026-12-07 (parent): the fixtures FotMob does not carry. 153 of the 495 in the centre have no
         # fotmob id at all, and this builder used to have no source for them, so their venue, referee and round
         # could only ever be absent. 365 is that source when the resolver proved a game id for the fixture; a
@@ -847,6 +902,8 @@ def main():
         }
         if doc.get('dropped'):
             index_rows[mk]['dropped'] = doc['dropped']['fields']
+        if doc.get('key_mismatch'):
+            index_rows[mk]['key_mismatch'] = [m['key'] for m in doc['key_mismatch']]
         docs[mk] = doc
 
     carried = carry_forward(prev_index, index_rows)

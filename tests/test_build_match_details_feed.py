@@ -316,3 +316,56 @@ class The365GameMustBeThisFixture(unittest.TestCase):
         doc = {'home_ar': 'إسبانيا', 'away_ar': 'الأرجنتين', 'absent': {'venue': 'no_source'}}
         b.fill_from_365(doc, {'error': 'URLError: timed out'}, 1)
         self.assertNotIn('venue', doc)
+
+
+class AValueCarriesTheKeyItCameFrom(unittest.TestCase):
+    """Owner 2026-12-07 (parent): Enzo Maresca reached the Barcelona x Manchester City row from a page filed
+    under manchester-city|leeds-united. A value born for one match is never shown on another."""
+
+    def _rec(self, **kw):
+        rec = {'match_key': '2026-12-08|20:00|ys:8634|ys:8456', 'legacy_keys': []}
+        rec.update(kw)
+        return rec
+
+    def test_its_own_key_is_this_fixture(self):
+        rec = self._rec()
+        self.assertTrue(b.same_fixture_key(rec, '2026-12-08|20:00|ys:8634|ys:8456'))
+
+    def test_a_legacy_key_of_the_same_kickoff_is_this_fixture(self):
+        rec = self._rec(legacy_keys=['2026-12-08|20:00|fc-barcelona|manchester-city'])
+        self.assertTrue(b.same_fixture_key(rec, '2026-12-08|20:00|fc-barcelona|manchester-city'))
+
+    def test_another_fixtures_key_is_not(self):
+        rec = self._rec()
+        self.assertFalse(b.same_fixture_key(rec, '2026-12-02|19:30|manchester-city|leeds-united'))
+
+    def test_a_legacy_key_for_another_kickoff_is_not(self):
+        rec = self._rec(legacy_keys=['2026-12-02|19:30|manchester-city|leeds-united'])
+        self.assertFalse(b.same_fixture_key(rec, '2026-12-02|19:30|manchester-city|leeds-united'))
+
+    def test_a_foreign_page_is_dropped_and_the_key_is_recorded(self):
+        rec = self._rec()
+        page = {'coaches': [{'side': 'away', 'name_ar': 'إنزو ماريسكا'}]}
+        value, mismatch = b.drop_foreign(rec, b.S_FILGOAL, '2026-12-02|19:30|manchester-city|leeds-united', page)
+        self.assertEqual(value, {})
+        self.assertEqual(mismatch['key'], '2026-12-02|19:30|manchester-city|leeds-united')
+        self.assertIn('another fixture key', mismatch['reason'])
+
+    def test_this_fixtures_page_is_kept(self):
+        rec = self._rec()
+        page = {'coaches': [{'side': 'away', 'name_ar': 'إنزو ماريسكا'}]}
+        value, mismatch = b.drop_foreign(rec, b.S_FILGOAL, rec['match_key'], page)
+        self.assertEqual(value, page)
+        self.assertIsNone(mismatch)
+
+    def test_pick_keyed_keeps_the_key_the_value_came_from(self):
+        rec = self._rec(legacy_keys=['2026-12-08|20:00|fc-barcelona|manchester-city'])
+        key, value = b.pick_keyed({'2026-12-08|20:00|fc-barcelona|manchester-city': {'x': 1}}, rec)
+        self.assertEqual(key, '2026-12-08|20:00|fc-barcelona|manchester-city')
+        self.assertEqual(value, {'x': 1})
+        self.assertEqual(b.pick_keyed({}, rec), (None, {}))
+
+    def test_pick_keyed_never_reaches_a_key_the_row_does_not_carry(self):
+        rec = self._rec()
+        self.assertEqual(b.pick_keyed({'2026-12-02|19:30|manchester-city|leeds-united': {'x': 1}}, rec),
+                         (None, {}))

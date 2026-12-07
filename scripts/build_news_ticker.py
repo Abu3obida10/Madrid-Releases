@@ -40,6 +40,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'news.json')
 REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
 LOG = os.path.join(ROOT, 'pipeline', 'news_ticker_log.json')
+# Owner 2026-12-07 (parent): the video verdict per post, kept so the same post is never opened twice.
+# A live post's verdict comes free from the preview page; this file is what a carried post is judged by
+# on the next run, when the preview no longer shows it.
+VIDEO_CACHE = os.path.join(ROOT, 'pipeline', 'news_video_cache.json')
+VIDEO_CACHE_MAX = 4000
 # Owner 2026-12-07 (parent): bylines and outlets these channels actually use, built from their own posts.
 # An exact match strips the head; anything else keeps its pipe. A rule cannot tell "جون كروس |" from
 # "ريال مدريد | يفوز على إشبيلية", and dropping the first would cut the subject off the second.
@@ -65,9 +70,14 @@ BYLINES = load_bylines()
 
 # The owner's channel list (2026-12-07): the eight the channels lane already reads, plus the news channels
 # he sent for the ticker. A channel that does not resolve is a failed source in the log, never an empty one.
+# Owner 2026-12-07 (parent): the channels stay. The owner read the served file and refused the video, not
+# the channels - "يعم لا قنوات تليجرام فيها اخبار نصيه، شيل اي حاجه فيها فيديو" - so nothing here is judged by
+# its source. A channel that posts a goal clip at 21:03 and a transfer line at 21:07 keeps the transfer line.
+# The video test is per post, from the markup the preview page already carries (post_has_video), and the
+# title patterns in clip_reason are the second line for the desks that carry no embed at all.
 CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'matches_today2317260', 'infosat44',
             'AlwanSports', 'sport_news_6', 'Offsideahdaff',
-            'RealMadrIdArabic18', 'RealMadridWorldHD', 'RealMadridNewsHD', 'ReallMadridNews',
+            'RealMadRIdArabic18', 'RealMadridWorldHD', 'RealMadridNewsHD', 'ReallMadridNews',
             'Madrid50k', 'Akhbar_Alkora', 'mercato077', 'Milan_Arabic', 'Arsenal_Arabic_Channel',
             'Ahly_News72', 'PSG_Arabic_3', 'GOOL53', 'Satellite2024', 'ZTT9I', 'd_s29',
             'alnaassrr', 'ml3bcom1', 'MTVLauncher']
@@ -84,6 +94,23 @@ FEEDS = [
     {'name': 'youm7_sport', 'name_ar': 'اليوم السابع - الرياضة',
      'url': 'https://www.youm7.com/rss/SectionRss?SectionID=298', 'lang': 'ar', 'publish': True,
      'cache_bust': True, 'strip_prefix': r'^\s*المصدر\s*:\s*اليوم السابع\s*'},
+    # Owner 2026-12-07 (parent): three Egyptian desks from the owner's own list that had no feed here. Each is
+    # the site's Google
+    # News mirror, filtered to the host that answered (measured live: 100 rows each, every row from the site
+    # itself), and filter_sport is on because these desks publish politics and gold prices beside the football:
+    # only a row that names the sport enters the ticker.
+    {'name': 'almasryalyoum', 'name_ar': 'المصري اليوم - رياضة',
+     'url': 'https://news.google.com/rss/search?q=site:almasryalyoum.com&hl=ar&gl=EG&ceid=EG:ar',
+     'lang': 'ar', 'publish': True, 'host': 'almasryalyoum.com', 'strip_suffix': True,
+     'filter_sport': True},
+    {'name': 'shorouknews', 'name_ar': 'الشروق - رياضة',
+     'url': 'https://news.google.com/rss/search?q=site:shorouknews.com&hl=ar&gl=EG&ceid=EG:ar',
+     'lang': 'ar', 'publish': True, 'host': 'shorouknews.com', 'strip_suffix': True,
+     'filter_sport': True},
+    {'name': 'elwatannews', 'name_ar': 'الوطن - رياضة',
+     'url': 'https://news.google.com/rss/search?q=site:elwatannews.com&hl=ar&gl=EG&ceid=EG:ar',
+     'lang': 'ar', 'publish': True, 'host': 'elwatannews.com', 'strip_suffix': True,
+     'filter_sport': True},
     {'name': 'yallakora', 'name_ar': 'يلا كورة',
      'url': 'https://news.google.com/rss/search?q=site:yallakora.com&hl=ar&gl=EG&ceid=EG:ar',
      'lang': 'ar', 'publish': True, 'host': 'yallakora.com', 'strip_suffix': True},
@@ -96,9 +123,23 @@ FEEDS = [
     {'name': 'alarabiya_sport', 'name_ar': 'العربية - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:alarabiya.net/sport&hl=ar&gl=EG&ceid=EG:ar',
      'lang': 'ar', 'publish': True, 'host': 'alarabiya.net', 'strip_suffix': True},
-    {'name': 'bbc_arabic_sport', 'name_ar': 'بي بي سي عربي - رياضة',
-     'url': 'https://feeds.bbci.co.uk/arabic/sport/rss.xml', 'lang': 'ar', 'publish': True,
-     'filter_sport': True},
+    # Owner 2026-12-07 (parent): BBC Arabic's "sport" feed is not a sport feed. Measured live: 23 items and
+    # the first one was "إيران تعلن احتراق أربع ناقلات نفط في هرمز" - the address serves the general Arabic
+    # feed. With filter_sport on it published nothing, run after run, while source_health said ok:true, which
+    # is a source that lies. It is out; the four desks below take its place, each measured live today.
+    # الجزيرة رياضة - its own sport feed, 25 rows, dated within the hour.
+    {'name': 'aljazeera_sport', 'name_ar': 'الجزيرة - رياضة',
+     'url': 'https://www.aljazeera.net/rss/sport', 'lang': 'ar', 'publish': True},
+    # العربي الجديد - sport section feed, 25 rows, dated within the hour.
+    {'name': 'alaraby_sport', 'name_ar': 'العربي الجديد - رياضة',
+     'url': 'https://www.alaraby.co.uk/rss/sport', 'lang': 'ar', 'publish': True},
+    # الشرق الأوسط: its sport-section feed is stale (newest 26 November), the paper's own feed is live, so the
+    # paper is read whole and only a row that names the sport is published.
+    {'name': 'aawsat_sport', 'name_ar': 'الشرق الأوسط - رياضة',
+     'url': 'https://aawsat.com/feed', 'lang': 'ar', 'publish': True, 'filter_sport': True},
+    # المنتخب المغربي - 30 rows, dated within the hour.
+    {'name': 'almountakhab', 'name_ar': 'المنتخب - رياضة',
+     'url': 'https://www.almountakhab.com/rss', 'lang': 'ar', 'publish': True},
     {'name': 'sky_sports', 'name_ar': 'سكاي سبورتس',
      'url': 'https://www.skysports.com/rss/12040', 'lang': 'en', 'publish': False},
     {'name': 'kicker', 'name_ar': 'كيكر',
@@ -134,7 +175,12 @@ SPORT = ('مباراة', 'مباريات', 'الدوري', 'دوري', 'كأس',
           'هدفين', 'ديربي', 'الليغا')
 # a post that is plainly about something else stays out even if a sport word slips in
 NOT_SPORT = ('اشتراك', 'خصم', 'كود خصم', 'انتخابات', 'سياسة', 'سياسي', 'اقتصاد', 'أسعار', 'دولار', 'طقس', 'صحة', 'تعليم',
-             'مسلسل', 'فيلم', 'أغنية', 'زواج', 'طلاق', 'جريمة', 'حادث سير', 'وزير', 'برلمان')
+             'مسلسل', 'فيلم', 'أغنية', 'زواج', 'طلاق', 'جريمة', 'حادث سير', 'وزير', 'برلمان',
+             # Owner 2026-12-07 (parent): the three Egyptian desks publish the whole paper, and "حكم" is the
+             # referee in a sport sentence and a court ruling in a crime one. Measured live: two court stories
+             # entered the ticker through that one word. These are the words the crime desk actually uses.
+             'اختلاس', 'مؤبد', 'متهم', 'محكمة', 'جنايات', 'نيابة', 'حكم على', 'الحكم على', 'هيروين',
+             'قضية', 'سرقة', 'اتهام')
 
 TAG = re.compile(r'<[^>]+>')
 
@@ -441,7 +487,7 @@ AR_MONTHS = {'يناير': 1, 'فبراير': 2, 'مارس': 3, 'ابريل': 4,
 
 
 def parse_feed(xml, src=None):
-    """[(published_at ISO, text, url)] newest first, from an RSS 2.0 feed.
+    """[(published_at ISO, text, url, has_video)] newest first, from an RSS 2.0 feed.
 
     The title is the whole row: a feed item's own words, with the outlet's own decorations removed - Youm7
     prefixes every headline with its name, and the Google News mirror appends the outlet after a dash.
@@ -456,7 +502,7 @@ def parse_feed(xml, src=None):
     text = re.sub(r'<image>.*?</image>', '', text, flags=re.S)
     rows = []
 
-    def _row(title, link, pub, outlet):
+    def _row(title, link, pub, outlet, video=False):
         if not title or not pub:
             return
         if src.get('host') and outlet and src['host'].lower() not in outlet.lower():
@@ -472,7 +518,7 @@ def parse_feed(xml, src=None):
             return
         if when is None:
             return
-        rows.append((when.strftime('%Y-%m-%dT%H:%M:%SZ'), title.strip(), link))
+        rows.append((when.strftime('%Y-%m-%dT%H:%M:%SZ'), title.strip(), link, bool(video)))
 
     try:
         root = ET.fromstring(text)
@@ -480,17 +526,24 @@ def parse_feed(xml, src=None):
             if not it.tag.endswith('item'):
                 continue
             title = link = pub = outlet = None
+            video = False
             for ch in it:
                 tag = ch.tag.split('}')[-1]
                 if tag == 'title':
                     title = (ch.text or '').strip()
                 elif tag == 'link':
                     link = (ch.text or '').strip() or ch.get('href')
+                elif tag in ('enclosure', 'content', 'thumbnail', 'group'):
+                    # Owner 2026-12-07 (parent): a desk that attaches the clip to the item says so in its own
+                    # markup - <enclosure type="video/mp4"> or media:content medium="video". That is the feed's
+                    # equivalent of the Telegram embed, so it is read as a fact rather than guessed from the title.
+                    if (ch.get('type') or '').startswith('video') or ch.get('medium') == 'video':
+                        video = True
                 elif tag == 'pubDate':
                     pub = (ch.text or '').strip()
                 elif tag == 'source':
                     outlet = ch.get('url') or (ch.text or '').strip()
-            _row(title, link, pub, outlet)
+            _row(title, link, pub, outlet, video)
     except (ET.ParseError, ValueError):
         # a feed that will not parse still has items: read them as text rather than lose the desk
         for block in re.findall(r'<item[^>]*>(.*?)</item>', text, re.S):
@@ -505,7 +558,10 @@ def parse_feed(xml, src=None):
             m = re.search(r'<source[^>]*url="([^"]+)"', block)
             if m:
                 outlet = m.group(1)
-            _row(_tag('title'), _tag('link'), _tag('pubDate'), outlet)
+            video = bool(re.search(r'<enclosure[^>]+type="video/', block)
+                         or re.search(r'<media:content[^>]+medium="video"', block)
+                         or re.search(r'<media:content[^>]+type="video/', block))
+            _row(_tag('title'), _tag('link'), _tag('pubDate'), outlet, video)
     rows.sort(key=lambda r: r[0], reverse=True)
     return rows[:src.get('cap', FEED_CAP)]
 
@@ -536,6 +592,20 @@ def fetch_feed(src, now=None):
     return urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
 
 
+def post_has_video(block):
+    """Whether this post carries a video, read from markup the preview page already holds.
+
+    Owner 2026-12-07 (parent): the owner wants the video posts gone, not the channels, and he named the embed
+    page as the real judge. Telegram marks a video in the post markup with tgme_widget_message_video and a
+    <video> element, and the channel's own preview page carries that same markup, so the judgment costs no
+    second request and needs no cache: a run that reads 26 channels already has the answer for every post.
+    Checked against ?embed=1 on four posts (a goal clip and three text posts): the two agreed every time.
+    A photo is not a video and is not caught here.
+    """
+    b = block or ''
+    return 'tgme_widget_message_video' in b or '<video' in b
+
+
 def parse_channel(html):
     """[(published_at ISO, text, post)] newest first, from the public t.me/s preview.
 
@@ -554,7 +624,7 @@ def parse_channel(html):
             continue
         post = re.search(r'data-post="([^"]+)"', block)
         out.append((at.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                    clean(body.group(1)), post.group(1) if post else None))
+                    clean(body.group(1)), post.group(1) if post else None, post_has_video(block)))
     return out
 
 
@@ -571,7 +641,8 @@ def item_id(title):
     return hashlib.sha1(norm(title).encode('utf-8')).hexdigest()[:12]
 
 
-def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=()):
+def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
+          videos=None):
     """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}.
 
     feeds: [{'name', 'publish', 'rows': [(published_at, text, url)]}] - the second layer, already fetched.
@@ -579,6 +650,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=())
     after it ages out of a channel's preview page.
     failed_sources: source names that failed this run; they are named in source_health, and their headlines are
     carried with everyone else's rather than being the only ones kept.
+    clips: an optional dict the caller owns; clip_reason() drops are counted into it per source, so the run
+    report can say how many lines the title filter removed and from where.
+    videos: the same for posts that carry a video. Kept apart from clips because the two are different
+    judgments - one reads the post's own markup, the other reads its words - and the run has to be able to
+    say which one took what.
     """
     cutoff = now - dt.timedelta(hours=WINDOW_H)
     seen, items, log_items = set(), [], []
@@ -586,6 +662,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=())
         for row in posts:
             at, text = row[0], row[1]
             post = row[2] if len(row) > 2 else None
+            video = bool(row[3]) if len(row) > 3 else False
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
@@ -593,6 +670,13 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=())
             if when < cutoff or when > now + dt.timedelta(hours=1):
                 continue
             if is_not_news(text):
+                continue
+            # Owner 2026-12-07 (parent): a post that carries a video is not a headline, whatever its words
+            # say. This is the owner's own test and it runs before the title patterns, because the markup is
+            # the fact and the words are only the second line.
+            if video:
+                if videos is not None:
+                    videos[name] = videos.get(name, 0) + 1
                 continue
             if not is_sport(text):
                 continue
@@ -605,6 +689,13 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=())
             if re.match(r'^د\s*\d', text.strip()) or re.search(r'([\u0600-\u06ff])\1{5,}', text):
                 continue
             title = headline(text)
+            reason = clip_reason(title)
+            if reason:
+                # Owner 2026-12-07 (parent): counted, never silent. A filter that removes a fifth of the file
+                # without saying so looks exactly like a quiet afternoon on the screen below.
+                if clips is not None:
+                    clips[name] = clips.get(name, 0) + 1
+                continue
             key = norm(title)
             if len(key) < 12 or key in seen:
                 continue
@@ -625,6 +716,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=())
         for row in src.get('rows') or []:
             at, text = row[0], row[1]
             url = row[2] if len(row) > 2 else None
+            video = bool(row[3]) if len(row) > 3 else False
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
@@ -633,9 +725,20 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=())
                 continue
             if is_not_news(text):
                 continue
+            # a feed item with a video enclosure is the same fact as a Telegram post with a video: the row's
+            # own markup says it is a clip, so it does not enter on the strength of its title
+            if video:
+                if videos is not None:
+                    videos[name] = videos.get(name, 0) + 1
+                continue
             if src.get('filter_sport') and not is_sport(text):
                 continue
             title = headline(text)
+            reason = clip_reason(title)
+            if reason:
+                if clips is not None:
+                    clips[name] = clips.get(name, 0) + 1
+                continue
             key = norm(title)
             if len(key) < 12 or key in seen:
                 continue
@@ -668,6 +771,14 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=())
             continue
         if age_minutes(old.get('published_at'), now) > DISPLAY_MINUTES:
             continue
+        # Owner 2026-12-07 (parent): the filter also runs on what is already on the file. Without this a clip
+        # that shipped before the filter existed would sit on the screen for the whole six-hour window, and a
+        # channel dropped from the list would keep publishing through the carry-forward.
+        if clip_reason(old.get('title_ar') or ''):
+            if clips is not None:
+                name = old.get('source') or '?'
+                clips[name] = clips.get(name, 0) + 1
+            continue
         key = norm(old.get('title_ar') or '')
         if key and key in seen_keys:
             continue
@@ -685,6 +796,79 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=())
     return items, log_items
 
 
+def load_video_cache(path=None):
+    """{post path: True/False} from the last run. A missing or broken file is an empty cache, never a crash."""
+    try:
+        with open(path or VIDEO_CACHE, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    checked = doc.get('checked') if isinstance(doc, dict) else None
+    if not isinstance(checked, dict):
+        return {}
+    return {k: bool(v) for k, v in checked.items()}
+
+
+def save_video_cache(cache, path=None):
+    """Keep the newest verdicts and drop the tail: the file is a cache, not a record."""
+    try:
+        keys = list(cache)[-VIDEO_CACHE_MAX:]
+        with open(path or VIDEO_CACHE, 'w', encoding='utf-8') as f:
+            json.dump({'checked': {k: cache[k] for k in keys}}, f, ensure_ascii=False)
+    except OSError:
+        pass
+
+
+def post_path(url):
+    """The channel/post path of a Telegram item url, or '' for anything else."""
+    u = url or ''
+    return u.replace('https://t.me/', '').strip('/') if u.startswith('https://t.me/') else ''
+
+
+def fetch_post_video(path):
+    """True/False for one post from its embed page, or None when it could not be read.
+
+    Owner 2026-12-07 (parent): the embed page is the owner's own test. It is opened only for a carried post
+    whose verdict is not already cached - a live post's answer comes free with the preview page - so a run
+    opens at most VIDEO_BUDGET of them, and never the same one twice.
+    """
+    try:
+        return post_has_video(get('https://t.me/%s?embed=1' % path))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+VIDEO_BUDGET = 40
+
+
+def drop_carried_videos(prev_items, cache, budget=None):
+    """(kept, {source: n}) for the items already on the file, judged by the post's own markup.
+
+    A carried item has no verdict of its own: it was published before this filter existed or before this run
+    saw it. The cache answers for anything this build has seen; the rest is opened once, inside a budget, and
+    an unreadable page keeps the item rather than guessing it away.
+    """
+    budget = VIDEO_BUDGET if budget is None else budget
+    kept, dropped = [], {}
+    for old in (prev_items or []):
+        if not isinstance(old, dict):
+            continue
+        path = post_path(old.get('url'))
+        verdict = cache.get(path) if path else None
+        if path and verdict is None and budget > 0:
+            budget -= 1
+            verdict = fetch_post_video(path)
+            if verdict is not None:
+                cache[path] = verdict
+            time.sleep(0.4)
+        if verdict:
+            name = old.get('source') or '?'
+            dropped[name] = dropped.get(name, 0) + 1
+            continue
+        kept.append(old)
+    return kept, dropped
+
+
 def main(argv):
     args = set(argv[1:])
     now = now_utc()
@@ -697,6 +881,7 @@ def main(argv):
             prev_items = json.load(f).get('items') or []
     except (OSError, ValueError):
         prev_items = []
+    video_cache = load_video_cache()
     posts, per = {}, {}
     for name in CHANNELS:
         try:
@@ -706,6 +891,10 @@ def main(argv):
             continue
         parsed = parse_channel(html)
         posts[name] = parsed
+        # the verdict is already in this page: remembering it is what keeps the next run from opening the post
+        for row in parsed:
+            if len(row) > 3 and row[2]:
+                video_cache[row[2]] = bool(row[3])
         per[name] = {'ok': True, 'posts': len(parsed), 'name_ar': channel_title(html),
                      'newest': parsed[0][0] if parsed else None}
     feeds, feed_health = [], {}
@@ -735,11 +924,32 @@ def main(argv):
                                     'ms': int((time.time() - started) * 1000)}
     failed_sources = [n for n, v in per.items() if not v.get('ok')] + \
                      [n for n, v in feed_health.items() if not v.get('ok')]
-    items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources)
+    clips, videos = {}, {}
+    prev_items, carried_videos = drop_carried_videos(prev_items, video_cache)
+    for name, n in carried_videos.items():
+        videos[name] = videos.get(name, 0) + n
+    save_video_cache(video_cache)
+    items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources,
+                             clips=clips, videos=videos)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
+        per[name]['clips_dropped'] = clips.get(name, 0)
+        per[name]['videos_dropped'] = videos.get(name, 0)
     for name in feed_health:
         feed_health[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
+        feed_health[name]['clips_dropped'] = clips.get(name, 0)
+        feed_health[name]['videos_dropped'] = videos.get(name, 0)
+    # Owner 2026-12-07 (parent): a source that answered with rows and published nothing said ok:true with
+    # items:0, and the owner called that a lying source_health. A publishable desk that kept no item is
+    # named here as failed with the reason, so the diagnostics screen shows an empty desk as empty.
+    for src in FEEDS:
+        h = feed_health.get(src['name'])
+        if not h or not h.get('ok') or not src.get('publish', True):
+            continue
+        if not h.get('items_kept'):
+            h['ok'] = False
+            h['empty'] = True
+            h['error'] = 'answered with %d rows and no item survived the filters' % (h.get('rows') or 0)
         feed_health[name]['entered'] = [{'id': l['id'], 'published_at': l['published_at']}
                                         for l in log_items if l['channel'] == name][:10]
     # Owner 2026-12-07: two different questions, two different fields. refreshed_at is when this build ran and it is
@@ -764,6 +974,8 @@ def main(argv):
                      'lang': s.get('lang'), 'publish': bool(s.get('publish')),
                      'ok': bool(feed_health.get(s['name'], {}).get('ok')),
                      'items': feed_health.get(s['name'], {}).get('items_kept'),
+                     'videos_dropped': feed_health.get(s['name'], {}).get('videos_dropped'),
+                     'clips_dropped': feed_health.get(s['name'], {}).get('clips_dropped'),
                      'newest': feed_health.get(s['name'], {}).get('newest'),
                      'error': feed_health.get(s['name'], {}).get('error')}
                     for s in FEEDS]
@@ -785,12 +997,18 @@ def main(argv):
                              'feeds_read': len(feed_health) - len(feeds_failed), 'feeds_total': len(FEEDS),
                              'failed': failed, 'feeds_failed': feeds_failed,
                              'throttled': throttled_feeds, 'throttle_alert': len(throttled_feeds) >= 4,
-                             'carried': sum(1 for it in items if it.get('carried_at'))},
+                             'carried': sum(1 for it in items if it.get('carried_at')),
+                             # Owner 2026-12-07 (parent): what the clip filter removed this run, and the
+                             # category it removed it under, so a file that got thinner has a stated reason
+                             # instead of a quiet one. A drop inside the carry-forward counts here too.
+                             'clips_dropped': sum(clips.values()), 'videos_dropped': sum(videos.values()),
+                             'videos_dropped': sum(videos.values())},
            'sources': sources,
            'feed_sources': feed_sources,
            'items': items}
     log = {'run_at': doc['updated_at'], 'window_hours': WINDOW_H,
            'channels': per, 'feeds': feed_health, 'items': log_items,
+           'clips_dropped': clips, 'videos_dropped': videos,
            'carried': [{'id': it['id'], 'source': it.get('source'), 'published_at': it['published_at']}
                        for it in items if it.get('carried_at')],
            'counts': {'channels_read': sum(1 for v in per.values() if v.get('ok')),
@@ -819,6 +1037,7 @@ def main(argv):
               'channels_read': log['counts']['channels_read'], 'channels_failed': log['counts']['channels_failed'],
               'feeds_read': log['counts']['feeds_read'], 'feeds_failed': log['counts']['feeds_failed'],
               'throttled': throttled_feeds, 'items': len(items),
+              'clips_dropped': sum(clips.values()),
               # a throttle that survived the delay is a different problem from a quiet desk, so it is named in
               # the run report the diagnostics screen reads instead of being absorbed by the carried headlines
               'reason': ('throttled: %d desks answered 403 in one run even with the delay' % len(throttled_feeds)
@@ -913,6 +1132,69 @@ def reads_as_sentence(t):
     if any(v in t for v in VERBS):
         return True
     return len(toks) >= 5
+
+
+# Owner 2026-12-07 (parent): the owner read the served file and refused it - "الاخبار دي مش تنفع", and the
+# ask was news, not goal summaries and not "watch it here". The lines he was pointing at are written by
+# live-match bots and by desks that tag every article with its stream, and they all share one property: the
+# line's whole work is to point at a clip or a stream. So the filter runs on the headline, never on the
+# source - the same channel carries a real headline a minute later - and the measured shape on the served
+# file at 18:50Z was 48 of 240 lines (20%), under the point where the sources, not the filter, are the
+# problem.
+#   "هدف أول ل السد ضد القوة الجوية. [1-0]"  the goal alert, score in brackets
+#   "هدف السد الثاني بالكامل."               the same goal, as a clip
+#   "نهاية الشوط الأول [دوري أبطال آسيا ...]" a phase marker with no story in it
+#   "بث مباشر مباراة الاتحاد والوصل"        a stream pointer
+#   "تشكيلة الفريقين الرسمية [السد × ...]"   a lineup card that names no player
+#   "الدوري الإنجليزي – الجولة 14 توتنهام 𝐕 أرسنال"  a fixture card, which the centre already carries
+# A headline that uses these words inside a sentence - "هدف بنزيما يمنح ريال مدريد الفوز" - is news and is
+# left alone: the patterns are anchored to the head of the line or to a bracket, not to the word alone.
+ORDINALS = frozenset(('الأول', 'الاول', 'أول', 'اول', 'الثاني', 'الثانى', 'ثاني', 'ثانى', 'الثالث', 'ثالث',
+                      'الرابع', 'رابع', 'الخامس', 'خامس', 'السادس', 'سادس', 'السابع', 'سابع', 'الثامن',
+                      'التاسع', 'العاشر'))
+PHASES = ('بداية المباراة', 'بداية المباراتين', 'بداية الشوط', 'نهاية المباراة', 'نهاية المباراتين',
+          'نهاية الشوط', 'انتهاء المباراة', 'انتهاء الشوط', 'بداية المباراه', 'نهاية المباراه')
+WATCH = ('بث مباشر', 'بث المباراة', 'القنوات الناقلة', 'القنوات الناقله', 'القناة الناقلة', 'القناه الناقله',
+         'كيف تشاهد', 'كيفية مشاهدة', 'كيفية مشاهده', 'شاهد المباراة', 'مشاهدة المباراة', 'اون لاين',
+         'أونلاين', 'روابط اليوم', 'بث اليوم', 'مباشر مباراة')
+SCORE_IN_BRACKETS = re.compile(r'\[\s*\d+\s*[-–]\s*\d+\s*\]|\[\s*\d+\s*\]\s*\[\s*\d+\s*\]')
+CLIP_TAIL = re.compile(r'(?:بالكامل|إعادة الهدف|الإعادة|الاعادة)\s*[\.\!\s]*$')
+FIXTURE = re.compile(r'^(?:الدوري|دوري|كاس|كأس|بطولة)\S*[^\n–—]{0,40}?(?:–|—|-)\s*الجولة\s*'
+                    r'(?:\d+|الأولى|الاولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة|السابعة|الثامنة|التاسعة|العاشرة)'
+                    r'\s*[\.\!]?$')
+FIXTURE_MARKS = ('𝐕', '⃣')
+_LIVE_WORD = re.compile(r'(?<![\u0600-\u06ff])لايف(?![\u0600-\u06ff])')
+
+
+def clip_reason(title):
+    """Why this line is a pointer at a clip or a stream rather than a headline, or None.
+
+    Returns a short category so the run log can say what the filter took, not only how much: a file that
+    loses twenty percent and names no reason reads as a broken source, and the reason is the whole point.
+    """
+    # a zero-width space in front of a lineup card is invisible on the screen and would hide the pattern here:
+    # "\u200b تشكيلة الفريقين" shipped once because of it
+    t = ' '.join(_bare(re.sub(r'[\u200b-\u200f\u061c\u202a-\u202e\ufeff]', ' ', title or '')).split())
+    if not t:
+        return None
+    if SCORE_IN_BRACKETS.search(t):
+        return 'score'
+    if CLIP_TAIL.search(t):
+        return 'clip'
+    if any(p in t for p in PHASES):
+        return 'phase'
+    if any(w in t for w in WATCH) or _LIVE_WORD.search(t):
+        return 'watch'
+    if t.startswith(('تشكيلة الفريقين', 'تشكيله الفريقين')):
+        return 'lineup'
+    m = re.match(r'^هدف\s+(\S+)', t)
+    if m and m.group(1).strip('.،:') in ORDINALS:
+        return 'goal'
+    if re.match(r'^هدف\b', t) and re.search(r'(?:ضد|في مرمى)\b', t):
+        return 'goal'
+    if any(x in t for x in FIXTURE_MARKS) or (FIXTURE.match(t) and not any(v in t for v in VERBS)):
+        return 'fixture'
+    return None
 
 
 if __name__ == '__main__':

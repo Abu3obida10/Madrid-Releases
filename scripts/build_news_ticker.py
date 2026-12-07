@@ -456,15 +456,33 @@ _DASH_SEP = re.compile(r'\s+[\u2013\u2014-]\s+')
 _SLASH_SEP = re.compile(r'(?<!\d)\s*/\s*(?!\d)')
 
 
+# Owner 2026-12-08 (parent): the same rule, taken to the whole line rather than a list of characters we happened
+# to see. Anything outside the Arabic blocks, the digits and a short punctuation set is a glyph the app's font may
+# not have. Measured on the served file when this went in: 8 lines carried one - the decorative box rule (14
+# times, used as a separator), an asterisk, a math symbol, braces, an at sign and a zero-width space. A decorative
+# rule becomes a comma like any other separator; a stray symbol becomes a space; an invisible character becomes
+# nothing.
+_BOX_RULE = re.compile(r'[\u2500-\u257F]+')
+_SYMBOLS = re.compile(r'[\u2200-\u22FF\u2190-\u21FF\u2600-\u27BF\u2B00-\u2BFF*{}@#~^`<>\\]+')
+_INVISIBLE = re.compile(r'[\u200B-\u200F\u2060\uFEFF]')
+
+
 def safe_separators(text):
     """Separators that may have no glyph in the app's font become a comma; numbers are left alone."""
-    t = _GLYPHLESS_SEP.sub('، ', text or '')
+    t = _INVISIBLE.sub('', text or '')
+    t = _BOX_RULE.sub('، ', t)
+    t = _SYMBOLS.sub(' ', t)
+    t = _GLYPHLESS_SEP.sub('، ', t)
     t = _DASH_SEP.sub('، ', t)
     t = _SLASH_SEP.sub('، ', t)
     t = re.sub(r'،\s*(?=[:،.؛])', '', t)
     t = re.sub(r'(?:،\s*){2,}', '، ', t)
+    t = re.sub(r'\s+،', '،', t)
     t = re.sub(r'\s+', ' ', t).strip(' ،')
-    return t
+    # «ال» is a definite article, never a word: standing alone between spaces it is what a removed Latin token
+    # left behind, so it goes with it
+    t = re.sub(r'(?<=\s)ال(?=\s)', '', t)
+    return re.sub(r'\s+', ' ', t).strip(' ،')
 
 
 TITLE_MAX = 120
@@ -969,6 +987,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         stats['video_tags_stripped'] = VIDEO_TAGS_STRIPPED[0]
     # the dedupe orders by trust to decide which line ships; the file is still newest first
     items.sort(key=lambda it: it['published_at'], reverse=True)
+    items, _quotes_dropped = rank_items(items, stats)
     items = items[:MAX_ITEMS]
     deep_ids = {it['id'] for it in deep}
     log_items = [l for l in log_items if l['id'] in deep_ids]
@@ -1362,6 +1381,8 @@ _NEXT_MATCH_CARD = re.compile(r'^(?:#\s*)?(?:المباراة القادمة|ا�
 # الجولة or بعد نهاية - a table snapshot, with the table inside an image.
 _STANDINGS = re.compile(r'^(?:جدول\s+)?ترتيب\s')
 _STANDINGS_MARKS = ('بعد الجولة', 'بعد نهاية', 'بعد نهايه')
+# the index a bulletin carries: «(3)», «07-12-2026», «7/12/2026»
+_BULLETIN_INDEX = re.compile(r'[\(\[]\s*\d{1,3}\s*[\)\]]|\d{1,2}\s*[-/]\s*\d{1,2}\s*[-/]\s*\d{2,4}')
 ROUND_FIXTURES = ('مباريات الجولة', 'مباريات الدور', 'مباريات الأسبوع')
 RESULT_WORDS = ('نتائج', 'أهداف', 'اهداف', 'ملخص', 'ترتيب')
 LISTINGS = ('المباريات المنقولة', 'مباريات اليوم', 'مواعيد المباريات', 'مواعيد مباريات', 'جدول المباريات',
@@ -1408,6 +1429,79 @@ def story_tokens(title):
     return {w for w in words if w.isdigit() or (w not in STORY_STOP and len(w) > 1)}
 
 
+# Owner 2026-12-08 (parent): "the strip takes whatever is in news.json in order. He wants it to choose."
+# Three rules, and only three - the owner's own numbers, not a taste model:
+#   a. at most 2 lines from any one desk in the first 12
+#   b. a story two or more desks carry outranks a single-desk item of the same hour
+#   c. a «Name:» line is never in the first 5, and no more than 15% of the file
+# Relevance weighting is deliberately absent: that is the owner's taste to set, not ours to guess.
+HEAD = 12
+PER_SOURCE_HEAD = 2
+QUOTE_FREE_HEAD = 5
+QUOTE_CAP = 0.15
+_QUOTE_LEAD = re.compile(r'^[\u0621-\u064A][\u0621-\u064A\s\.]{1,24}:')
+
+
+def is_quote_lead(title):
+    """«بن جاكوبز: ...» - a person talking, which is what the owner called less news than the event itself."""
+    return bool(_QUOTE_LEAD.match(title or ''))
+
+
+def rank_items(items, stats=None):
+    """(items, dropped): the owner's three rules, applied to the order rather than to a score."""
+    def hour(it):
+        return (it.get('published_at') or '')[:13]
+
+    def corr(it):
+        # a line that reads as a listing earns no corroboration bonus: two desks carrying a fixture card is still
+        # a fixture card, and the bonus would lift it over real news
+        if clip_reason(it.get('title_ar')) == 'listing':
+            return 0
+        return len(it.get('corroborated_by') or ())
+
+    ranked = sorted(items, key=lambda it: (hour(it), corr(it), it.get('published_at') or ''), reverse=True)
+    # the head is filled position by position, so a desk that is capped cannot reappear at position 11 just
+    # because the lines it was skipped for are counted as "after the head"
+    head, pool, per_source = [], list(ranked), {}
+    while len(head) < HEAD:
+        progressed = False
+        for it in list(pool):
+            if len(head) >= HEAD:
+                break
+            src = it.get('source')
+            if per_source.get(src, 0) >= PER_SOURCE_HEAD:
+                continue
+            if len(head) < QUOTE_FREE_HEAD and is_quote_lead(it.get('title_ar')):
+                continue
+            # second lock: whatever the markers miss, a line the filter reads as a listing never takes a head slot
+            if clip_reason(it.get('title_ar')) == 'listing':
+                continue
+            head.append(it)
+            per_source[src] = per_source.get(src, 0) + 1
+            pool.remove(it)
+            progressed = True
+        if not progressed:
+            break
+    ordered = head + pool
+    budget = int(len(ordered) * QUOTE_CAP)
+    kept, quotes, dropped = [], 0, 0
+    for it in ordered:
+        if is_quote_lead(it.get('title_ar')):
+            if quotes >= budget:
+                dropped += 1
+                continue
+            quotes += 1
+        kept.append(it)
+    if stats is not None:
+        stats['rank'] = {'head_sources': dict(per_source),
+                         'head_corroborated': sum(1 for it in head if corr(it)),
+                         'quote_leads': quotes,
+                         'quote_dropped': dropped}
+    for it in kept:
+        it.pop('corroborated_by', None)
+    return kept, dropped
+
+
 def dedupe_stories(items, feed_names=()):
     """(kept, removed): one line per story, the more trusted source first and the earliest line at a tie.
 
@@ -1440,10 +1534,16 @@ def dedupe_stories(items, feed_names=()):
                 break
         if hit:
             hit['members'].append(it['id'])
+            hit['sources'].add(it.get('source'))
             removed += 1
         else:
-            clusters.append({'tk': tk, 'members': [it['id']]})
+            clusters.append({'tk': tk, 'members': [it['id']], 'sources': {it.get('source')}, 'item': it})
             kept.append(it)
+    # Owner 2026-12-08 (parent): "a story two or more desks carry outranks a single-desk item of the same hour".
+    # The merge already knows who carried it, so the count is recorded here and read by rank_items.
+    for c in clusters:
+        if len(c['members']) > 1:
+            c['item']['corroborated_by'] = sorted(x for x in c['sources'] if x)
     return kept, removed
 
 
@@ -1512,6 +1612,20 @@ def clip_reason(title):
     if _NEXT_MATCH_CARD.match(t):
         return 'listing'
     if _STANDINGS.match(t) and any(m in t for m in _STANDINGS_MARKS):
+        return 'listing'
+    # Owner 2026-12-08 (parent): two more costumes, both markers rather than shapes. A fixture card that says
+    # «مباراة فريقي ... الأسبوع 20» is the round-fixtures family in a different costume, and «حساب النادي عبر» is
+    # a channel's own card boilerplate the way «جدول البث» was - the card rides in behind it.
+    if 'مباراة فريقي' in t and ('الأسبوع' in t or 'الجولة' in t):
+        return 'listing'
+    if 'حساب النادي عبر' in t:
+        return 'listing'
+    # Owner 2026-12-08 (parent): "newspaper covers and bulletin indices are cards, and they come in costumes."
+    # A cover is a cover. A bulletin is a table of contents, and what makes it one is the index it carries - a
+    # bracketed number or a date - so the shape is «نشرة» plus that, not the literal line we saw tonight.
+    if 'غلاف صحيف' in t:
+        return 'listing'
+    if 'نشرة' in t and _BULLETIN_INDEX.search(t):
         return 'listing'
     if (any(p in t for p in ROUND_FIXTURES)
             and not any(g in t for g in RESULT_WORDS)):

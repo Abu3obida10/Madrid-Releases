@@ -237,3 +237,98 @@ class GlyphlessSeparatorTest(unittest.TestCase):
 
     def test_a_slash_between_words_becomes_a_comma(self):
         self.assertEqual(B.safe_separators('مباشر/هذا هو الزلزولي'), 'مباشر، هذا هو الزلزولي')
+
+
+class RankingTest(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a per-source cap in the head, corroboration first, and a ceiling on quote lines."""
+
+    def _items(self, spec):
+        out = []
+        for n, (src, hhmm, title) in enumerate(spec):
+            out.append({'id': 'i%d' % n, 'source': src, 'title_ar': title,
+                        'published_at': '2026-12-07T%s:00Z' % hhmm, 'url': 'u'})
+        return out
+
+    def test_one_desk_cannot_own_the_head(self):
+        spec = [('chatty', '22:%02d' % (59 - n), 'خبر رقم %d عن مباراة الأهلي' % n) for n in range(6)]
+        spec += [('other%d' % n, '22:%02d' % (40 - n), 'خبر من مكتب آخر رقم %d' % n) for n in range(14)]
+        ranked, _ = B.rank_items(self._items(spec))
+        head = ranked[:B.HEAD]
+        self.assertLessEqual(sum(1 for it in head if it['source'] == 'chatty'), B.PER_SOURCE_HEAD)
+
+    def test_a_corroborated_story_outranks_a_single_desk_item_of_the_same_hour(self):
+        items = self._items([('one', '22:50', 'خبر من مكتب واحد عن مباراة'),
+                             ('two', '22:10', 'خبر عليه شاهد من مكتبين')])
+        items[1]['corroborated_by'] = ['two', 'three']
+        ranked, _ = B.rank_items(items)
+        self.assertEqual(ranked[0]['source'], 'two')
+
+    def test_a_quote_line_is_never_in_the_first_five(self):
+        spec = [('a', '22:%02d' % (59 - n), 'أحمد عبدالباسط: كلام رقم %d' % n) for n in range(6)]
+        spec += [('b%d' % n, '22:%02d' % (30 - n), 'نتيجة مباراة رقم %d' % n) for n in range(6)]
+        ranked, _ = B.rank_items(self._items(spec))
+        for it in ranked[:B.QUOTE_FREE_HEAD]:
+            self.assertFalse(B.is_quote_lead(it['title_ar']), it['title_ar'])
+
+    def test_quote_lines_are_capped_on_the_file(self):
+        spec = [('a', '22:%02d' % (59 - n), 'أحمد عبدالباسط: كلام رقم %d' % n) for n in range(30)]
+        spec += [('b%d' % n, '21:%02d' % (59 - n), 'نتيجة مباراة رقم %d' % n) for n in range(30)]
+        ranked, dropped = B.rank_items(self._items(spec))
+        quotes = sum(1 for it in ranked if B.is_quote_lead(it['title_ar']))
+        self.assertLessEqual(quotes, int((len(ranked) + dropped) * B.QUOTE_CAP))
+        self.assertGreater(dropped, 0)
+
+
+class CardMarkerTest(unittest.TestCase):
+    """Owner 2026-12-08 (parent): two more costumes, as markers, plus a ranking lock behind them."""
+
+    def test_a_fixture_card_is_a_listing(self):
+        self.assertEqual(B.clip_reason('مباراة فريقي سوانزي سيتي و بولتون واندررز في بطولة الدوري الإنجليزي، الدرجة الأولى، الأسبوع 20'), 'listing')
+        self.assertEqual(B.clip_reason('مباراة فريقي الأهلي والزمالك في الجولة العاشرة'), 'listing')
+
+    def test_a_match_between_two_teams_without_a_round_is_still_news(self):
+        self.assertIsNone(B.clip_reason('مباراة فريقي الأهلي والزمالك تنتهي بفوز الأحمر بثلاثية'))
+
+    def test_the_channel_card_boilerplate_is_a_listing(self):
+        self.assertEqual(B.clip_reason('حساب النادي عبرَ: ⏩ المباراة القادمة.'), 'listing')
+
+    def test_a_listing_never_takes_a_head_slot(self):
+        spec = [('a', '22:%02d' % (59 - n), 'خبر رقم %d عن مباراة الأهلي' % n) for n in range(6)]
+        spec += [('b%d' % n, '22:%02d' % (30 - n), 'نتيجة مباراة رقم %d' % n) for n in range(6)]
+        items = []
+        for n, (src, hhmm, title) in enumerate(spec):
+            items.append({'id': 'i%d' % n, 'source': src, 'title_ar': title,
+                          'published_at': '2026-12-07T%s:00Z' % hhmm, 'url': 'u'})
+        items[0]['title_ar'] = 'مباراة فريقي سوانزي سيتي و بولتون واندررز، الأسبوع 20'
+        items[0]['corroborated_by'] = ['a', 'b1', 'b2']
+        ranked, _ = B.rank_items(items)
+        self.assertNotEqual(ranked[0]['id'], 'i0')
+
+
+class GlyphSweepTest(unittest.TestCase):
+    """Owner 2026-12-08 (parent): the data should not carry a character the app's font may not have a glyph for."""
+
+    def test_a_decorative_rule_becomes_a_comma(self):
+        self.assertEqual(B.safe_separators('غلاف صحيفة ━━━ لاعب أرسنال يستعرض صيفه'), 'غلاف صحيفة، لاعب أرسنال يستعرض صيفه')
+
+    def test_stray_symbols_and_zero_width_go(self):
+        self.assertEqual(B.safe_separators('خبر * مهم\u200b عن المباراة'), 'خبر مهم عن المباراة')
+        self.assertEqual(B.safe_separators('نتيجة ⋫ المباراة'), 'نتيجة المباراة')
+
+    def test_a_stray_definite_article_goes_with_the_word_it_hung_on(self):
+        self.assertEqual(B.safe_separators('غلاف صحيفة، ال لاعب أرسنال'), 'غلاف صحيفة، لاعب أرسنال')
+
+
+class CoverAndBulletinTest(unittest.TestCase):
+    """Owner 2026-12-08 (parent): covers and bulletin indices are cards, and they come in costumes."""
+
+    def test_a_newspaper_cover_is_a_listing(self):
+        self.assertEqual(B.clip_reason('غلاف صحيفة لاعب أرسنال يستعرض صيفه الحافل بلقبين'), 'listing')
+        self.assertEqual(B.clip_reason('غلاف صحيفة ريال مدريد اليوم'), 'listing')
+
+    def test_a_bulletin_index_is_a_listing(self):
+        self.assertEqual(B.clip_reason('نشرة الرياضة (3) الاثنين 07-12-2026'), 'listing')
+        self.assertEqual(B.clip_reason('نشرة أخبار 7/12/2026'), 'listing')
+
+    def test_a_bulletin_with_a_story_in_it_survives(self):
+        self.assertIsNone(B.clip_reason('نشرة الرياضة: ريال مدريد يتعاقد مع ظهير جديد'))

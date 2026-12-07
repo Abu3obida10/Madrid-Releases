@@ -16,6 +16,8 @@ each one waited. Add the entry before writing the rule; the number is the reason
 |---|---|---|---|---|---|
 | 2026-12-07 | next-match card | «المباراة القادمة: 𝐍𝐄𝐗𝐓 𝐌𝐀𝐓𝐂𝐇 أرسنال ريال مدريد» | 1 of 20 and 1 of 19 posts on two Real Madrid channels, 0 on Madrid50k and Ahly_News72 — 2 items a cycle | a title that *begins* with «المباراة القادمة» / «المباراه القادمه» is a listing | v7 |
 | 2026-12-07 | broadcast schedule below the first line | «دوري أبطال أوروبا الجولة (6)» whose post says «جدول البث» on line 5 | 1 of 16 posts on OWSR_3 | raw-line markers: جدول البث، جدول بث، جدول القنوات، مواعيد البث، مواعيد بث، ترددات القنوات | v8 |
+| 2026-12-08 | fixture card carried by two desks | «مباراة فريقي سوانزي سيتي و بولتون واندررز في بطولة الدوري الإنجليزي، الدرجة الأولى، الأسبوع 20» | 1 item, and the corroboration bonus from the new ranking lifted it to position 1 | a title saying «مباراة فريقي» that also says «الأسبوع» or «الجولة» is a listing; plus the ranking refuses a head slot to any line that reads as a listing | v13 |
+| 2026-12-08 | channel card boilerplate | «حساب النادي عبرَ: المباراة القادمة.» | 1 item a cycle, 1 desk (RealMadRIdArabic18) | «حساب النادي عبر» is boilerplate, the way «جدول البث» was - a title carrying it is a card | v13 |
 | 2026-12-08 | standings card, five at once | «ترتيب الاسباني بعد الجولة: 15»، «جدول ترتيب الدوري الإسباني بعد نهاية الجولة الـ15» | 5 items across 4 desks in one cycle (d_s29 ×2، yallakora، sport_news_6، youm7_sport); 1 was on the served strip when the owner opened the app, the other 4 had aged past the 6-hour window | a title that begins with «ترتيب» / «جدول ترتيب» and carries «بعد الجولة» / «بعد نهاية» is a listing | v10 - shipped immediately: the owner saw it on his own screen, so it was polluting, not queuing |
 | 2026-12-07 | round fixtures list | «إليكم مُباريات الجولة ال 10 من بطولة الدوري المصري.» | 1 item a cycle, 1 desk (Offsideahdaff); 1 of 16 on OWSR_3 already caught by `watch` | «مباريات الجولة / الدور / الأسبوع» is a listing **unless** the title carries a results word: نتائج، أهداف، اهداف، ملخص، ترتيب | v9 |
 
@@ -39,6 +41,17 @@ before it. That's not a judgement call, it's a rendering bug." The Latin strip t
 «عبرَ ال [X]» and leaves the bracket holding nothing, so the line reads as a hole on the strip. Measured on the
 served file: 3 lines, from RealMadRIdArabic18 and mercato077 - «حساب النادي عبرَ ال [ ]: المباراة القادمة.»,
 «رودري [ ]: لاعب الوسط المحوري...». `drop_empty_brackets` removes the pair and the «ال»/connector it hung on.
+
+## The ranking (v13)
+
+Owner 2026-12-08 (parent): "the strip takes whatever is in news.json in order. He wants it to choose." Three rules,
+and only three - the owner's own numbers, not a taste model:
+
+- **a.** at most 2 lines from any one desk in the first 12
+- **b.** a story two or more desks carry outranks a single-desk item of the same hour
+- **c.** a «Name:» line is never in the first 5, and no more than 15% of the file
+
+Relevance weighting is deliberately absent: that is the owner's taste to set, not ours to guess.
 
 ## Why the guard words matter
 

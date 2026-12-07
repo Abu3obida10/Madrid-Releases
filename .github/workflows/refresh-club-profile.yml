@@ -1,0 +1,59 @@
+name: refresh-club-profile
+# Club profile: the things about each club that are not its numbers - city, its own ground with
+# capacity, the league it plays in, its colours.
+#
+# Owned by the club-profile lane. It writes exactly two files and nothing else:
+#   club_profile/index.json   the served file, one entry per club, keyed by team id
+#   data/club_pages.json      the read report: what each read produced, and why a club is absent
+#
+# It does not touch match_details/ (venue, referee, coach), match_stats.json, team_stats.json,
+# match_h2h.json or any player file. Those belong to other lanes.
+#
+# Why a workflow: this is not live data, it is club identity. A club's ground changes rarely, so a
+# daily pass is enough, and a lane that only runs while a sandbox is alive would leave a promoted
+# club's new ground missing for as long as nobody opened the sandbox.
+on:
+  schedule:
+    - cron: '20 3 * * *'
+  workflow_dispatch:
+concurrency:
+  group: club-profile
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .club_cache
+          key: club-cache-${{ github.run_id }}
+          restore-keys: club-cache-
+      - name: Unit tests
+        run: python3 -m unittest tests.test_build_club_profile
+      - name: Read the team pages and rebuild the club profile
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-club-profile-bot"
+          git config user.email "madrid-club-profile-bot@users.noreply.github.com"
+          python3 scripts/build_club_profile.py --write --workers 6
+          # The tests run again here, after the build: they assert the published file carries no null,
+          # no empty string and no dash, that every entry is covered by the read that produced it, and
+          # that a capacity is an integer. A build that breaks one of those must not be committed.
+          python3 -m unittest tests.test_build_club_profile
+          git add club_profile/index.json data/club_pages.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -qm "club profile: rebuilt from the FotMob team pages $(date -u +%H:%MZ)"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((i*4))
+            git fetch -q origin main
+            git reset -q --soft FETCH_HEAD
+            git add club_profile/index.json data/club_pages.json
+            git commit -qm "club profile: rebuilt from the FotMob team pages $(date -u +%H:%MZ)" || true
+          done
+          echo "::error::refresh-club-profile lost three races on main; the file was built but not published"
+          exit 1

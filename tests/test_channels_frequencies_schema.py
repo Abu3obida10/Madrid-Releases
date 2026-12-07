@@ -83,6 +83,17 @@ class Registry(unittest.TestCase):
         self.assertEqual([s for c in CHANNELS for s in c.get('satellites') or []
                           if any(x.endswith('.json') for x in s['sources'])], [])
 
+    def test_a_line_says_whether_this_round_verified_it(self):
+        self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
+                          if not isinstance(s.get('verified_in_round'), bool)], [])
+        self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
+                          if s['verified_in_round'] is False and (s['sources'] or not s.get('attributed_to'))], [])
+        self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
+                          if s['verified_in_round'] is True and s['status'] == 'recorded'
+                          and not s['sources']], [])
+        self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
+                          if s.get('system') is None and s['verified_in_round'] is not False], [])
+
     def test_no_verification_only_listing_is_cited_anywhere(self):
         text = json.dumps(DOC, ensure_ascii=False).lower()
         self.assertNotIn('live-feed', text)

@@ -1287,6 +1287,7 @@ def validate_file(name, path, spec, ctx):
 
     res["bytes"] = len(raw)
     res["sha256"] = hashlib.sha256(raw).hexdigest()
+    res["canon"] = canonical_digest(doc)
     rows = rows_of(doc, spec)
     if rows is None:
         add_error(res, "shape", 1, "no '%s' collection in the file" % spec["records"], [])
@@ -1466,6 +1467,22 @@ def apply_allowances(res, allowed):
     res["status"] = "fail" if kept else "ok"
 
 
+def canonical_digest(doc):
+    """sha256 of the parsed document with sorted keys and no whitespace: the data, not the bytes.
+
+    A stamp guards the data. Comparing raw bytes instead makes the gate check the transport: a rewrite
+    that only adds a trailing newline looks like a content change with a stale stamp, which is what
+    match_stats.json did on 2026-12-07 (40eec6b34e to 6882989b85, one byte at EOF, identical parsed).
+    The canonical digest is what a stamp_frozen finding is now decided on. Raw shas stay in the history
+    so the byte difference is still on the record.
+    """
+    try:
+        blob = json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    except Exception:                      # noqa: BLE001 - a document that will not serialise has no digest
+        return None
+    return hashlib.sha256(blob).hexdigest()
+
+
 def write_history(path, health, keep=50):
     """Append this run to a bounded history file, so health is a series and not a snapshot."""
     runs = []
@@ -1484,6 +1501,7 @@ def write_history(path, health, keep=50):
                       "complete": r.get("complete", 0),
                       "ratio": r.get("complete_ratio", 0.0),
                       "sha": r.get("sha256"),
+                      "canon": r.get("canon"),
                       "stamp": r.get("stamp"),
                       "metrics": {k: v.get("ratio", 0.0) for k, v in (r.get("metrics") or {}).items()}}
                   for n, r in health["files"].items() if r["status"] != "absent"},
@@ -1751,6 +1769,18 @@ def main(argv=None):
             continue                       # same bytes, nothing to say
         if not res.get("stamp") or before.get("stamp") != res.get("stamp"):
             continue                       # the bytes moved and the stamp moved with them
+        # The bytes moved and the stamp did not. Whether that is a finding depends on the data, so
+        # compare canonical digests: identical data is not a content change at all, and saying so
+        # would train everyone to ignore this check.
+        if before.get("canon") and before["canon"] == res.get("canon"):
+            continue
+        if not before.get("canon"):
+            # A silent pass is indistinguishable from a real pass, and this is the one run where a
+            # genuinely frozen stamp would go unreported. Say that the check is half-blind.
+            add_warning(res, "stamp_no_digest", 1,
+                        "no canonical digest in history, byte comparison only for this run: a frozen "
+                        "stamp would not be caught until the next run", [res.get("stamp")])
+            continue
         add_error(res, "stamp_frozen", 1,
                   "content changed since the previous run but %s still reads %s"
                   % (res.get("stamp_field") or "the stamp", res.get("stamp")),

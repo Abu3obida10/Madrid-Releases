@@ -14,7 +14,8 @@ Exit 0 = ok, 1 = a check failed, 2 = coverage regressed against the baseline.
 | --- | --- | --- |
 | **error** (fails the run) | something wrong reaches a screen | a file whose content changed since the last run while its stamp stayed identical, a stamp later than the commit that carries the content, em/en dash where a value belongs, `غير معروف` or `unknown` or `-` or `N/A`, empty string instead of null, duplicate match key, timestamp that does not parse or falls outside the window, score/minute/shirt that is not an integer in range (a `-1` goal), a stat that is a number in one row and `"59%"` in the next, a crest or photo that is not an http(s) URL, a crest URL that does not answer with an image, a broadcast frequency that is not in `channels_frequencies.json` for that channel, a channel name that does not resolve, a builder template leaked into a line (`• [ ]`) |
 | **metric** (fails only when it gets worse than the baseline) | a backlog, not a bad refresh | past matches with no score, empty `stats[]` sections, team ids with no crest, headlines cut with an ellipsis, stale statuses |
-| **warning** | freshness and prose | a stamp older than the file's allowance, a dash used as punctuation inside a note or a headline, a file that is announced but not published |
+| **warning** | freshness and prose | a stamp older than the file's allowance, a dash used as punctuation inside a note or a headline, a file that is announced but not published, a legacy key that shares the kickoff date but not the time |
+| **report** (printed with `~`, never fails) | a share that fell only because the file grew, a team that is new to the file and has no crest yet | `field_coverage_diluted`, `crest_inventory_grew` |
 
 Two calls worth knowing:
 
@@ -73,10 +74,28 @@ content while `updated_at` stayed at exactly `2026-12-07T00:14:06Z`, `announced`
 freshness check that trusts the stamp inherits the stamp's lie, so the gate checks the stamp against
 the bytes instead.
 
-Each run records, in `health/history.json`, every file's `sha256` and its stamp value. The next run
-compares: if the bytes differ from the previous run while the stamp reads exactly the same, the file
-is failing `stamp_frozen` (an error, not a warning), because the one thing it is telling the reader
-about itself is untrue. If the bytes moved and the stamp moved with them, there is nothing to say.
+Each run records, in `health/history.json`, every file's `sha256`, a canonical digest and its stamp
+value. The next run compares. A change in the canonical digest under an unchanged stamp fails
+`stamp_frozen` (an error, not a warning), because the one thing the file is telling the reader about
+itself is untrue. If the digest moved and the stamp moved with them, there is nothing to say.
+
+The canonical digest is sha256 over the parsed document with sorted keys and no whitespace, so it
+follows the data and not the bytes. That distinction earned itself on 2026-12-07: the 10:37
+match_stats cycle rewrote `match_stats.json` and added a single trailing newline, 40eec6b34e to
+6882989b85, one byte, identical parsed, stamp honestly left at `2026-12-07T10:25:37Z`. A byte
+comparison calls that a frozen stamp and is wrong. A byte comparison also hides the opposite: a real
+change can ride along with a cosmetic re-serialisation in the same commit and the two cancel out. The
+raw `sha256` stays in the history beside the digest, so the byte difference is still on the record
+for anyone auditing it.
+
+One case has no answer and says so. When the previous run's entry carries no canonical digest, the
+comparison cannot tell a newline from a real change, so the file gets a `stamp_no_digest` warning
+naming the limit: byte comparison only for this run, a frozen stamp would not be caught until the
+next. That is the first run after this landed, and a warning that names its own blind spot is worth
+more than a silent pass that looks like a clean one.
+
+A file that does not parse never reaches this comparison: it fails `parse` on its own, which is the
+loudest thing the gate can say about a file the app will choke on.
 
 The opposite lie is checked too, and it is the one nobody looks for: a stamp later than the content
 it describes. In a git checkout the gate reads the commit that last changed each file and fails
@@ -99,6 +118,28 @@ lineup, or any other state carrying one), `shard_counts` (the counts do not equa
 (the date inside the file is not the one in its name), `shard_dead_key` (a match whose key `match_center.json` no longer carries). `shard_state` also fails a `predicted` match whose `predicted` block carries no XI, and any other state carrying one. Past days are not checked. The check lives in
 `check_lineup_shards` and is covered by `tests/test_lineup_shards.py`.
 
+## Legacy keys
+
+A row keeps the keys it was served under before the centre lane re-canonicalised it, in
+`legacy_keys`, so a join written against an old key still lands. That only holds while the key
+describes the same fixture, so every legacy key is checked against its own row's `match_key`:
+
+| check | severity | when |
+| --- | --- | --- |
+| `legacy_key_crosslink` | error | the legacy key is another row's current `match_key`, so a join on it lands on the wrong match |
+| `legacy_key_other_date` | error | the legacy key is dated a different day from its row's kickoff, so it cannot be the same fixture |
+| `legacy_key_time_differs` | warning | same date, different time: a corrected kickoff looks like this, and so does a same-day swap |
+
+Both key shapes the pipeline has written are read: `2026-12-07|18:15|ys:1|ys:2` and the ISO form
+`2026-12-07T18:15:00Z|ys:1|ys:2`. Reading the ISO form as a bare date reported a correct key as dated
+on another day, which is the kind of invented error this gate is supposed to prevent.
+
+On 2026-12-07 one row carried another fixture's key, which handed that match the wrong live page and
+lost its referee. At the time 921 legacy keys were served: 39 dated on another day, 6 of those
+another row's current key, 10 differing only in the time. The publisher moved 47 of them into
+`rejected_legacy_keys` in 0514b54, leaving 874 keys, and at 7d46b2234d this check finds none of the
+three.
+
 ## The fail lines, and where they come from
 
 Every number in `limits.json` was measured against the last six commits of each file
@@ -111,6 +152,25 @@ Every number in `limits.json` was measured against the last six commits of each 
 | empty stats sections | match_stats 0.183..0.194 (0.011) | 0.03 |
 | past matches without a score | match_center 0.292..0.294 (0.002) | 0.03 |
 | truncated headlines | news 0.200..0.325 (0.125: one headline is 2.5% of the file) | 0.15 |
+
+## A count, not a ratio
+
+Every field is measured twice: how many records carry it, and what share of the file that is. The
+count is what the gate compares against the baseline. The share is reported.
+
+The reason is the night of 2026-12-07. `match_center.json` gained 47 fixtures for the next three
+days, none of them played, so none of them carried a score. `score_home` still had 340 records with
+a score, exactly as before, and its share fell from 83.5% to 74.9%. Three ratio-based checks read
+that as damage and would have failed a normal nightly add.
+
+So `field_lost_records` fails when the count falls, whatever the record count did. A fall in the
+share with the count unchanged prints a `~` line and lands in `health.json` under `reports`, never
+as a regression. The share stays in the output, because a dilution today is a real fall tomorrow if
+the file stops growing.
+
+Crest coverage is decided by the team ids rather than the count. `crest_lost` fails when a team that
+carried a crest in the baseline carries none now. A team that is new to the file with no crest yet
+is reported.
 
 ## Accepting a baseline or a backlog
 
@@ -127,6 +187,11 @@ Every number in `limits.json` was measured against the last six commits of each 
 * `health/history.json` keeps the last 50 runs (commit, verdict, per-file records, complete ratio and
   metric ratios). It is appended on every run and committed with `health/health.json`, so a slow
   drift is visible without reading git history.
+* The baseline records each field's present count and each metric's count beside its share, and the
+  team ids `match_center.json` points at. The sets are what let the crest rule tell a lost crest from
+  a new team. A baseline written before 2026-12-07 has only shares: the counts are reconstructed from
+  them, and the crest rule stays in report mode until a green run writes a baseline that carries the
+  sets.
 * Acknowledge a backlog you have decided to live with, without turning the check off:
   `limits.json` → `allow` → `{"file.json": {"check_name": <count>}}`. The check passes while the
   count stays at or under the allowance and fails as soon as it grows. The health file records the

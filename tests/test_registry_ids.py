@@ -53,6 +53,19 @@ class RegistryIds(unittest.TestCase):
                  if isinstance(v, dict) and v.get("channel_id") in self.renames]
         self.assertEqual(stale, [], stale[:5])
 
+    def test_the_live_registry_is_not_thinned(self):
+        """The live file carries 70 channels. build_channels_frequencies.py emits 23 from its own MAP, so anyone who runs
+        it as a rebuild would drop 47 channels and their frequencies. This pins the count so that cannot land quietly."""
+        self.assertGreaterEqual(len(self.ids), 70, 'the registry lost channels: %d now' % len(self.ids))
+
+    def test_the_23_row_builder_is_marked_as_not_the_registry_writer(self):
+        import build_channels_frequencies as B
+        self.assertLess(len(B.MAP), len(self.reg.get('channels') or []),
+                        'build_channels_frequencies.py emits %d rows against a live file of %d: it must not be run as a '
+                        'rebuild of channels_frequencies.json' % (len(B.MAP), len(self.reg.get('channels') or [])))
+        head = open(os.path.join(ROOT, 'scripts', 'build_channels_frequencies.py'), encoding='utf-8').read(2000)
+        self.assertIn('NOT THE WRITER', head)
+
 
 if __name__ == "__main__":
     unittest.main()

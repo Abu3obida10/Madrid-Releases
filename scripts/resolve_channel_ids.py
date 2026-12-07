@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""One deterministic name -> registry-id resolver, and the list of what it cannot resolve.
+
+Owner 2026-12-07: 297 channel entries carried an id that channels_frequencies.json does not hold, so for nearly half the
+file the app had nothing to resolve. The registry decides identity: a name matches a registry row only when the name,
+after normalisation, is exactly the row's channel_ar, one of its aliases_ar, or its ledger_name. Nothing is fuzzy, no
+nearest neighbour, no substring - a name that could be two channels stays unresolved and is printed, because a wrong id
+attaches another channel's frequency and identity to a fixture.
+
+A match also has to agree on kind: an app-only platform never resolves to a satellite row and the other way round.
+
+Usage: resolve_channel_ids.py [--write] [--quiet]
+"""
+import json
+import os
+import re
+import sys
+import unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import feed_stamp  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REG = os.path.join(ROOT, 'channels_frequencies.json')
+CH = os.path.join(ROOT, 'match_channels.json')
+
+_DIACRITICS = dict.fromkeys(range(0x064B, 0x0653))
+
+
+def norm(s):
+    """Lowercase, drop diacritics and punctuation, unify the Arabic letters that are written several ways."""
+    s = unicodedata.normalize('NFKC', str(s or '')).lower().translate(_DIACRITICS)
+    s = s.replace('\u0640', '')
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ئ', 'ي'), ('ؤ', 'و'), ('ة', 'ه')):
+        s = s.replace(a, b)
+    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+
+
+def index_registry(path=REG):
+    """normalised name -> [channel_id], for every name the registry publishes for a channel."""
+    by_name = {}
+    rows = json.load(open(path, encoding='utf-8')).get('channels') or []
+    for c in rows:
+        names = [c.get('channel_ar'), c.get('ledger_name'), c.get('channel_id')]
+        names += list(c.get('aliases_ar') or [])
+        for n in names:
+            k = norm(n)
+            if k:
+                by_name.setdefault(k, set()).add(c['channel_id'])
+    return {k: sorted(v) for k, v in by_name.items()}
+
+
+def kind_of(by_id, cid):
+    return (by_id.get(cid) or {}).get('kind')
+
+
+def resolve(entry, by_name, by_id):
+    """(channel_id, basis) when exactly one registry row matches the entry's own name and kind, else (None, reason)."""
+    names = [entry.get('channel'), entry.get('channel_id'), entry.get('channel_name')]
+    want_kind = (entry.get('channel_kind') or '').strip() or None
+    hits, ambiguous, wrong_kind = {}, [], []
+    for n in names:
+        k = norm(n)
+        if not k:
+            continue
+        for cid in by_name.get(k) or []:
+            if want_kind and kind_of(by_id, cid) and kind_of(by_id, cid) != want_kind:
+                wrong_kind.append(cid)
+                continue
+            hits.setdefault(cid, norm(n))
+    if len(hits) == 1:
+        cid = next(iter(hits))
+        return cid, 'exact registry name %r' % hits[cid]
+    if len(hits) > 1:
+        return None, 'the name matches %d registry channels (%s)' % (len(hits), ', '.join(sorted(hits)))
+    if wrong_kind:
+        return None, 'only a %s row matches, and the entry is %s' % (sorted(set(wrong_kind))[0], want_kind)
+    return None, 'no registry row publishes this name'
+
+
+def main(argv):
+    write = '--write' in argv
+    quiet = '--quiet' in argv
+    by_name = index_registry()
+    by_id = {c['channel_id']: c for c in json.load(open(REG, encoding='utf-8'))['channels']}
+    doc = json.load(open(CH, encoding='utf-8'))
+    fixed, unresolved = 0, {}
+    for row in doc.get('matches') or []:
+        for e in (row.get('pairs') or []) + (row.get('broadcasts') or []):
+            cid = e.get('channel_id')
+            if not e.get('channel') or (cid and cid in by_id):
+                continue
+            got, basis = resolve(e, by_name, by_id)
+            if got:
+                e['channel_id_previous'] = cid
+                e['channel_id'] = got
+                e['channel_id_source'] = 'resolve_channel_ids.py: %s' % basis
+                fixed += 1
+            else:
+                unresolved.setdefault((e.get('channel'), cid), []).append(row.get('match_key'))
+    if write and fixed:
+        changed, stamp = feed_stamp.save_feed(CH, doc)
+        print('match_channels.json written, version marker %s (%s)' % (stamp, 'moved' if changed else 'unchanged'))
+    print('resolved %d entries into a registry id | %d names stay unresolved' % (fixed, len(unresolved)))
+    if not quiet:
+        for (name, cid), keys in sorted(unresolved.items(), key=lambda kv: -len(kv[1])):
+            print('  %-28s id=%-22s entries=%-3d  %s' % (name, cid, len(keys), ' / '.join(keys[:2])))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

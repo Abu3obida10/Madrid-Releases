@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
-"""channels_frequencies.json: the satellite and frequency of every channel we can name.
+"""NOT THE WRITER OF THE LIVE channels_frequencies.json - READ THIS FIRST.
+
+Owner 2026-12-07: this script emits the 23 channels in MAP below, while the live registry carries 70. The live file is
+maintained in place and enriched by build_kingofsat_channels.py, which reads the file it then writes. Running this script
+with --write over the live file therefore THINS the registry from 70 channels to 23 and drops the frequencies of every
+channel MAP does not list - which is a loaded gun pointed at the app, not a rebuild. tests/test_registry_ids.py pins the
+registry count for exactly that reason.
+
+Its real uses are the two it was written for: producing the hand-verified seed rows (MAP) and reading them as data.
+
+channels_frequencies.json: the satellite and frequency of every channel we can name.
 
 Owner 2026-12-06: the mapping below is verified, every row from two or more independent sources, so it
 is written here as data and not scraped. The file is keyed to the channel (not to a match) because the

@@ -239,6 +239,18 @@ def apply(feed, table, day, label, now):
     return {'added': added, 'table_rows_unmatched': unmatched, 'marked_not_listed': blanks, 'table_rows': len(table)}
 
 
+def day_layer_window_is_current(window, today):
+    """True when the day layer's window contains today.
+
+    Owner 2026-12-07 (parent): a skipped or failed listing leaves the previous layer on disk, and merging it again
+    would append fixtures whose kickoff has passed while carrying yesterday's generated_at - a stale file that looks
+    fresh. A layer whose window does not contain today is skipped loudly and left in place as evidence.
+    """
+    if not (window and len(window) == 2):
+        return True  # no window to judge: the merge path reports the file as absent or malformed
+    return str(window[0]) <= today <= str(window[1])
+
+
 def main(argv):
     path = os.path.join(ROOT, 'match_channels.json')
     feed = json.load(open(path))
@@ -274,13 +286,29 @@ def main(argv):
     # Owner 2026-12-07.
     try:
         import fixture_layer_merge
-        _dl = fixture_layer_merge.merge_from_repo(feed, path=os.path.join(ROOT, 'pipeline', 'ys_day_layer.json'))
-        report['ys_day_layer'] = {k: _dl.get(k) for k in ('appended', 'skipped', 'refused', 'absent') if k in _dl}
-        print('day layer: appended %d, skipped %d, refused %d%s'
-              % (_dl.get('appended', 0), _dl.get('skipped', 0), _dl.get('refused', 0),
-                 ' (no layer this cycle)' if _dl.get('absent') else ''))
-        for _p in (_dl.get('problems') or [])[:10]:
-            print('  day layer refused: %s' % _p)
+        _dl_path = os.path.join(ROOT, 'pipeline', 'ys_day_layer.json')
+        # Owner 2026-12-07 (parent): a skipped or failed listing leaves the previous layer in place, and merging it
+        # again would append fixtures whose kickoff has passed while carrying yesterday's generated_at - a stale file
+        # that looks fresh, which is the failure shape this whole lane exists to remove. A layer whose window does not
+        # contain today is skipped loudly and left on disk as evidence: it is not deleted, and nothing from it merges.
+        _window = None
+        try:
+            _window = (json.load(open(_dl_path, encoding='utf-8')) or {}).get('window') or None
+        except Exception:  # no file yet: the merge below reports it as absent
+            _window = None
+        _today = dt.datetime.utcnow().date().isoformat()
+        if not day_layer_window_is_current(_window, _today):
+            print('day layer SKIPPED: its window is %s..%s and today is %s, so it describes days that are not today. '
+                  'Nothing from it is merged and the file is left in place as evidence.' % (_window[0], _window[1], _today))
+            report['ys_day_layer'] = {'skipped_stale_window': '%s..%s' % (_window[0], _window[1])}
+        else:
+            _dl = fixture_layer_merge.merge_from_repo(feed, path=_dl_path)
+            report['ys_day_layer'] = {k: _dl.get(k) for k in ('appended', 'skipped', 'refused', 'absent') if k in _dl}
+            print('day layer: appended %d, skipped %d, refused %d%s'
+                  % (_dl.get('appended', 0), _dl.get('skipped', 0), _dl.get('refused', 0),
+                     ' (no layer this cycle)' if _dl.get('absent') else ''))
+            for _p in (_dl.get('problems') or [])[:10]:
+                print('  day layer refused: %s' % _p)
     except Exception as e:  # a broken day listing must not stop the refresh that was already computed
         print('day layer not merged: %s' % e)
     rights = load_rights()

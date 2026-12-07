@@ -45,5 +45,21 @@ class T(unittest.TestCase):
         self.assertTrue(R.chan_keys('stc tv') <= R.chan_keys('stc tv / StarzPlay'))
 
 
+class DayLayerFreshness(unittest.TestCase):
+    """A layer for other days must never merge, and must never be deleted either (owner 2026-12-07)."""
+
+    def test_a_window_containing_today_is_current(self):
+        self.assertTrue(R.day_layer_window_is_current(['2026-12-07', '2026-12-09'], '2026-12-08'))
+        self.assertTrue(R.day_layer_window_is_current(['2026-12-07', '2026-12-09'], '2026-12-07'))
+
+    def test_a_window_that_has_passed_is_stale(self):
+        self.assertFalse(R.day_layer_window_is_current(['2026-12-05', '2026-12-07'], '2026-12-08'))
+        self.assertFalse(R.day_layer_window_is_current(['2026-12-09', '2026-12-11'], '2026-12-08'))
+
+    def test_a_layer_with_no_window_is_left_to_the_merge_to_report(self):
+        self.assertTrue(R.day_layer_window_is_current(None, '2026-12-08'))
+        self.assertTrue(R.day_layer_window_is_current([], '2026-12-08'))
+
+
 if __name__ == '__main__':
     unittest.main()

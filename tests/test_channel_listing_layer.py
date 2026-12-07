@@ -250,6 +250,23 @@ class RegistryIdentityTests(unittest.TestCase):
         idx = cl.registry_index()
         self.assertIsNone(idx.get(cl.channel_key('Some Channel Nobody Lists 9')))
 
+    def test_the_registry_folds_every_name_to_exactly_one_channel(self):
+        """A name folding to two channels is the data doing the wrong thing, not the fold.
+
+        Owner 2026-12-07 (parent): `STC TV` sat on the StarzPlay row as well as on `stc-tv`, and `قنوات ثمانية` on
+        `thmanyah1` as well as on the app's own row. The fix is to name the entries apart, so this test holds the
+        registry to that rather than letting registry_index() quietly drop the ambiguous keys.
+        """
+        seen = {}
+        for c in json.load(open(cl.REGISTRY, encoding='utf-8'))['channels']:
+            cid = c.get('channel_id')
+            for n in [cid, c.get('channel_ar'), c.get('ledger_name')] + list(c.get('aliases_ar') or []):
+                k = cl.channel_key(n)
+                if k:
+                    seen.setdefault(k, set()).add(cid)
+        clashes = {k: sorted(v) for k, v in seen.items() if len(v) > 1}
+        self.assertEqual(clashes, {}, 'two registry entries share a folded name')
+
     def test_a_folded_key_can_never_be_an_id(self):
         ids = set(cl.registry_index().values())
         self.assertNotIn('sharjah 2', ids)

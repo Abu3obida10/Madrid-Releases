@@ -56,7 +56,7 @@ jobs:
           git reset -q --hard FETCH_HEAD
       - name: Guard tests
         if: steps.fresh.outputs.skip != '1'
-        run: python3 -m unittest tests.test_competition_tables_guard
+        run: python3 scripts/run_tests.py tests.test_competition_tables_guard
       # The name map is built first: the tables build reads it to put the Arabic name on a scorer row in
       # the same cycle, instead of a Latin name sitting in an Arabic row until the next hour. The map reads
       # competition_scorers.json from the checkout, so a Latin name that appears for the first time in this

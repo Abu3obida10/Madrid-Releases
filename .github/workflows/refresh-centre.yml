@@ -66,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary
+        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
         run: |
           set -euo pipefail
@@ -85,7 +85,7 @@ jobs:
             # Owner 2026-12-07: the app reads channel_ar / channel_alt / channel_others and never broadcasts[],
             # so a row whose channel lives under the wrong key, or whose channel_ar is empty while the match has
             # a channel, fails here and nothing is committed.
-            python3 -m unittest tests.test_center_channel_shape tests.test_center_status_vocabulary
+            python3 scripts/run_tests.py tests.test_center_channel_shape tests.test_center_status_vocabulary
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add match_center.json state.json data/score_backfill.json

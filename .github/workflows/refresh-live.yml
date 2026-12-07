@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_live_job
+        run: python3 scripts/run_tests.py tests.test_live_job
       - name: Refresh
         run: python3 scripts/live_job.py --max-pages "${{ github.event.inputs.max_pages || '40' }}" --skip-match-live
       - name: State, check, commit, push

@@ -48,9 +48,9 @@ class Collect(unittest.TestResult):
 
 
 def modules(argv):
+    sys.path.insert(0, ROOT)
     if argv:
         return argv
-    sys.path.insert(0, ROOT)
     names = []
     for f in sorted(os.listdir(os.path.join(ROOT, 'tests'))):
         if f.startswith('test_') and f.endswith('.py'):
@@ -59,9 +59,10 @@ def modules(argv):
 
 
 def main(argv):
+    names = modules(argv)
     loader = unittest.TestLoader()
     suite = unittest.TestSuite()
-    for name in modules(argv):
+    for name in names:
         suite.addTests(loader.loadTestsFromName(name))
     result = Collect()
     suite.run(result)
@@ -70,7 +71,10 @@ def main(argv):
     broken = result.failed + result.errored
     new = [t for t in broken if t not in known_ids]
     known_hit = [t for t in broken if t in known_ids]
-    stale = sorted(known_ids - set(broken))
+    # A named failure counts as stale only when the module it lives in was actually run: a step that runs one
+    # module says nothing about the others, and must not report them as fixed.
+    prefixes = tuple(name + '.' for name in names)
+    stale = sorted(k for k in known_ids if k.startswith(prefixes) and k not in broken)
     passed = suite.countTestCases() - len(broken)
 
     print('tests: %d passed, %d failed, %d errors' % (passed, len(result.failed), len(result.errored)))

@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_refresh_channels tests.test_channels_side_order
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_channels_side_order
       - name: Refresh, state, commit, push (re-runs on top of the latest main if the push races)
         run: |
           git config user.name "madrid-live-bot"

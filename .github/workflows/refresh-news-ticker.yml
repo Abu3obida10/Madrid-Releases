@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en
+        run: python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en
       - name: Build the ticker
         run: python3 scripts/build_news_ticker.py --write
       - name: English queue, held untranslated and never served

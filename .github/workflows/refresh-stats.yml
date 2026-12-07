@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_build_match_stats
+        run: python3 scripts/run_tests.py tests.test_build_match_stats
       # 2026-12-06 (parent 05:37Z): crests_by_id.json sat in the repo and 404'd on the worker for as long as
       # nobody looked. This fails the cycle when the repo carries a data file the worker does not serve.
       - name: Every repo data file is served by the worker
@@ -72,11 +72,11 @@ jobs:
       # 2026-12-07 03:50Z (verifier's bytecode read): the app computes its own stats key and compares it to
       # match_stats[].match_key with exact string equality. This runs that format over the published files.
       - name: The stats key is the one the app computes
-        run: python3 -m unittest tests.test_stats_join_key
+        run: python3 scripts/run_tests.py tests.test_stats_join_key
       # 2026-12-06 (owner 05:47Z): canon_unresolved is derived from the canon sides, not remembered from the moment
       # a row was written. This fails the build if that derivation ever regresses to a stored flag.
       - name: canon_unresolved is derived, not remembered
-        run: python3 -m unittest tests.test_canon_unresolved_flag
+        run: python3 scripts/run_tests.py tests.test_canon_unresolved_flag
       - name: Refresh, state, commit, push (re-runs on top of the latest main if the push races)
         env:
           N_STATS: '18'

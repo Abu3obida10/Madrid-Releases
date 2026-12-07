@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_ys_channel_layer
+        run: python3 scripts/run_tests.py tests.test_ys_channel_layer
       - name: Read the match pages that were never read
         run: |
           python3 scripts/ys_channel_layer.py --backfill --max-pages "${{ inputs.max_pages }}"

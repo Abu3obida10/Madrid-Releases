@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_commentator_job
+        run: python3 scripts/run_tests.py tests.test_commentator_job
       - name: Refresh commentators
         run: python3 scripts/commentator_job.py --max-pages "${{ github.event.inputs.max_pages || '40' }}"
       - name: Commit and push

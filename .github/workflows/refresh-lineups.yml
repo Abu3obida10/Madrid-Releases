@@ -45,7 +45,7 @@ jobs:
           python3 scripts/lineups_near_kickoff.py --hours 3 --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
       - name: Unit tests
         if: steps.gate.outputs.count != '0'
-        run: python3 -m unittest tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups
+        run: python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups
       - name: Read those XIs, rebuild today and tomorrow, commit
         if: steps.gate.outputs.count != '0'
         run: |

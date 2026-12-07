@@ -256,6 +256,61 @@ def needs_work(row):
     return True
 
 
+CENTRE = os.path.join(ROOT, 'match_center.json')
+
+
+def seed_from_centre(doc, nows=None, centre=None):
+    """Give the job a row for every finished fixture the centre carries and the file does not have.
+
+    Owner 2026-12-07: the job started from its own published file and never read the centre, so a fixture the centre
+    finished after the file was seeded (2026-12-06T00:23) was invisible to it for ever - 101 finished matches with a
+    real score, 94 with a source_url, and not one scorer row written. Reading the current centre is the fix; hunting
+    the source for a bug was not. Additive: a row that exists is never touched, and a fixture the centre has not
+    finished is not seeded."""
+    if centre is None:
+        try:
+            centre = json.load(open(CENTRE, encoding='utf-8'))
+        except Exception:                  # noqa: BLE001 - no centre, nothing to seed
+            return doc, 0
+    nows = nows or now_utc()
+    rows = doc.setdefault('rows', [])
+    have = {r.get('match_key') for r in rows}
+    added = 0
+    for m in centre.get('matches') or []:
+        key = m.get('match_key')
+        if not key or key in have or (m.get('status') or '').lower() != 'finished':
+            continue
+        sc = m.get('score') or {}
+        h, a = sc.get('home'), sc.get('away')
+        if not isinstance(h, int) or not isinstance(a, int):
+            continue
+        parts = key.split('|')
+        ys = m.get('ys_match_id')
+        if not ys:
+            for side in parts[2:4]:
+                if side.startswith('ys:'):
+                    ys = side[3:]
+                    break
+        rows.append({'match_key': key, 'match_key_source': 'match_center',
+                     'date': m.get('date') or parts[0], 'kickoff_utc': m.get('kickoff_utc'),
+                     'competition': m.get('competition_ar'), 'home_name_ar': m.get('home_ar'),
+                     'away_name_ar': m.get('away_ar'),
+                     'home_slug': parts[2] if len(parts) > 2 else None,
+                     'away_slug': parts[3] if len(parts) > 3 else None,
+                     'filgoal_id': None, 'ys_match_id': ys, 'final_score': [h, a], 'scorers': [],
+                     'note': ('seeded from match_center at %s: the centre had this fixture finished and the file had '
+                              'no row, so the job could never reach it' % nows)})
+        have.add(key)
+        added += 1
+    return doc, added
+
+
+def content_signature(doc):
+    """Everything but the stamps: a publish whose content did not change is not a publish."""
+    return json.dumps({k: v for k, v in doc.items() if k not in ('updated_at', 'updated', 'note', 'refresh_note')},
+                      sort_keys=True, ensure_ascii=False)
+
+
 def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=0, keys=None, skip_done=False):
     """Fill both sides of every row this run reaches. Returns (doc, stats)."""
     rows = doc.get('rows') or []
@@ -335,7 +390,14 @@ def main():
     doc = json.load(open(OUT, encoding='utf-8'))
     prev_n = len(doc.get('rows') or [])
     keys = set(json.load(open(a.keys_file, encoding='utf-8'))) if a.keys_file else None
+    before = content_signature(doc)
+    doc, seeded = seed_from_centre(doc)
+    if seeded:
+        print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)
     doc2, st = build(doc, a.only, a.limit, a.pace, a.budget, offset=a.offset, keys=keys, skip_done=a.skip_done)
+    if content_signature(doc2) == before:
+        print('nothing filled: the content is identical to the published file, so nothing is written')
+        return 0
     if len(doc2['rows']) < prev_n:
         raise SystemExit('refusing to write: %d rows over the published %d' % (len(doc2['rows']), prev_n))
     print('rows %d | reached %d | added %d | named %d | deduped %d | no_page %d | no_events %d | refused %d | stop %s'

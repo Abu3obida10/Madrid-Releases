@@ -117,7 +117,11 @@ jobs:
           PY
 
       - name: Publish health.json
-        if: always() && github.event_name == 'push'
+        # Owner 2026-12-07 20:00: this said event_name == 'push', and since 17:08 the gate runs on workflow_run, so
+        # the condition was never true and health.json froze at 17:08:15Z while every run went on judging the tree.
+        # A reader of the file saw ok:false for ever. Every event that checks the tree publishes what it found;
+        # pull_request is excluded because a review run must not write to main.
+        if: always() && github.event_name != 'pull_request'
         env:
           RC: ${{ steps.gate.outputs.rc }}
         run: |

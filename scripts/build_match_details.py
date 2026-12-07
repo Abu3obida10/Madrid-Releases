@@ -323,6 +323,39 @@ def now():
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 
+def h2h_block_from_page(h2h, source_url, read_at):
+    """Head-to-head from the SAME page read that gives the venue: no extra fetch, no new rate.
+
+    Owner 2026-12-07 (team-numbers lane): the page carries content.h2h = {summary, matches[]} beside
+    content.lineup and content.matchFacts, so the meetings cost nothing extra. Rows keep what FotMob
+    states: utc, league name, both team ids and names, and the score string. A row that is not
+    finished or has no score is not a meeting and is dropped. No Arabic name is invented here - the
+    ids are ys team ids, so the screen side maps them through crests_by_id.json.
+    """
+    rows = []
+    for m in (h2h or {}).get('matches') or []:
+        st = m.get('status') or {}
+        score = st.get('scoreStr') or ''
+        if not st.get('finished') or '-' not in score:
+            continue
+        try:
+            sh, sa = [int(x.strip()) for x in score.split('-')]
+        except Exception:
+            continue
+        rows.append({'utc': (m.get('time') or {}).get('utcTime'),
+                     'league_latin': (m.get('league') or {}).get('name'),
+                     'home_id': str((m.get('home') or {}).get('id') or ''),
+                     'away_id': str((m.get('away') or {}).get('id') or ''),
+                     'home': (m.get('home') or {}).get('name'),
+                     'away': (m.get('away') or {}).get('name'),
+                     'score_home': sh, 'score_away': sa})
+    rows.sort(key=lambda r: r.get('utc') or '', reverse=True)
+    if not rows:
+        return None
+    return {'last5': rows[:5], 'source': 'FotMob match page (head-to-head block)',
+            'source_url': source_url, 'read_at_utc': read_at}
+
+
 def match_page(mid):
     pp = get_json('https://www.fotmob.com/match/%s' % mid)
     c = (pp or {}).get('content') or {}
@@ -342,6 +375,7 @@ def match_page(mid):
     out = {'lineup_type': lu.get('lineupType'), 'source': lu.get('source'),
            'venue': vb,
            'referee': rb,
+           'h2h': h2h_block_from_page(c.get('h2h'), murl, now()),
            'sides': {}}
     for side in ('homeTeam', 'awayTeam'):
         s = lu.get(side) or {}
@@ -641,6 +675,9 @@ def main():
         doc = {'schema': 'match-lineup/1', 'match_key': k, 'fotmob_match_id': fid_for[k],
                'lineup_type': v['lineup_type'], 'lineup_source': v.get('source'),
                'venue': v.get('venue'), 'referee': v.get('referee'),
+               # the head-to-head block comes off the same page read; without it here the per-match file the
+               # feed builder actually reads never carries the meetings and the tab stays blank
+               'h2h': v.get('h2h'),
                'source_url': 'https://www.fotmob.com/match/%s' % fid_for[k], 'read_at_utc': now(),
                'home': None, 'away': None}
         for side, name in (('homeTeam', 'home'), ('awayTeam', 'away')):

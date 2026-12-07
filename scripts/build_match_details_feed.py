@@ -29,6 +29,9 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
@@ -47,6 +50,152 @@ S_STATS = 'match_stats.json'
 S_EVENTS = 'match_events.json'
 S_H2H = 'match_h2h.json'
 S_REF_TABLE = 'data/referee_names_ar.json (curated referee Arabic table)'
+S_365 = '365scores game endpoint'
+G365_FILE = 'data/fixture_365_ids.json'
+G365_CACHE = '.365_cache'
+UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36'
+GAME_365_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=27'
+                '&timezoneName=Africa/Cairo&userCountryId=63&gameId=%s')
+
+
+def name_close(a, b):
+    """Whether two spellings name the same club for the purpose of checking a source's own row.
+
+    The age-group words are dropped first: 365 writes "إسبانيا تحت 17" where the centre writes "إسبانيا",
+    and that difference alone would reject the right game.
+    """
+    def n(x):
+        x = re.sub(r'(?i)(تحت|u)\s*-?\s*(1[5-9]|2[0-3])(?![0-9])', ' ', str(x or ''))
+        x = re.sub(r'[^\w\u0600-\u06ff ]', ' ', x)
+        return re.sub(r'\s+', ' ', x).strip().lower()
+    if not n(a) or not n(b):
+        return False
+    if n(a) == n(b) or same_name(a, b):
+        return True
+    return difflib.SequenceMatcher(None, n(a), n(b)).ratio() >= 0.85
+
+
+def load_365_ids():
+    """fixture match_key -> a 365 game id the resolver proved, and nothing else.
+
+    Only a proven id is used. The resolver matched both club names and the kickoff inside a minute, and a
+    guessed id here would put another match's stadium and referee on this row.
+    """
+    doc = load(G365_FILE) or {}
+    out = {}
+    for mk, row in (doc.get('fixtures') or {}).items():
+        if isinstance(row, dict) and row.get('state') == 'resolved' and row.get('game_365_id'):
+            out[mk] = int(row['game_365_id'])
+    return out
+
+
+def game_365(game_id, refresh=False):
+    """One 365 game, cached on disk so a fixture is read once per build rather than once per field."""
+    path = os.path.join(ROOT, G365_CACHE, 'game_%s.json' % game_id)
+    if not refresh and os.path.exists(path):
+        try:
+            with open(path, encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            pass
+    url = GAME_365_URL % game_id
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': UA})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            doc = json.loads(r.read().decode('utf-8'))
+    except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+        return {'error': '%s: %s' % (type(e).__name__, e), 'source_url': url}
+    doc['_read_at_utc'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False)
+    return doc
+
+
+def fill_from_365(doc, game, game_id):
+    """Fill only the fields no page carried, from the 365 game the resolver proved for this fixture.
+
+    This is the source for the fixtures FotMob does not carry. It never overwrites a field another source
+    stated, and it checks the game's own two competitor names against the row first: a stale id cannot put
+    another match's stadium here, and a refusal says so instead of writing nothing quietly.
+    """
+    if not isinstance(game, dict) or game.get('error') or not isinstance(game.get('game'), dict):
+        return
+    g = game['game']
+    home = ((g.get('homeCompetitor') or {}).get('name') or '')
+    away = ((g.get('awayCompetitor') or {}).get('name') or '')
+    url = GAME_365_URL % game_id
+    read = game.get('_read_at_utc')
+    if not (name_close(home, doc.get('home_ar')) and name_close(away, doc.get('away_ar'))):
+        doc.setdefault('absent', {})['venue_365'] = (
+            'the 365 game names %s x %s, not this fixture' % (home, away))
+        return
+    absent = doc.setdefault('absent', {})
+    if not doc.get('round') and g.get('stageName'):
+        doc['round'] = {'value': g['stageName'], **pv(S_365, url, read)}
+        if g.get('groupName'):
+            doc['round']['group'] = g['groupName']
+        absent.pop('round', None)
+    ven = g.get('venue') or {}
+    if not doc.get('venue') and ven.get('name'):
+        v = {'name_latin': None, 'name_ar': ven.get('name'), 'name_ar_source': 'source',
+             'city': None, 'country': None, 'capacity': ven.get('capacity'),
+             'provenance': {'name_ar': pv(S_365, url, read), 'capacity': pv(S_365, url, read)},
+             'sources': [{'source': S_365, 'source_url': url, 'read_at_utc': read}]}
+        if ven.get('countryCode'):
+            v['country_code'] = ven['countryCode']
+            v['provenance']['country_code'] = pv(S_365, url, read)
+        doc['venue'] = v
+        absent.pop('venue', None)
+        absent['venue.name_latin'] = 'the source carries an Arabic name and a url slug only, no Latin name'
+        absent['venue.city'] = 'the source gives a country id and code, not the city'
+    offs = [o for o in (g.get('officials') or []) if o.get('name')]
+    if not doc.get('referee') and offs:
+        doc['referee'] = {'name_ar': None, 'name_ar_source': 'missing', 'name_latin': offs[0]['name'],
+                          'provenance': {'name_latin': pv(S_365, url, read)},
+                          'sources': [{'source': S_365, 'source_url': url, 'read_at_utc': read}]}
+        absent.pop('referee', None)
+        absent['referee.name_ar'] = ('the source gives the referee in Latin script only; '
+                                     'no Arabic name is invented')
+    if g.get('statusText'):
+        doc['status_365'] = dict(pv(S_365, url, read), value=g['statusText'])
+        if g.get('statusId') is not None:
+            doc['status_365']['status_id'] = g['statusId']
+        if not doc.get('status'):
+            doc['status'] = g['statusText']
+
+
+
+def note_dropped(doc, prev_row):
+    """Record the fields a previous build published that this one cannot prove, and never stop the cycle.
+
+    Owner 2026-12-07 (parent): this used to raise SystemExit, so one fixture without a value stopped the whole
+    run - the index and every other match with it - while the workflow kept firing every half hour. A field this
+    build cannot prove is a fact about this fixture: the row is written without it, the row says which fields
+    went and why, and every other fixture publishes normally.
+    """
+    prev_has = (prev_row or {}).get('has') or {}
+    dropped = sorted(f for f in (doc.get('absent') or {}) if prev_has.get(f))
+    if dropped:
+        doc['dropped'] = {'fields': dropped,
+                          'reason': 'the previous build published these and no source read this cycle states '
+                                    'them; nothing here restates a value it cannot prove'}
+    return dropped
+
+
+def carry_forward(prev_index, index_rows):
+    """No entry that already exists is removed by a rebuild.
+
+    Owner 2026-12-07 (parent): a cycle that does not rebuild an entry - the fixture left the centre, or nothing
+    was read for it - keeps the last published row instead of dropping it, and the row says it was carried so a
+    stale entry is visible rather than silent. The per-match file it points at is left untouched by the same rule.
+    """
+    carried = sorted(mk for mk in (prev_index or {}) if mk not in index_rows)
+    for mk in carried:
+        index_rows[mk] = dict(prev_index[mk],
+                              carried_forward='this cycle did not rebuild this entry; the last published row is kept')
+    return carried
+
 
 
 def pick(mapping, rec):
@@ -383,6 +532,37 @@ def h2h_block(h):
     return out
 
 
+def page_h2h_block(lu):
+    """Head-to-head carried by the lineup file's own FotMob read, mapped to Arabic by team id.
+
+    The block is written only for rows where BOTH sides have an Arabic name in crests_by_id.json and
+    the competition has an Arabic name in build_match_h2h_ar.MAP: a Latin name on an Arabic screen, or
+    a meeting printed without its competition, is worse than a shorter list.
+    """
+    raw = (lu or {}).get('h2h') or {}
+    rows = raw.get('last5') or []
+    if not rows:
+        return None
+    ar = {str(t.get('ys_team_id')): t.get('name_ar') for t in (load('crests_by_id.json') or {}).get('teams') or []}
+    try:
+        from build_match_h2h_ar import MAP as LEAGUE_AR
+    except Exception:
+        LEAGUE_AR = {}
+    out = []
+    for r in rows:
+        home_ar, away_ar = ar.get(str(r.get('home_id'))), ar.get(str(r.get('away_id')))
+        comp_ar = LEAGUE_AR.get(r.get('league_latin') or '')
+        if not home_ar or not away_ar or not comp_ar:
+            continue
+        out.append({'utc': r.get('utc'), 'home_ar': home_ar, 'away_ar': away_ar,
+                    'score_home': r.get('score_home'), 'score_away': r.get('score_away'),
+                    'competition_ar': comp_ar})
+    if not out:
+        return None
+    return {'matches': out[:5], 'source': raw.get('source'),
+            'source_url': raw.get('source_url'), 'read_at_utc': raw.get('read_at_utc')}
+
+
 def goals_block(events, scorers):
     out = []
     for e in (events or []):
@@ -455,6 +635,7 @@ def main():
                     lineups[d['match_key']] = d
 
     prev_index = (load(INDEX) or {}).get('matches') or {}
+    g365 = load_365_ids()
     unread = 0
     docs, index_rows, publication = {}, {}, {}
     conflicts_total = 0
@@ -597,7 +778,9 @@ def main():
                 fb = form_block(tb['form'], tb.get('source_url'), tb.get('read_at_utc'), team_ar)
                 if fb:
                     doc.setdefault('form', {})[side] = fb
-        hb = h2h_block(pick(h2h, rec))
+        # the published h2h file first (it is re-read on its own schedule); otherwise the meetings the
+        # fixture's own FotMob read already carried, so a fixture outside that file is not a blank tab
+        hb = h2h_block(pick(h2h, rec)) or page_h2h_block(lu)
         if hb:
             doc['h2h'] = hb
         # the app's own key first (2026-12-07): match_stats carries the key StatsBook computes from this centre
@@ -634,15 +817,25 @@ def main():
             doc.pop('renderings')
         conflicts_total += len(doc.get('conflicts') or [])
 
+        # Owner 2026-12-07 (parent): the fixtures FotMob does not carry. 153 of the 495 in the centre have no
+        # fotmob id at all, and this builder used to have no source for them, so their venue, referee and round
+        # could only ever be absent. 365 is that source when the resolver proved a game id for the fixture; a
+        # fixture with neither id says no_source, which is a different fact from probed_empty.
+        has_fotmob = bool(pick(stats, rec).get('fotmob_match_id'))
+        fid = pick(g365, rec)
+        if not isinstance(fid, int):
+            fid = None
+        if fid and not (doc.get('venue') and doc.get('referee') and doc.get('round')):
+            fill_from_365(doc, game_365(fid), fid)
+        if not has_fotmob and not fid:
+            for fname in ('venue', 'referee', 'round'):
+                if fname in (doc.get('absent') or {}):
+                    doc['absent'][fname] = 'no_source'
+
         # Owner 2026-12-07 (parent): a rebuild may not turn a published field into not_probed. If this build has no
         # value for a field the previous index published, either a source lost it or a probe result was dropped -
         # both are bugs, and both must stop the build instead of quietly relabelling themselves.
-        prev_has = prev_row.get('has') or {}
-        dropped = sorted(f for f in (doc.get('absent') or {}) if prev_has.get(f))
-        if dropped:
-            raise SystemExit('refusing to publish %s: the previous build published %s and this one has no value for '
-                             '%s. A field that disappears is a source or probe bug, not an absence.'
-                             % (mk, ', '.join(dropped), 'it' if len(dropped) == 1 else 'them'))
+        dropped = note_dropped(doc, prev_row)
         index_rows[mk] = {
             'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
             'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),
@@ -652,7 +845,13 @@ def main():
             'conflicts': len(doc.get('conflicts') or []),
             'probed': probed,
         }
+        if doc.get('dropped'):
+            index_rows[mk]['dropped'] = doc['dropped']['fields']
         docs[mk] = doc
+
+    carried = carry_forward(prev_index, index_rows)
+    if carried:
+        print('carried forward %d entries this cycle did not rebuild' % len(carried))
 
     pub_summary = {}
     for comp, fields in publication.items():

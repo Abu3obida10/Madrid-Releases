@@ -1,0 +1,416 @@
+#!/usr/bin/env python3
+"""Give a fixture the 365scores game id its venue, referee, round and status can be read from.
+
+Why this exists (owner 2026-12-07): 153 of the centre's 495 fixtures carry no FotMob match id, so the
+details builder could not read them at all and skipped them without saying so. 365 states a venue
+(Arabic name, country), the appointed official, the round and the status on one game payload, and it
+has a page for those fixtures. What it needs is the game id, and nothing in this repo could find one
+for a fixture that is not today's: the allscores endpoint answers with today's card whatever dates it
+is given (measured 2026-12-07: startDate=2026-12-08 returned 136 games, every one of them on
+2026-12-07).
+
+So the id is found from the competition instead:
+  1. The competition's 365 id comes from data/competition_canonical.json (42 of 54 competitions carry
+     a c365_id proven against 365's own record), else from a name search that keeps sportId == 1.
+  2. `/web/games/results/?competitions=<id>` gives the latest matchday and `paging` in both
+     directions, so the walk goes forward into fixtures not yet played and back into the ones that
+     were, up to four pages each way.
+  3. A game is the fixture only when BOTH club names match after normalisation AND the kickoff is
+     within 60 seconds. One candidate, or nothing.
+
+The answer goes to data/fixture_365_ids.json as `game_365_id` with `via`, `evidence` and `read_at_utc`,
+or a state (`not_found`, `ambiguous`, `no_competition`) with what was rejected. A fixture that cannot
+be resolved keeps no id: a wrong game id is a wrong referee and a wrong stadium on the screen.
+
+usage: resolve_365_fixtures.py [--write] [--only KEY] [--limit N] [--refresh] [--workers N]
+"""
+import datetime as dt
+import difflib
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CACHE = os.path.join(ROOT, '.resolve_cache')
+OUT = 'data/fixture_365_ids.json'
+UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/120.0 Safari/537.36')
+Q = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21'
+BASE = 'https://webws.365scores.com'
+SEARCH = BASE + '/web/search/?' + Q + '&query=%s'
+RESULTS = BASE + '/web/games/results/?' + Q + '&competitions=%s&sportTypeId=1'
+# The results walk never carries a game that has not been played: measured 2026-12-07 on the U17 World Cup,
+# where the quarter-final (game 4905517) sits on the fixtures card and is absent from 65 results rows. The
+# fixtures card is the one that answers for tonight, so both are read and merged.
+FIXTURES = BASE + '/web/games/fixtures/?' + Q + '&competitions=%s&sportTypeId=1'
+NAME_FLOOR = 0.85        # a club name has to be this close to be the same club
+COMP_FLOOR = 0.75        # a competition name is only a hint: the fixture match below is the proof
+KICKOFF_SLACK = 60
+PAGES_EACH_WAY = 8
+
+
+def norm(s):
+    s = unicodedata.normalize('NFKD', s or '')
+    s = re.sub('[\u064b-\u0652\u0670\u0640]', '', s)
+    s = (s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي')
+          .replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي'))
+    s = re.sub(r'(?<![\w\u0600-\u06ff])ال', '', s)
+    s = re.sub(r'(?i)(?<!\w)(fc|sc|cf|ac|club)(?!\w)', ' ', s)
+    # An age-group side is the same club for locating a fixture: 365 writes "إسبانيا تحت 17" where the centre
+    # writes "إسبانيا", and the two extra words push the name under the floor, so the fixture stays unresolved
+    # while the game sits one call away. The proof is unchanged: both names plus the kickoff inside a minute,
+    # and a youth game and a senior game do not start in the same minute.
+    s = re.sub(r'(?i)(تحت|u)\s*-?\s*(1[5-9]|2[0-3])(?![0-9])', ' ', s)
+    s = re.sub(r'[^\w\u0600-\u06ff ]', ' ', s)
+    return re.sub(r'\s+', ' ', s).strip().lower()
+
+
+def sim(a, b):
+    return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio()
+
+
+def to_utc(s):
+    if not s:
+        return None
+    try:
+        return dt.datetime.fromisoformat(s.replace('Z', '+00:00')).astimezone(dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def get(url, refresh=False):
+    os.makedirs(CACHE, exist_ok=True)
+    p = os.path.join(CACHE, hashlib.sha1(url.encode('utf-8')).hexdigest() + '.json')
+    if os.path.exists(p) and not refresh:
+        with open(p, encoding='utf-8') as f:
+            return json.load(f)
+    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        body = json.loads(r.read().decode('utf-8', 'replace'))
+    with open(p, 'w', encoding='utf-8') as f:
+        json.dump(body, f)
+    return body
+
+
+def competition_id(name, refresh=False):
+    """The 365 competition id for a feed competition name, from the canonical table or a search."""
+    canon = os.path.join(ROOT, 'data/competition_canonical.json')
+    try:
+        with open(canon, encoding='utf-8') as f:
+            rows = json.load(f).get('competitions') or []
+    except (OSError, ValueError):
+        rows = []
+    for row in rows:
+        if not row.get('c365_id'):
+            continue
+        names = [row.get('name_ar')] + list(row.get('aliases') or [])
+        if name in names:
+            return str(row['c365_id']), 'competition_canonical.json', None
+    query = re.sub(r'\s*\|\s*', ' ', name or '').strip()
+    if not query:
+        return None, None, 'no_competition_name'
+    try:
+        doc = get(SEARCH % urllib.parse.quote(query), refresh)
+    except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+        return None, None, 'search_failed: %s' % getattr(e, 'code', type(e).__name__)
+    cands = []
+    for c in doc.get('competitions') or []:
+        if c.get('sportId') != 1:
+            continue
+        s = sim(query, c.get('name') or '')
+        if s >= COMP_FLOOR:
+            cands.append({'id': c.get('id'), 'name': c.get('name'), 'sim': round(s, 3)})
+    cands.sort(key=lambda c: -c['sim'])
+    if not cands:
+        return None, None, 'no_competition_named'
+    if len(cands) > 1 and abs(cands[0]['sim'] - cands[1]['sim']) < 0.02:
+        return None, None, 'ambiguous_competition'
+    return str(cands[0]['id']), 'competition search', cands[:3]
+
+
+def competition_games(cid, refresh=False):
+    """Every game 365 lists for the competition, walking forward and back from the latest matchday."""
+    games, seen, errors = [], set(), None
+    try:
+        doc = get(FIXTURES % cid, refresh)
+        for g in doc.get('games') or []:
+            if g.get('id') not in seen:
+                seen.add(g.get('id'))
+                games.append(g)
+    except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+        errors = 'fixtures_failed: %s' % getattr(e, 'code', type(e).__name__)
+    url = RESULTS % cid
+    try:
+        doc = get(url, refresh)
+    except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+        return games, errors or ('results_failed: %s' % getattr(e, 'code', type(e).__name__))
+    for g in doc.get('games') or []:
+        if g.get('id') not in seen:
+            seen.add(g.get('id'))
+            games.append(g)
+    paging = doc.get('paging') or {}
+    for direction in ('nextPage', 'previousPage'):
+        nxt = paging.get(direction)
+        for _ in range(PAGES_EACH_WAY):
+            if not nxt:
+                break
+            try:
+                doc = get(BASE + nxt, refresh)
+            except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+                errors = 'page_failed: %s' % getattr(e, 'code', type(e).__name__)
+                break
+            for g in doc.get('games') or []:
+                if g.get('id') not in seen:
+                    seen.add(g.get('id'))
+                    games.append(g)
+            paging = doc.get('paging') or {}
+            nxt = paging.get(direction)
+    return games, errors
+
+
+def resolve_all(rows, refresh=False, workers=6):
+    by_comp = {}
+    for r in rows:
+        by_comp.setdefault(r.get('competition_ar') or '', []).append(r)
+
+    comp_ids = {}
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for name, (cid, via, err) in zip(by_comp, ex.map(
+                lambda n: competition_id(n, refresh), list(by_comp))):
+            comp_ids[name] = (cid, via, err)
+
+    games_by_comp = {}
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        todo = [(name, cid) for name, (cid, via, err) in comp_ids.items() if cid]
+        for (name, cid), (games, err) in zip(todo, ex.map(
+                lambda t: competition_games(t[1], refresh), todo)):
+            games_by_comp[name] = (games, err)
+
+    out = {}
+    for name, fixtures in by_comp.items():
+        cid, via, cerr = comp_ids[name]
+        games, gerr = games_by_comp.get(name, ([], None))
+        for rec in fixtures:
+            out[rec['match_key']] = match_one(rec, cid, via, cerr, games, gerr)
+
+    # Second pass: a fixture whose competition could not be named, or whose competition page did not
+    # carry it, gets one more try from the home club's own page. The proof is the same one - both club
+    # names and the kickoff - so a loose competition name cannot let a wrong game through here either.
+    retry = [r for r in rows if out.get(r['match_key'], {}).get('state') != 'resolved']
+    if retry:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            fetched = list(ex.map(lambda r: club_games(r.get('home_ar'), refresh), retry))
+        for rec, (games, err, cands) in zip(retry, fetched):
+            mk = rec['match_key']
+            first = out.get(mk) or {}
+            if not games:
+                first.setdefault('club_route', err or 'no_club_games')
+                out[mk] = first
+                continue
+            second = match_one(rec, None, None, None, games, err)
+            if second.get('state') == 'resolved':
+                second['via'] = 'club page forward and backward walk'
+                second['evidence']['club_candidates'] = cands
+                out[mk] = second
+            else:
+                first['club_route'] = second.get('state')
+                if second.get('candidates'):
+                    first['club_route_candidates'] = second['candidates'][:3]
+                out[mk] = first
+    return out
+
+
+CLUB_SEARCH = SEARCH
+CLUB_GAMES = BASE + '/web/games/results/?' + Q + '&competitors=%s&sportTypeId=1'
+
+
+def club_games(name, refresh=False):
+    """The club's own 365 page, walked both ways: the fallback when the competition is not findable.
+
+    A club name is only a locator here too: the fixture still has to match on both names and the
+    kickoff, and a name that is close to two clubs is rejected rather than picked.
+    """
+    if not name:
+        return None, 'empty_club_name', []
+    try:
+        doc = get(CLUB_SEARCH % urllib.parse.quote(name), refresh)
+    except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+        return None, 'club_search_failed: %s' % getattr(e, 'code', type(e).__name__), []
+    cands = []
+    for c in doc.get('competitors') or []:
+        if c.get('sportId') != 1:
+            continue
+        sc = sim(name, c.get('name') or '')
+        if sc >= NAME_FLOOR:
+            cands.append({'id': c.get('id'), 'name': c.get('name'), 'sim': round(sc, 3)})
+    cands.sort(key=lambda c: -c['sim'])
+    if not cands:
+        return None, 'no_club_named', []
+    if len(cands) > 1 and abs(cands[0]['sim'] - cands[1]['sim']) < 0.02:
+        return None, 'ambiguous_club', cands[:4]
+    cid = cands[0]['id']
+    games, seen = [], set()
+    try:
+        doc = get(CLUB_GAMES % cid, refresh)
+    except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+        return None, 'club_games_failed: %s' % getattr(e, 'code', type(e).__name__), cands[:2]
+    for g in doc.get('games') or []:
+        seen.add(g.get('id'))
+        games.append(g)
+    paging = doc.get('paging') or {}
+    for direction in ('nextPage', 'previousPage'):
+        nxt = paging.get(direction)
+        for _ in range(PAGES_EACH_WAY):
+            if not nxt:
+                break
+            try:
+                doc = get(BASE + nxt, refresh)
+            except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError):
+                break
+            for g in doc.get('games') or []:
+                if g.get('id') not in seen:
+                    seen.add(g.get('id'))
+                    games.append(g)
+            paging = doc.get('paging') or {}
+            nxt = paging.get(direction)
+    return games, None, cands[:2]
+
+
+def match_one(rec, cid, via, cerr, games, gerr):
+    mk = rec['match_key']
+    out = {'match_key': mk, 'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+    if not cid and not games:
+        out.update({'state': cerr or 'no_competition'})
+        return out
+    kick = to_utc(rec.get('kickoff_utc') or '')
+    if not kick:
+        out.update({'state': 'no_kickoff'})
+        if cid:
+            out['competition_365_id'] = cid
+        return out
+    cands = []
+    for g in games:
+        gs = to_utc(g.get('startTime') or '')
+        if not gs:
+            continue
+        delta = abs((gs - kick).total_seconds())
+        if delta > KICKOFF_SLACK:
+            continue
+        gh = ((g.get('homeCompetitor') or {}).get('name') or '')
+        ga = ((g.get('awayCompetitor') or {}).get('name') or '')
+        sh, sa = sim(rec.get('home_ar') or '', gh), sim(rec.get('away_ar') or '', ga)
+        if sh >= NAME_FLOOR and sa >= NAME_FLOOR:
+            cands.append({'game_365_id': g.get('id'), 'kickoff_delta_s': int(delta),
+                          'home_365': gh, 'away_365': ga,
+                          'home_sim': round(sh, 3), 'away_sim': round(sa, 3)})
+    if len(cands) == 1:
+        c = cands[0]
+        out.update({'state': 'resolved', 'game_365_id': c['game_365_id'],
+                    'via': via or 'competition search',
+                    'evidence': {k: c[k] for k in ('home_365', 'away_365', 'home_sim',
+                                                   'away_sim', 'kickoff_delta_s')}})
+    elif not cands:
+        out.update({'state': 'not_found',
+                    'note': gerr or 'no game matched both club names and the kickoff'})
+    else:
+        out.update({'state': 'ambiguous', 'candidates': cands[:4]})
+    if cid:
+        out['competition_365_id'] = cid
+    return out
+
+
+def targets():
+    with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as f:
+        centre = json.load(f)['matches']
+    with open(os.path.join(ROOT, 'match_stats.json'), encoding='utf-8') as f:
+        st = json.load(f)
+    with_fm = set()
+    for m in st.get('matches') or []:
+        if not m.get('fotmob_match_id'):
+            continue
+        for kk in (m.get('match_key'), m.get('rekeyed_from')):
+            if kk:
+                with_fm.add(str(kk))
+    for a, b in (st.get('key_map') or {}).items():
+        if a in with_fm:
+            with_fm.add(str(b))
+        if b in with_fm:
+            with_fm.add(str(a))
+    return [r for r in centre
+            if not any(k in with_fm for k in [r['match_key']] + list(r.get('legacy_keys') or []))]
+
+
+def main():
+    write = '--write' in sys.argv
+    refresh = '--refresh' in sys.argv
+    only = None
+    limit = None
+    workers = 6
+    for i, a in enumerate(sys.argv):
+        if a == '--only' and i + 1 < len(sys.argv):
+            only = sys.argv[i + 1]
+        if a == '--limit' and i + 1 < len(sys.argv):
+            limit = int(sys.argv[i + 1])
+        if a == '--workers' and i + 1 < len(sys.argv):
+            workers = int(sys.argv[i + 1])
+
+    prev = {}
+    try:
+        with open(os.path.join(ROOT, OUT), encoding='utf-8') as f:
+            prev = json.load(f).get('fixtures') or {}
+    except (OSError, ValueError):
+        pass
+
+    rows = targets()
+    if only:
+        rows = [r for r in rows if r['match_key'] == only]
+    if limit:
+        rows = rows[:limit]
+
+    fresh = resolve_all(rows, refresh, workers)
+    out = dict(prev)
+    for mk, res in fresh.items():
+        if prev.get(mk, {}).get('state') == 'resolved' and res.get('state') != 'resolved':
+            continue  # a resolved id is never lost to a bad night on the source
+        out[mk] = res
+
+    states = {}
+    for v in out.values():
+        states[v.get('state')] = states.get(v.get('state'), 0) + 1
+    counts = {'fixtures': len(out),
+              'resolved': states.get('resolved', 0),
+              'unresolved': len(out) - states.get('resolved', 0)}
+    doc = {'schema': 'fixture-365-ids/1',
+           'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+           'note': ('The 365 game id for every centre fixture that has no FotMob match id, or the state that '
+                    'says why there is none. Found from the competition: the competition id comes from '
+                    'data/competition_canonical.json or a name search, the competition page is walked up to '
+                    '%d matchdays each way, and a game is accepted only when both club names match after '
+                    'normalisation and the kickoff is within %d seconds. `evidence` records the names and the '
+                    'delta the match was made on; a fixture with no single candidate keeps no id.'
+                    % (PAGES_EACH_WAY, KICKOFF_SLACK)),
+           'counts': counts, 'states': states, 'fixtures': out}
+    print(json.dumps({'counts': counts, 'states': states}, sort_keys=True))
+    if write:
+        p = os.path.join(ROOT, OUT)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=True)
+            f.write('\n')
+        print('wrote %s (%d bytes)' % (OUT, os.path.getsize(p)))
+    else:
+        for k, v in list(fresh.items())[:8]:
+            print(k, json.dumps(v, ensure_ascii=False)[:260])
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

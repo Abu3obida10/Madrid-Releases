@@ -226,3 +226,93 @@ class PickThroughALegacyKey(unittest.TestCase):
     def test_nothing_found_is_an_empty_mapping(self):
         self.assertEqual(b.pick({}, {'match_key': 'a'}), {})
 
+
+
+class OneBadFixtureDoesNotStopTheCycle(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the guard that used to raise SystemExit is why the details index stopped
+    updating. One fixture missing a value must not cost the other 425 their cycle."""
+
+    def test_a_field_the_previous_build_published_is_recorded_not_raised(self):
+        doc = {'absent': {'venue': 'probed_empty', 'referee': 'probed_empty', 'round': 'probed_empty'}}
+        prev = {'has': {'venue': True, 'referee': False, 'round': True}}
+        dropped = b.note_dropped(doc, prev)          # must not raise
+        self.assertEqual(dropped, ['round', 'venue'])
+        self.assertEqual(doc['dropped']['fields'], ['round', 'venue'])
+        self.assertIn('no source read this cycle', doc['dropped']['reason'])
+
+    def test_a_fixture_that_kept_its_fields_records_nothing(self):
+        doc = {'absent': {}, 'venue': {'name_ar': 'ملعب'}}
+        self.assertEqual(b.note_dropped(doc, {'has': {'venue': True}}), [])
+        self.assertNotIn('dropped', doc)
+
+    def test_no_previous_row_is_not_a_drop(self):
+        doc = {'absent': {'venue': 'no_source'}}
+        self.assertEqual(b.note_dropped(doc, {}), [])
+
+
+class AnEntryIsNeverRemoved(unittest.TestCase):
+    """Owner 2026-12-07 (parent): no entry that already exists may leave the index because a cycle did not
+    rebuild it."""
+
+    def test_an_entry_the_cycle_did_not_rebuild_is_carried_forward(self):
+        prev = {'a|1': {'has': {'venue': True}}, 'gone|2': {'has': {'venue': False}}}
+        rows = {'a|1': {'has': {'venue': True}}}
+        carried = b.carry_forward(prev, rows)
+        self.assertEqual(carried, ['gone|2'])
+        self.assertIn('gone|2', rows)
+        self.assertIn('carried_forward', rows['gone|2'])
+        self.assertEqual(rows['gone|2']['has'], {'venue': False})
+
+    def test_a_rebuilt_entry_is_not_overwritten_by_the_previous_row(self):
+        prev = {'a|1': {'has': {'venue': False}}}
+        rows = {'a|1': {'has': {'venue': True}}}
+        self.assertEqual(b.carry_forward(prev, rows), [])
+        self.assertEqual(rows['a|1']['has'], {'venue': True})
+
+
+class The365GameMustBeThisFixture(unittest.TestCase):
+    """The 365 game is the source for the fixtures FotMob does not carry, so it has to prove it is the
+    same fixture before it writes anything."""
+
+    def _game(self, home, away):
+        return {'_read_at_utc': '2026-12-07T15:20:57Z', 'game': {
+            'homeCompetitor': {'name': home}, 'awayCompetitor': {'name': away},
+            'stageName': 'ربع النهائي', 'statusText': 'لم تبدأ', 'statusId': 1,
+            'venue': {'name': 'أكاديمية أسباير - ملعب 2', 'capacity': 1500, 'countryCode': 'qa'},
+            'officials': [{'name': 'Ismael Rosario Lopez Peñuelas'}]}}
+
+    def test_the_age_group_words_do_not_make_it_another_club(self):
+        self.assertTrue(b.name_close('إسبانيا', 'إسبانيا تحت 17'))
+        self.assertFalse(b.name_close('إسبانيا', 'فرنسا'))
+
+    def test_a_proved_game_fills_the_gaps_and_says_where_they_came_from(self):
+        doc = {'home_ar': 'إسبانيا', 'away_ar': 'الأرجنتين', 'absent': {'venue': 'no_source',
+                                                                       'referee': 'no_source',
+                                                                       'round': 'no_source'}}
+        b.fill_from_365(doc, self._game('إسبانيا تحت 17', 'الأرجنتين تحت 17'), 4905517)
+        self.assertEqual(doc['venue']['name_ar'], 'أكاديمية أسباير - ملعب 2')
+        self.assertEqual(doc['venue']['capacity'], 1500)
+        self.assertEqual(doc['venue']['provenance']['name_ar']['source'], b.S_365)
+        self.assertEqual(doc['referee']['name_latin'], 'Ismael Rosario Lopez Peñuelas')
+        self.assertIsNone(doc['referee']['name_ar'])       # no Arabic name is invented
+        self.assertEqual(doc['round']['value'], 'ربع النهائي')
+        self.assertEqual(doc['status_365']['value'], 'لم تبدأ')
+        for f in ('venue', 'referee', 'round'):
+            self.assertNotIn(f, doc['absent'])
+
+    def test_a_game_for_another_fixture_writes_nothing(self):
+        doc = {'home_ar': 'إسبانيا', 'away_ar': 'الأرجنتين', 'absent': {'venue': 'no_source'}}
+        b.fill_from_365(doc, self._game('فرنسا', 'البرازيل'), 1)
+        self.assertNotIn('venue', doc)
+        self.assertIn('venue_365', doc['absent'])
+
+    def test_a_field_another_source_stated_is_never_overwritten(self):
+        doc = {'home_ar': 'إسبانيا', 'away_ar': 'الأرجنتين', 'absent': {},
+               'venue': {'name_ar': 'ملعب من مصدر تاني', 'sources': []}}
+        b.fill_from_365(doc, self._game('إسبانيا تحت 17', 'الأرجنتين تحت 17'), 4905517)
+        self.assertEqual(doc['venue']['name_ar'], 'ملعب من مصدر تاني')
+
+    def test_a_source_that_did_not_answer_is_not_a_crash(self):
+        doc = {'home_ar': 'إسبانيا', 'away_ar': 'الأرجنتين', 'absent': {'venue': 'no_source'}}
+        b.fill_from_365(doc, {'error': 'URLError: timed out'}, 1)
+        self.assertNotIn('venue', doc)

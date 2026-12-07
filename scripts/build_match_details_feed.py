@@ -480,13 +480,19 @@ def main():
             yp = {'venue': pr.get('venue_ar'), 'referee': pr.get('referee_ar'),
                   'round': pr.get('round_ar')}
         ys_read_here = (pr.get('read_at_utc') if pr else None) or ys_read
-        probed = bool(lu or vr or yp or fg or pr)
+        # Owner 2026-12-07 (parent): `probed` is a fact about the fixture, not about this cycle. Reading it from
+        # this cycle's fetches alone made a row flip to not_probed when a page simply was not re-read, and it labelled
+        # absent fields not_probed on rows that carried data from the centre row and the team pages, none of which
+        # are in this expression. A page read once has been read, so the fact is carried forward and never lost.
+        probed_now = bool(lu or vr or yp or fg or pr)
+        prev_row = pick(prev_index, rec) or {}
+        probed = probed_now or bool(prev_row.get('probed'))
         # Owner 2026-12-07 (gate): the index's population is the fixtures something has been read for. A fixture
         # with nothing read at all is not indexed here, because the gate measures publication per indexed record
         # and an entry whose every field is not_probed only dilutes that measure. Growing the population is a
         # decision for the owner, not something to slip into a key-move commit; an entry that already exists keeps
         # being rebuilt, so nothing that was published disappears.
-        if not probed and not pick(prev_index, rec):
+        if not probed and not prev_row:
             unread += 1
             continue
 
@@ -628,6 +634,15 @@ def main():
             doc.pop('renderings')
         conflicts_total += len(doc.get('conflicts') or [])
 
+        # Owner 2026-12-07 (parent): a rebuild may not turn a published field into not_probed. If this build has no
+        # value for a field the previous index published, either a source lost it or a probe result was dropped -
+        # both are bugs, and both must stop the build instead of quietly relabelling themselves.
+        prev_has = prev_row.get('has') or {}
+        dropped = sorted(f for f in (doc.get('absent') or {}) if prev_has.get(f))
+        if dropped:
+            raise SystemExit('refusing to publish %s: the previous build published %s and this one has no value for '
+                             '%s. A field that disappears is a source or probe bug, not an absence.'
+                             % (mk, ', '.join(dropped), 'it' if len(dropped) == 1 else 'them'))
         index_rows[mk] = {
             'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
             'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),

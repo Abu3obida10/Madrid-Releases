@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """One served root file per matchday: lineups_YYYYMMDD.json, built from lineups_index.json and lineups/.
 
+Note for anyone auditing which files are generated (2026-12-07): the per-day name is composed at the call
+site, never written as a literal, so a scan that greps scripts and workflows for filenames reports all seven
+lineups_YYYYMMDD.json files as orphans with no builder. They are built here, they are in the worker servable
+list, and the app reads today and tomorrow from them. A composed filename is invisible to a literal scan.
+
 The app knows the date it is showing, so it builds the name itself and needs no index first. A new root name is
 servable without a worker deploy (measured 2026-12-07, see docs/publishing-rules.md).
 

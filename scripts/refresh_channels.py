@@ -290,6 +290,48 @@ def day_layer_window_is_current(window, today):
     return str(window[0]) <= today <= str(window[1])
 
 
+def reconcile_channel_kinds(feed):
+    """channel_kind says what the channel line is, and the registry says it - never the source that proposed it.
+
+    Owner 2026-12-07: measured across the table, 16 rows said app while the channel was a tv channel with a published
+    transponder (thmanyah1/2/3), 11 broadcast rows said tv where the registry has no transponder at all (seven
+    terrestrial channels, four package labels), and 177 rows carried null. A wrong or null kind is invisible until the
+    first filter is written over it, and then it hides data quietly instead of failing loudly.
+
+    Match row: tv when the card's own channel line is a tv channel that carries a transponder, terrestrial when the
+    registry says terrestrial, app only when the app is the only route, and 'none' when the row has no channel line at
+    all - a value that says itself rather than a null that says nothing. Broadcast row: the registry's kind for that
+    channel id. A label the registry does not carry keeps the kind it had and is named in the return value.
+    """
+    counts = {'tv': 0, 'app': 0, 'terrestrial': 0, 'none': 0, 'changed': 0, 'unresolved': []}
+    for m in feed.get('matches') or []:
+        pairs = m.get('pairs') or []
+        row_kind = None
+        for i, p in enumerate(pairs):
+            rec = registry_channel(p.get('channel_id') or p.get('channel') or '')
+            if not rec:
+                counts['unresolved'].append(p.get('channel'))
+                continue
+            kind = 'tv' if rec.get('satellites') else (rec.get('kind') or 'app')
+            if p.get('channel_kind') != kind:
+                p['channel_kind_previous'] = p.get('channel_kind')
+                p['channel_kind'] = kind
+                counts['changed'] += 1
+            if i == 0:
+                row_kind = kind
+        if row_kind is None:
+            row_kind = 'none' if not pairs else None
+            if row_kind is None:                     # a first pair the registry cannot name: use its own kind
+                row_kind = pairs[0].get('channel_kind')
+        if row_kind is None:
+            row_kind = 'none'
+        if m.get('channel_kind') != row_kind:
+            m['channel_kind'] = row_kind
+            counts['changed'] += 1
+        counts[row_kind] = counts.get(row_kind, 0) + 1
+    return counts
+
+
 def main(argv):
     path = os.path.join(ROOT, 'match_channels.json')
     feed = json.load(open(path))
@@ -378,10 +420,12 @@ def main(argv):
             k = (m.get('match_key') or '').split('|')[0]
             if re.match(r'^\d{4}-\d{2}-\d{2}$', k):
                 m['date'] = k
+    _kinds = reconcile_channel_kinds(feed)
+    print('channel_kind reconciled: %s, labels the registry cannot name: %d'
+          % ({k: v for k, v in _kinds.items() if k != 'unresolved'}, len(_kinds['unresolved'])))
     _changed, _stamp = feed_stamp.save_feed(path, feed)
     print('match_channels.json written, version marker %s (%s)' % (_stamp, 'moved' if _changed else 'unchanged'))
-    # ORDER IS LOAD-BEARING (owner's contract): write -> apply the ys channel layer -> fill channel_kind on the
-    # pairs the layer just added -> rebuild the alias/satellite layer -> publish. All in this one process, so the
+    # ORDER IS LOAD-BEARING (owner's contract): write -> apply the ys channel layer -> fill channel_kind on the    # pairs the layer just added -> rebuild the alias/satellite layer -> publish. All in this one process, so the
     # published file has exactly one writer and nothing downstream reads a half-built file.
     # channel_ys_layer.json is the CHANNELS lane's file: it writes it, this script only reads and applies it.
     # The ys fetch used to live in its own GitHub Action. That Action never fired once - 0 runs while every

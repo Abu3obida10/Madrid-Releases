@@ -6,6 +6,7 @@ when the content moves and leaves it alone when the write changes nothing, and t
 content differs from the committed copy while the marker stands still.
 """
 import json
+import datetime as dt
 import os
 import shutil
 import subprocess
@@ -86,3 +87,31 @@ class GateRefusesAFrozenMarker(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SameSecond(unittest.TestCase):
+    """Owner 2026-12-07: a one-second marker cannot describe two bodies, so in that collision it names one."""
+
+    def test_two_bodies_in_one_second_get_different_markers(self):
+        import json as _json
+        import tempfile
+        d = tempfile.mkdtemp()
+        f = os.path.join(d, 'x.json')
+        now = dt.datetime(2026, 12, 7, 10, 0, 0)
+        with open(f, 'w', encoding='utf-8') as fh:
+            _json.dump({'updated_at': '2026-12-07T10:00:00Z', 'rows': [1]}, fh)
+        changed, marker = feed_stamp.save_feed(f, {'updated_at': '2026-12-07T10:00:00Z', 'rows': [1, 2]}, now=now)
+        self.assertTrue(changed)
+        self.assertNotEqual(marker, '2026-12-07T10:00:00Z')
+        self.assertTrue(marker.startswith('2026-12-07T10:00:00Z'))
+
+    def test_an_unchanged_body_keeps_its_marker(self):
+        import json as _json
+        import tempfile
+        d = tempfile.mkdtemp()
+        f = os.path.join(d, 'y.json')
+        with open(f, 'w', encoding='utf-8') as fh:
+            _json.dump({'updated_at': '2026-12-07T10:00:00Z', 'rows': [1]}, fh)
+        changed, marker = feed_stamp.save_feed(f, {'rows': [1]}, now=dt.datetime(2026, 12, 7, 11, 0, 0))
+        self.assertFalse(changed)
+        self.assertEqual(marker, '2026-12-07T10:00:00Z')

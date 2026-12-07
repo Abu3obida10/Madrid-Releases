@@ -11,6 +11,7 @@ was fresh. A stamp that can lie is worse than a missing id, so every writer goes
 and the feed gate refuses a commit where the content moved and the marker did not.
 """
 import datetime as dt
+import hashlib
 import io
 import json
 import os
@@ -43,15 +44,26 @@ def save_feed(path, doc, now=None):
     before = _load(path)
     changed = before is None or body(before) != body(doc)
     if changed:
+        # owner 2026-12-07: the marker is one-second resolution, so a body written twice inside the same second
+        # would carry the same stamp as the body it replaced. In that collision only, the marker names the body
+        # it describes. Ordinary markers stay plain ISO instants.
+        if isinstance(before, dict) and any(before.get(f) == stamp for f in STAMP_FIELDS):
+            stamp = '%s#%s' % (stamp, hashlib.sha256(
+                json.dumps(body(doc), sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:8])
         for f in STAMP_FIELDS:
             doc[f] = stamp
     elif isinstance(before, dict):
-        # nothing changed, so the marker stays exactly where the last real change put it (or stays absent)
+        # nothing changed, so the marker stays exactly where the last real change put it (or stays absent),
+        # and the caller is told the marker that is now in the file rather than the clock it asked for
+        kept = None
         for f in STAMP_FIELDS:
             if f in before:
                 doc[f] = before[f]
+                kept = kept or before[f]
             else:
                 doc.pop(f, None)
+        if kept:
+            stamp = kept
     else:
         for f in STAMP_FIELDS:
             doc.pop(f, None)

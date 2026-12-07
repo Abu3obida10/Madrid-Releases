@@ -867,11 +867,18 @@ def main():
         'key_map': key_map,
         'unkeyed_fixtures': unkeyed,
     }
-    with open(out_path, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
+    # owner 2026-12-07: the marker describes the content. This writer used to stamp its own clock, so five body
+    # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
+    try:
+        from feed_stamp import save_feed
+    except ImportError:
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from feed_stamp import save_feed
+    _changed, _marker = save_feed(out_path, doc)
     withstats = sum(1 for m in doc['matches'] if m.get('stats'))
-    print('STATS_DONE rows %d | with stats %d | fetched %d | updated_at %s'
-          % (len(doc['matches']), withstats, fetched, NOW))
+    print('STATS_DONE rows %d | with stats %d | fetched %d | updated_at %s | changed %s'
+          % (len(doc['matches']), withstats, fetched, _marker, _changed))
     print('KEYMAP cumulative %d | this run %d' % (len(key_map), len(rekeyed)))
     print('DEDUP dropped %d duplicate fotmob id(s)' % len(dropped_dups))
     if dropped_no_time:

@@ -31,6 +31,28 @@ CONSUMERS = ('match_channels.json', 'match_stats.json', 'favorites_fixtures.json
 # Owner 2026-12-07: recorded by exact key, never as a count - a count would let a fixed row and a new broken one
 # cancel out. A fixed entry fails this guard too, so the list cannot go stale.
 KNOWN_FOREIGN = {
+    # 2026-12-07 (owner): nine match_stats rows now carry the key the app computes from their own
+    # home_team_id/away_team_id, because match_center gained those ids from a per-fixture read. The centre's
+    # own match_key on those fixtures is still a placeholder or a slug, so the app key is not a key the
+    # centre carries. Recorded here by exact key, each naming the centre key it belongs to.
+    ('match_stats.json', '2026-11-29|12:30|ys:582823|ys:67810243'):
+        '2026-11-29|12:30|h46a1eea3|h445df2ae',
+    ('match_stats.json', '2026-11-29|14:50|ys:59613672|ys:463259'):
+        '2026-11-29|14:50|hd933cda9|hc2e6b3bf',
+    ('match_stats.json', '2026-12-04|14:00|ys:201142|ys:1068865'):
+        '2026-12-04|14:00|hbfaef2fe|hff30c333',
+    ('match_stats.json', '2026-12-06|12:00|ys:67810243|ys:1896040'):
+        '2026-12-06|12:00|al-jeel|al-anwar',
+    ('match_stats.json', '2026-12-06|12:20|ys:463259|ys:101917'):
+        '2026-12-06|12:20|al-oruba|al-tai',
+    ('match_stats.json', '2026-12-06|12:35|ys:1793879|ys:59613672'):
+        '2026-12-06|12:35|al-ula|al-saqer',
+    ('match_stats.json', '2026-12-06|15:20|ys:1017737|ys:582759'):
+        '2026-12-06|15:20|jeddah-club|al-akhdoud',
+    ('match_stats.json', '2026-12-06|15:30|ys:7730|ys:10179'):
+        '2026-12-06|15:30|x0c85a8|x0bbe72',
+    ('match_stats.json', '2026-12-06|18:00|ys:102044|ys:320835'):
+        '2026-12-06|18:00|x80ca51|x784754',
     ('match_channels.json', '2026-12-03|23:00|ys:10077|ys:10089'):
         '2026-12-02|23:00|ys:10077|ys:10089',
 }

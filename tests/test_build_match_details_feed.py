@@ -614,3 +614,23 @@ class TheIndexAlwaysSaysHowManyValuesCameFromElsewhere(unittest.TestCase):
                                 {'source': 'venue', 'key': '2026-11-30|18:00|ys:1|ys:2'}]}
         self.assertEqual(b.mismatch_keys(doc),
                          ['2026-12-02|20:15|ys:10261|ys:10260', '2026-11-30|18:00|ys:1|ys:2'])
+
+
+class AFlaggedBlockCorrectsAStoppedRowWithoutUnstoppingIt(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a known-wrong stats block must not publish as verified even when the row is
+    stopped for another field, and a row with no published file has nothing to correct."""
+
+    def test_no_published_doc_means_no_correction(self):
+        self.assertIsNone(b.flag_stats_on_published('k', None, {'k': {'why': 'x', 'cited_id': '1'}}))
+        self.assertIsNone(b.flag_stats_on_published('other', {'stats': {'rows': [{'state': 'verified'}]}},
+                                                    {'k': {'why': 'x'}}))
+
+    def test_a_stopped_row_keeps_its_values_and_loses_only_verified(self):
+        pub = {'venue': {'name': 'Cairo Stadium'},
+               'stats': {'rows': [{'state': 'verified', 'n': 1}, {'state': 'id_unverified', 'n': 2}]}}
+        flags = {'k': {'why': 'the page is another match', 'cited_id': '5795612', 'page_title': 'Man Utd v Newcastle'}}
+        out = b.flag_stats_on_published('k', pub, flags, '2026-12-08T00:00:00Z')
+        self.assertEqual([r['state'] for r in out['stats']['rows']], ['id_mismatch', 'id_unverified'])
+        self.assertEqual(out['venue'], {'name': 'Cairo Stadium'})
+        self.assertTrue(out['stats_corrected_on_stopped_row'])
+        self.assertEqual(out['stats']['flagged']['cited_id'], '5795612')

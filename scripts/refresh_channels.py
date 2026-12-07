@@ -270,6 +270,21 @@ def main(argv):
         ys_channel_layer.apply_layer({})
     except Exception as e:  # a broken layer merge must not lose the rows that were just written
         print('ys layer apply failed: %s' % e)
+    # The live-feed.net TV guide is the second listing source. goal.com/ar's daily table covers a handful of
+    # competitions; the guide names the broadcaster (and the commentator where it knows one) for every match
+    # of the day, in one GET. Same contract as the ys layer above: the publisher fetches it here and applies
+    # it here, inside the one process that writes match_channels.json, and goal.com/ar keeps the value when
+    # the two disagree - the disagreement is recorded on the row, never merged silently.
+    try:
+        import channel_listing_layer
+        channel_listing_layer.maybe_fetch_in_cycle(1, 30)
+    except Exception as e:  # a fetch problem must not stop the publish that was already written
+        print('channel listing fetch round failed: %s' % e)
+    try:
+        import channel_listing_layer
+        channel_listing_layer.apply_layer({})
+    except Exception as e:  # a broken merge must not lose the rows that were just written
+        print('channel listing apply failed: %s' % e)
     try:
         feed = json.load(open(path))
         filled = 0

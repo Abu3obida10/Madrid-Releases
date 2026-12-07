@@ -81,6 +81,7 @@ runs when a capture is added, and its output is committed with the capture.
 | --- | --- | --- |
 | `match_channels.json` | **publisher only**, through `scripts/refresh_channels.py` (one process, one write chain) | the app, every downstream builder |
 | `channel_ys_layer.json` | **channels lane** (`ys_channel_layer.py` fetch mode) | the publisher, which applies it inside `refresh_channels.py` |
+| `channel_listing_layer.json` | **channels lane** (`channel_listing_layer.py` fetch mode) | the publisher, which applies it inside `refresh_channels.py` |
 | `channel_alias_ar.json`, `match_satellite_verified.json` | `build_match_sat_verified.py`, called by `refresh_channels.py` after the write | satellite lane |
 | `channel_sat_map.json`, `satellites.json`, `sat_frequencies.json` | channels lane | app |
 
@@ -93,6 +94,9 @@ Order inside `refresh_channels.py` (load-bearing, do not reorder):
    the file has one writer, so a field the app branches on is computed here);
 3. write `match_channels.json`;
 4. apply the ys channel layer (`ys_channel_layer.apply_layer`) - after the refresh, or the refresh erases it;
+4b. fetch and apply the second listing layer (`channel_listing_layer.maybe_fetch_in_cycle` then `apply_layer`) -
+   one GET of the live-feed.net TV guide per round, 30 minutes apart. goal.com/ar keeps the value when the two
+   disagree: the guide's value is added as a later pair and both values land in `broadcast_conflict`;
 5. fill `channel_kind` on the pairs the layer just added;
 6. `build_match_sat_verified.main()` in the same process;
 7. publish.

@@ -73,6 +73,18 @@ class Canonical(unittest.TestCase):
     def test_it_is_deterministic(self):
         self.assertEqual(json.dumps(B.build(), sort_keys=True), json.dumps(self.doc, sort_keys=True))
 
+    def test_a_renamed_competition_collapses_to_one_entry(self):
+        """Owner 2026-12-07 (parent): the alias list exists so a second spelling resolves to the first entry. A
+        matcher that never consults it makes the alias decorative, and a renamed competition appears twice - once
+        under each spelling - which nobody notices until someone counts."""
+        aliases = B.known_aliases()
+        self.assertEqual(aliases.get('CAF Confederation Cup'), 'كأس الكونفدرالية')
+        self.assertEqual(aliases.get('كأس الكونفدرالية'), 'كأس الكونفدرالية')
+        names = {e['name_ar'] for e in self.doc['competitions']}
+        twice = sorted(n for n in names if aliases.get(n, n) != n)
+        self.assertEqual(twice, [], 'a competition is served under a name another entry already lists as an alias: %r'
+                         % twice)
+
 
 if __name__ == '__main__':
     unittest.main()

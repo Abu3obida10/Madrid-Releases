@@ -22,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', 'competition_canonical.json')
 CENTER = os.path.join(ROOT, 'match_center.json')
 STANDINGS = os.path.join(ROOT, 'competition_standings.json')
+CANONICAL = os.path.join(ROOT, 'data', 'competition_canonical.json')
 PATCH = os.path.join(ROOT, 'data', 'competition_name_unification.json')
 
 # Variants the owner's own instruction settled on 2026-12-07 ("الدوري البرتغالي and الدوري البرتغالي الممتاز are two
@@ -42,6 +43,28 @@ def load(path, default=None):
         return default
 
 
+def known_aliases():
+    """Every name the committed registry already holds, mapped to the name it is an alias of.
+
+    A competition we have recorded under one name and listed a second spelling for is one competition. Reading the
+    record we already have is the whole point of keeping it.
+    """
+    out = {}
+    try:
+        entries = (load(CANONICAL, {}) or {}).get('competitions') or []
+    except (OSError, ValueError):
+        return out
+    for e in entries:
+        name = e.get('name_ar')
+        if not name:
+            continue
+        out.setdefault(name, name)
+        for a in e.get('aliases') or []:
+            if a:
+                out.setdefault(a, name)
+    return out
+
+
 def build():
     strings = sorted({m.get('competition_ar') for m in (load(CENTER, {}) or {}).get('matches') or []
                       if m.get('competition_ar')})
@@ -55,6 +78,13 @@ def build():
             if k != g.get('canonical'):
                 alias[k] = g['canonical']
                 why[k] = g.get('why') or 'listed as a spelling of %s' % g['canonical']
+    # Owner 2026-12-07 (parent): a name is not new until the entries we already hold say so. The alias list exists
+    # so a second spelling resolves to the first entry; a matcher that never consults it makes the alias decorative,
+    # and a renamed competition then appears twice - once under each spelling - which nobody notices until someone
+    # counts. The groups above win over this, so an explicit decision still beats a recorded alias.
+    for n, canon in known_aliases().items():
+        alias.setdefault(n, canon)
+
     comps, unresolved = {}, []
     for s in strings:
         canon = alias.get(s, s)

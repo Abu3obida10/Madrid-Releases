@@ -100,7 +100,7 @@ jobs:
             # never be older than the frequencies the repo carries.
             cp -f match_events.json /tmp/match_events_prev.json 2>/dev/null || true
             python3 scripts/build_match_events.py --existing /tmp/match_events_prev.json --center match_center.json \
-              --out match_events.json --report /tmp/match_events_report.json --limit 400
+              --out ./match_events.json --report /tmp/match_events_report.json --limit 400
             python3 scripts/derive_match_satellite.py --matches match_satellite_verified.json \
               --frequencies channels_frequencies.json --out /tmp/msv.json
             mv -f /tmp/msv.json match_satellite_verified.json

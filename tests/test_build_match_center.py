@@ -246,15 +246,28 @@ class ChannelRanks(unittest.TestCase):
 
 
 class YsReferee(unittest.TestCase):
-    """Owner 2026-12-07: the referee the ysscores page carries fills a row only where nothing else gave one."""
+    """Owner 2026-12-07 (parent): the referee the ysscores page carries fills a row, and may also correct one.
+
+    The rule used to be "fill only where nothing else gave one", so a referee the page had replaced could never
+    reach a row that already carried the old name - five rows on the served centre named a man the page had
+    dropped. The page owns the field: it replaces its own older value and keeps the one it replaced. It still may
+    not overwrite a name another lane read off a page.
+    """
 
     def test_an_empty_referee_is_filled(self):
         rec = centre_row()
         self.assertEqual(B.apply_ys_ref(rec, 'دانييلي دوفيري'), 1)
         self.assertEqual(rec['referee_ar'], 'دانييلي دوفيري')
 
-    def test_a_referee_from_another_source_is_never_overwritten(self):
+    def test_a_referee_with_no_record_of_where_it_came_from_is_replaced(self):
         rec = centre_row(referee_ar='حكم من مصدر تاني')
+        self.assertEqual(B.apply_ys_ref(rec, 'دانييلي دوفيري'), 1)
+        self.assertEqual(rec['referee_ar'], 'دانييلي دوفيري')
+        self.assertEqual(rec['referee_ar_previous'], 'حكم من مصدر تاني')
+
+    def test_a_referee_another_lane_read_off_a_page_is_not_overwritten(self):
+        rec = centre_row(referee_ar='حكم من مصدر تاني')
+        rec['referee_ar_provenance'] = {'source': 'match_channels', 'source_label': 'match_channels.json'}
         self.assertEqual(B.apply_ys_ref(rec, 'دانييلي دوفيري'), 0)
         self.assertEqual(rec['referee_ar'], 'حكم من مصدر تاني')
 

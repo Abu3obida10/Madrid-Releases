@@ -128,6 +128,22 @@ class PublishedFile(unittest.TestCase):
         self.rows = json.load(open(os.path.join(root, 'match_scorers.json'), encoding='utf-8'))['rows']
         self.centre = json.load(open(os.path.join(root, 'match_center.json'), encoding='utf-8'))['matches']
 
+    def test_the_published_contract_matches_the_code(self):
+        """Owner 2026-12-07 (parent): the contract is checked against the file that is served, not against the function
+        that builds it. needs_review reached the served file while the note named two states and the schema stayed 2,
+        so a reader of the note had no way to know what the value meant."""
+        root = os.path.join(os.path.dirname(__file__), '..')
+        doc = json.load(open(os.path.join(root, 'match_scorers.json'), encoding='utf-8'))
+        self.assertEqual(doc.get('schema'), M.SCHEMA)
+        note = doc.get('note') or ''
+        for state in M.SCORERS_STATES:
+            self.assertIn(state, note, state)
+        present = {r.get('scorers_state') for r in doc.get('rows') or [] if r.get('scorers_state')}
+        self.assertEqual(sorted(present - set(M.SCORERS_STATES)), [],
+                         'the served file carries a scorers_state the contract does not name')
+        for state in present:
+            self.assertIn(state, note, state)
+
     def test_every_row_carries_a_list_and_a_known_side(self):
         for r in self.rows:
             self.assertIsInstance(r.get('scorers'), list, r.get('match_key'))

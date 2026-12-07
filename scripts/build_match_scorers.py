@@ -49,7 +49,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'match_scorers.json')
 # 2: scorers is a list on every row and scorers_state carries the state (1 was the shape where a seeded row
 # carried null). The number is owned here, so a shape change cannot ship with the old number in the file.
-SCHEMA = 2
+SCHEMA = 3
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 PAGE = 'https://www.ysscores.com/ar/match/%s/x'
 
@@ -68,6 +68,14 @@ REASON_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timez
               '&userCountryId=21&sports=1&gameId=%s')
 DISALLOWED_EVENT_ID = 11
 CENTRE = os.path.join(ROOT, 'match_center.json')
+
+# The contract the file publishes about itself lives here, not in the file, so the note and the code cannot drift
+# apart. Owner 2026-12-07 (parent): a value that only exists in the data is a silent value - needs_review reached
+# the served file while the note named two states and the schema stayed 2, which is the third time that evening.
+SCORERS_STATES = ('parsed', 'not_parsed', 'needs_review')
+
+SHAPE_NOTE = ("SHAPE: scorers is a FLAT LIST on every row and is never null (match_center.json uses an object {home:[],away:[]} instead). The list does not say why it is empty, scorers_state does: scorers_state=parsed with scorers [] means the match was parsed and has no goals; scorers_state=not_parsed with scorers [] means no source has parsed this match yet and final_score may still show goals, so a match nobody has parsed is not a match that lost its scorers. Goal scorers per finished match for the selected clubs (the favourites are always included). Merged from ysscores + FilGoal events, assists via kooora pass. Nothing is guessed: an unnamed scorer is null, an unparsed match is scorers_state not_parsed. photo is a source-hosted URL. state per scorer: two_source_agree | single_source_ysscores | single_source_filgoal_only. Join by match_key or ys_match_id/filgoal_id. | 2026-12-06: empty scorer lists backfilled from the live feed (live_ticks.json?detail=1, 365 game detail); entries added this way carry state=live_ticks_365. | 2026-12-07: 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed, and the field is a list on every row. | 2026-12-07 (schema 3): scorers_state takes a third value, needs_review - the source disagrees with itself (the centre's goal list does not add up to its own score), so the row is held for a person instead of published. The three values are parsed | not_parsed | needs_review, and no other value is written.")
+
 LIVE = os.path.join(ROOT, 'match_live.json')
 TICKS = os.path.join(ROOT, 'live_ticks.json')
 
@@ -668,6 +676,9 @@ def main():
     a = ap.parse_args()
     doc = json.load(open(OUT, encoding='utf-8'))
     doc['schema'] = SCHEMA
+    # assigned, not setdefault: the note is part of the contract, and a contract that can only be written
+    # once is how the published shape ends up describing a file that no longer looks like that.
+    doc['note'] = SHAPE_NOTE
     prev_n = len(doc.get('rows') or [])
     keys = set(json.load(open(a.keys_file, encoding='utf-8'))) if a.keys_file else None
     before = content_signature(doc)

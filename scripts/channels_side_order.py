@@ -307,8 +307,12 @@ def run(channels, centre_rows, ys_ids, write=False):
             swapped.append({'from_key': row.get('sides_from_key'), 'match_key': row.get('match_key'),
                             'centre_key': centre_key,
                             'home': row.get('home'), 'away': row.get('away')})
-    # the rule travels with the file it governs, beside channel_state_rule and broadcast_scope_rule
-    channels.setdefault('match_state_rule', MATCH_STATE_RULE)
+    # The rule travels with the file it governs, beside channel_state_rule and broadcast_scope_rule. It is assigned,
+    # not setdefault: the key is already in the file from the first version, so setdefault meant the published contract
+    # could never change again - the ladder shipped in the code on 2026-12-07 while the served file kept telling every
+    # reader "a row that already carries a state is never overwritten". A contract that cannot be updated is not one.
+    if channels.get('match_state_rule') != MATCH_STATE_RULE:
+        channels['match_state_rule'] = MATCH_STATE_RULE
     return {'counts': counts, 'state_counts': state_counts, 'swapped': swapped, 'canon_tagged': tagged}
 
 

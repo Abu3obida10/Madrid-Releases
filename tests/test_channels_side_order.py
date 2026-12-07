@@ -266,6 +266,18 @@ class T(unittest.TestCase):
                                {'teams': [{'ys_team_id': 101667}, {'ys_team_id': None}]})
         self.assertEqual(ids, {'102049', '101667'})
 
+    def test_a_stale_published_rule_is_replaced(self):
+        """Owner 2026-12-07 (parent): the rule was written with setdefault, so once the file carried the first version
+        the contract could never change again - the served file still said "never overwritten" after the ladder
+        shipped. The rule the file carries has to be the rule the code enforces."""
+        channels = feed([dict(CHANNEL_ROWS[0])])
+        channels['match_state_rule'] = 'a row that already carries a state is never overwritten'
+        S.run(channels, CENTRE_ROWS, set())
+        self.assertEqual(channels['match_state_rule'], S.MATCH_STATE_RULE)
+        self.assertIn('finished is final', channels['match_state_rule'])
+        self.assertNotIn('A row that already carries a state is never overwritten', channels['match_state_rule'])
+        self.assertIn('never goes backwards', channels['match_state_rule'])
+
 
 if __name__ == '__main__':
     unittest.main()

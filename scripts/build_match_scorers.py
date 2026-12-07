@@ -412,10 +412,6 @@ def centre_scorer_rows(m, h, a):
                 'note': 'the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed'}
     home = sc.get('home') or []
     away = sc.get('away') or []
-    if len(home) != h or len(away) != a:
-        return {'rows': [], 'state': 'needs_review',
-                'note': ('the centre lists %d home and %d away goals against a %d-%d score, so its list disagrees '
-                         'with its own score and none of it is published' % (len(home), len(away), h, a))}
     out = []
     for side, goals in (('home', home), ('away', away)):
         for g in goals:
@@ -424,6 +420,20 @@ def centre_scorer_rows(m, h, a):
                         'photo': g.get('photo'), 'assist_ar': None,
                         'state': 'single_source_filgoal_only', 'unverified': False,
                         'audit_possible_flattened': False})
+    # A goal the centre prints twice is one goal here too, and the count check has to run on the list this file
+    # would publish. Checked on the raw lengths first, a duplicated goal passed: eight entries for a 6-2 score looked
+    # like eight goals, two of them were the same goal, and two real scorers were lost. Deduped, that row no longer
+    # adds up, so it is held for a person instead of published (owner's rule: nothing is guessed, and a list that
+    # disagrees with its own score is needs_review).
+    raw = len(out)
+    out = dedupe(out)
+    printed_twice = raw - len(out)
+    if (sum(1 for e in out if e['side'] == 'home') != h or sum(1 for e in out if e['side'] == 'away') != a):
+        return {'rows': [], 'state': 'needs_review',
+                'note': ('the centre lists %d home and %d away goals%s against a %d-%d score, so its list disagrees '
+                         'with its own score and none of it is published'
+                         % (len(home), len(away),
+                            (' (%d of them a goal printed twice)' % printed_twice) if printed_twice else '', h, a))}
     return {'rows': out, 'state': 'parsed', 'note': 'the goals are the ones the centre already carried'}
 
 
@@ -572,6 +582,33 @@ def normalize_scorers_lists(doc):
     return fixed
 
 
+def dedupe_published_rows(doc):
+    """A goal a row prints twice is one goal on the served file too, and the row then has to say so.
+
+    Owner 2026-12-07 (parent): four rows carried the same goal twice - Harry Boyes 17' twice on a 6-2, and the same
+    shape on three more - because the seed copied the centre's list as it stood and the length check ran before
+    dedupe. repair_from_centre skips a row that is already parsed, so those rows were never revisited. This pass is
+    the one that reaches them: the list is deduped, and because a deduped list no longer adds up to the row's own
+    final_score the row is held for a person (needs_review with an empty list, the same shape the centre path
+    publishes) instead of serving a duplicate as if it were a goal. Returns (doc, rows changed).
+    """
+    changed = 0
+    for row in doc.get('rows') or []:
+        scorers = row.get('scorers')
+        if not isinstance(scorers, list) or not scorers:
+            continue
+        kept = dedupe(scorers)
+        if len(kept) == len(scorers):
+            continue
+        dropped = len(scorers) - len(kept)
+        row['scorers'] = []
+        row['scorers_state'] = 'needs_review'
+        row['note'] = ('held for review at %s: the list carried %d goal(s) twice, so after removing the repeats it no '
+                       'longer adds up to its own final_score and none of it is published' % (now_utc(), dropped))
+        changed += 1
+    return doc, changed
+
+
 def content_signature(doc):
     """Everything but the stamps: a publish whose content did not change is not a publish."""
     return json.dumps({k: v for k, v in doc.items() if k not in ('updated_at', 'updated', 'note', 'refresh_note')},
@@ -685,6 +722,9 @@ def main():
     repaired = normalize_scorers_lists(doc)
     if repaired:
         print('repaired %d row(s) whose scorers was not a list (now [] with scorers_state kept)' % repaired)
+    doc, deduped_rows = dedupe_published_rows(doc)
+    if deduped_rows:
+        print('held %d row(s) for review: their list printed a goal twice' % deduped_rows)
     doc, rep = repair_from_centre(doc)
     if any(rep.values()):
         print('centre repair: %d row(s) parsed, %d held for review, %d team id(s) cleared from ys_match_id '

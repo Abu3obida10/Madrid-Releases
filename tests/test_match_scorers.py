@@ -120,6 +120,63 @@ class Merge(unittest.TestCase):
         self.assertEqual(out['rows'][0]['scorers'], dup)
 
 
+class CentreSeed(unittest.TestCase):
+    """The goals the centre already carries, copied into this file's own flat shape."""
+
+    def _row(self, home, away, score):
+        return {'match_key': '2026-12-05|15:00|ys:1|ys:2', 'date': '2026-12-05',
+                'competition_ar': 'كأس', 'home_ar': 'أ', 'away_ar': 'ب', 'status': 'finished',
+                'score': {'home': score[0], 'away': score[1]}, 'scorers': {'home': home, 'away': away}}
+
+    def test_a_goal_the_centre_prints_twice_is_not_published_twice(self):
+        # 6-2 with two goals printed twice: eight entries, six goals. The length check ran on the raw lists, so it
+        # passed and the duplicate went out with two real scorers missing. The list is deduped first now, it no
+        # longer adds up to the score, and the row is held for a person instead of published.
+        home = [{'player': 'Harry Boyes', 'minute': 17}, {'player': 'Harry Boyes', 'minute': 17},
+                {'player': 'Joe Grey', 'minute': 49}, {'player': 'Jovan Malcolm', 'minute': 55},
+                {'player': 'Jovan Malcolm', 'minute': 55}, {'player': 'Ollie Pearce', 'minute': 11}]
+        away = [{'player': 'Josh Williams', 'minute': 65}, {'player': 'Elliot Embleton', 'minute': 90}]
+        got = M.centre_scorer_rows(self._row(home, away, (6, 2)), 6, 2)
+        self.assertEqual(got['state'], 'needs_review')
+        self.assertEqual(got['rows'], [])
+        self.assertIn('printed twice', got['note'])
+
+    def test_a_clean_list_still_parses(self):
+        got = M.centre_scorer_rows(
+            self._row([{'player': 'A', 'minute': 11}, {'player': 'B', 'minute': 49}],
+                      [{'player': 'C', 'minute': 65}], (2, 1)), 2, 1)
+        self.assertEqual(got['state'], 'parsed')
+        self.assertEqual(len(got['rows']), 3)
+
+    def test_a_list_shorter_than_the_score_is_still_needs_review(self):
+        got = M.centre_scorer_rows(self._row([{'player': 'A', 'minute': 11}], [], (2, 0)), 2, 0)
+        self.assertEqual(got['state'], 'needs_review')
+
+
+class PublishedDedupe(unittest.TestCase):
+    """The pass that reaches a row the seed already published."""
+
+    def test_a_row_that_prints_a_goal_twice_is_held_not_served(self):
+        doc = {'rows': [{'match_key': 'k', 'scorers_state': 'parsed', 'final_score': [2, 0],
+                         'scorers': [{'side': 'home', 'player_name_ar': 'أحمد', 'minute': 10, 'type': 'normal'},
+                                     {'side': 'home', 'player_name_ar': 'أحمد', 'minute': 10, 'type': 'normal'}]}]}
+        got, changed = M.dedupe_published_rows(doc)
+        self.assertEqual(changed, 1)
+        row = got['rows'][0]
+        self.assertEqual(row['scorers'], [])
+        self.assertEqual(row['scorers_state'], 'needs_review')
+        self.assertIn('twice', row['note'])
+
+    def test_a_row_without_a_repeat_is_left_alone(self):
+        doc = {'rows': [{'match_key': 'k', 'scorers_state': 'parsed', 'final_score': [2, 0],
+                         'scorers': [{'side': 'home', 'player_name_ar': 'أحمد', 'minute': 10, 'type': 'normal'},
+                                     {'side': 'home', 'player_name_ar': 'سامي', 'minute': 44, 'type': 'normal'}]}]}
+        got, changed = M.dedupe_published_rows(doc)
+        self.assertEqual(changed, 0)
+        self.assertEqual(len(got['rows'][0]['scorers']), 2)
+        self.assertEqual(got['rows'][0]['scorers_state'], 'parsed')
+
+
 class PublishedFile(unittest.TestCase):
     """The file the worker serves."""
 

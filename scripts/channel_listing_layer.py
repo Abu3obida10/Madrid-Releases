@@ -54,6 +54,7 @@ LAYER = os.path.join(ROOT, 'pipeline', 'channel_listing_layer.json')
 # file the app serves. Nothing outside refresh_channels.py needs it.
 FETCH_STATE = os.path.join(ROOT, 'pipeline', 'channel_listing_state.json')
 FETCH_LOG = os.path.join(ROOT, 'pipeline', 'channel_listing_fetch_log.json')
+REGISTRY = os.path.join(ROOT, 'channels_frequencies.json')
 
 SOURCE_URL = 'https://live-feed.net/tv-guide'
 SOURCE_NAME = 'live-feed.net/tv-guide'
@@ -284,6 +285,37 @@ def channel_key(name):
             seen.add(w)
             out.append(w)
     return ' '.join(out)
+
+
+def registry_index():
+    """folded registry name -> channel_id, from the registry and nothing else.
+
+    Owner 2026-12-07 (parent): this replaces writing channel_key(name) into channel_id. channel_key is the
+    identity used to compare two names and it drops the word sport on purpose, so as an id it invented
+    `sharjah 2` for «Sharjah Sports 2» - a value that is not a registry key and named nothing. An id comes from
+    the registry or it is null; a name that folds to two different registry channels is ambiguous and stays
+    null rather than picking one.
+    """
+    idx, clash = {}, set()
+    try:
+        rows = json.load(open(REGISTRY, encoding='utf-8')).get('channels') or []
+    except Exception:  # noqa: BLE001 - no registry, no id: a row keeps a null id rather than a guess
+        return {}
+    for c in rows:
+        cid = c.get('channel_id')
+        if not cid:
+            continue
+        for s in [cid, c.get('channel_ar'), c.get('ledger_name')] + list(c.get('aliases_ar') or []):
+            k = channel_key(s)
+            if not k:
+                continue
+            if idx.get(k, cid) != cid:
+                clash.add(k)
+            else:
+                idx.setdefault(k, cid)
+    for k in clash:
+        idx.pop(k, None)
+    return idx
 
 
 def channel_ar(name):
@@ -561,6 +593,7 @@ def apply_layer(args=None):
     filled = conflicts = agreed = missed = already = 0
     changed = False
     conflict_rows, filled_rows = [], []
+    ids = registry_index()
     for rec in layer['matches']:
         ch = (rec.get('channel') or '').strip()
         if not ch:
@@ -570,11 +603,16 @@ def apply_layer(args=None):
             missed += 1
             continue
         incumbent, inc_source = incumbent_of(row)
+        cid = ids.get(channel_key(ch))
         pair = {'channel': ch, 'commentator': rec.get('commentator') or None,
                 'sources': ['%s (read %s)' % (SOURCE_NAME, rec.get('read_at'))], 'platform': None,
                 'tags': [{'origin': 'tvguide', 'source': SOURCE_NAME}],
                 'origin': 'tvguide', 'origin_set': ['tvguide'],
-                'source_label': SOURCE_NAME, 'channel_id': channel_key(ch)}
+                'source_label': SOURCE_NAME, 'channel_id': cid}
+        if cid is None:
+            # an id comes from the registry or it is null. This used to be channel_key(ch), which folded
+            # «Sharjah Sports 2» to `sharjah 2` and published a key that named nothing (owner 2026-12-07).
+            pair['channel_id_state'] = 'no exact registry match for this channel name'
         if incumbent:
             if channel_key(incumbent) == channel_key(ch):
                 agreed += 1

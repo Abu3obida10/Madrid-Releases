@@ -233,5 +233,29 @@ class BuildLayer(unittest.TestCase):
         self.assertTrue(all(d['reason'] for d in layer['dropped']))
 
 
+class RegistryIdentityTests(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a channel id comes from the registry or it is null.
+
+    channel_key folds 'sports' to 'sport' and then drops it, because it exists to compare two names. Writing it
+    into channel_id published `sharjah 2` for «Sharjah Sports 2» - not a registry key, and it named nothing, so
+    the row looked identified while pointing at a channel that does not exist.
+    """
+
+    def test_the_folded_name_resolves_to_the_registry_id(self):
+        idx = cl.registry_index()
+        for name in ('Sharjah Sports 2', 'Sharjah Sport 2', 'الشارقة الرياضية 2'):
+            self.assertEqual(idx.get(cl.channel_key(name)), 'sharjahsport2', name)
+
+    def test_a_name_the_registry_does_not_carry_has_no_id(self):
+        idx = cl.registry_index()
+        self.assertIsNone(idx.get(cl.channel_key('Some Channel Nobody Lists 9')))
+
+    def test_a_folded_key_can_never_be_an_id(self):
+        ids = set(cl.registry_index().values())
+        self.assertNotIn('sharjah 2', ids)
+        for cid in ids:
+            self.assertNotIn(' ', cid, cid)
+
+
 if __name__ == '__main__':
     unittest.main()

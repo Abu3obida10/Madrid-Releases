@@ -59,6 +59,7 @@ def predicted_block(row):
         s = s or {}
         return {
             "team_name_ar": s.get("team_name_ar"), "status": s.get("status"),
+            "source": s.get("source"),
             "status_label_ar": s.get("status_label_ar") or "متوقعة", "status_source_ar": s.get("status_source_ar"),
             "formation": s.get("formation"), "single_source": s.get("single_source"), "sources_seen": s.get("sources_seen"),
             "starters": [{k: p.get(k) for k in ("player_id", "shirt_number", "name_ar", "name_latin", "position",
@@ -67,9 +68,21 @@ def predicted_block(row):
                       for p in s.get("bench") or []],
         }
     h, a = row.get("home") or {}, row.get("away") or {}
+    src = row.get("source") or h.get("source") or a.get("source") or "365scores"
+    # Owner 2026-12-07 (parent): the sides are merged independently - SofaScore fills a side only where 365 has
+    # none - so one block can carry one side from each source. The block keeps the row's source and each side
+    # names its own, and a mixed block says so in its note rather than wearing one source's label for both.
+    h_src, a_src = h.get("source") or src, a.get("source") or src
+    if h_src != a_src:
+        note = ("predicted XI assembled from two sources (%s home, %s away), not the team sheet; "
+                "a side can change on its own source hours before kickoff" % (h_src, a_src))
+    elif src == "sofascore":
+        note = "predicted XI from SofaScore, not the team sheet; SofaScore carries no pitch coordinates"
+    else:
+        note = "predicted XI, not the team sheet: it can change on the same source hours before kickoff"
     return {"checked_at": row.get("checked_at"), "first_seen_utc": h.get("first_seen_utc") or a.get("first_seen_utc"),
-            "source": "365scores", "source_url": h.get("source_url") or a.get("source_url"),
-            "note": "predicted XI, not the team sheet: it can change on the same source hours before kickoff",
+            "source": src, "source_url": h.get("source_url") or a.get("source_url"),
+            "note": note,
             "home": side(h), "away": side(a)}
 
 

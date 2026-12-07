@@ -834,6 +834,16 @@ def relabel_seeded_states(rows):
     return n
 
 
+def seeded_label(rec):
+    """What a row seeded from a channels row says about itself: the two words the stub relabel already uses.
+
+    `seeded_from_channel_scored` when it carries a score with a source, `seeded_from_channel` when it does not.
+    """
+    sc = rec.get('score') or {}
+    scored = bool(sc.get('source')) and sc.get('home') is not None and sc.get('away') is not None
+    return 'seeded_from_channel_scored' if scored else 'seeded_from_channel'
+
+
 def normalise_statuses(rows, now):
     """Apply the app's vocabulary to every row, and return what could not be settled.
 
@@ -1773,6 +1783,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     out = []
     for old in prev_rows:
         rec = dict(old)
+        # Owner 2026-12-07 (parent): a provenance field filled on some rows and null on others looks trustworthy
+        # and is not. A row that exists because a channels row did says so on every pass, scored or not - the same
+        # two words the stub relabel already uses, so no new vocabulary arrives on the screen.
+        if not rec.get('state') and rec.get('source') == 'match_channels_projection':
+            rec['state'] = seeded_label(rec)
         ch = ch_for.get(id(old))
         lv = live_for.get(id(old))
         if ch:
@@ -1822,7 +1837,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         # corroboration label, and it goes to kickoff_state instead of a field the app switches on.
         rec['status'] = ch.get('match_state')
         rec['kickoff_state'] = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
-        rec['state'] = ch.get('state_default')
+        # a row added here exists because a channels row did, so it says that even when the channels row carries
+        # no state_default (owner 2026-12-07): the null it used to write is what made the field look untrustworthy
+        rec['state'] = ch.get('state_default') or 'seeded_from_channel'
         rec['source'] = 'match_channels_projection'
         rec['scorers'] = {'home': [], 'away': []}
         rec['legacy_keys'] = [a for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])) if a] or None

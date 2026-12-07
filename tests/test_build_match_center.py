@@ -112,6 +112,26 @@ class T(unittest.TestCase):
         self.assertEqual(out['matches'][1]['match_key'], '2026-12-06|19:00|ys:1|ys:2')
         self.assertEqual(out['matches'][1]['status'], 'not_started')
 
+    def test_a_channel_projection_row_with_no_state_is_labelled_seeded_from_channel(self):
+        # Owner 2026-12-07 (parent): 23 rows on the served centre were projections of a channels row and carried
+        # state null, because the channels row carried no state_default. The writer fills it now, every pass.
+        prev = centre_row(state=None, source='match_channels_projection')
+        out, _ = self.build([prev], live=[])
+        self.assertEqual(out['matches'][0]['state'], 'seeded_from_channel')
+
+    def test_a_channel_projection_row_with_a_sourced_score_says_scored(self):
+        proof = {'home': 2, 'away': 1, 'source': 'filgoal', 'as_of': '2026-12-05T23:06:52Z',
+                 'verified_url': 'https://www.filgoal.com/matches/1', 'verified_at': '2026-12-05T19:00:00Z'}
+        prev = centre_row(state=None, source='match_channels_projection', status='finished',
+                          score=proof, score_home=2, score_away=1)
+        out, _ = self.build([prev], live=[])
+        self.assertEqual(out['matches'][0]['state'], 'seeded_from_channel_scored')
+
+    def test_a_row_that_already_carries_a_state_is_not_relabelled(self):
+        prev = centre_row(state='two_source_agree', source='match_channels_projection')
+        out, _ = self.build([prev], live=[])
+        self.assertEqual(out['matches'][0]['state'], 'two_source_agree')
+
     def test_a_row_with_no_live_row_keeps_its_published_state_and_proof(self):
         proof = {'home': 2, 'away': 1, 'source': 'filgoal', 'as_of': '2026-12-05T23:06:52Z',
                  'verified_url': 'https://www.filgoal.com/matches/1', 'verified_at': '2026-12-05T19:00:00Z'}

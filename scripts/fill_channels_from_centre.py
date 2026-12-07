@@ -70,7 +70,9 @@ def from_centre(r):
         'kickoff_sources': {'match_center': kick} if kick else {},
         'status': 'single-source',
         'status_ar': None,
-        'state_default': None,
+        # owner 2026-12-07: a row that exists because a centre row did carries its provenance from the start,
+        # so a reader never sees a provenance field that is filled on some rows and null on others
+        'state_default': 'seeded_from_channel',
         'match_state': None,
         # one identity for every lane: scripts/match_identity.py writes both strings
         'canon': M.canon_key(kick, hc, ac),

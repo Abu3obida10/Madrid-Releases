@@ -634,3 +634,35 @@ class AFlaggedBlockCorrectsAStoppedRowWithoutUnstoppingIt(unittest.TestCase):
         self.assertEqual(out['venue'], {'name': 'Cairo Stadium'})
         self.assertTrue(out['stats_corrected_on_stopped_row'])
         self.assertEqual(out['stats']['flagged']['cited_id'], '5795612')
+
+
+class TheCitationComesFromTheMap(unittest.TestCase):
+    """Owner 2026-12-08 (parent): rebuild every cited id from the map; where the map has no id the citation goes."""
+
+    def _block(self, fotmob_id):
+        return {'rows': [{'key': 'possession', 'state': 'verified', 'sources': [
+            {'source': 'FotMob', 'url': 'https://www.fotmob.com/match/%s' % fotmob_id},
+            {'source': 'YSscores', 'url': 'https://www.ysscores.com/ar/match/%s/x' % fotmob_id}]}]}
+
+    def test_a_cited_id_is_replaced_by_the_proven_one(self):
+        out, cit = b.rebuild_citations(self._block('5795612'), '5795543')
+        urls = [s['url'] for s in out['rows'][0]['sources']]
+        self.assertEqual(urls[0], 'https://www.fotmob.com/match/5795543')
+        self.assertEqual(out['rows'][0]['sources'][0]['id_corrected_from'], '5795612')
+        self.assertEqual(cit['corrected'], [{'from': '5795612', 'to': '5795543'}])
+
+    def test_the_ysscores_url_is_never_rewritten(self):
+        out, _ = b.rebuild_citations(self._block('5795612'), '5795543')
+        self.assertEqual(out['rows'][0]['sources'][1]['url'],
+                         'https://www.ysscores.com/ar/match/5795612/x')
+
+    def test_no_proven_id_drops_the_citation_and_says_so(self):
+        out, cit = b.rebuild_citations(self._block('5795612'), '')
+        self.assertEqual([s['source'] for s in out['rows'][0]['sources']], ['YSscores'])
+        self.assertEqual(cit['dropped'], 1)
+        self.assertIn('no proven fotmob id', cit['reason'])
+
+    def test_nothing_to_change_is_not_recorded(self):
+        out, cit = b.rebuild_citations(self._block('5795543'), '5795543')
+        self.assertIsNone(cit)
+        self.assertNotIn('citations', out)

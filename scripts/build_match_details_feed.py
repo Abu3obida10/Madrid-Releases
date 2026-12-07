@@ -1051,6 +1051,52 @@ def stats_block(st):
     return {'rows': rows, 'source': S_STATS, 'read_at_utc': st.get('updated_at')}
 
 
+FOTMOB_MATCH_URL = re.compile(r'fotmob\.com/match/(\d+)')
+
+
+def rebuild_citations(block, proven_id):
+    """Every fotmob citation comes from the map, never from the id that happened to be on the url.
+
+    Owner 2026-12-08 (parent): "Rebuild every cited id in match_details from the map rather than from the number
+    that was there. Where the map has no id, the citation goes and the block says so." The map is the only
+    statement about which fotmob page belongs to this fixture: it read the page and found this fixture's two teams
+    and kickoff on it. A source entry citing another id was read from another match's page, so its id is rewritten
+    to the proven one and the old id is kept beside it, or the entry goes when the map has nothing to prove.
+
+    This runs after the id checks, which have to see the id the block actually cited, and it never touches a
+    ysscores url: that is a different id space the fotmob map cannot speak to.
+    """
+    if not block:
+        return block, None
+    corrected = []
+    dropped = 0
+    for row in block.get('rows') or []:
+        kept = []
+        for s in row.get('sources') or []:
+            m = FOTMOB_MATCH_URL.search(str(s.get('url') or ''))
+            if not m:
+                kept.append(s)
+                continue
+            old = m.group(1)
+            if not proven_id:
+                dropped += 1
+                continue
+            if old != proven_id:
+                s = dict(s, url='https://www.fotmob.com/match/%s' % proven_id, id_corrected_from=old)
+                corrected.append({'from': old, 'to': proven_id})
+            kept.append(s)
+        row['sources'] = kept
+    if not corrected and not dropped:
+        return block, None
+    block['citations'] = {
+        'rule': 'the fotmob id is the one data/fotmob_match_ids.json proves for this fixture',
+        'corrected': corrected,
+        'dropped': dropped,
+        'reason': None if proven_id else 'the id map has no proven fotmob id for this fixture, so the page this '
+                                         'block cited is not published as a source'}
+    return block, block['citations']
+
+
 def main():
     write = '--write' in sys.argv
     limit = None
@@ -1334,6 +1380,7 @@ def main():
                                            'checked_at_utc': (stats_id_flags_doc or {}).get('checked_at_utc'),
                                            'effect': 'rows that said verified now say id_mismatch'}
                 doc['stats_flagged_fields_dropped'] = wrong_page_fields(doc, fl.get('cited_id'))
+            doc['stats'], _cit = rebuild_citations(doc['stats'], _map_id)
         gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
         gb, merged_rows = goals_merge(gb)
         kept, goals_absent_reason = goals_reconcile(gb, rec.get('score'))

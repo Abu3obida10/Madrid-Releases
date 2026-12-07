@@ -65,9 +65,17 @@ jobs:
         # can repair, and a gate that fails on them every run is a gate people learn to ignore.
         env:
           BEFORE: ${{ github.event.before }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          # a push is audited over exactly the commits it added; anything else falls back to a five-commit window
-          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+          # Owner 2026-12-07 17:30Z: a push is audited over exactly the commits it added. Under workflow_run there is
+          # no event.before, so this fell back to a fixed five-commit window of HEAD - which re-read the same four
+          # old commits on every centre run and could only clear when they aged out. A gate that stays red on history
+          # nobody can change teaches everyone to ignore it. The lane run's own head commit is what that run pushed,
+          # so the audit now covers it and nothing older.
+          if [ -n "$RUN_SHA" ] && git rev-parse --verify -q "${RUN_SHA}^" >/dev/null; then
+            echo "auditing the commits behind $RUN_SHA"
+            python3 scripts/stamp_audit.py --since "$(git rev-parse "${RUN_SHA}^")"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
             python3 scripts/stamp_audit.py --since "$BEFORE"
           else
             python3 scripts/stamp_audit.py --depth 5

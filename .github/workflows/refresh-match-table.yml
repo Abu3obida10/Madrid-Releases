@@ -74,7 +74,11 @@ jobs:
           # 2026-12-07: this loop used to merge on a lost race, and the builder ran once before it, so a mangled
           # merge was amended into the commit and pushed. A generated file has no merge: a lost race now throws the
           # build away and re-runs the builder on the new base, which is the only way to get a whole table back.
-          for i in 1 2 3; do
+          # Owner 2026-12-07 17:30Z: three attempts with no backoff, and two of the three losses in run 47878526621
+          # were a hand push landing one second earlier. Six attempts with the same 5/10/20/30/60 backoff
+          # refresh-centre uses, and the last line names what the remote actually said instead of a bare exit 1.
+          for i in 1 2 3 4 5 6; do
+            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
             if [ "$i" -gt 1 ]; then
               git fetch -q origin main && git reset -q --hard origin/main
               python3 scripts/stage_guard.py --snapshot
@@ -87,10 +91,13 @@ jobs:
             python3 scripts/stage_guard.py --check
             git commit -qm "tables: standings from 365scores through the table maps"
             # a refusal here is a lost race, not a broken build: fall through to the reset-and-rebuild branch
-            if python3 scripts/stage_guard.py --check-commit HEAD && git push origin HEAD:main; then
+            if python3 scripts/stage_guard.py --check-commit HEAD && git push origin HEAD:main > /tmp/push.out 2>&1; then
+              cat /tmp/push.out
               python3 scripts/push_verify.py --files match_table.json league_table_map.json team_name_map.json state.json
               exit 0
             fi
-            sleep 5
+            echo "push raced; discarding this build and rebuilding on the new base"
+            echo "   the last push said: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           done
+          echo "::error::match table could not push after 6 attempts: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1

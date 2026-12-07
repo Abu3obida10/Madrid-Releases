@@ -215,8 +215,12 @@ def main():
             shown = nm
             if not resolved_by:
                 if nm in map_unresolved:
-                    # a name the map deliberately refuses to resolve wins over every fallback
-                    cid = "no-id:" + nm
+                    # a name the map deliberately refuses to resolve wins over every fallback. The key is
+                    # internal only: it keeps two unresolved names apart inside this loop and is never
+                    # published as a channel_id (owner 2026-12-07: "no-id:MBC" was a fabricated id in an id
+                    # field, which any consumer keying on channel_id reads as a real channel that it cannot
+                    # find). An unresolved row publishes channel_id null and keeps its name in channel.
+                    cid = "unresolved:" + nm
                 elif nm in name_map and name_map[nm]:
                     cid, resolved_by = name_map[nm], "channel_id_map.json"
                 elif str(cid) in name_map and name_map[str(cid)]:
@@ -229,7 +233,7 @@ def main():
                             break
                     if not resolved_by:
                         if not cid:
-                            cid = "no-id:" + nm
+                            cid = "unresolved:" + nm
                         elif str(cid) not in channel_meta:
                             # a carried id the registry does not know: try its name, else keep the id for the
                             # evidence string so the row says which id failed
@@ -287,7 +291,7 @@ def main():
                 rows.append({
                     "channel": meta[cid]["channel"],
                     "channel_source_name": meta[cid].get("channel_source_name"),
-                    "channel_id": cid,
+                    "channel_id": None if str(cid).startswith("unresolved:") else cid,
                     "access": access,
                     "access_evidence": evidence,
                     "satellite": None,
@@ -308,10 +312,12 @@ def main():
                     app_only_published.add(cid)
                 else:
                     unknown_rows += 1
-                    unknown_published.add(cid)
+                    unknown_published.add(meta[cid]["channel"] if str(cid).startswith("unresolved:") else cid)
                 if cid not in dropped:
-                    dropped[cid] = (f"no publishable satellite line; published as access:{access} "
-                                    "with no tuning numbers")
+                    # the published summary names the channel the way the row does: by its name when it has no id
+                    dropped_name = meta[cid]["channel"] if str(cid).startswith("unresolved:") else cid
+                    dropped[dropped_name] = (f"no publishable satellite line; published as access:{access} "
+                                             "with no tuning numbers")
                 continue
             published_channels.add(cid)
             for ln in lines:

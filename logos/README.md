@@ -5,6 +5,14 @@ One file per channel in `channels_frequencies.json` that carries a satellite lin
 logo came from, the page and image URL, what the source calls the channel, and the evidence that ties them together.
 `provenance.md` is the same record for reading.
 
+## How the app finds these
+
+`provenance.json` carries `base_url`, the raw GitHub URL of this directory on the branch the app trusts, and each
+channel carries `logo_file` relative to it. One URL per channel, no worker involvement: a new logo here never needs
+the worker's own file list to learn about a new directory. The provenance file itself is read from the same place
+(`/logos/provenance.json` on that branch). A channel with no `logo_file` has no logo and gets no image - never a broken
+one. Checked 2026-12-07: the png returns `200 image/png` and this file returns `200`.
+
 ## What the statuses mean
 
 - `verified_official` - the logo came from the channel's or the broadcaster's own surface (official site, press or

@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T16:51:06Z",
+ "updated_at": "2026-12-07T17:03:39Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -39851,7 +39851,7 @@
     "competition_ar": "دوري أبطال آسيا للنخبة",
     "maps_to": "دوري أبطال آسيا للنخبة"
    },
-   "read_at_utc": "2026-12-07T16:51:05.451Z",
+   "read_at_utc": "2026-12-07T17:03:38.745Z",
    "score_home": 3,
    "score_away": 2,
    "source_url": "https://www.filgoal.com/matches/376743",
@@ -39875,7 +39875,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T16:51:05.451Z",
+    "as_of": "2026-12-07T17:03:38.745Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -39892,7 +39892,7 @@
    "home_team_id_source": "canon ys:101919",
    "away_team_id_source": "canon ys:101904",
    "canon": "2026-12-07T16:00:00Z|ys:101919|ys:101904",
-   "stadium_ar": "ملعب برينسي محمد بين فاهد",
+   "stadium_ar": "ستادي دو بايس دي تشارليروي",
    "referee_ar": "عمار محفوظ",
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": "الكأس 5",
@@ -39930,7 +39930,7 @@
    },
    "score_home": 2,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T16:51:05.451Z",
+   "read_at_utc": "2026-12-07T17:03:38.745Z",
    "minute": 45,
    "status_note": "45'",
    "scorers": {
@@ -39949,7 +39949,8 @@
      }
     ],
     "away": []
-   }
+   },
+   "stadium_ar_previous": "ملعب برينسي محمد بين فاهد"
   },
   {
    "match_key": "2026-12-07|16:00|ys:102111|ys:8577",
@@ -39969,7 +39970,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-07T16:51:05.451Z",
+    "as_of": "2026-12-07T17:03:38.745Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -39981,7 +39982,7 @@
    "home_team_id_source": "canon ys:102111",
    "away_team_id_source": "correction ys:8577 https://www.ysscores.com/ar/team/8577/Al-Ittihad-Club",
    "canon": "2026-12-07T16:00:00Z|ys:102111|ys:8577",
-   "stadium_ar": "ملعب زابيل",
+   "stadium_ar": "ملعب دايو واسابي ستاين",
    "referee_ar": "يوسوكي أراكي",
    "legacy_keys": [
     "2026-12-07|16:00|xa3e6a8|xe7dfeb",
@@ -40023,9 +40024,9 @@
    },
    "score_home": 2,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T16:51:05.451Z",
-   "minute": 45,
-   "status_note": "45'",
+   "read_at_utc": "2026-12-07T17:03:38.745Z",
+   "minute": 46,
+   "status_note": "46'",
    "scorers": {
     "home": [
      {
@@ -40042,7 +40043,8 @@
      }
     ],
     "away": []
-   }
+   },
+   "stadium_ar_previous": "ملعب زابيل"
   },
   {
    "match_key": "2026-12-07|18:15|ys:101614|ys:102145",
@@ -44138,8 +44140,8 @@
    "status_raw": "single-source",
    "commentator_state": null,
    "postponed_reason_ar": "تأجيل مباراة الدورة التاسعة من البطولة الوطنية الاحترافية",
-   "postponed_source_label": "Le360",
-   "postponed_source_url": null,
+   "postponed_source_label": "Le360 + hayasport",
+   "postponed_source_url": "https://hayasport.elkhabariya.com/botola-pro-matchday-9-four-matches-postponed/",
    "postponed_source_date": "2026-12-05",
    "postponed_announced_date": null,
    "postponed_recorded_at": "2026-12-07T13:56:00Z",
@@ -44214,8 +44216,8 @@
    "status_raw": "single-source",
    "commentator_state": null,
    "postponed_reason_ar": "تأجيل مباراة الدورة التاسعة من البطولة الوطنية الاحترافية",
-   "postponed_source_label": "Le360",
-   "postponed_source_url": null,
+   "postponed_source_label": "Le360 + hayasport",
+   "postponed_source_url": "https://hayasport.elkhabariya.com/botola-pro-matchday-9-four-matches-postponed/",
    "postponed_source_date": "2026-12-05",
    "postponed_announced_date": null,
    "postponed_recorded_at": "2026-12-07T13:56:00Z",
@@ -44290,8 +44292,8 @@
    "status_raw": "single-source",
    "commentator_state": null,
    "postponed_reason_ar": "تأجيل مباراة الدورة التاسعة من البطولة الوطنية الاحترافية",
-   "postponed_source_label": "Le360",
-   "postponed_source_url": null,
+   "postponed_source_label": "Le360 + hayasport",
+   "postponed_source_url": "https://hayasport.elkhabariya.com/botola-pro-matchday-9-four-matches-postponed/",
    "postponed_source_date": "2026-12-05",
    "postponed_announced_date": null,
    "postponed_recorded_at": "2026-12-07T13:56:00Z",
@@ -44366,8 +44368,8 @@
    "status_raw": "single-source",
    "commentator_state": null,
    "postponed_reason_ar": "تأجيل مباراة الدورة التاسعة من البطولة الوطنية الاحترافية",
-   "postponed_source_label": "Le360",
-   "postponed_source_url": null,
+   "postponed_source_label": "Le360 + hayasport",
+   "postponed_source_url": "https://hayasport.elkhabariya.com/botola-pro-matchday-9-four-matches-postponed/",
    "postponed_source_date": "2026-12-05",
    "postponed_announced_date": null,
    "postponed_recorded_at": "2026-12-07T13:56:00Z",
@@ -44647,7 +44649,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T16:51:05.451Z",
+   "read_at_utc": "2026-12-07T17:03:38.745Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
@@ -44813,21 +44815,21 @@
    "match_key": "2026-12-07|15:00|ys:685307|ys:1068865",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 94,
+   "minute": 106,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T16:51:05.451Z",
-   "referee_ar": null,
+   "read_at_utc": "2026-12-07T17:03:38.745Z",
+   "referee_ar": "روساريو أبيسو",
    "round_ar": null,
    "score": {
     "home": 2,
-    "away": 1,
-    "as_of": "2026-12-07T16:51:05.451Z",
+    "away": 2,
+    "as_of": "2026-12-07T17:03:38.745Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
-   "score_away": 1,
+   "score_away": 2,
    "score_home": 2,
    "scorers": {
     "home": [
@@ -44844,17 +44846,23 @@
       "minute": 46,
       "type": "goal",
       "photo": null
+     },
+     {
+      "player": "S. Mbodji",
+      "minute": 90,
+      "type": "goal",
+      "photo": null
      }
     ]
    },
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
-   "stadium_ar": null,
+   "stadium_ar": "ستاديو أدرياتيكو غيوفاني كورناتشيا",
    "state": "appended_by_mirror",
    "stats": null,
    "status": "live",
-   "status_note": "90+3'",
+   "status_note": "90+16'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -44872,6 +44880,14 @@
    "follow_evidence": {
     "competition_ar": "كأس العالم تحت 17 سنة",
     "maps_to": "كأس العالم تحت 17 سنة"
+   },
+   "stadium_ar_provenance": {
+    "source": "venue_ref",
+    "source_label": "data/match_venue_ref.json"
+   },
+   "referee_ar_provenance": {
+    "source": "venue_ref",
+    "source_label": "data/match_venue_ref.json"
    }
   },
   {
@@ -44912,17 +44928,17 @@
    "match_key": "2026-12-07|16:00|ys:6585|ys:78789",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 45,
+   "minute": 48,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T16:51:05.451Z",
+   "read_at_utc": "2026-12-07T17:03:38.745Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-07T16:51:05.451Z",
+    "as_of": "2026-12-07T17:03:38.745Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -44946,7 +44962,7 @@
    "state": "appended_by_mirror",
    "stats": null,
    "status": "live",
-   "status_note": "45'",
+   "status_note": "48'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -45196,8 +45212,8 @@
    "follow_evidence": {
     "competition_ar": "الدوري اليوناني"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل"
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها"
   },
   {
    "alias_patch": null,
@@ -45237,16 +45253,20 @@
    "match_key": "2026-12-07|17:00|ys:10162|ys:175388",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": null,
+   "minute": 3,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": null,
+   "read_at_utc": "2026-12-07T17:03:38.745Z",
    "referee_ar": "باتريك بافليشيتش",
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-07T17:03:38.745Z"
+   },
+   "score_away": 0,
+   "score_home": 0,
    "scorers": {
     "home": [],
     "away": []
@@ -45255,10 +45275,10 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": null,
-   "state": "not_started",
+   "state": "appended_by_mirror",
    "stats": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "live",
+   "status_note": "3'",
    "team_id_note": null,
    "kickoff_state": "single_source",
    "status_raw": "single-source",
@@ -45272,8 +45292,8 @@
    "follow_evidence": {
     "competition_ar": "الدوري الكرواتي الممتاز"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل"
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها"
   },
   {
    "alias_patch": null,
@@ -45393,7 +45413,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T16:51:05.451Z",
+   "read_at_utc": "2026-12-07T17:03:38.745Z",
    "referee_ar": null,
    "round_ar": null,
    "score": null,
@@ -48753,10 +48773,10 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-07T16:51:06Z",
+ "updated": "2026-12-07T17:03:39Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-07T16:51:06Z",
+  "decided_at": "2026-12-07T17:03:39Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "d615c48be61ba81ac147139e73ec9eadf353af734107c4440d7f41664b16ca11",
   "alias_table_competitions_followed": 34,

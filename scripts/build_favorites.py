@@ -22,8 +22,23 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import match_identity as M  # noqa: E402  one identity for every lane
 
-MC = '/downloads/match_channels.json'
-OUT = '/downloads/favorites_fixtures.json'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _path(name, env):
+    """Where the file lives: an explicit env override, then /downloads if it is there, then the repo.
+
+    The two absolute /downloads paths made this builder sandbox-only, which is why no lane ever called it
+    from CI - the file stopped being written when the sandbox that ran it went away. The repo is the
+    default now, so a workflow can run the same builder the sandbox does.
+    """
+    return os.environ.get(env) or (os.path.join('/downloads', name)
+                                   if os.path.exists(os.path.join('/downloads', name))
+                                   else os.path.join(ROOT, name))
+
+
+MC = _path('match_channels.json', 'FAVORITES_CHANNELS')
+OUT = _path('favorites_fixtures.json', 'FAVORITES_OUT')
 
 HORIZON_DAYS = 14
 TEAMS = ['real_madrid', 'al_ahly', 'man_utd']

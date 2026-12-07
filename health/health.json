@@ -1,20 +1,22 @@
 {
  "schema": 1,
- "generated_at": "2026-12-07T13:39:36Z",
- "commit": "f185fc545f2efad489739e99d25a80b744036a56",
+ "generated_at": "2026-12-07T13:49:26Z",
+ "commit": "c642ebb1734f0d4966fe33055fe44cb51486c9e6",
  "ref": "main",
- "ok": true,
+ "ok": false,
  "summary": {
   "files": 18,
-  "files_ok": 18,
-  "files_failed": 0,
+  "files_ok": 17,
+  "files_failed": 1,
   "files_absent": 0,
-  "errors": 0,
+  "errors": 1,
   "warnings": 18,
   "regressions": 0,
   "reports": 2
  },
- "reasons": [],
+ "reasons": [
+  "lineups_shards: shard_behind_index - 5 (shard was built from an older lineups_index.json)"
+ ],
  "regressions": [],
  "reports": [
   {
@@ -51,8 +53,8 @@
    },
    "metrics": {
     "past_match_without_score": {
-     "count": 3,
-     "ratio": 0.0087,
+     "count": 5,
+     "ratio": 0.0144,
      "detail": "kickoff has passed and the row carries no score"
     },
     "status_stale": {
@@ -62,7 +64,7 @@
     },
     "past_match_without_channel": {
      "count": 85,
-     "ratio": 0.2464,
+     "ratio": 0.245,
      "detail": "kickoff has passed and no channel is carried (null = not announced)"
     },
     "crest_missing_for_team_id": {
@@ -107,12 +109,20 @@
     },
     {
      "check": "past_match_without_score",
-     "count": 3,
+     "count": 5,
      "detail": "kickoff has passed and the row carries no score",
      "sample": [
       [
        "2026-12-06|13:30|ys:90073|ys:149599",
        null
+      ],
+      [
+       "2026-12-07|13:40|ys:150414|ys:1523706",
+       "not_started"
+      ],
+      [
+       "2026-12-07|13:45|ys:102141|ys:176352",
+       "not_started"
       ],
       [
        "2026-12-07|13:00|ys:78792|ys:74659",
@@ -169,7 +179,7 @@
    "canon": "e4f9c2e6fe5fea94cde8a69be4354402ef241fd53f9fa2af6f2480cd0dae9816",
    "stamp": "2026-12-07T13:25:16Z",
    "stamp_field": "updated_at",
-   "age_minutes": 14.3,
+   "age_minutes": 24.2,
    "complete_ratio": 0.996,
    "photos": {
     "checked": 669,
@@ -180,7 +190,7 @@
     "ok": 0,
     "note": "skipped"
    },
-   "past_matches": 345,
+   "past_matches": 347,
    "team_ids": 599,
    "sets": {
     "crest_missing_team_ids": [
@@ -956,7 +966,7 @@
    "canon": "e721806a584aed915a8a6058d54a5f7930176b713a6a8109cbb226a97367a6e6",
    "stamp": "2026-12-07T12:44:40Z",
    "stamp_field": "updated_at",
-   "age_minutes": 54.9,
+   "age_minutes": 64.8,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1051,7 +1061,7 @@
    "canon": "29d36a55c43f5f9f923bb1a5e782294217c6d6f76f0db7ebe8209e35fc72c9a8",
    "stamp": "2026-12-07T12:36:51+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 62.7,
+   "age_minutes": 72.6,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1094,7 +1104,7 @@
    "canon": "984b0e9d899b77be5c790971f59bbc3955ee0dff8e9eb98cebf3c943ceb8bcd0",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 256.0,
+   "age_minutes": 265.9,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1133,7 +1143,7 @@
    "canon": "cc1be1eb31629ce754a6b574c4e41d6acee347258879684b8f71b5076e1e2cbf",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1104.7,
+   "age_minutes": 1114.5,
    "complete_ratio": 0.942,
    "photos": {
     "checked": 0,
@@ -1172,7 +1182,7 @@
    "canon": "b46e7c774fc09a0eaac1f90c8fa48daa6b9728fbf3896cfcb27d39d09746b91a",
    "stamp": "2026-12-07T12:52:07Z",
    "stamp_field": "updated_at",
-   "age_minutes": 47.5,
+   "age_minutes": 57.3,
    "complete_ratio": 0.9935,
    "photos": {
     "checked": 361,
@@ -1186,24 +1196,24 @@
   },
   "news.json": {
    "status": "ok",
-   "records": 68,
-   "complete": 68,
+   "records": 60,
+   "complete": 60,
    "partial": 0,
    "empty": 0,
    "fields": {
     "title_ar": {
-     "present": 68,
+     "present": 60,
      "ratio": 1.0
     },
     "published_at": {
-     "present": 68,
+     "present": 60,
      "ratio": 1.0
     }
    },
    "metrics": {
     "title_truncated": {
-     "count": 1,
-     "ratio": 0.0147,
+     "count": 2,
+     "ratio": 0.0333,
      "detail": "ticker line ends mid-sentence with an ellipsis"
     }
    },
@@ -1211,9 +1221,13 @@
    "warnings": [
     {
      "check": "title_truncated",
-     "count": 1,
+     "count": 2,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "sample": [
+      [
+       "a1ad42c3d7a0",
+       " العضلة الخلفية للفخذ الأيسر، خلال مباراة الأمس..."
+      ],
       [
        "6d5018f2b31a",
        "لعب من اجل المال يجب ان يلعب 90 دقيقة كل مباراة..."
@@ -1221,12 +1235,12 @@
      ]
     }
    ],
-   "bytes": 31612,
-   "sha256": "3ecdb3bae399ba8fc51a20eb708aca62c1c1a77e9b6d6e8735d2a0a01a83fda0",
-   "canon": "c1d0650c3def612d2d1f0d048809a1b928c5bbf12298b15da4e3059b4f876c61",
-   "stamp": "2026-12-07T13:29:37Z",
+   "bytes": 28176,
+   "sha256": "79bcda2e7c0bc790cb272c6546887fd444b07a17d65e930122e63a57b9cf17e0",
+   "canon": "f3fc56567081fe571958dda5ab1047eb986b264eff1753ff1c747e5f469c9d85",
+   "stamp": "2026-12-07T13:40:01Z",
    "stamp_field": "updated_at",
-   "age_minutes": 10.0,
+   "age_minutes": 9.4,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1266,7 +1280,7 @@
    "canon": "c235aee47035324c0be88fbf3f57f084f38185884a6cb76f47b7d5825d54c4ab",
    "stamp": "2026-12-07T13:37:48Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.8,
+   "age_minutes": 11.6,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1301,12 +1315,12 @@
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "bytes": 88724,
-   "sha256": "5d31b0532bd2d779c5f9143e3e372c1123bbc2ca1d04eedab696efb1259ec474",
-   "canon": "c54eb8ae18b9cc20e8e67440969f9547afe202a340477563587942a5a8305db6",
-   "stamp": "2026-12-07T11:32:45Z",
+   "bytes": 89706,
+   "sha256": "f92e2ac08844618cb857af8e2b1ad2e94ac558fc4b351d298e40e2c7709c7f25",
+   "canon": "2080b7c8c8350743d969556a662bc46aadd837b3aa35113b7448c1ff69d4b88c",
+   "stamp": "2026-12-07T13:48:15Z",
    "stamp_field": "updated_at",
-   "age_minutes": 126.8,
+   "age_minutes": 1.2,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1344,7 +1358,7 @@
     {
      "check": "stale",
      "count": 1,
-     "detail": "stamp is 346 minutes old (allowance 240 min)",
+     "detail": "stamp is 356 minutes old (allowance 240 min)",
      "sample": [
       "2026-12-07T07:53:25.176593+00:00"
      ]
@@ -1355,7 +1369,7 @@
    "canon": "dfc9311cb81ee9be76f8a622dee8205700cb0e48d14ca437914df71b3c3eb46d",
    "stamp": "2026-12-07T07:53:25.176593+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 346.1,
+   "age_minutes": 356.0,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 274,
@@ -1414,7 +1428,7 @@
     {
      "check": "stale",
      "count": 1,
-     "detail": "stamp is 246 minutes old (allowance 240 min)",
+     "detail": "stamp is 256 minutes old (allowance 240 min)",
      "sample": [
       "2026-12-07T09:33:34Z"
      ]
@@ -1533,7 +1547,7 @@
    "canon": "69fe73d9fd52393f25bb0a5bd8f0b790043959d741e3d53946579fa96035c875",
    "stamp": "2026-12-07T09:33:34Z",
    "stamp_field": "updated_at",
-   "age_minutes": 246.0,
+   "age_minutes": 255.9,
    "complete_ratio": 0.9975,
    "photos": {
     "checked": 0,
@@ -1579,7 +1593,7 @@
    "canon": "379dc84f789f2cb3f25c3138351bdf90b64e832e78262dbe5d2a8e14be1c4b2f",
    "stamp": "2026-12-07T11:36:27Z",
    "stamp_field": "updated_at",
-   "age_minutes": 123.1,
+   "age_minutes": 133.0,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1632,7 +1646,7 @@
    "canon": "24394db98289b30a67e78bd66c5309912df522a1e32dc77d38b651cfcb140f90",
    "stamp": "2026-12-07T13:39:14Z",
    "stamp_field": "updated_at",
-   "age_minutes": 0.3,
+   "age_minutes": 10.2,
    "complete_ratio": 0.75,
    "photos": {
     "checked": 246,
@@ -1673,7 +1687,7 @@
    "canon": "16bf47b553c0062da78a1dde872fd46219a9a4e82388558fba34da6ad9360c36",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1104.7,
+   "age_minutes": 1114.5,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1727,7 +1741,7 @@
     {
      "check": "stale",
      "count": 1,
-     "detail": "stamp is 334 minutes old (allowance 240 min)",
+     "detail": "stamp is 344 minutes old (allowance 240 min)",
      "sample": [
       "2026-12-07T08:05:47Z"
      ]
@@ -1750,7 +1764,7 @@
    "canon": "a55fcdb438a6e0d3087a4da905752f77224a02f9d51ea3c5c786de71704cba75",
    "stamp": "2026-12-07T08:05:47Z",
    "stamp_field": "updated_at",
-   "age_minutes": 333.8,
+   "age_minutes": 343.6,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 659,
@@ -1763,14 +1777,27 @@
    }
   },
   "lineups_shards": {
-   "status": "ok",
+   "status": "fail",
    "records": 7,
    "complete": 0,
    "partial": 0,
    "empty": 0,
    "fields": {},
    "metrics": {},
-   "errors": [],
+   "errors": [
+    {
+     "check": "shard_behind_index",
+     "count": 5,
+     "detail": "shard was built from an older lineups_index.json",
+     "sample": [
+      "lineups_20261209.json built from index 2026-12-07T09:33:34Z, index is 2026-12-07T13:39:37Z",
+      "lineups_20261210.json built from index 2026-12-07T09:33:34Z, index is 2026-12-07T13:39:37Z",
+      "lineups_20261211.json built from index 2026-12-07T09:33:34Z, index is 2026-12-07T13:39:37Z",
+      "lineups_20261212.json built from index 2026-12-07T09:33:34Z, index is 2026-12-07T13:39:37Z",
+      "lineups_20261213.json built from index 2026-12-07T09:33:34Z, index is 2026-12-07T13:39:37Z"
+     ]
+    }
+   ],
    "warnings": []
   },
   "match_channels_entries": {
@@ -1789,7 +1816,7 @@
    "warnings": [
     {
      "check": "channel_entry_no_platform_tv",
-     "count": 344,
+     "count": 335,
      "detail": "a television or web entry carries no platform value; that is its normal state and nothing served reads it",
      "sample": [
       "2026-11-29|13:00|ys:101904|ys:101898 الكأس 5",

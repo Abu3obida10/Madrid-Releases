@@ -6,6 +6,13 @@ on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
+  # Owner 2026-12-07 16:22Z: the cron fired 13 times all day and then went silent for 50 minutes, and our own
+  # credential cannot dispatch this workflow (403, no Actions write). The one dispatcher that does work is the
+  # worker's, and it already fires live-lane-mirror every 10 minutes, so a completed mirror run is the clock we
+  # can chain to without a second credential or a second writer. The cron stays as a fallback.
+  workflow_run:
+    workflows: [live-lane-mirror]
+    types: [completed]
   # Owner 2026-12-07: GitHub's scheduler stopped firing this workflow at 06:52Z while every other workflow in
   # the repo kept running, and the credential we hold cannot dispatch it (403, no Actions write). A push is a
   # lever we do hold, so a push that touches anything this workflow does not itself write runs it. The ignore

@@ -215,6 +215,53 @@ def channel_kind_of(name):
     return 'unknown'
 
 
+def fill_channel_kinds(feed):
+    """Derive every channel_kind from the channel name on every build, and keep the value a correction replaced.
+
+    Owner 2026-12-07 (parent): the kind was only ever written into an empty field, so a pair whose channel was
+    corrected kept the kind of the name it used to carry - a satellite reading as an app, and nothing could move it.
+    The name is the source of the kind, so the kind is recomputed from the name each time: a value that changes
+    keeps the one it replaced, and a name the classifier cannot place ('unknown') never overwrites a real kind.
+
+    Returns (filled, corrected): kinds written into an empty field, and kinds that moved from a stale one.
+    """
+    filled = corrected = 0
+    for m in feed.get('matches') or []:
+        primary = None
+        for p in m.get('pairs') or []:
+            if not p.get('channel'):
+                continue
+            want = channel_kind_of(p['channel'])
+            if want and want != 'unknown' and want != p.get('channel_kind'):
+                if p.get('channel_kind'):
+                    p['channel_kind_previous'] = p['channel_kind']
+                    corrected += 1
+                else:
+                    filled += 1
+                p['channel_kind'] = want
+            primary = primary or p.get('channel_kind')
+        for b in m.get('broadcasts') or []:
+            if not b.get('channel'):
+                continue
+            want = channel_kind_of(b['channel'])
+            if want and want != 'unknown' and want != b.get('channel_kind'):
+                if b.get('channel_kind'):
+                    b['channel_kind_previous'] = b['channel_kind']
+                    corrected += 1
+                else:
+                    filled += 1
+                b['channel_kind'] = want
+        # the row's own kind is the primary pair's kind: a stale one on the row is the same defect one level up
+        if primary and primary != m.get('channel_kind'):
+            if m.get('channel_kind'):
+                m['channel_kind_previous'] = m['channel_kind']
+                corrected += 1
+            else:
+                filled += 1
+            m['channel_kind'] = primary
+    return filled, corrected
+
+
 def match_row(tr, day, matches, min_sim=0.7):
     """Best file row for table row tr, same kickoff (day or day+1 for after-midnight), or None."""
     best, best_s = None, 0
@@ -461,21 +508,9 @@ def main(argv):
         print('channel listing apply failed: %s' % e)
     try:
         feed = json.load(open(path))
-        filled = 0
-        for m in feed['matches']:
-            primary = None
-            for p in m.get('pairs') or []:
-                if p.get('channel'):
-                    if not p.get('channel_kind'):
-                        p['channel_kind'] = channel_kind_of(p['channel']); filled += 1
-                    primary = primary or p.get('channel_kind')
-            for b in m.get('broadcasts') or []:
-                if b.get('channel') and not b.get('channel_kind'):
-                    b['channel_kind'] = channel_kind_of(b['channel'])
-            if not m.get('channel_kind') and primary:
-                m['channel_kind'] = primary
+        filled, corrected = fill_channel_kinds(feed)
         _changed, _stamp = feed_stamp.save_feed(path, feed)
-        print('channel_kind filled on %d layer-added pairs, version marker %s' % (filled, _stamp))
+        print('channel_kind filled on %d pairs, corrected on %d, version marker %s' % (filled, corrected, _stamp))
     except Exception as e:
         print('channel_kind fill failed: %s' % e)
     # the channel-name layer is downstream of this file, so it is rebuilt here, in this process, right after the

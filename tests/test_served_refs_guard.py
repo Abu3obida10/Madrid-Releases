@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""served_refs_guard must fail when an index names a file the worker does not serve.
+
+The point of the guard is that it can fail on a real gap. A guard that only passes because a list was edited is
+the thing this replaces, so the test builds the smallest possible case: one index, one servable name, one name
+that is not served, and asserts the guard reports the second and exits non-zero under --strict.
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from scripts import served_refs_guard as guard
+
+
+class ServedRefsGuardTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        with open(os.path.join(self.root, 'index.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'files': ['present.json', 'absent.json']}, fh)
+        with open(os.path.join(self.root, 'present.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'rows': []}, fh)
+        self._orig = guard.served_names
+        guard.served_names = lambda base: {'present.json', 'index.json'}
+
+    def tearDown(self):
+        guard.served_names = self._orig
+        self.tmp.cleanup()
+
+    def _run(self, *argv):
+        old = sys.argv
+        sys.argv = ['served_refs_guard.py', '--root', self.root] + list(argv)
+        try:
+            return guard.main()
+        finally:
+            sys.argv = old
+
+    def test_missing_reference_is_reported_and_strict_fails(self):
+        self.assertEqual(self._run('--strict'), 1)
+
+    def test_non_strict_reports_without_failing(self):
+        self.assertEqual(self._run(), 0)
+
+    def test_everything_served_passes_strict(self):
+        os.remove(os.path.join(self.root, 'index.json'))
+        with open(os.path.join(self.root, 'index.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'files': ['present.json']}, fh)
+        self.assertEqual(self._run('--strict'), 0)
+
+
+if __name__ == '__main__':
+    unittest.main()

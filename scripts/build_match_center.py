@@ -1330,7 +1330,10 @@ def apply_score_backfill(rec, sb):
     score = dict(old)
     score['home'] = sb['home']
     score['away'] = sb['away']
-    score['source'] = sb.get('source')
+    # Owner 2026-12-07 (parent 21:03): a score block must name its source. A backfill record that carries the
+    # source under another key, or names none at all, used to publish a block with an empty source - a result
+    # nobody can check. It is named here, and 'unstated' says out loud that the record did not name one.
+    score['source'] = sb.get('source') or sb.get('source_url_source') or 'unstated'
     score['side_basis'] = sb.get('side_basis') or 'page_side_order'
     score['as_of'] = sb['read_at_utc']
     score['verified_url'] = sb.get('verified_url') or sb['source_url']

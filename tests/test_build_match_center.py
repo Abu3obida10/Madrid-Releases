@@ -702,3 +702,32 @@ class NoScoreWithoutASource(unittest.TestCase):
                            'score': {'home': 1, 'away': 0, 'source': 'live-lane/365scores'}}, None)
         self.assertEqual(rec['score']['source'], 'live-lane/365scores')
         self.assertEqual((rec.get('score_home'), rec.get('score_away')), (1, 0))
+
+
+class ABackfilledScoreNamesItsSource(unittest.TestCase):
+    """A score block names its source; a record that names none says so instead of publishing an empty field."""
+
+    def _rec(self):
+        return {'match_key': 'k', 'status': 'finished', 'score': None}
+
+    def _sb(self, **kw):
+        base = {'home': 2, 'away': 1, 'read_at_utc': '2026-12-07T18:00:00Z',
+                'source_url': 'https://www.ysscores.com/ar/match/6050016/x'}
+        base.update(kw)
+        return base
+
+    def test_the_records_own_source_is_carried(self):
+        rec = self._rec()
+        B.apply_score_backfill(rec, self._sb(source='ysscores'))
+        self.assertEqual(rec['score']['source'], 'ysscores')
+
+    def test_a_record_that_names_its_source_under_another_key_is_still_named(self):
+        rec = self._rec()
+        B.apply_score_backfill(rec, self._sb(source_url_source='ysscores'))
+        self.assertEqual(rec['score']['source'], 'ysscores')
+
+    def test_a_record_that_names_no_source_says_unstated(self):
+        rec = self._rec()
+        B.apply_score_backfill(rec, self._sb())
+        self.assertEqual(rec['score']['source'], 'unstated')
+        self.assertTrue(rec['score']['source'].strip())

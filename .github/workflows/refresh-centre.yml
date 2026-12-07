@@ -31,7 +31,9 @@ on:
     types: [completed]
   workflow_dispatch:
 concurrency:
-  group: refresh-centre
+  # shared with every lane that writes a published file: this lane and refresh-stats collided on the same
+  # push at 06:54Z and both published damaged files. Queued, never cancelled.
+  group: publish-lanes
   cancel-in-progress: false
 permissions:
   contents: write
@@ -84,11 +86,15 @@ jobs:
             git add match_center.json state.json data/score_backfill.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"
-            for p in 1 2 3 4 5 6; do
-              if git push origin HEAD:main; then exit 0; fi
-              git pull -q --rebase -X theirs origin main || { echo "rebase conflicted"; git rebase --abort || true; exit 1; }
-              sleep 3
-            done
-            echo "push still raced after 6 tries"
+            # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a
+            # 165-row match_center.json. A generated file has no merge, so a lost race now discards the commit and
+            # the outer loop rebuilds from the new base instead.
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files match_center.json state.json data/score_backfill.json
+              exit 0
+            fi
+            echo "push raced; discarding this build and rebuilding on the new base"
+            git reset -q --hard HEAD^
+            sleep 5
           done
           exit 1

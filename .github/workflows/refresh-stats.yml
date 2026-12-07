@@ -23,7 +23,9 @@ on:
     paths: [match_channels.json, cycle_stamp.json]
   workflow_dispatch:
 concurrency:
-  group: refresh-stats
+  # shared with every lane that writes a published file: two rebuilds of the same file in flight at once is
+  # what produced the 165-row centre on 2026-12-07. Queued, never cancelled.
+  group: publish-lanes
   cancel-in-progress: false
 permissions:
   contents: write
@@ -50,12 +52,8 @@ jobs:
           echo "last successful run $last, ${age}s ago"
           if [ "$age" -lt 900 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
   refresh:
-    # PAUSED 2026-12-07 06:56Z by the publisher: this cycle wrote a 165-row match_center.json (was 407) at
-    # 06:54Z and an invalid match_stats.json at the same time, and both were restored by hand in 9911bfd.
-    # Scheduled and push runs are held until the input it read is understood; workflow_dispatch still runs it
-    # on purpose, which is how it gets tested. Remove this line to put it back on the clock.
     needs: gate
-    if: always() && github.event_name == 'workflow_dispatch' && needs.gate.outputs.skip != 'true'
+    if: always() && needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -101,11 +99,17 @@ jobs:
             # moves faster than that, so rebuilding per attempt lost the race every time (run 47591966153:
             # 3 attempts, 3 rejections, match_stats stayed at 2026-12-05T23:48Z). Retry the push itself:
             # fetch, replay this one commit on top of the new main, push. No rebuild inside the retry.
-            for p in 1 2 3 4 5 6 7 8; do
-              if git push origin HEAD:main; then exit 0; fi
-              git pull -q --rebase -X theirs origin main || { echo "rebase conflicted"; git rebase --abort || true; exit 1; }
-              sleep 3
-            done
-            echo "push still raced after 8 tries"
+            # 2026-12-07 06:54Z: this loop used to rebase the commit onto the new main with -X theirs. That
+            # merges two whole-file rebuilds of the same JSON array, and it pushed a valid match_center.json with
+            # 165 rows instead of 407 while this lane's twin pushed a truncated match_stats.json. A generated file
+            # has no merge: a lost push race now throws the commit away and the outer loop rebuilds from the new
+            # base, which is the only way to get a whole correct file back.
+            if git push origin HEAD:main; then
+              python3 scripts/push_verify.py --files match_stats.json state.json
+              exit 0
+            fi
+            echo "push raced; discarding this build and rebuilding on the new base"
+            git reset -q --hard HEAD^
+            sleep 5
           done
           exit 1

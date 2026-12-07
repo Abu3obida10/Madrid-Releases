@@ -1,6 +1,9 @@
 // Node harness for the two worker patches: fake KV, real Request/Response. Run: node docs/worker/test.mjs
 import { handlePair, handlePairPage } from './pairing-route.js';
 import { handleReport } from './error-ingest.js';
+import {
+  applyGame, coverageOf, detailBlock, gameIdOf, gameUrl, handleDetail, minuteText, mergeEvents, phaseOf,
+} from './live-events.js';
 
 class KV {
   constructor() { this.m = new Map(); }
@@ -115,6 +118,112 @@ r = await handleReport(post(boot('1111222233334444')), locked);
 chk('require-key on: no key 401', r.status === 401, r.status);
 r = await handleReport(post(boot('1111222233334444'), 'secret-key'), locked);
 chk('require-key on: right key accepted', accepted(r.status, await r.json()), r.status);
+
+
+// ---------- live events (madrid-live, per-game feed) ----------
+// The payload shapes below are the ones measured on 2026-12-07: a Substitution carries playerId (coming on) and
+// extraPlayers[0] (going off) - verified against the lane's own row for game 4905517 at 58', in Rafael Cruz,
+// out Owen Emeka - and members[] resolves both ids to names.
+const leGame = (over) => Object.assign({
+  id: 4732609, statusId: 6, statusText: '1st Half',
+  homeCompetitor: { id: 5244 }, awayCompetitor: { id: 5270 }, isHomeAwayInverted: false,
+  members: [
+    { id: 77902992, athleteId: 238074, name: 'Rafael Cruz', imageVersion: 1 },
+    { id: 78814049, athleteId: 245094, name: 'Owen Emeka', imageVersion: 1 },
+    { id: 77859883, athleteId: 236740, name: 'Thiago Perez', imageVersion: 2 },
+  ],
+  events: [
+    { competitorId: 5244, gameTime: 58, addedTime: 0, playerId: 77902992, extraPlayers: [78814049], eventType: { name: 'Substitution' }, order: 5, num: 5 },
+    { competitorId: 5270, gameTime: 45, addedTime: 2, playerId: 77859883, eventType: { name: 'Yellow Card' }, order: 1, num: 1 },
+    { competitorId: 5270, gameTime: 30, addedTime: 0, playerId: 999999, eventType: { name: 'Yellow Card' }, order: 2, num: 2 },
+  ],
+}, over || {});
+
+const leRow = (over) => Object.assign({
+  match_key: '2026-12-07|19:45|ys:8535|ys:8529', status: 'LIVE', minute: 58,
+  events: [], last_event_seq: 0, coverage: 'score_only',
+  seen_by: [{ source: '365:4732609', first_seen_utc: '2026-12-07T19:48:39.817Z' }],
+}, over || {});
+
+chk('game id read off the lane row', gameIdOf(leRow()) === '4732609', gameIdOf(leRow()));
+chk('game url is the per-game endpoint', gameUrl(1).endsWith('gameId=1'), gameUrl(1));
+chk('added time renders as 45+2', minuteText({ gameTime: 45, addedTime: 2 }) === "45+2'", minuteText({ gameTime: 45, addedTime: 2 }));
+
+const lv = leRow();
+let leOut = applyGame(lv, leGame(), { pollUtc: '2026-12-07T20:00:00Z' });
+chk('three non-goal events landed (the goal is the delta path)', leOut.added === 3, leOut);
+const leSub = lv.events.find((e) => e.type === 'substitution');
+chk('substitution: on and off both named', leSub.player_name === 'Rafael Cruz' && leSub.out_player_name === 'Owen Emeka', leSub);
+chk('substitution: photo from athleteId and imageVersion',
+  leSub.player_photo === 'https://imagecache.365scores.com/image/upload/v1/Athletes/238074', leSub.player_photo);
+chk('substitution: team from competitorId, minute from gameTime, state confirmed',
+  leSub.team === 'home' && leSub.minute === 58 && leSub.state === 'confirmed' && leSub.minute_source === '365_game_detail', leSub);
+const leCard = lv.events.find((e) => e.type === 'yellow_card' && e.player_name === 'Thiago Perez');
+chk('card carries its name', !!leCard && leCard.name_state === 'matched', leCard);
+chk('card keeps the added time in note', !!leCard && leCard.note === '+2', leCard && leCard.note);
+const leUnknown = lv.events.find((e) => e.type === 'yellow_card' && e.minute === 30);
+chk('an unresolved player still gets a row, marked pending',
+  !!leUnknown && leUnknown.player_name === null && leUnknown.name_state === 'pending', leUnknown);
+chk('coverage turns full on a card or a sub', lv.coverage === 'full' && coverageOf(lv) === 'full', lv.coverage);
+
+const leBefore = lv.events.length;
+const leAgain = applyGame(lv, leGame(), { pollUtc: '2026-12-07T20:00:20Z' });
+chk('a second poll adds nothing', leAgain.added === 0 && lv.events.length === leBefore, leAgain);
+chk('a second poll keeps first_seen_utc and moves post_time_utc',
+  lv.events[0].first_seen_utc === '2026-12-07T20:00:00Z' && lv.events[0].post_time_utc === '2026-12-07T20:00:20Z', lv.events[0]);
+
+// a goal the score delta inferred is one event, enriched, never a second row
+const leGoalRow = leRow({ events: [{ seq: 1, type: 'goal', minute: 61, team: 'home', player: null, player_name: null,
+  state: 'unconfirmed', state_ar: 'غير مؤكد', name_state: 'pending', minute_source: '365_clock_at_detection' }], last_event_seq: 1 });
+const leGoalGame = leGame({ events: [{ competitorId: 5244, gameTime: 62, addedTime: 0, playerId: 77902992, eventType: { name: 'Goal' }, order: 9, num: 1 }] });
+applyGame(leGoalRow, leGoalGame, { pollUtc: '2026-12-07T20:01:00Z' });
+chk('the inferred goal is named, not duplicated',
+  leGoalRow.events.filter((e) => e.type === 'goal').length === 1 && leGoalRow.events[0].player_name === 'Rafael Cruz'
+  && leGoalRow.events[0].state === 'confirmed', leGoalRow.events);
+
+// half-time is an event, once
+const leHt = leRow({ status: 'HT', status_text: 'Halftime' });
+applyGame(leHt, leGame({ statusId: 3, statusText: 'Halftime' }), { pollUtc: '2026-12-07T20:10:00Z' });
+applyGame(leHt, leGame({ statusId: 3, statusText: 'Halftime' }), { pollUtc: '2026-12-07T20:10:20Z' });
+const leHtEvents = leHt.events.filter((e) => e.type === 'half_time');
+chk('half_time is one event at 45', leHtEvents.length === 1 && leHtEvents[0].minute === 45, leHtEvents);
+chk('the status word is Halftime, not Half Time', leHt.status_text === 'Halftime', leHt.status_text);
+
+// a row of goals only is not "full"
+const leGoalsOnly = leRow({ events: [{ seq: 1, type: 'goal', minute: 12, team: 'home', player_name: 'X', state: 'unconfirmed' }] });
+chk('goals only reads score_only', coverageOf(leGoalsOnly) === 'score_only', leGoalsOnly.coverage);
+
+// the shootout names its phase
+chk('a shootout is phase pens', phaseOf({ shootout: { home: 4, away: 3 } }) === 'pens', phaseOf({ shootout: { home: 4, away: 3 } }));
+chk('half-time status is phase ht', phaseOf({ status: 'HT' }) === 'ht', phaseOf({ status: 'HT' }));
+
+// an inverted fixture flips the sides
+const leInv = leRow();
+applyGame(leInv, leGame({ isHomeAwayInverted: true }), { pollUtc: '2026-12-07T20:02:00Z' });
+chk('inverted fixture: the home competitor is the away side',
+  leInv.events.find((e) => e.type === 'substitution').team === 'away', leInv.events);
+
+// the detail block the app reads
+const leBlock = detailBlock(lv);
+chk('detail block: coverage and both blocks', leBlock.coverage === 'full' && leBlock.cards.length === 2 && leBlock.subs.length === 1, leBlock);
+chk('detail block: card minute is a display string', leBlock.cards.some((c) => c.minute === "45+2'"), leBlock.cards);
+chk('detail block: sub carries in and out with matched names',
+  leBlock.subs[0].in.name === 'Rafael Cruz' && leBlock.subs[0].out.name === 'Owen Emeka' && leBlock.subs[0].name_state === 'matched', leBlock.subs[0]);
+chk('detail block: a pending card still draws its minute and kind',
+  leBlock.cards.some((c) => c.name_state === 'pending' && c.minute === "30'"), leBlock.cards);
+
+const leFile = { matches: { k1: lv, k2: leRow({ status: 'FT', events: leGoalsOnly.events, coverage: 'score_only' }) } };
+let leD = handleDetail(leFile, U('/live_ticks.json'));
+chk('no detail param -> not ours', leD === null, leD);
+leD = handleDetail(leFile, U('/live_ticks.json?detail=1&match_key=k1'));
+let leJ = await leD.json();
+chk('detail=1 with a key answers that match', leD.status === 200 && leJ.ok === true && leJ.match_key === 'k1' && leJ.cards.length === 2, leJ);
+leD = handleDetail(leFile, U('/live_ticks.json?detail=1&match_key=nope'));
+chk('unknown key 404', leD.status === 404, leD.status);
+leD = handleDetail(leFile, U('/live_ticks.json?detail=1'));
+leJ = await leD.json();
+chk('detail=1 without a key answers the full-feed rows only',
+  leD.status === 200 && Object.keys(leJ.blocks).join() === 'k1', Object.keys(leJ.blocks));
 
 console.log(`pass ${pass} fail ${fail}`);
 if (fail) process.exit(1);

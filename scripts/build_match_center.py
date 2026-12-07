@@ -587,6 +587,16 @@ def apply_live(rec, lv, tick):
             rec['status_note'] = text
     elif lv.get('status'):
         rec['status'] = lv['status']
+        # Owner 2026-12-07 (parent 20:43): the mirror records the lane's own word for a kick-off that is late -
+        # status 'scheduled' with status_note 'delayed'. 'scheduled' is not one of the four states the app knows, so
+        # on its own it would be folded into an unknown chip and the source's statement lost with it. The app's word
+        # for a fixture that has not been played is not_started, and the source's word rides beside it. Only that one
+        # word is carried from the live row: its other notes are the mirror's own diagnostics, not something a source
+        # said, and they belong on the mirror's row rather than on the card.
+        if (str(lv.get('status')).strip().lower() == 'scheduled'
+                and str(lv.get('status_note') or '').strip().lower() == 'delayed'):
+            rec['status'] = 'not_started'
+            rec['status_note'] = 'delayed'
     if not void:
         h, a = no_negative(lv.get('score_home')), no_negative(lv.get('score_away'))
         if h is not None:

@@ -657,3 +657,30 @@ class UnidentifiedSide(unittest.TestCase):
         before = dict(rows[0])
         self.assertEqual(B.refuse_team_ids(rows), 0)
         self.assertEqual(rows[0], before)
+
+
+class DelayedFromTheLiveRow(unittest.TestCase):
+    """The mirror records the lane's word for a late kick-off; the card has to carry it in the app's vocabulary.
+
+    'scheduled' is not one of the four states the app knows, so a centre row carrying it would draw an unknown chip
+    and the source's statement would be lost. The app's word for a fixture that has not been played is not_started,
+    and the source's own word rides beside it.
+    """
+
+    def test_a_delayed_live_row_is_not_started_with_the_word_kept(self):
+        rec = {'match_key': 'k'}
+        B.apply_live(rec, {'status': 'scheduled', 'status_note': 'delayed', 'state': 'appended_by_mirror'}, None)
+        self.assertEqual(rec.get('status'), 'not_started')
+        self.assertEqual(rec.get('status_note'), 'delayed')
+
+    def test_the_mirrors_own_diagnostic_note_does_not_land_on_the_card(self):
+        rec = {'match_key': 'k'}
+        B.apply_live(rec, {'status': 'scheduled',
+                           'status_note': 'no live source listed this fixture; status and score from live_ticks (Ended)'},
+                     None)
+        self.assertIsNone(rec.get('status_note'))
+
+    def test_a_live_row_with_no_status_leaves_the_rows_state_alone(self):
+        rec = {'match_key': 'k', 'status': 'not_started'}
+        B.apply_live(rec, {'status': None}, None)
+        self.assertEqual(rec.get('status'), 'not_started')

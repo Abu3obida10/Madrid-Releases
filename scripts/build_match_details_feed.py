@@ -43,6 +43,7 @@ S_CENTRE = 'published match_center.json'
 S_STATS = 'match_stats.json'
 S_EVENTS = 'match_events.json'
 S_H2H = 'match_h2h.json'
+S_REF_TABLE = 'data/referee_names_ar.json (curated referee Arabic table)'
 
 
 def load(name, default=None):
@@ -191,6 +192,30 @@ def referee_facts(lu, vr):
     return None
 
 
+_REF_AR = None
+
+
+def ref_ar_table():
+    """The curated referee Arabic table, loaded once. It is the only place a referee's Arabic can
+    come from besides a page read on the fixture itself."""
+    global _REF_AR
+    if _REF_AR is None:
+        doc = load('data/referee_names_ar.json', {}) or {}
+        _REF_AR = doc.get('entries') or {}
+    return _REF_AR
+
+
+def ref_ar_lookup(name_latin):
+    if not name_latin:
+        return None
+    k = re.sub(r'[^a-z0-9\u0600-\u06FF ]+', ' ', str(name_latin).strip().lower())
+    k = re.sub(r'\s+', ' ', k).strip()
+    e = ref_ar_table().get(k)
+    if not e or not e.get('name_ar') or e.get('state') == 'conflict':
+        return None
+    return e
+
+
 def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
     r, prov, sources = {}, {}, []
     fm = referee_facts(lu, vr)
@@ -219,6 +244,18 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
         r['name_ar_source'] = 'source'
         prov['name_ar'] = pv(S_YS, 'https://www.ysscores.com/ar/match/%s/x' % ymid, ys_read)
         sources.append({'source': S_YS, 'read_at_utc': ys_read})
+    tab = ref_ar_lookup(r.get('name_latin')) if r else None
+    if tab and (not r.get('name_ar') or r.get('name_ar_source') == 'generated'):
+        if r.get('name_ar'):
+            r['name_ar_generated'] = r['name_ar']
+        r['name_ar'] = tab['name_ar']
+        r['name_ar_source'] = tab.get('name_ar_source') or 'source'
+        r['name_ar_via'] = 'data/referee_names_ar.json'
+        prov['name_ar'] = pv(tab.get('source') or S_REF_TABLE, tab.get('source_url'),
+                             tab.get('read_at_utc'),
+                             note='stated for this referee on the page listed, carried in from the curated table')
+        sources.append({'source': tab.get('source') or S_REF_TABLE, 'source_url': tab.get('source_url'),
+                        'read_at_utc': tab.get('read_at_utc')})
     if not r and rec.get('referee_ar'):
         r = {'name_ar': rec['referee_ar'], 'name_ar_source': 'source'}
         prov['name_ar'] = pv(S_CENTRE, None, None,

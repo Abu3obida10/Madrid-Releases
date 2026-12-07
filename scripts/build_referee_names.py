@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Build data/referee_names_ar.json: the one place an Arabic spelling for a referee is kept.
+
+Why a table and not a rule: a person's Arabic name is a claim about a real human. The parent's rule
+(2026-12-07) is that it is written only when a source states it, or when a human has reviewed the
+transliteration. A rule-built spelling ("ميتشايل أوليفير" for Michael Oliver) is an invented value and
+is never shown as the name.
+
+Two kinds of entry, and the entry says which it is:
+
+  name_ar_source: "source"                  a page printed this Arabic next to this referee
+  name_ar_source: "reviewed_transliteration" a human reviewed the spelling (carries reviewer + date)
+
+When two source spellings disagree for one Latin name, nothing is picked: the entry goes to `state:
+"conflict"` with every spelling and its page, and carries no name_ar. The builder then writes the
+field as absent with reason `not_published`, exactly as it would with no entry at all.
+
+Seeded from the built output: every fixture where a source stated an Arabic referee name next to a
+Latin one is a verified pair. Existing entries in the file are preserved, so reviewed transliterations
+added by hand survive a re-run.
+
+Usage: build_referee_names.py [--write]
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = 'data/referee_names_ar.json'
+
+
+def key(name):
+    """A stable key for a Latin name: case, accents and punctuation do not make a new person."""
+    s = (name or '').strip().lower()
+    s = re.sub(r'[^a-z0-9\u0600-\u06FF ]+', ' ', s)
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def norm_ar(s):
+    if not s:
+        return ''
+    s = re.sub(r'[\u0640\u064B-\u0652\u0670\u06D6-\u06ED]', '', str(s))
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
+        s = s.replace(a, b)
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def main(write=False):
+    out_path = os.path.join(ROOT, OUT)
+    existing = {}
+    try:
+        with open(out_path, encoding='utf-8') as f:
+            existing = (json.load(f) or {}).get('entries') or {}
+    except Exception:
+        existing = {}
+
+    pairs = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, 'match_details', '*.json'))):
+        try:
+            with open(path, encoding='utf-8') as f:
+                doc = json.load(f)
+        except Exception:
+            continue
+        ref = doc.get('referee') or {}
+        latin, ar = ref.get('name_latin'), ref.get('name_ar')
+        if not latin or not ar or ref.get('name_ar_source') != 'source':
+            continue
+        prov = (ref.get('provenance') or {}).get('name_ar') or {}
+        slug = (doc.get('fixture') or {}).get('slug') or os.path.basename(path)[:-5]
+        pairs.setdefault(key(latin), {'name_latin': latin.strip(), 'spellings': {}})['spellings'].setdefault(
+            norm_ar(ar), {'name_ar': ar, 'source': prov.get('source'), 'source_url': prov.get('source_url'),
+                          'read_at_utc': prov.get('read_at_utc'), 'seen_on': []})['seen_on'].append(slug)
+
+    entries, conflicts = {}, []
+    for k, v in sorted(pairs.items()):
+        old = existing.get(k) or {}
+        if len(v['spellings']) == 1:
+            only = list(v['spellings'].values())[0]
+            entry = {'name_latin': v['name_latin'], 'name_ar': only['name_ar'], 'name_ar_source': 'source',
+                     'source': only['source'], 'source_url': only['source_url'],
+                     'read_at_utc': only['read_at_utc'], 'seen_on': sorted(set(only['seen_on'])),
+                     'state': 'ok'}
+            # a reviewed transliteration already in the file outranks a page read
+            if old.get('name_ar_source') == 'reviewed_transliteration' and old.get('name_ar'):
+                entry = dict(old, name_latin=v['name_latin'], seen_on=sorted(set(only['seen_on'])))
+            entries[k] = entry
+        else:
+            entries[k] = {'name_latin': v['name_latin'], 'state': 'conflict',
+                          'candidates': [dict(s, seen_on=sorted(set(s['seen_on'])))
+                                         for s in v['spellings'].values()],
+                          'name_ar_absent': 'not_published'}
+            conflicts.append({'key': k, 'name_latin': v['name_latin'],
+                              'values': [s['name_ar'] for s in v['spellings'].values()]})
+
+    # hand-added entries for referees with no page pair yet (reviewed transliterations)
+    for k, old in existing.items():
+        if k not in entries and old.get('name_ar') and old.get('name_ar_source') == 'reviewed_transliteration':
+            entries[k] = old
+
+    doc = {
+        'schema': 'referee-names-ar/1',
+        'note': ('One Arabic spelling per referee, and only when a source stated it or a human reviewed '
+                 'it. A rule-built transliteration is never stored here. Two source spellings that '
+                 'disagree are kept together under state "conflict" and no name is filled from them.'),
+        'read_at_utc': None,
+        'counts': {'entries': len(entries),
+                   'source_stated': sum(1 for e in entries.values() if e.get('name_ar_source') == 'source'),
+                   'reviewed_transliteration': sum(1 for e in entries.values()
+                                                   if e.get('name_ar_source') == 'reviewed_transliteration'),
+                   'conflict': sum(1 for e in entries.values() if e.get('state') == 'conflict')},
+        'conflicts': conflicts,
+        'entries': entries,
+    }
+    if write:
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        with open(out_path, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=True)
+            f.write('\n')
+    print(json.dumps({'written': bool(write), 'path': OUT, 'counts': doc['counts']}, ensure_ascii=False))
+    return doc
+
+
+if __name__ == '__main__':
+    main(write='--write' in sys.argv)

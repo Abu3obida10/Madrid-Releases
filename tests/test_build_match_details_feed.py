@@ -149,3 +149,53 @@ class GoalsAndStats(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class RefereeArabicTable(unittest.TestCase):
+    """The curated table is the only place a referee's Arabic can come from besides a page read on
+    the fixture itself. A reviewed or source-stated value is used; a conflict fills nothing."""
+
+    def setUp(self):
+        self._saved = b._REF_AR
+
+    def tearDown(self):
+        b._REF_AR = self._saved
+
+    def _fotmob(self):
+        return {'referee': {'name': 'Michael Oliver', 'name_ar': 'ميتشايل أوليفير',
+                            'name_ar_source': 'generated'},
+                'source_url': 'https://www.fotmob.com/match/1', 'read_at_utc': '2026-12-07T00:00:00Z'}
+
+    def test_a_source_stated_table_entry_replaces_the_rule_built_spelling(self):
+        b._REF_AR = {'michael oliver': {'name_latin': 'Michael Oliver', 'name_ar': 'مايكل أوليفر',
+                                        'name_ar_source': 'source', 'source': 'filgoal match page',
+                                        'source_url': 'https://www.filgoal.com/matches/1',
+                                        'read_at_utc': '2026-12-07T01:00:00Z', 'state': 'ok'}}
+        r = b.build_referee({}, self._fotmob(), {}, {}, {}, None, None)
+        self.assertEqual(r['name_ar'], 'مايكل أوليفر')
+        self.assertEqual(r['name_ar_source'], 'source')
+        self.assertEqual(r['name_ar_via'], 'data/referee_names_ar.json')
+        self.assertEqual(r['name_ar_generated'], 'ميتشايل أوليفير')
+        self.assertEqual(r['provenance']['name_ar']['source_url'], 'https://www.filgoal.com/matches/1')
+        self.assertEqual(r['provenance']['name_ar']['read_at_utc'], '2026-12-07T01:00:00Z')
+
+    def test_a_conflicting_table_entry_fills_nothing_and_says_why(self):
+        b._REF_AR = {'michael oliver': {'name_latin': 'Michael Oliver', 'state': 'conflict',
+                                        'name_ar_absent': 'not_published',
+                                        'candidates': [{'name_ar': 'مايكل أوليفر'},
+                                                       {'name_ar': 'ميتشايل أوليفير'}]}}
+        r = b.build_referee({}, self._fotmob(), {}, {}, {}, None, None)
+        self.assertNotIn('name_ar', r)
+        self.assertEqual(r['name_ar_absent'], 'not_published')
+        self.assertIn('name_ar_generated', r)
+
+    def test_a_table_entry_never_overrides_a_page_that_stated_it(self):
+        b._REF_AR = {'michael oliver': {'name_latin': 'Michael Oliver', 'name_ar': 'مايكل أوليفر',
+                                        'name_ar_source': 'source', 'source': 'filgoal match page',
+                                        'source_url': 'https://www.filgoal.com/matches/1',
+                                        'read_at_utc': '2026-12-07T01:00:00Z', 'state': 'ok'}}
+        fg = {'aux': {'referee': 'ميكل أوليفر'}, 'source_url': 'https://www.filgoal.com/matches/2',
+              'read_at_utc': '2026-12-07T02:00:00Z'}
+        r = b.build_referee({}, self._fotmob(), {}, fg, {}, None, None)
+        self.assertEqual(r['name_ar'], 'ميكل أوليفر')
+        self.assertEqual(r['provenance']['name_ar']['source_url'], 'https://www.filgoal.com/matches/2')
+        self.assertNotIn('name_ar_via', r)

@@ -16,7 +16,11 @@ Usage: build_favorites.py [--write]     (default: report only)
 """
 import datetime
 import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import match_identity as M  # noqa: E402  one identity for every lane
 
 MC = '/downloads/match_channels.json'
 OUT = '/downloads/favorites_fixtures.json'
@@ -106,6 +110,7 @@ def main():
     except Exception:
         carried_at = None
     matches, seen_keys = [], set()
+    keyless = 0
     for r in rows:
         can = r.get('canon')
         if not can or can.count('|') != 2:
@@ -117,11 +122,18 @@ def main():
         date = r.get('date') or (r.get('kickoff_utc') or '')[:10]
         if not date or not (lo <= date <= hi):
             continue
-        key = r.get('match_key') or can
-        if key in seen_keys:
+        # Owner 2026-12-07: a row with no match_key has no key the centre can resolve, and the canon is a
+        # different shape (kickoff|home|away) - using it as a key publishes a string no reader can join. The row
+        # is still published; it just does not index or dedupe by a key it does not have, and the count is said
+        # out loud instead of hidden behind a fallback.
+        key = r.get('match_key') or None
+        if not key:
+            keyless += 1
+        if key and key in seen_keys:
             continue
-        seen_keys.add(key)
-        oldrow = prev_index.get(key) or {}
+        if key:
+            seen_keys.add(key)
+        oldrow = (prev_index.get(key) or {}) if key else {}
         carried = {}
         for f in CARRY_FIELDS:
             if r.get(f) in (None, '') and oldrow.get(f) not in (None, ''):
@@ -158,9 +170,11 @@ def main():
             'canon': can,
             'home_slug': r.get('home_slug'),
             'away_slug': r.get('away_slug'),
-            'legacy_match_key_ar': '%s|%s|%s|%s' % (date, (r.get('kickoff_utc') or '')[11:16],
-                                                    r.get('home_name_ar') or r.get('home') or '',
-                                                    r.get('away_name_ar') or r.get('away') or ''),
+            # the same key shape, carrying names instead of ids: the key an older app version computed from the
+            # Arabic labels. Formatted by match_identity like every other key in the tree.
+            'legacy_match_key_ar': M.match_key(date, (r.get('kickoff_utc') or '')[11:16],
+                                               r.get('home_name_ar') or r.get('home'),
+                                               r.get('away_name_ar') or r.get('away')),
             'slug_source': 'match_channels.json (home_slug/away_slug as published by the channels lane)',
         }
         for f, v in carried.items():
@@ -214,6 +228,8 @@ def main():
         {a: sum(1 for m in matches if m['kickoff_agreement'] == a) for a in ('agree', 'disagree', 'unknown')},
         sum(len(m['broadcasts']) for m in matches)))
     print('team cids', team_cid)
+    if keyless:
+        print('rows published without a match_key (no key for a reader to join on): %d' % keyless)
     return 0
 
 

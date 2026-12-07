@@ -18,6 +18,7 @@ import json
 import feed_stamp
 import sys
 
+import match_identity as M
 import team_identity as T
 
 CH = '/downloads/match_channels.json'
@@ -71,8 +72,9 @@ def from_centre(r):
         'status_ar': None,
         'state_default': None,
         'match_state': None,
-        'canon': '%s|%s|%s' % (kick, hc, ac),
-        'match_key': '%s|%s|%s|%s' % (date, hhmm, hc, ac),
+        # one identity for every lane: scripts/match_identity.py writes both strings
+        'canon': M.canon_key(kick, hc, ac),
+        'match_key': M.match_key(date, hhmm, hc, ac),
         'legacy_keys': [],
         'home_crest': None,
         'away_crest': None,

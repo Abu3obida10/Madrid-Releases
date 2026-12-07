@@ -73,3 +73,30 @@ def app_stats_key(centre_row):
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=datetime.timezone.utc)
     return '%s|ys:%s|ys:%s' % (dt.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d|%H:%M'), home, away)
+
+def match_key(date, time, home, away):
+    """The key string every served file writes: date|HH:MM|home|away.
+
+    The parts are identities, not labels: a source id (ys:101614) when the row has one, a name placeholder
+    (n:<normalised name>) only when it does not. Every builder used to format this string itself, and the files
+    ended up disagreeing about the same fixture - which is what a second copy of a rule always does. Formatting
+    this string anywhere but here is the defect this module exists to remove.
+    """
+    d = str(date or '')[:10]
+    t = str(time or '')
+    if 'T' in t:
+        t = t.split('T', 1)[1]
+    return '%s|%s|%s|%s' % (d, t[:5], home or '', away or '')
+
+
+def key_parts(key):
+    """(date, time, home, away) of a key string, or None when the string is not a match key."""
+    parts = str(key or '').split('|')
+    if len(parts) != 4 or not parts[0] or not parts[1]:
+        return None
+    return parts[0], parts[1], parts[2], parts[3]
+
+
+def canon_key(kickoff_utc, home, away):
+    """The canon string the centre carries: the full kickoff, then the two side identities."""
+    return '%s|%s|%s' % (str(kickoff_utc or ''), home or '', away or '')

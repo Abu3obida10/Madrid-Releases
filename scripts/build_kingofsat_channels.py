@@ -149,7 +149,7 @@ def confirmed(channel, directory, operator=None):
         for d in cands:
             if (d['position'] == pos_key(s.get('position'))
                     and (d.get('polarity') or '').upper() == (s.get('polarity') or '').upper()
-                    and abs(float(d['frequency_mhz']) - float(s.get('frequency_mhz'))) <= TOL_MHZ):
+                    and abs(float(d['frequency_mhz']) - float(s.get('frequency_mhz', s.get('frequency')))) <= TOL_MHZ):
                 hit = d
                 break
         near = None
@@ -157,7 +157,7 @@ def confirmed(channel, directory, operator=None):
             for d in cands:
                 if (d['position'] == pos_key(s.get('position'))
                         and (d.get('polarity') or '').upper() == (s.get('polarity') or '').upper()):
-                    delta = abs(float(d['frequency_mhz']) - float(s.get('frequency_mhz')))
+                    delta = abs(float(d['frequency_mhz']) - float(s.get('frequency_mhz', s.get('frequency'))))
                     if near is None or delta < near['delta_mhz']:
                         near = {'position': d['position'], 'polarity': d['polarity'],
                                 'frequency_mhz': d['frequency_mhz'], 'delta_mhz': round(delta, 3)}

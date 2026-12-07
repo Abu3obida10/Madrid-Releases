@@ -44,6 +44,12 @@ VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 CORRECTIONS = os.path.join(ROOT, 'data', 'channel_corrections.json')
+SAT_LAYER = os.path.join(ROOT, 'match_satellite_verified.json')
+FREQ = os.path.join(ROOT, 'channels_frequencies.json')
+
+# Owner 2026-12-07: the per-match channels[] array is drafted behind this flag. Off, every row carries exactly
+# the fields it publishes today; on, a row that can prove a broadcaster carries it with its transponders.
+CHANNELS_ARRAY = os.environ.get('MATCH_CENTER_CHANNELS_ARRAY') == '1'
 
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 LIVE_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/match_live.json'
@@ -469,6 +475,114 @@ def apply_corrections(rec, corr_by_key):
     return 1
 
 
+def load_sat_layer():
+    """The verified satellite layer, keyed by the canon identity - never by match_key.
+
+    Owner 2026-12-07: match_center and match_channels share 77 match_keys out of 405 rows, so the identity that
+    joins them is (date, normalised home, normalised away), which is what the centre already uses everywhere.
+    """
+    try:
+        rows = load(SAT_LAYER).get('matches') or []
+    except Exception:  # noqa: BLE001 - a missing layer fills nothing, it is not an error
+        return {}
+    out = {}
+    for r in rows:
+        k = ident(r.get('date'), r.get('home'), r.get('away'))
+        if k:
+            out.setdefault(k, []).extend(r.get('broadcasts') or [])
+    return out
+
+
+def load_freq_index():
+    """Every transponder we know for a channel, reachable by the name the sources use or any recorded spelling."""
+    try:
+        doc = load(FREQ)
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for c in doc.get('channels') or []:
+        sats = [{'satellite': s.get('satellite'), 'position': s.get('position'),
+                 'frequency_mhz': s.get('frequency_mhz'), 'polarity': s.get('polarity'),
+                 'symbol_rate_ksps': s.get('symbol_rate_ksps'), 'fec': s.get('fec'),
+                 'encryption': s.get('encryption'), 'source_count': s.get('source_count')}
+                for s in c.get('satellites') or []]
+        rec = {'channel_id': c.get('channel_id'), 'kind': c.get('kind'),
+               'app_only': bool(c.get('app_only')), 'satellites': sats}
+        for n in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
+            if n:
+                out.setdefault(norm(n), rec)
+    return out
+
+
+def channels_for(rec, sat_by_ident, freq_idx):
+    """The broadcasters this match can prove, each with the transponders of its channel.
+
+    Nothing is invented: an entry exists only when the satellite layer names the broadcaster for this match, and
+    its satellites[] holds only transponders a source gave us. A channel we know with no transponder keeps its
+    entry with an empty satellites[] - the card shows the channel and says no satellite, rather than a guess.
+    """
+    k = ident(rec.get('date'), rec.get('home_ar'), rec.get('away_ar'))
+    entries, seen = [], set()
+    for b in sat_by_ident.get(k) or []:
+        name = (b.get('channel') or '').strip()
+        if not name:
+            continue
+        f = freq_idx.get(norm(name)) or {}
+        sats = list(f.get('satellites') or [])
+        if not sats and b.get('frequency_mhz') and b.get('satellite'):
+            sats = [{'satellite': b.get('satellite'), 'position': b.get('position'),
+                     'frequency_mhz': b.get('frequency_mhz'), 'polarity': b.get('polarity'),
+                     'encryption': b.get('encryption')}]
+        key = (name, sats[0].get('position') if sats else None)
+        if key in seen:
+            continue
+        seen.add(key)
+        entries.append({'name': name,
+                        'channel_id': b.get('channel_id') or f.get('channel_id'),
+                        'kind': b.get('channel_kind') or f.get('kind'),
+                        'platform': b.get('platform'),
+                        'scope': b.get('broadcast_scope'),
+                        'commentator_ar': b.get('commentator_ar'),
+                        'satellites': sats})
+    return entries
+
+
+def guard_channels_array(out, prev_rows):
+    """A row never loses a broadcaster it already published, and an entry never loses its transponder.
+
+    Same rule as every other guard in this file: the published file is the floor. A row that had two broadcasters
+    keeps two, and an entry that carried a frequency keeps one.
+    """
+    prev = {}
+    for r in prev_rows:
+        for k in [r.get('match_key')] + list(r.get('legacy_keys') or []):
+            if k:
+                prev[k] = r
+    for r in out:
+        old = None
+        for k in [r.get('match_key')] + list(r.get('legacy_keys') or []):
+            if k in prev:
+                old = prev[k]
+                break
+        if not old:
+            continue
+        old_entries = old.get('channels') or []
+        if not old_entries:
+            continue
+        new_entries = r.get('channels') or []
+        if len(new_entries) < len(old_entries):
+            raise ValueError('refusing to drop broadcasters on %s: %d over the published %d'
+                             % (r.get('match_key'), len(new_entries), len(old_entries)))
+        by_name = {e.get('name'): e for e in new_entries}
+        for e in old_entries:
+            cur = by_name.get(e.get('name'))
+            if cur is None:
+                raise ValueError('refusing to drop the broadcaster %r on %s' % (e.get('name'), r.get('match_key')))
+            if (e.get('satellites') or []) and not (cur.get('satellites') or []):
+                raise ValueError('refusing to drop the transponder of %r on %s'
+                                 % (e.get('name'), r.get('match_key')))
+
+
 def load_venue_ref():
     """Stadium and referee in Arabic, read off the FotMob match page by the match-details lane."""
     try:
@@ -519,7 +633,7 @@ def apply_venue_ref(rec, vr):
     return n
 
 
-def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
+def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False):
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
     idx = Index(prev_rows)
@@ -633,6 +747,20 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp):
     guard_rows(out, prev_rows, merged_keys)
     guard_fields(out, prev_rows, merged_rows)
 
+    if channels_array:
+        sat_by_ident = load_sat_layer()
+        freq_idx = load_freq_index()
+        for rec in out:
+            chans = channels_for(rec, sat_by_ident, freq_idx)
+            if chans:
+                rec['channels'] = chans
+            else:
+                rec.pop('channels', None)
+        guard_channels_array(out, prev_rows)
+    else:
+        for rec in out:  # off: the row carries exactly the fields it publishes today
+            rec.pop('channels', None)
+
     doc = dict(prev_doc)
     doc['matches'] = out
     doc['schema'] = prev_doc.get('schema') or 4
@@ -661,6 +789,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--no-network', action='store_true', help='use the repo copies only (tests, offline runs)')
     ap.add_argument('--print-summary', action='store_true')
+    ap.add_argument('--channels-array', action='store_true',
+                    help='draft: attach the per-match channels[] array (also via MATCH_CENTER_CHANNELS_ARRAY=1)')
     args = ap.parse_args(argv)
 
     sources = {}
@@ -699,7 +829,14 @@ def main(argv=None):
         except Exception as e:
             sources['live ticks'] = 'FAILED %r' % (e,)
 
-    doc, summary = build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, now_utc())
+    want_array = bool(args.channels_array or CHANNELS_ARRAY)
+    doc, summary = build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, now_utc(),
+                         channels_array=want_array)
+    if want_array:
+        with_array = sum(1 for r in doc['matches'] if r.get('channels'))
+        entries = sum(len(r.get('channels') or []) for r in doc['matches'])
+        sats = sum(len(e.get('satellites') or []) for r in doc['matches'] for e in (r.get('channels') or []))
+        print('channels[] rows %d, entries %d, transponders %d' % (with_array, entries, sats))
 
     for k in sorted(sources):
         print('%-20s %s' % (k, sources[k]))

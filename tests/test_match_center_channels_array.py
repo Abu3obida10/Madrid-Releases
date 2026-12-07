@@ -1,0 +1,106 @@
+"""The drafted channels[] array: one entry per provable broadcaster, each with its transponders.
+
+Owner 2026-12-07: shape A behind a flag. The three legacy fields stay untouched, nothing is invented, and the
+published file is the floor - a row never loses a broadcaster, an entry never loses its transponder.
+"""
+import importlib.util
+import os
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+spec = importlib.util.spec_from_file_location('bmc', os.path.join(ROOT, 'scripts', 'build_match_center.py'))
+bmc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(bmc)
+
+SAT = {'Es\'hail-2': '26.0E'}
+
+
+def row(**kw):
+    r = {'match_key': '2027-01-07|20:00|manchester-united|newcastle-united', 'date': '2027-01-07',
+         'home_ar': 'مان يونايتد', 'away_ar': 'نيوكاسل', 'channel_primary': 'بي إن سبورت 2'}
+    r.update(kw)
+    return r
+
+
+def freq_index():
+    return {bmc.norm('بي إن سبورت 2'): {'channel_id': 'beinsports2', 'kind': 'tv', 'app_only': False,
+                                        'satellites': [{'satellite': "Es'hail-2", 'position': '26.0E',
+                                                        'frequency_mhz': 10810, 'polarity': 'H'},
+                                                       {'satellite': 'Eutelsat 8 West B', 'position': '8.0W',
+                                                        'frequency_mhz': 11013, 'polarity': 'H'}]}}
+
+
+def sat_layer(broadcasts):
+    k = bmc.ident('2027-01-07', 'مان يونايتد', 'نيوكاسل')
+    return {k: broadcasts}
+
+
+class Build(unittest.TestCase):
+    def test_one_entry_per_broadcaster_with_every_transponder(self):
+        out = bmc.channels_for(row(), sat_layer([{'channel': 'بي إن سبورت 2', 'channel_id': 'beinsports2',
+                                                  'channel_kind': 'tv', 'commentator_ar': 'حسن العيدروس'}]),
+                               freq_index())
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]['name'], 'بي إن سبورت 2')
+        self.assertEqual([s['position'] for s in out[0]['satellites']], ['26.0E', '8.0W'])
+        self.assertEqual(out[0]['commentator_ar'], 'حسن العيدروس')
+
+    def test_two_broadcasters_are_two_entries(self):
+        out = bmc.channels_for(row(), sat_layer([{'channel': 'بي إن سبورت 2'},
+                                                 {'channel': 'الكأس 6'}]), freq_index())
+        self.assertEqual([e['name'] for e in out], ['بي إن سبورت 2', 'الكأس 6'])
+
+    def test_a_broadcast_with_no_channel_name_is_not_an_entry(self):
+        self.assertEqual(bmc.channels_for(row(), sat_layer([{'commentator_ar': 'x'}, {'channel': '  '}]), {}), [])
+
+    def test_a_channel_with_no_transponder_keeps_the_channel_and_no_satellite(self):
+        out = bmc.channels_for(row(), sat_layer([{'channel': 'تطبيق ثمانية'}]), {})
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]['satellites'], [])
+
+    def test_the_layers_own_transponder_is_used_when_the_frequency_file_has_none(self):
+        out = bmc.channels_for(row(), sat_layer([{'channel': 'قناة جديدة', 'satellite': 'Badr 8',
+                                                  'position': '26.0E', 'frequency_mhz': 12000,
+                                                  'polarity': 'V', 'encryption': 'Clear'}]), {})
+        self.assertEqual(out[0]['satellites'][0]['frequency_mhz'], 12000)
+
+    def test_a_match_the_layer_does_not_know_gets_nothing(self):
+        self.assertEqual(bmc.channels_for(row(away_ar='فريق آخر'), sat_layer([{'channel': 'بي إن سبورت 2'}]),
+                                          freq_index()), [])
+
+
+class Guard(unittest.TestCase):
+    def setUp(self):
+        self.prev = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [{'position': '26.0E'}]},
+                                           {'name': 'الكأس 6', 'satellites': []}])]
+
+    def test_a_row_that_keeps_its_broadcasters_passes(self):
+        bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [{'position': '26.0E'}]},
+                                                          {'name': 'الكأس 6', 'satellites': []}])], self.prev)
+
+    def test_a_dropped_broadcaster_is_refused(self):
+        with self.assertRaises(ValueError):
+            bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2',
+                                                             'satellites': [{'position': '26.0E'}]}])], self.prev)
+
+    def test_a_transponder_that_disappears_is_refused(self):
+        with self.assertRaises(ValueError):
+            bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': []},
+                                                              {'name': 'الكأس 6', 'satellites': []}])], self.prev)
+
+    def test_a_row_that_had_no_array_is_not_constrained(self):
+        bmc.guard_channels_array([dict(row(), channels=[])], [dict(row())])
+
+    def test_a_grown_row_passes(self):
+        bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [{'position': '26.0E'}]},
+                                                          {'name': 'الكأس 6', 'satellites': []},
+                                                          {'name': 'TIME Sport', 'satellites': []}])], self.prev)
+
+
+class Flag(unittest.TestCase):
+    def test_the_array_is_off_unless_asked_for(self):
+        self.assertFalse(bmc.CHANNELS_ARRAY)
+
+
+if __name__ == '__main__':
+    unittest.main()

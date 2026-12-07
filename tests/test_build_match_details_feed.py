@@ -584,3 +584,33 @@ class AValueInsideAFieldIsAField(unittest.TestCase):
         prev = {'venue': {'name_latin': None, 'name_ar': 'ملعب'}}
         doc = {'venue': {'name_ar': 'ملعب'}}
         self.assertEqual(b.note_nested(doc, prev), [])
+
+
+class AStoppedRowDoesNotDenyTheFileItNames(unittest.TestCase):
+    """Owner 2026-12-07 (match-details lane): a row cannot say "here is the file" and "there is no file" at once."""
+
+    def test_a_stale_absent_reason_goes_when_the_file_is_there(self):
+        row = {'file': None, 'file_absent_reason': 'no file for this key in the match_details/ directory listing',
+               'stopped': {'fields': ['venue']}}
+        out = b.row_file(row, 'match_details/2026_11_29_16_00_ys_101745_ys_101667.json', True)
+        self.assertEqual(out['file'], 'match_details/2026_11_29_16_00_ys_101745_ys_101667.json')
+        self.assertNotIn('file_absent_reason', out)
+
+    def test_a_row_with_no_file_keeps_a_reason(self):
+        out = b.row_file({'file': 'x'}, None, False)
+        self.assertIsNone(out['file'])
+        self.assertIn('no file for this key', out['file_absent_reason'])
+
+
+class TheIndexAlwaysSaysHowManyValuesCameFromElsewhere(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a field written only when non-empty cannot be told apart from one nobody writes."""
+
+    def test_a_row_with_no_foreign_value_says_zero(self):
+        self.assertEqual(b.mismatch_keys({}), [])
+        self.assertEqual(b.mismatch_keys({'key_mismatch': []}), [])
+
+    def test_a_foreign_value_names_the_key_it_came_from(self):
+        doc = {'key_mismatch': [{'source': 'coaches', 'key': '2026-12-02|20:15|ys:10261|ys:10260'},
+                                {'source': 'venue', 'key': '2026-11-30|18:00|ys:1|ys:2'}]}
+        self.assertEqual(b.mismatch_keys(doc),
+                         ['2026-12-02|20:15|ys:10261|ys:10260', '2026-11-30|18:00|ys:1|ys:2'])

@@ -347,6 +347,31 @@ NESTED_STOP_REASON = ('a field the previous build published has no value in this
                       'the last published version stands')
 
 
+def row_file(row, fn_rel, exists):
+    """The file a stopped row names, and never a reason beside a file that is there.
+
+    Owner 2026-12-07 (match-details lane): the stopped row is the last published row, so it carries whatever that
+    row said about its file - including a "no file for this key" reason written by an older build. Once this build
+    can name a file that is on disk, that reason is no longer true and is dropped with it.
+    """
+    row['file'] = fn_rel if exists else None
+    if row['file']:
+        row.pop('file_absent_reason', None)
+    else:
+        row['file_absent_reason'] = ('no file for this key in %s/ and the stopped row has no published file '
+                                     'standing for it' % OUT_DIR)
+    return row
+
+
+def mismatch_keys(doc):
+    """The foreign keys on this row, always as a list: an empty list is a real "none", not a missing field."""
+    out = []
+    for m in ((doc or {}).get('key_mismatch') or []):
+        if isinstance(m, dict) and m.get('key'):
+            out.append(m['key'])
+    return out
+
+
 def note_dropped(doc, prev_row, allow=()):
     """Record the fields a previous build published that this one cannot prove, and never stop the cycle.
 
@@ -1137,22 +1162,21 @@ def main():
         }
         if doc.get('dropped'):
             index_rows[mk]['dropped'] = doc['dropped']['fields']
-        if doc.get('key_mismatch'):
-            index_rows[mk]['key_mismatch'] = [m['key'] for m in doc['key_mismatch']]
+        # Owner 2026-12-07 (parent): the index always says how many values on this row came from another
+        # fixture's page. A field written only when it has something to say cannot be told apart from a field the
+        # builder stopped writing, so 0 has to be a real 0.
+        index_rows[mk]['key_mismatch'] = mismatch_keys(doc)
         # Owner 2026-12-07 (match-details lane): the entry names the file this build writes for it, from the same
         # slug() the write loop uses. The lineups listing is not the record of this directory: it spells most
         # fixtures with hashed team ids, so a keyed lookup there reports "no file" for matches that have one.
         fn_rel = os.path.join(OUT_DIR, slug(mk) + '.json')
         index_rows[mk]['file'] = fn_rel
         if stopped:
-            index_rows[mk] = stopped_row(prev_row, doc.get('stopped'), doc.get('absent'))
-            if not os.path.exists(os.path.join(ROOT, fn_rel)):
-                fn_rel = None
-            index_rows[mk]['file'] = fn_rel
-            if not fn_rel:
-                index_rows[mk]['file_absent_reason'] = (
-                    'no file for this key in %s/ and the stopped row has no published file standing for it'
-                    % OUT_DIR)
+            index_rows[mk] = row_file(stopped_row(prev_row, doc.get('stopped'), doc.get('absent')), fn_rel,
+                                      os.path.exists(os.path.join(ROOT, fn_rel)))
+            # The stopped row is the last published one, so its foreign keys are the ones that build recorded. A row
+            # published before this field existed says null - "not recorded" - rather than a false "none".
+            index_rows[mk].setdefault('key_mismatch', None)
             stopped_rows.append(mk)
             continue
         docs[mk] = doc

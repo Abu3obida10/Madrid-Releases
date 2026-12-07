@@ -538,8 +538,18 @@ def no_negative(v):
     return None
 
 
+# Owner 2026-12-07 (parent 22:41): a match decided on penalties says so in words. The minute the kicks began
+# ("120'") is where the clock stopped, not how the match ended, and a card that prints it as the result's note
+# tells the reader the match was still going.
+SHOOTOUT_DECIDED_AR = 'انتهت بركلات الترجيح %d-%d'
+
 POSTPONED_WORDS = ('postponed', 'postponement', 'مؤجل', 'مؤجلة', 'تأجيل', 'تأجلت', 'تم التأجيل')
 CANCELLED_WORDS = ('cancelled', 'canceled', 'abandoned', 'ملغاة', 'ملغي', 'ألغيت', 'إلغاء')
+
+
+def _whole(v):
+    """True for a whole number, False for True/False, a float, a string or None."""
+    return isinstance(v, int) and not isinstance(v, bool)
 
 
 def tick_void_state(tick):
@@ -661,6 +671,21 @@ def apply_live(rec, lv, tick):
         text = lv['minute'].strip()
     if text:
         rec['status_note'] = text
+    # Owner 2026-12-07 (parent 22:41): a final decided on penalties carries the kicks. The mirror refuses a shootout
+    # that cannot name the source that published them, so the only value that reaches here names one; this copies it
+    # with that source and marks the phase, because 2-2 with no shootout is a wrong result on the card. The note is
+    # then worded: the minute the kicks began is not a statement about how the match ended.
+    shot = lv.get('shootout')
+    if (isinstance(shot, dict) and _whole(shot.get('home')) and _whole(shot.get('away'))
+            and str(shot.get('source') or '').strip()):
+        rec['shootout'] = {'home': shot['home'], 'away': shot['away'],
+                           'source': str(shot['source']).strip(), 'phase': 'pens'}
+        rec.pop('shootout_refused', None)
+        if rec['shootout']['home'] != rec['shootout']['away']:
+            rec['status_note'] = SHOOTOUT_DECIDED_AR % (rec['shootout']['home'], rec['shootout']['away'])
+    elif lv.get('shootout_refused'):
+        # a refusal rides along, so a reader can see the kicks were seen and not carried, rather than absent
+        rec['shootout_refused'] = lv['shootout_refused']
 
 
 def tick_scorers(tick):

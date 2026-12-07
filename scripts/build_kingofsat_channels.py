@@ -275,7 +275,17 @@ def build(directory, ours, operator=None):
 
 
 def annotate(ours, side):
-    """source_count on the served file: a number, never a source name."""
+    """source_count on the served file: a number, never a source name.
+
+    Owner 2026-12-07 (parent): source_count on a line is the number of sources that line cites, derived from its own
+    `sources` array and never typed. It used to carry 2 when this directory confirmed the transponder and 1 otherwise,
+    which is a different fact wearing the same name: 30 lines read 2 while citing exactly one source (the KingOfSat
+    citation itself), and 48 read below the array they carry (a beIN line citing three sources said 2). One name, one
+    fact. The confirmation is not lost - it is the `confirmed_by` field on each entry of pipeline/kingofsat_channels.json,
+    and a line confirmed by this directory cites it in `sources`.
+
+    A line with no `sources` array gets no source_count rather than a number nothing supports.
+    """
     by_id = {c['channel_id']: c for c in side['our_channels']}
     out = json.loads(json.dumps(ours))
     for ch in out.get('channels') or []:
@@ -290,7 +300,10 @@ def annotate(ours, side):
                             and within_tolerance(e, s)):
                         hit = e
                         break
-            s['source_count'] = 2 if (hit and hit.get('confirmed_by')) else 1
+            if 'sources' in s:
+                s['source_count'] = len(s.get('sources') or [])
+            else:
+                s.pop('source_count', None)
     out['counts'] = dict(out.get('counts') or {})
     out['counts']['with_two_sources'] = sum(1 for c in out.get('channels') or [] if c.get('source_count') == 2)
     return out

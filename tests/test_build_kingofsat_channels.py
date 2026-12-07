@@ -147,16 +147,34 @@ class OperatorConfirmation(unittest.TestCase):
         self.assertEqual(entry['kingofsat_outside_tolerance']['delta_mhz'], 1.2)
 
     def test_the_served_file_carries_a_number_and_never_a_source_name(self):
-        ch = ours(satellites=[{'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H'}])
+        ch = ours(satellites=[{'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H',
+                               'sources': ['LyngSat Badr-8', 'Flysat Badr-8']}])
         ours_doc = {'channels': [ch], 'counts': {}}
         side = bkc.build(self.dir, ours_doc, op(frequency_mhz=11919))
         served = bkc.annotate(ours_doc, side)
         self.assertEqual(served['channels'][0]['source_count'], 2)
         self.assertEqual(served['channels'][0]['satellites'][0]['source_count'], 2)
         self.assertEqual(served['counts']['with_two_sources'], 1)
+        # the line's own `sources` array is carried through unchanged - it is data the file has always held. What
+        # annotate must never add is a name in place of a number: no confirmed_by, no operator page, no URL.
         blob = json.dumps(served, ensure_ascii=False)
-        for word in ('operator', 'kingofsat', 'example.invalid'):
+        for word in ('operator', 'kingofsat', 'example.invalid', 'confirmed_by'):
             self.assertNotIn(word, blob)
+
+    def test_a_lines_source_count_is_its_own_array_and_not_the_confirmation(self):
+        # Owner 2026-12-07 (parent): the count used to say 2 whenever this directory confirmed the transponder, so a
+        # line citing one source read 2 and a line citing three read 2 as well. It is now len(sources), and a line with
+        # no array carries no count at all rather than a number nothing supports.
+        confirmed_one = {'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H', 'sources': ['KingOfSat']}
+        confirmed_three = {'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H',
+                           'sources': ['dubaisports.ae', 'KingOfSat', 'tarddat.com']}
+        bare = {'position': '26.0E', 'frequency_mhz': 11919, 'polarity': 'H'}
+        ours_doc = {'channels': [{'channel_id': 'x', 'channel_ar': 'X', 'satellites': [confirmed_one, confirmed_three, bare]}],
+                    'counts': {}}
+        side = bkc.build(self.dir, ours_doc, op(frequency_mhz=11919))
+        served = bkc.annotate(ours_doc, side)
+        lines = served['channels'][0]['satellites']
+        self.assertEqual([ln.get('source_count') for ln in lines], [1, 3, None])
 
 
 class FrequencyKeyShape(unittest.TestCase):

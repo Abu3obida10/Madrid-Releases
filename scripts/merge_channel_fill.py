@@ -12,7 +12,13 @@ Rules, in the order they matter:
     writes the name as a note with no id and no tuning number;
   * where the row already carries a channel, the fill never overwrites it: the same channel adds its source, a
     different one is recorded as a conflict on the row and the existing value stays;
-  * every value written keeps its source, source_url and checked_at on the pair it came from.
+  * every value written keeps its source, source_url and checked_at on the pair it came from;
+  * channel_kind comes from the row (`channel_kind`), and defaults to tv only when the row does not say, so an app
+    platform going through this path is not recorded as a satellite channel (owner 2026-12-07);
+  * alternative_channel_ar / alternative_channel_id / alternative_channel_kind (a backup broadcaster) are read and
+    carried on the pair and on its broadcast as `alternative_channel`, `alternative_channel_id`,
+    `alternative_channel_kind`, so a backup channel can reach the data. A row that already carries a channel still
+    gains its alternative when it has none, and never loses one it has.
 
 Usage: merge_channel_fill.py [--write]
 """
@@ -25,6 +31,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILL = os.path.join(ROOT, 'data', 'channel_fill.json')
 CH = os.path.join(ROOT, 'match_channels.json')
 FILLABLE = ('announced', 'announced_tv_id')
+REGISTRY = os.path.join(ROOT, 'channels_frequencies.json')
+
+
+def registry_ids():
+    """The ids channels_frequencies.json actually holds. An id outside this set is a name wearing an id's clothes
+    (the channels lane used to write the Arabic channel name into the id field), so it is never written as an id."""
+    try:
+        doc = json.load(open(REGISTRY, encoding='utf-8'))
+    except Exception:                      # noqa: BLE001 - no registry, no id check
+        return set()
+    chans = doc.get('channels') or []
+    return {c.get('channel_id') for c in chans if c.get('channel_id')}
 
 
 def norm(s):
@@ -47,6 +65,48 @@ def current_channel(m):
     return m.get('channel')
 
 
+def alternative_of(r):
+    ch = (r.get('alternative_channel_ar') or '').strip()
+    if not ch:
+        return {}
+    return {'alternative_channel': ch, 'alternative_channel_id': r.get('alternative_channel_id') or None,
+            'alternative_channel_kind': r.get('alternative_channel_kind') or 'tv'}
+
+
+def attach_alternative(m, alt):
+    """Put the alternative on the first pair and the first broadcast that name a channel, never over an existing one."""
+    if not alt:
+        return False
+    done = False
+    for p in (m.get('pairs') or [])[:1] + (m.get('broadcasts') or [])[:1]:
+        if p.get('channel') and not p.get('alternative_channel'):
+            p.update(alt)
+            done = True
+    return done
+
+
+def fix_ids(m, ch, fill_id, ids, src):
+    """Write a resolvable channel id where the row carries none or carries a name in its place.
+
+    The name never changes: this only repairs the id space, so a pair whose channel_id is the Arabic name (or
+    nothing) gains the registry id, and the value it had is kept beside it rather than lost."""
+    if not fill_id or fill_id not in ids:
+        return 0
+    fixed = 0
+    for p in (m.get('pairs') or []) + (m.get('broadcasts') or []):
+        if norm(p.get('channel')) != norm(ch):
+            continue
+        cur = p.get('channel_id')
+        if cur == fill_id or cur in ids:
+            continue
+        if cur:
+            p['channel_id_previous'] = cur
+        p['channel_id'] = fill_id
+        p['channel_id_source'] = src
+        fixed += 1
+    return fixed
+
+
 def main():
     write = '--write' in sys.argv
     fill = json.load(open(FILL, encoding='utf-8'))
@@ -56,7 +116,8 @@ def main():
         for k in [m.get('match_key') or ''] + list(m.get('legacy_keys') or []):
             if k:
                 idx.setdefault(k, m)
-    filled = agreed = conflicted = noted = missing = 0
+    ids = registry_ids()
+    filled = agreed = conflicted = noted = missing = alternatives = idfix = 0
     for r in fill.get('rows') or []:
         m = idx.get(r.get('match_key'))
         if m is None:
@@ -72,13 +133,17 @@ def main():
                 m['channel_note'] += ' (network only: %s)' % r['network_ar']
             noted += 1
             continue
+        alt = alternative_of(r)
         cur = current_channel(m)
         if cur:
+            if attach_alternative(m, alt):
+                alternatives += 1
             if norm(cur) == norm(ch):
                 for p in m.get('pairs') or []:
-                    if p.get('channel') == cur:
-                        p.setdefault('sources', []).append(src['source'] or 'yla shoot')
+                    if p.get('channel') == cur and (src['source'] or 'yla shoot') not in p.setdefault('sources', []):
+                        p['sources'].append(src['source'] or 'yla shoot')   # idempotent: a re-run adds nothing
                 agreed += 1
+                idfix += fix_ids(m, cur, r.get('channel_id'), ids, r.get('channel_id_source') or src['source'])
             else:
                 m['channel_disputed'] = True
                 m['channel_conflict'] = {'kept': cur, 'offered': ch, 'source': src['source'],
@@ -86,22 +151,32 @@ def main():
                                          'rule': 'the row already carried a channel; a second source never overwrites it'}
                 conflicted += 1
             continue
+        kind = r.get('channel_kind') or 'tv'
         pair = {'channel': ch, 'commentator': r.get('commentator_ar') or None, 'sources': [src['source'] or 'yla shoot'],
                 'platform': None, 'tags': [{'origin': 'yla_shoot', 'source': src['source']}],
                 'origin': 'yla_shoot', 'origin_set': ['yla_shoot'], 'source_label': src['source'],
                 'channel_id': r.get('channel_id') or None, 'channel_id_source': r.get('channel_id_source') or None,
-                'source_url': src['url'], 'checked_at': src['checked_at']}
+                'source_url': src['url'], 'checked_at': src['checked_at'], 'channel_kind': kind}
+        pair.update(alt)
         m.setdefault('pairs', []).append(pair)
         m.setdefault('broadcasts', []).append({'platform': None, 'channel': ch, 'channel_id': r.get('channel_id') or None,
                                                'commentator_ar': r.get('commentator_ar') or None,
-                                               'channel_kind': 'tv', 'broadcast_scope': None, 'region': None,
+                                               'channel_kind': kind, 'broadcast_scope': None, 'region': None,
                                                'state': 'single', 'origin': 'yla_shoot',
                                                'source': src['source'], 'source_url': src['url'],
-                                               'checked_at': src['checked_at']})
+                                               'checked_at': src['checked_at'], **alt})
         m['channel_state'] = 'announced'
         filled += 1
-    print('fill: %d written | %d already agreed | %d conflicted | %d noted only | %d rows not found'
-          % (filled, agreed, conflicted, noted, missing))
+        if pair.get('channel_id') and pair['channel_id'] not in ids:
+            m['channel_id_note'] = 'fill offered an id channels_frequencies.json does not hold; kept as channel_id_unresolved'
+            pair['channel_id_unresolved'] = pair.pop('channel_id')
+            for b in m.get('broadcasts') or []:
+                if norm(b.get('channel')) == norm(ch) and b.get('channel_id') not in ids:
+                    b['channel_id_unresolved'] = b.pop('channel_id')
+        if alt:
+            alternatives += 1
+    print('fill: %d written | %d already agreed | %d conflicted | %d noted only | %d rows not found | %d alternatives | %d ids fixed'
+          % (filled, agreed, conflicted, noted, missing, alternatives, idfix))
     if write:
         json.dump(doc, open(CH, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('wrote match_channels.json')

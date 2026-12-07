@@ -75,6 +75,13 @@ jobs:
           else
             echo "::warning::CHANNELS LANE: refresh_channels.py FAILED at $(date -u +%H:%M:%SZ); the guard decides publishability"
           fi
+          # the fill the channels lane leaves in data/channel_fill.json is applied on every run (2026-12-07: it
+          # sat unread, so its work never reached a screen); a failure here is a warning, not a stopped lane
+          if python3 scripts/merge_channel_fill.py --write; then
+            echo "CHANNELS LANE: merge_channel_fill applied at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: merge_channel_fill FAILED at $(date -u +%H:%M:%SZ)"
+          fi
           echo "CHANNELS LANE: running the stale-layer guard at $(date -u +%H:%M:%SZ)"
           # two stages: a warning from 4 h (the lane did not run - say so), a hard stop at 12 h (the layer no
           # longer describes today). A missed cron must not hold back correct match data.

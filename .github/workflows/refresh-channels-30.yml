@@ -24,10 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 -m unittest tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified
+        run: python3 -m unittest tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill
       - name: Channels
         run: |
           python3 scripts/refresh_channels.py
+          # 2026-12-07: data/channel_fill.json sat in the repo, correct and current, and no workflow ever ran the
+          # merge, so none of its work reached a screen. It runs here, after the refresh that rewrites the file and
+          # before the step that builds the broadcasts from it, so a fill in the repo is applied on every run.
+          python3 scripts/merge_channel_fill.py --write
           python3 scripts/build_broadcasts.py --write
           python3 scripts/channel_merge.py --write
       - name: State, check, commit, push
@@ -44,6 +48,7 @@ jobs:
               sleep $((i*5))
               git fetch -q origin main && git reset -q --hard origin/main
               python3 scripts/refresh_channels.py
+              python3 scripts/merge_channel_fill.py --write
               python3 scripts/build_broadcasts.py --write
               python3 scripts/channel_merge.py --write
             fi

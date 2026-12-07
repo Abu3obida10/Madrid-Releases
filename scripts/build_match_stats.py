@@ -366,6 +366,18 @@ def build_rows(fot, ys, fm_url, ys_url, read_at):
 
 
 # ------------------------------------------------------------------ main
+def read_allowed(ko_dt, horizon_past, horizon_future, backfill_reason, has_stats):
+    """Whether this run may spend a fetch on the fixture.
+
+    Inside the window: yes. Outside it: only for a fixture named in data/stats_backfill.json, and only
+    while that fixture still has no stats - so the list can never turn into a rolling re-read of old
+    matches, and an entry that has been filled is out of the way for good.
+    """
+    if ko_dt is not None and horizon_past <= ko_dt <= horizon_future:
+        return True
+    return bool(backfill_reason) and not has_stats
+
+
 def main():
     live_path = os.path.join(ROOT, 'match_live.json')
     out_path = os.path.join(ROOT, 'match_stats.json')
@@ -410,6 +422,24 @@ def main():
     except Exception as e:
         print('WARN fotmob_id_fixes.json unreadable (%s): verified ids not applied' % e)
     applied, conflicts = [], []
+    # 2026-12-08 (owner 01:47 EET): six finished fixtures from 2026-12-01/02 were never read by any
+    # source - their kickoff left this file's three-day window before anything read them, and their
+    # FotMob ids 404 - so the details screen would draw an empty stats tab on a match that finished.
+    # This is not a wider window: the list is explicit, every entry carries why it is there, and an
+    # entry buys one read only (the moment the row has stats it leaves the queue like any other
+    # finished match, and no other old fixture is ever picked up by this path).
+    backfill = {}
+    try:
+        bf = json.load(open(os.path.join(ROOT, 'data', 'stats_backfill.json'), encoding='utf-8'))
+        for bk, bv in (bf.get('matches') or {}).items():
+            if isinstance(bv, dict) and (bv.get('reason') or '').strip():
+                backfill[str(bk)] = bv
+            else:
+                print('WARN stats_backfill.json entry without a reason ignored: %s' % bk)
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        print('WARN stats_backfill.json unreadable (%s): backfill not applied' % e)
 
     legacy_to = {}
     ch_by_fm = {}
@@ -559,7 +589,13 @@ def main():
             entry['state'] = 'no_fotmob_id'
             continue
         status = (r.get('status') or '').lower()
-        if not ko_dt or ko_dt < horizon_past or ko_dt > horizon_future:
+        backfill_reason = (backfill.get(key) or backfill.get(key_raw) or {}).get('reason')
+        if backfill_reason or old.get('backfill_reason'):
+            # set before the window gate, so the record survives: a row read through the backfill list
+            # keeps saying why it was read outside the window, otherwise the reason would vanish on the
+            # very next cycle and the row would look like any other ys_only match.
+            entry['backfill_reason'] = old.get('backfill_reason') or backfill_reason
+        if not read_allowed(ko_dt, horizon_past, horizon_future, backfill_reason, bool(old.get('stats'))):
             # outside this file's window: keep whatever it had, never claim freshness
             continue
         if status in ('not_started', 'ns', 'postponed', 'cancelled') and not old.get('stats'):
@@ -634,7 +670,9 @@ def main():
                   'ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no '
                   'FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did '
                   'YSscores; not_started = not played yet; not_read = outside the read window of this run. '
-                  'A row is rewritten only when it needs a read: a finished match is read once and kept.')
+                  'A row is rewritten only when it needs a read: a finished match is read once and kept. '
+                  'backfill_reason = the row was read outside the normal window on purpose, and the reason '
+                  'is recorded in data/stats_backfill.json: an entry there buys one read only.')
     # ---- key reconciliation against match_channels (the match list) ----
     kept, orphans = {}, []
     dropped_no_time = []

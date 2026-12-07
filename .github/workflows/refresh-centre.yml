@@ -14,21 +14,20 @@ name: refresh-centre
 # left behind (parent 2026-12-07: 100 of 342 past fixtures carried none) and writes data/score_backfill.json;
 # the builder applies it to rows with no score and nothing else. A reader failure does not fail the run.
 #
-# The cron below is a request, not a promise: this repo's scheduled runs have fired about hourly. A push of
-# match_channels.json or a finished live-lane run wakes the lane too, and the gate keeps that to one run per
-# 8 minutes. A failing source does not fail the run: the builder keeps the published state for the rows that
-# source would have covered and names the source it could not read in the log.
+# The cron below is a request, not a promise: this repo's scheduled runs have fired about hourly. 2026-12-07
+# (owner): this lane also woke on every push of match_channels.json, on a push of its own files, and on the
+# completion of live-lane-mirror and refresh-live. Measured over 30 runs that came to a median gap of 3
+# minutes against a */10 cron, because live-lane-mirror completes every 5 minutes and each completion started
+# this lane. Every extra lane that pushes multiplies it, so the timer is now the only clock and the only other
+# way in is a human dispatch. A failing source does not fail the run: the builder keeps the published state for
+# the rows that source would have covered and names the source it could not read in the log.
 on:
   schedule:
     - cron: '*/10 * * * *'
-  push:
-    paths:
-      - match_channels.json
-      - scripts/build_match_center.py
-      - .github/workflows/refresh-centre.yml
-  workflow_run:
-    workflows: [live-lane-mirror, refresh-live]
-    types: [completed]
+  # 2026-12-07 (owner): the push and workflow_run triggers are gone. They made this lane fire on every
+  # completion of live-lane-mirror (every 5 minutes) and on every push of match_channels.json, which is a
+  # rebuild per push per lane and a rate-limit risk that grows with each lane added. The timer is the only
+  # clock; a human can still dispatch one run.
   workflow_dispatch:
 concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file

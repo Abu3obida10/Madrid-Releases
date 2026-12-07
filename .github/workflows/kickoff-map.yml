@@ -57,6 +57,12 @@ jobs:
           MAP_WINDOW_START_OFFSET: '0'
         run: python3 cycle_all.py
 
+      - name: Bind the app's key onto every row it can be bound on evidence
+        # 2026-12-07 (owner): the map keyed by slug pair where match_channels keys by ys id pair, so none of its
+        # keys existed in the channels file. Binding is by ys_match_id first, then by an exact home/away pair the
+        # tree already carries; a row that cannot be bound is marked with its reason and is never guessed.
+        run: python3 scripts/bind_kickoff_map_keys.py --in pipeline/out/kickoff_map.json --write
+
       - name: Keep the full archive out of git
         uses: actions/upload-artifact@v4
         with:

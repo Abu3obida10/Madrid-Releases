@@ -160,3 +160,17 @@ The rules that reader keeps, and that the builder enforces again on the way in:
 `data/score_backfill.json` is the reader's report as well as its output: `rows` are the fills, `open` is every
 fixture it could not confirm with the reason, and `competitions` is the before-count per competition, so the
 next run can be read without re-deriving the numbers.
+
+## Freshness: the cron is not what keeps this fresh
+
+Measured on 2026-12-07 from the run list, not from the workflow files. `refresh-centre`'s cron asks for `*/10`, and its
+scheduled fires land about 50 minutes apart (2026-12-06T23:17Z, 2026-12-07T00:08Z), so the scheduler is landing roughly
+one in five.
+
+What actually keeps the file fresh is pushes: in the same two-hour window the lane ran 20 times, 4 of them scheduled and
+the rest triggered by a push or by another workflow finishing. The centre has therefore been about six minutes old all
+night, on the strength of our own commits.
+
+The consequence, recorded as it is rather than fixed: on a quiet night with no commits, freshness falls back to the
+scheduled ~50 minutes, and the live lane is the one that would go stale first. A cron in this repo is a request, not a
+promise.

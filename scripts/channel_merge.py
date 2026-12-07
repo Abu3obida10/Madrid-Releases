@@ -61,6 +61,192 @@ def channel_ids():
 
 
 # ------------------------------------------------------------------ sources
+REGISTRY = os.path.join(ROOT, 'channels_frequencies.json')
+
+
+def registry_channels():
+    try:
+        return json.load(open(REGISTRY, encoding='utf-8')).get('channels') or []
+    except Exception:  # noqa: BLE001 - no registry, no collapse: the rows are left as they are
+        return []
+
+
+def _rid(nm):
+    """Normalised name for id matching: keeps spaces out, folds the Arabic letter variants."""
+    import re
+    s = (nm or '').strip().lower()
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
+        s = s.replace(a, b)
+    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+
+
+# A label that names a broadcaster's platform, not one channel: {folded label: id prefix}, plus the state to
+# serve when the label carries one of its channels' ids by mistake.
+PLATFORM_ONLY = {
+    _rid('ثمانية'): 'thmanyah',
+    _rid('ثمانية') + '!': '«ثمانية» alone names more than one channel (the app and the numbered channels), so no single id is claimed',
+}
+
+
+def _absorb(best, other):
+    """Keep one row and carry everything the other one knew into it. Nothing is dropped silently."""
+    for k in ('sources', 'origin_set'):
+        if other.get(k):
+            cur = best.setdefault(k, [])
+            for v in other[k]:
+                if v not in cur:
+                    cur.append(v)
+    if other.get('tags'):
+        cur = best.setdefault('tags', [])
+        for v in other['tags']:
+            if v not in cur:
+                cur.append(v)
+    for k, v in other.items():
+        if k in ('sources', 'origin_set', 'tags') or k == 'channel':
+            continue
+        if best.get(k) in (None, '', [], {}) and v not in (None, '', [], {}):
+            best[k] = v
+    seen = best.setdefault('channel_rows_collapsed', [])
+    for nm in [other.get('channel')] + list(other.get('channel_rows_collapsed') or []):
+        if nm and nm != best.get('channel') and nm not in seen:
+            seen.append(nm)
+
+
+def _score(r, meta):
+    """Higher wins: a row that names a commentator, then a channel with a transponder, then the fuller name."""
+    mt = meta.get(r.get('channel_id')) or {}
+    return (1 if (r.get('commentator_ar') or r.get('commentator')) else 0,
+            1 if (mt.get('satellites') or []) else 0,
+            len(r.get('channel') or ''))
+
+
+def collapse_one_row_per_channel(doc, registry=None):
+    """One row per (match, channel_id), in pairs[] and in broadcasts[].
+
+    Owner 2026-12-07, three defects he catches by eye:
+      * the same channel twice in one match (the أبها row carried three rows that are all thmanyah1);
+      * a generic parent next to its own specific channel (bare «بي إن سبورت» beside «بي إن سبورت 5»);
+      * a channel with a satellite frequency rendered as an app, or a display name sitting in the id field
+        (the الزلفي row carried thmanyah2 against «ثمانية 3», whose registry key is thmanyah3).
+    The rule lives here and not in a lane's file: match_channels.json has one writer, and a collapse applied
+    anywhere else is overwritten by the next build.
+
+    The registry decides identity and kind. A name that is not an exact registry name or alias after folding
+    case, punctuation and the Arabic letter variants stays as it is: no fuzzy matching.
+    """
+    chans = registry if registry is not None else registry_channels()
+    ids = {c['channel_id'] for c in chans if c.get('channel_id')}
+    meta = {c['channel_id']: c for c in chans if c.get('channel_id')}
+    by_name, by_name_by_key = {}, {}
+    for c in chans:
+        for s in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
+            if s:
+                by_name.setdefault(_rid(s), c['channel_id'])
+        if c.get('channel_id'):
+            by_name_by_key.setdefault(_rid(c['channel_id']), c['channel_id'])
+    st = {'rows_before': 0, 'rows_after': 0, 'collapsed': 0, 'parent_dropped': 0,
+          'ids_repaired': 0, 'kind_fixed': 0, 'matches': 0}
+    if not ids:
+        return st
+    for m in doc.get('matches') or []:
+        touched = False
+        for key in ('broadcasts', 'pairs'):
+            rows = m.get(key) or []
+            if not rows:
+                continue
+            st['rows_before'] += len(rows)
+            for r in rows:
+                nm = _rid(r.get('channel'))
+                cur = r.get('channel_id')
+                # the name wins when it is an exact registry name, alias, or the key itself written with a
+                # different case ("Thmanyah 1" is the key thmanyah1). A valid id that names a different
+                # channel than the row's own name is the wrong sibling, not a match.
+                want = by_name.get(nm) or (by_name_by_key.get(nm))
+                if want and cur != want and _rid((meta.get(cur) or {}).get('channel_ar')) != nm:
+                    if cur:
+                        r['channel_id_previous'] = cur
+                    r['channel_id'] = want
+                    r['channel_id_source'] = 'channel_merge.py: exact registry name'
+                    st['ids_repaired'] += 1
+                    touched = True
+                elif not want and cur and nm in PLATFORM_ONLY and PLATFORM_ONLY[nm].startswith(str(cur)[:7]):
+                    # a bare platform label wearing one of its channels' ids: the label names the platform,
+                    # not that channel (owner 2026-12-07: bare «ثمانية» is null with a state)
+                    r['channel_id_previous'] = cur
+                    r['channel_id'] = None
+                    r['channel_id_state'] = PLATFORM_ONLY[nm + '!']
+                    st['ids_repaired'] += 1
+                    touched = True
+            groups, order = {}, []
+            for r in rows:
+                k = r.get('channel_id') or ('name:' + _rid(r.get('channel')))
+                if k not in groups:
+                    groups[k] = []
+                    order.append(k)
+                groups[k].append(r)
+            for k in list(order):
+                if k.startswith('name:') or k not in groups:
+                    continue
+                pk, pc = meta.get(k) or {}, _rid((meta.get(k) or {}).get('channel_ar'))
+                if not pk or pk.get('satellites'):
+                    continue          # a specific channel is never folded into anything
+                for other in list(order):
+                    if other == k or other.startswith('name:') or other not in groups:
+                        continue
+                    oc = meta.get(other) or {}
+                    if other.startswith(k) and pc and _rid(oc.get('channel_ar')).startswith(pc) and (oc.get('satellites') or []):
+                        groups[other].extend(groups.pop(k))
+                        order.remove(k)
+                        st['parent_dropped'] += 1
+                        touched = True
+                        break
+            # a bare platform row next to one of its own channels is the same broadcaster twice
+            for k in list(order):
+                if not k.startswith('name:'):
+                    continue
+                lab = k[5:]
+                if lab not in PLATFORM_ONLY:
+                    continue
+                pref = PLATFORM_ONLY[lab]
+                sibs = [o for o in order if not o.startswith('name:') and str(o).startswith(pref)]
+                if not sibs:
+                    continue
+                keep = groups[sibs[0]]
+                for r in groups.pop(k):
+                    if keep:
+                        _absorb(keep[0], r)
+                order.remove(k)
+                st['parent_dropped'] += 1
+                touched = True
+            out = []
+            for k in order:
+                g = groups.get(k) or []
+                if len(g) > 1:
+                    best = max(g, key=lambda r: _score(r, meta))
+                    for r in g:
+                        if r is not best:
+                            _absorb(best, r)
+                    st['collapsed'] += len(g) - 1
+                    touched = True
+                    g = [best]
+                out.extend(g)
+            for r in out:
+                mt = meta.get(r.get('channel_id')) or {}
+                want = mt.get('kind')
+                if want in ('tv', 'app') and r.get('channel_kind') != want and (want == 'app' or mt.get('satellites')):
+                    if r.get('channel_kind'):
+                        r['channel_kind_previous'] = r.get('channel_kind')
+                    r['channel_kind'] = want
+                    st['kind_fixed'] += 1
+                    touched = True
+            st['rows_after'] += len(out)
+            m[key] = out
+        if touched:
+            st['matches'] += 1
+    return st
+
+
 def read_ysscores(rows, ids):
     """ysscores is the layer already applied to pairs[]: it is the only source that carries both fields."""
     out, n = {}, 0
@@ -543,6 +729,13 @@ def main():
                 if got:
                     b['platform'] = got
                     filled += 1
+    # Owner 2026-12-07: one row per (match, channel). Done here, before the platform checks, because a
+    # duplicate row is the class he catches by eye: the same channel twice, a generic parent beside its own
+    # specific channel, or a satellite channel rendered as an app.
+    coll = collapse_one_row_per_channel(doc)
+    print('one row per channel: %d rows -> %d | %d collapsed | %d generic parents dropped | %d ids repaired | %d kinds fixed | %d matches touched'
+          % (coll['rows_before'], coll['rows_after'], coll['collapsed'], coll['parent_dropped'],
+             coll['ids_repaired'], coll['kind_fixed'], coll['matches']))
     # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
     # platform). An added row may carry no platform; a platform the file already carried may not be lost.
     entries, value, null = platform_counts(rows)

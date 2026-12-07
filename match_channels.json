@@ -1,6 +1,6 @@
 {
  "schema": 2,
- "updated": "2026-12-07T09:07:12Z",
+ "updated": "2026-12-07T09:10:18Z",
  "origin_note": "pair.origin: ys = ysscores.com (first source), telegram = Telegram card channels (2nd source, render distinguishably), other = FilGoal or user statement. pair.origin_set lists every origin that gave this exact pair. YS and Telegram pairs that differ are both published, never merged. A YS-origin row can be a separate row for the same match (Arabic names, key ys): group rows by kickoff_utc + aliases. | merged commentator-owner fill 2026-12-04T03:26Z: 294 rows, 67 new fixtures, 9 duplicate Al Ahly rows in the incoming file dropped, 1 pair added to an existing row | collapsed 4 ys_match_id duplicate pairs (slug-keyed row kept, other spelling kept as alias)",
  "note": "v21 merged by match_key onto the published file: every incoming row replaces the row with the same key, rows absent from v21 are kept. commentator_state and commentator_note are carried as published. | 2026-12-06: channel_id added (canonical channel identity: Latin/Arabic spellings and HD suffixes collapse to one key, beIN->bein, XTRA->xtra); pairs merged on it within a row, Arabic form kept as the display name, every spelling kept in variants[]; pairs with conflicting commentators left separate. | 2026-12-06: channel_id added (canonical channel identity: Latin/Arabic spellings and HD suffixes collapse to one key, beIN->bein, XTRA->xtra); pairs merged on it within a row, Arabic form kept as the display name, every spelling kept in variants[]; pairs with conflicting commentators left separate.",
  "platform_aliases": {
@@ -3641,12 +3641,13 @@
     {
      "platform": "TIME Sport",
      "channel": "TIME Sport",
-     "channel_id": null,
+     "channel_id": "time-sport",
      "commentator_ar": "محمد محمود عفيفي",
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_id_source": "channel_merge.py: exact registry name"
     }
    ],
    "channel": "بي إن سبورت 3",
@@ -3801,12 +3802,13 @@
     {
      "platform": null,
      "channel": "الوطنية (بث أرضي)",
-     "channel_id": null,
+     "channel_id": "watania-terrestrial",
      "commentator_ar": null,
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "single"
+     "state": "single",
+     "channel_id_source": "channel_merge.py: exact registry name"
     }
    ],
    "channel": "beIN SPORTS XTRA 1",
@@ -5185,12 +5187,13 @@
     {
      "platform": null,
      "channel": "القناة الأرضية الجزائرية",
-     "channel_id": null,
+     "channel_id": "algeria-terrestrial",
      "commentator_ar": "أمين رزاوي",
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_id_source": "channel_merge.py: exact registry name"
     }
    ],
    "channel": "بي إن سبورت 3",
@@ -5433,7 +5436,8 @@
      "commentator": "فارس عوض",
      "sources": [
       "serverlinksat",
-      "onsidear2"
+      "onsidear2",
+      "YSscores"
      ],
      "platform": "Starz Play",
      "tags": [
@@ -5444,11 +5448,16 @@
       {
        "origin": "telegram",
        "source": "onsidear2"
+      },
+      {
+       "origin": "ys",
+       "source": "YSscores"
       }
      ],
      "origin": "telegram",
      "origin_set": [
-      "telegram"
+      "telegram",
+      "ys"
      ],
      "source_label": "serverlinksat, onsidear2",
      "channel_id": "starzplay-admn",
@@ -5456,7 +5465,10 @@
      "region": null,
      "channel_kind": "app",
      "channel_id_previous": "starz play sports 1",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'starzplaysports1'"
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'starzplaysports1'",
+     "channel_rows_collapsed": [
+      "StarzPlay"
+     ]
     },
     {
      "channel": "منصة شاشا",
@@ -5493,31 +5505,6 @@
      "channel_kind": "app",
      "channel_id_previous": "منصة شاشا",
      "channel_id_source": "resolve_channel_ids.py: exact registry name 'منصهشاشا'"
-    },
-    {
-     "channel": "StarzPlay",
-     "commentator": "حازم عبدالسلام",
-     "sources": [
-      "YSscores"
-     ],
-     "platform": "Starz Play",
-     "tags": [
-      {
-       "origin": "ys",
-       "source": "YSscores"
-      }
-     ],
-     "origin": "ys",
-     "origin_set": [
-      "ys"
-     ],
-     "source_label": "ysscores.com",
-     "channel_id": "starzplay-admn",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "starzplay",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'starzplay'"
     }
    ],
    "referee": "ماوريتسيو ماريانى",
@@ -14261,34 +14248,12 @@
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 1",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت1'"
-    },
-    {
-     "channel": "بي إن سبورت",
-     "commentator": null,
-     "sources": [
-      "btolat.com/news/416980 (read 2026-12-03 10:21 Cairo)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "btolat.com/news/416980 (read 2026-12-03 10:21 Cairo)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "btolat.com/news/416980 (read 2026-12-03 10:21 Cairo)",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت1'",
      "verification": "single_source",
      "read_time": "2026-12-03 10:21 Cairo (btolat/egypttelegraph); earlier ys/Goal reads per source_label",
-     "channel_id": "beinsports",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": "bein sports",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-03T12:15:00Z",
@@ -14316,19 +14281,11 @@
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
-    },
-    {
-     "platform": "beIN",
-     "channel": "بي إن سبورت",
-     "channel_id": "beinsports",
-     "commentator_ar": null,
-     "channel_kind": "tv",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "single",
-     "channel_id_previous": null,
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "state": "confirmed",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "channel": "بي إن سبورت 1",
@@ -15030,8 +14987,9 @@
      "channel_id": "thmanyah1",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "ثمانية 1"
+     "channel_kind": "tv",
+     "channel_id_previous": "ثمانية 1",
+     "channel_kind_previous": "app"
     }
    ],
    "kickoff_utc": "2026-12-03T14:45:00Z",
@@ -15067,10 +15025,11 @@
      "channel": "ثمانية 1",
      "channel_id": "thmanyah1",
      "commentator_ar": "مشعل الشمري",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_kind_previous": "app"
     }
    ],
    "channel": "ثمانية 1",
@@ -15424,8 +15383,9 @@
      "channel_id": "thmanyah1",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "ثمانية 1"
+     "channel_kind": "tv",
+     "channel_id_previous": "ثمانية 1",
+     "channel_kind_previous": "app"
     }
    ],
    "kickoff_utc": "2026-12-03T17:30:00Z",
@@ -15472,10 +15432,11 @@
      "channel": "ثمانية 1",
      "channel_id": "thmanyah1",
      "commentator_ar": "سعد يحيى",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_kind_previous": "app"
     }
    ],
    "channel": "ثمانية 1",
@@ -17069,8 +17030,9 @@
      "channel_id": "thmanyah1",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "ثمانية 1"
+     "channel_kind": "tv",
+     "channel_id_previous": "ثمانية 1",
+     "channel_kind_previous": "app"
     }
    ],
    "pair_note": "from matches_today2 weekly schedule image 6319 (328x800 public preview, crop+enlarge); times are Saudi time minus 3h; commentator only where clearly readable; Saudi Pro League kick-off times from the league schedule (saudimatches.com / tawaqaat.com, Saudi time minus 3h) because the image digits are blurry, channel from the image (Brentford v Arsenal, Barcelona v Atletico: from the user's crop of the image)",
@@ -17120,10 +17082,11 @@
      "channel": "ثمانية 1",
      "channel_id": "thmanyah1",
      "commentator_ar": "راشد الدوسري",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_kind_previous": "app"
     }
    ],
    "channel": "ثمانية 1",
@@ -17531,8 +17494,9 @@
      "channel_id": "youtube-itihad",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "web",
-     "channel_id_previous": "يوتيوب الاتحاد البحريني"
+     "channel_kind": "app",
+     "channel_id_previous": "يوتيوب الاتحاد البحريني",
+     "channel_kind_previous": "web"
     }
    ],
    "kickoff_utc": "2026-12-04T15:00:00Z",
@@ -17564,12 +17528,14 @@
     {
      "platform": null,
      "channel": "يوتيوب الاتحاد البحريني",
-     "channel_id": null,
+     "channel_id": "youtube-itihad",
      "commentator_ar": null,
-     "channel_kind": "web",
+     "channel_kind": "app",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "single"
+     "state": "single",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_kind_previous": "web"
     }
    ],
    "channel": "يوتيوب الاتحاد البحريني",
@@ -17704,8 +17670,9 @@
      "channel_id": "youtube-itihad",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "web",
-     "channel_id_previous": "يوتيوب الاتحاد البحريني"
+     "channel_kind": "app",
+     "channel_id_previous": "يوتيوب الاتحاد البحريني",
+     "channel_kind_previous": "web"
     }
    ],
    "kickoff_utc": "2026-12-04T15:00:00Z",
@@ -17737,12 +17704,14 @@
     {
      "platform": null,
      "channel": "يوتيوب الاتحاد البحريني",
-     "channel_id": null,
+     "channel_id": "youtube-itihad",
      "commentator_ar": null,
-     "channel_kind": "web",
+     "channel_kind": "app",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "single"
+     "state": "single",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_kind_previous": "web"
     }
    ],
    "channel": "يوتيوب الاتحاد البحريني",
@@ -18636,8 +18605,9 @@
      "channel_id": "thmanyah1",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "ثمانية 1"
+     "channel_kind": "tv",
+     "channel_id_previous": "ثمانية 1",
+     "channel_kind_previous": "app"
     }
    ],
    "pair_note": "from matches_today2 weekly schedule image 6319 (328x800 public preview, crop+enlarge); times are Saudi time minus 3h; commentator only where clearly readable; Saudi Pro League kick-off times from the league schedule (saudimatches.com / tawaqaat.com, Saudi time minus 3h) because the image digits are blurry, channel from the image (Brentford v Arsenal, Barcelona v Atletico: from the user's crop of the image)",
@@ -18677,10 +18647,11 @@
      "channel": "ثمانية 1",
      "channel_id": "thmanyah1",
      "commentator_ar": "مدحت شلبي",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_kind_previous": "app"
     }
    ],
    "channel": "ثمانية 1",
@@ -19691,8 +19662,9 @@
      "channel_id": "thmanyah1",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "ثمانية 1"
+     "channel_kind": "tv",
+     "channel_id_previous": "ثمانية 1",
+     "channel_kind_previous": "app"
     }
    ],
    "kickoff_utc": "2026-12-05T12:15:00Z",
@@ -19748,10 +19720,11 @@
      "channel": "ثمانية 1",
      "channel_id": "thmanyah1",
      "commentator_ar": "راشد الدوسري",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_kind_previous": "app"
     }
    ],
    "channel": "ثمانية 1",
@@ -21279,8 +21252,9 @@
      "channel_id": "thmanyah1",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "ثمانية 1"
+     "channel_kind": "tv",
+     "channel_id_previous": "ثمانية 1",
+     "channel_kind_previous": "app"
     }
    ],
    "kickoff_utc": "2026-12-05T14:40:00Z",
@@ -21322,10 +21296,11 @@
      "channel": "ثمانية 1",
      "channel_id": "thmanyah1",
      "commentator_ar": "ماهر المصطفى",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_kind_previous": "app"
     }
    ],
    "channel": "ثمانية 1",
@@ -25911,9 +25886,12 @@
       "goal"
      ],
      "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:24 UTC)",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
-     "region": null
+     "region": null,
+     "channel_id": "thmanyah2",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_kind_previous": "app"
     }
    ],
    "broadcasts": [
@@ -26168,21 +26146,26 @@
       "goal"
      ],
      "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:24 UTC)",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
-     "region": null
+     "region": null,
+     "channel_id": "thmanyah3",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_kind_previous": "app"
     }
    ],
    "broadcasts": [
     {
      "platform": "Thmanyah",
      "channel": "ثمانية 3",
-     "channel_id": null,
+     "channel_id": "thmanyah3",
      "commentator_ar": null,
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "single"
+     "state": "single",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_kind_previous": "app"
     }
    ],
    "added_by": "add_live_missing.py - the live feed carried this fixture and the channel file did not",
@@ -26281,7 +26264,10 @@
      "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "app"
+     "channel_kind": "tv",
+     "channel_id": "thmanyah1",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_kind_previous": "app"
     }
    ],
    "broadcasts": [
@@ -26290,10 +26276,11 @@
      "channel": "ثمانية 1",
      "channel_id": "thmanyah1",
      "commentator_ar": null,
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "single"
+     "state": "single",
+     "channel_kind_previous": "app"
     }
    ],
    "added_by": "add_live_missing.py - the live feed carried this fixture and the channel file did not",
@@ -27631,36 +27618,16 @@
      "channel": "beIN SPORTS 1",
      "commentator": null,
      "sources": [
-      "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
+      "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
+      "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo)",
+      "btolat (list)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "goal",
        "source": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
-      }
-     ],
-     "origin": "goal",
-     "origin_set": [
-      "goal"
-     ],
-     "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": null,
-     "channel_id": "beinsports1",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'beinsports1'"
-    },
-    {
-     "channel": "بي إن سبورت 1",
-     "commentator": null,
-     "sources": [
-      "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo)",
-      "btolat (list)"
-     ],
-     "platform": null,
-     "tags": [
+      },
       {
        "origin": "other",
        "source": "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo)"
@@ -27670,21 +27637,25 @@
        "source": "btolat (list)"
       }
      ],
-     "origin": "other",
+     "origin": "goal",
      "origin_set": [
+      "goal",
       "other",
       "btolat"
      ],
-     "source_label": "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبور",
-     "channel_sources": [
-      "btolat (list)"
-     ],
-     "channel_id": "beinsports1",
+     "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
      "broadcast_scope": "arabic",
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 1",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت1'"
+     "channel_id": "beinsports1",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'beinsports1'",
+     "channel_sources": [
+      "btolat (list)"
+     ],
+     "channel_rows_collapsed": [
+      "بي إن سبورت 1"
+     ]
     }
    ],
    "broadcasts": [
@@ -27946,36 +27917,16 @@
      "channel": "beIN SPORTS 5",
      "commentator": null,
      "sources": [
-      "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
+      "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
+      "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo)",
+      "btolat (list)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "goal",
        "source": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
-      }
-     ],
-     "origin": "goal",
-     "origin_set": [
-      "goal"
-     ],
-     "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": null,
-     "channel_id": "beinsports5",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'beinsports5'"
-    },
-    {
-     "channel": "بي إن سبورت 5",
-     "commentator": null,
-     "sources": [
-      "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo)",
-      "btolat (list)"
-     ],
-     "platform": null,
-     "tags": [
+      },
       {
        "origin": "other",
        "source": "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo)"
@@ -27985,21 +27936,25 @@
        "source": "btolat (list)"
       }
      ],
-     "origin": "other",
+     "origin": "goal",
      "origin_set": [
+      "goal",
       "other",
       "btolat"
      ],
-     "source_label": "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبور",
-     "channel_sources": [
-      "btolat (list)"
-     ],
-     "channel_id": "beinsports5",
+     "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
      "broadcast_scope": "arabic",
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 5",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت5'"
+     "channel_id": "beinsports5",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'beinsports5'",
+     "channel_sources": [
+      "btolat (list)"
+     ],
+     "channel_rows_collapsed": [
+      "بي إن سبورت 5"
+     ]
     }
    ],
    "broadcasts": [
@@ -28541,7 +28496,10 @@
      "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_kind": "app"
+     "channel_kind": "tv",
+     "channel_id": "thmanyah1",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_kind_previous": "app"
     }
    ],
    "broadcasts": [
@@ -28550,10 +28508,11 @@
      "channel": "ثمانية 1",
      "channel_id": "thmanyah1",
      "commentator_ar": null,
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "single"
+     "state": "single",
+     "channel_kind_previous": "app"
     }
    ],
    "added_by": "add_live_missing.py - the live feed carried this fixture and the channel file did not",
@@ -29889,7 +29848,8 @@
      "commentator": null,
      "sources": [
       "goal.com/ar-sa Dec 4 article blt39fb600f81d23e67, intro: الدوري الإسباني والفرنسي وأبطال أفريقيا والكونفدرالية عبر beIN SPORTS (read 2026-12-03 23:53 Cairo)",
-      "btolat (list)"
+      "btolat (list)",
+      "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
      ],
      "platform": null,
      "tags": [
@@ -29900,12 +29860,17 @@
       {
        "origin": "btolat",
        "source": "btolat (list)"
+      },
+      {
+       "origin": "goal",
+       "source": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
       }
      ],
      "origin": "other",
      "origin_set": [
       "other",
-      "btolat"
+      "btolat",
+      "goal"
      ],
      "source_label": "goal.com/ar-sa Dec 4 article blt39fb600f81d23e67, intro: الدوري الإسباني والفرنس",
      "channel_sources": [
@@ -29916,32 +29881,10 @@
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 5",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت5'"
-    },
-    {
-     "channel": "beIN SPORTS 5",
-     "commentator": null,
-     "sources": [
-      "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "goal",
-       "source": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
-      }
-     ],
-     "origin": "goal",
-     "origin_set": [
-      "goal"
-     ],
-     "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": null,
-     "channel_id": "beinsports5",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'beinsports5'"
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت5'",
+     "channel_rows_collapsed": [
+      "beIN SPORTS 5"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-06T16:15:00Z",
@@ -30106,36 +30049,16 @@
      "channel": "beIN SPORTS 1",
      "commentator": null,
      "sources": [
-      "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
+      "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
+      "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo)",
+      "btolat (list)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "goal",
        "source": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
-      }
-     ],
-     "origin": "goal",
-     "origin_set": [
-      "goal"
-     ],
-     "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": null,
-     "channel_id": "beinsports1",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'beinsports1'"
-    },
-    {
-     "channel": "بي إن سبورت 1",
-     "commentator": null,
-     "sources": [
-      "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo)",
-      "btolat (list)"
-     ],
-     "platform": null,
-     "tags": [
+      },
       {
        "origin": "other",
        "source": "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo)"
@@ -30145,21 +30068,25 @@
        "source": "btolat (list)"
       }
      ],
-     "origin": "other",
+     "origin": "goal",
      "origin_set": [
+      "goal",
       "other",
       "btolat"
      ],
-     "source_label": "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبور",
-     "channel_sources": [
-      "btolat (list)"
-     ],
-     "channel_id": "beinsports1",
+     "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)",
      "broadcast_scope": "arabic",
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 1",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت1'"
+     "channel_id": "beinsports1",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'beinsports1'",
+     "channel_sources": [
+      "btolat (list)"
+     ],
+     "channel_rows_collapsed": [
+      "بي إن سبورت 1"
+     ]
     }
    ],
    "broadcasts": [
@@ -31171,36 +31098,16 @@
      "channel": "StarzPlay",
      "commentator": "فارس عوض",
      "sources": [
-      "ysscores"
+      "ysscores",
+      "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)",
+      "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
-      }
-     ],
-     "origin": "ys",
-     "origin_set": [
-      "ys"
-     ],
-     "source_label": "ysscores.com",
-     "channel_id": "starzplay-admn",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "starzplay",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'starzplay'"
-    },
-    {
-     "channel": "stc tv / StarzPlay",
-     "commentator": null,
-     "sources": [
-      "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)",
-      "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
-     ],
-     "platform": null,
-     "tags": [
+      },
       {
        "origin": "other",
        "source": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)"
@@ -31210,17 +31117,21 @@
        "source": "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
       }
      ],
-     "origin": "other",
+     "origin": "ys",
      "origin_set": [
+      "ys",
       "other"
      ],
-     "source_label": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)",
+     "source_label": "ysscores.com",
      "channel_id": "starzplay-admn",
      "broadcast_scope": "arabic",
      "region": null,
      "channel_kind": "app",
-     "channel_id_previous": "stc tv starzplay",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'stctvstarzplay'"
+     "channel_id_previous": "starzplay",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'starzplay'",
+     "channel_rows_collapsed": [
+      "stc tv / StarzPlay"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-06T19:45:00Z",
@@ -31764,18 +31675,35 @@
      "commentator": null,
      "sources": [
       "ysscores",
-      "يلا شوت (صفحة الماتش)"
+      "يلا شوت (صفحة الماتش)",
+      "saudidory.com round-15 listings, القناة الناقلة ثمانية (read 2026-12-04 05:06 Cairo)",
+      "so3ody.com/news/226571: جميع مباريات الجولة 14 حصريًا عبر ثمانية (read 2026-12-04 01:11 Cairo)",
+      "live-feed.net/tv-guide (read 2026-12-07T03:49:50Z)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "saudidory.com round-15 listings, القناة الناقلة ثمانية (read 2026-12-04 05:06 Cairo)"
+      },
+      {
+       "origin": "other",
+       "source": "so3ody.com/news/226571: جميع مباريات الجولة 14 حصريًا عبر ثمانية (read 2026-12-04 01:11 Cairo)"
+      },
+      {
+       "origin": "tvguide",
+       "source": "live-feed.net/tv-guide"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other",
+      "tvguide"
      ],
      "source_label": "ysscores.com",
      "channel_id": "thmanyah1",
@@ -31786,61 +31714,12 @@
      "channel_kind_previous": "app",
      "alternative_channel": "تطبيق ثمانية",
      "alternative_channel_id": "thmanyahapp",
-     "alternative_channel_kind": "app"
-    },
-    {
-     "channel": "ثمانية",
-     "commentator": null,
-     "sources": [
-      "saudidory.com round-15 listings, القناة الناقلة ثمانية (read 2026-12-04 05:06 Cairo)",
-      "so3ody.com/news/226571: جميع مباريات الجولة 14 حصريًا عبر ثمانية (read 2026-12-04 01:11 Cairo)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "saudidory.com round-15 listings, القناة الناقلة ثمانية (read 2026-12-04 05:06 Cairo)"
-      },
-      {
-       "origin": "other",
-       "source": "so3ody.com/news/226571: جميع مباريات الجولة 14 حصريًا عبر ثمانية (read 2026-12-04 01:11 Cairo)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "saudidory.com round-15 listings, القناة الناقلة ثمانية (read 2026-12-04 05:06 Ca",
-     "channel_id": null,
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "ثمانية",
-     "channel_id_state": "«ثمانية» alone names more than one channel (the app and the numbered channels), so no single id is claimed"
-    },
-    {
-     "channel": "Thmanyah 1",
-     "commentator": null,
-     "sources": [
-      "live-feed.net/tv-guide (read 2026-12-07T03:49:50Z)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "tvguide",
-       "source": "live-feed.net/tv-guide"
-      }
-     ],
-     "origin": "tvguide",
-     "origin_set": [
-      "tvguide"
-     ],
-     "source_label": "live-feed.net/tv-guide",
-     "channel_id": "thmanyah1",
-     "channel_kind": "app",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_id_previous": "thmanyah 1"
+     "alternative_channel_kind": "app",
+     "channel_id_state": "«ثمانية» alone names more than one channel (the app and the numbered channels), so no single id is claimed",
+     "channel_rows_collapsed": [
+      "ثمانية",
+      "Thmanyah 1"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-07T13:40:00Z",
@@ -31872,36 +31751,23 @@
     {
      "platform": "Thmanyah",
      "channel": "قنوات ثمانية",
-     "channel_id": null,
+     "channel_id": "thmanyah1",
      "commentator_ar": null,
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
      "state": "single",
      "alternative_channel": "تطبيق ثمانية",
      "alternative_channel_id": "thmanyahapp",
-     "alternative_channel_kind": "app"
-    },
-    {
-     "platform": "ثمانية",
-     "channel": "ثمانية",
-     "channel_id": "thmanyah2",
-     "commentator_ar": null,
-     "channel_kind": "app",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "confirmed",
-     "channel_id_previous": "thmanyah-app"
-    },
-    {
-     "platform": "Thmanyah",
-     "channel": "Thmanyah 1",
-     "channel_id": null,
-     "commentator_ar": null,
-     "channel_kind": "app",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "single"
+     "alternative_channel_kind": "app",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_id_previous": "thmanyah2",
+     "channel_id_state": "«ثمانية» alone names more than one channel (the app and the numbered channels), so no single id is claimed",
+     "channel_rows_collapsed": [
+      "ثمانية",
+      "Thmanyah 1"
+     ],
+     "channel_kind_previous": "app"
     }
    ],
    "channel": "قنوات ثمانية",
@@ -31968,18 +31834,24 @@
      "channel": "بي إن سبورت 2",
      "commentator": "محمد نضال",
      "sources": [
-      "ysscores"
+      "ysscores",
+      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other"
      ],
      "source_label": "ysscores.com",
      "channel_id": "beinsports2",
@@ -31987,32 +31859,10 @@
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 2",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت2'"
-    },
-    {
-     "channel": "بي إن سبورت",
-     "commentator": null,
-     "sources": [
-      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS ",
-     "channel_id": "beinsports",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": "bein sports",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت2'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-07T13:45:00Z",
@@ -32049,19 +31899,11 @@
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
-    },
-    {
-     "platform": "beIN",
-     "channel": "بي إن سبورت",
-     "channel_id": "beinsports",
-     "commentator_ar": null,
-     "channel_kind": "tv",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "single",
-     "channel_id_previous": null,
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "state": "confirmed",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "channel": "بي إن سبورت 2",
@@ -32103,18 +31945,24 @@
      "channel": "بي إن سبورت 1",
      "commentator": "علي سعيد الكعبي",
      "sources": [
-      "ysscores"
+      "ysscores",
+      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other"
      ],
      "source_label": "ysscores.com",
      "channel_id": "beinsports1",
@@ -32122,32 +31970,10 @@
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 1",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت1'"
-    },
-    {
-     "channel": "بي إن سبورت",
-     "commentator": null,
-     "sources": [
-      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS ",
-     "channel_id": "beinsports",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": "bein sports",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت1'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-07T16:00:00Z",
@@ -32184,19 +32010,11 @@
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
-    },
-    {
-     "platform": "beIN",
-     "channel": "بي إن سبورت",
-     "channel_id": "beinsports",
-     "commentator_ar": null,
-     "channel_kind": "tv",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "single",
-     "channel_id_previous": null,
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "state": "confirmed",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "channel": "بي إن سبورت 1",
@@ -32236,18 +32054,24 @@
      "channel": "بي إن سبورت 2",
      "commentator": "أحمد البلوشي",
      "sources": [
-      "ysscores"
+      "ysscores",
+      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other"
      ],
      "source_label": "ysscores.com",
      "channel_id": "beinsports2",
@@ -32255,32 +32079,10 @@
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 2",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت2'"
-    },
-    {
-     "channel": "بي إن سبورت",
-     "commentator": null,
-     "sources": [
-      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS ",
-     "channel_id": "beinsports",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": "bein sports",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت2'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-07T16:00:00Z",
@@ -32317,19 +32119,11 @@
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
-    },
-    {
-     "platform": "beIN",
-     "channel": "بي إن سبورت",
-     "channel_id": "beinsports",
-     "commentator_ar": null,
-     "channel_kind": "tv",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "single",
-     "channel_id_previous": null,
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "state": "confirmed",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "channel": "بي إن سبورت 2",
@@ -32370,18 +32164,24 @@
      "channel": "بي إن سبورت 3",
      "commentator": "عامر الخوذيري",
      "sources": [
-      "ysscores"
+      "ysscores",
+      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other"
      ],
      "source_label": "ysscores.com",
      "channel_id": "beinsports3",
@@ -32389,32 +32189,10 @@
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 3",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت3'"
-    },
-    {
-     "channel": "بي إن سبورت",
-     "commentator": null,
-     "sources": [
-      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS ",
-     "channel_id": "beinsports",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": "bein sports",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت3'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-07T18:15:00Z",
@@ -32452,19 +32230,11 @@
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
-    },
-    {
-     "platform": "beIN",
-     "channel": "بي إن سبورت",
-     "channel_id": "beinsports",
-     "commentator_ar": null,
-     "channel_kind": "tv",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "single",
-     "channel_id_previous": null,
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "state": "confirmed",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "channel": "بي إن سبورت 3",
@@ -32514,18 +32284,29 @@
      "commentator": "فيصل الهندي",
      "sources": [
       "ysscores",
-      "يلا شوت (صفحة الماتش) + الجول"
+      "يلا شوت (صفحة الماتش) + الجول",
+      "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)",
+      "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)"
+      },
+      {
+       "origin": "other",
+       "source": "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other"
      ],
      "source_label": "ysscores.com",
      "channel_id": "starzplay-admn",
@@ -32536,37 +32317,10 @@
      "channel_id_source": "channels_frequencies.json registry",
      "alternative_channel": "تطبيق STC TV",
      "alternative_channel_id": "stc-tv",
-     "alternative_channel_kind": "app"
-    },
-    {
-     "channel": "stc tv / StarzPlay",
-     "commentator": null,
-     "sources": [
-      "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)",
-      "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)"
-      },
-      {
-       "origin": "other",
-       "source": "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)",
-     "channel_id": "starzplay-admn",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "stc tv starzplay",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'stctvstarzplay'"
+     "alternative_channel_kind": "app",
+     "channel_rows_collapsed": [
+      "stc tv / StarzPlay"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-07T17:30:00Z",
@@ -32647,18 +32401,24 @@
      "channel": "بي إن سبورت 2",
      "commentator": "عبدالله الغامدي",
      "sources": [
-      "ysscores"
+      "ysscores",
+      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other"
      ],
      "source_label": "ysscores.com",
      "channel_id": "beinsports2",
@@ -32666,32 +32426,10 @@
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 2",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت2'"
-    },
-    {
-     "channel": "بي إن سبورت",
-     "commentator": null,
-     "sources": [
-      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS ",
-     "channel_id": "beinsports",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": "bein sports",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت2'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-07T18:15:00Z",
@@ -32728,19 +32466,11 @@
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
-    },
-    {
-     "platform": "beIN",
-     "channel": "بي إن سبورت",
-     "channel_id": "beinsports",
-     "commentator_ar": null,
-     "channel_kind": "tv",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "single",
-     "channel_id_previous": null,
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "state": "confirmed",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "channel": "بي إن سبورت 2",
@@ -32779,18 +32509,24 @@
      "channel": "بي إن سبورت 1",
      "commentator": "حسن العيدروس",
      "sources": [
-      "ysscores"
+      "ysscores",
+      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other"
      ],
      "source_label": "ysscores.com",
      "channel_id": "beinsports1",
@@ -32798,32 +32534,10 @@
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 1",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت1'"
-    },
-    {
-     "channel": "بي إن سبورت",
-     "commentator": null,
-     "sources": [
-      "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS (read 2026-12-04 05:06 Cairo)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "guide.ssouq.com ACL Elite 2026-27 roundup, Dec 7 west-zone games on beIN SPORTS ",
-     "channel_id": "beinsports",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": "bein sports",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت1'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-07T18:15:00Z",
@@ -32860,19 +32574,11 @@
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
-    },
-    {
-     "platform": "beIN",
-     "channel": "بي إن سبورت",
-     "channel_id": "beinsports",
-     "commentator_ar": null,
-     "channel_kind": "tv",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "single",
-     "channel_id_previous": null,
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "state": "confirmed",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "channel": "بي إن سبورت 1",
@@ -32913,18 +32619,29 @@
      "commentator": "أحمد الخير",
      "sources": [
       "ysscores",
-      "يلا شوت (صفحة الماتش) + الجول"
+      "يلا شوت (صفحة الماتش) + الجول",
+      "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)",
+      "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)"
+      },
+      {
+       "origin": "other",
+       "source": "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other"
      ],
      "source_label": "ysscores.com",
      "channel_id": "starzplay-admn",
@@ -32935,37 +32652,10 @@
      "channel_id_source": "channels_frequencies.json registry",
      "alternative_channel": "تطبيق STC TV + منصة شاشا",
      "alternative_channel_id": null,
-     "alternative_channel_kind": "app"
-    },
-    {
-     "channel": "stc tv / StarzPlay",
-     "commentator": null,
-     "sources": [
-      "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)",
-      "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)"
-      },
-      {
-       "origin": "other",
-       "source": "elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv)",
-     "channel_id": "starzplay-admn",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "app",
-     "channel_id_previous": "stc tv starzplay",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'stctvstarzplay'"
+     "alternative_channel_kind": "app",
+     "channel_rows_collapsed": [
+      "stc tv / StarzPlay"
+     ]
     },
     {
      "channel": "Shasha منصة شاشا",
@@ -33102,18 +32792,24 @@
      "channel": "بي إن سبورت 4",
      "commentator": "أحمد فؤاد",
      "sources": [
-      "ysscores"
+      "ysscores",
+      "goal.com/ar-sa Dec 4 article blt39fb600f81d23e67, intro: الدوري الإسباني والفرنسي وأبطال أفريقيا والكونفدرالية عبر beIN SPORTS (read 2026-12-03 23:53 Cairo)"
      ],
      "platform": null,
      "tags": [
       {
        "origin": "ys",
        "source": "ysscores"
+      },
+      {
+       "origin": "other",
+       "source": "goal.com/ar-sa Dec 4 article blt39fb600f81d23e67, intro: الدوري الإسباني والفرنسي وأبطال أفريقيا والكونفدرالية عبر beIN SPORTS (read 2026-12-03 23:53 Cairo)"
       }
      ],
      "origin": "ys",
      "origin_set": [
-      "ys"
+      "ys",
+      "other"
      ],
      "source_label": "ysscores.com",
      "channel_id": "beinsports4",
@@ -33121,32 +32817,10 @@
      "region": null,
      "channel_kind": "tv",
      "channel_id_previous": "bein sports 4",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت4'"
-    },
-    {
-     "channel": "بي إن سبورت",
-     "commentator": null,
-     "sources": [
-      "goal.com/ar-sa Dec 4 article blt39fb600f81d23e67, intro: الدوري الإسباني والفرنسي وأبطال أفريقيا والكونفدرالية عبر beIN SPORTS (read 2026-12-03 23:53 Cairo)"
-     ],
-     "platform": null,
-     "tags": [
-      {
-       "origin": "other",
-       "source": "goal.com/ar-sa Dec 4 article blt39fb600f81d23e67, intro: الدوري الإسباني والفرنسي وأبطال أفريقيا والكونفدرالية عبر beIN SPORTS (read 2026-12-03 23:53 Cairo)"
-      }
-     ],
-     "origin": "other",
-     "origin_set": [
-      "other"
-     ],
-     "source_label": "goal.com/ar-sa Dec 4 article blt39fb600f81d23e67, intro: الدوري الإسباني والفرنس",
-     "channel_id": "beinsports",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "channel_kind": "tv",
-     "channel_id_previous": "bein sports",
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت4'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "kickoff_utc": "2026-12-07T20:00:00Z",
@@ -33183,19 +32857,11 @@
      "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
-    },
-    {
-     "platform": "beIN",
-     "channel": "بي إن سبورت",
-     "channel_id": "beinsports",
-     "commentator_ar": null,
-     "channel_kind": "tv",
-     "broadcast_scope": "arabic",
-     "region": null,
-     "state": "single",
-     "channel_id_previous": null,
-     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'"
+     "state": "confirmed",
+     "channel_id_source": "resolve_channel_ids.py: exact registry name 'بيانسبورت'",
+     "channel_rows_collapsed": [
+      "بي إن سبورت"
+     ]
     }
    ],
    "channel": "بي إن سبورت 4",
@@ -35487,23 +35153,27 @@
       "ys"
      ],
      "source_label": "ysscores.com",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "channel_id": "thmanyah2",
-     "channel_id_previous": "thmanyah-app"
+     "channel_id": "thmanyah3",
+     "channel_id_previous": "thmanyah2",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_kind_previous": "app"
     }
    ],
    "broadcasts": [
     {
      "platform": "Thmanyah",
      "channel": "ثمانية 3",
-     "channel_id": null,
+     "channel_id": "thmanyah3",
      "commentator_ar": "ماهر المصطفى",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_id_source": "channel_merge.py: exact registry name",
+     "channel_kind_previous": "app"
     }
    ],
    "added_by": "added 2026-12-07: fixture listed on the ysscores match page 21950475 and absent from this file and from the centre",
@@ -35563,11 +35233,12 @@
       "ys"
      ],
      "source_label": "ysscores.com",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
      "channel_id": "thmanyah1",
-     "channel_id_previous": "thmanyah2"
+     "channel_id_previous": "thmanyah2",
+     "channel_kind_previous": "app"
     }
    ],
    "broadcasts": [
@@ -35576,10 +35247,11 @@
      "channel": "ثمانية 1",
      "channel_id": "thmanyah1",
      "commentator_ar": "عبدالإله العمري",
-     "channel_kind": "app",
+     "channel_kind": "tv",
      "broadcast_scope": "arabic",
      "region": null,
-     "state": "confirmed"
+     "state": "confirmed",
+     "channel_kind_previous": "app"
     }
    ],
    "added_by": "added 2026-12-07: fixture listed on the ysscores match page 54946226 and absent from this file and from the centre",
@@ -38846,7 +38518,7 @@
    "competition_en": []
   }
  },
- "updated_at": "2026-12-07T09:07:12Z",
+ "updated_at": "2026-12-07T09:10:18Z",
  "channel_identity": {
   "rule": "NFKC, lowercase, Arabic diacritics and tatweel stripped, alef/yeh normalised, beIN spellings -> bein, XTRA spellings -> xtra, standalone HD dropped, non-alphanumerics collapsed",
   "renamed_to_arabic": 0,

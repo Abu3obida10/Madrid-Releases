@@ -852,6 +852,31 @@ def main():
         except OSError:
             ent['bytes'] = None
 
+    # Owner 2026-12-07 (parent): the head-to-head block sits on the same page read as the lineup, and the
+    # details screen is the one that shows it. It is published as its own file instead of being added to the
+    # per-match lineup files: a lineup file that exists keeps its exact shape, an app that reads it sees nothing
+    # new, and no fixture without a published XI gets a file that looks like one. A key read once keeps its
+    # block until a later read replaces it.
+    h2h_path = os.path.join(ROOT, 'data', 'fotmob_page_h2h.json')
+    page_h2h = {}
+    if os.path.exists(h2h_path):
+        try:
+            page_h2h = dict((json.load(open(h2h_path, encoding='utf-8')) or {}).get('matches') or {})
+        except (OSError, ValueError):
+            page_h2h = {}
+    added_h2h = 0
+    for k, v in pages.items():
+        if v.get('h2h'):
+            if page_h2h.get(k) != v['h2h']:
+                added_h2h += 1
+            page_h2h[k] = v['h2h']
+    page_h2h_doc = {'schema': 'fotmob-page-h2h/1',
+                    'note': 'Head-to-head block from the FotMob page read for each fixture. Written by the lineup '
+                            'lane because that is where the page is read; read by the match-details builder. A key '
+                            'is present only when the page carried a block.',
+                    'matches': page_h2h,
+                    'counts': {'matches': len(page_h2h)}}
+    print('page h2h blocks %d (%d new or changed)' % (len(page_h2h), added_h2h))
     # the count is the list, not this run's key set: a run that looked at three matches used to leave
     # counts.matches saying three while the file carried five hundred
     idx['counts']['matches'] = len(idx['matches'])
@@ -908,6 +933,7 @@ def main():
     else:
         vr['updated_at'] = now()
     write_if_changed(os.path.join(ROOT, 'data', 'match_venue_ref.json'), vr)
+    write_if_changed(os.path.join(ROOT, 'data', 'fotmob_page_h2h.json'), page_h2h_doc)
     print('venue/referee staged %d' % len(vr['matches']))
     print('written')
     return 0

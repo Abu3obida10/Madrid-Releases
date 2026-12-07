@@ -672,6 +672,8 @@ def main():
     venue_ref = (load('data/match_venue_ref.json') or {}).get('matches') or {}
     fg_pages = (load('data/filgoal_match_pages.json') or {}).get('matches') or {}
     h2h = {v['match_key']: v for v in (load('match_h2h.json') or {}).get('fixtures') or [] if v.get('match_key')}
+    # the page's own head-to-head block, published by the lineup lane for every fixture it read (2026-12-07)
+    page_h2h = (load('data/fotmob_page_h2h.json') or {}).get('matches') or {}
     stats = {v['match_key']: v for v in (load('match_stats.json') or {}).get('matches') or []}
     events = {v['match_key']: v for v in (load('match_events.json') or {}).get('matches') or []}
     ys_doc = load('ys_match_page.json') or {}
@@ -854,6 +856,10 @@ def main():
         # the published h2h file first (it is re-read on its own schedule); otherwise the meetings the
         # fixture's own FotMob read already carried, so a fixture outside that file is not a blank tab
         hb = h2h_block(pick(h2h, rec)) or page_h2h_block(lu)
+        if not hb:
+            # the page block the lineup lane publishes for every fixture it read, not only the ones with an XI
+            hb = page_h2h_block({'h2h': pick(page_h2h, rec)})
+
         if hb:
             doc['h2h'] = hb
         # the app's own key first (2026-12-07): match_stats carries the key StatsBook computes from this centre

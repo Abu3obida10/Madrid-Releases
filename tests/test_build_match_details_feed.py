@@ -369,3 +369,43 @@ class AValueCarriesTheKeyItCameFrom(unittest.TestCase):
         rec = self._rec()
         self.assertEqual(b.pick_keyed({'2026-12-02|19:30|manchester-city|leeds-united': {'x': 1}}, rec),
                          (None, {}))
+
+
+class ThePageBlockIsASourceWithoutALineup(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the meetings sit on the same page read as the lineup, and the details screen
+    is what shows them. They are published as their own file, so no lineup file changes shape and a fixture
+    with no published XI still has meetings."""
+
+    def _block(self, home_id, away_id, league):
+        return {'last5': [{'utc': '2026-11-24T01:20:00.000Z', 'league_latin': league,
+                           'home_id': str(home_id), 'away_id': str(away_id),
+                           'score_home': 2, 'score_away': 1}],
+                'source': 'FotMob match page (head-to-head block)',
+                'source_url': 'https://www.fotmob.com/match/1',
+                'read_at_utc': '2026-12-07T15:20:57Z'}
+
+    def _league(self):
+        from build_match_h2h_ar import MAP
+        return sorted(MAP)[0]
+
+    def test_a_block_with_arabic_clubs_and_a_mapped_competition_is_used(self):
+        ar = {str(t.get('ys_team_id')): t.get('name_ar') for t in
+              (b.load('crests_by_id.json') or {}).get('teams') or [] if t.get('name_ar')}
+        ids = sorted(ar)[:2]
+        out = b.page_h2h_block({'h2h': self._block(ids[0], ids[1], self._league())})
+        self.assertIsNotNone(out)
+        self.assertEqual(out['matches'][0]['home_ar'], ar[ids[0]])
+        self.assertEqual(out['matches'][0]['competition_ar'], __import__('build_match_h2h_ar').MAP[self._league()])
+
+    def test_a_club_without_an_arabic_name_drops_the_row(self):
+        self.assertIsNone(b.page_h2h_block({'h2h': self._block('not-a-team', 'also-not', self._league())}))
+
+    def test_a_competition_that_is_not_mapped_drops_the_row(self):
+        ar = {str(t.get('ys_team_id')): t.get('name_ar') for t in
+              (b.load('crests_by_id.json') or {}).get('teams') or [] if t.get('name_ar')}
+        ids = sorted(ar)[:2]
+        self.assertIsNone(b.page_h2h_block({'h2h': self._block(ids[0], ids[1], 'Some League Nobody Mapped')}))
+
+    def test_no_block_is_none(self):
+        self.assertIsNone(b.page_h2h_block({}))
+        self.assertIsNone(b.page_h2h_block({'h2h': None}))

@@ -277,6 +277,20 @@ def main():
         "matches": out_matches,
     }
 
+    # A fresh stamp on every run makes the file's sha256 move even when nothing derived changed, and state.json
+    # then can never match this tree. Reuse the published stamp whenever the derived content is otherwise identical.
+    if not args.stamp:
+        try:
+            with open(args.out, encoding="utf-8") as f:
+                prev = json.load(f)
+        except (OSError, ValueError):
+            prev = None
+        if isinstance(prev, dict):
+            prev_body = {k: v for k, v in prev.items() if k != "generated_at"}
+            body = {k: v for k, v in doc.items() if k != "generated_at"}
+            if prev_body == body and prev.get("generated_at"):
+                doc["generated_at"] = prev["generated_at"]
+
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
 

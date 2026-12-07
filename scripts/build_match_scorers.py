@@ -411,7 +411,10 @@ def seed_from_centre(doc, nows=None, centre=None):
                      'away_name_ar': m.get('away_ar'),
                      'home_slug': parts[2] if len(parts) > 2 else None,
                      'away_slug': parts[3] if len(parts) > 3 else None,
-                     'filgoal_id': None, 'ys_match_id': ys, 'final_score': [h, a], 'scorers': [],
+                     'filgoal_id': None, 'ys_match_id': ys, 'final_score': [h, a],
+                     # null, not []: a fixture nobody has looked at yet is not a fixture with no goals, and an empty
+                     # list is what made 342 seeded rows read as 342 lost scorer lists in the coverage gate
+                     'scorers': None, 'scorers_state': 'not_parsed',
                      'note': ('seeded from match_center at %s: the centre had this fixture finished and the file had '
                               'no row, so the job could never reach it' % nows)})
         have.add(key)

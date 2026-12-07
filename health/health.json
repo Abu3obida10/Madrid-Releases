@@ -1,21 +1,20 @@
 {
  "schema": 1,
- "generated_at": "2026-12-07T15:05:03Z",
- "commit": "8606b59ebf3e0b567849e57cd7f490d174526737",
+ "generated_at": "2026-12-07T15:05:50Z",
+ "commit": "x",
  "ref": "main",
  "ok": false,
  "summary": {
   "files": 18,
-  "files_ok": 17,
-  "files_failed": 1,
+  "files_ok": 18,
+  "files_failed": 0,
   "files_absent": 0,
-  "errors": 1,
-  "warnings": 15,
+  "errors": 0,
+  "warnings": 16,
   "regressions": 2,
-  "reports": 4
+  "reports": 2
  },
  "reasons": [
-  "match_scorers.json: scorers_empty - 326 (a match with goals carries an empty scorers list instead of null)",
   "match_details/index.json: REGRESSION metric_worse - referee_missing 19.1% -> 23.1% (baseline 19.1%)",
   "match_details/index.json: REGRESSION metric_worse - stats_missing 25.2% -> 29.4% (baseline 25.2%)"
  ],
@@ -33,45 +32,35 @@
  ],
  "reports": [
   {
-   "check": "field_coverage_diluted",
-   "detail": "score_home 74.4% -> 69.5% with records 457 -> 495 and present 340 -> 344: the ratio fell, the count did not",
-   "file": "match_center.json"
-  },
-  {
    "check": "crest_inventory_grew",
-   "detail": "46 team id(s) are new to the file with no crest yet (101598, 101643, 101646, 101665); 0 missing crest(s) resolved",
+   "detail": "5 team id(s) are new to the file with no crest yet (1141, 1146, 49250, 53424); 15 missing crest(s) resolved",
    "file": "match_center.json"
   },
   {
    "check": "field_coverage_diluted",
    "detail": "events 91.6% -> 89.4% with records 154 -> 160 and present 141 -> 143: the ratio fell, the count did not",
    "file": "live_ticks.json"
-  },
-  {
-   "check": "field_coverage_diluted",
-   "detail": "scorers 87.6% -> 37.8% with records 259 -> 601 and present 227 -> 227: the ratio fell, the count did not",
-   "file": "match_scorers.json"
   }
  ],
  "files": {
   "match_center.json": {
    "status": "ok",
-   "records": 495,
-   "complete": 495,
+   "records": 359,
+   "complete": 359,
    "partial": 11,
    "empty": 0,
    "fields": {
     "channel_ar": {
-     "present": 328,
-     "ratio": 0.6626
+     "present": 265,
+     "ratio": 0.7382
     },
     "score_home": {
      "present": 344,
-     "ratio": 0.6949
+     "ratio": 0.9582
     },
     "scorers": {
-     "present": 362,
-     "ratio": 0.7313
+     "present": 257,
+     "ratio": 0.7159
     }
    },
    "metrics": {
@@ -91,8 +80,8 @@
      "detail": "kickoff has passed and no channel is carried (null = not announced)"
     },
     "crest_missing_for_team_id": {
-     "count": 106,
-     "ratio": 0.177,
+     "count": 50,
+     "ratio": 0.0943,
      "detail": "team id appears in match_center with no crest row in crests_by_id.json"
     }
    },
@@ -186,24 +175,29 @@
     },
     {
      "check": "crest_missing_for_team_id",
-     "count": 106,
+     "count": 50,
      "detail": "team id appears in match_center with no crest row in crests_by_id.json",
      "sample": [
       "10014",
       "10017",
-      "101598",
       "101636",
-      "101643"
+      "101655",
+      "101712"
      ]
     }
    ],
    "bytes": 1394915,
    "sha256": "254cd7a6a3fd717e74d065ccc57bd9103fcc9777e53950b4e57075149d7522cd",
    "canon": "7aee5bcb6328a2051792af218066a9c430e101918e5a38e1a2b575b5eb0ad086",
+   "population": {
+    "rule": "kickoff_passed",
+    "kept": 359,
+    "dropped": 136
+   },
    "stamp": "2026-12-07T15:01:22Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3.7,
-   "complete_ratio": 0.9778,
+   "age_minutes": 4.5,
+   "complete_ratio": 0.9694,
    "photos": {
     "checked": 671,
     "bad": 0
@@ -214,115 +208,59 @@
     "note": "skipped"
    },
    "past_matches": 349,
-   "team_ids": 599,
+   "team_ids": 530,
    "sets": {
     "crest_missing_team_ids": [
      "10014",
      "10017",
-     "101598",
      "101636",
-     "101643",
-     "101646",
      "101655",
-     "101665",
-     "101688",
      "101712",
-     "101748",
-     "101759",
-     "1017726",
      "1017737",
      "10179",
-     "10187",
      "101917",
      "102032",
      "102033",
      "102042",
      "102044",
-     "102101",
      "102123",
-     "102145",
-     "102153",
-     "1034621",
-     "1087313",
      "1111245",
-     "1115133",
      "1141",
      "1146",
      "1233515",
-     "150413",
      "1523707",
-     "156000",
      "1583",
-     "162386",
      "164919",
      "165086",
-     "165184",
-     "165213",
-     "165215",
-     "1652183",
      "165228",
-     "1689659",
-     "175388",
-     "1788842",
      "1793879",
-     "2004619",
-     "2015789",
-     "20327645",
      "207873",
-     "2694636",
      "282396",
      "28835706",
-     "30630659",
      "316399",
      "319205",
      "320835",
      "357274",
-     "3694617",
-     "389880",
-     "4096",
-     "41311812",
      "463259",
-     "4654618",
      "479160",
      "49250",
      "53424",
      "56022114",
-     "580993",
-     "582816",
      "582823",
      "59613672",
-     "6019",
      "6354",
-     "6366",
-     "63827033",
      "6433",
-     "6618",
-     "6642709",
      "674304",
      "67810243",
-     "7024620",
-     "7423661",
      "7730",
-     "7787",
      "7841",
      "7844",
-     "8025",
-     "8243",
      "8346",
-     "8348",
-     "8478",
      "8483",
-     "8487",
      "8611",
-     "86530865",
      "90073",
-     "951893",
-     "9664637",
-     "9728",
      "9750",
-     "9784",
-     "9819",
-     "9939"
+     "9784"
     ],
     "team_ids": [
      "10003",
@@ -340,31 +278,23 @@
      "10077",
      "10089",
      "10104",
-     "101598",
      "101599",
      "101607",
-     "101614",
-     "10162",
      "101628",
      "101630",
      "101633",
      "101636",
-     "101643",
      "101645",
-     "101646",
      "101649",
      "101650",
      "101655",
-     "101656",
      "101659",
      "101660",
      "101661",
      "101662",
-     "101665",
      "101667",
      "101668",
      "10167",
-     "101688",
      "10170",
      "10171",
      "101710",
@@ -379,24 +309,18 @@
      "101745",
      "101746",
      "101747",
-     "101748",
      "101751",
      "101752",
      "101754",
      "101757",
-     "101759",
-     "101762",
      "101764",
      "101765",
      "101766",
      "101767",
-     "1017726",
      "1017737",
      "10179",
-     "10187",
      "10188",
      "10189",
-     "101895",
      "101897",
      "101898",
      "101900",
@@ -422,23 +346,18 @@
      "102049",
      "10205",
      "102050",
-     "102101",
      "102102",
      "102104",
      "102105",
      "102106",
      "102107",
      "102109",
-     "102111",
      "102117",
      "102119",
-     "102122",
      "102123",
      "102134",
      "10214",
      "102141",
-     "102145",
-     "102153",
      "10217",
      "10218",
      "102199",
@@ -447,7 +366,6 @@
      "10233",
      "10235",
      "10242",
-     "10251",
      "10252",
      "10253",
      "10260",
@@ -463,16 +381,13 @@
      "10283",
      "10284",
      "103017",
-     "1034621",
      "105952",
      "1068865",
      "1074320",
-     "1087313",
      "109373",
      "1111245",
      "1114226",
      "1114695",
-     "1115133",
      "1141",
      "1146",
      "1171766",
@@ -492,18 +407,15 @@
      "149599",
      "149994",
      "150412",
-     "150413",
      "150414",
      "1523706",
      "1523707",
      "1531341",
-     "156000",
      "1567",
      "1569",
      "1583",
      "1585",
      "161849",
-     "162386",
      "1634",
      "164734",
      "164856",
@@ -514,24 +426,18 @@
      "165110",
      "165165",
      "165169",
-     "165184",
      "165196",
-     "165213",
      "165214",
-     "165215",
-     "1652183",
      "165228",
      "165243",
      "165250",
      "165255",
      "1680577",
      "1686598",
-     "1689659",
      "1699505",
      "1699506",
      "1702513",
      "1753",
-     "175388",
      "176352",
      "1763776",
      "1763780",
@@ -544,7 +450,6 @@
      "1786755",
      "1787233",
      "178837",
-     "1788842",
      "1793879",
      "1799393",
      "1803049",
@@ -561,11 +466,8 @@
      "194011",
      "1954",
      "198616",
-     "2004619",
      "201142",
-     "2015789",
      "202520",
-     "20327645",
      "203826",
      "205189",
      "205190",
@@ -579,14 +481,12 @@
      "2529",
      "2530",
      "265236",
-     "2694636",
      "272869",
      "281467",
      "282358",
      "282396",
      "28835706",
      "289696",
-     "30630659",
      "307690",
      "316399",
      "316413",
@@ -594,7 +494,6 @@
      "316468",
      "316469",
      "316480",
-     "316488",
      "316492",
      "316494",
      "316504",
@@ -604,14 +503,10 @@
      "320835",
      "357259",
      "357274",
-     "3694617",
-     "389880",
      "4031",
      "4032",
      "4033",
      "405958",
-     "4096",
-     "41311812",
      "4177",
      "421346",
      "4397",
@@ -619,9 +514,7 @@
      "4493",
      "46038",
      "463259",
-     "4654618",
      "4681",
-     "4685",
      "4688",
      "4701",
      "474525",
@@ -640,12 +533,10 @@
      "56022114",
      "568590",
      "5796",
-     "580993",
      "581345",
      "582739",
      "582749",
      "582759",
-     "582816",
      "582823",
      "585662",
      "5898",
@@ -657,7 +548,6 @@
      "5972",
      "5974",
      "5977",
-     "6019",
      "608449",
      "614354",
      "6224635",
@@ -665,9 +555,7 @@
      "6350",
      "6353",
      "6354",
-     "6366",
      "6379",
-     "63827033",
      "6399",
      "6413",
      "6414",
@@ -679,9 +567,7 @@
      "6585",
      "6589",
      "6593",
-     "6618",
      "6628",
-     "6642709",
      "6709",
      "6710",
      "67366",
@@ -690,14 +576,11 @@
      "67810243",
      "685307",
      "687954",
-     "7024620",
      "722265",
-     "7423661",
      "743070",
      "74659",
      "7730",
      "7732",
-     "7787",
      "7788",
      "7795",
      "7799",
@@ -713,13 +596,11 @@
      "78789",
      "78792",
      "78797",
-     "7881",
      "79312219",
      "7943",
      "797212",
      "8005",
      "8008",
-     "8025",
      "80591",
      "8119",
      "8121",
@@ -736,7 +617,6 @@
      "8228",
      "8229",
      "8232",
-     "8243",
      "8262",
      "8283",
      "8284",
@@ -745,10 +625,8 @@
      "8305",
      "8306",
      "8315",
-     "8342",
      "8344",
      "8346",
-     "8348",
      "8350",
      "8351",
      "8356",
@@ -779,12 +657,10 @@
      "8467",
      "8472",
      "8476",
-     "8478",
      "8480",
      "8483",
      "8484",
      "8485",
-     "8487",
      "8493",
      "8521",
      "8524",
@@ -825,7 +701,6 @@
      "8640",
      "8645",
      "8650",
-     "86530865",
      "8654",
      "8655",
      "8657",
@@ -852,11 +727,8 @@
      "90073",
      "92630",
      "950070",
-     "951893",
-     "9664637",
      "96925",
      "96927",
-     "9728",
      "9746",
      "9748",
      "9750",
@@ -868,7 +740,6 @@
      "9772",
      "9773",
      "9777",
-     "9780",
      "9783",
      "9784",
      "9785",
@@ -883,7 +754,6 @@
      "9810",
      "9817",
      "9818",
-     "9819",
      "9823",
      "9825",
      "9826",
@@ -920,7 +790,6 @@
      "9931",
      "9937",
      "9938",
-     "9939",
      "9941",
      "9977",
      "9982"
@@ -989,7 +858,7 @@
    "canon": "46778a42c6f48a41ac04a7a958bd7bb573968130172dbf3a1e6a9e405b317d01",
    "stamp": "2026-12-07T14:10:39Z",
    "stamp_field": "updated_at",
-   "age_minutes": 54.4,
+   "age_minutes": 55.2,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1096,7 +965,7 @@
    "canon": "467b3cf8a4b946d9895e1f4d6739c75491cf569d560b00bef84ccdacfc9e143a",
    "stamp": "2026-12-07T14:42:25+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 22.6,
+   "age_minutes": 23.4,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1139,15 +1008,16 @@
    "canon": "984b0e9d899b77be5c790971f59bbc3955ee0dff8e9eb98cebf3c943ceb8bcd0",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 341.5,
+   "age_minutes": 342.3,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
     "bad": 0
    },
    "crest_sample": {
-    "checked": 10,
-    "ok": 10
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
    }
   },
   "team_crests.json": {
@@ -1178,15 +1048,16 @@
    "canon": "cc1be1eb31629ce754a6b574c4e41d6acee347258879684b8f71b5076e1e2cbf",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1190.2,
+   "age_minutes": 1190.9,
    "complete_ratio": 0.942,
    "photos": {
     "checked": 0,
     "bad": 0
    },
    "crest_sample": {
-    "checked": 10,
-    "ok": 10
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
    }
   },
   "live_ticks.json": {
@@ -1217,7 +1088,7 @@
    "canon": "b2dd3d52376489c323043579799db2039b6d9f6ff474895f720029204b4aa8c3",
    "stamp": "2026-12-07T15:02:20Z",
    "stamp_field": "updated_at",
-   "age_minutes": 2.7,
+   "age_minutes": 3.5,
    "complete_ratio": 0.9938,
    "photos": {
     "checked": 365,
@@ -1275,7 +1146,7 @@
    "canon": "82ce5bc658cf41504cd5e8b882ef43870101efb1812feaf28ce0be3af5f67df4",
    "stamp": "2026-12-07T15:03:18Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.7,
+   "age_minutes": 2.5,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1315,7 +1186,7 @@
    "canon": "86f0d75b6f32d6852ddf5b654f64afd6eb03abf723120493c039f00448d736eb",
    "stamp": "2026-12-07T14:52:37Z",
    "stamp_field": "updated_at",
-   "age_minutes": 12.4,
+   "age_minutes": 13.2,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1355,7 +1226,7 @@
    "canon": "4ce7a54bc5d5f0fdac583c264377ecea9c393d89fa3a2f44f4030b0a59994ac8",
    "stamp": "2026-12-07T14:40:24Z",
    "stamp_field": "updated_at",
-   "age_minutes": 24.6,
+   "age_minutes": 25.4,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1395,7 +1266,7 @@
    "canon": "b191f9662019137150402a93e00b4fec2917dae736c0994d0048efe79a8df523",
    "stamp": "2026-12-07T14:56:03Z",
    "stamp_field": "updated_at",
-   "age_minutes": 9.0,
+   "age_minutes": 9.8,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 1959,
@@ -1565,7 +1436,7 @@
    "canon": "950cd098608cd019ddd8439c1b0d1a7bd3d8935572ba17f3385117d415d821a7",
    "stamp": "2026-12-07T13:56:03Z",
    "stamp_field": "updated_at",
-   "age_minutes": 69.0,
+   "age_minutes": 69.8,
    "complete_ratio": 0.9976,
    "photos": {
     "checked": 0,
@@ -1611,15 +1482,16 @@
    "canon": "00b6e2dfae7c8c0626f69c14f6f06ddf79375d2196ed669039f422ae8bb57a16",
    "stamp": "2026-12-07T14:52:37Z",
    "stamp_field": "updated_at",
-   "age_minutes": 12.4,
+   "age_minutes": 13.2,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
     "bad": 0
    },
    "crest_sample": {
-    "checked": 10,
-    "ok": 10
+    "checked": 0,
+    "ok": 0,
+    "note": "skipped"
    },
    "standing_rows": 1097
   },
@@ -1664,7 +1536,7 @@
    "canon": "0540af7f0e6609ad5814e47511270e336d1a03196cf87340ff00a47761ae6550",
    "stamp": "2026-12-07T14:53:57Z",
    "stamp_field": "updated_at",
-   "age_minutes": 11.1,
+   "age_minutes": 11.9,
    "complete_ratio": 0.75,
    "photos": {
     "checked": 246,
@@ -1705,7 +1577,7 @@
    "canon": "16bf47b553c0062da78a1dde872fd46219a9a4e82388558fba34da6ad9360c36",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1190.2,
+   "age_minutes": 1190.9,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
@@ -1718,7 +1590,7 @@
    }
   },
   "match_scorers.json": {
-   "status": "fail",
+   "status": "ok",
    "records": 601,
    "complete": 601,
    "partial": 0,
@@ -1744,8 +1616,8 @@
      "detail": "goals whose source did not name the scorer (null, not a placeholder)"
     },
     "scorers_unknown": {
-     "count": 0,
-     "ratio": 0.0,
+     "count": 342,
+     "ratio": 0.5691,
      "detail": "rows whose scorer list is unknown (null) rather than empty"
     },
     "final_score_missing": {
@@ -1754,51 +1626,20 @@
      "detail": "row carries no final score (expected only before kickoff)"
     }
    },
-   "errors": [
-    {
-     "check": "scorers_empty",
-     "count": 326,
-     "detail": "a match with goals carries an empty scorers list instead of null",
-     "sample": [
-      [
-       "2026-11-29|16:00|ys:101745|ys:101667",
-       [
-        4,
-        0
-       ]
-      ],
-      [
-       "2026-12-01|10:00|ys:8699|ys:614354",
-       [
-        5,
-        0
-       ]
-      ],
-      [
-       "2026-12-01|10:00|ys:109373|ys:198616",
-       [
-        2,
-        1
-       ]
-      ],
-      [
-       "2026-12-01|10:00|ys:4688|ys:6454",
-       [
-        1,
-        0
-       ]
-      ],
-      [
-       "2026-12-01|12:15|ys:4177|ys:421346",
-       [
-        0,
-        1
-       ]
-      ]
-     ]
-    }
-   ],
+   "errors": [],
    "warnings": [
+    {
+     "check": "scorers_unknown",
+     "count": 342,
+     "detail": "rows whose scorer list is unknown (null) rather than empty",
+     "sample": [
+      "2026-11-29|16:00|ys:101745|ys:101667",
+      "2026-12-01|10:00|ys:8699|ys:614354",
+      "2026-12-01|10:00|ys:109373|ys:198616",
+      "2026-12-01|10:00|ys:4688|ys:6454",
+      "2026-12-01|12:15|ys:4177|ys:421346"
+     ]
+    },
     {
      "check": "final_score_missing",
      "count": 66,
@@ -1812,12 +1653,12 @@
      ]
     }
    ],
-   "bytes": 635961,
-   "sha256": "66c156766bb9aba9751e2a944e4ab4dca2a670c6af4e5114333407027f0bd8b1",
-   "canon": "b331a4a965cfd39aa828da877c029cda66ed5135eeb2762c8c2af64d9db5f5cd",
+   "bytes": 656043,
+   "sha256": "334e4f8a045163ba30d0db9c4a21c7652aab077beb0337ef5a5651884c5342db",
+   "canon": "076ffd4b0fcb2a0088827dcc81a009b51d67b257297986739fcea421f1d6e4bc",
    "stamp": "2026-12-07T15:04:27Z",
    "stamp_field": "updated_at",
-   "age_minutes": 0.6,
+   "age_minutes": 1.4,
    "complete_ratio": 1.0,
    "photos": {
     "checked": 659,
@@ -1885,7 +1726,7 @@
   "record_margin": 0.15,
   "min_rows": 25,
   "crest_sample": 10,
-  "limits_file": "/home/runner/work/Madrid-Releases/Madrid-Releases/scripts/feed_gate/limits.json",
+  "limits_file": "/downloads/repo/scripts/feed_gate/limits.json",
   "allow_files": [
    "_note",
    "_provenance_note",

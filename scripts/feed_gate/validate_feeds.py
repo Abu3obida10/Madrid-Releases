@@ -77,6 +77,7 @@ SPECS = {
         "enum": {"status", "state", "broadcast_scope", "channel_disputed"},
         "enum_paths": ["score"],
         "kickoff_fields": ["kickoff_utc"],
+        "population": "kickoff_passed",
         "max_age_min": 240,
     },
     "match_stats.json": {
@@ -335,6 +336,21 @@ def field_of(path):
         if seg != "[]":
             return seg
     return ""
+
+
+def kickoff_passed(row, spec, now):
+    """True when this record's kickoff is at or before now, i.e. when a missing value is a missing value.
+
+    Owner 2026-12-07 (parent): "change it to judge only records whose kickoff has passed, and keep the future out of the
+    denominator entirely." On 2026-12-07 match_center held 495 records: 136 were future fixtures with no score, which
+    is correct, and they were 30 points of score_home's ratio without one score being lost. Only 15 past records lacked
+    a score - 10 postponed, 4 still not_started after kickoff, 1 with a null status - and those are the real finding.
+    """
+    for f in spec.get("kickoff_fields") or []:
+        stamp = parse_iso(row.get(f))
+        if stamp:
+            return stamp <= now
+    return True          # no kickoff stated: not evidence of lateness either way, so it stays in the population
 
 
 def rows_of(doc, spec):
@@ -1321,6 +1337,13 @@ def validate_file(name, path, spec, ctx):
         add_error(res, "shape", 1, "no '%s' collection in the file" % spec["records"], [])
         res["status"] = "fail"
         return res
+
+    # the population a coverage ratio is measured over: a record whose kickoff has not passed cannot be missing a
+    # score, so it is not in the denominator at all rather than special-cased inside the ratio
+    if spec.get("population") == "kickoff_passed":
+        kept = [r for r in rows if kickoff_passed(r[1], spec, ctx["now"])]
+        res["population"] = {"rule": "kickoff_passed", "kept": len(kept), "dropped": len(rows) - len(kept)}
+        rows = kept
 
     ctx = dict(ctx)
     ctx["doc"] = doc

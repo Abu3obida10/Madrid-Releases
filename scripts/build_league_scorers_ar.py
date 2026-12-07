@@ -175,6 +175,56 @@ def rows_of(table, teams, prefer=None):
     return out
 
 
+def refill_club(row, cache):
+    """A row with no club, or a club the player->club cache gave it, is re-read from the cache every
+    build; a club the fetch named is left alone. Returns True when the value moved."""
+    src = row.get('team_ar_source')
+    if row.get('team_ar') and src != 'teams_cache':
+        return False
+    t = cache.get(norm(row.get('player_ar')))
+    if not t or t == row.get('team_ar'):
+        return False
+    if row.get('team_ar'):
+        row['team_ar_previous'] = row['team_ar']
+    row['team_ar'] = t
+    row['team_ar_source'] = 'teams_cache'
+    return True
+
+
+def resolve_club(row, old, cache):
+    """Which club a scorer row carries, and where it came from.
+
+    Only the club this build's fetch named is current: it is read from this build's stats response.
+    Everything else is a fallback, ordered so that a corrected fallback can still reach a row that
+    already has a value:
+
+      1. the club this build's fetch named                 -> team_ar_source '365scores'
+      2. the club an earlier build's fetch named            -> 'carried_forward' (a full name from the
+         source, better than the cache's short form; the fetch is only silent today)
+      3. the player->club cache, asked again every build     -> 'teams_cache'
+      4. whatever else the previous build carried           -> its own source, or 'carried_forward'
+
+    2026-12-07 (parent): before this, the previous club was carried before the cache was asked, so a
+    cache entry that had been corrected (a transfer, a fixed spelling) could never reach a row the
+    cache had already filled: it kept the club of the build that first filled it, and nothing in the
+    file said the value came from the cache rather than from 365scores."""
+    if row.get('team_ar'):
+        row['team_ar_source'] = '365scores'
+        return
+    old = old or {}
+    if old.get('team_ar') and old.get('team_ar_source') == '365scores':
+        row['team_ar'] = old['team_ar']
+        row['team_ar_source'] = 'carried_forward'
+        return
+    if refill_club(row, cache):
+        if old.get('team_ar') and old['team_ar'] != row['team_ar']:
+            row['team_ar_previous'] = old['team_ar']
+        return
+    if old.get('team_ar'):
+        row['team_ar'] = old['team_ar']
+        row['team_ar_source'] = old.get('team_ar_source') or 'carried_forward'
+
+
 def main():
     write = '--write' in sys.argv
     only = sys.argv[sys.argv.index('--only') + 1:] if '--only' in sys.argv else []
@@ -185,6 +235,7 @@ def main():
             idx.setdefault(norm(c.get('name')), []).append((c.get('id'), c.get('name')))
     teams_cache = load_teams()
     stats = {'refreshed': 0, 'carried': 0, 'scorer_rows': 0, 'assist_rows': 0}
+    refreshed_names = set()
     for comp in doc['competitions']:
         name = comp.get('competition_ar')
         if only and name not in only:
@@ -224,8 +275,6 @@ def main():
             if old:
                 if old.get('ys_player_id') and not row.get('ys_player_id'):
                     row['ys_player_id'] = old['ys_player_id']
-                if old.get('team_ar') and not row.get('team_ar'):
-                    row['team_ar'] = old['team_ar']
                 # 2026-12-06 (parent): a spelling difference that is only hamza, tashkeel or an alef form
                 # keeps OUR name - "إيفان توني" must not become 365's "ايفان توني" on screen. Any other
                 # difference is a different name, and 365's wins.
@@ -234,11 +283,12 @@ def main():
                     row['player_ar'] = old['player_ar']
         filled = 0
         for row in sc + asst:
-            if not row.get('team_ar'):
-                t = teams_cache.get(norm(row.get('player_ar')))
-                if t:
-                    row['team_ar'] = t
-                    filled += 1
+            old = prev_by_id.get(str(row.get('player_365_id'))) or prev_rows.get(norm(row.get('player_ar')))
+            if row.get('team_ar') and old and old.get('team_ar') and old['team_ar'] != row['team_ar']:
+                row['team_ar_previous'] = old['team_ar']
+            resolve_club(row, old, teams_cache)
+            if row.get('team_ar_source') == 'teams_cache':
+                filled += 1
         comp.update({'competition_ar_365': cname, 'source_365_competition_id': str(cid),
                      'source': '365scores', 'fetched_at': stamp(), 'scorers': sc, 'assists': asst,
                      'has_team_column': any(r.get('team_ar') for r in sc + asst),
@@ -246,6 +296,7 @@ def main():
         if filled:
             print('  %s: %d clubs filled from the team cache' % (name, filled))
         stats['refreshed'] += 1
+        refreshed_names.add(name)
         stats['scorer_rows'] += len(sc)
         stats['assist_rows'] += len(asst)
         print('  %-34s id=%-6s scorers=%d assists=%d first=%s (%s)' % (name[:34], cid, len(sc), len(asst), (sc[0]['player_ar'] or '')[:20], sc[0]['value']))
@@ -283,22 +334,29 @@ def main():
     for comp in doc['competitions']:
         for k in ('scorers', 'assists'):
             for row in comp.get(k) or []:
-                if not row.get('team_ar'):
-                    t = teams_cache.get(norm(row.get('player_ar')))
-                    if t:
-                        row['team_ar'] = t
+                refill_club(row, teams_cache)
+                # team_ar_source names the lane that supplied the club IN THIS BUILD. A competition
+                # this build carried had no lane today, so its clubs are carried_forward - even when
+                # an earlier build read them from 365scores. Without that, a stale club would keep a
+                # label claiming this build had confirmed it.
+                if row.get('team_ar') and comp.get('competition_ar') not in refreshed_names:
+                    row['team_ar_source'] = 'carried_forward'
         comp['has_team_column'] = any(r.get('team_ar') for k in ('scorers', 'assists') for r in (comp.get(k) or []))
         comp['rows_without_team'] = sum(1 for k in ('scorers', 'assists') for r in (comp.get(k) or []) if not r.get('team_ar'))
     doc['rows_without_team'] = sum(1 for c in doc['competitions'] for k in ('scorers', 'assists')
                                   for r in (c.get(k) or []) if not r.get('team_ar'))
     doc['team_rule'] = ('a row without a club keeps its place with team_ar null; the column is never removed. '
-                        'A missing club is filled from pipeline/league_scorers_ar_teams.json (player name -> Arabic club)')
+                        'A missing club is filled from pipeline/league_scorers_ar_teams.json (player name -> Arabic club). '
+                        'team_ar_source says where the club came from: 365scores (this build\'s fetch), teams_cache '
+                        '(the player->club cache, asked again every build), carried_forward (an earlier build\'s value). '
+                        'A row with no team_ar_source was built before the field existed.')
     print('rows_without_team=%d' % doc['rows_without_team'])
     if write:
         doc['updated_at'] = stamp()
         doc['note'] = {'source': '365scores athlete tables (web/stats), Arabic names exactly as 365scores writes them',
                        'rule': 'a competition keeps its previous rows when the fetch fails or has no goals table; nothing is emptied',
-                       'team_rule': 'a row without a club stays in the table with team_ar null; the column is never dropped'}
+                       'team_rule': 'a row without a club stays in the table with team_ar null; the column is never dropped. '
+                                    'team_ar_source names the lane: 365scores, teams_cache or carried_forward'}
         tmp = FILE + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)

@@ -28,6 +28,8 @@ Rules it follows (docs/publishing-rules.md):
 Usage: build_match_center.py [--no-network] [--print-summary]
 """
 import argparse
+
+import apply_follow_flags  # the follow flag and its stamp, one owner for the rule
 import datetime as dt
 import hashlib
 import json
@@ -1868,6 +1870,14 @@ def main(argv=None):
     _renamed = apply_name_corrections(doc['matches'])
     if _renamed:
         print('names corrected from data/name_corrections.json: %d' % _renamed)
+
+    # Every row carries `followed` and the reason, and the centre stamps the two inputs that decided it. A build
+    # that cannot decide them fails here rather than publishing unflagged rows: the flag is part of the contract
+    # the app reads, and a row without it would quietly put every competition back on his screen.
+    _ff = apply_follow_flags.apply(doc)
+    print('follow flags: shown %d, hidden %d, unclassified %d (alias %s, clubs %s)'
+          % (_ff['shown'], _ff['hidden'], _ff['unclassified'],
+             _ff['alias_table']['sha256'][:12], _ff['club_file']['sha256'][:12]))
 
     if want_array:
         with_array = sum(1 for r in doc['matches'] if r.get('channels'))

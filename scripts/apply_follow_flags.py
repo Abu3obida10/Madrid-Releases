@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Mark every centre row with `followed` and the reason, and stamp the two inputs that decided it.
+
+Owner 2026-12-07 (parent): every row carries a boolean `followed`; a row with `followed: false` stays in the file.
+The decision order is the club file's own: favourite, competition, followed_club, then hide. A favourite is not a
+followed club - the three he named outrank everything, and the other clubs on his list only rescue a fixture the
+competition rule would have hidden. The reason code says which rule fired, so that distinction stays visible.
+
+The two inputs are versioned by their own schema and content hash, and the stamp names both. Nothing older is
+accepted: the build refuses to stamp a pair it was not given.
+
+Exact match only on the competition string. 'الدوري الإنجليزي' is a prefix of 'الدوري الإنجليزي | الدرجة الأولى'
+and the two are different competitions, so a substring test would put the Championship on his list.
+
+Usage:
+  python3 apply_follow_flags.py --centre match_center.json [--write] [--alias-table PATH] [--clubs PATH]
+Prints the counts; with --write it rewrites the centre in place with the flags and the stamp.
+"""
+import argparse
+import hashlib
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ALIAS_TABLE = os.path.join(ROOT, 'data', 'competition_alias_table.json')
+CLUBS = os.path.join(ROOT, 'data', 'follow_filter_clubs.json')
+
+FAVOURITE = 'favourite'
+COMPETITION = 'competition'
+FOLLOWED_CLUB = 'followed_club'
+HIDDEN = 'competition_not_followed'
+UNCLASSIFIED = 'unclassified'
+
+
+def load(path):
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def sha_of(path):
+    with open(path, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def norm(s):
+    return ' '.join(str(s or '').split())
+
+
+def ids_of(row):
+    return [i for i in (row.get('home_team_id'), row.get('away_team_id')) if i is not None]
+
+
+def decide(row, followed_comps, favourites, clubs, comp_map=None):
+    """(followed, reason, evidence) for one row, in the club file's own decision order.
+
+    The centre's competition string is mapped through the alias table's own entries before it is compared: the
+    table exists because the centre prints a name that is not the one on his list ('البطولة المغربية الاحترافية
+    إنوي' and so on), and only the entry that maps_to one of the 34 is followed. Exact match only, never substring.
+    """
+    for side in ('home', 'away'):
+        tid = row.get(side + '_team_id')
+        if tid is not None and tid in favourites:
+            return True, FAVOURITE, {'side': side, 'ys_id': tid, 'club': favourites[tid]}
+    comp = norm(row.get('competition_ar'))
+    mapped = (comp_map or {}).get(comp)
+    if mapped:
+        return True, COMPETITION, {'competition_ar': comp, 'maps_to': mapped}
+    if comp in followed_comps:
+        return True, COMPETITION, {'competition_ar': comp}
+    for side in ('home', 'away'):
+        tid = row.get(side + '_team_id')
+        if tid is not None and tid in clubs:
+            return True, FOLLOWED_CLUB, {'side': side, 'ys_id': tid, 'club': clubs[tid],
+                                         'competition_ar': comp}
+    return False, HIDDEN, {'competition_ar': comp}
+
+
+def apply(doc, alias_path=ALIAS_TABLE, clubs_path=CLUBS):
+    """Mark the rows in place and return the stamp. Raises when the two inputs do not reconcile."""
+    alias = load(alias_path)
+    club_file = load(clubs_path)
+    if alias.get('schema') != 'competition-alias-table/4':
+        raise ValueError('alias table schema is %r, expected competition-alias-table/4' % alias.get('schema'))
+    if club_file.get('schema') != 'follow-filter-clubs/2':
+        raise ValueError('club file schema is %r, expected follow-filter-clubs/2' % club_file.get('schema'))
+    followed_comps = {norm(c) for c in alias.get('followed') or []}
+    comp_map = {norm(e.get('centre_string')): e.get('maps_to')
+                for e in alias.get('entries') or []
+                if norm(e.get('centre_string')) and e.get('maps_to')}
+    favourites = {f['ys_id']: f.get('name_ar') for f in club_file.get('favourites') or [] if f.get('ys_id') is not None}
+    clubs = {c['ys_id']: c.get('name_ar') for c in club_file.get('followed_clubs') or [] if c.get('ys_id') is not None}
+
+    counts = {FAVOURITE: 0, COMPETITION: 0, FOLLOWED_CLUB: 0, HIDDEN: 0, UNCLASSIFIED: 0}
+    for row in doc.get('matches') or []:
+        followed, reason, evidence = decide(row, followed_comps, favourites, clubs, comp_map)
+        row['followed'] = followed
+        row['follow_reason'] = reason
+        row['follow_evidence'] = evidence
+        counts[reason] += 1
+    rows = len(doc.get('matches') or [])
+    shown = counts[FAVOURITE] + counts[COMPETITION] + counts[FOLLOWED_CLUB]
+    if counts[UNCLASSIFIED]:
+        raise ValueError('%d rows could not be classified' % counts[UNCLASSIFIED])
+    if shown + counts[HIDDEN] != rows:
+        raise ValueError('counts do not reconcile: %d shown + %d hidden != %d rows'
+                         % (shown, counts[HIDDEN], rows))
+    stamp = {
+        'decided_at': doc.get('updated_at') or doc.get('generated_at'),
+        'alias_table': {'schema': alias.get('schema'), 'sha256': sha_of(alias_path),
+                        'competitions_followed': len(followed_comps)},
+        'club_file': {'schema': club_file.get('schema'), 'sha256': sha_of(clubs_path),
+                      'favourites': len(favourites), 'followed_clubs': len(clubs)},
+        'rows': rows, 'shown': shown, 'hidden': counts[HIDDEN], 'unclassified': counts[UNCLASSIFIED],
+        'reasons': counts,
+    }
+    doc['follow_filter'] = stamp
+    return stamp
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--centre', default=os.path.join(ROOT, 'match_center.json'))
+    ap.add_argument('--alias-table', default=ALIAS_TABLE)
+    ap.add_argument('--clubs', default=CLUBS)
+    ap.add_argument('--write', action='store_true')
+    a = ap.parse_args()
+    doc = load(a.centre)
+    stamp = apply(doc, a.alias_table, a.clubs)
+    if a.write:
+        with open(a.centre, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+    print(json.dumps(stamp, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

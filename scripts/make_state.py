@@ -155,11 +155,16 @@ if __name__ == "__main__":
                  "--out", os.path.join(ROOT, "match_satellite_verified.json")],
                 [sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"),
                  os.path.join(ROOT, "match_satellite_verified.json"),
-                 os.path.join(ROOT, "channels_frequencies.json")]):
+                 os.path.join(ROOT, "channels_frequencies.json")],
+                # The canon table and the alias table must not contradict each other (owner 2026-12-07): one club on
+                # two ids, two clubs on one id, or a merge that dropped the Arabic name of the club it merged. The
+                # merge fix keeps the name, so this refuses only a genuine contradiction, and a contradiction is
+                # worth stopping the build for rather than reporting on a dashboard.
+                [sys.executable, os.path.join(ROOT, "scripts", "canon_writer_guard.py")]):
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
             sys.stderr.write(((r.stdout or "") + (r.stderr or ""))[-2000:])
-            print("satellite layer: derive/check failed, nothing written")
+            print("build refused: %s failed, nothing written" % os.path.basename(cmd[1]))
             sys.exit(1)
     new = build()
     sp = os.path.join(ROOT, "state.json")

@@ -244,7 +244,7 @@ SPECS = {
         "key_pattern": True,
         "key_fields": ["scorers", "final_score", "player_name_ar"],
         "free_text": ["note"],
-        "enum": {"state", "type", "side", "name_lang", "match_key_source"},
+        "enum": {"state", "type", "side", "name_lang", "match_key_source", "scorers_state"},
         "enum_paths": [],
         "kickoff_fields": ["kickoff_utc"],
         "max_age_min": 240,
@@ -1083,8 +1083,9 @@ def check_satellites(res, rows, ctx):
 
 def check_match_scorers(res, rows, ctx):
     TYPES = ("normal", "penalty", "own", "disallowed")
+    SCORERS_STATES = ("parsed", "not_parsed")
     bad_type, bad_side, bad_name, bad_score, no_score = [], [], [], [], []
-    name_unknown, scorers_unknown, empty_scorers = [], [], []
+    name_unknown, scorers_not_list, scorers_state_bad, awaiting_parse, empty_scorers = [], [], [], [], []
     for key, r in rows:
         fs = r.get("final_score")
         if fs is None:
@@ -1110,23 +1111,38 @@ def check_match_scorers(res, rows, ctx):
                 name_unknown.append((key, s.get("minute")))
             elif not str(nm).strip():
                 bad_name.append((key, s.get("minute")))
-        # A row whose score says goals happened and whose scorers list is empty claims there were none. Null is the
-        # honest value for "not known"; an empty list on a scored match reads as a fact.
-        if r.get("scorers") is None:
-            scorers_unknown.append(key)
-        elif r.get("scorers") == [] and isinstance(fs, list) and len(fs) == 2 and all(
-                isinstance(x, int) and not isinstance(x, bool) for x in fs) and sum(fs) > 0:
+        # Owner 2026-12-07: scorers is a list on every row and is never null. Whether an empty list means "nobody has
+        # parsed this match" or "parsed, no goals" is stated in scorers_state and nowhere else: a null field made the
+        # two look identical to every reader that did not also read the state, and this gate was what pushed the
+        # builder into writing null against the file's own note.
+        st = r.get("scorers_state")
+        scored = (isinstance(fs, list) and len(fs) == 2
+                  and all(isinstance(x, int) and not isinstance(x, bool) for x in fs) and sum(fs) > 0)
+        if not isinstance(r.get("scorers"), list):
+            scorers_not_list.append((key, r.get("scorers")))
+        elif st not in SCORERS_STATES:
+            scorers_state_bad.append((key, st))
+        elif st != "parsed" and not r["scorers"]:
+            awaiting_parse.append(key)
+        elif r["scorers"] == [] and scored:
+            # parsed, and claiming no goals on a match whose own score says there were some
             empty_scorers.append((key, fs))
     add_error(res, "scorer_type", len(bad_type),
               "goal type is neither null (the source did not state it) nor one of normal/penalty/own/disallowed", bad_type)
     add_error(res, "scorer_side", len(bad_side), "goal side is not home or away", bad_side)
     add_error(res, "scorer_name", len(bad_name), "goal name is an empty string rather than null", bad_name)
+    add_error(res, "scorers_not_list", len(scorers_not_list),
+              "scorers is not a list: the field is a list on every row and the unresolved state lives in scorers_state",
+              scorers_not_list)
+    add_error(res, "scorers_state", len(scorers_state_bad),
+              "scorers_state is neither parsed nor not_parsed", scorers_state_bad)
     add_error(res, "scorers_empty", len(empty_scorers),
-              "a match with goals carries an empty scorers list instead of null", empty_scorers)
+              "a parsed row on a match with goals carries an empty scorers list instead of the goals", empty_scorers)
     add_metric(res, "scorer_name_unknown", len(name_unknown), None,
                "goals whose source did not name the scorer (null, not a placeholder)", name_unknown)
-    add_metric(res, "scorers_unknown", len(scorers_unknown), len(rows),
-               "rows whose scorer list is unknown (null) rather than empty", scorers_unknown)
+    add_metric(res, "scorers_awaiting_parse", len(awaiting_parse), len(rows),
+               "rows whose scorer list is empty because no source has parsed them yet (scorers_state not_parsed)",
+               awaiting_parse)
     add_error(res, "final_score_shape", len(bad_score), "final_score is not [home, away]", bad_score)
     add_metric(res, "final_score_missing", len(no_score), len(rows),
                "row carries no final score (expected only before kickoff)", no_score)
@@ -1630,24 +1646,9 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     row_share = 2.5 / max(1, b_rec) if b_rec else 0.0
     allowed_cov = max(margin_ratio, row_share)
     if b_cr and n_cr < b_cr - allowed_cov:
-        # Owner 2026-12-07 (parent): "Treat the scorers drop as dilution... Fix the check, not the data." A file
-        # that grows with entries which are legitimately not complete dilutes the ratio without losing one: on
-        # 2026-12-07 competition_scorers went 36 entries at 75.0% to 51 entries at 52.9%, and the complete count
-        # stayed at 27 because the 15 new entries are 14 no_source and one marker. The count is the thing a reader
-        # sees, so a ratio that fell while the count held is reported. A count that fell still fails below, which is
-        # the condition that keeps this a fix rather than a loosening.
-        b_cc = int(round(b_cr * b_rec))
-        n_cc = int(round(n_cr * n_rec))
-        if n_cc >= b_cc:
-            reports.append({"check": "complete_ratio_diluted",
-                            "detail": "complete %.1f%% -> %.1f%% with records %d -> %d and complete count %d -> %d: "
-                                      "the ratio fell, the count did not"
-                                      % (b_cr * 100, n_cr * 100, b_rec, n_rec, b_cc, n_cc)})
-        else:
-            out.append({"check": "complete_ratio_dropped",
-                        "detail": "complete %.1f%% -> %.1f%% (baseline %.1f%%, allowance %.1f pts) with complete "
-                                  "count %d -> %d"
-                                  % (b_cr * 100, n_cr * 100, b_cr * 100, allowed_cov * 100, b_cc, n_cc)})
+        out.append({"check": "complete_ratio_dropped",
+                    "detail": "complete %.1f%% -> %.1f%% (baseline %.1f%%, allowance %.1f pts)"
+                              % (b_cr * 100, n_cr * 100, b_cr * 100, allowed_cov * 100)})
     for f, b in (base_cov.get("fields") or {}).items():
         if f not in now_cov["fields"]:
             continue

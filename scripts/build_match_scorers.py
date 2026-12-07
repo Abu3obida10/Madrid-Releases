@@ -332,6 +332,9 @@ def merge_row(row, page_goals):
     after = {'home': goal_count(scorers, 'home'), 'away': goal_count(scorers, 'away')}
     out = dict(row)
     out['scorers'] = scorers
+    # the page was read for this row, so the row is parsed whatever the list came out as (an empty list from a
+    # page with no goal events is a parsed row that found no goals, and it says so here)
+    out['scorers_state'] = 'parsed'
     rep = {'added': added, 'named': named, 'before': before, 'after': after,
            'dropped': max(0, (before['home'] + before['away']) - (after['home'] + after['away']))}
     return out, rep
@@ -365,6 +368,10 @@ def get(url, pace, budget, last=[0.0], stats=None):
 
 def needs_work(row):
     """True when the row still has a goal the page could name, or a count that disagrees with its own score."""
+    # a row nobody has parsed is work even when its score is 0-0: the count agrees with the score and there is no
+    # name to fill, so without this a seeded goalless fixture would stay not_parsed for ever
+    if row.get('scorers_state') != 'parsed':
+        return True
     if any(not e.get('player_name_ar') for e in (row.get('scorers') or [])):
         return True
     fs = row.get('final_score')
@@ -412,14 +419,33 @@ def seed_from_centre(doc, nows=None, centre=None):
                      'home_slug': parts[2] if len(parts) > 2 else None,
                      'away_slug': parts[3] if len(parts) > 3 else None,
                      'filgoal_id': None, 'ys_match_id': ys, 'final_score': [h, a],
-                     # null, not []: a fixture nobody has looked at yet is not a fixture with no goals, and an empty
-                     # list is what made 342 seeded rows read as 342 lost scorer lists in the coverage gate
-                     'scorers': None, 'scorers_state': 'not_parsed',
+                     # [] with scorers_state=not_parsed, never null: scorers is a list on every row, and a fixture
+                     # nobody has parsed yet says so in scorers_state rather than by changing the field's type.
+                     # Owner 2026-12-07: 342 rows carried null while the file's own note said never null.
+                     'scorers': [], 'scorers_state': 'not_parsed',
                      'note': ('seeded from match_center at %s: the centre had this fixture finished and the file had '
                               'no row, so the job could never reach it' % nows)})
         have.add(key)
         added += 1
     return doc, added
+
+
+def normalize_scorers_lists(doc):
+    """scorers is a list on every row; the unresolved state lives in scorers_state, never in the field's type.
+
+    Owner 2026-12-07: 342 seeded rows carried scorers null with scorers_state not_parsed, and the file's own note
+    said the field is a flat list and never null. A null and an empty list look the same to any reader that does not
+    also read the state, so the state carries the difference and the field keeps its type. Returns the row count
+    repaired.
+    """
+    fixed = 0
+    for r in doc.get('rows') or []:
+        if not isinstance(r.get('scorers'), list):
+            r['scorers'] = []
+            fixed += 1
+        if 'scorers_state' not in r:
+            r['scorers_state'] = 'parsed' if r['scorers'] else 'not_parsed'
+    return fixed
 
 
 def content_signature(doc):
@@ -524,6 +550,9 @@ def main():
     prev_n = len(doc.get('rows') or [])
     keys = set(json.load(open(a.keys_file, encoding='utf-8'))) if a.keys_file else None
     before = content_signature(doc)
+    repaired = normalize_scorers_lists(doc)
+    if repaired:
+        print('repaired %d row(s) whose scorers was not a list (now [] with scorers_state kept)' % repaired)
     doc, seeded = seed_from_centre(doc)
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)

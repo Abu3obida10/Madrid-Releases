@@ -31,11 +31,8 @@ CONSUMERS = ('match_channels.json', 'match_stats.json', 'favorites_fixtures.json
 # Owner 2026-12-07: recorded by exact key, never as a count - a count would let a fixed row and a new broken one
 # cancel out. A fixed entry fails this guard too, so the list cannot go stale.
 KNOWN_FOREIGN = {
-    # the one case left: a match_channels row names this fixture on 3 Dec where the centre carries it on
-    # 2 Dec at the same time. Same shape as the nine that were fixed by moving the key; this one is a date,
-    # not an id pair, and it is with the matcher.
-    ('match_channels.json', '2026-12-03|23:00|ys:10077|ys:10089'):
-        '2026-12-02|23:00|ys:10077|ys:10089',
+    # empty: the last recorded case (a match_channels row naming the 2 Dec fixture on 3 Dec)
+    # was fixed by the 7 Dec channel re-key, so the row now joins the centre directly.
 }
 
 

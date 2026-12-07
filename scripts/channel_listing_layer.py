@@ -361,60 +361,6 @@ def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLER
     return layer, stats
 
 
-def coverage_of(layer, pub_matches, page, hours=24, now_utc=None):
-    """Which fixtures with no channel in the next `hours` this round's page said anything about.
-
-    Owner 2026-12-07 (channels lane proposal): the guide is a curated selection, not a world listing, and a fixture that
-    is not on the page produces no entry anywhere - it never appears in dropped[], so it can never be counted as a miss.
-    That makes "does this guide cover the Egyptian league" unanswerable from the file. This block answers it per round,
-    for the fixtures that matter: no channel yet, kicking off within the window, and one of four states -
-
-      mapped     the page carried it and it reached a layer row
-      dropped    the page carried it and the mapper refused the row (the reason is in dropped[])
-      mentioned  the page text names a side but no card was parsed for it
-      absent     the page does not mention it at all - the guide does not cover this fixture today
-
-    Absent is the number that answers the coverage question, and it is recorded rather than inferred.
-    """
-    import datetime as _dt
-    now_utc = now_utc or _dt.datetime.now(_dt.timezone.utc)
-    until = now_utc + _dt.timedelta(hours=hours)
-    text = norm(page)
-    mapped = {(norm(r.get('home')), norm(r.get('away'))) for r in layer.get('matches') or []}
-    dropped = {(norm(d.get('home')), norm(d.get('away'))) for d in layer.get('dropped') or []}
-    out, counts = [], {'mapped': 0, 'dropped': 0, 'mentioned': 0, 'absent': 0}
-    for m in pub_matches or []:
-        ko = m.get('kickoff_utc') or m.get('kickoff')
-        if not ko:
-            continue
-        try:
-            when = _dt.datetime.strptime(str(ko)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=_dt.timezone.utc)
-        except ValueError:
-            continue
-        if not (now_utc <= when <= until):
-            continue
-        has = (m.get('broadcasts') or m.get('channel')
-               or any(p.get('channel') for p in (m.get('pairs') or [])))
-        if has:
-            continue
-        home = m.get('home_name_ar') or m.get('home_ar') or m.get('home')
-        away = m.get('away_name_ar') or m.get('away_ar') or m.get('away')
-        pair = (norm(home), norm(away))
-        if pair in mapped:
-            state = 'mapped'
-        elif pair in dropped:
-            state = 'dropped'
-        elif norm(home) and norm(home) in text and norm(away) and norm(away) in text:
-            state = 'mentioned'
-        else:
-            state = 'absent'
-        counts[state] += 1
-        out.append({'match_key': m.get('match_key'), 'kickoff_utc': ko, 'home': home, 'away': away,
-                    'state': state, 'competition': m.get('competition')})
-    return {'window_hours': hours, 'read_at': stamp(), 'counts': counts, 'fixtures': out,
-            'question': 'a fixture absent here is one this guide does not cover today; it is not a miss to chase'}
-
-
 def fetch(args=None):
     """One GET of the guide, then write the layer. `--page` replays a saved page instead (no network)."""
     args = args or {}
@@ -441,7 +387,6 @@ def fetch(args=None):
                                tolerance=int(args.get('--tolerance', KICK_TOLERANCE_MIN)))
     layer.update(page_meta(page))
     layer['updated'] = stamp()
-    layer['coverage'] = coverage_of(layer, pub['matches'], page)
     if '--dry-run' in args:
         print(json.dumps(stats, ensure_ascii=False))
         for r in layer['matches'][:40]:
@@ -450,11 +395,6 @@ def fetch(args=None):
     write(LAYER, layer)
     print('layer written: %d rows (%d with a channel, %d dropped) from %d football rows'
           % (stats['mapped'], stats['mapped_with_channel'], stats['dropped'], stats['football_rows']))
-    cov = layer.get('coverage') or {}
-    if cov.get('fixtures'):
-        c = cov['counts']
-        print('next %dh with no channel: %d fixtures | mapped %d, dropped %d, mentioned %d, absent %d'
-              % (cov['window_hours'], len(cov['fixtures']), c['mapped'], c['dropped'], c['mentioned'], c['absent']))
     for d in layer['dropped']:
         print('  dropped %s - %s: %s' % (d['home'], d['away'], d['reason']))
     return 0

@@ -51,6 +51,21 @@ def norm(s):
     return s.casefold()
 
 
+AGE_TOKEN = re.compile(r'\b(u\s?1[5-9]|u\s?2[0-3]|\u062a\u062d\u062a\s?\d{2}|\d{2}\s?\u0633\u0646\u0629)\b', re.I)
+
+
+def strip_age(s):
+    """The name with an age-group qualifier removed: "Italy U17" and "إيطاليا" are the same team.
+
+    Owner 2026-12-07 (parent): "when the competition matches and the team names differ only by an age-group qualifier,
+    treat it as the same team". 365 writes "Italy U17" where our fixture says "إيطاليا", so an exact-name comparison
+    rejected the right game and the fixture read as absent. The qualifier is stripped from both sides; the kickoff
+    match and the single-candidate rule are what still accept the game, so this narrows nothing that was previously
+    proven - it stops a suffix from rejecting a fixture that is otherwise identical.
+    """
+    return re.sub(r'\s+', ' ', AGE_TOKEN.sub('', norm(s))).strip()
+
+
 def get(url):
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -154,8 +169,10 @@ def from_allscores(row, match, comp, cache):
     """(game_id, via) for the one game that day whose two competitor ids are this fixture's teams."""
     home, away = ys_ids_of(match or {})
     h, a = comp.get(home), comp.get(away)
+    # no early return here any more: a team missing from the crosswalk is exactly the case the name pass exists for, and
+    # returning 'no_crosswalk' before it ran made that pass unreachable for every fixture that needed it
     if not h or not a:
-        return None, 'no_crosswalk'
+        h = a = None
     day = (row.get('date') or (row.get('match_key') or '')[:10])[:10]
     kick = kickoff_of(row)
     # the day before and after too: the fixture list is cut on Cairo midnight, so a late kickoff can sit on either
@@ -174,6 +191,8 @@ def from_allscores(row, match, comp, cache):
     games, names = cache[day]
     hits = []
     for g in games:
+        if not (h and a):
+            break
         ids = set()
         for side in ('homeCompetitor', 'awayCompetitor'):
             cid = (g.get(side) or {}).get('id')
@@ -190,12 +209,13 @@ def from_allscores(row, match, comp, cache):
         return None, 'ambiguous'
     # second pass, only when the ids did not line up: both team names on one game, kickoff within the same minute, and
     # exactly one such game. The names narrow the candidates; the kickoff and the uniqueness are what accept them.
-    want = {norm(row.get('home_name_ar')), norm(row.get('away_name_ar'))}
+    want = {strip_age(row.get('home_name_ar')), strip_age(row.get('away_name_ar'))}
     if '' in want or len(want) != 2:
         return None, 'no_crosswalk' if not (h and a) else 'not_found'
     named = []
     for g in games:
-        got = {norm(names.get(str((g.get(side) or {}).get('id')))) for side in ('homeCompetitor', 'awayCompetitor')}
+        got = {strip_age(names.get(str((g.get(side) or {}).get('id'))))
+               for side in ('homeCompetitor', 'awayCompetitor')}
         if got != want:
             continue
         if not kickoff_matches(row, g.get('startTime')):

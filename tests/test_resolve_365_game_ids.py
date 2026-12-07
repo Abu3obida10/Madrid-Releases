@@ -84,6 +84,46 @@ class Resolver(unittest.TestCase):
         self.assertEqual(out[0]['game_365_id'], '999')
         self.assertEqual(st['already'], 1)
 
+class AgeGroupNames(unittest.TestCase):
+    """A team name that differs only by an age-group qualifier is the same team.
+
+    Owner 2026-12-07 (parent): "when the competition matches and the team names differ only by an age-group qualifier,
+    treat it as the same team." 365 writes "Italy U17" where the fixture says "إيطاليا", and an exact-name comparison
+    rejected the right game - which read exactly like the fixture being absent from the source.
+    """
+
+    ROW = {'match_key': '2026-12-07|14:00|ys:5936|ys:5977', 'date': '2026-12-07',
+           'kickoff_utc': '2026-12-07T14:00:00Z', 'home_name_ar': 'إيطاليا', 'away_name_ar': 'البرازيل',
+           'ys_match_id': '5936', 'scorers': [{'side': 'home', 'minute': 10, 'type': 'disallowed'}]}
+    CENTRE = {'matches': [{'match_key': '2026-12-07|14:00|ys:5936|ys:5977', 'date': '2026-12-07',
+                           'home_ar': 'إيطاليا', 'away_ar': 'البرازيل',
+                           'home_team_id': 5936, 'away_team_id': 5977, 'source_url': ''}]}
+    NAMES = {'9001': 'Italy U17', '9002': 'Brazil U17', '9003': 'Italy', '9004': 'Brazil'}
+
+    def _game(self, gid, h, a, start='2026-12-07T16:00:00+02:00'):
+        return {'id': gid, 'startTime': start, 'homeCompetitor': {'id': h}, 'awayCompetitor': {'id': a}}
+
+    def _run(self, games):
+        out, st = R.resolve([dict(self.ROW)], centre=self.CENTRE, cross={'pairs': []},
+                            cache={'2026-12-07': (games, self.NAMES)})
+        return out[0], st
+
+    def test_a_u17_qualifier_does_not_reject_the_fixture(self):
+        row, _ = self._run([self._game(4905511, 9001, 9002)])
+        self.assertEqual(row.get('game_365_id'), '4905511')
+        self.assertEqual(row.get('game_365_via'), 'allscores_names')
+
+    def test_the_senior_sides_of_the_same_countries_are_a_different_fixture(self):
+        # the U17 game is the only one at this kickoff; a senior game at another time must not be taken
+        row, _ = self._run([self._game(4905511, 9001, 9002),
+                            self._game(4906000, 9003, 9004, start='2026-12-07T20:45:00+02:00')])
+        self.assertEqual(row.get('game_365_id'), '4905511')
+
+    def test_two_age_group_games_at_one_kickoff_are_a_rejection(self):
+        row, _ = self._run([self._game(4905511, 9001, 9002), self._game(4905512, 9001, 9002)])
+        self.assertNotIn('game_365_id', row)
+        self.assertEqual(row.get('game_365_state'), 'ambiguous')
+
 
 if __name__ == '__main__':
     unittest.main()

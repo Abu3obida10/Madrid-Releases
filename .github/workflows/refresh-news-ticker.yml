@@ -15,18 +15,11 @@ on:
   workflow_run:
     workflows: [live-lane-mirror]
     types: [completed]
-  # Owner 2026-12-07: GitHub's scheduler stopped firing this workflow at 06:52Z while every other workflow in
-  # the repo kept running, and the credential we hold cannot dispatch it (403, no Actions write). A push is a
-  # lever we do hold, so a push that touches anything this workflow does not itself write runs it. The ignore
-  # list is exactly what it writes, so its own data commit cannot re-trigger it, and that commit also carries
-  # [skip ci] as a second belt.
-  push:
-    paths-ignore:
-      - 'news.json'
-      - 'health/news_status.json'
-      - 'pipeline/news_ticker_log.json'
-      - 'pipeline/news_queue_en.json'
-      - 'state.json'
+  # Owner 2026-12-07 17:07Z: the push trigger is gone. A paths-ignore that only protects this workflow's own
+  # files does not protect it from anything in a repository where six lanes commit every minute: ten commits
+  # landed between 17:04 and 17:06 and started ten runs, the concurrency group allows one at a time, so the
+  # queue kept restarting and the served file stayed at 16:54 while the workflow showed pending. A ticker is
+  # refreshed by the clock and by the mirror run, never by someone else's commit.
   # Owner 2026-12-07 16:19Z: measured, not guessed - the scheduler fired this workflow 13 times all day and the
   # last fire was 15:26:39Z, so the 15-minute cron had been silent for 50 minutes while the file sat at 15:52Z.
   # A data-only commit (news.json plus the log) does not trip this trigger, by design: both paths are ignored.

@@ -38,6 +38,7 @@ from match_identity import app_stats_key  # noqa: E402
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = 'match_details'
+_FILE_LISTING = {}  # directory listing cache: key -> the file it actually has
 INDEX = 'match_details/index.json'   # inside the served match_details/ path: fetched by path, no worker change
 
 S_FOTMOB_MATCH = 'FotMob match page'
@@ -605,6 +606,26 @@ def page_h2h_block(lu):
             'source_url': raw.get('source_url'), 'read_at_utc': raw.get('read_at_utc')}
 
 
+def _file_for_key(mk, ldir):
+    """The file this key actually has on disk, or None.
+
+    Owner 2026-12-07 (parent): the app cannot assemble the file name from the key, because the two lanes spell the
+    same kickoff differently (lineups writes 1340, match_details writes 13_40). So every index entry names its own
+    file, taken from the directory listing and never built from the key; an entry with no file says null and why.
+    """
+    if ldir not in _FILE_LISTING:
+        found = {}
+        try:
+            for fn in os.listdir(ldir):
+                if fn.endswith('.json') and fn != 'index.json':
+                    found[re.sub(r'[^a-z0-9]', '', fn[:-5].lower())] = fn
+        except OSError:
+            pass
+        _FILE_LISTING[ldir] = found
+    fn = _FILE_LISTING[ldir].get(re.sub(r'[^a-z0-9]', '', str(mk).lower()))
+    return os.path.join(OUT_DIR, fn) if fn else None
+
+
 def goals_block(events, scorers):
     out = []
     for e in (events or []):
@@ -904,6 +925,9 @@ def main():
             index_rows[mk]['dropped'] = doc['dropped']['fields']
         if doc.get('key_mismatch'):
             index_rows[mk]['key_mismatch'] = [m['key'] for m in doc['key_mismatch']]
+        index_rows[mk]['file'] = _file_for_key(mk, ldir)
+        if not index_rows[mk]['file']:
+            index_rows[mk]['file_absent_reason'] = 'no file for this key in the %s/ directory listing' % OUT_DIR
         docs[mk] = doc
 
     carried = carry_forward(prev_index, index_rows)

@@ -465,3 +465,25 @@ rebuilds. A refusal is never a reason to retry the same commit.
 What it does not cover: a file that was current at checkout and goes stale *during* the run. That is the race, and
 rebuild-on-race is what covers it - reset to the new base and rebuild, never merge two whole-file rebuilds. The
 snapshot rule catches a stale checkout, not a stale run.
+
+## The direction: one writer that cannot skip the stamp
+
+A stamp is only worth reading if every writer moves it, and today they do not: each script sets its own, so a
+direct edit, a hand recovery or a patcher that carries the old field publishes bytes that lie about their age. On
+2026-12-07 that was not an exception - seven served files were carrying a stamp older than their own content, and
+two of them were the ones the gate caught first.
+
+The direction is that every writer of a published file goes through one helper that stamps the write, so a script
+cannot publish bytes without moving the stamp. `scripts/publish_stamp.py` is that helper and
+`scripts/restamp.py` is the repair for whatever gets past it - a hand edit, a recovery that puts older bytes back,
+a lane that writes a file outside the helper. Until the helper is the only writer, the gate carries the catch:
+`stamp_frozen` when the bytes moved and the stamp stood still, `stamp_ahead` when the stamp is later than the
+commit that carries it.
+
+First step, and it is the whole of the first step: the patchers. A script that loads an existing published file,
+changes part of it and writes it back can carry the old stamp, while a whole-file builder moves it simply by
+rewriting the file. `apply_alias_ids` and `apply_team_id_correction` call `publish_stamp.touch` already, and
+`ys_channel_layer` sets both stamps itself. The rest of the patchers are the work.
+
+One file is exempt from `stamp_ahead` and says so in the gate next to the exemption: `live_ticks.json`, whose
+`generated_utc` is the lane's own generation time and whose repo copy is a mirror written later.

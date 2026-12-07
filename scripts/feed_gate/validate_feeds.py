@@ -139,6 +139,11 @@ SPECS = {
         "kickoff_fields": [],
         "key_has_kickoff": True,
         "max_age_min": 120,     # a mirror: the repo copy runs up to an hour behind the worker
+        # Exempt from stamp_ahead (parent 2026-12-07): generated_utc is deliberately the lane's own generation
+        # time and this repo copy is a mirror written later, so a stamp behind the commit is the honest
+        # statement, not a lie. Freshness for this file is read by comparing generated_utc with now, which is
+        # what publishing-rules tells a reader to do. The exemption is named here, not left out of the list.
+        "stamp_is_generation_time": True,
     },
     "news.json": {
         "records": "items",
@@ -1089,7 +1094,8 @@ def validate_file(name, path, spec, ctx):
 
     # The opposite lie from a frozen stamp, and nobody looks for it: a stamp later than the content it
     # describes says the file was written after itself, so its age cannot be read at all.
-    if stamp and ctx.get("dirty") is not None and name not in ctx["dirty"]:
+    if (stamp and ctx.get("dirty") is not None and name not in ctx["dirty"]
+            and not spec.get("stamp_is_generation_time")):
         committed = last_commit_time(ctx.get("dir") or ".", name)
         if committed:
             ahead = (stamp - committed).total_seconds() / 60.0

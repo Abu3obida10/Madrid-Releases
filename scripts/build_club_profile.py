@@ -190,6 +190,17 @@ def team_ids():
     with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as f:
         centre = json.load(f)
     ids = {}
+    # The lineup index covers fixtures the centre has already dropped (the window runs ahead of it), so
+    # a club that only ever appears there would otherwise have no profile while its XI renders fine.
+    try:
+        with open(os.path.join(ROOT, 'lineups_index.json'), encoding='utf-8') as f:
+            for key, row in (json.load(f).get('matches') or {}).items():
+                for side in ('home', 'away'):
+                    tid = row.get('%s_team_id' % side)
+                    if tid is not None and int(tid) not in ids:
+                        ids[int(tid)] = int(tid)
+    except (OSError, ValueError):
+        pass
     for row in centre.get('matches') or []:
         for side in ('home', 'away'):
             tid = row.get('%s_team_id' % side)

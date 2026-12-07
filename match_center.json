@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T09:33:34Z",
+ "updated_at": "2026-12-07T09:37:49Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -78,15 +78,26 @@
     "2026-11-29|16:00|ys:101605|ys:101667",
     "2026-11-29|16:00|ys:101745|ys:101667",
     "2026-11-29|16:00|ys:101667|ys:101745",
-    "2027-01-15|17:00|cd-1º-de-agosto|al-ahly-egypt",
-    "2027-01-15|17:00|h565db0e8|h782d28bb",
-    "2027-01-15|17:00|ys:101667|ys:101745",
     "2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto"
    ],
    "channel_primary": "بي إن سبورت 3",
    "channel_alt": "TIME Sport",
    "channel_others": [],
-   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing"
+   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-15|17:00|cd-1º-de-agosto|al-ahly-egypt",
+     "why": "kickoff 2027-01-15 17:00 is not the row's 2026-11-29 16:00"
+    },
+    {
+     "key": "2027-01-15|17:00|h565db0e8|h782d28bb",
+     "why": "kickoff 2027-01-15 17:00 is not the row's 2026-11-29 16:00"
+    },
+    {
+     "key": "2027-01-15|17:00|ys:101667|ys:101745",
+     "why": "kickoff 2027-01-15 17:00 is not the row's 2026-11-29 16:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-01|10:00|ys:8699|ys:614354",
@@ -9236,16 +9247,27 @@
    "broadcast_scope": "arabic",
    "legacy_keys": [
     "2026-12-02|20:15|ys:10261|ys:10260",
-    "2027-01-07|20:00|ha1672345|h8ceec47a",
-    "2027-01-07|20:00|manchester-united|newcastle-united",
-    "2027-01-07|20:00|ys:10260|ys:10261",
     "2026-12-02|20:15|newcastle|manchester-united"
    ],
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing"
+   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-07|20:00|ha1672345|h8ceec47a",
+     "why": "kickoff 2027-01-07 20:00 is not the row's 2026-12-02 20:15"
+    },
+    {
+     "key": "2027-01-07|20:00|manchester-united|newcastle-united",
+     "why": "kickoff 2027-01-07 20:00 is not the row's 2026-12-02 20:15"
+    },
+    {
+     "key": "2027-01-07|20:00|ys:10260|ys:10261",
+     "why": "kickoff 2027-01-07 20:00 is not the row's 2026-12-02 20:15"
+    }
+   ]
   },
   {
    "match_key": "2026-12-02|20:30|ys:8634|ys:9906",
@@ -9512,14 +9534,19 @@
    "commentators": null,
    "canon": "2026-12-02T23:00:00Z|ys:10077|ys:10089",
    "legacy_keys": [
-    "2026-12-02|23:00|ys:10077|ys:10089",
-    "2026-12-03|23:00|ys:10077|ys:10089"
+    "2026-12-02|23:00|ys:10077|ys:10089"
    ],
    "source": "filgoal_only",
    "broadcast_scope": null,
    "channel_primary": null,
    "channel_alt": null,
-   "channel_others": []
+   "channel_others": [],
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-03|23:00|ys:10077|ys:10089",
+     "why": "kickoff 2026-12-03 23:00 is not the row's 2026-12-02 23:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-03|00:30|ys:10283|ys:9767",
@@ -16236,12 +16263,17 @@
    "broadcast_scope": "arabic",
    "legacy_keys": [
     "2026-12-05|15:00|ys:10260|ys:8669",
-    "2026-12-05|16:35|ys:10260|ys:8669",
     "2026-12-05|15:00|manchester-united|coventry-city"
    ],
    "channel_primary": "بي إن سبورت 1",
    "channel_alt": null,
-   "channel_others": []
+   "channel_others": [],
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-05|16:35|ys:10260|ys:8669",
+     "why": "kickoff 2026-12-05 16:35 is not the row's 2026-12-05 15:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-06|15:15|ys:8315|ys:8633",
@@ -16752,16 +16784,27 @@
     "2026-12-20|16:00|ys:101605|ys:102049",
     "2026-12-20|16:00|ys:101745|ys:102049",
     "2026-12-20|16:00|ys:101745|ys:101745",
-    "2027-01-08|17:00|raja-club-athletic|al-ahly-egypt",
-    "2027-01-08|17:00|ys:102049|ys:101605",
-    "2027-01-08|17:00|ys:102049|ys:101745",
     "2026-12-20|16:00|al-ahly-egypt|raja-club-athletic"
    ],
    "broadcast_scope": null,
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing"
+   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-08|17:00|raja-club-athletic|al-ahly-egypt",
+     "why": "kickoff 2027-01-08 17:00 is not the row's 2026-12-20 16:00"
+    },
+    {
+     "key": "2027-01-08|17:00|ys:102049|ys:101605",
+     "why": "kickoff 2027-01-08 17:00 is not the row's 2026-12-20 16:00"
+    },
+    {
+     "key": "2027-01-08|17:00|ys:102049|ys:101745",
+     "why": "kickoff 2027-01-08 17:00 is not the row's 2026-12-20 16:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-20|16:30|ys:9825|ys:10260",
@@ -17258,8 +17301,6 @@
    "legacy_keys": [
     "2027-01-07|20:00|ha1672345|h8ceec47a",
     "2027-01-07|20:00|ys:10260|ys:10261",
-    "2026-12-02|20:15|newcastle|manchester-united",
-    "2026-12-02|20:15|ys:10261|ys:10260",
     "2027-01-07|20:00|manchester-united|newcastle-united"
    ],
    "source": "filgoal_only",
@@ -17269,7 +17310,17 @@
    "broadcast_scope": null,
    "channel_primary": "بي إن سبورت 2",
    "channel_alt": null,
-   "channel_others": []
+   "channel_others": [],
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-02|20:15|newcastle|manchester-united",
+     "why": "kickoff 2026-12-02 20:15 is not the row's 2027-01-07 20:00"
+    },
+    {
+     "key": "2026-12-02|20:15|ys:10261|ys:10260",
+     "why": "kickoff 2026-12-02 20:15 is not the row's 2027-01-07 20:00"
+    }
+   ]
   },
   {
    "match_key": "2027-01-08|17:00|ys:102049|ys:101745",
@@ -17309,16 +17360,30 @@
    "legacy_keys": [
     "2027-01-08|17:00|ys:102049|ys:101605",
     "2027-01-08|17:00|ys:102049|ys:101745",
-    "2026-12-20|16:00|al-ahly-egypt|raja-club-athletic",
-    "2026-12-20|16:00|ys:101605|ys:102049",
-    "2026-12-20|16:00|ys:101745|ys:102049",
-    "2026-12-20|16:00|ys:101745|ys:101745",
     "2027-01-08|17:00|raja-club-athletic|al-ahly-egypt"
    ],
    "broadcast_scope": null,
    "channel_primary": null,
    "channel_alt": null,
-   "channel_others": []
+   "channel_others": [],
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-20|16:00|al-ahly-egypt|raja-club-athletic",
+     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 17:00"
+    },
+    {
+     "key": "2026-12-20|16:00|ys:101605|ys:102049",
+     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 17:00"
+    },
+    {
+     "key": "2026-12-20|16:00|ys:101745|ys:102049",
+     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 17:00"
+    },
+    {
+     "key": "2026-12-20|16:00|ys:101745|ys:101745",
+     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 17:00"
+    }
+   ]
   },
   {
    "match_key": "2027-01-10|14:00|ys:8633|ys:8581",
@@ -17455,10 +17520,6 @@
    "legacy_keys": [
     "2027-01-15|17:00|h565db0e8|h782d28bb",
     "2027-01-15|17:00|ys:101667|ys:101745",
-    "2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto",
-    "2026-11-29|16:00|ys:101605|ys:101667",
-    "2026-11-29|16:00|ys:101745|ys:101667",
-    "2026-11-29|16:00|ys:101667|ys:101745",
     "2027-01-15|17:00|cd-1º-de-agosto|al-ahly-egypt"
    ],
    "source": "filgoal_only",
@@ -17473,7 +17534,25 @@
     "channel_primary": "بي إن سبورت 3",
     "channel_alt": "TIME Sport",
     "channel_others": []
-   }
+   },
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto",
+     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 17:00"
+    },
+    {
+     "key": "2026-11-29|16:00|ys:101605|ys:101667",
+     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 17:00"
+    },
+    {
+     "key": "2026-11-29|16:00|ys:101745|ys:101667",
+     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 17:00"
+    },
+    {
+     "key": "2026-11-29|16:00|ys:101667|ys:101745",
+     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 17:00"
+    }
+   ]
   },
   {
    "match_key": "2027-01-16|17:30|ys:10252|ys:10260",
@@ -27456,9 +27535,7 @@
    "broadcast_scope": "arabic",
    "legacy_keys": [
     "2026-12-06|12:20|hc2e6b3bf|h4f3e61dc",
-    "2026-12-06|12:00|n:العروبه|n:الطايي",
-    "2026-12-06|12:20|n:العروبه|n:الطايي",
-    "2026-12-06|12:00|al-oruba|al-tai"
+    "2026-12-06|12:20|n:العروبه|n:الطايي"
    ],
    "kickoff_conflict": "2026-12-06T12:00:00Z",
    "kickoff_conflict_source": "centre",
@@ -27470,7 +27547,17 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "status_raw": "scheduled"
+   "status_raw": "scheduled",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-06|12:00|al-oruba|al-tai",
+     "why": "kickoff 2026-12-06 12:00 is not the row's 2026-12-06 12:20"
+    },
+    {
+     "key": "2026-12-06|12:00|n:العروبه|n:الطايي",
+     "why": "kickoff 2026-12-06 12:00 is not the row's 2026-12-06 12:20"
+    }
+   ]
   },
   {
    "match_key": "2026-12-06|12:00|al-jeel|al-anwar",
@@ -27534,9 +27621,7 @@
    "broadcast_scope": "arabic",
    "legacy_keys": [
     "2026-12-06|12:00|h445df2ae|h76236d8c",
-    "2026-12-06|12:00|n:الجيل|n:الانوار",
-    "2026-12-06|12:20|n:الجيل|n:الانوار",
-    "2026-12-06|12:20|al-jeel|al-anwar"
+    "2026-12-06|12:00|n:الجيل|n:الانوار"
    ],
    "kickoff_conflict": "2026-12-06T12:20:00Z",
    "kickoff_conflict_source": "centre",
@@ -27548,7 +27633,17 @@
    "channel_alt": null,
    "channel_others": [],
    "kickoff_state": "single_source",
-   "status_raw": "scheduled"
+   "status_raw": "scheduled",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-06|12:20|al-jeel|al-anwar",
+     "why": "kickoff 2026-12-06 12:20 is not the row's 2026-12-06 12:00"
+    },
+    {
+     "key": "2026-12-06|12:20|n:الجيل|n:الانوار",
+     "why": "kickoff 2026-12-06 12:20 is not the row's 2026-12-06 12:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-06|12:35|al-ula|al-saqer",
@@ -28910,7 +29005,6 @@
     "2026-11-29|15:30|ys:102119|ys:102117"
    ],
    "legacy_keys": [
-    "2026-11-29|15:30|ys:102119|ys:102117",
     "2026-11-29|15:45|al-ain|x1a0d79"
    ],
    "canon": "2026-11-29T15:45:00Z|ys:102117|ys:102119",
@@ -28927,7 +29021,13 @@
    "source_url": "https://www.filgoal.com/matches/380186",
    "read_at_utc": "2026-12-07T01:10:03Z",
    "minute": null,
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-11-29|15:30|ys:102119|ys:102117",
+     "why": "kickoff 2026-11-29 15:30 is not the row's 2026-11-29 15:45"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|15:45|ys:6413|ys:10229",
@@ -31509,9 +31609,6 @@
    "canon": "2026-12-05T14:15:00Z|ys:101662|ys:191820",
    "stadium_ar": null,
    "referee_ar": null,
-   "legacy_keys": [
-    "seed|34157189|الكهرباء|نفطميسان"
-   ],
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
@@ -31520,7 +31617,13 @@
    "source_url": "https://www.filgoal.com/matches/380146",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|34157189|الكهرباء|نفطميسان",
+     "why": "kickoff seed 34157189 is not the row's 2026-12-05 14:15"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|14:20|ys:101916|ys:101713",
@@ -31553,8 +31656,7 @@
    "commentator_ar": null,
    "source": "match_channels_projection",
    "legacy_keys": [
-    "2026-12-05|14:20|ys:150412|ys:101713",
-    "seed|6018595|الشباب|الكويت"
+    "2026-12-05|14:20|ys:150412|ys:101713"
    ],
    "home_team_id_source": "canon ys:150412",
    "away_team_id_source": "canon ys:101713",
@@ -31570,7 +31672,13 @@
    "source_url": "https://webws.365scores.com/web/game/?gameId=4884296",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|6018595|الشباب|الكويت",
+     "why": "kickoff seed 6018595 is not the row's 2026-12-05 14:20"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|15:00|ys:8485|ys:9938",
@@ -31607,9 +31715,6 @@
    "canon": "2026-12-05T15:00:00Z|ys:8485|ys:9938",
    "stadium_ar": null,
    "referee_ar": null,
-   "legacy_keys": [
-    "seed|5793994|ابردين|دندييونايتد"
-   ],
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
@@ -31618,7 +31723,13 @@
    "source_url": "https://webws.365scores.com/web/game/?gameId=4741595",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|5793994|ابردين|دندييونايتد",
+     "why": "kickoff seed 5793994 is not the row's 2026-12-05 15:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|15:00|ys:9927|ys:8597",
@@ -31655,9 +31766,6 @@
    "canon": "2026-12-05T15:00:00Z|ys:9927|ys:8597",
    "stadium_ar": null,
    "referee_ar": null,
-   "legacy_keys": [
-    "seed|5793998|ماذرويل|كيلمارنوك"
-   ],
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
@@ -31666,7 +31774,13 @@
    "source_url": "https://webws.365scores.com/web/game/?gameId=4741591",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|5793998|ماذرويل|كيلمارنوك",
+     "why": "kickoff seed 5793998 is not the row's 2026-12-05 15:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|15:30|ys:1803049|ys:101898",
@@ -31704,9 +31818,6 @@
    "canon": "2026-12-05T15:30:00Z|ys:1803049|ys:101898",
    "stadium_ar": null,
    "referee_ar": null,
-   "legacy_keys": [
-    "seed|39071212|لوسيل|الريان"
-   ],
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
@@ -31715,7 +31826,13 @@
    "source_url": "https://www.filgoal.com/matches/379962",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|39071212|لوسيل|الريان",
+     "why": "kickoff seed 39071212 is not the row's 2026-12-05 15:30"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|15:30|ys:53920209|ys:101645",
@@ -31753,9 +31870,6 @@
    "canon": "2026-12-05T15:30:00Z|ys:53920209|ys:101645",
    "stadium_ar": null,
    "referee_ar": null,
-   "legacy_keys": [
-    "seed|69868134|غازالشمال|كربلاء"
-   ],
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
@@ -31764,7 +31878,13 @@
    "source_url": "https://www.filgoal.com/matches/380147",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|69868134|غازالشمال|كربلاء",
+     "why": "kickoff seed 69868134 is not the row's 2026-12-05 15:30"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|16:30|ys:101661|ys:1298364",
@@ -31802,9 +31922,6 @@
    "canon": "2026-12-05T16:30:00Z|ys:101661|ys:1298364",
    "stadium_ar": null,
    "referee_ar": null,
-   "legacy_keys": [
-    "seed|16622395|النفط|نوروز"
-   ],
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
@@ -31813,7 +31930,13 @@
    "source_url": "https://www.filgoal.com/matches/380148",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|16622395|النفط|نوروز",
+     "why": "kickoff seed 16622395 is not the row's 2026-12-05 16:30"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|16:35|ys:101711|ys:479157",
@@ -31850,9 +31973,6 @@
    "canon": "2026-12-05T16:35:00Z|ys:101711|ys:479157",
    "stadium_ar": null,
    "referee_ar": null,
-   "legacy_keys": [
-    "seed|6141491|العربي|الساحل"
-   ],
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
@@ -31861,7 +31981,13 @@
    "source_url": "https://webws.365scores.com/web/game/?gameId=4884298",
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|6141491|العربي|الساحل",
+     "why": "kickoff seed 6141491 is not the row's 2026-12-05 16:35"
+    }
+   ]
   },
   {
    "match_key": "2026-12-06|13:00|ys:1585|ys:4493",
@@ -31895,7 +32021,6 @@
    "source": "match_channels_projection",
    "legacy_keys": [
     "2026-12-06|13:00|ys:1585|ys:4493",
-    "seed|5943310|كالاماتا|ليفادياكوس",
     "2026-12-06|13:00|hc4952eb3|hca01f31e"
    ],
    "home_team_id_source": "canon ys:1585",
@@ -31942,7 +32067,13 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing"
+   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|5943310|كالاماتا|ليفادياكوس",
+     "why": "kickoff seed 5943310 is not the row's 2026-12-06 13:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-06|14:20|ys:101712|ys:101717",
@@ -31976,7 +32107,6 @@
    "source": "match_channels_projection",
    "legacy_keys": [
     "2026-12-06|14:20|ys:101712|ys:101717",
-    "seed|6018593|الجهراء|التضامن",
     "2026-12-06|14:20|h36288ec5|h5f1fbc72"
    ],
    "home_team_id_source": "canon ys:101712",
@@ -32004,7 +32134,13 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing"
+   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|6018593|الجهراء|التضامن",
+     "why": "kickoff seed 6018593 is not the row's 2026-12-06 14:20"
+    }
+   ]
   },
   {
    "match_key": "2026-12-06|16:00|ys:8605|ys:8476",
@@ -32024,7 +32160,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-07T09:33:33.639Z"
+    "as_of": "2026-12-07T09:37:49.350Z"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -32036,12 +32172,9 @@
    "canon": "2026-12-06T16:00:00Z|ys:8605|ys:8476",
    "stadium_ar": null,
    "referee_ar": "توري هانسن",
-   "legacy_keys": [
-    "seed|5105072|كريستيانسوند|ليلستروم"
-   ],
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T09:33:33.639Z",
+   "read_at_utc": "2026-12-07T09:37:49.350Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -32076,7 +32209,13 @@
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|5105072|كريستيانسوند|ليلستروم",
+     "why": "kickoff seed 5105072 is not the row's 2026-12-06 16:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-06|16:35|ys:479160|ys:101716",
@@ -32110,7 +32249,6 @@
    "source": "match_channels_projection",
    "legacy_keys": [
     "2026-12-06|16:35|ys:479160|ys:101716",
-    "seed|6018592|الفحيحيل|السالميه",
     "2026-12-06|16:35|hcf22ee7b|h757bfb06"
    ],
    "home_team_id_source": "canon ys:479160",
@@ -32145,7 +32283,13 @@
    "read_at_utc": "2026-12-07T01:10:04Z",
    "minute": null,
    "kickoff_state": "single_source",
-   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing"
+   "stats_gap": "no stats row under either key at plan time; rekeyed with the gap recorded so the row says it was known missing",
+   "rejected_legacy_keys": [
+    {
+     "key": "seed|6018592|الفحيحيل|السالميه",
+     "why": "kickoff seed 6018592 is not the row's 2026-12-06 16:35"
+    }
+   ]
   },
   {
    "match_key": "2026-12-07|13:40|ys:150414|ys:1523706",
@@ -32173,9 +32317,6 @@
    "canon": "2026-12-07T13:40:00Z|ys:150414|ys:1523706",
    "stadium_ar": null,
    "referee_ar": null,
-   "legacy_keys": [
-    "2026-12-07|13:20|x91e1a9|xa69da3"
-   ],
    "channel_primary": "قنوات ثمانية",
    "channel_alt": null,
    "channel_others": [],
@@ -32185,7 +32326,13 @@
     "channel_others": []
    },
    "status_raw": "single-source",
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-07|13:20|x91e1a9|xa69da3",
+     "why": "kickoff 2026-12-07 13:20 is not the row's 2026-12-07 13:40"
+    }
+   ]
   },
   {
    "match_key": "2026-12-07|13:45|ys:102141|ys:176352",
@@ -32337,15 +32484,8 @@
    "commentator_ar": "عامر الخوذيري",
    "source": "match_channels_projection",
    "legacy_keys": [
-    "2026-12-07|17:00|ys:101614|n:نيفتشيفرغانه",
-    "2026-12-07|17:00|xc7ac5d|xcdc176",
-    "2026-12-07|17:00|he68f4a89|he8f1055f",
     "2026-12-07|18:15|ys:101614|n:نيفتشيفرغانه",
-    "2026-12-07T17:00:00|ys:101614|n:نيفتشيفرغانه",
-    "2026-12-07T17:00:00Z|ys:101614|n:نيفتشيفرغانه",
-    "2026-12-07|18:15|he68f4a89|he8f1055f",
-    "2026-12-07T18:15:00Z|ys:101614|n:نيفتشيفرغانه",
-    "2026-12-07T18:15:00|ys:101614|n:نيفتشيفرغانه"
+    "2026-12-07|18:15|he68f4a89|he8f1055f"
    ],
    "home_team_id_source": "canon ys:101614",
    "away_team_id_source": "canon ys:102145",
@@ -32362,7 +32502,37 @@
     "channel_others": []
    },
    "status_raw": "single-source",
-   "kickoff_state": "single_source"
+   "kickoff_state": "single_source",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-07|17:00|xc7ac5d|xcdc176",
+     "why": "kickoff 2026-12-07 17:00 is not the row's 2026-12-07 18:15"
+    },
+    {
+     "key": "2026-12-07|17:00|he68f4a89|he8f1055f",
+     "why": "kickoff 2026-12-07 17:00 is not the row's 2026-12-07 18:15"
+    },
+    {
+     "key": "2026-12-07|17:00|ys:101614|n:نيفتشيفرغانه",
+     "why": "kickoff 2026-12-07 17:00 is not the row's 2026-12-07 18:15"
+    },
+    {
+     "key": "2026-12-07T17:00:00|ys:101614|n:نيفتشيفرغانه",
+     "why": "kickoff 2026-12-07T17:00:00 ys:101614 is not the row's 2026-12-07 18:15"
+    },
+    {
+     "key": "2026-12-07T17:00:00Z|ys:101614|n:نيفتشيفرغانه",
+     "why": "kickoff 2026-12-07T17:00:00Z ys:101614 is not the row's 2026-12-07 18:15"
+    },
+    {
+     "key": "2026-12-07T18:15:00Z|ys:101614|n:نيفتشيفرغانه",
+     "why": "kickoff 2026-12-07T18:15:00Z ys:101614 is not the row's 2026-12-07 18:15"
+    },
+    {
+     "key": "2026-12-07T18:15:00|ys:101614|n:نيفتشيفرغانه",
+     "why": "kickoff 2026-12-07T18:15:00 ys:101614 is not the row's 2026-12-07 18:15"
+    }
+   ]
   },
   {
    "match_key": "2026-12-07|17:30|ys:7881|ys:7943",
@@ -32594,8 +32764,7 @@
    "home_team_id_source": "canon ys:8638",
    "away_team_id_source": "canon ys:8563",
    "legacy_keys": [
-    "2026-12-05|18:00|olympiacos-piraeus|aek-athens",
-    "2026-12-23|18:00|ys:8638|ys:8563"
+    "2026-12-05|18:00|olympiacos-piraeus|aek-athens"
    ],
    "canon": "2026-12-23T18:00:00Z|ys:8638|ys:8563",
    "stadium_ar": "ستاديو غيورغيوس كارايسكاكيس",
@@ -32605,7 +32774,13 @@
    "status_note": "تأجلت",
    "channel_primary": null,
    "channel_alt": null,
-   "channel_others": []
+   "channel_others": [],
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-23|18:00|ys:8638|ys:8563",
+     "why": "kickoff 2026-12-23 18:00 is not the row's 2026-12-05 18:00"
+    }
+   ]
   },
   {
    "match_key": "2026-12-08|15:00|ys:101747|ys:205190",
@@ -33351,9 +33526,7 @@
    "kickoff_source": null,
    "kickoff_utc": null,
    "legacy_keys": [
-    "2026-12-08|NA|had607ef5|h7070a0d7",
-    "2026-12-05|NA|had607ef5|h7070a0d7",
-    "postponed|2026-12-05|orlando-pirates|stellenbosch"
+    "2026-12-08|NA|had607ef5|h7070a0d7"
    ],
    "match_key": "2026-12-08|NA|had607ef5|h7070a0d7",
    "match_key_previous": null,
@@ -33380,7 +33553,17 @@
    "status": "postponed",
    "status_note": null,
    "team_id_note": null,
-   "kickoff_time_unknown": true
+   "kickoff_time_unknown": true,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-05|NA|had607ef5|h7070a0d7",
+     "why": "kickoff 2026-12-05 NA is not the row's 2026-12-08 NA"
+    },
+    {
+     "key": "postponed|2026-12-05|orlando-pirates|stellenbosch",
+     "why": "kickoff postponed 2026-12-05 is not the row's 2026-12-08 NA"
+    }
+   ]
   },
   {
    "alias_patch": null,

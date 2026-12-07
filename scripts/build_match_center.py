@@ -643,6 +643,47 @@ def normalise_statuses(rows, now):
     return {'unresolved': unresolved, 'labels_moved': moved}
 
 
+def split_legacy_keys(rows):
+    """A legacy key must name the same kickoff as the row that carries it. Returns (kept, rejected).
+
+    Owner 2026-12-07: dedupe_matches unions the loser's keys onto the survivor, and the loser can be another
+    fixture - a merged duplicate whose kickoff moved. A key like 2027-01-08|17:00|raja-club-athletic|al-ahly-egypt
+    sitting on a 2026-12-20 row passes every shape check and silently joins a reader to a different match; that is
+    how a referee disappeared from the 12-20 row. So a key that disagrees on date or time leaves legacy_keys and is
+    kept, with its value and the reason, in rejected_legacy_keys. Nothing is deleted without a record of it.
+    """
+    kept = rejected = 0
+    for rec in rows:
+        keys = list(rec.get('legacy_keys') or [])
+        if not keys:
+            # a row whose bad keys were already dropped keeps the record of them: the keys are gone from
+            # legacy_keys, so this pass can no longer recompute the list, and deleting it would erase the only
+            # trace of a key that used to point here.
+            continue
+        own = str(rec.get('match_key') or '').split('|')
+        od, ot = (own[0], own[1]) if len(own) > 1 else ('', '')
+        keep, reject = [], []
+        for k in keys:
+            part = str(k).split('|')
+            kd, kt = (part[0], part[1]) if len(part) > 1 else ('', '')
+            if kd == od and kt == ot:
+                keep.append(k)
+            else:
+                reject.append({'key': k,
+                               'why': "kickoff %s %s is not the row's %s %s" % (kd, kt, od, ot)})
+        kept += len(keep)
+        rejected += len(reject)
+        if keep:
+            rec['legacy_keys'] = keep
+        else:
+            rec.pop('legacy_keys', None)
+        if reject:
+            rec['rejected_legacy_keys'] = reject
+        else:
+            rec.pop('rejected_legacy_keys', None)
+    return kept, rejected
+
+
 def guard_rows(out, prev_rows, merged=(), held=()):
     """The file never publishes fewer rows than the one already published - two exceptions, proved row by row.
 
@@ -657,7 +698,9 @@ def guard_rows(out, prev_rows, merged=(), held=()):
     lost = len(prev_rows) - len(out)
     if lost <= 0:
         return
-    kept_keys = {k for r in out for k in (r.get('legacy_keys') or [])}
+    kept_keys = {k for r in out
+                 for k in list(r.get('legacy_keys') or [])
+                 + [j.get('key') for j in (r.get('rejected_legacy_keys') or []) if j.get('key')]}
     if (lost <= len(merged) + len(held) and all(k in kept_keys for k in merged)
             and all(not key_has_time(k) for k in held)):
         return
@@ -1181,6 +1224,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     corr = load_corrections()
     corrections_applied = sum(apply_corrections(rec, corr) for rec in out)
     out, merged_keys, merged_rows = dedupe_matches(out)
+    legacy_kept, legacy_rejected = split_legacy_keys(out)
 
     # the served vocabulary is the app's four values, applied last so no path can write another word into it
     try:
@@ -1249,7 +1293,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    score_backfilled=score_filled[0], score_backfill_rows=len(sb_rows),
                    corrections=corrections_applied, merged=len(merged_keys), held=len(held_keys),
                    ids_refused=refused_ids, kickoff_labels_moved=statuses['labels_moved'],
-                   status_unresolved=len(statuses['unresolved']))
+                   status_unresolved=len(statuses['unresolved']),
+                   legacy_keys_kept=legacy_kept, legacy_keys_rejected=legacy_rejected)
     return doc, summary
 
 

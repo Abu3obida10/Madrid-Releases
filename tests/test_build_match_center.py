@@ -136,13 +136,18 @@ class T(unittest.TestCase):
                             ticks={'2026-12-06|15:15|athletic-club|real-madrid': tick(status='FT', minute=90)})
         self.assertIsNone(out['matches'][0]['minute'])
 
-    def test_a_kickoff_correction_rekeys_the_row_and_keeps_the_old_key(self):
+    def test_a_kickoff_correction_rekeys_the_row_and_records_the_old_key(self):
+        # Owner 2026-12-07: a legacy key must share the row's own kickoff, so the key a correction retires
+        # leaves legacy_keys and its value is kept in rejected_legacy_keys. A reader that must still find the
+        # old key reads that field; a join that trusts legacy_keys no longer follows it to the wrong kickoff.
         ch = channels_row(kickoff_utc='2026-12-06T17:30:00Z', canon='2026-12-06T17:30:00Z|ys:8315|ys:8633')
         out, _ = self.build([centre_row()], ch=[ch])
         row = out['matches'][0]
         self.assertEqual(row['match_key'], '2026-12-06|17:30|athletic-club|real-madrid')
         self.assertEqual(row['match_key_previous'], '2026-12-06|15:15|athletic-club|real-madrid')
-        self.assertIn('2026-12-06|15:15|athletic-club|real-madrid', row['legacy_keys'])
+        self.assertNotIn('2026-12-06|15:15|athletic-club|real-madrid', row.get('legacy_keys') or [])
+        self.assertIn('2026-12-06|15:15|athletic-club|real-madrid',
+                      [j['key'] for j in row['rejected_legacy_keys']])
         self.assertEqual(row['canon'], '2026-12-06T17:30:00Z|ys:8315|ys:8633')
 
     def test_scorers_keep_own_goals_when_the_file_agrees_with_the_tick(self):

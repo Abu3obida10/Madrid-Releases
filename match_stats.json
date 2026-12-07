@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "block": "match_stats",
- "updated_at": "2026-12-07T19:45:29Z",
+ "updated_at": "2026-12-07T20:39:45Z",
  "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept.",
  "sources": {
   "FotMob": "https://www.fotmob.com/match/{fotmob_match_id} (page data stats.Periods.All)",
@@ -123650,9 +123650,7 @@
        "home": "231 (81%)",
        "away": "372 (84%)"
       }
-     ],
-     "home_pct": 81,
-     "away_pct": 84
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -124005,9 +124003,7 @@
        "home": "373 (85%)",
        "away": "127 (68%)"
       }
-     ],
-     "home_pct": 85,
-     "away_pct": 68
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -124433,10 +124429,61 @@
    "home_name_ar": "فيورنتينا",
    "away_name_ar": "كالياري",
    "fotmob_match_id": "5749772",
-   "coverage_window": "horizon",
+   "coverage_window": "past",
    "fotmob_id_source": "fotmob_league_fixtures(kickoff+names)",
-   "state": "not_started",
-   "stats": [],
+   "state": "live",
+   "h2h": {
+    "meetings": [
+     {
+      "dateUtc": "2026-01-24T17:00:00.000Z",
+      "competition": "الدوري الإيطالي",
+      "home": "فيورنتينا",
+      "away": "كالياري",
+      "homeGoals": 1,
+      "awayGoals": 2
+     },
+     {
+      "dateUtc": "2025-08-24T16:30:00.000Z",
+      "competition": "الدوري الإيطالي",
+      "home": "كالياري",
+      "away": "فيورنتينا",
+      "homeGoals": 1,
+      "awayGoals": 1
+     },
+     {
+      "dateUtc": "2025-04-23T16:30:00.000Z",
+      "competition": "الدوري الإيطالي",
+      "home": "كالياري",
+      "away": "فيورنتينا",
+      "homeGoals": 1,
+      "awayGoals": 2
+     },
+     {
+      "dateUtc": "2024-12-08T11:30:00.000Z",
+      "competition": "الدوري الإيطالي",
+      "home": "فيورنتينا",
+      "away": "كالياري",
+      "homeGoals": 1,
+      "awayGoals": 0
+     },
+     {
+      "dateUtc": "2024-05-23T18:45:00.000Z",
+      "competition": "الدوري الإيطالي",
+      "home": "كالياري",
+      "away": "فيورنتينا",
+      "homeGoals": 2,
+      "awayGoals": 3
+     },
+     {
+      "dateUtc": "2023-10-02T18:45:00.000Z",
+      "competition": "الدوري الإيطالي",
+      "home": "فيورنتينا",
+      "away": "كالياري",
+      "homeGoals": 3,
+      "awayGoals": 0
+     }
+    ]
+   },
    "teamInfo": {
     "home": {
      "team_id": "8535",
@@ -124689,59 +124736,375 @@
      }
     }
    },
-   "h2h": {
-    "meetings": [
-     {
-      "dateUtc": "2026-01-24T17:00:00.000Z",
-      "competition": "الدوري الإيطالي",
-      "home": "فيورنتينا",
-      "away": "كالياري",
-      "homeGoals": 1,
-      "awayGoals": 2
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "verified",
+     "home": 61,
+     "away": 39,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 61,
+       "away": 39
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5749772/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": "61%",
+       "away": "39%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "verified",
+     "home": 11,
+     "away": 5,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 11,
+       "away": 5
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5749772/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 11,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "verified",
+     "home": 5,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 5,
+       "away": 3
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5749772/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 5,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "verified",
+     "home": 5,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 5,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5749772/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 5,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "blocked_shots",
+     "label_ar": "التسديدات المعترضة",
+     "core": false,
+     "status": "single-source",
+     "home": 1,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 1,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "xg",
+     "label_ar": "الأهداف المتوقعة (xG)",
+     "core": true,
+     "status": "single-source",
+     "home": 1.52,
+     "away": 0.27,
+     "xg_num": {
+      "home": 1.52,
+      "away": 0.27
      },
-     {
-      "dateUtc": "2025-08-24T16:30:00.000Z",
-      "competition": "الدوري الإيطالي",
-      "home": "كالياري",
-      "away": "فيورنتينا",
-      "homeGoals": 1,
-      "awayGoals": 1
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": "1.52",
+       "away": "0.27"
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 2,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 2,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "fouls",
+     "label_ar": "الأخطاء",
+     "core": true,
+     "status": "single-source",
+     "home": 6,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 6,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 2,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 2,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "single-source",
+     "home": 0,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 0,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 0,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "passes",
+     "label_ar": "التمريرات",
+     "core": true,
+     "status": "single-source",
+     "home": 306,
+     "away": 198,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 306,
+       "away": 198
+      }
+     ]
+    },
+    {
+     "key": "accurate_passes",
+     "label_ar": "التمريرات الدقيقة",
+     "core": false,
+     "status": "single-source",
+     "home": 282,
+     "away": 167,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": "282 (92%)",
+       "away": "167 (84%)"
+      }
+     ],
+     "home_pct": 92,
+     "away_pct": 84
+    },
+    {
+     "key": "pass_accuracy",
+     "label_ar": "دقة التمرير",
+     "core": true,
+     "status": "single-source",
+     "home": 92,
+     "away": 84,
+     "pass_accuracy_int": {
+      "home": 92,
+      "away": 84
      },
-     {
-      "dateUtc": "2025-04-23T16:30:00.000Z",
-      "competition": "الدوري الإيطالي",
-      "home": "كالياري",
-      "away": "فيورنتينا",
-      "homeGoals": 1,
-      "awayGoals": 2
-     },
-     {
-      "dateUtc": "2024-12-08T11:30:00.000Z",
-      "competition": "الدوري الإيطالي",
-      "home": "فيورنتينا",
-      "away": "كالياري",
-      "homeGoals": 1,
-      "awayGoals": 0
-     },
-     {
-      "dateUtc": "2024-05-23T18:45:00.000Z",
-      "competition": "الدوري الإيطالي",
-      "home": "كالياري",
-      "away": "فيورنتينا",
-      "homeGoals": 2,
-      "awayGoals": 3
-     },
-     {
-      "dateUtc": "2023-10-02T18:45:00.000Z",
-      "competition": "الدوري الإيطالي",
-      "home": "فيورنتينا",
-      "away": "كالياري",
-      "homeGoals": 3,
-      "awayGoals": 0
-     }
-    ]
-   },
-   "rekeyed_from": "2026-12-07|19:45|x817e3a|x96f2d6"
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": "92%",
+       "away": "84%"
+      }
+     ]
+    },
+    {
+     "key": "tackles",
+     "label_ar": "التدخلات",
+     "core": true,
+     "status": "single-source",
+     "home": 6,
+     "away": 9,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 6,
+       "away": 9
+      }
+     ]
+    },
+    {
+     "key": "interceptions",
+     "label_ar": "قطع الكرات",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 4,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "clearances",
+     "label_ar": "الإبعادات",
+     "core": true,
+     "status": "single-source",
+     "home": 8,
+     "away": 21,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 8,
+       "away": 21
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "verified",
+     "home": 2,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 2,
+       "away": 3
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5749772/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 2,
+       "away": 3
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-07T20:39:07Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "fetch",
+    "fotmob_block": true
+   }
+  },
+  {
+   "match_key": "2026-12-07|20:00|ys:10251|ys:8548",
+   "kickoff_utc": "2026-12-07T20:00:00Z",
+   "home_name_ar": "هيبرنيان",
+   "away_name_ar": "رينجرز",
+   "fotmob_match_id": null,
+   "coverage_window": "past",
+   "fotmob_id_source": null,
+   "state": "no_fotmob_id"
   },
   {
    "match_key": "2026-12-07|20:00|ys:8302|ys:9864",
@@ -124749,10 +125112,61 @@
    "home_name_ar": "إشبيلية",
    "away_name_ar": "مالاجا",
    "fotmob_match_id": "5868159",
-   "coverage_window": "horizon",
+   "coverage_window": "past",
    "fotmob_id_source": "fotmob_league_fixtures(kickoff+names)",
-   "state": "not_started",
-   "stats": [],
+   "state": "live",
+   "h2h": {
+    "meetings": [
+     {
+      "dateUtc": "2018-02-28T18:30:00.000Z",
+      "competition": "الدوري الإسباني",
+      "home": "ملقا",
+      "away": "إشبيلية",
+      "homeGoals": 0,
+      "awayGoals": 1
+     },
+     {
+      "dateUtc": "2017-09-30T14:15:00.000Z",
+      "competition": "الدوري الإسباني",
+      "home": "إشبيلية",
+      "away": "ملقا",
+      "homeGoals": 2,
+      "awayGoals": 0
+     },
+     {
+      "dateUtc": "2017-05-01T19:00:00.000Z",
+      "competition": "الدوري الإسباني",
+      "home": "ملقا",
+      "away": "إشبيلية",
+      "homeGoals": 4,
+      "awayGoals": 2
+     },
+     {
+      "dateUtc": "2016-12-17T19:45:00.000Z",
+      "competition": "الدوري الإسباني",
+      "home": "إشبيلية",
+      "away": "ملقا",
+      "homeGoals": 4,
+      "awayGoals": 1
+     },
+     {
+      "dateUtc": "2016-01-16T15:00:00.000Z",
+      "competition": "الدوري الإسباني",
+      "home": "إشبيلية",
+      "away": "ملقا",
+      "homeGoals": 2,
+      "awayGoals": 1
+     },
+     {
+      "dateUtc": "2015-08-21T18:30:00.000Z",
+      "competition": "الدوري الإسباني",
+      "home": "ملقا",
+      "away": "إشبيلية",
+      "homeGoals": 0,
+      "awayGoals": 0
+     }
+    ]
+   },
    "teamInfo": {
     "home": {
      "team_id": "8302",
@@ -125005,63 +125419,382 @@
      }
     }
    },
-   "h2h": {
-    "meetings": [
-     {
-      "dateUtc": "2018-02-28T18:30:00.000Z",
-      "competition": "الدوري الإسباني",
-      "home": "ملقا",
-      "away": "إشبيلية",
-      "homeGoals": 0,
-      "awayGoals": 1
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "verified",
+     "home": 50,
+     "away": 50,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 50,
+       "away": 50
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868159/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": "50%",
+       "away": "50%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "verified",
+     "home": 2,
+     "away": 7,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 2,
+       "away": 7
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868159/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 2,
+       "away": 7
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "verified",
+     "home": 2,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 2,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868159/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 2,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "verified",
+     "home": 0,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 0,
+       "away": 4
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868159/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 0,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "blocked_shots",
+     "label_ar": "التسديدات المعترضة",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 0,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "xg",
+     "label_ar": "الأهداف المتوقعة (xG)",
+     "core": true,
+     "status": "single-source",
+     "home": 0.18,
+     "away": 0.24,
+     "xg_num": {
+      "home": 0.18,
+      "away": 0.24
      },
-     {
-      "dateUtc": "2017-09-30T14:15:00.000Z",
-      "competition": "الدوري الإسباني",
-      "home": "إشبيلية",
-      "away": "ملقا",
-      "homeGoals": 2,
-      "awayGoals": 0
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": "0.18",
+       "away": "0.24"
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 1,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 1,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "fouls",
+     "label_ar": "الأخطاء",
+     "core": true,
+     "status": "single-source",
+     "home": 6,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 6,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 2,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 2,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "verified",
+     "home": 1,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 1,
+       "away": 0
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868159/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 1,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 0,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "passes",
+     "label_ar": "التمريرات",
+     "core": true,
+     "status": "single-source",
+     "home": 140,
+     "away": 139,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 140,
+       "away": 139
+      }
+     ]
+    },
+    {
+     "key": "accurate_passes",
+     "label_ar": "التمريرات الدقيقة",
+     "core": false,
+     "status": "single-source",
+     "home": 95,
+     "away": 103,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": "95 (68%)",
+       "away": "103 (74%)"
+      }
+     ],
+     "home_pct": 68,
+     "away_pct": 74
+    },
+    {
+     "key": "pass_accuracy",
+     "label_ar": "دقة التمرير",
+     "core": true,
+     "status": "single-source",
+     "home": 68,
+     "away": 74,
+     "pass_accuracy_int": {
+      "home": 68,
+      "away": 74
      },
-     {
-      "dateUtc": "2017-05-01T19:00:00.000Z",
-      "competition": "الدوري الإسباني",
-      "home": "ملقا",
-      "away": "إشبيلية",
-      "homeGoals": 4,
-      "awayGoals": 2
-     },
-     {
-      "dateUtc": "2016-12-17T19:45:00.000Z",
-      "competition": "الدوري الإسباني",
-      "home": "إشبيلية",
-      "away": "ملقا",
-      "homeGoals": 4,
-      "awayGoals": 1
-     },
-     {
-      "dateUtc": "2016-01-16T15:00:00.000Z",
-      "competition": "الدوري الإسباني",
-      "home": "إشبيلية",
-      "away": "ملقا",
-      "homeGoals": 2,
-      "awayGoals": 1
-     },
-     {
-      "dateUtc": "2015-08-21T18:30:00.000Z",
-      "competition": "الدوري الإسباني",
-      "home": "ملقا",
-      "away": "إشبيلية",
-      "homeGoals": 0,
-      "awayGoals": 0
-     }
-    ]
-   },
-   "rekeyed_from": [
-    "2026-12-07|20:00|x43f259|xdc968a",
-    "2026-12-07|20:00|ys:8302|ys:9864",
-    "2026-12-07|20:00|h07990045|hdc968ab7"
-   ]
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": "68%",
+       "away": "74%"
+      }
+     ]
+    },
+    {
+     "key": "tackles",
+     "label_ar": "التدخلات",
+     "core": true,
+     "status": "single-source",
+     "home": 8,
+     "away": 6,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 8,
+       "away": 6
+      }
+     ]
+    },
+    {
+     "key": "interceptions",
+     "label_ar": "قطع الكرات",
+     "core": true,
+     "status": "single-source",
+     "home": 3,
+     "away": 5,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 3,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "clearances",
+     "label_ar": "الإبعادات",
+     "core": true,
+     "status": "single-source",
+     "home": 9,
+     "away": 12,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 9,
+       "away": 12
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "verified",
+     "home": 1,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868159",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 1,
+       "away": 0
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868159/x",
+       "read_at_utc": "2026-12-07T20:39:07Z",
+       "home": 1,
+       "away": 0
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-07T20:39:07Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "fetch",
+    "fotmob_block": true
+   }
+  },
+  {
+   "match_key": "2026-12-07|20:15|ys:9780|ys:8348",
+   "kickoff_utc": "2026-12-07T20:15:00Z",
+   "home_name_ar": "ألفيركا",
+   "away_name_ar": "موريرنسي",
+   "fotmob_match_id": null,
+   "coverage_window": "past",
+   "fotmob_id_source": null,
+   "state": "no_fotmob_id"
   },
   {
    "match_key": "2026-12-08|20:00|ys:10260|ys:178475",
@@ -133941,5 +134674,5 @@
   "2026-12-07|17:00|xc7ac5d|xcdc176 (no_candidate)",
   "2026-12-07|18:15|xf02653|x802c5a (no_candidate)"
  ],
- "updated": "2026-12-07T19:45:29Z"
+ "updated": "2026-12-07T20:39:45Z"
 }

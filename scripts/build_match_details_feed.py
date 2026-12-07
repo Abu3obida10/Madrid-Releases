@@ -919,6 +919,126 @@ def goals_block(events, scorers):
     return out or None
 
 
+# ---- goals: one goal reported by two sources is one goal -------------------
+# Owner 2026-12-08 (parent): a screen that prints four scorers under a 2-0 is worse than a screen with no
+# scorers. The events lane merges three feeds, and the same goal arrives from two of them (a live tick one or
+# two minutes after the page goal, often with no player name), so the row list carried duplicates and 24
+# finished fixtures published a goal list that contradicted their own score. Two rules here:
+#   * rows that can be the same goal are one goal, and a cluster counts as the most any single source reported
+#     in it - a genuine brace stays a brace, because one source never reports its own goal twice;
+#   * a list that still disagrees with the score is not published, the score stands.
+AR_MARKS = re.compile('[\u064B-\u0652\u0670\u0640]')
+GOAL_TYPES = ('goal', 'penalty_goal', 'own_goal')
+
+
+def goal_name_key(s):
+    if not s:
+        return None
+    s = AR_MARKS.sub('', s)
+    for a, b in (('\u0623', '\u0627'), ('\u0625', '\u0627'), ('\u0622', '\u0627'),
+                 ('\u0649', '\u064a'), ('\u0629', '\u0647')):
+        s = s.replace(a, b)
+    return re.sub(r'\s+', '', s) or None
+
+
+def goal_source_label(g):
+    """Which feed a row came from, as the events lane records it in `state`."""
+    st = (g.get('state') or '').lower()
+    if 'live_ticks' in st:
+        return 'ticks'
+    if 'two_source' in st:
+        return 'two'
+    if 'ysscores' in st:
+        return 'ys'
+    if 'filgoal' in st:
+        return 'fg'
+    if '365' in st:
+        return '365'
+    return 'unknown'
+
+
+def goal_same_event(a, b):
+    """Whether two rows can be the same goal: same side, minutes close, the same player or one unnamed."""
+    if a.get('team') != b.get('team'):
+        return False
+    if set(a.get('source_urls') or []) & set(b.get('source_urls') or []):
+        return False
+    ma, mb = a.get('minute'), b.get('minute')
+    if ma is None or mb is None:
+        return False
+    d = abs(ma - mb)
+    na, nb = goal_name_key(a.get('player_ar')), goal_name_key(b.get('player_ar'))
+    own = (a.get('type') == 'own_goal') != (b.get('type') == 'own_goal')
+    if na and nb:
+        if na == nb:
+            return d <= 5
+        return own and d <= 2
+    return d <= 8
+
+
+def goal_richest(rows):
+    def weight(g):
+        return (1 if g.get('player_ar') else 0,
+                1 if (g.get('state') or '').startswith('two_source') else 0,
+                1 if g.get('assist_ar') else 0)
+    return sorted(rows, key=weight, reverse=True)[0]
+
+
+def goals_merge(goals):
+    """Collapse rows that report one goal. Returns (rows, number of rows that went)."""
+    goals = [g for g in (goals or []) if g.get('team') in ('home', 'away')]
+    if len(goals) < 2:
+        return goals, 0
+    clusters = []
+    for g in goals:
+        for cl in clusters:
+            if all(goal_same_event(g, m) for m in cl):
+                cl.append(g)
+                break
+        else:
+            clusters.append([g])
+    out = []
+    for cl in clusters:
+        per = {}
+        for m in cl:
+            per[goal_source_label(m)] = per.get(goal_source_label(m), 0) + 1
+        best = dict(goal_richest(cl))
+        urls = []
+        for m in cl:
+            for u in (m.get('source_urls') or []):
+                if u not in urls:
+                    urls.append(u)
+        best['source_urls'] = urls
+        if len(cl) > 1:
+            best['merged_from'] = len(cl)
+        for _ in range(max(per.values())):
+            out.append(dict(best))
+    return out, len(goals) - len(out)
+
+
+def goals_side_count(goals):
+    return (sum(1 for g in (goals or []) if g.get('team') == 'home'),
+            sum(1 for g in (goals or []) if g.get('team') == 'away'))
+
+
+def goals_wanted(score):
+    if not score or score.get('home') is None or score.get('away') is None:
+        return None
+    return (score.get('home'), score.get('away'))
+
+
+def goals_reconcile(goals, score):
+    """Return (rows to publish, why the list is absent). A list that contradicts the score is not published."""
+    want = goals_wanted(score)
+    if not goals:
+        return None, None
+    got = goals_side_count(goals)
+    if want is None or got == want:
+        return goals, None
+    return None, ('the goal list read for this fixture says %d-%d and the score says %d-%d, so the list is not '
+                  'published and the score stands' % (got[0], got[1], want[0], want[1]))
+
+
 def stats_block(st):
     if not st or not st.get('stats'):
         return None
@@ -1167,8 +1287,15 @@ def main():
                                            'effect': 'rows that said verified now say id_mismatch'}
                 doc['stats_flagged_fields_dropped'] = wrong_page_fields(doc, fl.get('cited_id'))
         gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
-        if gb:
-            doc['goals'] = gb
+        gb, merged_rows = goals_merge(gb)
+        kept, goals_absent_reason = goals_reconcile(gb, rec.get('score'))
+        goals_corrected = bool(goals_absent_reason)
+        if kept:
+            doc['goals'] = kept
+            if merged_rows:
+                doc['goals_merged'] = {'rows': merged_rows,
+                                       'rule': 'one goal reported by two feeds is one goal; a cluster counts as '
+                                               'the most any single feed reported in it'}
 
         # ---- absence, with the reason
         for fname in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals'):
@@ -1179,6 +1306,8 @@ def main():
                 pub[fname]['pages_with'] += 1
             else:
                 doc['absent'][fname] = 'probed_empty' if probed else 'not_probed'
+        if goals_absent_reason:
+            doc['absent']['goals'] = goals_absent_reason
         if not doc.get('h2h'):
             doc['absent']['h2h'] = h2h_absent_reason(probed, bool(page_h2h_doc), False)
         city = (doc.get('venue') or {}).get('city')
@@ -1228,6 +1357,8 @@ def main():
         # Owner 2026-12-07 (parent): statistics and goals cannot exist for a fixture that has not been played, so a
         # row that loses them is being corrected, not degraded. Every other field keeps the old value.
         allow = list(('stats', 'goals')) if not played(rec) else []
+        if goals_corrected:
+            allow.append('goals')
         # a flagged stats block is a correction, not a loss: the rows changed state on purpose
         if (doc.get('stats') or {}).get('flagged'):
             allow.append('stats')

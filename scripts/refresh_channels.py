@@ -253,6 +253,21 @@ def main(argv):
         if not table:
             print('empty table', url); continue
         report[str(day)] = dict(apply(feed, table, day, 'goal.com/ar daily table ' + str(day), now), url=url)
+    # The matcher lane's fixture layer, appended HERE and not in a second script: match_channels.json has one writer, a
+    # fixture is born in this file, and the projection carries it into the centre. Append only, never overwrite, never
+    # re-key, and one invalid row refuses the whole layer (fixture_layer_merge.py). Three numbers every run, so a quiet
+    # layer is visible. Owner 2026-12-07.
+    try:
+        import fixture_layer_merge
+        _fl = fixture_layer_merge.merge_from_repo(feed)
+        report['fixture_layer'] = {k: _fl.get(k) for k in ('appended', 'skipped', 'refused', 'absent') if k in _fl}
+        print('fixture layer: appended %d, skipped %d, refused %d%s'
+              % (_fl.get('appended', 0), _fl.get('skipped', 0), _fl.get('refused', 0),
+                 ' (no layer this cycle)' if _fl.get('absent') else ''))
+        for _p in (_fl.get('problems') or [])[:10]:
+            print('  fixture layer refused: %s' % _p)
+    except Exception as e:  # a broken layer must not stop the channel refresh that was already computed
+        print('fixture layer not merged: %s' % e)
     rights = load_rights()
     for m in feed['matches']:
         st = channel_state_of(m, rights)

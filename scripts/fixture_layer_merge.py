@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""fixture_layer.json -> new rows in match_channels.json. Append only, never overwrite, never re-key.
+
+Owner 2026-12-07: the forward horizon thins because nothing in the repo creates a fixture - every builder enriches a row
+that already exists. The matcher lane's layer carries fixtures a forward walk found and the centre does not hold. They are
+appended HERE, inside the one process that writes match_channels.json, because a fixture is born in this file and the
+existing projection carries it into the centre. Appending straight into the centre would create rows that no channel,
+commentator or lineup fill can ever reach.
+
+The rules, in code rather than in prose:
+  append only     a row whose key is already in the file is skipped, never merged into an existing row
+  never re-key    an existing row is not touched, whatever the layer says about it
+  fail closed     one invalid row refuses the WHOLE layer and appends nothing: a half-merged layer is worse than none
+  key shape       <utc date>|<utc HH:MM>|ys:<home id>|ys:<away id>, and the key's date and time must equal the row's own
+                  kickoff_utc. The key time is UTC, not Cairo: a Cairo key is two hours wrong on every row, which is the
+                  trap the matcher lane caught in its own dry run.
+  country         a side carries a country with its provenance, or a stated reason it has none. observed needs a basis,
+                  supplied needs "competition declaration ..." or "national team ...", not_judged needs a stated basis
+                  (a continental competition does not judge a country: that is a fact, not a gap). Only a side with no
+                  country AND no state refuses the layer - a missing country is never filled in to get past a gate.
+
+ZONE TRAP, for a future run: the ysscores competition page prints kickoffs in US Pacific while its fixtures listing prints
+Riyadh. Same site, two templates, two zones, eleven hours apart. The matcher lane took team ids from that page and no
+times at all. Any future code that takes a kickoff from a ysscores template without checking it against a row whose
+kickoff is already known will be eleven hours out, and the key it writes will be wrong in a way no key-shape check can
+catch.
+
+KICKOFF DRIFT, for a future run: 25 of the first layer's 47 rows are single_source for their kickoff. If a second source
+later moves one of those kickoffs, the key moves with it. A later key mismatch on one of those rows is a CORRECTION, not
+a duplicate - do not "fix" it by keeping both.
+"""
+import json
+import os
+import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LAYER = os.path.join(ROOT, 'fixture_layer.json')
+KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
+ISO = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
+COUNTRY_BASES = ('competition declaration', 'national team')
+ADDED_BY = 'fixture_layer.json - the forward walker carried this fixture and the channel file did not'
+
+
+def validate(layer, feed):
+    """Everything that refuses the whole layer. Skips (key already present) are not problems."""
+    problems = []
+    if str(layer.get('schema')) != 'fixture-layer/1':
+        problems.append('schema is %r, not fixture-layer/1' % layer.get('schema'))
+    seen = set()
+    for i, r in enumerate(layer.get('rows') or []):
+        k = str(r.get('match_key') or '')
+        m = KEY.match(k)
+        if not m:
+            problems.append('row %d: key is not the id-pair shape: %r' % (i, k))
+            continue
+        if k in seen:
+            problems.append('row %d: duplicate key in the layer: %s' % (i, k))
+        seen.add(k)
+        ko = str(r.get('kickoff_utc') or '')
+        if not ISO.match(ko):
+            problems.append('row %d: kickoff_utc is not a UTC instant: %r' % (i, ko))
+            continue
+        if m.group(1) != ko[:10] or m.group(2) != ko[11:16]:
+            problems.append('row %d: key time %s|%s disagrees with kickoff_utc %s' % (i, m.group(1), m.group(2), ko))
+        if (m.group(3), m.group(4)) != (str(r.get('home_team_id')), str(r.get('away_team_id'))):
+            problems.append('row %d: key ids disagree with the row ids' % i)
+        if not str(r.get('home_ar') or '').strip() or not str(r.get('away_ar') or '').strip():
+            problems.append('row %d: a club name is missing' % i)
+        if str(r.get('status') or '') == 'postponed':
+            problems.append('row %d: a postponed row is not appended' % i)
+        for side in ('home', 'away'):
+            cs = (r.get('country_source') or {}).get(side) or {}
+            country = str(cs.get('country') or '').strip()
+            status = str(cs.get('status') or '')
+            basis = str(cs.get('basis') or '').strip()
+            if country:
+                if status not in ('observed', 'supplied'):
+                    problems.append('row %d: %s country %r has status %r' % (i, side, country, status))
+                elif status == 'supplied' and not basis.startswith(COUNTRY_BASES):
+                    problems.append('row %d: %s country is supplied with basis %r' % (i, side, basis[:40]))
+                elif not basis:
+                    problems.append('row %d: %s country has no basis' % (i, side))
+            elif status != 'not_judged' or not basis:
+                problems.append('row %d: %s side carries no country and no stated reason' % (i, side))
+    return problems
+
+
+def to_row(r):
+    """A match_channels row in the shape the fixtures created before this one take."""
+    single = str(r.get('kickoff_state')) == 'single_source'
+    ko = str(r['kickoff_utc'])
+    return {
+        'match_key': r['match_key'], 'date': r['date'], 'kickoff_utc': ko, 'kickoff_gmt': ko[11:16],
+        'competition': r.get('competition_ar'),
+        'home': r['home_ar'], 'away': r['away_ar'],
+        'home_name_ar': r['home_ar'], 'away_name_ar': r['away_ar'],
+        'status': 'single-source' if single else 'two-source',
+        'status_ar': 'الموعد من مصدر واحد' if single else 'الموعد مؤكد من مصدرين',
+        'state_default': 'not_started', 'pairs': [], 'broadcasts': [], 'channel_state': 'not_yet',
+        'channel_kind': None,
+        'canon': '%s|ys:%s|ys:%s' % (ko.replace('Z', ''), r['home_team_id'], r['away_team_id']),
+        'kickoff_state': r.get('kickoff_state'), 'country_source': r.get('country_source'),
+        'fixture_layer_source': r.get('source'), 'added_by': ADDED_BY,
+    }
+
+
+def merge(feed, layer):
+    """Append the layer's new rows to feed in place. Returns the three numbers, every run."""
+    out = {'appended': 0, 'skipped': 0, 'refused': len(layer.get('refused') or []), 'problems': []}
+    out['problems'] = validate(layer, feed)
+    if out['problems']:
+        return out
+    have = {m.get('match_key') for m in feed.get('matches') or []}
+    for r in layer.get('rows') or []:
+        if r.get('match_key') in have:
+            out['skipped'] += 1
+            continue
+        feed['matches'].append(to_row(r))
+        have.add(r['match_key'])
+        out['appended'] += 1
+    return out
+
+
+def merge_from_repo(feed, path=None):
+    """Read fixture_layer.json if it is there. An absent layer is a quiet cycle, not a failure."""
+    p = path or LAYER
+    if not os.path.exists(p):
+        return {'appended': 0, 'skipped': 0, 'refused': 0, 'problems': [], 'absent': True}
+    with open(p, encoding='utf-8') as f:
+        return merge(feed, json.load(f))
+
+
+if __name__ == '__main__':
+    with open(os.path.join(ROOT, 'match_channels.json'), encoding='utf-8') as f:
+        feed = json.load(f)
+    res = merge_from_repo(feed)
+    print(json.dumps({k: res[k] for k in ('appended', 'skipped', 'refused', 'absent') if k in res}, indent=1))
+    for p in res['problems'][:10]:
+        print('  !', p)
+    raise SystemExit(1 if res['problems'] else 0)

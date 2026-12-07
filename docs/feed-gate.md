@@ -132,6 +132,22 @@ Every number in `limits.json` was measured against the last six commits of each 
   count stays at or under the allowance and fails as soon as it grows. The health file records the
   allowance next to the count so it stays visible.
 
+## Where `limits.json` is read from
+
+The file is resolved as `limits.json` beside the script itself, not beside the feeds. A copy of the
+validator run from anywhere else therefore reads nothing and falls back to the built-in limits, whose
+`allow` list is empty. That made a correct tree fail once: same commit, same bytes, one run green and
+one red, because only one of them could see the allowances.
+
+Two things now prevent it. A run with no `limits.json` beside the script prints one line to stderr
+naming the script, saying the built-in limits are in use and that the allow list is empty. And
+`--limits PATH` names the file explicitly; a path that does not exist stops the run with exit 3
+instead of quietly using the built-ins. `health.json` records `limits.limits_file` and
+`limits.allow_files`, so two runs can be compared on the configuration they actually read.
+
+When you compare two runs, compare the commit and the limits path as well as the verdict. Two
+instruments agreeing only counts if they are reading the same configuration.
+
 ## Making it block the publish
 
 The gate cannot stop a file from landing: `pub_api.py` pushes with a credential the workflow does

@@ -1493,13 +1493,28 @@ def main(argv=None):
     ap.add_argument("--sample", type=int, default=None, help="crest URLs to fetch (0 disables)")
     ap.add_argument("--no-http", action="store_true", help="skip every network check")
     ap.add_argument("--only", default="", help="comma-separated file names to check")
+    ap.add_argument("--limits", default="",
+                    help="limits file to read (default: limits.json beside this script); an explicit "
+                         "path that does not exist is a configuration error, exit 3")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
 
     here = os.path.dirname(os.path.abspath(__file__))
     limits = {"coverage_margin": 0.02, "record_margin": 0.15, "min_rows": 25,
               "crest_sample": 10, "metric_margin": {}, "allow": {}}
-    limit_file = os.path.join(here, "limits.json")
+    if a.limits:
+        limit_file = os.path.abspath(a.limits)
+        if not os.path.exists(limit_file):
+            print("feed gate: --limits %s does not exist; refusing to run on the built-in limits" % limit_file,
+                  file=sys.stderr)
+            return 3
+    else:
+        limit_file = os.path.join(here, "limits.json")
+        if not os.path.exists(limit_file):
+            # Absence used to be silent, which made a copied validator look stricter than the repo's
+            # (empty allow list) and turned a correct tree into a red run. Say it out loud.
+            print("feed gate: no limits.json beside %s, using the built-in limits (empty allow list); "
+                  "pass --limits to name the repo's file" % os.path.abspath(__file__), file=sys.stderr)
     if os.path.exists(limit_file):
         try:
             limits.update(json.load(open(limit_file)))
@@ -1614,7 +1629,9 @@ def main(argv=None):
         "regressions": regressions,
         "files": results,
         "limits": {"coverage_margin": margin, "record_margin": record_margin,
-                   "min_rows": min_rows, "crest_sample": sample},
+                   "min_rows": min_rows, "crest_sample": sample,
+                   "limits_file": limit_file if os.path.exists(limit_file) else "",
+                   "allow_files": sorted(limits.get("allow", {}) or {})},
     }
 
     out_dir = os.path.dirname(os.path.abspath(a.health))

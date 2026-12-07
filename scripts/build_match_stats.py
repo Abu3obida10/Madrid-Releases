@@ -607,6 +607,7 @@ def main():
                   'A row is rewritten only when it needs a read: a finished match is read once and kept.')
     # ---- key reconciliation against match_channels (the match list) ----
     kept, orphans = {}, []
+    new_orphans = 0
     if channels:
         ch_by_fm = {}
         for ck, cm in channels.items():
@@ -624,10 +625,19 @@ def main():
                     'stats_rows': len(m.get('stats') or []),
                     'row': m,
                 })
+                new_orphans += 1
                 continue
-            if k in channels:
+            # the row's key space is the centre's, so a row re-keyed there is still this file's row: find the
+            # match_channels row that carries it under any of the row's own keys.
+            cm, alias = (channels[k], k) if k in channels else (None, None)
+            if cm is None:
+                for a in list(m.get('rekeyed_from') or []) + list(m.get('legacy_keys') or []):
+                    if a in channels:
+                        cm, alias = channels[a], a
+                        break
+            if cm is not None:
                 # match_channels is the truth for the schedule: follow its kickoff, keep what we had
-                cko = channels[k].get('kickoff_utc')
+                cko = cm.get('kickoff_utc')
                 if cko and m.get('kickoff_utc') and cko != m['kickoff_utc']:
                     m.setdefault('kickoff_corrected_from', m['kickoff_utc'])
                     m['kickoff_utc'] = cko
@@ -656,11 +666,21 @@ def main():
     for r in (live.get('rows') or []):
         if r.get('match_key'):
             live_status[r['match_key']] = (r.get('status') or '').lower()
+
+    def live_state_of(m):
+        for a in [m.get('match_key')] + list(m.get('rekeyed_from') or []) + list(m.get('legacy_keys') or []):
+            if a and a in live_status:
+                return live_status[a]
+        for a in [m.get('match_key')] + list(m.get('rekeyed_from') or []) + list(m.get('legacy_keys') or []):
+            st = str((channels.get(a) or {}).get('status') or '').lower()
+            if a and st:
+                return st
+        return ''
     state_fixed = 0
     for m in kept.values():
         if m.get('state') != 'not_started':
             continue
-        st = live_status.get(m.get('match_key')) or str((channels.get(m.get('match_key')) or {}).get('status') or '').lower()
+        st = live_state_of(m)
         if st in ('postponed', 'cancelled', 'canceled'):
             continue
         ko = m.get('kickoff_utc')
@@ -729,6 +749,43 @@ def main():
     for line in dropped_dups:
         print('DEDUP_DROPPED %s' % line)
 
+    # ---- the file's key space is the centre's ------------------------------------------------------------
+    # Owner 2026-12-07 (approved matcher patch): match_stats and match_center named the same fixture two ways and
+    # shared only 46 keys of 366, so a client holding a centre key found no stats. A stats row now takes the centre
+    # key of the row that shares its kickoff_utc and both Arabic names exactly, one candidate or nothing, and keeps
+    # every key it arrived under in rekeyed_from so key_map still resolves a client holding the old one.
+    centre_keys, ambiguous = {}, set()
+    try:
+        for r in (json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8')).get('matches') or []):
+            nk = (r.get('kickoff_utc'), str(r.get('home_ar') or '').strip(), str(r.get('away_ar') or '').strip())
+            if not all(nk) or not r.get('match_key'):
+                continue
+            if nk in centre_keys:
+                ambiguous.add(nk)
+            centre_keys[nk] = r['match_key']
+    except Exception as e:
+        print('WARN match_center.json unreadable (%s): rows keep their own keys' % e)
+    for nk in ambiguous:
+        centre_keys.pop(nk, None)
+    rekeyed_centre = 0
+    for old in list(kept):
+        m = kept[old]
+        nk = centre_keys.get((m.get('kickoff_utc'), str(m.get('home_name_ar') or '').strip(),
+                              str(m.get('away_name_ar') or '').strip()))
+        if not nk or nk == old or nk in kept:
+            continue
+        olds = ([m['rekeyed_from']] if isinstance(m.get('rekeyed_from'), str)
+                else list(m.get('rekeyed_from') or []))
+        if old not in olds:
+            olds.append(old)
+        m['rekeyed_from'] = olds
+        m['match_key'] = nk
+        kept[nk] = m
+        kept.pop(old)
+        rekeyed_centre += 1
+    print('REKEY_CENTRE rows moved onto the centre key: %d | ambiguous name pairs %d'
+          % (rekeyed_centre, len(ambiguous)))
+
     type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))
     print('STATS_TYPES rows normalised to one type per key: %d' % type_fixed)
 
@@ -751,6 +808,12 @@ def main():
             cur = key_map[cur]
         key_map[k] = cur
     key_map = {k: v for k, v in key_map.items() if k != v}
+    # every target must be a key something actually carries: a map that points at a key nobody serves is the
+    # same dead end it was meant to close (46 of 393 targets were alive before this)
+    alive = set(kept) | {v for v in centre_keys.values() if v}
+    dead = sum(1 for v in key_map.values() if v not in alive)
+    key_map = {k: v for k, v in key_map.items() if v in alive}
+    print('KEYMAP alive targets %d | dropped %d dead target(s)' % (len(key_map), dead))
 
     print('IDS_APPLIED %d | conflicts %d' % (len(applied), len(conflicts)))
     for line in applied:
@@ -763,9 +826,9 @@ def main():
     after_ids = sum(1 for m in kept.values() if m.get('fotmob_match_id'))
     before_stats = sum(1 for m in prev_rows if m.get('stats'))
     after_stats = sum(1 for m in kept.values() if m.get('stats'))
-    if after_ids < before_ids or after_stats < before_stats:
-        print('GUARD_REFUSED fotmob ids %d -> %d | rows with stats %d -> %d: nothing written'
-              % (before_ids, after_ids, before_stats, after_stats))
+    if after_ids < before_ids or after_stats < before_stats or len(kept) < len(prev_rows) - len(orphans):
+        print('GUARD_REFUSED fotmob ids %d -> %d | rows with stats %d -> %d | rows %d -> %d: nothing written'
+              % (before_ids, after_ids, before_stats, after_stats, len(prev_rows), len(kept)))
         return 3
     doc = {
         'schema': 1,

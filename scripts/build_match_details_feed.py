@@ -205,6 +205,74 @@ def stats_for(rec, stats, key_map, mk):
     return None, None
 
 
+def stamp_source_keys(doc, keys):
+    """Record, beside every value, the key of the page that stated it - not only the page's url.
+
+    Owner 2026-12-07 (parent): stats_filed_under was the right idea and it was only on statistics. A url says
+    where a value was read; the key says which fixture the page was filed under, and that is the fact that was
+    missing when another match's coach reached a row.
+    """
+    def walk(node):
+        if isinstance(node, dict):
+            if 'source' in node and ('read_at_utc' in node or 'source_url' in node):
+                src = node.get('source')
+                if not node.get('source_key') and keys.get(src):
+                    node['source_key'] = keys[src]
+                return
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(doc)
+    return doc
+
+
+def foreign_fields(doc, rec):
+    """Fields whose every provenance entry names a key that is not this fixture's.
+
+    A field with no recorded key is not listed: "the source is not recorded" is not "the value is wrong".
+    """
+    found = {}
+
+    def walk(node, top):
+        if isinstance(node, dict):
+            if 'source' in node and ('read_at_utc' in node or 'source_url' in node):
+                k = node.get('source_key')
+                if k:
+                    found.setdefault(top, []).append(k)
+                return
+            for kk, vv in node.items():
+                walk(vv, top or kk)
+        elif isinstance(node, list):
+            for vv in node:
+                walk(vv, top)
+
+    for field in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals'):
+        if isinstance(doc.get(field), dict):
+            walk(doc[field], field)
+    out = []
+    for field, keys in found.items():
+        keys = sorted({k for k in keys if k})
+        if keys and all(not same_fixture_key(rec, k) for k in keys):
+            out.append({'source': field, 'key': ', '.join(keys),
+                        'reason': 'every value in this field came from a page filed under another fixture key; '
+                                  'a value born for one match is not shown on another'})
+    return out
+
+
+def stopped_row(prev_row, stopped, absent):
+    """The row that stands when a build cannot restate a published field: the last published row, plus why.
+
+    Owner 2026-12-07 (parent): the row says WHY each field went, from this build's own absence record, so a
+    gate can tell a correction (absent: not_played) from a loss (a page was read and had nothing). Without the
+    reasons every drop looks the same and the gate learns to ignore all of them.
+    """
+    fields = list((stopped or {}).get('fields') or [])
+    return dict(prev_row or {},
+                stopped=dict(stopped or {}, reasons={f: (absent or {}).get(f) for f in fields}))
+
+
 def note_dropped(doc, prev_row, allow=()):
     """Record the fields a previous build published that this one cannot prove, and never stop the cycle.
 
@@ -762,7 +830,7 @@ def main():
             break
         comp = rec.get('competition_ar')
         pub = publication.setdefault(comp, {})
-        lu = pick(lineups, rec)
+        lu_key, lu = pick_keyed(lineups, rec)
         vr_key, vr = pick_keyed(venue_ref, rec)
         fg_key, fg = pick_keyed(fg_pages, rec)
         if fg.get('error'):
@@ -950,6 +1018,11 @@ def main():
             doc.pop('renderings')
         conflicts_total += len(doc.get('conflicts') or [])
 
+        stamp_source_keys(doc, {S_FILGOAL: fg_key, S_YS: pr_key, S_FOTMOB_MATCH: lu_key,
+                                'data/match_venue_ref.json': vr_key})
+        for hit in foreign_fields(doc, rec):
+            doc.pop(hit['source'], None)
+            foreign.append(hit)
         if foreign:
             doc['key_mismatch'] = foreign
 
@@ -963,8 +1036,10 @@ def main():
             fid = None
         if fid and not (doc.get('venue') and doc.get('referee') and doc.get('round')):
             fill_from_365(doc, game_365(fid), fid)
-        if not played(rec) and 'stats' in (doc.get('absent') or {}):
-            doc['absent']['stats'] = 'not_played'
+        if not played(rec):
+            for fname in ('stats', 'goals'):
+                if fname in (doc.get('absent') or {}):
+                    doc['absent'][fname] = 'not_played'
         if not has_fotmob and not fid:
             for fname in ('venue', 'referee', 'round'):
                 if fname in (doc.get('absent') or {}):
@@ -973,7 +1048,9 @@ def main():
         # Owner 2026-12-07 (parent): a rebuild may not turn a published field into not_probed. If this build has no
         # value for a field the previous index published, either a source lost it or a probe result was dropped -
         # both are bugs, and both must stop the build instead of quietly relabelling themselves.
-        stopped, allowed = note_dropped(doc, prev_row, allow=('stats',) if not played(rec) else ())
+        # Owner 2026-12-07 (parent): statistics and goals cannot exist for a fixture that has not been played, so a
+        # row that loses them is being corrected, not degraded. Every other field keeps the old value.
+        stopped, allowed = note_dropped(doc, prev_row, allow=('stats', 'goals') if not played(rec) else ())
         index_rows[mk] = {
             'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
             'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),
@@ -991,7 +1068,7 @@ def main():
         if not index_rows[mk]['file']:
             index_rows[mk]['file_absent_reason'] = 'no file for this key in the %s/ directory listing' % OUT_DIR
         if stopped:
-            index_rows[mk] = dict(prev_row, stopped=doc['stopped'])
+            index_rows[mk] = stopped_row(prev_row, doc.get('stopped'), doc.get('absent'))
             stopped_rows.append(mk)
             continue
         docs[mk] = doc

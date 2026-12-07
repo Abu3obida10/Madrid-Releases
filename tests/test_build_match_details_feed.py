@@ -462,3 +462,68 @@ class StatisticsBelongToTheMatchThatWasPlayed(unittest.TestCase):
         self.assertFalse(b.played({'status': 'not_started'}))
         self.assertFalse(b.played({'status': 'postponed'}))
         self.assertFalse(b.played({}))
+
+
+class EveryValueRecordsItsKey(unittest.TestCase):
+    """Owner 2026-12-07 (parent): stats_filed_under was right and it was only on statistics. A url says where a
+    value was read; the key says which fixture the page was filed under."""
+
+    REC = {'match_key': '2026-12-08|20:00|ys:8634|ys:8456', 'legacy_keys': []}
+
+    def test_a_value_from_a_page_gets_the_key_that_page_was_filed_under(self):
+        doc = {'coaches': {'away': {'name_ar': 'إنزو ماريسكا',
+                                    'provenance': {'name_ar': {'source': b.S_FILGOAL, 'source_url': 'u',
+                                                               'read_at_utc': 't'}}}}}
+        b.stamp_source_keys(doc, {b.S_FILGOAL: '2026-12-02|19:30|manchester-city|leeds-united'})
+        self.assertEqual(doc['coaches']['away']['provenance']['name_ar']['source_key'],
+                         '2026-12-02|19:30|manchester-city|leeds-united')
+
+    def test_a_field_whose_every_value_came_from_another_key_is_foreign(self):
+        doc = {'coaches': {'away': {'name_ar': 'إنزو ماريسكا',
+                                    'provenance': {'name_ar': {'source': b.S_FILGOAL, 'source_key':
+                                                               '2026-12-02|19:30|manchester-city|leeds-united',
+                                                               'read_at_utc': 't'}}}}}
+        hits = b.foreign_fields(doc, self.REC)
+        self.assertEqual([h['source'] for h in hits], ['coaches'])
+        self.assertIn('manchester-city|leeds-united', hits[0]['key'])
+
+    def test_a_field_from_this_fixtures_key_is_not_foreign(self):
+        doc = {'venue': {'name_ar': 'ملعب',
+                         'provenance': {'name_ar': {'source': b.S_FILGOAL, 'source_key': self.REC['match_key'],
+                                                    'read_at_utc': 't'}}}}
+        self.assertEqual(b.foreign_fields(doc, self.REC), [])
+
+    def test_a_field_with_no_recorded_key_is_not_foreign(self):
+        doc = {'venue': {'name_ar': 'ملعب',
+                         'provenance': {'name_ar': {'source': b.S_FILGOAL, 'read_at_utc': 't'}}}}
+        self.assertEqual(b.foreign_fields(doc, self.REC), [])
+
+    def test_a_legacy_key_of_the_same_kickoff_is_not_foreign(self):
+        rec = {'match_key': '2026-12-08|20:00|ys:8634|ys:8456',
+               'legacy_keys': ['2026-12-08|20:00|fc-barcelona|manchester-city']}
+        doc = {'round': {'value': 'دور المجموعات', 'source': b.S_FILGOAL,
+                         'source_key': '2026-12-08|20:00|fc-barcelona|manchester-city', 'read_at_utc': 't'}}
+        self.assertEqual(b.foreign_fields(doc, rec), [])
+
+    def test_goals_on_a_fixture_that_was_never_played_is_a_correction_not_a_loss(self):
+        doc = {'absent': {'goals': 'probed_empty'}}
+        stopped, allowed = b.note_dropped(doc, {'has': {'goals': True}}, allow=('stats', 'goals'))
+        self.assertEqual(stopped, [])
+        self.assertEqual(allowed, ['goals'])
+
+
+class AStoppedRowSaysWhyEachFieldWent(unittest.TestCase):
+    """Owner 2026-12-07 (parent): the gate has to tell a correction from a loss. The row carries the reason this
+    build recorded, and the last published values stand."""
+
+    def test_the_reason_comes_from_this_builds_absence_record(self):
+        prev = {'has': {'coaches': True}, 'probed': True}
+        row = b.stopped_row(prev, {'fields': ['coaches', 'stats'], 'reason': 'r'},
+                            {'coaches': 'probed_empty', 'stats': 'not_played'})
+        self.assertEqual(row['has'], {'coaches': True})
+        self.assertEqual(row['stopped']['reasons'], {'coaches': 'probed_empty', 'stats': 'not_played'})
+        self.assertEqual(row['stopped']['reason'], 'r')
+
+    def test_a_field_with_no_recorded_reason_is_visible_as_none(self):
+        row = b.stopped_row({'has': {}}, {'fields': ['venue']}, {})
+        self.assertIsNone(row['stopped']['reasons']['venue'])

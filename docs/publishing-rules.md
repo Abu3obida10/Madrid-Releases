@@ -407,3 +407,28 @@ repair that, so it is a hard failure by design), and on an undeclared competitio
 holds the failures that existed when it was wired in, one `kind|match_key|side` per line: a failure not in the
 file fails the run, and a line that no longer fails also fails the run. Never add a line to silence a new
 failure; delete a line when its row is fixed.
+
+## Two served indexes name files the worker does not serve
+
+`lineups_index.json` and `team_blocks_index.json` are served and parse. Between them they name 676 files that the
+worker answers 404 for: 266 under `lineups/` and 410 under `team_blocks/`. The files exist in the repo; the worker's
+served set holds root names only, so every one of them is unreachable by the app.
+
+Nothing reads them today. The app fetches match_center, live_ticks, match_stats, channels_frequencies, news,
+player_names_ar, open-meteo and crests, and nothing under either directory; the only reader of the two indexes
+anywhere is a unit test parsing local fixtures. So this is invisible to a screen and visible only to a check.
+
+Owner: the match-detail screen, which does not exist yet. Removal condition: the moment a screen reads `lineups/`
+or `team_blocks/`, those paths are registered with the worker first, and the corresponding lines come out of
+`scripts/served_refs_guard.baseline` in the same change.
+
+The exception lives in that file, next to its reason, and the guard carries it the way `team_country_gate.baseline`
+carries its known failures: `scripts/served_refs_guard.py` walks every reference a published file makes to another
+file and compares it with what the worker serves. A reference that is not in the baseline fails the run, and so does
+a baseline line that no longer applies. Never add a line to silence a new gap; delete the line when its file is
+served or the reference goes away.
+
+One thing this taught: a provenance label is not a reference. `match_satellite_verified.json` used to carry
+`channel_id_source: "channel_id_map.json"`, naming a file the app never fetches, and the guard could only guess.
+The label is now `channel_id_map`, without the extension, so the data says what it means and the guard does not
+need an exception for it.

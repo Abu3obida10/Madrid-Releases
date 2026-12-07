@@ -68,6 +68,8 @@ def main():
     ap.add_argument('--base', default=DEFAULT_BASE)
     ap.add_argument('--root', default='.')
     ap.add_argument('--strict', action='store_true')
+    ap.add_argument('--baseline', default=os.path.join('scripts', 'served_refs_guard.baseline'),
+                    help='known unservable references, one per line; a comment line carries the reason')
     a = ap.parse_args()
     try:
         served = served_names(a.base)
@@ -94,6 +96,25 @@ def main():
         who = sorted({i for i, m in missing if m in names})
         print('  %-14s %4d unservable, referenced by %s%s'
               % (fam, len(names), ', '.join(who[:3]), ' ...' if len(who) > 3 else ''))
+    found = {m for _, m in missing}
+    known = set()
+    if os.path.exists(a.baseline):
+        for line in open(a.baseline, encoding='utf-8'):
+            line = line.strip()
+            if line and not line.startswith('#'):
+                known.add(line)
+    new = sorted(found - known)
+    stale = sorted(known - found)
+    if known or new or stale:
+        print('served_refs_guard: baseline %s holds %d known gap(s), %d new, %d no longer apply'
+              % (a.baseline, len(known), len(new), len(stale)))
+    for ref in new[:20]:
+        who = sorted({i for i, m in missing if m == ref})
+        print('  NEW GAP  %-46s named by %s' % (ref, ', '.join(who)))
+    for ref in stale[:20]:
+        print('  FIXED    %-46s is in the baseline but is no longer a gap; delete the line' % ref)
+    if new or stale:
+        return 1
     if missing and a.strict:
         for index, ref in missing[:20]:
             print('  MISSING  %-40s named by %s' % (ref, index))

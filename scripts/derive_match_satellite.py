@@ -222,9 +222,9 @@ def main():
                     # find). An unresolved row publishes channel_id null and keeps its name in channel.
                     cid = "unresolved:" + nm
                 elif nm in name_map and name_map[nm]:
-                    cid, resolved_by = name_map[nm], "channel_id_map.json"
+                    cid, resolved_by = name_map[nm], "channel_id_map"
                 elif str(cid) in name_map and name_map[str(cid)]:
-                    cid, resolved_by = name_map[str(cid)], "channel_id_map.json"
+                    cid, resolved_by = name_map[str(cid)], "channel_id_map"
                 else:
                     for cand in candidates:
                         got, how = resolve_name(cand)

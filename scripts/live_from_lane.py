@@ -14,6 +14,9 @@ Exit 0 always when the lane is readable; 2 when the lane is unreadable or paused
 """
 import argparse, datetime as dt, json, os, sys, time, urllib.request
 
+from feed_stamp import save_feed
+from live_identity import row_ids
+
 DEFAULT_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
 
 
@@ -240,20 +243,27 @@ def main():
     # The ys ids are already on the row; publish them under the names the app uses. Never invent one - a row
     # without an id keeps null and is counted, because a guessed identity is worse than none.
     no_id = 0
+    feed_by = {}
+    try:
+        feed_by = {m.get('match_key'): m for m in json.load(open(os.path.join(a.root, 'match_channels.json'),
+                                                                 encoding='utf8')).get('matches') or []}
+    except Exception as e:
+        print('feed unavailable for ids:', e)
     for r in live.get('rows') or []:
-        hid, aid = r.get('ys_home_team_id'), r.get('ys_away_team_id')
-        r['home_id'] = ('ys:%s' % hid) if hid not in (None, '', 0) else None
-        r['away_id'] = ('ys:%s' % aid) if aid not in (None, '', 0) else None
+        hid, aid = row_ids(r, feed_by.get(r.get('match_key')))
+        r['home_id'], r['away_id'] = hid, aid
         r['date'] = r.get('date') or (str(r.get('kickoff_utc') or '')[:10] or None)
         if not (r['home_id'] and r['away_id']):
             no_id += 1
     print('identity: rows with both ids %d | rows without %d'
           % (len(live.get('rows') or []) - no_id, no_id))
-    with open(p, 'w', encoding='utf8') as f:
-        json.dump(live, f, ensure_ascii=False, indent=1)
+    # owner 2026-12-07: the marker is derived from the content, never hand-set. A row or id change under an
+    # unmoved stamp is invisible to a cache keyed on the stamp, and that has now cost us twice.
+    ch, stamp = save_feed(p, live)
+    print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file
-    with open(os.path.join(a.root, 'live_ticks.json'), 'w', encoding='utf8') as f:
-        json.dump(lane, f, ensure_ascii=False, indent=1)
+    ch2, stamp2 = save_feed(os.path.join(a.root, 'live_ticks.json'), lane)
+    print('live_ticks changed:', ch2, '| marker', stamp2)
     print('rows changed:', n, 'lane generated', lane.get('generated_utc'))
     return 0
 

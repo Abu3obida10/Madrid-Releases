@@ -10,6 +10,9 @@ Usage: live_job.py [--max-pages N] [--pause SECONDS] [--now ISO] [--offline] [--
 """
 import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
+from feed_stamp import save_feed
+from live_identity import row_ids
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST_URL = 'https://www.ysscores.com/ar/fixtures'
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
@@ -103,8 +106,12 @@ def to_int(v):
 
 def row_from_feed(m):
     pair = (m.get('pairs') or [{}])[0]
+    # owner 2026-12-07: the app joins on (date, home_id, away_id); this rebuild is the other writer of
+    # match_live.json, so the ids are derived here too, from data that already names the club
+    hid, aid = row_ids({}, m)
     return {
         'match_key': m.get('match_key'), 'ys_match_id': str(m.get('ys_match_id')), 'date': m.get('date'),
+        'home_id': hid, 'away_id': aid,
         'kickoff_utc': m.get('kickoff_utc'), 'home_ar': m.get('home_name_ar') or m.get('home'),
         'away_ar': m.get('away_name_ar') or m.get('away'), 'competition_ar': m.get('competition'),
         'status': 'not_started', 'minute': None, 'score_home': None, 'score_away': None,
@@ -197,7 +204,10 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     if skip_match_live:
         pass   # match_live.json يملكه وكيل النتائج (ملف كل 5 دقائق بمصدرين) — هذه المهمة لا تكتبه
     else:
-        dump(lp, out)
+        # owner 2026-12-07: the marker is derived from the content, never hand-set (updated_at=iso(now) below
+        # would move it on a no-op run and hide a real change on a rebuild that kept the same rows)
+        changed, stamp = save_feed(lp, out)
+        print('match_live changed:', changed, '| marker', stamp)
     # ys_cards.json: fill stadium/referee only where a page printed them; create the row when it is missing. Other rows untouched.
     by_id = {str(r.get('id')): r for r in cards['rows']}
     changed = 0

@@ -47,6 +47,9 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'match_scorers.json')
+# 2: scorers is a list on every row and scorers_state carries the state (1 was the shape where a seeded row
+# carried null). The number is owned here, so a shape change cannot ship with the old number in the file.
+SCHEMA = 2
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 PAGE = 'https://www.ysscores.com/ar/match/%s/x'
 
@@ -547,6 +550,7 @@ def main():
     ap.add_argument('--budget', type=float, default=1800)
     a = ap.parse_args()
     doc = json.load(open(OUT, encoding='utf-8'))
+    doc['schema'] = SCHEMA
     prev_n = len(doc.get('rows') or [])
     keys = set(json.load(open(a.keys_file, encoding='utf-8'))) if a.keys_file else None
     before = content_signature(doc)

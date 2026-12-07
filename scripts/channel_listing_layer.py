@@ -46,6 +46,8 @@ import time
 import unicodedata
 import urllib.request
 
+import commentator_lane  # noqa: E402  (one owner for a commentator, and the lane that named it)
+
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 LAYER = os.path.join(ROOT, 'pipeline', 'channel_listing_layer.json')
@@ -678,19 +680,27 @@ def apply_layer(args=None):
         if incumbent:
             if channel_key(incumbent) == channel_key(ch):
                 agreed += 1
-                # same channel, and the page names a commentator the pair does not have yet
+                # same channel, and the page names the commentator for it. Owner 2026-12-07 (parent): this
+                # used to fill an empty field only, so the first name a pair was given was the name it kept.
+                # The page is asked again on every build and may replace its own older name; the name it
+                # replaced stays visible on the pair.
                 for p in row.get('pairs') or []:
-                    if channel_key(p.get('channel')) == channel_key(ch) and not p.get('commentator') and rec.get('commentator'):
-                        p['commentator'] = rec['commentator']
+                    if channel_key(p.get('channel')) != channel_key(ch) or not rec.get('commentator'):
+                        continue
+                    had = (p.get('commentator') or '').strip()
+                    moved = commentator_lane.set_commentator(p, rec['commentator'], 'tvguide')
+                    if not had or moved:
                         if SOURCE_NAME not in (p.get('sources') or []):
                             p.setdefault('sources', []).append(SOURCE_NAME)
                         origins = set(p.get('origin_set') or ([p['origin']] if p.get('origin') else []))
                         origins.add('tvguide')
                         p['origin_set'] = sorted(origins)
-                        if not row.get('commentator_ar'):
-                            row['commentator_ar'] = rec['commentator']
+                        if commentator_lane.set_commentator(
+                                row, rec['commentator'], 'tvguide', field='commentator_ar',
+                                source_key='commentator_ar_source', previous_key='commentator_ar_previous'):
+                            pass
                         changed = True
-                        break
+                    break
                 continue
             # a disagreement: the published value keeps the field the app reads, both values are recorded
             already_conflict = any(
@@ -735,10 +745,14 @@ def apply_layer(args=None):
         if channel_key(ch) in ids:
             already += 1
             continue
+        if rec.get('commentator'):
+            pair['commentator_source'] = 'tvguide'
         row.setdefault('pairs', []).append(pair)
         row['channel'] = ch
-        if rec.get('commentator') and not row.get('commentator_ar'):
-            row['commentator_ar'] = rec['commentator']
+        if rec.get('commentator'):
+            commentator_lane.set_commentator(row, rec['commentator'], 'tvguide', field='commentator_ar',
+                                             source_key='commentator_ar_source',
+                                             previous_key='commentator_ar_previous')
         row['channel_state'] = 'announced'
         filled += 1
         changed = True

@@ -32,6 +32,8 @@ import time
 import unicodedata
 import urllib.request
 
+import commentator_lane  # noqa: E402  (one owner for a commentator, and the lane that named it)
+
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # MR_ROOT lets the publisher lane run this from /downloads against the checked-out tree in /tmp/mr,
 # where git reset --hard origin/main has just brought the newest layer and match_channels.json.
@@ -746,23 +748,33 @@ def apply_layer(args):
                                   'published; the published value is kept as a later pair, not deleted'}]
                 row['channel'] = ch
                 if cm:
-                    row['commentator_ar'] = cm
+                    pair['commentator_source'] = 'ysscores'
+                    # the row's channel just moved to this pair, so its commentator follows the pair: a name
+                    # read for the channel that was published before is not a name for this one
+                    commentator_lane.set_commentator(row, cm, 'ysscores', field='commentator_ar',
+                                                     source_key='commentator_ar_source',
+                                                     previous_key='commentator_ar_previous', force=True)
                 pairs_added += 1
                 changed = True
             elif cm:
                 for p in row['pairs']:
-                    if chan_id(p.get('channel')) == chan_id(ch) and not p.get('commentator'):
-                        p['commentator'] = cm
-                        # the page named this channel too, so the pair now rests on two sources and says so
-                        if 'ysscores' not in (p.get('sources') or []):
-                            p.setdefault('sources', []).append('ysscores')
-                        origins_set = set(p.get('origin_set') or ([p['origin']] if p.get('origin') else []))
-                        origins_set.add('ys')
-                        p['origin_set'] = sorted(origins_set)
-                        if not row.get('commentator_ar'):
-                            row['commentator_ar'] = cm
-                        comm_added += 1
-                        changed = True
+                    if chan_id(p.get('channel')) == chan_id(ch):
+                        had = (p.get('commentator') or '').strip()
+                        # owner 2026-12-07 (parent): the page is asked again on every build, not only when
+                        # the pair is empty; the name this lane replaces stays visible on the pair
+                        moved = commentator_lane.set_commentator(p, cm, 'ysscores')
+                        if not had or moved:
+                            # the page named this channel's commentator: the pair now rests on two sources
+                            if 'ysscores' not in (p.get('sources') or []):
+                                p.setdefault('sources', []).append('ysscores')
+                            origins_set = set(p.get('origin_set') or ([p['origin']] if p.get('origin') else []))
+                            origins_set.add('ys')
+                            p['origin_set'] = sorted(origins_set)
+                            commentator_lane.set_commentator(
+                                row, cm, 'ysscores', field='commentator_ar',
+                                source_key='commentator_ar_source', previous_key='commentator_ar_previous')
+                            comm_added += 1
+                            changed = True
                         break
         if changed:
             for pr in row.get('pairs') or []:

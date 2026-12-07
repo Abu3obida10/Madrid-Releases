@@ -86,25 +86,66 @@ def entry_sides(c):
 
 
 def find_row(rows, keys):
-    """The row a correction names: by its own key first, then by a retired key it kept."""
+    """The row a correction names, by its own key only.
+
+    It must not resolve a row through legacy_keys or rekeyed_from. Those fields record where a row
+    came from; they are not names it answers to now. On 2026-12-07 that fallback landed three entries
+    on rows they were not written for, two of them today's cards, and nothing on a card looked wrong.
+    A key that is only a retired key is reported by find_row_via_legacy so the caller can refuse with
+    a reason instead of silently moving the wrong row.
+    """
     keys = [k for k in keys if k]
     for k in keys:
         for r in rows:
             if r.get('match_key') == k:
                 return r
+    return None
+
+
+def find_row_via_legacy(rows, keys):
+    """Diagnostic only: the row a retired key would have pulled in, so a refusal can name it."""
+    keys = [k for k in keys if k]
     for k in keys:
         for r in rows:
             if k in (r.get('legacy_keys') or []) or k in (r.get('rekeyed_from') or []):
-                return r
+                return r, k
+    return None, None
+
+
+def satisfied_through_retired(rows, keys, c):
+    """The row a retired key points at, when that row already carries the canon the entry asks for.
+
+    A completed entry must read as done, not as a refusal: the key moved when the entry was applied,
+    so the row can no longer be found by the key the entry was written with. This only reports done
+    when the row's canon is exactly canon_to; anything else stays a refusal.
+    """
+    if not c.get('canon_to'):
+        return None
+    r, _k = find_row_via_legacy(rows, keys)
+    if r is not None and sides(r.get('canon')) == sides(c['canon_to']):
+        return r
     return None
+
+
+def absent_reason(rows, keys, label, c):
+    """Why a row could not be found, naming the retired key if one would have pulled a row in."""
+    r, k = find_row_via_legacy(rows, keys)
+    if r is not None:
+        return ('no %s row carries %s; retired key %s would have pulled in %s, which this applier refuses'
+                % (label, c.get('match_key'), k, r.get('match_key')))
+    return 'no %s row for %s' % (label, c.get('match_key'))
 
 
 def apply_to_channels(doc, c):
     if not c.get('canon_to'):
         return 'skip', 'no canon_to, the canon is left alone'
-    r = find_row(doc.get('matches') or [], [c.get('stats_from'), c.get('match_key')])
+    keys = [c.get('stats_from'), c.get('match_key'), c.get('key_to')]
+    r = find_row(doc.get('matches') or [], keys)
     if r is None:
-        return 'refused', 'no match_channels row for %s' % c.get('match_key')
+        done_row = satisfied_through_retired(doc.get('matches') or [], keys, c)
+        if done_row is not None:
+            return 'already', 'already carries the canon the entry names (its key moved to %s)' % done_row.get('match_key')
+        return 'refused', absent_reason(doc.get('matches') or [], keys, 'match_channels', c)
     if sides(r.get('canon')) == sides(c['canon_to']):
         return 'already', 'canon already names %s' % '|'.join(sides(c['canon_to']))
     if c.get('canon_from'):
@@ -124,9 +165,13 @@ def apply_to_channels(doc, c):
 
 
 def apply_to_centre(doc, c):
-    r = find_row(doc.get('matches') or [], [c.get('match_key'), c.get('key_to'), c.get('stats_from')])
+    keys = [c.get('match_key'), c.get('key_to'), c.get('stats_from')]
+    r = find_row(doc.get('matches') or [], keys)
     if r is None:
-        return 'refused', 'no match_center row for %s' % c.get('match_key')
+        done_row = satisfied_through_retired(doc.get('matches') or [], keys, c)
+        if done_row is not None:
+            return 'already', 'already carries the canon the entry names (its key moved to %s)' % done_row.get('match_key')
+        return 'refused', absent_reason(doc.get('matches') or [], keys, 'match_center', c)
     wanted = entry_sides(c)
     if not wanted:
         return 'refused', 'entry names no side to bind'

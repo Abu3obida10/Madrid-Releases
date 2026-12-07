@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""One canonical id per competition, so a scope list can name a competition once and every spelling of it matches.
+
+Owner 2026-12-07: the owner is angry that his app shows competitions he does not follow, and the filter that will fix
+it keys on a competition. match_center carries 48 distinct competition_ar strings, five of which are spellings of a
+competition already in the file (the unification patch lists them), and a filter that matched on the string would show
+him nothing for a competition it failed to recognise. That failure is silent, which is why this file exists.
+
+Every string resolves to exactly one id or is listed as unresolved with its reason. Nothing is guessed into an id:
+  * the id is the competition's 365scores id when competition_standings.json knows the name, because that is an
+    external id the source itself uses, not a slug I invented;
+  * a name the unification patch names as a variant resolves to its canonical competition;
+  * a name with no standings entry and no recorded variant is unresolved, and says why.
+
+Usage: build_competition_canonical.py [--write]
+"""
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'data', 'competition_canonical.json')
+CENTER = os.path.join(ROOT, 'match_center.json')
+STANDINGS = os.path.join(ROOT, 'competition_standings.json')
+PATCH = os.path.join(ROOT, 'data', 'competition_name_unification.json')
+
+# Variants the owner's own instruction settled on 2026-12-07 ("الدوري البرتغالي and الدوري البرتغالي الممتاز are two
+# rows for one competition"). The unification patch lists البرتغالي الممتاز as missing from standings, not as a
+# duplicate, so the merge is recorded here with its reason rather than inferred from the strings.
+OWNER_VARIANTS = [
+    {'keys': ['الدوري البرتغالي', 'الدوري البرتغالي الممتاز'], 'canonical': 'الدوري البرتغالي',
+     'why': 'owner 2026-12-07: one competition under two spellings; البرتغالي الممتاز has no standings table of its own'},
+    {'keys': ['الدوري الأمريكي لكرة القدم', 'الدوري الأمريكي'], 'canonical': 'الدوري الأمريكي لكرة القدم',
+     'why': 'MLS; the short form has no standings table of its own'},
+]
+
+
+def load(path, default=None):
+    try:
+        return json.load(open(path, encoding='utf-8'))
+    except Exception:                      # noqa: BLE001
+        return default
+
+
+def build():
+    strings = sorted({m.get('competition_ar') for m in (load(CENTER, {}) or {}).get('matches') or []
+                      if m.get('competition_ar')})
+    standings = (load(STANDINGS, {}) or {}).get('competitions') or {}
+    patch = load(PATCH, {}) or {}
+    groups = list(patch.get('duplicate_groups') or []) + OWNER_VARIANTS
+    alias = {}                             # string -> canonical string
+    why = {}
+    for g in groups:
+        for k in g.get('keys') or []:
+            if k != g.get('canonical'):
+                alias[k] = g['canonical']
+                why[k] = g.get('why') or 'listed as a spelling of %s' % g['canonical']
+    comps, unresolved = {}, []
+    for s in strings:
+        canon = alias.get(s, s)
+        if canon in comps:
+            if s != canon and s not in comps[canon]['aliases']:
+                comps[canon]['aliases'].append(s)
+            continue
+        sid = (standings.get(canon) or {}).get('competition_id')
+        entry = {'name_ar': canon, 'aliases': [s] if s != canon else [],
+                 'c365_id': sid, 'id': 'c365:%s' % sid if sid else 'name:' + canon,
+                 'identity_source': '365scores standings id' if sid else 'the Arabic name only: no standings table names it',
+                 'alias_note': why.get(s)}
+        if not sid:
+            unresolved.append({'string': s, 'id': 'name:' + canon,
+                               'why': 'no standings table names it, so its id is its own Arabic name and nothing '
+                                      'external confirms the identity. It still keys a scope list; it is listed here '
+                                      'so nobody mistakes it for an id the source verified'})
+        comps[canon] = entry
+    # the alias target itself may have no standings entry while its variant does
+    for name, e in comps.items():
+        if not e['id']:
+            for a in e['aliases']:
+                sid = (standings.get(a) or {}).get('competition_id')
+                if sid:
+                    e['c365_id'], e['id'] = sid, 'c365:%s' % sid
+                    break
+    comps = sorted(comps.values(), key=lambda e: (e['id'].startswith('name:'), e['name_ar']))
+    return {'schema': 'competition-canonical/1',
+            'note': ('One id per competition. Every competition_ar in match_center resolves to exactly one entry here '
+                     'or appears in `unresolved` with the reason. A scope list keys on `id`; `aliases` are the '
+                     'spellings that mean the same competition.'),
+            'counts': {'strings': len(strings), 'competitions': len(comps), 'with_c365_id': sum(1 for e in comps if e.get('c365_id')),
+                       'name_only': len(unresolved)},
+            'competitions': comps, 'unresolved': unresolved}
+
+
+def main(argv):
+    doc = build()
+    print('competitions: %d from %d strings, %d with a 365scores id, %d name-only'
+          % (doc['counts']['competitions'], doc['counts']['strings'], doc['counts']['with_c365_id'],
+             doc['counts']['name_only']))
+    for e in doc['competitions']:
+        if e['aliases']:
+            print('  %-10s %s  <= %s' % (e['id'], e['name_ar'], ', '.join(e['aliases'])))
+    for u in doc['unresolved']:
+        print('  NAME-ONLY %s' % u['string'])
+    if '--write' in argv:
+        with open(OUT, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+            f.write('\n')
+        print('written %s' % OUT)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

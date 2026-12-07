@@ -176,8 +176,11 @@ def verify(cid, freq, pol, sr, fec, registry=None):
     if l.get('symbol_rate') != sr or (l.get('fec') or '') != (fec or ''):
         return {'status': 'line_disagrees', 'sources': src, 'sources_count': len(src),
                 'line': {'symbol_rate': l.get('symbol_rate'), 'fec': l.get('fec')}}
-    return {'status': 'verified' if len(src) >= 2 else 'verified_single_source',
-            'sources': src, 'sources_count': len(src), 'verified_in_round': l.get('verified_in_round')}
+    # Owner 2026-12-07 (parent): verified_in_round was copied from the line while status was computed from the source
+    # count, so a single-source line could read as verified on the card. One verdict now decides both: the flag is true
+    # only where the status is verified, which already means two or more independent sources agreed.
+    status = 'verified' if len(src) >= 2 else 'verified_single_source'
+    return {'status': status, 'sources': src, 'sources_count': len(src), 'verified_in_round': status == 'verified'}
 
 
 def self_test():

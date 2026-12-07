@@ -54,6 +54,26 @@ def publishable(channel):
             if (s.get('sources') or []) and s.get('frequency') not in (None, '', 0)]
 
 
+def stated_primaries(doc):
+    """Channels whose current flag names a line the position rule would not pick.
+
+    A stated primary is a decision, not a computation: the broadcaster's own page can name a transponder the
+    source-count rule ranks second (beinsports5 on 26.0E 10810 H against four recorded sources on 7.3W). A tool
+    that re-derived every flag would undo that silently, so it refuses to write while any such channel exists and
+    prints the channel and the two lines instead. Overriding it is a human decision, made in the registry.
+    """
+    out = []
+    for c in doc.get('channels') or []:
+        live = publishable(c)
+        if not live:
+            continue
+        rule = sorted(live, key=order_key)[0]
+        current = [s for s in live if s.get('primary_line') is True]
+        if len(current) != 1 or current[0] is not rule:
+            out.append((c.get('channel_id'), current[0] if len(current) == 1 else None, rule))
+    return out
+
+
 def mark(channel):
     """Set primary_line on every line of the channel. Returns (primary, changed) where changed counts flags set."""
     lines = channel.get('satellites') or []
@@ -125,6 +145,18 @@ def main():
     write = '--write' in sys.argv
     flags = '--flags' in sys.argv
     doc = json.load(open(FREQ, encoding='utf-8'))
+    if flags and write:
+        stated = stated_primaries(doc)
+        if stated:
+            print('REFUSED: %d channel(s) carry a primary the position rule would not pick. A stated primary is a '
+                  'decision and this tool does not undo one. Nothing written.' % len(stated))
+            for cid, cur, rule in stated:
+                print('  %-18s stated %s %s %s | rule would pick %s %s %s'
+                      % (cid,
+                         cur.get('position') if cur else None, cur.get('frequency') if cur else None,
+                         cur.get('polarity') if cur else None,
+                         rule.get('position'), rule.get('frequency'), rule.get('polarity')))
+            return 1
     before = values(doc)
     moved, changed, noprim, gaps, added = [], 0, [], [], 0
     for c in doc.get('channels') or []:

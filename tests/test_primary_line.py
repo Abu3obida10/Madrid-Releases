@@ -137,12 +137,56 @@ class ServedRegistry(unittest.TestCase):
                 stale.append(cid)
         self.assertEqual(stale, [])
 
+    def test_the_card_line_is_the_primary_the_registry_states(self):
+        """The layer prints one line per channel; it has to be the line the registry marks primary.
+
+        The layer used to pick by source count, which put beinsports5's card line on 7.3W 12245 V while the
+        registry stated 26.0E 10810 H. A stated primary outranks a count, so the two files must agree.
+        """
+        layer = json.load(open(os.path.join(ROOT, 'match_satellite_verified.json'), encoding='utf-8'))
+        stated = {}
+        for c in self.doc['channels']:
+            for s in c.get('satellites') or []:
+                if s.get('primary_line') is True:
+                    stated[c['channel_id']] = (s.get('position'), s.get('frequency_tune_mhz'))
+        bad = []
+        for r in layer.get('matches') or []:
+            for b in r.get('broadcasts') or []:
+                if b.get('access') != 'satellite' or b.get('primary_line') is not True:
+                    continue
+                want = stated.get(b.get('channel_id'))
+                if want and (b.get('position'), b.get('frequency_tune_mhz')) != want:
+                    bad.append((b.get('channel_id'), want, b.get('position'), b.get('frequency_tune_mhz')))
+        self.assertEqual(bad, [])
+
     def test_a_run_changes_no_stored_value(self):
         before = P.values(json.loads(json.dumps(self.doc)))
         copy = json.loads(json.dumps(self.doc))
         for c in copy['channels']:
             P.tune(c)
         self.assertEqual(P.values(copy), before)
+
+
+class Guard(unittest.TestCase):
+    def test_the_tool_refuses_to_revert_a_stated_primary(self):
+        """set_primary_lines.py --write re-derives every flag; it must refuse while a stated one differs."""
+        import io as _io
+        import shutil
+        import subprocess
+        import tempfile
+        tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(tmp, 'scripts'))
+        shutil.copy(os.path.join(ROOT, 'scripts', 'set_primary_lines.py'), os.path.join(tmp, 'scripts'))
+        shutil.copy(FREQ, tmp)
+        target = os.path.join(tmp, 'channels_frequencies.json')
+        before = _io.open(target, encoding='utf-8').read()
+        r = subprocess.run([sys.executable, os.path.join(tmp, 'scripts', 'set_primary_lines.py'), '--write', '--flags'],
+                           capture_output=True, text=True)
+        after = _io.open(target, encoding='utf-8').read()
+        self.assertNotEqual(r.returncode, 0, 'the tool wrote over a stated primary')
+        self.assertIn('REFUSED', r.stdout)
+        self.assertIn('beinsports5', r.stdout)
+        self.assertEqual(before, after, 'the refused run still changed the file')
 
 
 if __name__ == '__main__':

@@ -145,6 +145,8 @@ def main():
                 "frequency_mhz": s.get("frequency_tune") or s.get("frequency"),
                 "frequency_centre": s.get("frequency"),
                 "frequency_tune_source": s.get("frequency_tune_source"),
+                # the registry's stated primary travels with the line: the card pick below reads it
+                "primary_line": s.get("primary_line"),
                 "polarity": s.get("polarity"),
                 "symbol_rate": s.get("symbol_rate"),
                 "fec": s.get("fec"),
@@ -439,15 +441,21 @@ def main():
                                              "with no tuning numbers")
                 continue
             published_channels.add(cid)
-            # When a channel sits on more than one transponder the card shows one line: the one the most
-            # recorded sources agree on, and on a tie the lower frequency. Deterministic, so the card does not
-            # depend on the order the registry lists its lines in; the other lines stay on the row set with
+            # When a channel sits on more than one transponder the card shows one line, and the registry's
+            # primary_line flag decides which: that flag is a stated fact (owner 2026-12-07, beIN's own
+            # frequencies page names beIN 5 on 26.0E 10810 H even though its 7.3W line carries one more recorded
+            # source). A stated primary outranks a count, so the flag is read first and the source-count rule
+            # below is the fallback for a channel that carries no flag. The other lines stay on the row set with
             # primary_line false for the details screen.
             def line_rank(pair):
                 idx, ln = pair
                 return (-len(ln.get("sources") or []), ln.get("frequency_mhz") or 0, idx)
 
-            primary_idx = min(enumerate(lines), key=line_rank)[0]
+            flagged = [i for i, ln in enumerate(lines) if ln.get("primary_line") is True]
+            if len(flagged) == 1:
+                primary_idx = flagged[0]
+            else:
+                primary_idx = min(enumerate(lines), key=line_rank)[0]
             for idx, ln in enumerate(lines):
                 sat_ar = SAT_AR.get(ln["satellite"], ln["satellite"])
                 pol_ar = POL_AR.get(str(ln["polarity"] or "").upper(), ln["polarity"])

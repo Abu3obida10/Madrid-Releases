@@ -833,7 +833,11 @@ def apply_layer(args):
     if dry:
         print('WOULD apply: %d rows, %d pairs, %d commentators' % (added, pairs_added, comm_added))
         return 0
+    # both stamps: `updated` is this script's own log field, `updated_at` is the one a reader sees. Writing only
+    # `updated` left match_channels.json's updated_at frozen at the last full build while --apply changed rows
+    # (2026-12-07: ys-backfill and backfill-channel-layer patch a file a previous run wrote).
     pub['updated'] = stamp()
+    pub['updated_at'] = pub['updated']
     pub['broadcast_scope_rule'] = ('broadcast_scope: arabic = a pan-Arab or Arabic-language channel the user '
                                    'in Egypt can watch; local = the broadcaster of the country the match is '
                                    'played in (region = ISO country); unknown = neither table names it, so '

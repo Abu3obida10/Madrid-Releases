@@ -57,3 +57,65 @@ def row_canon(row, home_id, away_id):
     if not m:
         return None
     return '%s|%s|%s' % (m.group(1), home_id, away_id)
+
+
+def rekey_map(channel_rows):
+    """legacy key -> the one channel key that claims it. A key two channel rows claim is not a mapping.
+
+    Owner 2026-12-07: every match_live row was keyed by the retired slug key while the centre is keyed by the ys pair,
+    so not one live row joined the centre by its own key and all 232 that joined at all did so through legacy_keys -
+    a lookup nobody performs. The mapping is the tree's own statement about which keys mean the same fixture.
+    """
+    claims = {}
+    for r in channel_rows or []:
+        cur = (r or {}).get('match_key')
+        if not cur:
+            continue
+        for lk in (r.get('legacy_keys') or []):
+            if lk and lk != cur:
+                claims.setdefault(lk, set()).add(cur)
+    return {k: next(iter(v)) for k, v in claims.items() if len(v) == 1}
+
+
+def ambiguous_keys(channel_rows):
+    """legacy keys that more than one channel row claims: a first leg and a return leg, sides swapped."""
+    claims = {}
+    for r in channel_rows or []:
+        cur = (r or {}).get('match_key')
+        for lk in ((r or {}).get('legacy_keys') or []):
+            if lk and lk != cur:
+                claims.setdefault(lk, set()).add(cur)
+    return {k: sorted(v) for k, v in claims.items() if len(v) > 1}
+
+
+def rekey_rows(rows, channel_rows):
+    """Move every live row to the channel row's current key. Only the key changes.
+
+    The retired key is kept in `rekeyed_from`, so the row can still be found by what it used to be called and no
+    lookup path is closed. A row whose key two channel rows claim is left exactly as it is: picking one would put a
+    live score on the wrong fixture. A row whose key no channel row claims is left as it is and counted.
+    """
+    mapping = rekey_map(channel_rows)
+    amb = ambiguous_keys(channel_rows)
+    current = {(r or {}).get('match_key') for r in channel_rows or []}
+    taken = {(r or {}).get('match_key') for r in rows or []}
+    moved, ambiguous, unjoinable, collisions = [], [], [], []
+    for row in rows or []:
+        old = (row or {}).get('match_key')
+        new = mapping.get(old)
+        if not new:
+            if old in amb:
+                ambiguous.append(old)
+            elif old not in current:
+                unjoinable.append(old)
+            continue
+        if new in taken:
+            # the file already carries the fixture under its current key: moving this row would make two rows one
+            collisions.append((old, new))
+            continue
+        row['match_key'] = new
+        row['rekeyed_from'] = old
+        taken.discard(old)
+        taken.add(new)
+        moved.append((old, new))
+    return moved, ambiguous, unjoinable, collisions

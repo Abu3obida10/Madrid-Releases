@@ -15,7 +15,7 @@ Exit 0 always when the lane is readable; 2 when the lane is unreadable or paused
 import argparse, datetime as dt, json, os, sys, time, urllib.request
 
 from feed_stamp import save_feed
-from live_identity import row_canon, row_ids
+from live_identity import rekey_rows, row_canon, row_ids
 
 DEFAULT_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
 
@@ -168,7 +168,8 @@ def apply_lane(live, lane, now_iso):
     changed = 0
     lm = lane.get('matches', {})
     for row in rows:
-        t = lm.get(row.get('match_key'))
+        # a row moved to its channel key is still found by the key the lane knows it under
+        t = lm.get(row.get('match_key')) or lm.get(row.get('rekeyed_from'))
         if not t:
             continue
         before = json.dumps(row, sort_keys=True)
@@ -249,6 +250,18 @@ def main():
                                                                  encoding='utf8')).get('matches') or []}
     except Exception as e:
         print('feed unavailable for ids:', e)
+    # owner 2026-12-07: every live row was keyed by the retired slug key while the centre is keyed by the ys pair, so
+    # no live row joined the centre by its own key. The rows move to the channel row's current key here, in the writer,
+    # and the retired key stays on the row as rekeyed_from. Only the key changes: no time, status, score, canon or id.
+    try:
+        _ch = list(json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
+    except Exception as e:
+        print('feed unavailable for re-keying:', e)
+        _ch = []
+    moved, ambiguous, unjoinable, collisions = rekey_rows(live.get('rows') or [], _ch)
+    if moved:
+        print('rekey: %d row(s) moved to their channel key | %d ambiguous left | %d unjoinable left | %d collision(s)'
+              % (len(moved), len(ambiguous), len(unjoinable), len(collisions)))
     for r in live.get('rows') or []:
         hid, aid = row_ids(r, feed_by.get(r.get('match_key')))
         r['home_id'], r['away_id'] = hid, aid

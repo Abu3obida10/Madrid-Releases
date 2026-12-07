@@ -174,3 +174,22 @@ night, on the strength of our own commits.
 The consequence, recorded as it is rather than fixed: on a quiet night with no commits, freshness falls back to the
 scheduled ~50 minutes, and the live lane is the one that would go stale first. A cron in this repo is a request, not a
 promise.
+
+## Filling a scorer gap: the 365 game endpoint
+
+Recorded 2026-12-07 because it is the endpoint that fills any future scorer gap, not just tonight's 64.
+
+`https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=<gameId>`
+
+`game.events[]` where `eventType.id == 1` are goals. Each carries `competitorId`, `gameTime`, `addedTime`, `playerId`
+and `eventType.subTypeName` (`هدف ميداني` field goal, `ركلة جزاء` penalty, `هدف ذاتي` own goal). `playerId` matches
+`game.members[].id`, **not** `athleteId`; that member object gives the Arabic `name`, the `athleteId` and the URL name.
+
+The rules that keep it honest, and each one exists because it could otherwise put a wrong name on a goal:
+
+* the fixture is pinned by team search on `sportId == 1`, then by date **and exact final score**; opponent name is a
+  tiebreak only;
+* a goal's member must belong to the scoring competitor, or it is not a goal for that side - the two mismatches found
+  were genuine own goals and were typed `own` rather than given the opponent's name as the scorer;
+* Latin only when 365 has no Arabic name for the player, with the `athleteId` kept so a later source can resolve it;
+* a goal that is not on 365 keeps a null type, because null is unknown and unknown is allowed.

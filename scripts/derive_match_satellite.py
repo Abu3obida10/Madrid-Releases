@@ -44,6 +44,11 @@ import json
 import sys
 from datetime import datetime, timezone
 
+# The statuses the registry records but declares unfit to print are defined in the module that owns the primary
+# flag, not restated here: two copies of one rule drift, and the copy nothing exercises is the one that breaks.
+# tests/test_satellite_provenance.py runs this script end to end, so the import cannot go missing unnoticed.
+from set_primary_lines import NOT_PRINTED
+
 
 def content_stamp(cf):
     """The registry's content, not its bytes. Same definition as check_match_satellite.content_stamp.

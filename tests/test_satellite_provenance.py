@@ -159,3 +159,53 @@ class UnknownChannelWording(unittest.TestCase):
         stolen = [(b.get('channel'), b.get('access')) for b in rows
                   if b.get('note_ar') == self.NOTE and b.get('access') != 'unknown']
         self.assertEqual(stolen, [])
+
+
+class Unprintable(unittest.TestCase):
+    """A line the registry records but declares unfit to print never reaches a card, and is named rather than lost.
+
+    Owner 2026-12-07: beIN Sports 1 Turkey had two candidate carriers on 42.0E and neither was settled. A card that
+    prints a number on the wrong carrier sends the viewer to a dead transponder, so the row publishes the channel
+    with no tuning numbers. The line stays in the registry with its sources and its reason, and this script names
+    it under not_printed_lines. These tests run the script itself, because the rule lives in its build path and a
+    unit test of the helpers would not have seen a name the build never resolved.
+    """
+
+    def build(self, status):
+        tmp = tempfile.mkdtemp()
+        reg = registry([channel("beinsports1turkey",
+                                satellites=[dict(line(11385.0), status=status)])])
+        matches = {"matches": [{"match_key": "2026-12-07|17:00|ys:1|ys:2",
+                                "broadcasts": [{"channel": "beinsports1turkey",
+                                                "channel_id": "beinsports1turkey"}]}]}
+        rp = os.path.join(tmp, "channels_frequencies.json")
+        mp = os.path.join(tmp, "matches.json")
+        op = os.path.join(tmp, "layer.json")
+        json.dump(reg, open(rp, "w", encoding="utf-8"), ensure_ascii=False)
+        json.dump(matches, open(mp, "w", encoding="utf-8"), ensure_ascii=False)
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "derive_match_satellite.py"),
+                            "--matches", mp, "--frequencies", rp, "--out", op],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, (r.stdout or "") + (r.stderr or ""))
+        return json.load(open(op, encoding="utf-8"))
+
+    def rows(self, doc):
+        return [b for m in (doc.get("matches") or []) for b in (m.get("broadcasts") or [])]
+
+    def test_a_contradicted_line_is_not_printed_and_is_named(self):
+        doc = self.build("contradicted_by_listing")
+        rows = self.rows(doc)
+        self.assertTrue(rows, "the channel vanished instead of publishing without tuning numbers")
+        self.assertEqual([r.get("frequency_mhz") for r in rows], [None])
+        self.assertEqual([(n["channel_id"], n["status"]) for n in doc["not_printed_lines"]],
+                         [("beinsports1turkey", "contradicted_by_listing")])
+
+    def test_an_unsettled_alternative_is_not_printed_either(self):
+        doc = self.build("unconfirmed_alt_candidate")
+        self.assertEqual([r.get("frequency_mhz") for r in self.rows(doc)], [None])
+        self.assertEqual([n["status"] for n in doc["not_printed_lines"]], ["unconfirmed_alt_candidate"])
+
+    def test_a_recorded_line_is_still_printed(self):
+        doc = self.build("recorded")
+        self.assertEqual([r.get("frequency_mhz") for r in self.rows(doc)], [11385])
+        self.assertEqual(doc["not_printed_lines"], [])

@@ -34,6 +34,17 @@ class Registry(unittest.TestCase):
         self.assertEqual([c['channel_ar'] for c in CHANNELS
                           if c.get('kind') == 'terrestrial' and c.get('satellites')], [])
 
+    def test_a_satellite_has_one_spelling(self):
+        # The card groups by satellite: two spellings of one spacecraft would become two sections.
+        self.assertEqual(sorted({s['satellite'] for c in CHANNELS for s in c.get('satellites') or []}),
+                         sorted(['Arabsat Badr 4', 'Arabsat Badr 8', "Es'hail-2", 'Eutelsat 7 West A',
+                                 'Eutelsat 8 West A', 'Eutelsat 8 West B', 'Nilesat 201', 'Turksat 4A',
+                                 'Turksat 5B']))
+
+    def test_a_channel_has_one_name(self):
+        names = [c['channel_ar'] for c in CHANNELS]
+        self.assertEqual(len(names), len(set(names)))
+
     def test_every_channel_id_is_unique(self):
         ids = [c['channel_id'] for c in CHANNELS]
         self.assertEqual(len(ids), len(set(ids)))
@@ -62,11 +73,15 @@ class Registry(unittest.TestCase):
                for k in LINE_FIELDS if k not in s]
         self.assertEqual(bad, [])
 
-    def test_a_recorded_line_has_a_source_and_an_open_one_has_none(self):
+    def test_a_recorded_line_has_a_source_or_an_attribution_and_an_open_one_has_neither(self):
+        # A filename is not a source: a line carried from the corrected ledger says so in attributed_to and leaves
+        # sources for the sources themselves.
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
-                          if s['status'] == 'recorded' and not s['sources']], [])
+                          if s['status'] == 'recorded' and not (s['sources'] or s.get('attributed_to'))], [])
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
-                          if s['status'] == 'open_alternative' and s['sources']], [])
+                          if s['status'] == 'open_alternative' and (s['sources'] or s.get('attributed_to'))], [])
+        self.assertEqual([s for c in CHANNELS for s in c.get('satellites') or []
+                          if any(x.endswith('.json') for x in s['sources'])], [])
 
     def test_no_verification_only_listing_is_cited_anywhere(self):
         text = json.dumps(DOC, ensure_ascii=False).lower()
@@ -75,7 +90,7 @@ class Registry(unittest.TestCase):
 
     def test_a_conflict_keeps_both_values(self):
         ids = [c['id'] for c in DOC.get('conflicts') or []]
-        self.assertEqual(ids, ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'])
+        self.assertEqual(ids, ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8'])
         self.assertEqual([c['id'] for c in DOC['conflicts'] if len(c['values']) != 2], [])
 
     def test_the_counts_block_describes_the_file(self):

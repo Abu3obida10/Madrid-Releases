@@ -192,6 +192,14 @@ path under `lineups/` return today, while `lineups_index.json` itself is served.
 repo against that list and cannot see the difference: the listing names `lineups_index.json`, so the guard is green
 while the 266 files the index points at are unreachable. A directory of files needs a worker-side entry, not a commit.
 
+**The guard that exists to catch this cannot.** `scripts/file_manifest_guard.py` asks the worker for its list of
+servable names and compares that with the files in the repo. A name on the list satisfies it. So `lineups_index.json`
+counts as served while the 266 files it points at are unreachable, and the guard reports 59 of 59, every cycle. It
+enforces presence, not reachability: an index that resolves to nothing passes it, and its own failure message ("add
+to __LV_FILES in worker.js") shows that obeying it means editing the list it checks. A guard that can only be
+satisfied by editing the list it reads agrees with itself. The invariant it should carry is "every file an index
+points at is fetchable and matches the repo", or at least "a registered directory answers with a real file".
+
 ## A scheduled workflow fires about once an hour here, whatever its cron says
 
 Measured 2026-12-06 across this repo's workflows: `live-lane-mirror` (`*/5`), `refresh-stats`

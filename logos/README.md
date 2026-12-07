@@ -25,3 +25,12 @@ logo is still unknown, not a channel that has no logo.
 
 `beinsports1turkey.png` and `beinsports2turkey.png` are 83x64, the smallest files here; they are the broadcaster's own
 published marks at the size its site serves, not thumbnails of a larger asset.
+
+## Two things the app needs to know
+
+`renders_on` marks the files that are white marks on a transparent field: `arryadia`, `mbcaction` and `sharjahsport`
+read on a dark surface and their letters disappear on a light one. Draw them on a dark card, or on a light card with a
+dark plate behind them. The other 38 carry their own colours and read on either.
+
+`mbcaction.svg` is the vector source for that channel's png. The png is a faithful render of it - white letters, yellow
+M - and the svg is there for anyone who wants to draw it at another size.

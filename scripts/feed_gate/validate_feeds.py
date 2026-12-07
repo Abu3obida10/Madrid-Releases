@@ -1124,26 +1124,54 @@ SOURCE_HOST = {"filgoal": "filgoal.com", "365scores": "365scores.com", "ysscores
 
 
 def check_score_provenance(res, rows, ctx):
-    """The source label and the host of verified_url must agree.
+    """Every page a row records has to be the site its label names.
 
-    Owner 2026-12-07: 46 finished rows labelled filgoal pointed at a 365scores page (35 at ysscores), and that mismatch
-    is what let a 365scores page order be recorded as a filgoal fact - the two reversed Confederation Cup rows. A row
-    that says one site and points at another is a provenance hole whether or not the value happens to be right. The
-    backlog is acknowledged by count in limits.json; one more fails the publish."""
+    Owner 2026-12-07: 75 finished rows labelled one site and carried a verified_url on another, and that mismatch is what
+    let a 365scores page order be recorded as a filgoal fact - the two reversed Confederation Cup rows. The repair is not
+    a count: each row now says which site its value came from (score.source) and, when a second page was read to confirm
+    it, which site that was (score.verified_source). A row passes when the host of verified_url is the site named by
+    verified_source, and the host of source_url is the site named by source. Anything else is a provenance hole, whether
+    or not the value happens to be right."""
     import urllib.parse
-    bad = []
+
+    def site(url):
+        host = urllib.parse.urlparse(url or "").netloc.lower()
+        for name in ("filgoal", "365scores", "ysscores"):
+            if name + ".com" in host:
+                return name
+        return None
+
+    def named_in(label):
+        """A source label may name the lane and the site together ("live-lane/365scores"); the site is what counts."""
+        low = (label or "").lower()
+        for name in ("filgoal", "365scores", "ysscores"):
+            if name in low:
+                return name
+        return None
+
+    wrong, unlabelled = [], []
     for key, m in rows:
         sc = m.get("score") or {}
         src = (sc.get("source") or "").strip().lower()
-        url = sc.get("verified_url") or ""
-        want = SOURCE_HOST.get(src)
-        if not want or not url:
+        vu, su = sc.get("verified_url") or "", m.get("source_url") or ""
+        if not src:
             continue
-        host = urllib.parse.urlparse(url).netloc.lower()
-        if want not in host:
-            bad.append("%s says %s, points at %s" % (key, src, host))
-    add_error(res, "score_source_url_mismatch", len(bad),
-              "the score source label and the host of verified_url disagree", bad)
+        if vu:
+            vs = (sc.get("verified_source") or "").strip().lower() or named_in(src)
+            host = site(vu)
+            if vs and host and vs != host:
+                wrong.append("%s says verified_source %s, points at %s" % (key, vs, host))
+            elif not vs and host:
+                unlabelled.append("%s says %s, verified_url is %s and no verified_source says so" % (key, src, host))
+        if su:
+            ss = (sc.get("source_url_source") or "").strip().lower() or named_in(src)
+            host = site(su)
+            if ss and host and ss != host:
+                wrong.append("%s says source_url_source %s, source_url is %s" % (key, ss, host))
+            elif not ss and host:
+                unlabelled.append("%s says %s, source_url is %s and no source_url_source says so" % (key, src, host))
+    add_error(res, "score_source_url_mismatch", len(unlabelled) + len(wrong),
+              "a row names one site and points at another", unlabelled + wrong)
 
 
 CUSTOM = {

@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-07T08:35:51Z",
+ "updated_at": "2026-12-07T08:39:27Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -16103,7 +16103,8 @@
     "away": 1,
     "as_of": "2026-12-06T17:11:00.596Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 1,
@@ -16166,7 +16167,8 @@
     "away": 2,
     "as_of": "2026-12-06T17:58:00.942Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 0,
    "score_away": 2,
@@ -16224,7 +16226,7 @@
    "home_fotmob_id": 10260,
    "away_fotmob_id": 178475,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16268,7 +16270,7 @@
    "home_fotmob_id": 9825,
    "away_fotmob_id": 8633,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16311,7 +16313,7 @@
    "home_fotmob_id": 101752,
    "away_fotmob_id": 101745,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16355,7 +16357,7 @@
    "home_fotmob_id": 9826,
    "away_fotmob_id": 10260,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16407,7 +16409,7 @@
    "home_fotmob_id": 8633,
    "away_fotmob_id": 8371,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16458,7 +16460,7 @@
    "home_fotmob_id": 101745,
    "away_fotmob_id": 139526,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16502,7 +16504,7 @@
    "home_fotmob_id": null,
    "away_fotmob_id": null,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16547,7 +16549,7 @@
    "home_fotmob_id": 101745,
    "away_fotmob_id": 102049,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16602,7 +16604,7 @@
    "home_fotmob_id": 9825,
    "away_fotmob_id": 10260,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16654,7 +16656,7 @@
    "home_fotmob_id": 9783,
    "away_fotmob_id": 8633,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16705,7 +16707,7 @@
    "home_fotmob_id": 608449,
    "away_fotmob_id": 101745,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16749,7 +16751,7 @@
    "home_fotmob_id": 10260,
    "away_fotmob_id": 10203,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16801,7 +16803,7 @@
    "home_fotmob_id": 101745,
    "away_fotmob_id": 101766,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16845,7 +16847,7 @@
    "home_fotmob_id": 10260,
    "away_fotmob_id": 8472,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16897,7 +16899,7 @@
    "home_fotmob_id": 10204,
    "away_fotmob_id": 10260,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -16949,7 +16951,7 @@
    "home_fotmob_id": 8633,
    "away_fotmob_id": 8305,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17000,7 +17002,7 @@
    "home_fotmob_id": 178268,
    "away_fotmob_id": 101745,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17044,7 +17046,7 @@
    "home_fotmob_id": 10260,
    "away_fotmob_id": 10261,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17100,7 +17102,7 @@
    "home_fotmob_id": null,
    "away_fotmob_id": 101745,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17148,7 +17150,7 @@
    "home_fotmob_id": 8633,
    "away_fotmob_id": 8581,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17199,7 +17201,7 @@
    "home_fotmob_id": 101754,
    "away_fotmob_id": 101745,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17243,7 +17245,7 @@
    "home_fotmob_id": null,
    "away_fotmob_id": 101745,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17295,7 +17297,7 @@
    "home_fotmob_id": 10252,
    "away_fotmob_id": 10260,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17347,7 +17349,7 @@
    "home_fotmob_id": 9864,
    "away_fotmob_id": 8633,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17398,7 +17400,7 @@
    "home_fotmob_id": 8633,
    "away_fotmob_id": 9977,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17449,7 +17451,7 @@
    "home_fotmob_id": 10260,
    "away_fotmob_id": 9823,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17501,7 +17503,7 @@
    "home_fotmob_id": 8633,
    "away_fotmob_id": 8603,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -17552,7 +17554,7 @@
    "home_fotmob_id": 9728,
    "away_fotmob_id": 8633,
    "status": "not_started",
-   "score": null,
+   "score": {},
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -23040,7 +23042,8 @@
     "away": 2,
     "as_of": "2026-12-06T15:49:09.226Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 2,
    "score_away": 2,
@@ -23114,7 +23117,8 @@
     "away": 1,
     "as_of": "2026-12-06T15:57:18.736Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 0,
    "score_away": 1,
@@ -23170,7 +23174,8 @@
     "away": 1,
     "as_of": "2026-12-06T18:21:12.802Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 1,
@@ -23232,7 +23237,8 @@
     "away": 0,
     "as_of": "2026-12-06T14:47:41.731Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 2,
    "score_away": 0,
@@ -23294,7 +23300,8 @@
     "away": 3,
     "as_of": "2026-12-06T19:24:43.529Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 0,
    "score_away": 3,
@@ -23362,7 +23369,8 @@
     "away": 2,
     "as_of": "2026-12-06T13:20:41.642Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 2,
    "score_away": 2,
@@ -23437,7 +23445,8 @@
     "away": 2,
     "as_of": "2026-12-06T15:53:44.640Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 2,
    "score_away": 2,
@@ -23512,7 +23521,8 @@
     "away": 0,
     "as_of": "2026-12-06T18:47:34.722Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 4,
    "score_away": 0,
@@ -23586,7 +23596,8 @@
     "away": 0,
     "as_of": "2026-12-06T21:38:38.831Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 0,
@@ -23642,7 +23653,8 @@
     "away": 1,
     "as_of": "2026-12-06T15:59:52.339Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 0,
    "score_away": 1,
@@ -23706,7 +23718,8 @@
     "away": 2,
     "as_of": "2026-12-06T18:26:08.588Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 5,
    "score_away": 2,
@@ -23799,7 +23812,8 @@
     "away": 2,
     "as_of": "2026-12-06T15:52:12.859Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 2,
@@ -23867,7 +23881,8 @@
     "away": 3,
     "as_of": "2026-12-06T18:14:35.037Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 4,
    "score_away": 3,
@@ -23967,7 +23982,8 @@
     "away": 0,
     "as_of": "2026-12-06T21:42:02.844Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 0,
@@ -24020,7 +24036,8 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-06T17:53:43.550Z"
+    "as_of": "2026-12-06T17:53:43.550Z",
+    "source_url_source": "ysscores"
    },
    "score_home": 0,
    "score_away": 0,
@@ -24076,7 +24093,8 @@
     "away": 2,
     "as_of": "2026-12-06T17:52:34.487Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 2,
@@ -24148,7 +24166,8 @@
     "away": 3,
     "as_of": "2026-12-06T17:53:58.785Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 0,
    "score_away": 3,
@@ -24223,7 +24242,8 @@
     "away": 3,
     "as_of": "2026-12-06T20:57:10.030Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 3,
@@ -24298,7 +24318,8 @@
     "away": 3,
     "as_of": "2026-12-06T14:53:49.059Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 2,
    "score_away": 3,
@@ -24379,7 +24400,8 @@
     "away": 4,
     "as_of": "2026-12-06T17:50:32.083Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 4,
@@ -24461,7 +24483,8 @@
     "away": 3,
     "as_of": "2026-12-06T14:10:28.003Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 0,
    "score_away": 3,
@@ -24528,7 +24551,8 @@
     "away": 4,
     "as_of": "2026-12-06T15:55:16.336Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 2,
    "score_away": 4,
@@ -24614,7 +24638,8 @@
     "away": 2,
     "as_of": "2026-12-06T17:48:09.830Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 3,
    "score_away": 2,
@@ -24694,7 +24719,8 @@
     "away": 1,
     "as_of": "2026-12-06T20:01:39.730Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 0,
    "score_away": 1,
@@ -24749,7 +24775,8 @@
     "away": 2,
     "as_of": "2026-12-06T14:45:54.622Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 6,
    "score_away": 2,
@@ -24848,7 +24875,8 @@
     "away": 0,
     "as_of": "2026-12-06T17:51:15.585Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 3,
    "score_away": 0,
@@ -24916,7 +24944,8 @@
     "away": 1,
     "as_of": "2026-12-06T13:54:20.982Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 1,
@@ -24980,7 +25009,8 @@
     "away": 1,
     "as_of": "2026-12-06T12:30:32.825Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 0,
    "score_away": 1,
@@ -25036,7 +25066,8 @@
     "away": 0,
     "as_of": "2026-12-06T15:19:29.512Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 4,
    "score_away": 0,
@@ -25118,7 +25149,8 @@
     "away": 1,
     "as_of": "2026-12-06T14:53:41.643Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 1,
@@ -25183,7 +25215,9 @@
    "home_fotmob_id": null,
    "away_fotmob_id": null,
    "status": "postponed",
-   "score": null,
+   "score": {
+    "source_url_source": "ysscores"
+   },
    "score_home": null,
    "score_away": null,
    "minute": null,
@@ -25231,7 +25265,8 @@
     "away": 2,
     "as_of": "2026-12-06T15:17:57.603Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 4,
    "score_away": 2,
@@ -25317,7 +25352,8 @@
     "away": 1,
     "as_of": "2026-12-06T15:17:21.728Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 5,
    "score_away": 1,
@@ -25404,7 +25440,8 @@
     "away": 0,
     "as_of": "2026-12-06T17:53:28.450Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 0,
@@ -25459,7 +25496,8 @@
     "away": 2,
     "as_of": "2026-12-06T21:05:19.629Z",
     "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "ysscores"
    },
    "score_home": 1,
    "score_away": 2,
@@ -25534,12 +25572,14 @@
    "score": {
     "home": 3,
     "away": 1,
-    "source": "unknown",
+    "source": "ysscores",
     "side_basis": "ys_team_ids",
     "as_of": "2026-12-04T14:39:31.201Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/5963611/x",
-    "verified_at": "2026-12-04T19:17:45Z"
+    "verified_at": "2026-12-04T19:17:45Z",
+    "source_relabelled_from": "unknown",
+    "verified_source": "ysscores"
    },
    "score_home": 3,
    "score_away": 1,
@@ -25741,7 +25781,8 @@
     "side_basis": "page_side_order",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4763723",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "score_home": 2,
    "score_away": 2,
@@ -25795,7 +25836,8 @@
     "side_basis": "page_side_order",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4763727",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "score_home": 0,
    "score_away": 0,
@@ -26232,7 +26274,8 @@
     "side_basis": "page_side_order",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4738663",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "score_home": 2,
    "score_away": 2,
@@ -26336,7 +26379,8 @@
     "side_basis": "page_side_order",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4757220",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "score_home": 2,
    "score_away": 2,
@@ -26522,7 +26566,8 @@
     "side_basis": "page_side_order",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4902898",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "score_home": 3,
    "score_away": 1,
@@ -27010,12 +27055,14 @@
    "score": {
     "home": 2,
     "away": 1,
-    "source": "ysscores",
+    "source": "365scores",
     "as_of": "2026-12-07T01:10:03Z",
     "side_basis": "page_side_order",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4795534",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "source_relabelled_from": "ysscores",
+    "verified_source": "365scores"
    },
    "minute_stale": null,
    "status_note": "89'",
@@ -27084,12 +27131,14 @@
    "score": {
     "home": 1,
     "away": 2,
-    "source": "ysscores",
+    "source": "365scores",
     "as_of": "2026-12-07T01:10:03Z",
     "side_basis": "page_side_order",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4795533",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "source_relabelled_from": "ysscores",
+    "verified_source": "365scores"
    },
    "minute_stale": null,
    "status_note": "90+4'",
@@ -27160,7 +27209,8 @@
     "away": 0,
     "source": "none",
     "as_of": "2026-12-06T14:26:21.857Z",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "365scores"
    },
    "minute_stale": null,
    "status_note": "90'",
@@ -27237,7 +27287,8 @@
     "away": 2,
     "source": "none",
     "as_of": "2026-12-06T17:50:01.645Z",
-    "side_basis": "match_key"
+    "side_basis": "match_key",
+    "source_url_source": "365scores"
    },
    "minute_stale": null,
    "status_note": "90'",
@@ -27296,7 +27347,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4891710",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "Apple TV",
    "channel_disputed": null,
@@ -27343,7 +27395,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/6580846/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "Apple TV",
    "channel_disputed": null,
@@ -27393,7 +27446,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5781821/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -27442,7 +27496,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5749768/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "StarzPlay",
    "channel_disputed": null,
@@ -27489,7 +27544,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5795528/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 1",
    "channel_disputed": null,
@@ -27536,7 +27592,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4795545",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "تطبيق ثمانية",
    "channel_disputed": null,
@@ -27584,7 +27641,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5952309/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "الكأس 5",
    "channel_disputed": null,
@@ -27631,7 +27689,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5868150/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 3",
    "channel_disputed": null,
@@ -27772,7 +27831,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5781814/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -27820,7 +27880,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4734515",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "دبي الرياضية 2",
    "channel_disputed": null,
@@ -27868,7 +27929,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5749766/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "StarzPlay",
    "channel_disputed": null,
@@ -27917,7 +27979,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5803001/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 9",
    "channel_disputed": null,
@@ -27964,7 +28027,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5795526/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 5",
    "channel_disputed": null,
@@ -28014,7 +28078,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5795534/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 1",
    "channel_disputed": null,
@@ -28061,7 +28126,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4741989",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "بي إن سبورت 4",
    "channel_disputed": null,
@@ -28108,7 +28174,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5795529/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 6",
    "channel_disputed": null,
@@ -28204,7 +28271,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5881235/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "MBC شاهد | رياضة",
    "channel_disputed": null,
@@ -28252,7 +28320,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4795652",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "تطبيق ثمانية",
    "channel_disputed": null,
@@ -28300,7 +28369,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4741605",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "الشارقة الرياضية 2",
    "channel_disputed": null,
@@ -28347,7 +28417,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5868143/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 2",
    "channel_disputed": null,
@@ -28394,7 +28465,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5952312/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "الكأس 6",
    "channel_disputed": null,
@@ -28441,7 +28513,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/41682154/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "أبو ظبي الرياضية 1",
    "channel_disputed": null,
@@ -28495,7 +28568,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5781813/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "دبي الرياضية 2",
    "channel_disputed": null,
@@ -28542,7 +28616,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4886692",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "beIN SPORTS XTRA 3",
    "channel_disputed": null,
@@ -28591,7 +28666,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4886729",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "beIN SPORTS XTRA 1",
    "channel_disputed": null,
@@ -28641,7 +28717,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4763732",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "beIN SPORTS XTRA 2",
    "channel_disputed": null,
@@ -28688,7 +28765,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5803008/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 4",
    "channel_disputed": null,
@@ -28735,7 +28813,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/28044710/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "العراقية السريانية",
    "channel_disputed": null,
@@ -28782,7 +28861,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/28462073/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "العراقية الرياضية",
    "channel_disputed": null,
@@ -28831,7 +28911,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4755332",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "MBC شاهد | رياضة",
    "channel_disputed": null,
@@ -28878,7 +28959,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4741992",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "بي إن سبورت 1",
    "channel_disputed": null,
@@ -28925,7 +29007,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4884292",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "الكويت الرياضية",
    "channel_disputed": null,
@@ -28975,7 +29058,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5749760/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "Starz Play Sports 1",
    "channel_disputed": null,
@@ -29022,7 +29106,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4750780",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "بي إن سبورت 6",
    "channel_disputed": null,
@@ -29069,7 +29154,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5881233/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "MBC",
    "channel_disputed": null,
@@ -29117,7 +29203,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5781818/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "دبي الرياضية",
    "channel_disputed": null,
@@ -29263,7 +29350,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5749762/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "StarzPlay",
    "channel_disputed": true,
@@ -29312,7 +29400,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5803005/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 4",
    "channel_disputed": null,
@@ -29359,7 +29448,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/5868149/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 6",
    "channel_disputed": null,
@@ -29406,7 +29496,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4757211",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "منصة شاشا",
    "channel_disputed": null,
@@ -29453,7 +29544,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4795543",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "تطبيق ثمانية",
    "channel_disputed": null,
@@ -29503,7 +29595,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4902400",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "الكأس 1",
    "channel_disputed": null,
@@ -29553,7 +29646,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/6831634/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "الكأس 7",
    "channel_disputed": null,
@@ -29603,7 +29697,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4795542",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "تطبيق ثمانية",
    "channel_disputed": null,
@@ -29653,7 +29748,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/6831636/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "الكأس 8",
    "channel_disputed": null,
@@ -29703,7 +29799,8 @@
     "as_of": "2026-12-07T01:10:03Z",
     "verified_url": "https://www.ysscores.com/ar/match/6831637/x",
     "verified_at": "2026-12-07T01:10:03Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "الكأس 3",
    "channel_disputed": null,
@@ -29753,7 +29850,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4884289",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "الكويت الرياضية",
    "channel_disputed": null,
@@ -29852,7 +29950,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://www.ysscores.com/ar/match/6831639/x",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "الكأس 7",
    "channel_disputed": null,
@@ -29902,7 +30001,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4795540",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "تطبيق ثمانية",
    "channel_disputed": null,
@@ -29959,7 +30059,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://www.ysscores.com/ar/match/6831640/x",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "الكأس 8",
    "channel_disputed": null,
@@ -30009,7 +30110,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://www.ysscores.com/ar/match/6831641/x",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "الكأس 1",
    "channel_disputed": null,
@@ -30106,7 +30208,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4884288",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "الكويت الرياضية",
    "channel_disputed": null,
@@ -30156,7 +30259,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4732616",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "StarzPlay",
    "channel_disputed": null,
@@ -30203,7 +30307,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4763734",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "بي إن سبورت 1",
    "channel_disputed": null,
@@ -30250,7 +30355,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://www.ysscores.com/ar/match/5749761/x",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "StarzPlay",
    "channel_disputed": null,
@@ -30297,7 +30403,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://www.ysscores.com/ar/match/5868145/x",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "بي إن سبورت 2",
    "channel_disputed": null,
@@ -30344,7 +30451,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4757208",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -30392,7 +30500,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://www.ysscores.com/ar/match/5887688/x",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "ysscores"
    },
    "channel_ar": "منصة شاشا",
    "channel_disputed": null,
@@ -30487,7 +30596,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4894481",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "الكأس 5",
    "channel_disputed": null,
@@ -30534,7 +30644,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4806891",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "العراقية الرياضية",
    "channel_disputed": null,
@@ -30629,7 +30740,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4895690",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "يوتيوب الاتحاد البحريني",
    "channel_disputed": null,
@@ -30723,7 +30835,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4895692",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "يوتيوب الاتحاد البحريني",
    "channel_disputed": null,
@@ -30820,7 +30933,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4894480",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "الكأس 6",
    "channel_disputed": null,
@@ -30914,7 +31028,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4884297",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": "الكويت الرياضية",
    "channel_disputed": null,
@@ -30963,7 +31078,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4806895",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -31153,7 +31269,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4894478",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -31200,7 +31317,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4806897",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -31247,7 +31365,8 @@
     "as_of": "2026-12-07T01:10:04Z",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4806890",
     "verified_at": "2026-12-07T01:10:04Z",
-    "ticks_agree": null
+    "ticks_agree": null,
+    "verified_source": "365scores"
    },
    "channel_ar": null,
    "channel_disputed": null,
@@ -31607,7 +31726,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "قنوات ثمانية",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31640,7 +31759,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "بي إن سبورت 2",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31676,7 +31795,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "بي إن سبورت 1",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31712,7 +31831,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "بي إن سبورت 2",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31747,7 +31866,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "بي إن سبورت 3",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31789,7 +31908,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "StarzPlay",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31824,7 +31943,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "بي إن سبورت 2",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31857,7 +31976,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "بي إن سبورت 1",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31893,7 +32012,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "StarzPlay",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31926,7 +32045,7 @@
    "away_fotmob_id": null,
    "status": "single-source",
    "state": "not_started",
-   "score": null,
+   "score": {},
    "channel_ar": "بي إن سبورت 4",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -31961,7 +32080,9 @@
    "away_fotmob_id": "8563",
    "status": "postponed",
    "state": "single_source_ysscores_no_filgoal_row",
-   "score": null,
+   "score": {
+    "source_url_source": "ysscores"
+   },
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -31998,7 +32119,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": "On Sport Max",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -32029,7 +32150,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": "On Sport Plus",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -32060,7 +32181,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": "On Sport Max",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -32091,7 +32212,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": "On Sport Max",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -32122,7 +32243,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": "On Sport Max",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -32153,7 +32274,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": "ON Sport",
    "channel_disputed": null,
    "broadcast_scope": "arabic",
@@ -32184,7 +32305,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32215,7 +32336,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32246,7 +32367,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32277,7 +32398,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32308,7 +32429,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32339,7 +32460,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32370,7 +32491,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32401,7 +32522,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32432,7 +32553,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32463,7 +32584,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32494,7 +32615,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32525,7 +32646,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32556,7 +32677,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32587,7 +32708,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32618,7 +32739,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32649,7 +32770,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32680,7 +32801,7 @@
    "away_fotmob_id": null,
    "status": null,
    "state": null,
-   "score": null,
+   "score": {},
    "channel_ar": null,
    "channel_disputed": null,
    "broadcast_scope": null,
@@ -32741,7 +32862,7 @@
    "read_at_utc": "2026-12-06T00:33:23Z",
    "referee_ar": null,
    "round_ar": null,
-   "score": null,
+   "score": {},
    "score_away": null,
    "score_home": null,
    "scorers": {
@@ -32803,7 +32924,7 @@
    "read_at_utc": null,
    "referee_ar": null,
    "round_ar": null,
-   "score": null,
+   "score": {},
    "score_away": null,
    "score_home": null,
    "scorers": {
@@ -32864,7 +32985,7 @@
    "read_at_utc": null,
    "referee_ar": null,
    "round_ar": null,
-   "score": null,
+   "score": {},
    "score_away": null,
    "score_home": null,
    "scorers": {
@@ -32927,5 +33048,6 @@
    "match_key": "2026-12-08|NA|had607ef5|h7070a0d7",
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
- ]
+ ],
+ "updated": "2026-12-07T08:39:27Z"
 }

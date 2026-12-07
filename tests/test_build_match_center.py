@@ -795,3 +795,67 @@ class ABackfilledScoreNamesItsSource(unittest.TestCase):
         B.apply_score_backfill(rec, self._sb())
         self.assertEqual(rec['score']['source'], 'unstated')
         self.assertTrue(rec['score']['source'].strip())
+
+
+class PostponedKeyShape(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a postponed fixture that has both ids keys on postponed|ys:HOME|ys:AWAY, a shape
+    every key reader knows, instead of the hash fallback that put NA where the time field goes."""
+
+    def test_a_postponed_row_with_both_ids_takes_the_postponed_shape(self):
+        rec = centre_row(match_key='2026-12-08|NA|had607ef5|h7070a0d7', date='2026-12-08', kickoff_utc=None,
+                         status='postponed', home_team_id=7866, away_team_id=207873)
+        moved = B.rekey_to_id_pair([rec])
+        self.assertEqual(rec['match_key'], 'postponed|ys:7866|ys:207873')
+        self.assertEqual(moved, 1)
+        self.assertIn('2026-12-08|NA|had607ef5|h7070a0d7', rec['legacy_keys'])
+
+    def test_a_row_with_no_kickoff_that_is_not_postponed_is_not_keyed_this_way(self):
+        rec = centre_row(match_key='2026-12-08|NA|had607ef5|h7070a0d7', kickoff_utc=None, status='not_started',
+                         home_team_id=7866, away_team_id=207873)
+        self.assertEqual(B.rekey_to_id_pair([rec]), 0)
+        self.assertEqual(rec['match_key'], '2026-12-08|NA|had607ef5|h7070a0d7')
+
+    def test_the_old_key_stays_while_the_row_names_no_kickoff(self):
+        rec = centre_row(match_key='postponed|ys:7866|ys:207873', date='2026-12-08', kickoff_utc=None,
+                         status='postponed', legacy_keys=['2026-12-08|NA|had607ef5|h7070a0d7'])
+        B.split_legacy_keys([rec])
+        self.assertIn('2026-12-08|NA|had607ef5|h7070a0d7', rec.get('legacy_keys') or [])
+
+    def test_a_legacy_key_from_another_day_still_leaves(self):
+        rec = centre_row(match_key='postponed|ys:7866|ys:207873', date='2026-12-08', kickoff_utc=None,
+                         status='postponed', legacy_keys=['2026-12-05|NA|had607ef5|h7070a0d7'])
+        B.split_legacy_keys([rec])
+        self.assertNotIn('2026-12-05|NA|had607ef5|h7070a0d7', rec.get('legacy_keys') or [])
+        self.assertEqual([j['key'] for j in rec.get('rejected_legacy_keys') or []],
+                         ['2026-12-05|NA|had607ef5|h7070a0d7'])
+
+
+class NoTeamIdList(unittest.TestCase):
+    """Owner 2026-12-07 (parent): a row missing a team id cannot carry a ys key, so it is listed with the side
+    that has no id instead of serving a fallback key that says nothing about why."""
+
+    def test_a_row_missing_an_id_is_listed_with_the_side(self):
+        rows = [centre_row(match_key='2026-11-30|15:30|h3aa82c0e|h94b11d17', home_team_id=None, away_team_id=482938),
+                centre_row(match_key='2026-12-06|15:15|ys:8315|ys:8633', home_team_id=8315, away_team_id=8633)]
+        listed = B.no_team_id_rows(rows)
+        self.assertEqual(len(listed), 1)
+        self.assertEqual(listed[0]['missing'], ['home'])
+        self.assertEqual(listed[0]['match_key'], '2026-11-30|15:30|h3aa82c0e|h94b11d17')
+        self.assertTrue(listed[0]['reason'].startswith('no_team_id'))
+        self.assertEqual(rows[0]['key_state'], 'no_team_id')
+        self.assertNotIn('key_state', rows[1])
+
+    def test_both_sides_missing_are_both_named(self):
+        rows = [centre_row(home_team_id=None, away_team_id=None)]
+        self.assertEqual(B.no_team_id_rows(rows)[0]['missing'], ['home', 'away'])
+
+
+class DatedPostponedKeyStays(unittest.TestCase):
+    """Owner 2026-12-07 (parent): apply_postponements says a postponed fixture keeps its key, and every other file
+    that joins the centre is keyed on the dated form. Only the key that names no kickoff at all moves shape."""
+
+    def test_a_postponed_row_that_still_names_its_kickoff_keeps_that_key(self):
+        rec = centre_row(match_key='2026-12-07|17:00|ys:316652|ys:102032', date='2026-12-07', kickoff_utc=None,
+                         status='postponed', home_team_id=316652, away_team_id=102032)
+        self.assertEqual(B.rekey_to_id_pair([rec]), 0)
+        self.assertEqual(rec['match_key'], '2026-12-07|17:00|ys:316652|ys:102032')

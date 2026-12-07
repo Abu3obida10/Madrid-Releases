@@ -920,6 +920,11 @@ def key_kickoff(key):
     """
     parts = str(key or '').split('|')
     first = parts[0]
+    if first.strip().lower() == 'postponed':
+        # Owner 2026-12-07 (parent): the postponed shape names no kickoff at all - its first field is the word,
+        # not a date - so there is no date and time to compare. Saying ('', '') out loud stops 'postponed' being
+        # read as a date and 'ys:7866' as a time.
+        return '', ''
     if len(first) >= 16 and first[4] == '-' and first[7] == '-' and first[10] == 'T':
         return first[:10], first[11:16]
     if len(parts) > 1:
@@ -939,7 +944,14 @@ def rekey_to_id_pair(rows):
     moved = 0
     taken = {r.get('match_key') for r in rows}
     for rec in rows:
+        # Owner 2026-12-07 (parent): a postponed fixture has no kickoff to name, so the app's own key cannot be
+        # formed; it takes the documented third shape instead of the hash fallback with NA in the time field.
+        # Only the row whose key carries no time moves: a postponed fixture that still names its scheduled
+        # kickoff keeps that dated key, because apply_postponements says a postponed fixture keeps its key, and
+        # every other file that joins this one (stats, events, h2h, details) is keyed on the dated form.
         want = match_identity.app_stats_key(rec)
+        if not want and not key_has_time(rec.get('match_key')):
+            want = match_identity.postponed_key(rec)
         old = rec.get('match_key')
         if not want or not old or want == old or want in taken:
             continue
@@ -969,9 +981,22 @@ def split_legacy_keys(rows):
             # trace of a key that used to point here.
             continue
         od, ot = key_kickoff(rec.get('match_key'))
+        # Owner 2026-12-07 (parent): a row keyed on the postponed shape names no kickoff, so "same date and same
+        # time" cannot be applied to it. The fact to hold a legacy key to is the row's own date, which survives the
+        # postponement by design; a key from another day still leaves for rejected_legacy_keys.
+        names_no_kickoff = not od and not ot
+        own_date = str(rec.get('date') or '')[:10]
         keep, reject = [], []
         for k in keys:
             kd, kt = key_kickoff(k)
+            if names_no_kickoff:
+                if kd and kd == own_date:
+                    keep.append(k)
+                else:
+                    reject.append({'key': k,
+                                   'why': "the row's key names no kickoff, so the date was compared instead: "
+                                          "%s is not the row's %s" % (kd or '(none)', own_date)})
+                continue
             if kd == od and kt == ot:
                 keep.append(k)
             else:
@@ -988,6 +1013,33 @@ def split_legacy_keys(rows):
         else:
             rec.pop('rejected_legacy_keys', None)
     return kept, rejected
+
+
+def no_team_id_rows(rows):
+    """The rows that cannot carry a ys key, each with the side that has no id.
+
+    Owner 2026-12-07 (parent): the app's stats key is date|HH:MM|ys:HOME|ys:AWAY, so a row missing a team id has
+    no key at all - and it was serving the hash fallback while saying nothing about why. A match that quietly has
+    no key is the silent empty row; one that says which side has no id is a gap somebody can close. So the row
+    stays in matches[] so the card can show it by name, it carries key_state 'no_team_id', and it is listed here.
+    """
+    listed = []
+    for rec in rows:
+        home, away = rec.get('home_team_id'), rec.get('away_team_id')
+        missing = [side for side, val in (('home', home), ('away', away)) if val in (None, '')]
+        if not missing:
+            rec.pop('key_state', None)
+            continue
+        rec['key_state'] = 'no_team_id'
+        listed.append({'match_key': rec.get('match_key'),
+                       'home_ar': rec.get('home_ar'),
+                       'away_ar': rec.get('away_ar'),
+                       'competition_ar': rec.get('competition_ar'),
+                       'status': rec.get('status'),
+                       'missing': missing,
+                       'reason': 'no_team_id: no ys id for the %s side, so the row has no ys key and the app can '
+                                 'form no stats key for it; the card shows it by name' % ' and '.join(missing)})
+    return listed
 
 
 def guard_rows(out, prev_rows, merged=(), held=()):
@@ -1982,6 +2034,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         doc['held'] = held
     else:
         doc.pop('held', None)
+    no_ids = no_team_id_rows(out)
+    if no_ids:
+        doc['no_team_id'] = no_ids
+    else:
+        doc.pop('no_team_id', None)
     doc['schema'] = prev_doc.get('schema') or 4
     doc['block'] = prev_doc.get('block') or 'match_center'
     # owner 2026-12-07: the marker is derived from the content, not from the clock. It used to be the build

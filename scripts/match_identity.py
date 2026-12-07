@@ -74,6 +74,24 @@ def app_stats_key(centre_row):
         dt = dt.replace(tzinfo=datetime.timezone.utc)
     return '%s|ys:%s|ys:%s' % (dt.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d|%H:%M'), home, away)
 
+
+def postponed_key(centre_row):
+    """The key a postponed fixture takes when it has both ids and no kickoff to name.
+
+    Owner 2026-12-07 (parent): a postponed fixture with no announced kickoff has no date|HH:MM to put in the key,
+    and the hash fallback wrote `2026-12-08|NA|had607ef5|h7070a0d7` - an NA where every reader expects a time.
+    The documented third shape is `postponed|ys:HOME|ys:AWAY`: it invents no date, both fields are the same
+    identities every other key uses, and a reader that splits on the pipe gets four fields with the word in the
+    first one instead of a date that is not there. None when the row is not postponed or lacks an id - then the
+    row belongs in match_center's no_team_id list, not in the ys key space.
+    """
+    if str(centre_row.get('status') or '').strip().lower() != 'postponed':
+        return None
+    home, away = centre_row.get('home_team_id'), centre_row.get('away_team_id')
+    if home in (None, '') or away in (None, ''):
+        return None
+    return 'postponed|ys:%s|ys:%s' % (home, away)
+
 def match_key(date, time, home, away):
     """The key string every served file writes: date|HH:MM|home|away.
 

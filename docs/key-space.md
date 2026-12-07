@@ -44,3 +44,22 @@ reason the check is cheap.
   never resolved by taking the first.
 * Player ids: `scripts/player_crosswalk.py`; a duplicate name in a squad is
   `duplicate_name_in_squad`, never "the first one".
+
+## The shapes a `match_key` takes
+
+Three shapes, documented here so a reader recognises one instead of guessing at it. Every one of them splits on
+the pipe into four fields.
+
+* **The normal key: `date|HH:MM|ys:HOME|ys:AWAY`.** The kickoff and both ys team ids, e.g.
+  `2026-12-06|15:15|ys:8315|ys:8633`. This is the string the app computes itself in `StatsBook.key` and compares
+  to `matches[].match_key` with exact string equality, so a row is reachable in `match_stats.json` only under it.
+* **The postponed key: `postponed|ys:HOME|ys:AWAY`.** A postponed fixture has no announced kickoff, so there is no
+  date and time to name; the word sits where the date would be, e.g. `postponed|ys:7866|ys:207873`. It invents no
+  date, and the two ids are the same identities the normal key uses. It is a documented shape, not a fallback: the
+  fallback wrote `2026-12-08|NA|had607ef5|h7070a0d7`, and `NA` in the time field is what the app cannot read.
+  `scripts/match_identity.py: postponed_key()` is the one place that formats it.
+* **No ys key at all.** A row missing a team id cannot be keyed on the ys space and the app can form no stats key
+  for it. It stays in `matches[]` so the card shows it by name, it carries `key_state: "no_team_id"`, and it is
+  listed in `match_center.json` under `no_team_id` with the side that has no id, e.g.
+  `2026-11-30|15:30|h3aa82c0e|h94b11d17` with `missing: ["home"]`. A match that quietly has no key is the silent
+  empty row; one that says which side has no id is a gap somebody can close.

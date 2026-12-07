@@ -57,6 +57,40 @@ def pos_key(p):
     return POS_ALIAS.get(p, p)
 
 
+def _num(v):
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str):
+        try:
+            return float(v.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def freq_mhz(entry):
+    """The frequency in MHz from either key shape the registry uses.
+
+    `frequency_mhz` is what this builder writes; older and hand-entered rows carry `frequency` and leave
+    `frequency_mhz` explicitly null. Reading only one shape crashed the hourly lane on 2026-12-07 the moment
+    the C6 operator sources gave beIN an operator row to compare against, so every comparison goes through here.
+    """
+    entry = entry or {}
+    for k in ('frequency_mhz', 'frequency'):
+        v = _num(entry.get(k))
+        if v is not None:
+            return v
+    return None
+
+
+def within_tolerance(a, b):
+    """Both frequencies known and no further apart than TOL_MHZ. An unknown frequency never counts as a match."""
+    fa, fb = freq_mhz(a), freq_mhz(b)
+    return fa is not None and fb is not None and abs(fa - fb) <= TOL_MHZ
+
+
 def norm_name(n):
     """One key for one channel name: drop the display words, spell numbers one way, fix the known spellings."""
     n = (n or '').lower().replace('&amp;', '&')
@@ -129,7 +163,7 @@ def operator_hit(channel_id, entry, operator):
     for e in (operator or {}).get(channel_id) or []:
         if (pos_key(e.get('position')) == pos_key(entry.get('position'))
                 and (e.get('polarity') or '').upper() == (entry.get('polarity') or '').upper()
-                and abs(float(e['frequency_mhz']) - float(entry.get('frequency_mhz'))) <= TOL_MHZ):
+                and within_tolerance(e, entry)):
             return e
     return None
 
@@ -149,7 +183,7 @@ def confirmed(channel, directory, operator=None):
         for d in cands:
             if (d['position'] == pos_key(s.get('position'))
                     and (d.get('polarity') or '').upper() == (s.get('polarity') or '').upper()
-                    and abs(float(d['frequency_mhz']) - float(s.get('frequency_mhz', s.get('frequency')))) <= TOL_MHZ):
+                    and within_tolerance(d, s)):
                 hit = d
                 break
         near = None
@@ -157,7 +191,9 @@ def confirmed(channel, directory, operator=None):
             for d in cands:
                 if (d['position'] == pos_key(s.get('position'))
                         and (d.get('polarity') or '').upper() == (s.get('polarity') or '').upper()):
-                    delta = abs(float(d['frequency_mhz']) - float(s.get('frequency_mhz', s.get('frequency'))))
+                    delta = abs(float(d['frequency_mhz']) - freq_mhz(s)) if freq_mhz(s) is not None else None
+                    if delta is None:
+                        continue
                     if near is None or delta < near['delta_mhz']:
                         near = {'position': d['position'], 'polarity': d['polarity'],
                                 'frequency_mhz': d['frequency_mhz'], 'delta_mhz': round(delta, 3)}
@@ -184,14 +220,14 @@ def build(directory, ours, operator=None):
         elif bad:
             partial.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
                             'unconfirmed': [{'position': b['entry'].get('position'),
-                                             'frequency_mhz': b['entry'].get('frequency_mhz'),
+                                             'frequency_mhz': freq_mhz(b['entry']),
                                              'polarity': b['entry'].get('polarity')} for b in bad],
                             'kingofsat_candidates': cands,
                             'operator_candidates': len((operator or {}).get(ch.get('channel_id')) or [])})
         channels.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
                          'match_key': key, 'candidates': cands, 'source_count': count,
                          'entries': [{'position': g['entry'].get('position'),
-                                      'frequency_mhz': g['entry'].get('frequency_mhz'),
+                                      'frequency_mhz': freq_mhz(g['entry']),
                                       'polarity': g['entry'].get('polarity'),
                                       'confirmed_by': ('kingofsat' if g['kingofsat']
                                                        else ('operator' if g['operator'] else None)),
@@ -251,7 +287,7 @@ def annotate(ours, side):
             if rec:
                 for e in rec.get('entries') or []:
                     if (e['position'] == s.get('position') and e['polarity'] == s.get('polarity')
-                            and abs(float(e['frequency_mhz']) - float(s.get('frequency_mhz', s.get('frequency')))) <= TOL_MHZ):
+                            and within_tolerance(e, s)):
                         hit = e
                         break
             s['source_count'] = 2 if (hit and hit.get('confirmed_by')) else 1
@@ -294,16 +330,20 @@ def main(argv=None):
         return 0
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    side['updated_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    with open(OUT, 'w', encoding='utf-8') as f:
-        json.dump(side, f, ensure_ascii=False, indent=1)
-        f.write('\n')
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from feed_stamp import save_feed  # noqa: PLC0415 - one writer for every feed's marker
+
     new = annotate(ours, side)
-    with open(FREQ, 'w', encoding='utf-8') as f:
-        json.dump(new, f, ensure_ascii=False, indent=1)
-        f.write('\n')
-    print('written %s and annotated %s (with_two_sources=%d)' % (
-        os.path.relpath(OUT, ROOT), os.path.relpath(FREQ, ROOT), new['counts']['with_two_sources']))
+    # owner 2026-12-07: both files go through save_feed, so the marker moves exactly when the content does. This
+    # builder used to write channels_frequencies.json raw and stamp the sidecar off its own clock, which left the
+    # served registry's updated_at frozen at 2026-12-07T10:05:56Z while its content kept changing, and the feed gate
+    # read that as a stamp that lies (stamp_frozen).
+    side_changed, side_stamp = save_feed(OUT, side)
+    freq_changed, freq_stamp = save_feed(FREQ, new)
+    print('written %s (%s, %s) and annotated %s (%s, %s, with_two_sources=%d)' % (
+        os.path.relpath(OUT, ROOT), 'changed' if side_changed else 'unchanged', side_stamp,
+        os.path.relpath(FREQ, ROOT), 'changed' if freq_changed else 'unchanged', freq_stamp,
+        new['counts']['with_two_sources']))
     return 0
 
 

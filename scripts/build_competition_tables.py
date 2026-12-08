@@ -439,8 +439,18 @@ def verify_with_ys(tables, published):
             counts['stale'], counts['conflict']))
 
 
-def compare_published(name, tables, published_by_name, published_by_league, lmap):
-    """How this competition's tables compare with what match_table.json already publishes."""
+CMP_FIELDS = ('points', 'played', 'won', 'drawn', 'lost', 'goals_for', 'goals_against')
+
+
+def compare_published(name, tables, published_by_name, published_by_league, lmap, ys_to_365=None):
+    """How this competition's tables compare with what match_table.json already publishes.
+
+    Owner 2026-12-08 (main): the cross-check matched rows by display name, and for c365:1 that reported 10 rows as
+    "not in the published table" while they were the same clubs under another spelling - the display-string lookup
+    this lane keeps removing. Rows are matched by id now: our row's source_competitor_id against the reference row's
+    ys_team_id through ys_365_crosswalk.json, the only file that joins the two id spaces. A name match is a fallback
+    for a team the crosswalk does not know yet, and it is counted in compared_by instead of passing silently.
+    """
     cand = None
     # The feed's label can carry a pipe ("الدوري الإنجليزي | الدرجة الأولى"); the link map and the published tables
     # know the competition by its one display name, which competition_display owns. Without this the Championship's
@@ -457,20 +467,35 @@ def compare_published(name, tables, published_by_name, published_by_league, lmap
     if not cand:
         return {'league_id': lid, 'published': False,
                 'note': 'no table for this competition in match_table.json'}
-    pub_rows = {norm(r.get('name_ar')): r for r in cand.get('rows') or []}
+    ref_rows = cand.get('rows') or []
+    ys_to_365 = ys_to_365 or {}
+    by_id = {}
+    for r in ref_rows:
+        c = ys_to_365.get(str(r.get('ys_team_id') or ''))
+        if c:
+            by_id.setdefault(c, r)
+    pub_rows = {norm(r.get('name_ar')): r for r in ref_rows}
     mine = [r for t in tables for r in t['rows']]
     diffs = []
+    by = {'id': 0, 'name': 0, 'unmatched': 0}
     for r in mine:
-        p = pub_rows.get(norm(r['name_ar']))
+        p = by_id.get(str(r.get('source_competitor_id') or ''))
+        if p:
+            by['id'] += 1
+        else:
+            p = pub_rows.get(norm(r['name_ar']))
+            if p:
+                by['name'] += 1
         if not p:
+            by['unmatched'] += 1
             diffs.append('%s: not in the published table' % r['name_ar'])
             continue
-        for k in ('points', 'played', 'won', 'drawn', 'lost', 'goals_for', 'goals_against'):
+        for k in CMP_FIELDS:
             if p.get(k) is not None and r.get(k) is not None and p.get(k) != r.get(k):
                 diffs.append('%s: %s published %s, 365 now %s' % (r['name_ar'], k, p.get(k), r.get(k)))
     agrees = (len(pub_rows) == len(mine) and not diffs)
-    return {'league_id': cand.get('league_id'), 'published': True, 'published_rows': len(cand.get('rows') or []),
-            'agrees': agrees, 'diff_n': len(diffs), 'diff': diffs[:8]}
+    return {'league_id': cand.get('league_id'), 'published': True, 'published_rows': len(ref_rows),
+            'compared_by': by, 'agrees': agrees, 'diff_n': len(diffs), 'diff': diffs[:8]}
 
 
 def build_standings(only):
@@ -482,6 +507,14 @@ def build_standings(only):
         if t.get('league_name_ar'):
             by_name.setdefault(t['league_name_ar'], t)
     lmap = load('league_table_map.json').get('competitions') or {}
+    # the reference's own row ids are ys ids; ours are 365 ids. ys_365_crosswalk.json is the only place that joins
+    # them, and it is read here rather than matching teams by the name a screen shows.
+    ys_to_365 = {}
+    for p in (load('ys_365_crosswalk.json') or {}).get('pairs') or []:
+        ys = str(p.get('ys_id') or '').replace('ys:', '')
+        c = str(p.get('c365') or '').replace('c365:', '')
+        if ys and c:
+            ys_to_365.setdefault(ys, c)
     doc = {'schema': 1, 'block': 'competition_standings', 'updated_at': stamp(),
            'source': '365scores web/standings, one GET per competition, Arabic names verbatim',
            'rule': ('keyed by the competition string match_channels uses; a competition whose 365 id did not '
@@ -545,7 +578,7 @@ def build_standings(only):
             rec['excluded_rows'] = excluded
             rec['excluded_reason'] = 'rows in the same stage with no groupNum (qualifier rows) - not group members'
         verify_with_ys(tables, published)
-        rec['published_table'] = compare_published(name, tables, by_name, by_league, lmap)
+        rec['published_table'] = compare_published(name, tables, by_name, by_league, lmap, ys_to_365=ys_to_365)
         doc['competitions'][name] = rec
         print('  %-32s %-9s tables=%-2d rows=%-3d excluded=%-3d published_agrees=%s' % (
             name, status, len(tables), rec['row_count'], excluded,

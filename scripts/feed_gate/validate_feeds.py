@@ -496,8 +496,12 @@ FAILING_CHECKS = frozenset({
     # the blocking set - but the run must not publish a record that claims a table and shows nothing, and a reader
     # cannot tell it from a competition whose source returned nothing.
     "ok_but_empty",
-    "stats_conflict_up",              # more disagreeing stat fields than the recorded ceiling: a decision nobody made
-    "stats_conflict_ceiling_stale",   # fewer than the ceiling: the constant has to come down in this commit
+    "stats_conflict_up",              # more disagreeing stat fields than the recorded baseline: a decision nobody made
+    # Owner 2026-12-08 (parent 16:44): "verified من غير verified_url = مرفوض في البوابة. القيمة اللي بتقول «متحقّق» من
+    # غير صفحة اتقرأت مش متحقّقة." Reads 0 on the served centre at 14:42:27Z (181 rows carry verified_url, 76 name a
+    # verified_source, and no row names a source without the page it was read on), so it starts blocking rather than
+    # reporting: there is no debt for it to hold a publish open for.
+    "verified_without_page",
     "score_read_before_end_up",       # a finished row whose score was read before the final whistle: a new one
     "score_read_before_end_ceiling_stale",  # fewer than the recorded number: the ceiling has to come down
     "goals_state_absent",             # a finished row that does not say which kind of absence it carries
@@ -561,6 +565,15 @@ REPORTING_CHECKS = frozenset({
     # and the ceiling comes down to the number that is true that evening.
     "goals_missing_up",
     "goals_missing_ceiling_stale",
+    # Owner 2026-12-08 (parent 16:44): the same shape for the stat conflict ceiling, decided the same evening. Only
+    # the falling half moves to reporting; `stats_conflict_up` stays in FAILING_CHECKS, so a rise above the dated
+    # baseline of 58 still stops the run.
+    "stats_conflict_ceiling_stale",
+    # Owner 2026-12-08 (parent 16:44): "٧٣ قايمة هدافين منشورة فاضية ومفيش ولا صف مكتوب عليه «مصدر ناقص». اعمل القاعدة
+    # اللي اتفقنا عليها: القايمة الفاضية تتنشر بسببها المكتوب، مش فاضية وخلاص." Reads 30 on the served file at
+    # 2026-12-08T14:42:27Z (73 empty lists, 43 carry a note, 30 say `parsed` with no score and no sentence), so it
+    # reports now and becomes blocking in its own commit on the first cycle it reads zero.
+    "scorers_empty_no_reason",
     # Owner 2026-12-08 (parent): "أي فحص بيشتغل لازم يكون له severity مكتوب، وإلا بيبان كأنه ناجح وهو مش شغال."
     # These are emitted by the baseline comparison and by the window and stamp checks and were in neither set, so
     # a green run still listed them in summary.unclassified. Every one of them is non-blocking today - an
@@ -601,10 +614,19 @@ def unclassified_of(results, regressions):
     return sorted(n for n in names if n and not is_blocking(n) and n not in REPORTING_CHECKS)
 
 
-# Owner 2026-12-08 (parent 07:58): 56 stat fields on 36 rows carried status conflict at 2026-12-08T05:49Z, out of
-# 4,455 stat entries (verified 823, single-source 3,576). The number moves only in a commit that moves it: an
-# increase fails as a decision nobody made, and a decrease fails until the constant comes down with it.
-STATS_CONFLICT_CEILING = 56
+# Owner 2026-12-08 (parent 16:44 EET): "البوابة مش توقف على عدّاد بيتحرك مع حجم البيانات. اللي يحجب هو قفزة فوق
+# خط أساس موثّق بتاريخه، مش رقم ثابت."
+#
+# Measured on the served file at 2026-12-08T14:42:27Z: 58 stat fields on 38 rows carried status conflict, out of
+# 4,455 stat entries. The 56 recorded at 05:49Z was already two behind the data, so the gate stood blocking on a
+# disagreement that is a documented decision (the row keeps the FotMob value and both values in sources[]) and not
+# a defect - and a gate that stops good work is worse than the defect it catches.
+#
+# The baseline is dated and the two directions are not the same thing any more:
+#   * a rise above 58 is still a decision nobody made and still stops the run (`stats_conflict_up`, FAILING);
+#   * a fall no longer stops anything: it reports `stats_conflict_ceiling_stale` so the constant comes down in a
+#     commit that says why, instead of refusing to publish a file that got better.
+STATS_CONFLICT_CEILING = 58
 
 # Owner 2026-12-08 (parent 08:43): two finished rows published a score read while the match was still being played,
 # because the state moved to finished after the whistle and the score did not move with it. The centre now writes
@@ -1914,6 +1936,44 @@ def check_match_scorers(res, rows, ctx):
                "row carries no final score (expected only before kickoff)", no_score)
 
 
+def check_scorers_empty_reason(res, rows, ctx):
+    """An empty scorer list has to say why it is empty.
+
+    Owner 2026-12-08 (parent 16:44): "٧٣ قايمة هدافين منشورة فاضية ومفيش ولا صف مكتوب عليه «مصدر ناقص». اعمل القاعدة
+    اللي اتفقنا عليها: القايمة الفاضية تتنشر بسببها المكتوب، مش فاضية وخلاص."
+
+    An empty list with nothing beside it is indistinguishable from a list nobody looked for. The app draws a fixture
+    with no scorers and no reader can tell whether the source said "no goals", the source was never read, or the
+    build dropped them. Three things count as the written reason, and nothing else does:
+      * a sentence in `note` (43 of the 73 empty lists at 14:42:27Z - the needs_review rows say what did not add up);
+      * `scorers_state: not_parsed`, which says out loud that no source has been read for this row yet;
+      * `scorers_state: parsed` with a final score that sums to zero - the 0-0 score is the reason, and inventing a
+        sentence for it would be writing a reason the source never gave.
+    What is left is the 30 rows that say `parsed`, carry no score at all and no note: the state claims the page was
+    read and nothing on the row says what it read. Those are the ones this counts.
+
+    RETURN DATE, written here so it is not remembered: the first cycle this reads zero, or 20:00 Africa/Cairo on
+    2026-12-09, whichever comes first - then it goes into FAILING_CHECKS in its own commit.
+    """
+    reasonless = []
+    for key, r in rows:
+        if not isinstance(r.get("scorers"), list) or r["scorers"]:
+            continue
+        if str(r.get("note") or "").strip():
+            continue
+        st = r.get("scorers_state")
+        if st == "not_parsed":
+            continue
+        fs = r.get("final_score")
+        if (isinstance(fs, list) and len(fs) == 2
+                and all(isinstance(x, int) and not isinstance(x, bool) for x in fs) and sum(fs) == 0):
+            continue
+        reasonless.append((key, st, fs))
+    add_error(res, "scorers_empty_no_reason", len(reasonless),
+              "a published empty scorer list carries no reason for being empty: the row has to say what the source "
+              "said (a note, or not_parsed), so an empty list is never read as 'nobody looked'", reasonless)
+
+
 def check_version_marker(directory, ctx):
     """The version marker has to move when the content moves.
 
@@ -2262,6 +2322,23 @@ def check_score_provenance(res, rows, ctx):
                 unlabelled.append("%s says %s, source_url is %s and no source_url_source says so" % (key, src, host))
     add_error(res, "score_source_url_mismatch", len(unlabelled) + len(wrong),
               "a row names one site and points at another", unlabelled + wrong)
+    # Owner 2026-12-08 (parent 16:44): "verified من غير verified_url = مرفوض في البوابة. القيمة اللي بتقول «متحقّق»
+    # من غير صفحة اتقرأت مش متحقّقة." A row that claims a second read has to carry the page it was read on: the
+    # claim is the whole value of the field, and without the url the next reader cannot tell it from a row somebody
+    # marked by hand. The centre writes score.verified_source (76 rows at 14:42:27Z) and score.verified_url (181), and
+    # a truthy score.verified - a claim shape a builder could write later - counts the same way.
+    no_page = []
+    for key, m in rows:
+        sc = m.get("score") or {}
+        v = sc.get("verified")
+        claims = (v is True
+                  or (isinstance(v, str) and v.strip().lower() not in ("", "false", "no", "0"))
+                  or bool(str(sc.get("verified_source") or "").strip()))
+        if claims and not str(sc.get("verified_url") or "").strip():
+            no_page.append(key)
+    add_error(res, "verified_without_page", len(no_page),
+              "a row says its value was verified and names no page it was verified against: 'verified' with nothing "
+              "read behind it is not a verification", no_page)
 
 
 CUSTOM = {
@@ -2277,7 +2354,7 @@ CUSTOM = {
     "competition_standings.json": [check_standings],
     "competition_scorers.json": [check_scorer_lists, check_ok_but_empty],
     "satellites.json": [check_satellites],
-    "match_scorers.json": [check_match_scorers],
+    "match_scorers.json": [check_match_scorers, check_scorers_empty_reason],
 }
 
 

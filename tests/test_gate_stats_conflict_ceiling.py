@@ -41,10 +41,15 @@ class ConflictCeiling(unittest.TestCase):
         g.check_match_stats(r, rows_with(g.STATS_CONFLICT_CEILING + 1), {})
         self.assertEqual([e["check"] for e in r["errors"]], ["stats_conflict_up"])
 
-    def test_a_drop_fails_until_the_ceiling_comes_down_with_it(self):
+    def test_a_drop_reports_and_does_not_stop_the_run(self):
+        # Owner 2026-12-08 (parent 16:44): the falling half reports. It still names itself so the constant comes
+        # down in a commit that says why, but it no longer turns a file that got better into a blocked publish.
         r = res()
         g.check_match_stats(r, rows_with(g.STATS_CONFLICT_CEILING - 1), {})
         self.assertEqual([e["check"] for e in r["errors"]], ["stats_conflict_ceiling_stale"])
+        self.assertFalse(g.is_blocking("stats_conflict_ceiling_stale"))
+        self.assertEqual(g.gate_verdict({"match_stats.json": r}, [])["ok"], True)
 
     def test_the_ceiling_is_the_number_measured_on_the_served_file(self):
-        self.assertEqual(g.STATS_CONFLICT_CEILING, 56)
+        # 58 stat fields on 38 rows, measured on the served file at 2026-12-08T14:42:27Z, out of 4,455 entries.
+        self.assertEqual(g.STATS_CONFLICT_CEILING, 58)

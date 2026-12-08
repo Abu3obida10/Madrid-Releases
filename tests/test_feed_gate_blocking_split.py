@@ -95,10 +95,16 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # catches. Both halves moved together because they are one ratchet: with only the up direction reporting,
         # the stale direction fires the moment the rows are fixed and blocks the publish it was unblocked for.
         # Return date: the first cycle goals_missing_up reads zero, or 20:00 Africa/Cairo on 2026-12-08.
-        self.assertEqual(set(V.FAILING_CHECKS), {'stats_conflict_up', 'stats_conflict_ceiling_stale',
+        # Owner 2026-12-08 (parent 16:44 EET): "البوابة مش توقف على عدّاد بيتحرك مع حجم البيانات. اللي يحجب هو قفزة
+        # فوق خط أساس موثّق بتاريخه، مش رقم ثابت." The falling half of the stat conflict ceiling left this set with
+        # the ceiling dated at today's measured 58; the rising half stays, so a jump above the recorded baseline
+        # still stops the run. `verified_without_page` joins it: a row that claims a second read and names no page is
+        # refused, and it reads zero on the served centre, so there is no debt to hold a publish open for.
+        self.assertEqual(set(V.FAILING_CHECKS), {'stats_conflict_up', 'verified_without_page',
                                                 'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
                                                 'goals_state_absent', 'ok_but_empty'})
-        for check in ('goals_missing_up', 'goals_missing_ceiling_stale'):
+        for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_ceiling_stale',
+                      'scorers_empty_no_reason'):
             self.assertIn(check, V.REPORTING_CHECKS)
             self.assertFalse(V.is_blocking(check), check)
         for check in sorted(V.FAILING_CHECKS):

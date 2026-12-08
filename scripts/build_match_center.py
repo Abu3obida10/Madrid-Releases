@@ -80,6 +80,12 @@ CHANNELS_ARRAY = os.environ.get('MATCH_CENTER_CHANNELS_ARRAY') == '1'
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 LIVE_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/match_live.json'
 TICKS_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
+# Owner 2026-12-08 (parent): the worker is the first source, not the only one. While it answers 429 the file the
+# app is actually reading is the published one on main, and that is newer than this checkout's copy, so the same
+# two files are asked for on raw before the working tree is used.
+RAW_BASE = 'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/'
+RAW_LIVE_URL = RAW_BASE + 'match_live.json'
+RAW_TICKS_URL = RAW_BASE + 'live_ticks.json'
 TIMEOUT = 30
 
 # match_scorers types -> the vocabulary match_center already uses
@@ -2803,6 +2809,18 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
 
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
     # serving a row the app cannot place. A row comes back on its own once its key carries a time.
+    # Owner 2026-12-08 (parent): a row that publishes a kickoff cannot also claim the time is unknown. The
+    # not_announced contract is written while the source has no time, and when the source announced one the claim
+    # stayed behind - eight rows carried both, so the centre served a real kickoff next to a card saying the time
+    # was not announced. The pair is broken here, where the file is written, so no upstream path can leave it.
+    for rec in out:
+        if rec.get('kickoff_utc') and (rec.get('kickoff_time_unknown')
+                                       or rec.get('kickoff_state') == 'not_announced'):
+            rec['kickoff_time_unknown'] = False
+            rec.pop('kickoff_state', None)
+            rec.pop('kickoff_reason_ar', None)
+            rec.pop('kickoff_date_unknown', None)
+            rec.pop('kickoff_date_window', None)
     held = [dict(h) for h in (prev_doc.get('held') or [])]
     usable = []
     for rec in out:
@@ -2976,17 +2994,30 @@ def main(argv=None):
             live_rows = fetch(LIVE_URL).get('rows') or []
             sources['live route'] = 'ok %d rows' % len(live_rows)
         except Exception as e:
-            sources['live route'] = 'FAILED %r' % (e,)
-            try:  # the committed mirror is a poorer source, but better than no state at all
-                live_rows = load(os.path.join(ROOT, 'match_live.json')).get('rows') or []
-                sources['live route'] = 'fell back to the committed mirror, %d rows' % len(live_rows)
+            try:
+                live_rows = fetch(RAW_LIVE_URL).get('rows') or []
+                sources['live route'] = 'worker FAILED %r, raw on main: %d rows' % (e, len(live_rows))
             except Exception as e2:
-                sources['live route'] = 'FAILED %r / mirror %r' % (e, e2)
+                try:  # the committed mirror is a poorer source, but better than no state at all
+                    live_rows = load(os.path.join(ROOT, 'match_live.json')).get('rows') or []
+                    sources['live route'] = ('worker FAILED %r / raw %r, fell back to the committed mirror, %d rows'
+                                             % (e, e2, len(live_rows)))
+                except Exception as e3:
+                    sources['live route'] = 'FAILED %r / raw %r / mirror %r' % (e, e2, e3)
         try:
             ticks = fetch(TICKS_URL).get('matches') or {}
             sources['live ticks'] = 'ok %d matches' % len(ticks)
         except Exception as e:
-            sources['live ticks'] = 'FAILED %r' % (e,)
+            try:
+                ticks = fetch(RAW_TICKS_URL).get('matches') or {}
+                sources['live ticks'] = 'worker FAILED %r, raw on main: %d matches' % (e, len(ticks))
+            except Exception as e2:
+                try:
+                    ticks = load(os.path.join(ROOT, 'live_ticks.json')).get('matches') or {}
+                    sources['live ticks'] = ('worker FAILED %r / raw %r, fell back to the committed file, %d matches'
+                                             % (e, e2, len(ticks)))
+                except Exception as e3:
+                    sources['live ticks'] = 'FAILED %r / raw %r / committed %r' % (e, e2, e3)
 
     want_array = bool(args.channels_array or CHANNELS_ARRAY)
     doc, summary = build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, now_utc(),

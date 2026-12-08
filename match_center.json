@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T12:43:10Z",
+ "updated_at": "2026-12-08T12:46:26Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -95640,7 +95640,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-13T14:00:00Z|ys:8430|ys:9850",
+   "canon": "NA|ys:8430|ys:9850",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -95686,19 +95686,16 @@
    "home_team_id_source": null,
    "kickoff_conflict": null,
    "kickoff_conflict_source": null,
-   "kickoff_date_unknown": null,
-   "kickoff_date_window": null,
    "kickoff_evidence": {
     "source_url": "https://www.skysports.com/watch/football-on-sky/competitions/championship",
     "read_at_utc": "2026-12-08T06:10:00Z",
     "note": "Sky's Championship listing for 8-9 December carries the whole round: 19:45 and 20:00 midweek, matching the centre row for row; the weekend slots 12:00/12:30/15:00/17:30 come from the played rows in the centre. Swansea-Bolton 19:45 GMT is confirmed by both clubs and the BBC."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
    "kickoff_slot_state": "impossible_slot",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": "listing_read",
+   "kickoff_source_kind": null,
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-13T14:00:00Z",
@@ -95717,14 +95714,13 @@
      "listing_day": "2026-12-13"
     }
    ],
-   "kickoff_state": "not_announced",
    "kickoff_time_unknown": true,
-   "kickoff_utc": "2026-12-13T14:00:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-13|14:00|ys:8430|ys:9850"
    ],
-   "match_key": "2026-12-13|14:00|ys:8430|ys:9850",
-   "match_key_previous": "2026-12-13|NA|ys:8430|ys:9850",
+   "match_key": "2026-12-13|NA|ys:8430|ys:9850",
+   "match_key_previous": "2026-12-13|14:00|ys:8430|ys:9850",
    "merged_keys": null,
    "minute": null,
    "minute_stale": null,
@@ -95775,7 +95771,9 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "team_id_sources": null
+   "team_id_sources": null,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
   {
    "absent": null,
@@ -128454,7 +128452,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-29T20:15:00Z|ys:8668|ys:8456",
+   "canon": "NA|ys:8668|ys:8456",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -128500,19 +128498,16 @@
    "home_team_id_source": null,
    "kickoff_conflict": null,
    "kickoff_conflict_source": null,
-   "kickoff_date_unknown": null,
-   "kickoff_date_window": null,
    "kickoff_evidence": {
     "source_url": "https://www.cpfc.co.uk/match/2645338/men/premier-league/2026-27/crystal-palace-vs-manchester-united-2026-12-13/",
     "read_at_utc": "2026-12-08T06:10:00Z",
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
    "kickoff_slot_state": "impossible_slot",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": "listing_read",
+   "kickoff_source_kind": null,
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-29T20:15:00Z",
@@ -128531,14 +128526,13 @@
      "listing_day": "2026-12-29"
     }
    ],
-   "kickoff_state": "not_announced",
    "kickoff_time_unknown": true,
-   "kickoff_utc": "2026-12-29T20:15:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-29|20:15|ys:8668|ys:8456"
    ],
-   "match_key": "2026-12-29|20:15|ys:8668|ys:8456",
-   "match_key_previous": "2026-12-29|NA|ys:8668|ys:8456",
+   "match_key": "2026-12-29|NA|ys:8668|ys:8456",
+   "match_key_previous": "2026-12-29|20:15|ys:8668|ys:8456",
    "merged_keys": null,
    "minute": null,
    "minute_stale": null,
@@ -128589,7 +128583,9 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "team_id_sources": null
+   "team_id_sources": null,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
   {
    "absent": null,
@@ -128603,7 +128599,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-29T18:00:00Z|ys:9841|ys:8655",
+   "canon": "NA|ys:9841|ys:8655",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -128649,19 +128645,16 @@
    "home_team_id_source": null,
    "kickoff_conflict": null,
    "kickoff_conflict_source": null,
-   "kickoff_date_unknown": null,
-   "kickoff_date_window": null,
    "kickoff_evidence": {
     "source_url": "https://www.skysports.com/watch/football-on-sky/competitions/championship",
     "read_at_utc": "2026-12-08T06:10:00Z",
     "note": "Sky's Championship listing for 8-9 December carries the whole round: 19:45 and 20:00 midweek, matching the centre row for row; the weekend slots 12:00/12:30/15:00/17:30 come from the played rows in the centre. Swansea-Bolton 19:45 GMT is confirmed by both clubs and the BBC."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (18:00 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
    "kickoff_slot_state": "impossible_slot",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": "listing_read",
+   "kickoff_source_kind": null,
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-29T18:00:00Z",
@@ -128680,14 +128673,13 @@
      "listing_day": "2026-12-29"
     }
    ],
-   "kickoff_state": "not_announced",
    "kickoff_time_unknown": true,
-   "kickoff_utc": "2026-12-29T18:00:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-29|18:00|ys:9841|ys:8655"
    ],
-   "match_key": "2026-12-29|18:00|ys:9841|ys:8655",
-   "match_key_previous": "2026-12-29|NA|ys:9841|ys:8655",
+   "match_key": "2026-12-29|NA|ys:9841|ys:8655",
+   "match_key_previous": "2026-12-29|18:00|ys:9841|ys:8655",
    "merged_keys": null,
    "minute": null,
    "minute_stale": null,
@@ -128738,7 +128730,9 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "team_id_sources": null
+   "team_id_sources": null,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت المعلن من المصدر (18:00 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
   {
    "absent": null,
@@ -130202,7 +130196,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-29T20:15:00Z|ys:8466|ys:8654",
+   "canon": "NA|ys:8466|ys:8654",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -130248,19 +130242,16 @@
    "home_team_id_source": null,
    "kickoff_conflict": null,
    "kickoff_conflict_source": null,
-   "kickoff_date_unknown": null,
-   "kickoff_date_window": null,
    "kickoff_evidence": {
     "source_url": "https://www.skysports.com/watch/football-on-sky/competitions/championship",
     "read_at_utc": "2026-12-08T06:10:00Z",
     "note": "Sky's Championship listing for 8-9 December carries the whole round: 19:45 and 20:00 midweek, matching the centre row for row; the weekend slots 12:00/12:30/15:00/17:30 come from the played rows in the centre. Swansea-Bolton 19:45 GMT is confirmed by both clubs and the BBC."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
    "kickoff_slot_state": "impossible_slot",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": "listing_read",
+   "kickoff_source_kind": null,
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-29T20:15:00Z",
@@ -130279,14 +130270,13 @@
      "listing_day": "2026-12-29"
     }
    ],
-   "kickoff_state": "not_announced",
    "kickoff_time_unknown": true,
-   "kickoff_utc": "2026-12-29T20:15:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-29|20:15|ys:8466|ys:8654"
    ],
-   "match_key": "2026-12-29|20:15|ys:8466|ys:8654",
-   "match_key_previous": "2026-12-29|NA|ys:8466|ys:8654",
+   "match_key": "2026-12-29|NA|ys:8466|ys:8654",
+   "match_key_previous": "2026-12-29|20:15|ys:8466|ys:8654",
    "merged_keys": null,
    "minute": null,
    "minute_stale": null,
@@ -130337,7 +130327,9 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "team_id_sources": null
+   "team_id_sources": null,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
   {
    "absent": null,
@@ -130931,7 +130923,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-30T20:15:00Z|ys:10252|ys:8650",
+   "canon": "NA|ys:10252|ys:8650",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -130977,19 +130969,16 @@
    "home_team_id_source": null,
    "kickoff_conflict": null,
    "kickoff_conflict_source": null,
-   "kickoff_date_unknown": null,
-   "kickoff_date_window": null,
    "kickoff_evidence": {
     "source_url": "https://www.cpfc.co.uk/match/2645338/men/premier-league/2026-27/crystal-palace-vs-manchester-united-2026-12-13/",
     "read_at_utc": "2026-12-08T06:10:00Z",
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
    "kickoff_slot_state": "impossible_slot",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": "listing_read",
+   "kickoff_source_kind": null,
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-30T20:15:00Z",
@@ -131008,14 +130997,13 @@
      "listing_day": "2026-12-30"
     }
    ],
-   "kickoff_state": "not_announced",
    "kickoff_time_unknown": true,
-   "kickoff_utc": "2026-12-30T20:15:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-30|20:15|ys:10252|ys:8650"
    ],
-   "match_key": "2026-12-30|20:15|ys:10252|ys:8650",
-   "match_key_previous": "2026-12-30|NA|ys:10252|ys:8650",
+   "match_key": "2026-12-30|NA|ys:10252|ys:8650",
+   "match_key_previous": "2026-12-30|20:15|ys:10252|ys:8650",
    "merged_keys": null,
    "minute": null,
    "minute_stale": null,
@@ -131066,7 +131054,9 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "team_id_sources": null
+   "team_id_sources": null,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
   {
    "absent": null,
@@ -131080,7 +131070,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-30T20:15:00Z|ys:9902|ys:8455",
+   "canon": "NA|ys:9902|ys:8455",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -131126,19 +131116,16 @@
    "home_team_id_source": null,
    "kickoff_conflict": null,
    "kickoff_conflict_source": null,
-   "kickoff_date_unknown": null,
-   "kickoff_date_window": null,
    "kickoff_evidence": {
     "source_url": "https://www.cpfc.co.uk/match/2645338/men/premier-league/2026-27/crystal-palace-vs-manchester-united-2026-12-13/",
     "read_at_utc": "2026-12-08T06:10:00Z",
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
    "kickoff_slot_state": "impossible_slot",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": "listing_read",
+   "kickoff_source_kind": null,
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-30T20:15:00Z",
@@ -131157,14 +131144,13 @@
      "listing_day": "2026-12-30"
     }
    ],
-   "kickoff_state": "not_announced",
    "kickoff_time_unknown": true,
-   "kickoff_utc": "2026-12-30T20:15:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2026-12-30|20:15|ys:9902|ys:8455"
    ],
-   "match_key": "2026-12-30|20:15|ys:9902|ys:8455",
-   "match_key_previous": "2026-12-30|NA|ys:9902|ys:8455",
+   "match_key": "2026-12-30|NA|ys:9902|ys:8455",
+   "match_key_previous": "2026-12-30|20:15|ys:9902|ys:8455",
    "merged_keys": null,
    "minute": null,
    "minute_stale": null,
@@ -131215,7 +131201,9 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "team_id_sources": null
+   "team_id_sources": null,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
   {
    "absent": null,
@@ -140731,7 +140719,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2027-01-05T20:15:00Z|ys:8472|ys:8650",
+   "canon": "NA|ys:8472|ys:8650",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -140777,19 +140765,16 @@
    "home_team_id_source": null,
    "kickoff_conflict": null,
    "kickoff_conflict_source": null,
-   "kickoff_date_unknown": null,
-   "kickoff_date_window": null,
    "kickoff_evidence": {
     "source_url": "https://www.cpfc.co.uk/match/2645338/men/premier-league/2026-27/crystal-palace-vs-manchester-united-2026-12-13/",
     "read_at_utc": "2026-12-08T06:10:00Z",
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
    "kickoff_slot_state": "impossible_slot",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": "listing_read",
+   "kickoff_source_kind": null,
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2027-01-05T20:15:00Z",
@@ -140808,14 +140793,13 @@
      "listing_day": "2027-01-05"
     }
    ],
-   "kickoff_state": "not_announced",
    "kickoff_time_unknown": true,
-   "kickoff_utc": "2027-01-05T20:15:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2027-01-05|20:15|ys:8472|ys:8650"
    ],
-   "match_key": "2027-01-05|20:15|ys:8472|ys:8650",
-   "match_key_previous": "2027-01-05|NA|ys:8472|ys:8650",
+   "match_key": "2027-01-05|NA|ys:8472|ys:8650",
+   "match_key_previous": "2027-01-05|20:15|ys:8472|ys:8650",
    "merged_keys": null,
    "minute": null,
    "minute_stale": null,
@@ -140866,7 +140850,9 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "team_id_sources": null
+   "team_id_sources": null,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
   {
    "absent": null,
@@ -142040,7 +142026,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2027-01-06T20:15:00Z|ys:8463|ys:8456",
+   "canon": "NA|ys:8463|ys:8456",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -142086,19 +142072,16 @@
    "home_team_id_source": null,
    "kickoff_conflict": null,
    "kickoff_conflict_source": null,
-   "kickoff_date_unknown": null,
-   "kickoff_date_window": null,
    "kickoff_evidence": {
     "source_url": "https://www.cpfc.co.uk/match/2645338/men/premier-league/2026-27/crystal-palace-vs-manchester-united-2026-12-13/",
     "read_at_utc": "2026-12-08T06:10:00Z",
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
    "kickoff_slot_state": "impossible_slot",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": "listing_read",
+   "kickoff_source_kind": null,
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2027-01-06T20:15:00Z",
@@ -142117,14 +142100,13 @@
      "listing_day": "2027-01-06"
     }
    ],
-   "kickoff_state": "not_announced",
    "kickoff_time_unknown": true,
-   "kickoff_utc": "2027-01-06T20:15:00Z",
+   "kickoff_utc": null,
    "legacy_keys": [
     "2027-01-06|20:15|ys:8463|ys:8456"
    ],
-   "match_key": "2027-01-06|20:15|ys:8463|ys:8456",
-   "match_key_previous": "2027-01-06|NA|ys:8463|ys:8456",
+   "match_key": "2027-01-06|NA|ys:8463|ys:8456",
+   "match_key_previous": "2027-01-06|20:15|ys:8463|ys:8456",
    "merged_keys": null,
    "minute": null,
    "minute_stale": null,
@@ -142175,7 +142157,9 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "team_id_sources": null
+   "team_id_sources": null,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
   {
    "absent": null,
@@ -143590,10 +143574,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T12:43:10Z",
+ "updated": "2026-12-08T12:46:26Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T12:43:10Z",
+  "decided_at": "2026-12-08T12:46:26Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,

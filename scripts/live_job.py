@@ -169,6 +169,72 @@ def guard_shrink(new_count, old_count, allow=False, published_stamp=None, run=No
     return None
 
 
+TICKS = os.path.join(ROOT, 'live_ticks.json')
+TICK_STATUS = {'finished': 'FT', 'live': 'LIVE', 'not_started': 'NS', 'postponed': 'POSTPONED'}
+TICK_TEXT = {'FT': 'Ended', 'LIVE': 'Live', 'NS': 'Not started', 'POSTPONED': 'Postponed'}
+
+
+def write_ticks(rows, now):
+    """Publish live_ticks.json from the rows this run read, merged over the published map.
+
+    Owner 2026-12-08 (parent): the app reads live_ticks.json for the live state and never reads match_live.json, and
+    the only writer of the tick map was the worker's poller. While the worker answers 429 the screen stood still
+    even after this job wrote a fresh match_live.json, so the fallback proved nothing. The shape is the poller's own
+    (same keys, same generated_utc), and every match already in the file keeps its row: a run adds the state it
+    read and never shrinks the map.
+    """
+    prev = load(TICKS) if os.path.exists(TICKS) else {}
+    stamp = now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000)
+    matches = dict(prev.get('matches') or {})
+    touched = 0
+    for r in rows:
+        key = r.get('canon') or r.get('match_key')
+        if not key:
+            continue
+        e = dict(matches.get(key) or {})
+        status = TICK_STATUS.get((r.get('status') or '').strip().lower())
+        if status:
+            e['status'] = status
+            e['status_text'] = TICK_TEXT.get(status)
+            e.setdefault('status_source', 'live_job')
+        if r.get('minute'):
+            e['minute'] = r.get('minute')
+            e['minute_text'] = r.get('minute')
+            e['minute_at'] = stamp
+        for src, dst in (('score_home', 'home_goals'), ('score_away', 'away_goals')):
+            if r.get(src) is not None:
+                e[dst] = r.get(src)
+        for f, v in (('held_events', 0), ('events', []), ('seen_by', []), ('shootout', None), ('stale', False),
+                     ('score_state', None), ('last_event_seq', 0), ('covered_by', {}), ('confidence', {}),
+                     ('minute', None), ('minute_text', None), ('minute_at', None)):
+            e.setdefault(f, v)
+        e.setdefault('score_source', 'ys_page')
+        if e.get('score_is_current') is None:
+            e['score_is_current'] = r.get('score_is_current')
+        e.setdefault('coverage', 'score_only')
+        if matches.get(key) != e:
+            touched += 1
+        matches[key] = e
+    keys = dict(prev.get('ticks_keys') or {})
+    keys['total'] = len(matches)
+    doc = {'schema': prev.get('schema') or 1,
+           'build': prev.get('build') or 'live_job',
+           'generated_utc': stamp,
+           'served_at_utc': stamp,
+           'served_from': 'repo',
+           'age_s': 0,
+           'stale_ms': 0,
+           'last_poll_utc': stamp,
+           'paused': False,
+           'source_degraded': [],
+           'matches': matches,
+           'ticks_keys': keys,
+           'updated': iso(now),
+           'updated_at': iso(now)}
+    dump(TICKS, doc)
+    return touched
+
+
 def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_live=False,
         allow_shrink=False):
     feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
@@ -291,6 +357,10 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         # would move it on a no-op run and hide a real change on a rebuild that kept the same rows)
         changed, stamp = save_feed(lp, out)
         print('match_live changed:', changed, '| marker', stamp)
+        # Owner 2026-12-08 (parent): the same rows are published as the tick map, because the app reads
+        # live_ticks.json and not match_live.json. A skipped run leaves both files alone: its rows are the ones
+        # already published, and a fresh generated_utc over old state would read as a live file that is not one.
+        print('live_ticks rows touched:', write_ticks(out['rows'], now))
     # ys_cards.json: fill stadium/referee only where a page printed them; create the row when it is missing. Other rows untouched.
     by_id = {str(r.get('id')): r for r in cards['rows']}
     changed = 0

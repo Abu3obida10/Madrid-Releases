@@ -83,8 +83,12 @@ jobs:
             g="$(printf '%s' "$g" | xargs)"
             [ -z "$g" ] && continue
             start=$(date +%s)
-            out=$(timeout 900 python3 $g 2>&1 </dev/null)
-            r=$?
+            # `shell: bash` runs this file as `bash -e`, so an assignment whose command failed ended the step at the
+            # first failing guard: the first two runs (48003217959 and 48003328976, 2026-12-08) printed two guards
+            # and exited 1, and the guard that failed never printed its output because it was still in $out. The
+            # `|| r=$?` is what makes this lane collect every failure instead of stopping at the first one.
+            r=0
+            out=$(timeout 900 python3 $g 2>&1 </dev/null) || r=$?
             dur=$(( $(date +%s) - start ))
             echo "::group::$g (rc=$r, ${dur}s)"
             printf '%s\n' "$out"

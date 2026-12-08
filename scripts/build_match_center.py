@@ -762,8 +762,11 @@ def tick_scorers(tick):
     out = {'home': [], 'away': []}
     for e in events:
         side = 'away' if e.get('team') == 'away' else 'home'
+        # the tick is the 365 game detail, which is the provenance match_scorers.json already publishes for the
+        # entries it backfilled from the same feed - the same label, not a new one
         out[side].append({'player': e.get('player_name') or None, 'minute': e.get('minute'),
-                          'type': 'goal', 'photo': e.get('player_photo')})
+                          'type': 'goal', 'photo': e.get('player_photo'),
+                          'state': 'live_ticks_365'})
     return out
 
 
@@ -779,8 +782,14 @@ def scorer_file_scorers(sc_row):
         if t is None:
             continue  # disallowed: not a goal
         side = 'away' if e.get('side') == 'away' else 'home'
-        out[side].append({'player': e.get('player_name_ar'), 'minute': e.get('minute'),
-                          'type': t, 'photo': e.get('photo')})
+        entry = {'player': e.get('player_name_ar'), 'minute': e.get('minute'),
+                 'type': t, 'photo': e.get('photo')}
+        # Owner 2026-12-08 (parent): every goal in match_scorers.json carries the state it was obtained by
+        # (two_source_agree | single_source_ysscores | single_source_filgoal_only) and the centre dropped it, so the
+        # card could not say where a goal came from. Copied when the source states one; never invented.
+        if e.get('state'):
+            entry['state'] = e['state']
+        out[side].append(entry)
     if not out['home'] and not out['away']:
         return None
     return out
@@ -934,6 +943,13 @@ def apply_scorers(rec, sc_row, tick):
     """
     from_file = scorer_file_scorers(sc_row)
     from_tick = tick_scorers(tick)
+    # Owner 2026-12-08 (parent): the scorer lane publishes scorers_state on every row and the centre published none
+    # of them (495 rows, all None), so a reader could not tell a match that has no goals from a match nobody parsed.
+    # The lane's own value is copied verbatim when the lane has the row; a row the lane never wrote is left absent
+    # rather than given a value the lane did not state.
+    _lane_state = str((sc_row or {}).get('scorers_state') or '').strip()
+    if _lane_state:
+        rec['scorers_state'] = _lane_state
     if from_file and from_tick:
         chosen = from_tick if named_goal_count(from_tick) > named_goal_count(from_file) else from_file
     else:
@@ -941,6 +957,20 @@ def apply_scorers(rec, sc_row, tick):
     if chosen:
         score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
         rec['scorers'] = finalise_scorers(sort_scorers(chosen), score, label=rec.get('match_key') or '')
+    else:
+        # Owner 2026-12-08 (parent): the previous published row is the base of every row, so a fixture no lane names
+        # this run keeps the goals the last build printed. Those goals were obtained by that earlier build, not by a
+        # lane in this one, and leaving them without a state asks the same question every week. They are labelled by
+        # where the value came from - carried_from_previous_centre - which is a source label and not a goal type:
+        # every entry keeps the type the previous row published for it, and no type is invented here.
+        old = rec.get('scorers')
+        if isinstance(old, dict):
+            rec['scorers'] = {k: ([dict(e) if isinstance(e, dict) else e for e in v] if isinstance(v, list) else v)
+                              for k, v in old.items()}
+            for side in ('home', 'away'):
+                for e in (rec['scorers'].get(side) or []):
+                    if isinstance(e, dict) and not e.get('state'):
+                        e['state'] = 'carried_from_previous_centre'
 
 
 def key_has_time(match_key):

@@ -638,7 +638,10 @@ def body_text(text, source=None):
 # المتوقعة اليوم."). Four items had a caption under 90 characters with the news inside the graphic. This reads
 # that graphic, and only that case: a caption with the story in it is served as it always was.
 GRAPHIC_TITLE_MAX = 90        # a caption shorter than this is not the story, the picture is
-GRAPHIC_MAX_PER_BUILD = 6     # 4 in a normal file; a cap so a busy hour cannot stall a build
+# Owner 2026-12-08 (parent): 12, not 6. Measured on the committed file that day: 112 of 240 items are
+# Telegram and 85 of them pass the caption gate, so the cap - not detection - was what held the reader at 6.
+# 12 x 8 builds a day covers 96 pictures, enough for new captions without spending the build on all 85.
+GRAPHIC_MAX_PER_BUILD = 12    # a cap so a busy hour cannot stall a build
 GRAPHIC_RING_MIN = 0.75       # how much of a circle must be team colour before it counts as a shirt number
 GRAPHIC_MIN_PLAYERS = 6       # fewer names than this is not a lineup, it is noise
 # Owner 2026-12-08 (parent): a table graphic carries names too, and the reader found 24 of them with no shirt

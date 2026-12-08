@@ -80,10 +80,48 @@ def stamp(d=None):
     return (d or now()).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+BACKOFF = (30, 90)                      # seconds before attempt 2 and 3: three attempts in all
+RETRY_STATUS = (429, 500, 502, 503, 504)
+_REFUSED = {'count': 0}                 # 429s seen in this round; two of them stop the round asking again
+
+
+def _retry_after(err):
+    try:
+        v = err.headers.get('Retry-After')
+        return min(int(v), 300) if v else None
+    except Exception:
+        return None
+
+
 def get(url):
+    """One GET, with a real backoff when the site refuses: 3 attempts, 30 s then 90 s apart, Retry-After honoured.
+
+    Owner 2026-12-08 (parent): ysscores answered 429 to this runner and the lane recorded that as "no rows today",
+    so a refused fetch looked like an empty day and the run stayed green. A refusal is not an empty day, and it is
+    also not something to hammer: two 429s in one round set _REFUSED and the round stops asking, so the run ends
+    with the reason instead of retrying every page on a server that is refusing it.
+    """
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
-    with urllib.request.urlopen(req, timeout=35) as r:
-        return r.read().decode('utf-8', 'replace')
+    started, last, made = time.time(), None, 0
+    for wait in (0,) + BACKOFF:
+        if wait:
+            time.sleep(wait)
+        made += 1
+        try:
+            with urllib.request.urlopen(req, timeout=35) as r:
+                _REFUSED['count'] = 0
+                return r.read().decode('utf-8', 'replace')
+        except Exception as e:
+            last = e
+            if getattr(e, 'code', None) not in RETRY_STATUS:
+                raise
+            if getattr(e, 'code', None) == 429:
+                _REFUSED['count'] += 1
+            pause = _retry_after(e)
+            if pause is not None:
+                time.sleep(pause)
+    raise RuntimeError('%s: %s after %d attempts in %ds'
+                       % (type(last).__name__, last, made, time.time() - started))
 
 
 def flat(page):
@@ -260,6 +298,7 @@ def write(path, obj):
 def fetch(args):
     global LAST_FETCH
     LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
+    _REFUSED['count'] = 0
     max_pages = int(args.get('--max-pages', '14'))
     dry = '--dry-run' in args
     # --verify-existing also fetches rows that already carry a channel, so a second source can
@@ -371,6 +410,10 @@ def fetch(args):
             print('  GET failed %s: %s' % (url, e))
             if not LAST_FETCH['first_error']:
                 LAST_FETCH['first_error'] = str(e)
+            if _REFUSED['count'] >= 3:
+                print('  source is refusing this runner (a whole page of 429s) - stopping this round instead of '
+                      'asking the rest of the pages')
+                break
             continue
         got += 1
         LAST_FETCH['pages'] = got
@@ -520,6 +563,7 @@ def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
         return 0
     global LAST_FETCH
     LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
+    _REFUSED['count'] = 0
     try:
         fetch({'--max-pages': str(max_pages), '--verify-existing': True})
     except SystemExit as e:

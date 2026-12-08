@@ -35,22 +35,73 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures
       - name: Channels
         run: |
-          python3 scripts/refresh_channels.py
+          # 2026-12-08 (parent): fixtures are born in the lane that owns match_channels.json. These two readers
+          # lived in refresh-channels-live, which shares group match-channels but enters it with
+          # cancel-in-progress: false while this lane enters it with true - so this lane cancelled that one every
+          # :00 and :30, about 20 s in. 13 runs, 13 cancelled, nothing published since it was split out on 12-07.
+          # They run here, before refresh_channels.py, because that script merges the rows they append.
+          # A failure is a warning, not a stopped lane: no layer is a quiet cycle.
+          if python3 scripts/forward_walk.py --served https://madrid-live.mostafahassan1582000.workers.dev --layer fixture_layer.json; then
+            echo "CHANNELS LANE: forward walk completed at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: forward walk FAILED at $(date -u +%H:%M:%SZ)"
+          fi
+          # The day listing, keyed on the site's own two ids. This reader never resolves a name: it reads the ids
+          # off the listing row and appends to pipeline/ys_day_layer.json, which refresh_channels.py merges
+          # through the same validated append path.
+          if python3 scripts/ys_day_fixtures.py --days 8; then
+            echo "CHANNELS LANE: day listing written at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: day listing FAILED at $(date -u +%H:%M:%SZ)"
+          fi
+          # Owner 2026-12-08 (parent): the step's colour was whatever the LAST script returned, so a
+          # refresh_channels.py that died stayed green as long as channels_side_order.py survived it - the same shape
+          # as push_verify comparing a folder against a file and reporting a false failure for 11 hours. Every script
+          # that must not fail now contributes to one exit code, and the counter runs before that exit so it prints
+          # on a failed run too.
+          rc=0
+          python3 scripts/refresh_channels.py || rc=1
           # 2026-12-07: data/channel_fill.json sat in the repo, correct and current, and no workflow ever ran the
           # merge, so none of its work reached a screen. It runs here, after the refresh that rewrites the file and
           # before the step that builds the broadcasts from it, so a fill in the repo is applied on every run.
-          python3 scripts/merge_channel_fill.py --write
-          python3 scripts/build_broadcasts.py --write
-          python3 scripts/channel_merge.py --write
+          python3 scripts/merge_channel_fill.py --write || rc=1
+          python3 scripts/build_broadcasts.py --write || rc=1
+          python3 scripts/channel_merge.py --write || rc=1
           # 2026-12-07: a channels row does not get its sides from the listing. The centre is what the app draws,
           # and a channel that disagrees with the row it decorates is wrong by definition: a listing published a
           # return leg's order against a first leg's date and put the channel for "home" on the other team's row.
           # This orders each row's sides, key and canon from the centre row for the same fixture, marks a row it
           # cannot match instead of guessing, and derives a canon tag from the id space (fm:102049 -> ys:102049).
-          python3 scripts/channels_side_order.py --write
+          python3 scripts/channels_side_order.py --write || rc=1
+          # Owner 2026-12-08 (parent): the centre is the authority on kickoff times, and match_channels published
+          # 17:00 as a confirmed kickoff on five fixtures whose centre row says not_announced. This copies the
+          # centre's contract onto the channel rows by team ids and withholds a time the centre does not confirm,
+          # writing the reason in kickoff_refused. It ran only in refresh-channels-live (13 runs, 13 cancelled)
+          # and in refresh-channels.yml (last run 2026-12-06 04:24Z), so no running lane applied it.
+          python3 scripts/apply_kickoff_contract.py --write || rc=1
+          # Owner 2026-12-08 (parent): 331 fixtures sat in pipeline/ys_day_layer.json and 0 of them were in
+          # match_channels.json, through six green runs. The line names that number and --require-day-layer-merge
+          # fails the step when the layer holds rows and none of them landed.
+          python3 scripts/lane_counters.py --max-hours 12 --require-day-layer-merge --step-rc "$rc" || rc=1
+          exit $rc
+      - name: Channel layer guard
+        # Owner 2026-12-08 (parent): the guard stands next to the contract. channel_ys_layer.json sat stale from
+        # 01:35Z to 08:14Z on 2026-12-06 because the lane that refreshed it stopped firing and the publish kept
+        # going out with whatever the layer last said. Warns from 4 h, refuses past 12 h: past that the layer is
+        # not describing today and publishing from it is a guess.
+        run: |
+          # Owner 2026-12-08 (parent): a guard that stops the publish and says nothing is the same as a dead guard,
+          # so the refusal prints the counter line before it exits. The counter reads the same layer and prints its
+          # age against the same limit, so the run page says how stale the layer is without anyone opening a log.
+          if python3 scripts/channel_layer_guard.py --warn-hours 4 --max-hours 12; then
+            exit 0
+          fi
+          echo "::error::CHANNELS LANE: the guard refused to publish from a stale channel layer - the counter below says how stale"
+          python3 scripts/lane_counters.py --max-hours 12
+          exit 1
       - name: Channel id gate
         # Owner 2026-12-07: the gate runs on the file the build just produced, before anything is committed,
         # so a channel_id outside the registry or a name carrying two ids that disagree fails the publish and
@@ -62,6 +113,18 @@ jobs:
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
+          # Owner 2026-12-08 (parent): a lost push reset --hard to origin/main, which threw away the layers this run
+          # had just produced. The forward walk, the day listing and the fetch state are not re-read on a retry (the
+          # network fetch is deliberately not repeated), so the retry published a base without them and the run
+          # stayed green. The carry is read off the tree, not off a hand-written list - a diff cannot miss a file a
+          # list can - with one deliberate exclusion: match_channels.json is the generated output, and the retry
+          # rebuilds it from these layers on the new base instead of overwriting the newer base with our copy.
+          keep=$(git status --porcelain | awk '{print $2}' | grep -v '^match_channels\.json$' || true)
+          rm -rf /tmp/keep && mkdir -p /tmp/keep
+          for f in $keep; do
+            if [ -f "$f" ]; then mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; fi
+          done
+          echo "CHANNELS LANE: carrying $(find /tmp/keep -type f | wc -l) file(s) through a retry"
           # 2026-12-07 06:54Z: this loop merged on a lost race after the channel steps had already run, so a mangled
           # merge was amended into the commit and published. A generated file has no merge: a lost race throws the
           # build away and re-runs the three channel steps on the new base.
@@ -69,6 +132,10 @@ jobs:
             if [ "$i" -gt 1 ]; then
               sleep $((i*5))
               git fetch -q origin main && git reset -q --hard origin/main
+              # put back every file this run produced or read, taken from the tree snapshot above
+              for f in $keep; do
+                if [ -f "/tmp/keep/$f" ]; then mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; fi
+              done
               # Owner 2026-12-07 21:10Z: the network fetch is NOT repeated here. refresh_channels.py pulls
               # ysscores 12 pages 62 s apart, so re-running it made each retry ~12 minutes and the loop could
               # not finish inside the window. What has to be redone on a new base is the merge and the order,
@@ -77,10 +144,14 @@ jobs:
               python3 scripts/build_broadcasts.py --write
               python3 scripts/channel_merge.py --write
               python3 scripts/channels_side_order.py --write
+              python3 scripts/apply_kickoff_contract.py --write
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add -A
+            # Owner 2026-12-08 (parent): the layer that produces fixtures went missing twice without a run saying
+            # so. The lane prints its own counts, so a lost layer shows on the run page.
+            python3 scripts/lane_counters.py
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "channels: 30-minute channels/commentators refresh"
             if git push origin HEAD:main; then
@@ -90,3 +161,10 @@ jobs:
           done
           echo "::error::channels lane could not push after 4 attempts"
           exit 1
+
+      # Owner 2026-12-08 (parent): a reader that has not read its source is not healthy. The day listing is now
+      # written by this lane, so its freshness is checked here. Last, and always, so a stale read turns the run red
+      # and names itself without costing a single publish. The tolerance is a number in scripts/feed_gate/limits.json.
+      - name: The day layer must have read its source recently
+        if: always()
+        run: python3 scripts/check_layer_freshness.py

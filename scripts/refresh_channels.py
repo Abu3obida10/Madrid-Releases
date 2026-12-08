@@ -6,7 +6,7 @@ Rules: never invent a channel. A row only gets a channel the table lists for the
 Existing pairs are kept. Commentator fields are not written here (owned by the commentator lane).
 Rows in the table's day with no listed broadcaster get a channel_note saying so (explicit, not empty); their channel_state is then decided with every other row, before the write.
 """
-import datetime as dt, difflib, html, json, os, re, sys, unicodedata, urllib.parse, urllib.request
+import datetime as dt, difflib, html, json, os, random, re, sys, time, unicodedata, urllib.parse, urllib.request
 import feed_stamp
 import name_corrections  # the Arabic name table, one owner for every lane that prints a name
 import team_names  # one name per team id, decided once
@@ -19,9 +19,59 @@ MONTHS = {'يناير': 1, 'فبراير': 2, 'مارس': 3, 'أبريل': 4, '�
 SA_OFFSET = 3  # Saudi time = UTC+3
 
 
+# Every source failure this run hit, newest last, so the error line at the end can say the source refused instead of
+# only that a number was zero. Owner 2026-12-08 (parent).
+SOURCE_ERRORS = []
+_JITTERED = {'done': False}
+BACKOFF = (30, 90)                      # seconds before attempt 2 and 3: three attempts in all
+RETRY_STATUS = (429, 500, 502, 503, 504)
+
+
+def source_label(url):
+    host = urllib.parse.urlsplit(url).netloc or url
+    return 'goal.com' if 'goal.com' in host else host
+
+
+def _retry_after(err):
+    try:
+        v = err.headers.get('Retry-After')
+        return min(int(v), 300) if v else None
+    except Exception:
+        return None
+
+
 def get(url):
-    r = urllib.request.Request(url, headers={'User-Agent': UA})
-    return urllib.request.urlopen(r, timeout=30).read().decode('utf-8', 'replace')
+    """One GET, jittered before the very first call and backed off when the source refuses.
+
+    Owner 2026-12-08 (parent): this is the first thing the lane asks the source for, and a refusal here ended the run
+    with no rows and a green step. Three attempts 30 s then 90 s apart, Retry-After honoured, and the final failure is
+    recorded in SOURCE_ERRORS so the run's error line can name the source instead of saying "0 written". The jitter
+    keeps this runner from arriving at goal.com at the same second as every other scheduled lane.
+    """
+    if not _JITTERED['done']:
+        _JITTERED['done'] = True
+        time.sleep(random.uniform(0, 3))
+    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    started, last, made = time.time(), None, 0
+    for wait in (0,) + BACKOFF:
+        if wait:
+            time.sleep(wait)
+        made += 1
+        try:
+            return urllib.request.urlopen(req, timeout=30).read().decode('utf-8', 'replace')
+        except Exception as e:
+            last = e
+            pause = _retry_after(e) if getattr(e, 'code', None) in RETRY_STATUS else None
+            if getattr(e, 'code', None) not in RETRY_STATUS:
+                msg = '%s -> %s: %s' % (source_label(url), type(e).__name__, e)
+                SOURCE_ERRORS.append(msg)
+                raise RuntimeError(msg)
+            if pause is not None:
+                time.sleep(pause)
+    msg = ('%s -> %s: %s after %d attempts in %ds'
+           % (source_label(url), type(last).__name__, last, made, time.time() - started))
+    SOURCE_ERRORS.append(msg)
+    raise RuntimeError(msg)
 
 
 def find_articles(home_html):
@@ -385,9 +435,15 @@ def main(argv):
     path = os.path.join(ROOT, 'match_channels.json')
     feed = json.load(open(path))
     now = dt.datetime.utcnow()
-    arts = find_articles(get(HOME))
+    home_html = get(HOME)
+    arts = find_articles(home_html)
     if not arts:
-        print('no daily table article found on', HOME); return 2
+        # Owner 2026-12-08 (parent): this return is the head of the lane. When it fires nothing downstream runs -
+        # no merge, no fetch round, no channel rows - and until now it said one line to stdout and exited 2, which
+        # the step's last-script colour turned green. Name the source and the size of what came back.
+        print('::error::no daily table article found on %s (%d bytes read) - source: %s -> the home page was read but '
+              'carries no daily-table link' % (HOME, len(home_html), source_label(HOME)))
+        return 2
     report = {}
     for day, url in sorted(arts)[-2:]:
         page = get(url)
@@ -414,6 +470,7 @@ def main(argv):
     # name: it reads the two ys ids off the listing row itself. Same contract, same validated append path, its own
     # file. It runs before the channel_state loop below, so a fixture it creates is decided with every other row.
     # Owner 2026-12-07.
+    _dl_error = None
     try:
         import fixture_layer_merge
         _dl_path = os.path.join(ROOT, 'pipeline', 'ys_day_layer.json')
@@ -439,7 +496,8 @@ def main(argv):
                      ' (no layer this cycle)' if _dl.get('absent') else ''))
             for _p in (_dl.get('problems') or [])[:10]:
                 print('  day layer refused: %s' % _p)
-    except Exception as e:  # a broken day listing must not stop the refresh that was already computed
+    except Exception as e:  # the refresh still finishes and still writes; the run fails at the end, see the return
+        _dl_error = e
         print('day layer not merged: %s' % e)
     rights = load_rights()
     for m in feed['matches']:
@@ -551,6 +609,22 @@ def main(argv):
     except Exception as e:  # a broken derive must not lose the channel rows that were just written
         print('satellite derive failed: %s' % e)
     print(json.dumps(report, ensure_ascii=False, indent=1))
+    if _dl_error is not None:
+        # Owner 2026-12-08 (parent): a swallowed exception here is how six green runs published a channels file with
+        # none of the day layer's fixtures in it. The file on disk is complete and consistent - every row that was
+        # computed is in it - so this is not a corrupt publish, it is a publish quietly missing a whole source.
+        # Failing the run is the only thing that shows that on the run page instead of in an audit a week later, and
+        # the line carries the row count and the source error, because a red line that only says "0" sends whoever
+        # reads it to the wrong file.
+        try:
+            _dl_rows = len(json.load(open(os.path.join(ROOT, 'pipeline', 'ys_day_layer.json'),
+                                         encoding='utf-8')).get('rows') or [])
+        except Exception:
+            _dl_rows = 0
+        print('::error::day layer not merged (%d rows in layer, 0 written) - %s: %s; source: %s'
+              % (_dl_rows, type(_dl_error).__name__, _dl_error,
+                 SOURCE_ERRORS[-1] if SOURCE_ERRORS else 'no source error recorded'))
+        return 1
     return 0
 
 

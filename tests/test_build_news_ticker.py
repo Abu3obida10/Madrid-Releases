@@ -899,6 +899,69 @@ class GeneralDeskSignal(unittest.TestCase):
         self.assertNotIn('bbc_arabic_sport', names)
 
 
+class HashtagIsATag(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a post whose only line is a tag published the tag as the news.
+
+    The measured shape, from PSG_Arabic_3 on 2026-12-08: the caption opens with
+    "#_لويس_انريكي_عن_سافونوف_______ | #PSG" and the answer the manager gave sits after the pipe. tidy() turns
+    the underscores into spaces, so the tag stops looking like a tag, headline() strips the bare '#', and the
+    strip carried "لويس انريكي عن سافونوف" - 22 characters of label - while the sentence that says something was
+    dropped.
+    """
+
+    CAPTION = ('🎙🇪🇸 #_لويس_انريكي_عن_سافونوف_______ | #PSG🔵🔴‌‏ ‏💬-لقد تحسّن كثيرًا في جوانب مهمة من '
+               'لعبنا، ونحن نعمل على ذلك كل يوم.')
+
+    def test_the_tag_is_gone_before_the_underscores_are_joined(self):
+        self.assertNotIn('لويس انريكي عن سافونوف |', B.clean(self.CAPTION))
+        self.assertNotIn('#', B.clean(self.CAPTION))
+
+    def test_the_headline_is_the_sentence_and_not_the_tag(self):
+        head = B.headline(B.clean(self.CAPTION))
+        self.assertTrue(head.startswith('لقد تحسّن'), head)
+        self.assertGreater(len(head), 40)
+
+    def test_the_body_carries_the_whole_post(self):
+        body = B.body_text(self.CAPTION)
+        self.assertIn('لقد تحسّن كثيرًا في جوانب مهمة من لعبنا', body)
+        self.assertIn('ونحن نعمل على ذلك كل يوم', body)
+
+    def test_a_post_that_is_only_a_tag_has_no_headline(self):
+        # and that is the honest answer: the words are a label, so the line has nothing to say. The picture the
+        # post carries is a different job, and inventing a headline from a tag is not it.
+        self.assertEqual(B.headline(B.clean('#_الاهلي_______ | #RMA')), '')
+
+
+class BodyIsThePost(unittest.TestCase):
+    """Owner 2026-12-08 (parent): the body is what the post said, and nothing the channel decorates it with.
+
+    The measured shape, from PSG_Arabic_3 and RealMadrIdArabic18 on 2026-12-08: the caption opens with an emoji,
+    a bullet dash and a tag, and closes with the channel's own signature ("@PSG_Arabic_3" between two rules). A
+    reader handed that as the story is handed the layout instead.
+    """
+
+    def test_the_body_opens_at_the_first_word(self):
+        body = B.body_text('⏰ - #_جدول_أعمال_الفريق_اليوم | #RMA - 🔴 حصة تدريبية في فالديبيباس عند الساعة 1:00.',
+                           'RealMadrIdArabic18')
+        self.assertTrue(body.startswith('حصة تدريبية'), body)
+
+    def test_the_channel_signature_is_not_part_of_the_story(self):
+        body = B.body_text('لقد تحسّن كثيرًا في جوانب مهمة من لعبنا. 🔵•••★ @PSG_Arabic_3 ★•••⚪ ━ ━ ━ ━ ━ ━',
+                           'PSG_Arabic_3')
+        self.assertNotIn('@PSG_Arabic_3', body)
+        self.assertNotIn('━', body)
+        self.assertTrue(body.endswith('لعبنا.'), body)
+
+    def test_a_bullet_dash_inside_the_post_is_glue_not_a_hyphen(self):
+        body = B.body_text('لقد تحسّن كثيرًا في جوانب مهمة من لعبنا. -أنا سعيد جدًا.', 'PSG_Arabic_3')
+        self.assertIn('لعبنا. أنا سعيد', body)
+        self.assertNotIn('-أنا', body)
+
+    def test_a_scoreline_keeps_its_hyphen(self):
+        body = B.body_text('انتهت المباراة 3-1 بعد هدف في الدقيقة 90+2.', 'x')
+        self.assertIn('3-1', body)
+
+
 class FeedDateFormats(unittest.TestCase):
     """Owner 2026-12-08 (parent): every date shape the desks actually emit, one test each, plus the shape none
     of them sends yet.

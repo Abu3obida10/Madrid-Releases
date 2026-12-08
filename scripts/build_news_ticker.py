@@ -402,6 +402,9 @@ def clean(html):
     t = re.sub(r'[\u200e\u200f\u061c\u202a-\u202e\ufe0e\ufe0f\U000E0000-\U000E007F]', ' ', t)
     t = re.sub(r'https?://\S+', ' ', t)
     t = re.sub(r'[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]+', ' ', t)
+    # Owner 2026-12-08 (parent): before tidy(), while the tag is still one token. A tag is a label, never a
+    # headline, and the line it was standing on is usually the only line the post has.
+    t = HASHTAG_RAW.sub(' ', t)
     return tidy(t)
 
 
@@ -426,6 +429,10 @@ LATIN_TERMS = (
     (r'(?<![A-Za-z])MD(?![A-Za-z])', 'ماركا'),
 )
 HASHTAG = re.compile(r'#[\w\u0600-\u06ff]+')
+# Owner 2026-12-08 (parent): the tag as the channel wrote it - "#_لويس_انريكي_عن_سافونوف_______". The pattern
+# above cannot see it, because tidy() turns the underscores into spaces first, and "# لويس انريكي" no longer
+# looks like a hashtag. Then headline() strips the bare '#' and the tag becomes the news.
+HASHTAG_RAW = re.compile(r'#[^\s|]+')
 LATIN_WORD = re.compile(r'[A-Za-z][A-Za-z0-9_.+\-]*')
 LATIN_NAME = re.compile(r'^[A-Z][a-z]+$')
 EDGE_SEPARATORS = re.compile(r'^[\s|\u2022\-\u2013\u2014:/]+|[\s|\u2022\-\u2013\u2014:/]+$')
@@ -541,6 +548,41 @@ CLAUSE_MARKS = ('\u060c', '..', '.', '\u061b', ':', '\u061f', '!')  # ، .. . ؛
 DANGLING = ('و', 'أو', 'في', 'من', 'على', 'إلى', 'عن', 'مع', 'بعد', 'قبل', 'ضد', 'أمام', 'بين', 'حتى', 'أن',
             'التي', 'الذي', 'خلال', 'حول', 'عند', 'لدى', 'منذ', 'كما', 'لكن', 'ثم', 'بعدما', 'وهو', 'وهي',
             'وهم', 'كلما')
+
+
+BODY_MAX = 600
+
+
+def body_text(text, source=None):
+    """The whole post, in the source's own words, for a reader who wants the story and not just the bar's line.
+
+    Owner 2026-12-08 (parent): the bar carries one capped line, and a quote post lost everything after its first
+    clause - "لويس انريكي عن سافونوف" was the tag, and the answer the man actually gave was never served. This
+    runs the same clean() the line runs, so the body says exactly what the post said, minus the tags, the emoji
+    and the channel's own signature: nothing here paraphrases and nothing here is a second reading of the text.
+    """
+    lines = []
+    for line in clean(text).split('\n'):
+        # a bullet or a dash is the channel's layout, not the story: the post writes "-لقد تحسّن" and the
+        # reader should not be handed the dash
+        line = re.sub(r'^[\s\-\u2013\u2014\u2022*|]+', '', line).strip()
+        line = re.sub(r'^[\u060c,]+', '', line).strip()
+        if line:
+            lines.append(line)
+    t = ' '.join(' '.join(lines).split())
+    # every post in these channels ends with the channel's own signature: "🔵•••★ @PSG_Arabic_3 ★•••⚪" and a
+    # rule of box characters under it. That is the channel signing itself, not something it reported.
+    if source:
+        i = t.find('@' + source)
+        if i > 0:
+            t = t[:i]
+    t = re.split(r'[\u2501\u2500\u2015]{3,}', t)[0]
+    t = re.sub(r'^[^0-9A-Za-z\u0600-\u06ff]+', '', t)
+    # the post writes "-أنا سعيد" as a new bullet: the dash is glue, not a hyphen between two words
+    t = re.sub(r'(?<=[.\u060c!\u061f:\s])[-\u2013\u2014](?=[^\s\d])', ' ', t)
+    t = ' '.join(t.split())
+    t = drop_empty_brackets(safe_separators(t))
+    return t[:BODY_MAX].strip().rstrip(' \u060c,;\u2022*\u2605')
 
 
 def cap_title(title):
@@ -1220,8 +1262,14 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 continue
             seen.add(key)
             iid = item_id(title)
-            items.append({'id': iid, 'title_ar': title, 'published_at': at,
-                          'source': name, 'url': ('https://t.me/%s' % post) if post else None})
+            item = {'id': iid, 'title_ar': title, 'published_at': at,
+                    'source': name, 'url': ('https://t.me/%s' % post) if post else None}
+            # Owner 2026-12-08 (parent): the line is capped for the bar, the story is not. A body no longer than
+            # the line it came from is not a body, so it rides only when it adds something to read.
+            body = body_text(text, name)
+            if len(body) > len(title) + 20:
+                item['body_ar'] = body
+            items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
     # the second layer: a feed's title is already a headline, so it skips the Telegram-only filters (a Youm7
     # headline such as "الأهلى يفتقد جهود توفيق محمد" names no sport word and would be dropped by is_sport)

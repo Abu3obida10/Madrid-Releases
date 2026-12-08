@@ -21,6 +21,14 @@ fails teaches everyone to ignore the one that matters. So the verdict is about c
   content differs   same volume of values, different values - a live snapshot, a newer build (warning)
   content lost      the served body carries fewer values than the committed one (failure)
   unparseable       one side is not JSON, so nothing can be compared (failure)
+  not measured      the worker did not answer (429, timeout, any transport failure), so nothing was compared
+
+Owner 2026-12-08 (parent): `not measured` is a third state and it is not `content lost`. The run of 2026-12-08
+printed "1434 of 1434 paths differ, 1434 of them a failure" while every one of those lines said `served 429 ...
+the worker does not answer this path` - a red verdict about a comparison that never happened. That is the lying
+green in reverse: a guard that always fails for a reason that is not the file teaches everyone to ignore it, and
+then the day it says a file really lost content nobody believes it. Exit 1 means a file failed, exit 2 means the
+check could not measure, and the two are printed in different words.
 
 Byte counts are printed as context, never as the verdict. Exit 1 only on a failure, so the run turns red for a
 served file that lost content, and stays quiet about a file that is merely newer.
@@ -39,6 +47,7 @@ WORKER = os.environ.get('MADRID_WORKER', 'https://madrid-live.mostafahassan15820
 UA = {'User-Agent': 'madrid-served-check'}
 STAMPS = ('updated_at', 'generated_at', 'generated_utc', 'refreshed_at', 'updated')
 FAILING = ('content lost', 'unparseable')
+UNMEASURED = 'not measured'
 
 
 def get(url, timeout=60):
@@ -103,10 +112,10 @@ def compare(pair):
     try:
         served = get('%s/v1/file/%s' % (WORKER, path))
     except urllib.error.HTTPError as e:
-        return (path, 'content lost', 'served %d, committed %d bytes; the worker does not answer this path'
+        return (path, UNMEASURED, 'served HTTP %d; nothing was compared, committed %d bytes'
                 % (e.code, len(local)))
     except Exception as e:  # noqa: BLE001
-        return (path, 'unparseable', 'served: %s; committed %d bytes' % (e, len(local)))
+        return (path, UNMEASURED, 'served: %s; nothing was compared, committed %d bytes' % (e, len(local)))
     sizes = 'served %d, committed %d bytes' % (len(served), len(local))
     if hashlib.sha256(served).hexdigest() == hashlib.sha256(local).hexdigest():
         return None
@@ -148,10 +157,19 @@ def main():
         print('every served path matches the committed file (%d compared)' % len(pairs))
         return 0
     failing = [r for r in rows if r[1] in FAILING]
+    unmeasured = [r for r in rows if r[1] == UNMEASURED]
     for path, verdict, detail in sorted(rows):
         print('  %-46s %-16s %s' % (path, verdict, detail))
-    print('\n%d of %d paths differ, %d of them a failure' % (len(rows), len(pairs), len(failing)))
-    return 1 if failing else 0
+    compared = len(pairs) - len(unmeasured)
+    print('\n%d of %d paths compared: %d differ, %d of them a failure; %d path(s) could not be read and were not '
+          'compared' % (compared, len(pairs), len(rows) - len(unmeasured), len(failing), len(unmeasured)))
+    if failing:
+        return 1
+    if unmeasured:
+        print('not a pass: %d path(s) were never compared because the worker did not answer - the files may be '
+              'fine, this run has no opinion' % len(unmeasured))
+        return 2
+    return 0
 
 
 if __name__ == '__main__':

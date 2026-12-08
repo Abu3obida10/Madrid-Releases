@@ -572,7 +572,7 @@ STATS_CONFLICT_CEILING = 56
 # directions fail - one more is a decision nobody made, one fewer means the ceiling has to come down in the same
 # commit. The same shape for a finished score with no goal list and no reason on it.
 SCORE_READ_BEFORE_END_CEILING = 4
-GOALS_MISSING_CEILING = 19
+GOALS_MISSING_CEILING = 3
 # A ceiling is a statement about the full feed, so the "it came down" direction only applies to a file that carries
 # at least the number of finished rows it was measured on: a three-row fixture in a test cannot prove the ceiling
 # should fall, and failing it there would teach the next reader to ignore the check. A rise still fails on any size.

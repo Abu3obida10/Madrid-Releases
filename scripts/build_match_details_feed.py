@@ -528,6 +528,11 @@ def stop_reason(field, absent, reads):
             'it' % (owner, read_txt))
 
 
+def is_a_build_stamp(field):
+    """True when the path names something this build wrote, not something a page states."""
+    return field.split('.')[0] in BUILD_METADATA
+
+
 def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
     """The row that stands when a build cannot restate a published field: the last published row, plus why.
 
@@ -541,9 +546,15 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
     # function from more than one producer and the guard found 466 rows still naming `written_at` after the first
     # filter. A build stamp is never a field a page states, whichever pass put it in the list.
     fields = [f for f in ((stopped or {}).get('fields') or []) if f not in BUILD_METADATA]
-    row = dict(prev_row or {},
-               stopped=dict(stopped or {}, fields=fields,
-                            reasons={f: stop_reason(f, absent, reads) for f in fields}))
+    row = dict(prev_row or {})
+    # Owner 2026-12-08 (parent 09:11): a stop that names no field is not a stop. On the served file the stamp
+    # filter took the stamp out of `fields` and left the block standing with an empty list on 414 of 468 rows,
+    # and the index grew 557,298 -> 947,492 bytes with the same 476 rows. The block goes with its last field.
+    if fields:
+        row['stopped'] = dict(stopped or {}, fields=fields,
+                              reasons={f: stop_reason(f, absent, reads) for f in fields})
+    else:
+        row.pop('stopped', None)
     # Owner 2026-12-08 (parent 07:47): the row carried the PREVIOUS document's absent map and only the centre
     # facts were refreshed, so a reason written for an id that has since been corrected outlived the correction
     # and sat beside the value it denied. This build's own absence record is merged in, and any reason for a
@@ -2067,6 +2078,7 @@ def main():
     probed_unread_built = 0
     probed_unread_carried = 0
     stamps_dropped_from_stops = 0
+    stamps_dropped_from_absent = 0
     probed_unread_examples = []
     unread_indexed = 0
     id_proved_unread = []
@@ -2952,16 +2964,29 @@ def main():
         # Owner 2026-12-08 (parent 08:34): a stop block carried from an earlier index names whatever that build
         # stopped on. When it names a build stamp the stop was never real: the stamp goes, and a stop left with no
         # field goes with it. Last place every row passes through, so carried and rebuilt rows are treated alike.
+        # Owner 2026-12-08 (parent 09:13): the stamp filter took `written_at` out of `stopped.fields` and left it
+        # in the row's `absent` map on ~172 rows - the same defect one layer down. A build stamp is not a field a
+        # page states, so it is not a reason a field is missing either. Removed here, the last place every row
+        # passes through, and from the per-match document below, so the two cannot disagree.
+        _abs = _r.get('absent')
+        if isinstance(_abs, dict):
+            for _f in [k for k in _abs if is_a_build_stamp(k)]:
+                _abs.pop(_f)
+                stamps_dropped_from_absent += 1
         _st = _r.get('stopped')
-        if isinstance(_st, dict) and _st.get('fields'):
-            _kept = [f for f in _st['fields'] if f not in BUILD_METADATA]
-            if len(_kept) != len(_st['fields']):
-                stamps_dropped_from_stops += len(_st['fields']) - len(_kept)
-                if _kept:
-                    _st['fields'] = _kept
-                    _st['reasons'] = {f: w for f, w in (_st.get('reasons') or {}).items() if f in _kept}
-                else:
-                    _r.pop('stopped', None)
+        if isinstance(_st, dict):
+            # Owner 2026-12-08 (parent 09:11): `and _st.get('fields')` skipped the block that was ALREADY empty -
+            # the guard only cleaned a stop it could see fields on. A block with no field is dropped here whether
+            # this build emptied it or an earlier one wrote it empty.
+            _named = _st.get('fields') or []
+            _kept = [f for f in _named if f not in BUILD_METADATA]
+            if len(_kept) != len(_named):
+                stamps_dropped_from_stops += len(_named) - len(_kept)
+            if _kept:
+                _st['fields'] = _kept
+                _st['reasons'] = {f: w for f, w in (_st.get('reasons') or {}).items() if f in _kept}
+            else:
+                _r.pop('stopped', None)
         probed_unread_carried += reconcile_probed_reasons(_r, _r.get('probed'))
         _r['coverage'] = {_f: field_state(bool((_r.get('has') or {}).get(_f)), (_r.get('absent') or {}).get(_f))
                           for _f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
@@ -3207,6 +3232,7 @@ def main():
     report_id_proved_unread(id_proved_unread, unread)
     # Owner 2026-12-08 (parent 08:19): printed every build, at 0 as well - the same rule as the line above.
     print('stops that named a build stamp: %d field(s) dropped' % stamps_dropped_from_stops)
+    print('build stamps removed from absent maps: %d reason(s) dropped' % stamps_dropped_from_absent)
     print('probed rows saying not_probed: %d built this cycle (guard refuses the write above 0) · '
           '%d carried rows reclassified to not_read_this_cycle' % (probed_unread_built, probed_unread_carried))
     if unread:

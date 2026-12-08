@@ -1052,3 +1052,27 @@ class ABuildStampIsNotAField(unittest.TestCase):
         prev_row = {'has': {'venue': True, 'written_at': True}, 'venue': {'name_latin': 'X'}}
         row = b.stopped_row(prev_row, {'fields': ['written_at', 'venue']}, {}, None, None)
         self.assertEqual((row.get('stopped') or {}).get('fields'), ['venue'])
+
+class AStopThatNamesNoFieldIsNotAStop(unittest.TestCase):
+    """Owner 2026-12-08 (parent 09:11): the served file carried 468 stop blocks, 414 of them with an empty field
+    list, and grew 557,298 -> 947,492 bytes with the same 476 rows. The block goes with its last field.
+    """
+
+    def test_a_stop_left_with_no_field_publishes_no_stop(self):
+        row = b.stopped_row({'has': {'written_at': True}}, {'fields': ['written_at']}, {}, {}, None)
+        self.assertNotIn('stopped', row)
+
+    def test_a_real_field_still_publishes_its_stop(self):
+        row = b.stopped_row({'has': {'venue': True}}, {'fields': ['written_at', 'venue']}, {}, {}, None)
+        self.assertEqual((row.get('stopped') or {}).get('fields'), ['venue'])
+
+class ABuildStampIsNotAReasonEither(unittest.TestCase):
+    """Owner 2026-12-08 (parent 09:13): the stamp filter cleaned `stopped.fields` and left the same stamp in the
+    row's `absent` map on ~172 rows. A stamp is not a field, so it is not a reason a field is missing.
+    """
+
+    def test_the_helper_knows_a_stamp(self):
+        self.assertTrue(b.is_a_build_stamp('written_at'))
+        self.assertTrue(b.is_a_build_stamp('generated_utc'))
+        self.assertFalse(b.is_a_build_stamp('venue.capacity'))
+        self.assertFalse(b.is_a_build_stamp('referee'))

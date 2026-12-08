@@ -663,11 +663,12 @@ def finish_rows(live, root):
     R.add_channel_ids(live.get('rows') or [])
 
 
-# Exit codes: 0 published, 2 the lane could not be read (nothing written, the run must fail), 3 the lane is paused or
-# empty (a paused snapshot may have been published; that is a state, not an error). They were both 2, so a step that
-# accepted a paused run accepted a blind one.
-RC_UNREADABLE = 2
-RC_PAUSED = 3
+# Exit codes, in the numbers the owner fixed on 2026-12-08 12:35Z: 0 published, 2 the lane is paused or empty (a paused
+# snapshot may have been published; that is a state, not an error, and the workflow accepts 2), 3 the lane could not be
+# read at all (nothing was written, and the workflow rejects 3). They were both 2, so a step that accepted a paused run
+# accepted a blind one.
+RC_PAUSED = 2
+RC_UNREADABLE = 3
 
 
 def main():

@@ -51,7 +51,7 @@ class InPlayByKickoff(unittest.TestCase):
 class ExitCodes(unittest.TestCase):
     def test_paused_and_unreadable_are_different_codes(self):
         self.assertNotEqual(L.RC_PAUSED, L.RC_UNREADABLE)
-        self.assertEqual(L.RC_UNREADABLE, 2)
+        self.assertEqual((L.RC_PAUSED, L.RC_UNREADABLE), (2, 3))
 
     def test_an_unreadable_lane_returns_the_unreadable_code(self):
         d = tempfile.mkdtemp()
@@ -62,13 +62,10 @@ class ExitCodes(unittest.TestCase):
         finally:
             sys.argv = old
 
-    def test_the_retry_loop_accepts_only_the_paused_code_and_an_unreadable_run_fails(self):
+    def test_the_retry_loop_accepts_the_paused_code_and_stops_on_the_unreadable_one(self):
         text = open(os.path.join(ROOT, '.github', 'workflows', 'live-lane-mirror.yml'), encoding='utf8').read()
-        self.assertIn('[ "$rc" -eq 3 ] || exit "$rc"', text)
-        self.assertNotIn('[ "$rc" -eq 2 ] || exit "$rc"', text)
-        step = text.split('- name: A lane that could not be read fails the run', 1)[1]
-        self.assertIn("steps.m.outputs.rc == '2'", step)
-        self.assertIn('exit 1', step)
+        self.assertIn('[ "$rc" -eq 2 ] || exit "$rc"', text)
+        self.assertNotIn('[ "$rc" -eq 3 ] || exit "$rc"', text)
 
 
 if __name__ == '__main__':

@@ -125,6 +125,106 @@ class ArabicGraphicTest(unittest.TestCase):
         self.assertEqual(B.graphic_players_ar('/nonexistent.jpg'), [])
 
 
+class CarryRetryTest(unittest.TestCase):
+    """A post that arrived on an earlier build is read once more, not never.
+
+    Measured 2026-12-08: mercato077/164794 (the Marca Barcelona XI) was carried into the 12:07 build, so it was
+    not in the telegram loop's queue and could never be attempted again - the one graphic that reads 19 players
+    locally got a single shot on the runner and then aged out of the channel's preview unread.
+    """
+
+    def setUp(self):
+        self._lineup = B.graphic_lineup
+        self._players = B.graphic_players
+        self._by_name = B.graphic_players_by_name
+        self._ar = B.graphic_players_ar
+        self._langs = B._tess_langs
+        B.graphic_players = lambda path, names, workdir=None: []
+        B.graphic_players_by_name = lambda path, names, workdir=None: []
+        B._tess_langs = lambda: {'eng'}
+
+    def tearDown(self):
+        B.graphic_lineup = self._lineup
+        B.graphic_players = self._players
+        B.graphic_players_by_name = self._by_name
+        B.graphic_players_ar = self._ar
+        B._tess_langs = self._langs
+
+    def _run(self, prev_items, seen):
+        def fake_lineup(post, names, counter=None, caption=None):
+            seen.append(post)
+            counter['attempted'] = counter.get('attempted', 0) + 1
+            return []
+        B.graphic_lineup = fake_lineup
+        try:
+            items, _log = B.build({}, B.dt.datetime(2026, 12, 8, 12, 7, tzinfo=B.dt.timezone.utc),
+                                  prev_items=prev_items, graphic={}, stats={})
+        finally:
+            B.graphic_lineup = self._lineup
+        return items
+
+    def _carried(self, n):
+        return [{'id': 'c%d' % i, 'title_ar': 'تشكيلة برشلونة رقم %d' % i,
+                 'published_at': '2026-12-08T11:%02d:00Z' % (10 + i), 'source': 'GOOL53',
+                 'url': 'https://t.me/GOOL53/%d' % (5700 + i)} for i in range(n)]
+
+    def test_a_carried_lineup_post_is_read_again(self):
+        seen = []
+        self._run(self._carried(1), seen)
+        self.assertEqual(seen, ['GOOL53/5700'])
+
+    def test_a_carried_poster_is_not_read(self):
+        seen = []
+        self._run([{'id': 'p1', 'title_ar': 'بوستر مانشستر سيتي', 'published_at': '2026-12-08T11:30:00Z',
+                    'source': 'GOOL53', 'url': 'https://t.me/GOOL53/5800'}], seen)
+        self.assertEqual(seen, [])
+
+    def test_the_carry_cap_is_three_a_build(self):
+        seen = []
+        self._run(self._carried(5), seen)
+        self.assertEqual(len(seen), B.GRAPHIC_CARRY_MAX)
+
+    def test_a_retried_post_is_not_retried_again(self):
+        items = self._run(self._carried(1), [])
+        self.assertTrue(items[0].get('graphic_retry_at'), items[0])
+        seen = []
+        self._run(items, seen)
+        self.assertEqual(seen, [])
+
+
+class DedupeInheritsLineup(unittest.TestCase):
+    """The lineup the picture reader pulled off a copy that loses the dupe still belongs to the story.
+
+    Measured 2026-12-08 12:07Z: GOOL53/5791 read as 9 Arabic names (7 in the app's map), and the served file
+    showed no lineup at all - the copy that carried it lost to Akhbar_Alkora/239383 in the dedupe and the lineup
+    died with it. The rule that picks the line is untouched; the keeper inherits.
+    """
+
+    def test_the_lineup_moves_to_the_copy_that_ships(self):
+        keeper = {'id': 'a', 'title_ar': 'تشكيلة برشلونة اليوم امام مانشستر سيتي من الموثوق خافي ميغيل',
+                  'published_at': '2026-12-08T09:47:03Z', 'source': 'Akhbar_Alkora',
+                  'url': 'https://t.me/Akhbar_Alkora/239383'}
+        loser = {'id': 'b', 'title_ar': 'تشكيلة برشلونة بحسب الموثوق خافي ميغيل',
+                 'published_at': '2026-12-08T10:05:00Z', 'source': 'GOOL53',
+                 'url': 'https://t.me/GOOL53/5791', 'lineup_ar': ['رافينيا', 'رودري'],
+                 'body_ar': 'التشكيلة من الرسم: رافينيا، رودري'}
+        kept, removed = B.dedupe_stories([loser, keeper])
+        self.assertEqual(removed, 1)
+        self.assertEqual([it['id'] for it in kept], ['a'])
+        self.assertEqual(kept[0]['lineup_ar'], ['رافينيا', 'رودري'])
+        self.assertEqual(kept[0]['body_ar'], 'التشكيلة من الرسم: رافينيا، رودري')
+
+    def test_a_keeper_with_its_own_lineup_keeps_it(self):
+        keeper = {'id': 'a', 'title_ar': 'تشكيلة برشلونة اليوم امام مانشستر سيتي من الموثوق خافي ميغيل',
+                  'published_at': '2026-12-08T09:47:03Z', 'source': 'Akhbar_Alkora',
+                  'url': 'https://t.me/Akhbar_Alkora/239383', 'lineup_ar': ['جوان']}
+        loser = {'id': 'b', 'title_ar': 'تشكيلة برشلونة بحسب الموثوق خافي ميغيل',
+                 'published_at': '2026-12-08T10:05:00Z', 'source': 'GOOL53',
+                 'url': 'https://t.me/GOOL53/5791', 'lineup_ar': ['رافينيا']}
+        kept, _removed = B.dedupe_stories([loser, keeper])
+        self.assertEqual(kept[0]['lineup_ar'], ['جوان'])
+
+
 class OrderTest(unittest.TestCase):
     """The cap is six pictures; which six is the whole question."""
 

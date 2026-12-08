@@ -642,6 +642,11 @@ GRAPHIC_TITLE_MAX = 90        # a caption shorter than this is not the story, th
 # Telegram and 85 of them pass the caption gate, so the cap - not detection - was what held the reader at 6.
 # 12 x 8 builds a day covers 96 pictures, enough for new captions without spending the build on all 85.
 GRAPHIC_MAX_PER_BUILD = 12    # a cap so a busy hour cannot stall a build
+# Owner 2026-12-08 (parent): a carried post is retried once, and only when its own text says it is a lineup,
+# with three a build as the ceiling. The goal is one more chance for a post that arrived on an earlier
+# build, not a second pass over the file.
+GRAPHIC_CARRY_MAX = 3
+GRAPHIC_RETRY_WORD = re.compile(r'تشكيل|formation|\bXI\b', re.IGNORECASE)
 GRAPHIC_RING_MIN = 0.75       # how much of a circle must be team colour before it counts as a shirt number
 GRAPHIC_MIN_PLAYERS = 6       # fewer names than this is not a lineup, it is noise
 # Owner 2026-12-08 (parent): a table graphic carries names too, and the reader found 24 of them with no shirt
@@ -1192,8 +1197,12 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
             words = len(_latin_lines(path, workdir)[0])
         except Exception:
             words = 0
+        # Owner 2026-12-08 (parent): the Arabic count names the post. Without it the one lineup a run read could
+        # only be guessed at from the captions; with it the line says which picture it came off.
         c.setdefault('tried', []).append({'post': post, 'image': url, 'words': words,
-                                          'players': len(players), 'named': len(named)})
+                                          'players': len(players), 'named': len(named),
+                                          'arabic': len(arabic),
+                                          'arabic_mapped': _arabic_known(arabic, names_ar) if arabic else 0})
     except Exception:
         c['errors'] = c.get('errors', 0) + 1
         return []
@@ -1972,27 +1981,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 graphic_candidates.append({'item': item, 'post': post, 'title': title, 'text': text})
             items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
-    # Owner 2026-12-08 (parent): the order the pictures are read in, decided before a single OCR pass is spent.
-    # The cap is unchanged and the filter is unchanged; only the queue is, so the six requests go to the captions
-    # that name a lineup instead of the six that happened to be posted first.
-    if graphic is not None and graphic_candidates:
-        graphic_candidates.sort(key=lambda cand: -graphic_priority(cand['title'], cand['text']))
-        for cand in graphic_candidates:
-            if graphic.get('attempted', 0) >= GRAPHIC_MAX_PER_BUILD:
-                break
-            lineup = graphic_lineup(cand['post'], names_ar or {}, graphic, caption=cand['text'])
-            if not lineup:
-                continue
-            graphic['with_lineup'] = graphic.get('with_lineup', 0) + 1
-            item = cand['item']
-            item['lineup_ar'] = lineup
-            # the app draws body_ar: a lineup that lived only in a list nobody reads is not served
-            # Owner 2026-12-08 (parent): a predicted XI is published and named as predicted - «المتوقعة» in
-            # the line itself, so nobody takes it for the confirmed eleven and calls the app a liar.
-            label = 'التشكيلة المتوقعة من الرسم: ' if PREDICTED_WORD.search(cand['text'] or '') \
-                else 'التشكيلة من الرسم: '
-            item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + label + '، '.join(lineup)
-            item['body_ar'] = item['body_ar'][:900]
+    # Owner 2026-12-08 (parent): the pictures are read after the carry, not here. A post that arrived on an
+    # earlier build never re-entered this loop, so it was never queued again: the Marca lineup was attempted
+    # once, the post aged out of the channel's twenty-post preview, and the queue below the loop never saw it.
     # the second layer: a feed's title is already a headline, so it skips the Telegram-only filters (a Youm7
     # headline such as "الأهلى يفتقد جهود توفيق محمد" names no sport word and would be dropped by is_sport)
     for src in (feeds or []):
@@ -2120,6 +2111,51 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     if carried:
         items = items + carried
         items.sort(key=lambda it: it['published_at'], reverse=True)
+    # Owner 2026-12-08 (parent): the queue is built here, after the carry, and a carried post joins it once -
+    # only when its own text says it is a lineup, at most GRAPHIC_CARRY_MAX a build, and marked so a post cannot
+    # be retried twice. The cap above is unchanged: the retries are counted inside it, not on top of it.
+    if graphic is not None and carried:
+        for it in carried:
+            title = it.get('title_ar') or ''
+            if not title or len(title) >= GRAPHIC_TITLE_MAX:
+                continue
+            if it.get('lineup_ar') or it.get('graphic_retry_at'):
+                continue
+            text = ' '.join(x for x in (title, it.get('body_ar') or '') if x)
+            if not GRAPHIC_RETRY_WORD.search(text):
+                continue
+            path = post_path(it.get('url'))
+            if not path:
+                continue
+            graphic_candidates.append({'item': it, 'post': path, 'title': title, 'text': text, 'carried': True})
+    # Owner 2026-12-08 (parent): the order the pictures are read in, decided before a single OCR pass is spent.
+    # The cap is unchanged and the filter is unchanged; only the queue is, so the requests go to the captions
+    # that name a lineup instead of the ones that happened to be posted first.
+    if graphic is not None and graphic_candidates:
+        graphic_candidates.sort(key=lambda cand: -graphic_priority(cand['title'], cand['text']))
+        carry_attempts = 0
+        for cand in graphic_candidates:
+            if graphic.get('attempted', 0) >= GRAPHIC_MAX_PER_BUILD:
+                break
+            if cand.get('carried'):
+                if carry_attempts >= GRAPHIC_CARRY_MAX:
+                    continue
+                carry_attempts += 1
+                # the mark is written before the read: a crash mid-pass must not buy the same post a second try
+                cand['item']['graphic_retry_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+            lineup = graphic_lineup(cand['post'], names_ar or {}, graphic, caption=cand['text'])
+            if not lineup:
+                continue
+            graphic['with_lineup'] = graphic.get('with_lineup', 0) + 1
+            item = cand['item']
+            item['lineup_ar'] = lineup
+            # the app draws body_ar: a lineup that lived only in a list nobody reads is not served
+            # Owner 2026-12-08 (parent): a predicted XI is published and named as predicted - «المتوقعة» in
+            # the line itself, so nobody takes it for the confirmed eleven and calls the app a liar.
+            label = 'التشكيلة المتوقعة من الرسم: ' if PREDICTED_WORD.search(cand['text'] or '') \
+                else 'التشكيلة من الرسم: '
+            item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + label + '، '.join(lineup)
+            item['body_ar'] = item['body_ar'][:900]
     # Owner 2026-12-07 (parent): one story is one line. This runs after the carry so a story already on the
     # file cannot come back as a second line from another desk, and before the cap so the cap is filled with
     # distinct stories instead of the same one five times.
@@ -2894,6 +2930,16 @@ def dedupe_stories(items, feed_names=()):
                 hit = c
                 break
         if hit:
+            # Owner 2026-12-08 (parent): a lineup the picture reader pulled off the copy that loses the dupe is
+            # still that story's lineup. Measured the same day: GOOL53/5791 (a Barcelona XI read as 9 names, 7 of
+            # them in the app's map) lost to Akhbar_Alkora/239383 and the lineup died with it - the reader worked
+            # and the served file showed nothing, which is worse than a reader that does not work. The rule that
+            # picks the line is not touched; the keeper inherits what the loser had.
+            keeper = hit['item']
+            if it.get('lineup_ar') and not keeper.get('lineup_ar'):
+                keeper['lineup_ar'] = it['lineup_ar']
+            if len(it.get('body_ar') or '') > len(keeper.get('body_ar') or ''):
+                keeper['body_ar'] = it['body_ar']
             hit['members'].append(it['id'])
             hit['sources'].add(it.get('source'))
             removed += 1

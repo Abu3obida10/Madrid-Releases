@@ -64,6 +64,28 @@ class TheBuilderThatMergesTheThreeFiles(unittest.TestCase):
         rows = T.scorers_rows([{'rank': 1, 'player_ar': 'x', 'team_ar': CITY, 'value': 3}], '365scores')
         self.assertIsNone(rows[0]['photo'])
 
+    def test_a_placeholder_is_not_a_photo(self):
+        rows = T.scorers_rows([{'rank': 1, 'player_ar': 'x', 'team_ar': CITY, 'value': 3,
+                                'photo': 'https://imgs.ysscores.com/player/48/no_player.png'}], 'ysscores')
+        self.assertIsNone(rows[0]['photo'])
+
+    def test_the_placeholder_rule_does_not_depend_on_case_or_on_the_domain(self):
+        for url in ('https://imgs.ysscores.com/player/48/NO_PLAYER.png',
+                    'https://cdn.example.com/Placeholder.png',
+                    'https://imgs.ysscores.com/player/48/no_player.png?v=2'):
+            rows = T.scorers_rows([{'rank': 1, 'player_ar': 'x', 'team_ar': CITY, 'value': 3, 'photo': url}], 'ysscores')
+            self.assertIsNone(rows[0]['photo'], url)
+
+    def test_a_real_photo_survives_the_placeholder_rule(self):
+        rows = T.scorers_rows([{'rank': 1, 'player_ar': 'x', 'team_ar': CITY, 'value': 3,
+                                'photo': 'https://images.fotmob.com/image_resources/playerimages/1.png'}], 'fotmob')
+        self.assertTrue(rows[0]['photo'].startswith('https://images.fotmob.com/'))
+
+    def test_the_derived_athlete_photo_is_not_treated_as_a_placeholder(self):
+        rows = T.scorers_rows([{'rank': 1, 'player_ar': 'x', 'player_365_id': str(HAALAND),
+                                'team_ar': CITY, 'value': 3}], '365scores')
+        self.assertEqual(rows[0]['photo'], T.ATHLETE_365 % str(HAALAND))
+
     def test_the_merged_row_shape_does_not_change_for_the_files_that_read_it(self):
         rows = T.scorers_rows([{'rank': 1, 'player_ar': 'x', 'player_365_id': str(HAALAND),
                                 'team_ar': CITY, 'value': 3}], '365scores')

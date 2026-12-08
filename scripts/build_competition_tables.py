@@ -245,6 +245,23 @@ CREST_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_lim
 # player_365_id and no photo, so the photo is derived here as well as in the builder that writes the id - this way the
 # next tables build fills it without waiting for the scorers file to be rebuilt first.
 ATHLETE_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Athletes/%s'
+# A placeholder is not a photo. ysscores answers https://imgs.ysscores.com/player/48/no_player.png for a player it has
+# no picture of, and a screen drawing that shows a grey figure where the app would otherwise draw the player's initials.
+# Owner 2026-12-08 (main): a fake image is worse than no image, so a placeholder becomes null here.
+PHOTO_PLACEHOLDERS = ('no_player', 'placeholder')
+
+
+def photo_or_none(url):
+    """A photo URL that is a placeholder is not a photo: null it, so the app draws what it draws for a null."""
+    if not url:
+        return None
+    low = str(url).strip().lower()
+    if not low:
+        return None
+    for marker in PHOTO_PLACEHOLDERS:
+        if marker in low:
+            return None
+    return str(url)
 
 
 def crest_for(cid, name, crests):
@@ -700,7 +717,8 @@ def scorers_rows(rows, source, arabic=True):
             'value': r.get('value'),
             'penalties': r.get('penalties'),
             'matches': r.get('matches'),
-            'photo': r.get('photo') or ((ATHLETE_365 % str(r['player_365_id'])) if r.get('player_365_id') else None),
+            'photo': photo_or_none(r.get('photo') or ((ATHLETE_365 % str(r['player_365_id']))
+                                                     if r.get('player_365_id') else None)),
             'source': source,
             'status': 'single_source',
         })

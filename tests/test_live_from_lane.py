@@ -1,6 +1,6 @@
 import unittest, sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
-from live_from_lane import apply_lane
+from live_from_lane import apply_lane, preseed_upcoming
 
 def row(k, **kw):
     r = {'match_key': k, 'status': 'delayed', 'minute': None, 'score_home': None, 'score_away': None,
@@ -99,6 +99,70 @@ class Shootout(unittest.TestCase):
         self.assertEqual(r['shootout'], {'home': 3, 'away': 4, 'source': 'livescore/Trp'})
         self.assertEqual(r['shootout_disagreement']['computed'], {'home': 4, 'away': 3})
         self.assertIn('published shootout', r['shootout_disagreement']['note'])
+
+
+class PreseedUpcoming(unittest.TestCase):
+    """A fixture inside the next hour is appended before kickoff, so the first tick lands on a row that exists.
+
+    Owner 2026-12-08 (parent 04:15Z): the route was only populated from lane ticks, so a fixture entered it 1.4-4.8
+    minutes AFTER kickoff (measured at commit level on 2026-12-07) and the centre showed not_started for a match in
+    play. The appended row carries no status and no score: the centre derives the state from the kickoff time.
+    """
+
+    @staticmethod
+    def _ch(key, kickoff, canon=None):
+        return {'match_key': key, 'date': kickoff[:10], 'kickoff_utc': kickoff,
+                'home_name_ar': 'أ', 'away_name_ar': 'ب', 'competition': 'دوري',
+                'canon': canon or 'ys:1|ys:2'}
+
+    def _five_then_one_later(self):
+        rows = [self._ch('2026-12-08|11:00|ys:%d|ys:%d' % (i, i + 100), '2026-12-08T11:00:00Z',
+                         'ys:%d|ys:%d' % (i, i + 100)) for i in range(1, 6)]
+        rows.append(self._ch('2026-12-08|13:00|ys:9|ys:99', '2026-12-08T13:00:00Z', 'ys:9|ys:99'))
+        return rows
+
+    def test_fixtures_inside_the_next_hour_are_added_with_no_status_and_no_score(self):
+        live = {'rows': []}
+        added = preseed_upcoming(live, '2026-12-08T10:30:00Z', self._five_then_one_later())
+        self.assertEqual(added, 5)
+        self.assertEqual(len(live['rows']), 5)
+        for r in live['rows']:
+            self.assertIsNone(r['status'])
+            self.assertNotIn('score_home', r)
+            self.assertEqual(r['state'], 'preseeded_from_channels')
+            self.assertEqual(r['kickoff_utc'], '2026-12-08T11:00:00Z')
+        self.assertEqual(live['rows'][0]['ys_home_team_id'], 1)
+
+    def test_a_second_call_adds_nothing(self):
+        rows = self._five_then_one_later()
+        live = {'rows': []}
+        self.assertEqual(preseed_upcoming(live, '2026-12-08T10:30:00Z', rows), 5)
+        self.assertEqual(preseed_upcoming(live, '2026-12-08T10:31:00Z', rows), 0)
+        self.assertEqual(len(live['rows']), 5)
+
+    def test_a_fixture_more_than_an_hour_away_is_not_added(self):
+        live = {'rows': []}
+        self.assertEqual(preseed_upcoming(live, '2026-12-08T09:00:00Z', self._five_then_one_later()), 0)
+        self.assertEqual(live['rows'], [])
+
+    def test_a_fixture_that_kicked_off_minutes_ago_is_added_inside_the_grace_window(self):
+        live = {'rows': []}
+        self.assertEqual(preseed_upcoming(live, '2026-12-08T11:03:00Z', self._five_then_one_later()), 5)
+
+    def test_a_row_already_in_the_file_is_never_replaced(self):
+        rows = self._five_then_one_later()
+        live = {'rows': [{'match_key': rows[0]['match_key'], 'status': 'live', 'minute': "12'",
+                          'score_home': 1, 'score_away': 0}]}
+        self.assertEqual(preseed_upcoming(live, '2026-12-08T10:30:00Z', rows), 4)
+        kept = [r for r in live['rows'] if r['match_key'] == rows[0]['match_key']][0]
+        self.assertEqual((kept['status'], kept['score_home']), ('live', 1))
+
+    def test_a_channel_row_without_names_is_not_appended(self):
+        rows = [self._ch('2026-12-08|11:00|ys:7|ys:8', '2026-12-08T11:00:00Z', 'ys:7|ys:8')]
+        rows[0]['home_name_ar'] = None
+        rows[0]['home'] = None
+        live = {'rows': []}
+        self.assertEqual(preseed_upcoming(live, '2026-12-08T10:30:00Z', rows), 0)
 
 
 if __name__ == '__main__': unittest.main()

@@ -30,6 +30,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CENTER = os.path.join(ROOT, 'match_center.json')
 TEST = 'tests.test_center_status_vocabulary'
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import build_match_center as bmc  # noqa: E402
+import feed_stamp  # noqa: E402
 
 
 def run_vocab_test():
@@ -47,6 +49,27 @@ def offending_keys(out):
     return keys
 
 
+def repair_rows(doc, keys, now):
+    """Return (doc, quarantined). No I/O, so the gate's decision can be tested on a document.
+
+    A row the app cannot read gets no status and a reason; a row the app already reads is left exactly as it is,
+    even when the test named it for some other reason.
+    """
+    quarantined = []
+    for r in doc.get('matches') or []:
+        if r.get('match_key') not in keys:
+            continue
+        word = r.get('status')
+        if word in bmc.APP_STATUSES:
+            continue
+        r['status_unresolved'] = (
+            'quarantined at publish time %s: the row carried status %r, which the app does not know, so it is '
+            'published with no status and this reason rather than stopping the whole file' % (now, word))
+        r['status'] = None
+        quarantined.append(r.get('match_key'))
+    return doc, quarantined
+
+
 def main():
     rc, out = run_vocab_test()
     if rc == 0:
@@ -57,24 +80,10 @@ def main():
         print('status vocabulary: failed and named no row, so this is not a row-shaped failure - stopping')
         print(out[-2000:])
         return rc
-    import build_match_center as bmc
-    import feed_stamp
     with open(CENTER, encoding='utf-8') as f:
         doc = json.load(f)
     now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    quarantined = []
-    for r in doc.get('matches') or []:
-        key = r.get('match_key')
-        if key not in keys:
-            continue
-        word = r.get('status')
-        if word in bmc.APP_STATUSES:
-            continue
-        r['status_unresolved'] = (
-            'quarantined at publish time %s: the row carried status %r, which the app does not know, so it is '
-            'published with no status and this reason rather than stopping the whole file' % (now, word))
-        r['status'] = None
-        quarantined.append(key)
+    doc, quarantined = repair_rows(doc, keys, now)
     if not quarantined:
         print('status vocabulary: failed, named %d row(s), but none of them was a status word this gate can '
               'quarantine - stopping' % len(keys))

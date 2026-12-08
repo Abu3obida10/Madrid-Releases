@@ -1,0 +1,68 @@
+"""The channels lane gets the same qualifier the centre uses, on the ids its canon carries."""
+import importlib.util
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+
+def load():
+    spec = importlib.util.spec_from_file_location(
+        'refresh_channels_under_test', os.path.join(ROOT, 'scripts', 'refresh_channels.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+RC = load()
+
+
+class TheCanonGivesTheTwoIds(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        self._real = RC.team_display_names.apply
+        self._real_shared = RC.team_display_names.shared_ids
+
+        def fake_apply(view, table=None, shared=None):
+            self.calls.append({'view': view, 'shared': shared})
+            for v in view:
+                if v.get('home_id') in (shared or ()):
+                    v['home_ar'] = 'النصر الكويتي'
+            return {'shared_ids': len(shared or []), 'qualified': 1, 'changed': 1,
+                    'unresolved': [], 'conflicts': []}
+
+        RC.team_display_names.apply = fake_apply
+        RC.team_display_names.shared_ids = lambda rows: set(
+            'ys:%s' % r[f] for r in (rows or []) for f in ('home_team_id', 'away_team_id') if r.get(f))
+
+    def tearDown(self):
+        RC.team_display_names.apply = self._real
+        RC.team_display_names.shared_ids = self._real_shared
+
+    def test_the_qualified_name_lands_in_the_field_this_lane_prints(self):
+        rows = [{'match_key': 'k', 'canon': '|ys:1|ys:2', 'home_name_ar': 'النصر', 'away_name_ar': 'الشباب',
+                 'home': 'النصر', 'away': 'الشباب'}]
+        rep = RC.apply_display_names(rows, [{'home_team_id': 1, 'away_team_id': 2}])
+        assert rows[0]['home_name_ar'] == 'النصر الكويتي'
+        assert rows[0]['away_name_ar'] == 'الشباب'
+        assert rep['changed'] == 1
+
+    def test_the_shared_set_comes_from_the_centre_rows(self):
+        rows = [{'match_key': 'k', 'canon': '|ys:1|ys:2', 'home_name_ar': 'النصر', 'away_name_ar': 'الشباب'}]
+        RC.apply_display_names(rows, [{'home_team_id': 1, 'away_team_id': 2}])
+        assert self.calls[0]['shared'] == {'ys:1', 'ys:2'}
+
+    def test_a_row_with_no_ys_id_is_left_alone_and_counted(self):
+        rows = [{'match_key': 'k', 'canon': 'n:النصر|n:الشباب', 'home_name_ar': 'النصر', 'away_name_ar': 'الشباب'}]
+        rep = RC.apply_display_names(rows, [{'home_team_id': 1, 'away_team_id': 2}])
+        assert rows[0]['home_name_ar'] == 'النصر'
+        assert rep['no_ys_id'] == 1
+        assert self.calls[0]['view'] == []
+
+    def test_no_centre_means_no_qualifier(self):
+        rows = [{'match_key': 'k', 'canon': '|ys:1|ys:2', 'home_name_ar': 'النصر', 'away_name_ar': 'الشباب'}]
+        rep = RC.apply_display_names(rows, [])
+        assert rows[0]['home_name_ar'] == 'النصر'
+        assert rep['changed'] == 0

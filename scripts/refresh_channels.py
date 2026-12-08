@@ -10,6 +10,7 @@ import datetime as dt, difflib, html, json, os, random, re, sys, time, unicodeda
 import feed_stamp
 import name_corrections  # the Arabic name table, one owner for every lane that prints a name
 import team_names  # one name per team id, decided once
+import team_display_names  # the qualifier when two team ids print one name
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
@@ -25,6 +26,38 @@ SOURCE_ERRORS = []
 _JITTERED = {'done': False}
 BACKOFF = (30, 90)                      # seconds before attempt 2 and 3: three attempts in all
 RETRY_STATUS = (429, 500, 502, 503, 504)
+
+
+def apply_display_names(rows, centre_rows):
+    """The qualifier when two team ids print one name, applied to this lane's rows.
+
+    Owner 2026-12-08 (parent): this lane printed the bare name for every id, so a card built from it said النصر
+    and did not say which club - 95 ids across centre+channels, 156 (match, side) pairs, all the same club named
+    twice on one screen. The centre is the lane that decides which ids collide, and it reads that collision set
+    from the whole feed. The ids here live in `canon` (|ys:home|ys:away) and the name in `home_name_ar` /
+    `away_name_ar`, which is not the shape the module reads, so the two are mapped onto a view instead of the
+    module being copied. A row with no ys id in its canon is counted and left alone: this lane never picks a
+    spelling to make a number go to zero, and a missing centre qualifies nothing.
+    """
+    view, pairs = [], []
+    for m in rows or []:
+        canon = (m.get('canon') or '').split('|')
+        if len(canon) >= 3 and canon[1].startswith('ys:') and canon[2].startswith('ys:'):
+            v = {'home_id': canon[1], 'away_id': canon[2],
+                 'home_ar': m.get('home_name_ar'), 'away_ar': m.get('away_name_ar')}
+            view.append(v)
+            pairs.append((m, v))
+    report = team_display_names.apply(view, shared=team_display_names.shared_ids(centre_rows or []))
+    changed = 0
+    for m, v in pairs:
+        for side in ('home', 'away'):
+            new = v.get(side + '_ar')
+            if new and new != m.get(side + '_name_ar'):
+                m[side + '_name_ar'] = new
+                changed += 1
+    return {'qualified': report.get('qualified', 0), 'shared_ids': report.get('shared_ids', 0),
+            'changed': changed, 'unresolved': len(report.get('unresolved') or []),
+            'no_ys_id': len(rows or []) - len(pairs)}
 
 
 def source_label(url):
@@ -567,6 +600,14 @@ def main(argv):
                                                     split=_split, skip=set(team_names.load()))
     print('team names taken from the centre: %d value(s) | ids the centre prints two ways: %d | ids the centre '
           'does not know: %d' % (_from_centre, len(_split), _unknown))
+    # Owner 2026-12-08 (parent): the qualifier for a name two ids share, on the same rule as the two tables above,
+    # and it runs before the mirror below copies `home_name_ar` onto `home` - so a row cannot leave with the
+    # qualified name in one field and the bare one in the other.
+    _display = apply_display_names(feed.get('matches') or [], _centre_rows)
+    print('team display names qualified in match_channels.json: %d of %d shared ids, %d name value(s) changed, '
+          '%d unresolved, %d row(s) with no ys id in canon left alone'
+          % (_display['qualified'], _display['shared_ids'], _display['changed'], _display['unresolved'],
+             _display['no_ys_id']))
     # Owner 2026-12-08 (parent): the row carries the name twice - `home_name_ar` and a plain `home` - and both
     # tables rewrite only the `*_name_ar` field, so a renamed team printed the new name beside the old one in the
     # same row. Half a row renamed is worse than a wrong row: it reads right on one screen and wrong on the next.

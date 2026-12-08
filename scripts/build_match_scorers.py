@@ -367,6 +367,18 @@ def one_own_goal(scorers, page_goals, final=None):
     return [e for i, e in enumerate(scorers) if i not in drop], len(drop)
 
 
+def _other_script(a, b):
+    """True when one name is written in Arabic and the other in Latin: one goal, two spellings.
+
+    Owner 2026-12-08 (parent): the same-minute fallback answers for an entry another source left unnamed, and for
+    the same goal under another script. It does not answer for two different players in the same printed minute -
+    stoppage time prints 90 twice, and merging those two lost a goal (Crystal Palace 2-3 Hull).
+    """
+    if not a or not b:
+        return False
+    return bool(ARABIC.search(a)) != bool(ARABIC.search(b))
+
+
 def merge_row(row, page_goals):
     """Add what the page has and the file does not, name what the file has but could not name. Returns (row, report)."""
     scorers = [dict(e) for e in (row.get('scorers') or [])]
@@ -388,9 +400,14 @@ def merge_row(row, page_goals):
                 break
         # 2. the same goal under another spelling (Arabic here, Latin there): one unused entry at that minute
         if hit is None:
+            # Owner 2026-12-08 (parent): a named entry is not this goal. Stoppage time prints the same minute
+            # twice (Crystal Palace 2-3 Hull, both home goals at 90), and merging the second into the first lost
+            # it - the page read five goals and the row kept four. The fallback is for an entry that came from
+            # another source without a name, so it only answers when the entry has none.
             same = [i for i, e in enumerate(scorers)
                     if i not in used and e.get('side') == g['side']
-                    and (e.get('type') or 'normal') in (g['type'], 'normal') and e.get('minute') == g['minute']]
+                    and (e.get('type') or 'normal') in (g['type'], 'normal') and e.get('minute') == g['minute']
+                    and (not e.get('player_name_ar') or _other_script(e.get('player_name_ar'), g.get('player')))]
             if len(same) == 1:
                 hit = same[0]
         if hit is None:

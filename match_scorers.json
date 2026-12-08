@@ -1,6 +1,6 @@
 {
  "schema": 3,
- "updated": "2026-12-08T11:29:25Z",
+ "updated": "2026-12-08T13:03:03Z",
  "note": "SHAPE: scorers is a FLAT LIST on every row and is never null (match_center.json uses an object {home:[],away:[]} instead). The list does not say why it is empty, scorers_state does: scorers_state=parsed with scorers [] means the match was parsed and has no goals; scorers_state=not_parsed with scorers [] means no source has parsed this match yet and final_score may still show goals, so a match nobody has parsed is not a match that lost its scorers. Goal scorers per finished match for the selected clubs (the favourites are always included). Merged from ysscores + FilGoal events, assists via kooora pass. Nothing is guessed: an unnamed scorer is null, an unparsed match is scorers_state not_parsed. photo is a source-hosted URL. state per scorer: two_source_agree | single_source_ysscores | single_source_filgoal_only. Join by match_key or ys_match_id/filgoal_id. | 2026-12-06: empty scorer lists backfilled from the live feed (live_ticks.json?detail=1, 365 game detail); entries added this way carry state=live_ticks_365. | 2026-12-07: 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed, and the field is a list on every row. | 2026-12-07 (schema 3): scorers_state takes a third value, needs_review - the source disagrees with itself (the centre's goal list does not add up to its own score), so the row is held for a person instead of published. The three values are parsed | not_parsed | needs_review, and no other value is written.",
  "rows": [
   {
@@ -8827,7 +8827,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals read from match_center.json at 2026-12-08T11:23:01Z: the centre already carried them and the row had none",
-   "goals_never_read": false,
    "goals_incomplete": {
     "expected": 6,
     "found": 0,
@@ -17353,9 +17352,65 @@
     2,
     3
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T11:29:14Z: the page lists 1 home and 3 away goals against a 2-3 score, so its list does not add up (fewer goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "أوليفر مكبورني",
+     "side": "away",
+     "minute": 38,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9091690117425.png",
+     "assist_ar": "ريغان سلاتر",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "سوربا توماس",
+     "side": "away",
+     "minute": 48,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5511695609704.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ريغان سلاتر",
+     "side": "away",
+     "minute": 80,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4341695595027.png",
+     "assist_ar": "أوليفر مكبورني",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "آدم وارتون",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/6081695348411.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "يورغن ستراند لارسن",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3421690285272.png",
+     "assist_ar": "كونتين تيمبير",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T13:03:03Z; 5 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
    "ys_match_id_source": "match_channels.json",
    "goals_never_read": true
@@ -23077,50 +23132,19 @@
    }
   }
  ],
- "updated_at": "2026-12-08T11:29:25Z",
+ "updated_at": "2026-12-08T13:03:03Z",
  "refresh_note": "2026-12-07 (gate): 19 goal entries dropped because no source named the player; a minute with nothing after it is not printed.\n2026-12-07 (shape): 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed. The field is a list on every row and the gate refuses a null.",
  "build": {
   "rows": 394,
-  "reached": 33,
-  "added": 0,
+  "reached": 1,
+  "added": 5,
   "named": 0,
   "deduped": 0,
-  "no_page": 4,
-  "no_events": 31,
-  "refused": 2,
-  "refused_total": 2,
-  "refused_rows": [
-   {
-    "match_key": "2026-12-04|12:30|ys:289696|ys:316494",
-    "before": {
-     "home": 0,
-     "away": 0
-    },
-    "after": {
-     "home": 0,
-     "away": 2
-    },
-    "final_score": [
-     2,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-11-29|14:05|ys:9826|ys:8667",
-    "before": {
-     "home": 0,
-     "away": 0
-    },
-    "after": {
-     "home": 1,
-     "away": 3
-    },
-    "final_score": [
-     2,
-     3
-    ]
-   }
-  ],
+  "no_page": 0,
+  "no_events": 0,
+  "refused": 0,
+  "refused_total": 0,
+  "refused_rows": [],
   "duplicates_merged": 0,
   "duplicates_report": {
    "exact": 0,
@@ -23128,14 +23152,14 @@
    "score_conflict": 0,
    "no_score": 0
   },
-  "stop": 404,
+  "stop": null,
   "coverage": {
    "rows": 394,
-   "parsed": 387,
+   "parsed": 388,
    "not_parsed": 2,
-   "needs_review": 5,
+   "needs_review": 4,
    "absent_at_source": 0,
-   "no_page": 4,
+   "no_page": 0,
    "ids_attached": 0,
    "ids_refused": 0
   },
@@ -23156,7 +23180,7 @@
   "unkeyed_reasons": {
    "no_id_in_row": 8
   },
-  "centre_legacy_keys": 553
+  "centre_legacy_keys": 563
  },
  "key_map": {}
 }

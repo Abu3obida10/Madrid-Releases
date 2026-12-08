@@ -266,5 +266,43 @@ class PublishedFile(unittest.TestCase):
                                 % (exact, total))
 
 
+class TwoGoalsInTheSamePrintedMinute(unittest.TestCase):
+    """Stoppage time prints one minute twice, and both goals are goals.
+
+    Owner 2026-12-08 (parent): Crystal Palace 2-3 Hull has both home goals printed at min="90", and merge_row's
+    "same side, same minute" fallback merged the second into the first - the page read five goals, the row kept
+    four, and the row was then refused because four does not add up to 2-3. The fallback is for an entry another
+    source left unnamed, so it only answers when the entry has no name.
+    """
+
+    PAGE = ''.join([
+        '<div class="match-event-item    goal  for-team-%s">'
+        '<a role="button" class="t-side team-%s comm_pop" event_name="هدف" event_id="%d" status="1" '
+        'player_a="%s" min="%s"></div>' % (side, side, i, n, m)
+        for i, (side, n, m) in enumerate([('b', 'أوليفر مكبورني', 38), ('b', 'سوربا توماس', 48),
+                                          ('b', 'ريغان سلاتر', 80), ('a', 'آدم وارتون', 90),
+                                          ('a', 'يورغن ستراند لارسن', 90)], start=1)])
+
+    def test_both_goals_at_90_reach_the_row(self):
+        page_goals = M.goals(self.PAGE)
+        self.assertEqual(len(page_goals), 5)
+        self.assertEqual([g['player'] for g in page_goals if g['minute'] == 90], ['آدم وارتون', 'يورغن ستراند لارسن'])
+        row, rep = M.merge_row({'match_key': 'x', 'scorers': [], 'final_score': {'home': 2, 'away': 3}}, page_goals)
+        self.assertEqual(rep['after'], {'home': 2, 'away': 3})
+        self.assertEqual(rep['added'], 5)
+        self.assertEqual(sorted(e['minute'] for e in row['scorers'] if e['side'] == 'home'), [90, 90])
+
+    def test_an_unnamed_entry_at_that_minute_is_still_the_same_goal(self):
+        # the fallback still does its own job: a tick entry with no name at 90 is the goal the page names at 90
+        page_goals = M.goals(self.PAGE)
+        row = {'match_key': 'x', 'scorers': [{'player_name_ar': None, 'side': 'home', 'minute': 90,
+                                              'type': 'normal', 'state': 'live_ticks_365'}],
+               'final_score': {'home': 2, 'away': 3}}
+        out, rep = M.merge_row(row, page_goals)
+        home90 = [e for e in out['scorers'] if e['side'] == 'home' and e['minute'] == 90]
+        self.assertEqual(len(home90), 2)
+        self.assertTrue(any(e.get('player_name_ar') == 'آدم وارتون' for e in home90))
+
+
 if __name__ == '__main__':
     unittest.main()

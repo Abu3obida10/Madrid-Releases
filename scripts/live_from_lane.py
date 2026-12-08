@@ -672,6 +672,46 @@ RC_PAUSED = 2
 RC_UNREADABLE = 3
 
 
+UNFED_PRESEED_DROP_MIN = 30
+
+
+def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN):
+    """Remove a pre-seeded row that nothing has ever fed.
+
+    Owner 2026-12-08 (parent 13:04Z): every row in a file named live must have a source feeding it. The five 11:00Z
+    Iraqi fixtures were pre-seeded from match_channels, and the lane carries none of them at all - measured at 11:04Z,
+    not one of the 175 tick rows mentioned any of their ten ids - so the served file showed matches in play with no
+    score, no minute and a read time from before kickoff. A row that has been past its kickoff for after_min minutes
+    and still carries no minute and no score is not being fed, and it is removed rather than left looking live. A row
+    with any tick evidence stays, whatever its state: this drops silence, never data.
+    """
+    try:
+        now = dt.datetime.strptime(str(now_iso)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return 0
+    keep, dropped = [], []
+    for r in live.get('rows') or []:
+        if r.get('state') != 'preseeded_from_channels':
+            keep.append(r)
+            continue
+        fed = (r.get('minute') not in (None, '') or r.get('score_home') is not None
+               or r.get('score_away') is not None or r.get('status') in ('live', 'finished', 'HT', 'postponed'))
+        try:
+            ko = dt.datetime.strptime(str(r.get('kickoff_utc') or '')[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+        except ValueError:
+            keep.append(r)
+            continue
+        if fed or (now - ko).total_seconds() < after_min * 60:
+            keep.append(r)
+        else:
+            dropped.append(r.get('match_key'))
+    if dropped:
+        live['rows'] = keep
+        print('preseed: %d row(s) dropped, past kickoff %d min with nothing ever fed them: %s'
+              % (len(dropped), after_min, ', '.join(str(k) for k in dropped[:6])))
+    return len(dropped)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--input'); ap.add_argument('--url', default=DEFAULT_URL)
@@ -722,7 +762,9 @@ def main():
             _live = json.load(open(_p, encoding='utf8'))
             _ch = list(json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
             _now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-            if preseed_upcoming(_live, _now, _ch):
+            _added = preseed_upcoming(_live, _now, _ch)
+            _dropped = drop_unfed_preseed(_live, _now)
+            if _added or _dropped:
                 finish_rows(_live, a.root)
                 _live['updated_at'] = _now
                 chp, stp = save_feed(_p, _live)
@@ -751,6 +793,7 @@ def main():
     append_missing(live, lane, now, _chrows)
     preseed_upcoming(live, now, _chrows)
     n = apply_lane(live, lane, now)
+    drop_unfed_preseed(live, now)
     # 2026-12-06 (parent 04:10Z): a row's identity is (date, home_id, away_id), not match_key. The app joins
     # the live lane onto a card by that triple, and match_live's keys are a different string shape from
     # match_channels' (slug|slug vs hash|hash): 0 of 284 keys are shared, so a key join finds nothing at all.

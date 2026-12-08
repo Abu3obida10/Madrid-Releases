@@ -1,7 +1,7 @@
 import unittest, sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 from live_from_lane import apply_lane, preseed_upcoming
-from live_from_lane import RC_PAUSED
+from live_from_lane import RC_PAUSED, drop_unfed_preseed
 
 def row(k, **kw):
     r = {'match_key': k, 'status': 'delayed', 'minute': None, 'score_home': None, 'score_away': None,
@@ -166,6 +166,44 @@ class PreseedUpcoming(unittest.TestCase):
         rows[0]['home'] = None
         live = {'rows': []}
         self.assertEqual(preseed_upcoming(live, '2026-12-08T10:30:00Z', rows), 0)
+
+
+class UnfedPreseedIsDropped(unittest.TestCase):
+    """Owner 2026-12-08 (parent 13:04Z): a row in a file named live must have a source feeding it.
+
+    The five 11:00Z Iraqi fixtures were pre-seeded from match_channels and the lane carried none of them, so the
+    served file showed matches in play with no score, no minute and a read time from before kickoff.
+    """
+
+    @staticmethod
+    def _row(key, kickoff, **kw):
+        r = {'match_key': key, 'kickoff_utc': kickoff, 'state': 'preseeded_from_channels',
+             'status': 'not_started', 'minute': None, 'score_home': None, 'score_away': None}
+        r.update(kw)
+        return r
+
+    def test_a_row_past_kickoff_that_was_never_fed_is_removed(self):
+        live = {'rows': [self._row('a', '2026-12-08T11:00:00Z')]}
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z'), 1)
+        self.assertEqual(live['rows'], [])
+
+    def test_a_row_that_has_a_minute_stays(self):
+        live = {'rows': [self._row('a', '2026-12-08T11:00:00Z', minute="37'")]}
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z'), 0)
+        self.assertEqual(len(live['rows']), 1)
+
+    def test_a_row_that_has_a_score_stays(self):
+        live = {'rows': [self._row('a', '2026-12-08T11:00:00Z', score_home=1, score_away=0)]}
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z'), 0)
+
+    def test_a_row_still_inside_the_grace_window_stays(self):
+        live = {'rows': [self._row('a', '2026-12-08T11:00:00Z')]}
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:05:00Z'), 0)
+        self.assertEqual(len(live['rows']), 1)
+
+    def test_a_row_of_another_state_is_never_dropped_here(self):
+        live = {'rows': [self._row('a', '2026-12-08T11:00:00Z', state='single_source_filgoal_only')]}
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z'), 0)
 
 
 if __name__ == '__main__': unittest.main()

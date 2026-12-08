@@ -1,6 +1,6 @@
 {
  "schema": 3,
- "updated": "2026-12-08T09:44:53Z",
+ "updated": "2026-12-08T11:29:25Z",
  "note": "SHAPE: scorers is a FLAT LIST on every row and is never null (match_center.json uses an object {home:[],away:[]} instead). The list does not say why it is empty, scorers_state does: scorers_state=parsed with scorers [] means the match was parsed and has no goals; scorers_state=not_parsed with scorers [] means no source has parsed this match yet and final_score may still show goals, so a match nobody has parsed is not a match that lost its scorers. Goal scorers per finished match for the selected clubs (the favourites are always included). Merged from ysscores + FilGoal events, assists via kooora pass. Nothing is guessed: an unnamed scorer is null, an unparsed match is scorers_state not_parsed. photo is a source-hosted URL. state per scorer: two_source_agree | single_source_ysscores | single_source_filgoal_only. Join by match_key or ys_match_id/filgoal_id. | 2026-12-06: empty scorer lists backfilled from the live feed (live_ticks.json?detail=1, 365 game detail); entries added this way carry state=live_ticks_365. | 2026-12-07: 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed, and the field is a list on every row. | 2026-12-07 (schema 3): scorers_state takes a third value, needs_review - the source disagrees with itself (the centre's goal list does not add up to its own score), so the row is held for a person instead of published. The three values are parsed | not_parsed | needs_review, and no other value is written.",
  "rows": [
   {
@@ -6368,7 +6368,7 @@
    "scorers_complete": true,
    "audit_source": "filgoal.com/matches/380194 event log: 2 home (الداخلية) + 2 away (طنطا); ys lists four away goals in a 2-2 and is wrong on this match (read 2026-12-05 13:18 EET)",
    "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T09:38:17Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published",
+   "note": "held for review at 2026-12-08T11:23:02Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published",
    "goals_never_read": false,
    "goals_incomplete": {
     "expected": 4,
@@ -8763,9 +8763,70 @@
     1,
     4
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "the score was corrected to 1-4 from [1, 4] and the list on this row does not add up to it",
+   "scorers": [
+    {
+     "player_name_ar": "Paul Ngongo",
+     "side": "home",
+     "minute": 12,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/228353",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "Joshua Kitolano",
+     "side": "away",
+     "minute": 3,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/77166",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "Andreas Helmersen",
+     "side": "away",
+     "minute": 82,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/77034",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "Jens Hauge",
+     "side": "away",
+     "minute": 85,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/66848",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "Patrick Berg",
+     "side": "away",
+     "minute": 88,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/77088",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-08T11:23:01Z: the centre already carried them and the row had none",
    "goals_never_read": false,
    "goals_incomplete": {
     "expected": 6,
@@ -8789,7 +8850,8 @@
     2,
     4
    ],
-   "score_correction_note_ar": "الصح 1-4 لأوليسوند، مش 2-4. الهدف البيتي التاني (54'، ماركوس ريد) معلَّم على الصفحة «هدف ملغي»، والـ2-4 المنشور كان قراية حية في الدقيقة ~85 قبل إلغاء الهدف. قايمة الأهداف المنشورة (1-4) هي الصح أصلًا."
+   "score_correction_note_ar": "الصح 1-4 لأوليسوند، مش 2-4. الهدف البيتي التاني (54'، ماركوس ريد) معلَّم على الصفحة «هدف ملغي»، والـ2-4 المنشور كان قراية حية في الدقيقة ~85 قبل إلغاء الهدف. قايمة الأهداف المنشورة (1-4) هي الصح أصلًا.",
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8678|ys:8667",
@@ -17292,7 +17354,7 @@
     3
    ],
    "scorers": [],
-   "note": "held for review at 2026-12-08T09:44:41Z: the page lists 1 home and 3 away goals against a 2-3 score, so its list does not add up (fewer goals than the score) and none of it is published",
+   "note": "held for review at 2026-12-08T11:29:14Z: the page lists 1 home and 3 away goals against a 2-3 score, so its list does not add up (fewer goals than the score) and none of it is published",
    "scorers_state": "needs_review",
    "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
    "ys_match_id_source": "match_channels.json",
@@ -23015,12 +23077,12 @@
    }
   }
  ],
- "updated_at": "2026-12-08T09:44:53Z",
+ "updated_at": "2026-12-08T11:29:25Z",
  "refresh_note": "2026-12-07 (gate): 19 goal entries dropped because no source named the player; a minute with nothing after it is not printed.\n2026-12-07 (shape): 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed. The field is a list on every row and the gate refuses a null.",
  "build": {
   "rows": 394,
-  "reached": 34,
-  "added": 6,
+  "reached": 33,
+  "added": 0,
   "named": 0,
   "deduped": 0,
   "no_page": 4,
@@ -23069,9 +23131,9 @@
   "stop": 404,
   "coverage": {
    "rows": 394,
-   "parsed": 386,
+   "parsed": 387,
    "not_parsed": 2,
-   "needs_review": 6,
+   "needs_review": 5,
    "absent_at_source": 0,
    "no_page": 4,
    "ids_attached": 0,
@@ -23094,7 +23156,7 @@
   "unkeyed_reasons": {
    "no_id_in_row": 8
   },
-  "centre_legacy_keys": 558
+  "centre_legacy_keys": 553
  },
  "key_map": {}
 }

@@ -115,6 +115,7 @@ jobs:
       # previous panels published and warns; it does not stop the standings. Its own guard keeps it to one build
       # every six hours, because the cup numbers move in weeks while this job wakes every ten minutes.
       - name: Cup panels, six-hourly and never fatal
+        id: cup
         continue-on-error: true
         run: |
           SKIP=$(python3 -c "import json,datetime as D;d=json.load(open('cup_panels_rendered.json'));t=D.datetime.strptime(d['generated_at'],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=D.timezone.utc);print(1 if (D.datetime.now(D.timezone.utc)-t).total_seconds()<21600 else 0)" 2>/dev/null || echo 0)
@@ -123,8 +124,12 @@ jobs:
             exit 0
           fi
           python3 scripts/build_cup_panels.py --write
+          # 2026-12-08: a run whose standings were fresh skipped the commit step, so a panel file built here was
+          # thrown away with the checkout (written at 09:44Z, never on main). The commit step below runs when this
+          # step wrote its file, whatever the standings guard said.
+          echo "built=1" >> "$GITHUB_OUTPUT"
       - name: State, check, commit, push
-        if: steps.fresh.outputs.skip != '1'
+        if: steps.fresh.outputs.skip != '1' || steps.cup.outputs.built == '1'
         run: |
           set -euo pipefail
           python3 scripts/make_state.py

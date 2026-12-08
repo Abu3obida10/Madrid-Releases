@@ -1,10 +1,10 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-08T18:25:38Z",
- "centre_updated_at": "2026-12-08T18:25:24Z",
+ "updated_at": "2026-12-08T19:41:06Z",
+ "centre_updated_at": "2026-12-08T19:40:08Z",
  "source_stamps": {
-  "match_center.json": "2026-12-08T18:25:24Z",
+  "match_center.json": "2026-12-08T19:40:08Z",
   "ys_match_page.json": "2026-12-05T12:33:12Z",
   "fotmob_match_ids.json": "2026-12-07T23:31:47Z"
  },
@@ -59,16 +59,16 @@
    "no_source": 10
   },
   "referee": {
-   "probed_empty": 104,
+   "probed_empty": 103,
    "not_read_this_cycle": 141,
-   "no_source": 85,
-   "removed_unwitnessed": 19
+   "removed_unwitnessed": 20,
+   "no_source": 85
   },
   "round": {
    "probed_empty": 31,
    "removed_unwitnessed": 20,
-   "no_source": 58,
-   "not_read_this_cycle": 8
+   "no_source": 57,
+   "not_read_this_cycle": 9
   },
   "coaches": {
    "probed_empty": 14,
@@ -80,9 +80,9 @@
    "no_team_id": 525
   },
   "h2h": {
-   "probed_empty": 39,
-   "removed_unwitnessed": 80,
-   "not_read_this_cycle": 443
+   "probed_empty": 43,
+   "removed_unwitnessed": 90,
+   "not_read_this_cycle": 429
   },
   "stats": {
    "not_played": 394,
@@ -714,7 +714,7 @@
     "state": "published"
    },
    "stats": {
-    "fixtures": 20,
+    "fixtures": 21,
     "with_field": 17,
     "state": "published"
    },
@@ -1482,12 +1482,12 @@
   },
   "دوري الدرجة الأولى الإنجليزي": {
    "venue": {
-    "fixtures": 19,
+    "fixtures": 22,
     "with_field": 24,
     "state": "published"
    },
    "referee": {
-    "fixtures": 19,
+    "fixtures": 22,
     "with_field": 24,
     "state": "published"
    },
@@ -1507,7 +1507,7 @@
     "state": "published"
    },
    "h2h": {
-    "fixtures": 12,
+    "fixtures": 20,
     "with_field": 12,
     "state": "published"
    },
@@ -1539,12 +1539,12 @@
   },
   "دوري أبطال أوروبا": {
    "venue": {
-    "fixtures": 18,
+    "fixtures": 20,
     "with_field": 21,
     "state": "published"
    },
    "referee": {
-    "fixtures": 18,
+    "fixtures": 20,
     "with_field": 18,
     "state": "published"
    },
@@ -1564,7 +1564,7 @@
     "state": "published"
    },
    "h2h": {
-    "fixtures": 6,
+    "fixtures": 12,
     "with_field": 4,
     "state": "published"
    },
@@ -10137,7 +10137,7 @@
    },
    "has_city": true,
    "absent": {
-    "referee": "probed_empty",
+    "referee": "removed_unwitnessed",
     "stats": "not_played"
    },
    "conflicts": 0,
@@ -10156,6 +10156,31 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
+   },
+   "stopped": {
+    "fields": [
+     "goals_witness.rule",
+     "goals_witness.state"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "goals_witness.rule": "this build rebuilt goals_witness and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "goals_witness.state": "this build rebuilt goals_witness and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
+    }
+   },
+   "score": {},
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "goals_witness.rule",
+     "goals_witness.state",
+     "referee"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
    }
   },
   "2027-01-07|20:00|ys:10260|ys:10261": {
@@ -25769,7 +25794,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-08T18:22:18Z",
+    "as_of": "2026-12-08T19:37:12Z",
     "source": "live-lane/unstated"
    },
    "coverage": {
@@ -27082,8 +27107,8 @@
    },
    "score": {
     "home": 1,
-    "away": 0,
-    "as_of": "2026-12-08T18:22:21Z",
+    "away": 2,
+    "as_of": "2026-12-08T19:37:14Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -27124,7 +27149,7 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
@@ -27155,8 +27180,19 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
     }
+   },
+   "dropped": {
+    "fields": [
+     "h2h",
+     "referee.name_latin"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
    }
   },
   "2026-12-08|19:45|ys:10172|ys:8602": {
@@ -27180,7 +27216,7 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
@@ -27210,13 +27246,26 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
     }
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "h2h",
+     "referee.name_latin",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-08|19:45|ys:10003|ys:8559": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -27239,14 +27288,14 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "first_read.why": "the sources read this cycle (lineup file) do not state first_read at all",
     "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "absent_dropped.referee.name_latin": "the sources read this cycle (no source at all) do not state absent_dropped at all"
    },
@@ -27274,12 +27323,26 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "h2h"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_dropped": {
+    "coaches": "the sources read this cycle state no coaches for this fixture, so the value the previous build published is not restated without a source that states it"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-08|19:45|ys:10004|ys:8657": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -27302,7 +27365,7 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
@@ -27333,8 +27396,19 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
     }
+   },
+   "dropped": {
+    "fields": [
+     "h2h",
+     "referee.name_latin"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
    }
   },
   "2026-12-08|19:45|ys:8659|ys:8344": {
@@ -27359,14 +27433,14 @@
    "absent": {
     "round": "not_read_this_cycle",
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
     "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "first_read.why": "the sources read this cycle (lineup file) do not state first_read at all",
     "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "absent_dropped.referee.name_latin": "the sources read this cycle (no source at all) do not state absent_dropped at all"
    },
@@ -27395,13 +27469,28 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "h2h",
+     "referee.name_latin"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_dropped": {
+    "coaches": "the sources read this cycle state no coaches for this fixture, so the value the previous build published is not restated without a source that states it"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-08|20:00|ys:8658|ys:9817": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -27424,7 +27513,7 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
@@ -27455,8 +27544,19 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
     }
+   },
+   "dropped": {
+    "fields": [
+     "h2h",
+     "referee.name_latin"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
    }
   },
   "2026-12-08|20:00|ys:8654|ys:8549": {
@@ -27480,7 +27580,7 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
@@ -27505,11 +27605,11 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
     }
    },
    "key_mismatch": null,
@@ -27526,7 +27626,22 @@
     "teams": "present",
     "players": "present"
    },
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "h2h",
+     "referee.name_latin",
+     "status_365.status_id",
+     "status_365.value",
+     "venue.capacity",
+     "venue.country_code"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-08|20:00|ys:10252|ys:9847": {
    "competition_ar": "دوري أبطال أوروبا",
@@ -27549,13 +27664,13 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "first_read.why": "the sources read this cycle (lineup file) do not state first_read at all",
     "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all"
    },
    "conflicts": 0,
@@ -27582,12 +27697,26 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "h2h"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_dropped": {
+    "coaches": "the sources read this cycle state no coaches for this fixture, so the value the previous build published is not restated without a source that states it"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-08|20:00|ys:8686|ys:9768": {
    "competition_ar": "دوري أبطال أوروبا",
@@ -27610,7 +27739,7 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "probed_empty",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty"
@@ -27653,14 +27782,14 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "first_read.why": "the sources read this cycle (lineup file) do not state first_read at all",
     "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "absent_dropped.referee.name_latin": "the sources read this cycle (no source at all) do not state absent_dropped at all"
    },
@@ -27688,12 +27817,26 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "h2h"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_dropped": {
+    "coaches": "the sources read this cycle state no coaches for this fixture, so the value the previous build published is not restated without a source that states it"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-08|20:00|ys:8563|ys:8637": {
    "competition_ar": "دوري أبطال أوروبا",
@@ -27716,7 +27859,7 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "probed_empty",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty"
@@ -27759,7 +27902,7 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "probed_empty",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty"
@@ -27802,7 +27945,7 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "probed_empty",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty"
@@ -29761,7 +29904,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-08T18:22:07Z",
+    "as_of": "2026-12-08T18:40:10Z",
     "source": "live-lane/unstated"
    },
    "dropped": {
@@ -29858,9 +30001,9 @@
     }
    },
    "score": {
-    "home": 0,
+    "home": 2,
     "away": 0,
-    "as_of": "2026-12-08T18:22:23Z",
+    "as_of": "2026-12-08T19:37:16Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -29943,7 +30086,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-08T18:22:09Z",
+    "as_of": "2026-12-08T18:40:12Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -30024,7 +30167,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-08T18:22:11Z",
+    "as_of": "2026-12-08T18:40:15Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -30190,7 +30333,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-08T18:19:40Z",
+    "as_of": "2026-12-08T18:25:31Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -30277,7 +30420,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-08T18:19:42Z",
+    "as_of": "2026-12-08T18:25:33Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -30600,14 +30743,14 @@
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "not_read_this_cycle",
+    "h2h": "removed_unwitnessed",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "first_read.why": "the sources read this cycle (lineup file) do not state first_read at all",
     "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "absent_dropped.referee.name_latin": "the sources read this cycle (no source at all) do not state absent_dropped at all"
    },
@@ -30635,12 +30778,26 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "h2h"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_dropped": {
+    "coaches": "the sources read this cycle state no coaches for this fixture, so the value the previous build published is not restated without a source that states it"
+   },
+   "absent_reason": {
+    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-09|17:45|ys:6019|ys:9728": {
    "competition_ar": "دوري أبطال أوروبا",
@@ -30782,7 +30939,7 @@
    },
    "has_city": false,
    "absent": {
-    "round": "no_source",
+    "round": "not_read_this_cycle",
     "form": "no_team_id",
     "h2h": "probed_empty",
     "stats": "not_played",

@@ -30,6 +30,19 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 P = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1'
 ALLSCORES = 'https://webws.365scores.com/web/games/allscores/?' + P + '&startDate=%s&endDate=%s'
 
+# Pairs checked by hand on the 365scores competitor pages: the same club under the same Arabic name in both feeds,
+# for teams whose fixtures never produced a kickoff vote. (ys id, 365 competitor id, name, competition)
+PINNED = [
+    ('ys:8370', '174', 'رايو فاييكانو', 'الدوري الإسباني'),
+    ('ys:9800', '762', 'سانت ميرين', 'الدوري الإسكتلندي الممتاز'),
+    ('ys:10212', '892', 'ماريتيمو', 'الدوري البرتغالي'),
+    ('ys:158085', '927', 'آروكا', 'الدوري البرتغالي'),
+    ('ys:8622', '957', 'قونيا سبور', 'الدوري التركي'),
+    ('ys:4081', '996', 'غازي عنتاب', 'الدوري التركي'),
+    ('ys:4678', '1009', 'ألانيا سبور', 'الدوري التركي'),
+    ('ys:7866', '5450', 'أورلاندو بايرتس', 'دوري أبطال أفريقيا'),
+]
+
 
 def norm(s):
     if not s:
@@ -60,6 +73,33 @@ def games_for(date_iso, cache):
         cache[date_iso] = []
     time.sleep(0.6)
     return cache[date_iso]
+
+
+def merge_pinned(pairs, conflicts, pinned=PINNED):
+    """Add the hand-checked pairs that no kickoff vote produced, and return the ones added.
+
+    A vote always wins: a pinned pair whose ys id or competitor id is already mapped to something else is recorded
+    in `conflicts` and the vote-derived pair stays. A pinned pair that a vote already produced is left alone.
+    """
+    have_ys = {p['ys_id']: p['c365'] for p in pairs}
+    have_c = {p['c365']: p['ys_id'] for p in pairs}
+    added = []
+    for ys_id, c365, name, comp in pinned:
+        if have_ys.get(ys_id) == c365:
+            continue
+        if ys_id in have_ys or c365 in have_c:
+            conflicts.append({'ys_id': ys_id, 'c365': c365,
+                              'reason': 'pinned pair contradicts the kickoff evidence: ys maps to %s, competitor maps '
+                                        'to %s' % (have_ys.get(ys_id), have_c.get(c365))})
+            continue
+        have_ys[ys_id] = c365
+        have_c[c365] = ys_id
+        pairs.append({'ys_id': ys_id, 'c365': c365,
+                      'evidence': {'source': 'pinned', 'ys_name': name, 'c365_name': name, 'competition': comp,
+                                   'checked': '365scores competitor page and the competition agree with the ys name'},
+                      'votes': 0, 'names': [name], 'pinned': True})
+        added.append((ys_id, c365))
+    return added
 
 
 def main():
@@ -149,18 +189,20 @@ def main():
             continue
         pairs.append({'ys_id': ys_id, 'c365': c365, 'evidence': ev[0],
                       'votes': len(ev), 'names': sorted({e['c365_name'] for e in ev})})
+    pinned = merge_pinned(pairs, conflicts)
     doc = {
         'schema': 1,
         'note': ('ys team id -> 365scores competitor id, built only from pairs where the Arabic name matched '
-                 'exactly one competitor at a kickoff within 60s and nothing conflicted. Rejected candidates are '
-                 'kept so the misses stay auditable.'),
+                 'exactly one competitor at a kickoff within 60s and nothing conflicted, plus the hand-checked '
+                 'PINNED pairs whose teams never produced a kickoff vote. Rejected candidates are kept so the '
+                 'misses stay auditable.'),
         'generated_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         'pairs': pairs, 'conflicts': conflicts, 'rejected': rejected,
-        'stats': {'pairs': len(pairs), 'conflicts': len(conflicts), 'rejected': len(rejected),
-                  'ys_ids': len(by_ys), 'c365_ids': len(by_c)},
+        'stats': {'pairs': len(pairs), 'pinned': len(pinned), 'conflicts': len(conflicts),
+                  'rejected': len(rejected), 'ys_ids': len(by_ys), 'c365_ids': len(by_c)},
     }
-    print('pairs %d | conflicts %d | rejected %d | ys ids seen %d'
-          % (len(pairs), len(conflicts), len(rejected), len(by_ys)))
+    print('pairs %d | pinned %d | conflicts %d | rejected %d | ys ids seen %d'
+          % (len(pairs), len(pinned), len(conflicts), len(rejected), len(by_ys)))
     for r in rejected[:5]:
         print('  REJECT %s: %s' % (r.get('ys_id'), r.get('reason')))
     if a.write:

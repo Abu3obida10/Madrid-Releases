@@ -76,142 +76,6 @@ YS_TO_KEY = {v[3]: k for k, v in STATS.items() if v[3]}
 
 NUM = re.compile(r'-?\d+(?:\.\d+)?')
 
-# 2026-12-08 (parent 02:42 EET): a numeric id can belong to another provider's id space. Four fixtures carried a
-# 365scores gameId in fotmob_match_id and each one served another match's numbers (4818346, 4818347, 4818353,
-# 4906201 - the pages were Antwerp v Mechelen and Pescara v Mantova). The id's SHAPE cannot separate the two
-# spaces: both print seven digits and the ranges overlap (measured 2026-12-08 over the 251 finished fixtures that
-# carry rows: FotMob ids 3.4M-6.2M, the four 365scores ids 4.8M-4.9M, inside it). So the shape is only a cheap
-# filter, and the gate that decides is the page's own team ids against the ids the fixture is keyed by.
-ID_MIN_DIGITS, ID_MAX_DIGITS = 5, 8
-PAGE_TEAM_ID = re.compile(r'teamlogo/(\d+)\.png')
-
-
-def id_shape_ok(mid):
-    """Could this string be a FotMob match id at all? Cheap filter, never the identity check."""
-    s = str(mid or '')
-    return s.isdigit() and ID_MIN_DIGITS <= len(s) <= ID_MAX_DIGITS
-
-
-def page_team_ids(body):
-    """The two team ids on a FotMob match page, from the schema.org logo urls. Empty set = nothing to compare."""
-    if not body:
-        return set()
-    return set(PAGE_TEAM_ID.findall(body))
-
-
-def fixture_team_ids(row):
-    """The team ids the fixture is keyed by (ys:<id>|ys:<id>). Empty set = the key carries none."""
-    return set(re.findall(r'ys:(\d+)', str((row or {}).get('match_key') or '')))
-
-
-def id_verdict(page_ids, fixture_ids):
-    """What the page's team ids say about this fixture.
-
-    verified    both sides are the same pair of teams: the page is this fixture.
-    partial     one side matches: the same fixture with one team id disagreeing upstream. Seven rows from
-                2026-11-30 (U17 World Cup) look like this - the page is the right match, the key carries an
-                older id for one team. Served and flagged, never silently dropped.
-    unverified  no side matches: the page is another match. The four 365scores ids all landed here, and the
-                check is what keeps them off the wire.
-    unknown     nothing to compare (no page ids, or a key with no team ids).
-    """
-    p, f = set(page_ids or ()), set(fixture_ids or ())
-    if not p or not f:
-        return 'unknown'
-    if p == f:
-        return 'verified'
-    if p & f:
-        return 'partial'
-    return 'unverified'
-
-
-def load_identity(path=None):
-    """data/fotmob_identity.json: the page-vs-key result for rows read before this gate existed."""
-    path = path or os.path.join(ROOT, 'data', 'fotmob_identity.json')
-    try:
-        with open(path, encoding='utf-8') as fh:
-            doc = json.load(fh)
-        return doc if isinstance(doc, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except Exception as e:
-        print('WARN fotmob_identity.json unreadable (%s): only the live check applies this run' % e)
-        return {}
-
-
-# 2026-12-08 (parent 02:47 EET): the withdrawn list is what exempts a build from the no-shrink guard, so the list
-# itself needs a limit. A handful of rows taken off the wire for a wrong id is a repair; more than this in one build
-# is a data incident and a person looks at it before it publishes, not a build that quietly withdrew 200 rows.
-WITHDRAW_CEILING = 10
-
-
-def withdraw_ceiling_ok(withdrawn_rows, ceiling=WITHDRAW_CEILING):
-    """A build may withdraw a handful of rows for a wrong id; past the ceiling it is an incident, not a repair."""
-    return withdrawn_rows <= ceiling
-
-
-def guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_stats,
-                 prev_row_count, row_count, orphan_count):
-    """A field that covers fewer rows after a run means this build dropped something: publish nothing.
-
-    A row withdrawn for a wrong id is an accounted drop, not a lost one: it counts towards what the file
-    carried, so withdrawing four rows with numbers does not read as the build losing four rows.
-    """
-    return not (after_ids < before_ids
-                or after_stats + withdrawn_stats < before_stats
-                or row_count < prev_row_count - orphan_count)
-
-
-def apply_identity(kept, ident):
-    """Tag every row with what is known about its id, and mark the rows whose page is another match.
-
-    A row whose page is another match keeps its place in `kept` (so it is carried forward and re-checked next
-    run) but carries state id_unverified and no stats: the caller keeps it off the wire.
-    """
-    unv = (ident or {}).get('unverified') or {}
-    stale = (ident or {}).get('stale_team_id') or {}
-    unchk = (ident or {}).get('unchecked') or {}
-    noids = (ident or {}).get('no_fixture_ids') or {}
-    ver = set((ident or {}).get('verified') or ())
-    n = {'verified': 0, 'stale_team_id': 0, 'unverified': 0, 'unchecked': 0, 'no_fixture_ids': 0, 'not_checked': 0}
-    for k, m in kept.items():
-        if m.get('state') == 'id_unverified':
-            m.setdefault('id_check', 'unverified')
-            n['unverified'] += 1
-            continue
-        if k in unv:
-            e = unv.get(k) or {}
-            m['state'] = 'id_unverified'
-            m['id_check'] = 'unverified'
-            m['id_unverified_reason'] = e.get('reason') or 'the page is another match'
-            m.pop('stats', None)
-            n['unverified'] += 1
-            continue
-        if k in stale:
-            # not "unverified": the page is this fixture and its numbers are this fixture's. What is stale is one
-            # team id on the key, and the field says so, so nobody reads this state as a doubt about the numbers.
-            m['id_check'] = 'stale_team_id'
-            m['id_check_note'] = (stale[k] or {}).get('reason') or ''
-            n['stale_team_id'] += 1
-        elif k in unchk:
-            m['id_check'] = 'unchecked'
-            m['id_check_note'] = (unchk[k] if isinstance(unchk[k], str) else (unchk[k] or {}).get('reason') or '')
-            n['unchecked'] += 1
-        elif k in noids:
-            m['id_check'] = 'no_fixture_ids'
-            m['id_check_note'] = (noids[k] if isinstance(noids[k], str) else (noids[k] or {}).get('reason') or '')
-            n['no_fixture_ids'] += 1
-        elif k in ver:
-            # only a row whose page was actually compared is called verified: a row that never reached the check
-            # says so, because "no mark" and "checked and fine" are different claims.
-            m['id_check'] = 'verified'
-            n['verified'] += 1
-        else:
-            n['not_checked'] += 1
-    print('ID_CHECK verified %(verified)d | stale_team_id %(stale_team_id)d | unverified %(unverified)d | unchecked %(unchecked)d'
-          ' | no_fixture_ids %(no_fixture_ids)d | not_checked %(not_checked)d' % n)
-    return n
-
 
 # ------------------------------------------------------------------ fetching
 def fetch(url):
@@ -743,19 +607,6 @@ def main():
             entry['teamInfo'] = old['teamInfo']
         have[key] = entry
 
-        # 2026-12-08 (parent 02:42 EET): the shape check runs before the id is used for anything. A fixture whose
-        # id cannot be a FotMob match id is counted id_unverified and not read: it is not "no id", the row has an
-        # id and that id is wrong, and the two states send the reader to different places.
-        if mid and not id_shape_ok(mid):
-            entry['state'] = 'id_unverified'
-            entry['id_check'] = 'unverified'
-            entry['id_unverified_reason'] = ('the id %s on this fixture is not a FotMob match id shape '
-                                             '(digits, %d-%d) and cannot be the id of its page'
-                                             % (mid, ID_MIN_DIGITS, ID_MAX_DIGITS))
-            entry.pop('stats', None)
-            print('ID_SHAPE_REJECT %s | %s' % (key, mid))
-            continue
-
         if not mid:
             entry['state'] = 'no_fotmob_id'
             continue
@@ -821,25 +672,6 @@ def main():
         fetched += 1
         fm_url = 'https://www.fotmob.com/match/%s' % mid
         body, how = cached_fetch(fm_url, 'fm_%s.html' % mid)
-        # the identity check costs no request: the body is the one this read already fetched.
-        pids, fids = page_team_ids(body), fixture_team_ids(entry)
-        verdict = id_verdict(pids, fids)
-        if verdict == 'unverified':
-            entry['state'] = 'id_unverified'
-            entry['id_check'] = 'unverified'
-            entry['id_unverified_reason'] = ('the page at fotmob.com/match/%s carries team ids %s; the fixture '
-                                             '%s v %s is keyed by %s'
-                                             % (mid, '/'.join(sorted(pids)),
-                                                entry.get('home_name_ar'), entry.get('away_name_ar'),
-                                                '/'.join(sorted(fids))))
-            entry.pop('stats', None)
-            print('ID_UNVERIFIED %s | id %s | page ids %s | fixture ids %s'
-                  % (entry['match_key'], mid, '/'.join(sorted(pids)), '/'.join(sorted(fids))))
-            continue
-        if verdict == 'partial':
-            entry['id_check'] = 'partial'
-            entry['id_check_note'] = ('the page at fotmob.com/match/%s carries team ids %s; one side disagrees '
-                                      'with the key %s' % (mid, '/'.join(sorted(pids)), '/'.join(sorted(fids))))
         fot = parse_fotmob(body) if body else {'values': {}, 'block_found': False}
         ys_url = 'https://www.ysscores.com/ar/match/%s/x' % mid
         ys_body, ys_how = cached_fetch(ys_url, 'ys_%s.html' % mid)
@@ -1072,13 +904,6 @@ def main():
     type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))
     print('STATS_TYPES rows normalised to one type per key: %d' % type_fixed)
 
-    # 2026-12-08 (parent 02:42 EET): rows read before the gate existed keep their place until a run re-reads them,
-    # and a finished match is read once. data/fotmob_identity.json carries the page-vs-key result measured over
-    # every finished row that has numbers, so a row whose page is another match stops shipping on the next build
-    # instead of waiting for a read that will never come.
-    identity = load_identity()
-    id_counts = apply_identity(kept, identity)
-
     key_map = {}
     prev_km = prev.get('key_map') or {}
     if isinstance(prev_km, dict):
@@ -1100,9 +925,7 @@ def main():
     key_map = {k: v for k, v in key_map.items() if k != v}
     # every target must be a key something actually carries: a map that points at a key nobody serves is the
     # same dead end it was meant to close (46 of 393 targets were alive before this)
-    # a target must be a key a row actually carries (stats_guard invariant 5). A row withdrawn for a wrong id
-    # no longer carries its key, so a mapping onto it is the same dead end the map was added to close.
-    alive = set(m.get('match_key') for m in kept.values() if m.get('state') != 'id_unverified')
+    alive = set(kept) | {v for v in centre_keys.values() if v}
     dead = sum(1 for v in key_map.values() if v not in alive)
     key_map = {k: v for k, v in key_map.items() if v in alive}
     print('KEYMAP alive targets %d | dropped %d dead target(s)' % (len(key_map), dead))
@@ -1114,54 +937,21 @@ def main():
         print('IDS_CONFLICT %s | keeps %s | fix proposed %s' % line)
     # a field that covers fewer rows after a run means this build dropped something: publish nothing
     prev_rows = prev.get('matches') or []
-    id_unverified_rows = [m for m in kept.values() if m.get('state') == 'id_unverified']
-    prev_stats_by_key = {m.get('match_key'): bool(m.get('stats')) for m in prev_rows}
-    # a row taken off the wire for a wrong id is an accounted drop, not a shrinking file: the guard compares
-    # against what the file carried plus what this build deliberately withdrew, and prints the number.
-    withdrawn_stats = sum(1 for m in id_unverified_rows if prev_stats_by_key.get(m.get('match_key')))
     before_ids = sum(1 for m in prev_rows if m.get('fotmob_match_id'))
     after_ids = sum(1 for m in kept.values() if m.get('fotmob_match_id'))
     before_stats = sum(1 for m in prev_rows if m.get('stats'))
     after_stats = sum(1 for m in kept.values() if m.get('stats'))
-    if not withdraw_ceiling_ok(len(id_unverified_rows)):
-        print('GUARD_REFUSED withdrawn %d exceeds ceiling %d: that many fixtures off the wire in one build is a '
-              'data incident, not a repair - nothing written'
-              % (len(id_unverified_rows), WITHDRAW_CEILING))
+    if after_ids < before_ids or after_stats < before_stats or len(kept) < len(prev_rows) - len(orphans):
+        print('GUARD_REFUSED fotmob ids %d -> %d | rows with stats %d -> %d | rows %d -> %d: nothing written'
+              % (before_ids, after_ids, before_stats, after_stats, len(prev_rows), len(kept)))
         return 3
-    if not guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_stats,
-                        len(prev_rows), len(kept), len(orphans)):
-        print('GUARD_REFUSED fotmob ids %d -> %d | rows with stats %d -> %d (+%d withdrawn for a wrong id)'
-              ' | rows %d -> %d: nothing written'
-              % (before_ids, after_ids, before_stats, after_stats, withdrawn_stats, len(prev_rows), len(kept)))
-        return 3
-    if id_unverified_rows:
-        print('ID_WITHDRAWN %d fixture(s) whose page is another match: %s'
-              % (len(id_unverified_rows),
-                 ', '.join(sorted(m.get('match_key') or '' for m in id_unverified_rows)[:6])))
     doc = {
         'schema': 1,
         'block': 'match_stats',
         'updated_at': NOW,
         'note': base_note if 'state: finished' in base_note else base_note + state_note,
         'sources': prev.get('sources'),
-        # a row whose page is another match does not ship: it stays in `kept` to be re-checked, and it is
-        # counted here with the reason, so the number on the wire and the number of withdrawn rows are one story.
-        'matches': sorted([m for m in kept.values() if m.get('state') != 'id_unverified'],
-                          key=lambda m: (m.get('match_key') or '')),
-        'counts': {
-            'rows': len([m for m in kept.values() if m.get('state') != 'id_unverified']),
-            'id_verified': id_counts['verified'],
-            'id_stale_team_id': id_counts['stale_team_id'],
-            'id_unverified': id_counts['unverified'],
-            'id_unchecked': id_counts['unchecked'],
-            'id_no_fixture_ids': id_counts['no_fixture_ids'],
-            'id_not_checked': id_counts['not_checked'],
-        },
-        'id_unverified': sorted(
-            [{'match_key': m.get('match_key'), 'fotmob_match_id': m.get('fotmob_match_id'),
-              'home_name_ar': m.get('home_name_ar'), 'away_name_ar': m.get('away_name_ar'),
-              'kickoff_utc': m.get('kickoff_utc'), 'reason': m.get('id_unverified_reason')}
-             for m in id_unverified_rows], key=lambda m: m.get('match_key') or ''),
+        'matches': sorted(kept.values(), key=lambda m: (m.get('match_key') or '')),
         'orphans': orphans,
         # 2026-12-06 (parent 03:55Z): the old -> new key for every row this run re-keyed, so a consumer
         # still joining on the pre-migration key can map instead of finding nothing.

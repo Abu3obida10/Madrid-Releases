@@ -888,6 +888,11 @@ PLAY_WINDOW = dt.timedelta(hours=3)
 # belong in kickoff_state, where whoever wants them can read them and everyone else can ignore them.
 KICKOFF_LABELS = {'single-source': 'single_source', 'two-source': 'corroborated',
                   'single_source': 'single_source', 'corroborated': 'corroborated'}
+# Owner 2026-12-08 (parent): kickoff_state carries two jobs - source agreement on rows with a time, time
+# certainty on rows without one - and seven postponed rows carry 'single_source' with no time at all. The
+# agreement vocabulary moves to kickoff_source_agreement; a certainty label is not an agreement and stays
+# out of it, so the new field never repeats the ambiguity it exists to remove.
+KICKOFF_AGREEMENT = ('single_source', 'corroborated', 'corrected')
 
 
 def kickoff_instant(rec):
@@ -1022,6 +1027,11 @@ def normalise_statuses(rows, now):
             if rec.get('kickoff_state') != label:
                 moved += 1
             rec['kickoff_state'] = label
+            # Owner 2026-12-08 (parent): kickoff_state carries two meanings today - source agreement on rows
+            # with a time, time certainty on rows without one. The agreement vocabulary moves to its own field
+            # here, additively: kickoff_state keeps exactly the meaning it has until the app is known not to
+            # render it.
+            rec['kickoff_source_agreement'] = label if label in KICKOFF_AGREEMENT else None
         if status is None:
             rec['status_unresolved'] = why
             unresolved.append({'match_key': rec.get('match_key'), 'kickoff_utc': rec.get('kickoff_utc'),
@@ -2125,6 +2135,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             label = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
             if label:
                 rec['kickoff_state'] = label
+            # Owner 2026-12-08 (parent): kickoff_state carries two meanings today - source agreement on rows
+            # with a time, time certainty on rows without one. The agreement vocabulary moves to its own field
+            # here, additively: kickoff_state keeps exactly the meaning it has until the app is known not to
+            # render it.
+            rec['kickoff_source_agreement'] = label if label in KICKOFF_AGREEMENT else None
         label_provenance(rec, lv, ch)
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
@@ -2164,6 +2179,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         # corroboration label, and it goes to kickoff_state instead of a field the app switches on.
         rec['status'] = ch.get('match_state')
         rec['kickoff_state'] = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
+        rec['kickoff_source_agreement'] = (rec.get('kickoff_state')
+                                          if rec.get('kickoff_state') in KICKOFF_AGREEMENT else None)
         # a row added here exists because a channels row did, so it says that even when the channels row carries
         # no state_default (owner 2026-12-07): the null it used to write is what made the field look untrustworthy
         rec['state'] = ch.get('state_default') or 'seeded_from_channel'

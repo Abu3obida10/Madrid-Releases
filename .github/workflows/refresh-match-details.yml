@@ -54,13 +54,6 @@ jobs:
           restore-keys: fg-cache-
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_index_lineups_window
-      - name: Every repo data file is served by the worker
-        # This is the guard that caught crests_by_id.json. The index lives inside match_details/, which the worker
-        # already serves by path, so no worker list has to change; the guard stays here to catch a root file that
-        # nobody registered.
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 scripts/file_manifest_guard.py
       - name: Read filgoal pages, rebuild the deep dataset, commit
         run: |
           set -euo pipefail
@@ -120,3 +113,13 @@ jobs:
           done
           echo "::error::refresh-match-details lost five races on main; the dataset was built but not published"
           exit 1
+      - name: Every repo data file is served by the worker
+        # Owner 2026-12-08 (parent): this step used to run before the build, so a root file another lane committed
+        # and nobody registered in the worker stopped THIS lane from publishing at all. It did: the cycle has not
+        # published since 03:40Z because cycle_decisions.json and ys_lineups.json are not in the worker's list, and
+        # the served index froze at centre_updated_at 2026-12-07T23:16:08Z while the centre moved on. The guard is
+        # right to be red - an unserved file is a real defect - but it is not this lane's defect and it must not be
+        # this lane's stop. It runs after the publish now: the run still fails loudly and the dataset still goes out.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/file_manifest_guard.py

@@ -161,3 +161,26 @@ def canon_time(kickoff):
 def canon_key(kickoff_utc, home, away):
     """The canon string every lane carries: the kickoff in its one published form, then the two side identities."""
     return '%s|%s|%s' % (canon_time(kickoff_utc), home or '', away or '')
+
+
+def retime_canon(canon, kickoff_utc):
+    """The same canon with its time half re-read from `kickoff_utc`, and its two side ids left exactly as they were.
+
+    Owner 2026-12-08 (parent): a kickoff corrected from the source leaves the canon spelling the old instant,
+    because the two halves are written in different places - the kickoff by the channels lane, the canon by
+    build_canon.py. Three rows were repaired that way and the canon kept the pre-correction time in all three.
+    The repair is the time only. Rebuilding the ids from the row's slugs looks equivalent and is not: two of those
+    three rows carry `ys:` ids in their canon while their slugs are club slugs, so a rebuild would have renamed
+    two fixtures while the canon test, which compares the time, stayed green. Ids are identity, not a rendering
+    of the row, so this never invents them: a canon with no ids, or a kickoff that is not a time, is returned
+    untouched for a human to look at.
+    """
+    if not canon or not kickoff_utc:
+        return canon
+    parts = str(canon).split('|')
+    if len(parts) < 2 or not all(parts[1:]):
+        return canon
+    new_time = canon_time(kickoff_utc)
+    if not new_time:
+        return canon
+    return '|'.join([new_time] + parts[1:])

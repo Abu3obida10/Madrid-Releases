@@ -71,6 +71,74 @@ class TheFiles(unittest.TestCase):
         self.assertEqual(counts, {'match_channels.json': 14, 'match_center.json': 14, 'match_live.json': 0})
 
 
+class RetimingKeepsTheIdentity(unittest.TestCase):
+    """The rule the repair has to obey, tested on the repair itself rather than on the day it was applied.
+
+    Owner 2026-12-08 (parent): the first repair of the three rows rebuilt the canon from the row's slugs, which
+    would have renamed two fixtures while the canon test, comparing only the time, stayed green. The test compares
+    the ids before and after, not the time.
+    """
+
+    def test_the_time_moves_and_the_ids_do_not(self):
+        before = '2026-12-15T17:00:00Z|ys:189689|ys:8633'
+        after = M.retime_canon(before, '2026-12-17T20:00:00Z')
+        self.assertEqual(after, '2026-12-17T20:00:00Z|ys:189689|ys:8633')
+        self.assertEqual(after.split('|')[1:], before.split('|')[1:])
+
+    def test_the_ids_are_never_taken_from_the_row_slugs(self):
+        # The two real rows: the canon carries ys ids, the row's slugs are club slugs. A rebuild renames them.
+        for slugs, canon, kickoff, expected in (
+                (('real-ávila-cf', 'real-madrid'), '2026-12-15T17:00:00Z|ys:189689|ys:8633',
+                 '2026-12-17T20:00:00Z', '2026-12-17T20:00:00Z|ys:189689|ys:8633'),
+                (('real-madrid', 'getafe-cf'), '2027-01-03T14:00:00Z|ys:8633|ys:8305',
+                 '2027-01-03T15:15:00Z', '2027-01-03T15:15:00Z|ys:8633|ys:8305')):
+            row = {'home_slug': slugs[0], 'away_slug': slugs[1], 'canon': canon, 'kickoff_utc': kickoff}
+            self.assertEqual(M.retime_canon(row['canon'], row['kickoff_utc']), expected)
+            self.assertNotIn(row['home_slug'], M.retime_canon(row['canon'], row['kickoff_utc']))
+
+    def test_a_canon_it_cannot_read_is_left_for_a_human(self):
+        for canon, kickoff in (('', '2026-12-17T20:00:00Z'), ('2026-12-15T17:00:00Z', ''),
+                               ('2026-12-15T17:00:00Z|ys:1|ys:2', 'NA'), ('no-pipes', '2026-12-17T20:00:00Z'),
+                               ('2026-12-15T17:00:00Z|ys:1|', '2026-12-17T20:00:00Z')):
+            self.assertEqual(M.retime_canon(canon, kickoff), canon)
+
+
+class TheRepairScript(unittest.TestCase):
+    def _file(self, rows):
+        import tempfile
+        handle = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8')
+        json.dump({'schema': 2, 'updated_at': '2026-12-08T00:00:00Z', 'note': 'n', 'matches': rows},
+                  handle, ensure_ascii=False)
+        handle.close()
+        self.addCleanup(os.unlink, handle.name)
+        return handle.name
+
+    def test_a_dry_run_reports_the_row_and_writes_nothing(self):
+        import repair_canon_time as R
+        path = self._file([{'match_key': 'k', 'canon': '2026-12-15T17:00:00Z|ys:189689|ys:8633',
+                            'kickoff_utc': '2026-12-17T20:00:00Z'}])
+        before = open(path, encoding='utf-8').read()
+        self.assertEqual(R.main([path]), 0)
+        self.assertEqual(open(path, encoding='utf-8').read(), before)
+
+    def test_a_write_moves_the_time_keeps_the_ids_and_stamps_the_file(self):
+        import repair_canon_time as R
+        path = self._file([{'match_key': 'k', 'canon': '2026-12-15T17:00:00Z|ys:189689|ys:8633',
+                            'kickoff_utc': '2026-12-17T20:00:00Z'}])
+        self.assertEqual(R.main([path, '--write', '--now', '2026-12-08T11:30:00Z']), 0)
+        doc = json.load(open(path, encoding='utf-8'))
+        self.assertEqual(doc['matches'][0]['canon'], '2026-12-17T20:00:00Z|ys:189689|ys:8633')
+        self.assertEqual(doc['updated_at'], '2026-12-08T11:30:00Z')
+        self.assertIn('2026-12-08T11:30:00Z', doc['note'])
+
+    def test_a_write_over_a_clean_file_stamps_nothing(self):
+        import repair_canon_time as R
+        path = self._file([{'match_key': 'k', 'canon': '2026-12-17T20:00:00Z|ys:189689|ys:8633',
+                            'kickoff_utc': '2026-12-17T20:00:00Z'}])
+        self.assertEqual(R.main([path, '--write', '--now', '2026-12-08T11:30:00Z']), 0)
+        self.assertEqual(json.load(open(path, encoding='utf-8'))['updated_at'], '2026-12-08T00:00:00Z')
+
+
 class TheLiveWriter(unittest.TestCase):
     def test_a_live_row_spells_the_kickoff_the_way_the_files_do(self):
         self.assertEqual(live_identity.row_canon({'kickoff_utc': '2026-12-05T16:00:00Z'}, 'ys:1', 'ys:2'),

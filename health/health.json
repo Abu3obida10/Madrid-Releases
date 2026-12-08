@@ -1,26 +1,24 @@
 {
  "schema": 1,
- "generated_at": "2026-12-08T12:04:53Z",
- "commit": "ceef93f84ce6d76b379ebac674566f0d6e5e45c7",
+ "generated_at": "2026-12-08T12:08:09Z",
+ "commit": "751d7983142d32b8c0040aca18f21a4bb7c20f44",
  "ref": "main",
- "ok": true,
+ "ok": false,
  "summary": {
   "files": 18,
   "files_ok": 11,
   "files_failed": 7,
   "files_absent": 0,
-  "errors": 12,
+  "errors": 13,
   "warnings": 24,
-  "regressions": 3,
-  "reports": 19,
-  "blocking": 0,
-  "reporting": 220,
-  "unclassified": [
-   "complete_ratio_dropped",
-   "field_lost_records"
-  ]
+  "regressions": 0,
+  "reports": 22,
+  "blocking": 8,
+  "reporting": 217,
+  "unclassified": []
  },
  "reasons": [
+  "competition_scorers.json: ok_but_empty - 8 (a record says status ok and carries no scorer or assist row)",
   "match_center.json: placeholder - 22 (placeholder string where a value belongs)",
   "match_center.json: photo - 3 (player photo is not a real http(s) URL or null)",
   "match_stats.json: stats_kickoff_not_the_centre_kickoff - 3 (match_stats kickoff differs from match_center for the same key)",
@@ -33,13 +31,18 @@
   "match_details/index.json: key_matches_content - 1 (per-match file(s) whose key claims one kickoff and whose kickoff_utc claims another: the file contradicts itself (1 file(s) across 1 key(s)))",
   "competition_scorers.json: scorer_rank_sequence - 2 (rank is not 1..n by value (ties share a rank))",
   "match_scorers.json: photo - 3 (player photo is not a real http(s) URL or null)",
-  "competition_scorers.json: REGRESSION complete_ratio_dropped - complete 93.8% -> 75.0% (baseline 93.8%, allowance 5.2 pts) with complete count 45 -> 36",
-  "competition_scorers.json: REGRESSION field_lost_records - scorers carried by 45 -> 36: 9 row(s) are still in the file and no longer carry it: CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more) (records 48 -> 48)",
-  "competition_scorers.json: REGRESSION field_lost_records - assists carried by 45 -> 36: 9 row(s) are still in the file and no longer carry it: CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more) (records 48 -> 48)",
   "match_details/index.json: live_fixture_field_dropped - 44 (طلائع الجيش x وادي دجلة lost absent_dropped.referee.name_latin (kickoff 2026-12-08T15:00Z); البنك الأهلي x الجونة lost absent_dropped.referee.name_latin (kickoff 2026-12-08T15:00Z); الغرافة x النصر السعودي lost absent_dropped.referee.name_latin (kickoff 2026-12-08T16:00Z); سيراميكا كليوباترا x المقاولون العرب lost absent_dropped.referee.name_latin (kickoff 2026-12-08T18:00Z); ميلوول x شيفيلد يوناي)",
   "match_details/index.json: match_details_baseline - match_details baseline: 219 drop(s) - 44 live, 12 upcoming, 163 finished, 0 unknown; 41 new entr(ies); result fail"
  ],
  "reason_fields": [
+  {
+   "file": "competition_scorers.json",
+   "check": "ok_but_empty",
+   "count": 8,
+   "blocking": true,
+   "detail": "a record says status ok and carries no scorer or assist row",
+   "text": "competition_scorers.json: ok_but_empty - 8 (a record says status ok and carries no scorer or assist row)"
+  },
   {
    "file": "match_center.json",
    "check": "placeholder",
@@ -137,30 +140,6 @@
    "text": "match_scorers.json: photo - 3 (player photo is not a real http(s) URL or null)"
   },
   {
-   "file": "competition_scorers.json",
-   "check": "REGRESSION complete_ratio_dropped",
-   "count": 0,
-   "blocking": false,
-   "detail": "complete 93.8% -> 75.0% (baseline 93.8%, allowance 5.2 pts) with complete count 45 -> 36",
-   "text": "competition_scorers.json: REGRESSION complete_ratio_dropped - complete 93.8% -> 75.0% (baseline 93.8%, allowance 5.2 pts) with complete count 45 -> 36"
-  },
-  {
-   "file": "competition_scorers.json",
-   "check": "REGRESSION field_lost_records",
-   "count": 0,
-   "blocking": false,
-   "detail": "scorers carried by 45 -> 36: 9 row(s) are still in the file and no longer carry it: CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more) (records 48 -> 48)",
-   "text": "competition_scorers.json: REGRESSION field_lost_records - scorers carried by 45 -> 36: 9 row(s) are still in the file and no longer carry it: CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more) (records 48 -> 48)"
-  },
-  {
-   "file": "competition_scorers.json",
-   "check": "REGRESSION field_lost_records",
-   "count": 0,
-   "blocking": false,
-   "detail": "assists carried by 45 -> 36: 9 row(s) are still in the file and no longer carry it: CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more) (records 48 -> 48)",
-   "text": "competition_scorers.json: REGRESSION field_lost_records - assists carried by 45 -> 36: 9 row(s) are still in the file and no longer carry it: CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more) (records 48 -> 48)"
-  },
-  {
    "file": "match_details/index.json",
    "check": "live_fixture_field_dropped",
    "count": 44,
@@ -177,23 +156,7 @@
    "text": "match_details/index.json: match_details_baseline - match_details baseline: 219 drop(s) - 44 live, 12 upcoming, 163 finished, 0 unknown; 41 new entr(ies); result fail"
   }
  ],
- "regressions": [
-  {
-   "check": "complete_ratio_dropped",
-   "detail": "complete 93.8% -> 75.0% (baseline 93.8%, allowance 5.2 pts) with complete count 45 -> 36",
-   "file": "competition_scorers.json"
-  },
-  {
-   "check": "field_lost_records",
-   "detail": "scorers carried by 45 -> 36: 9 row(s) are still in the file and no longer carry it: CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more) (records 48 -> 48)",
-   "file": "competition_scorers.json"
-  },
-  {
-   "check": "field_lost_records",
-   "detail": "assists carried by 45 -> 36: 9 row(s) are still in the file and no longer carry it: CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more) (records 48 -> 48)",
-   "file": "competition_scorers.json"
-  }
- ],
+ "regressions": [],
  "reports": [
   {
    "check": "crest_inventory_grew",
@@ -219,6 +182,21 @@
    "check": "field_dropped_explained",
    "detail": "216 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 4 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|16:00|ys:102111|ys:8577 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | removed_unwitnessed 78 (2026-12-06|11:15|ys:10228|ys:7788 lost round: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|13:30|ys:6433|ys:8611 lost round: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the previous build published this field and this cycle read no source that states it 50 (2026-12-05|14:15|ys:101662|ys:191820 lost absent_dropped.status_365.status_id: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-05|14:15|ys:101662|ys:191820 lost absent_dropped.status_365.value: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (365 page, probe page) do not state absent_dropped at all 3 (2026-12-06|13:00|ys:102104|ys:405958 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (365 page, probe page) do not state it; 2026-12-04|15:00|ys:101660|ys:6224635 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (365 page, probe page) do not state it) | the sources read this cycle (filgoal page) do not state absent_dropped at all 8 (2026-12-06|15:30|ys:7730|ys:10179 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-04|13:15|ys:101649|ys:101659 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (filgoal page, lineup file) do not state absent_dropped at all 1 (2026-12-07|18:15|ys:101614|ys:102145 lost absent_dropped.round: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped at all 8 (2026-11-29|16:00|ys:102106|ys:1379116 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-11-30|16:00|ys:1925|ys:9752 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all 21 (2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (lineup file) do not state absent_dropped at all 5 (2026-12-07|19:30|ys:4096|ys:9819 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|19:30|ys:4096|ys:9819 lost absent_dropped.round: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (no source at all) do not state absent_dropped at all 3 (2026-12-06|15:30|ys:1074320|ys:9764 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-07|17:00|ys:162386|ys:10187 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (no source at all) do not state it) | the sources read this cycle (no source at all) do not state first_read at all 23 (2026-12-27|18:00|ys:101754|ys:687954 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-27|18:00|ys:797212|ys:101762 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state absent_dropped at all 5 (2026-12-06|11:15|ys:10228|ys:7788 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it; 2026-12-06|13:30|ys:6433|ys:8611 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state stats_withheld at all 7 (2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it; 2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it)",
    "file": "match_details/index.json"
+  },
+  {
+   "check": "field_lost_folded",
+   "detail": "scorers carried by 45 -> 36: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more)), so no row left the file",
+   "file": "competition_scorers.json"
+  },
+  {
+   "check": "field_lost_folded",
+   "detail": "assists carried by 45 -> 36: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more)), so no row left the file",
+   "file": "competition_scorers.json"
+  },
+  {
+   "check": "field_lost_folded",
+   "detail": "names_ar carried by 44 -> 35: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more)), so no row left the file",
+   "file": "competition_scorers.json"
   },
   {
    "file": "match_details/index.json",
@@ -4305,7 +4283,8 @@
    "content": "4dcf554d174d4c59ff2f2b756085edf7edac46c812b2dcfc0ccd3d919a550f7a",
    "stamp": "2026-12-08T12:01:42Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3.1,
+   "age_minutes": 6.4,
+   "coverage_records": 386,
    "content_records": 385,
    "content_fields": {
     "channel_ar": 277,
@@ -4471,7 +4450,8 @@
    "content": "280a5dadf09fccb709833451b8d5295436791d05e8f662731f8537af0930a02e",
    "stamp": "2026-12-08T10:59:54Z",
    "stamp_field": "updated_at",
-   "age_minutes": 64.9,
+   "age_minutes": 68.2,
+   "coverage_records": 381,
    "content_records": 381,
    "content_fields": {
     "stats": 310,
@@ -4593,7 +4573,8 @@
    "content": "56a785e60ee82efddb140c6687f4fd44fa6e02750bffd05a2cd83312cf6f22bc",
    "stamp": "2026-12-08T11:33:20+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 31.5,
+   "age_minutes": 34.8,
+   "coverage_records": 328,
    "content_records": 328,
    "content_fields": {
     "broadcasts": 328,
@@ -4648,8 +4629,9 @@
    "content": "a9219b2f3733244ce23f7d2c6d44cee38f8778861ea30dd67a66f18b21026c70",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 1601.3,
-   "age_unproven": 1601,
+   "age_minutes": 1604.5,
+   "age_unproven": 1605,
+   "coverage_records": 495,
    "content_records": 495,
    "content_fields": {
     "crest": 495,
@@ -4701,7 +4683,8 @@
    "content": "6bf1460f5be1b622e18b7882824521ce9a31e6b15e87472cafa8d3aefd1c3e09",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2450.0,
+   "age_minutes": 2453.2,
+   "coverage_records": 742,
    "content_records": 742,
    "content_fields": {
     "crest": 699,
@@ -4767,7 +4750,8 @@
    "content": "6b13d640c6dc2acd1b238e552220996f9ebde548688d3e5674cd24e145b3eae6",
    "stamp": "2026-12-08T11:07:35Z",
    "stamp_field": "updated_at",
-   "age_minutes": 57.3,
+   "age_minutes": 60.5,
+   "coverage_records": 180,
    "content_records": 175,
    "content_fields": {
     "minute": 83,
@@ -4810,10 +4794,10 @@
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "rows": [
       "f200a33b5146",
-      "d4345681cdc7",
+      "3b18dca7067b",
       "9df47a6fd5ae",
-      "edfcb4efaca1",
-      "0967de695cb7"
+      "d4345681cdc7",
+      "edfcb4efaca1"
      ]
     }
    },
@@ -4854,38 +4838,39 @@
        "يناير بفارغ الصبر، علشان انضمام محمد عبد الناصر..."
       ],
       [
-       "d4345681cdc7",
-       " مورينيو على برناردو سيلفا أساسياً في المباريات..."
+       "3b18dca7067b",
+       "اخل النادي الأهلي في استمرار الكابتن سامي قمصان..."
       ],
       [
        "9df47a6fd5ae",
        "كرة، ولو اتحسن من دور البرد الشديد اللي تعرض له..."
       ],
       [
-       "edfcb4efaca1",
-       "يبة، وفرحان بالروح الجديدة الموجودة داخل الفريق..."
+       "d4345681cdc7",
+       " مورينيو على برناردو سيلفا أساسياً في المباريات..."
       ],
       [
-       "0967de695cb7",
-       "حاته. يجسّد عقلية الأبطال التي لا تعرف الانكسار..."
+       "edfcb4efaca1",
+       "يبة، وفرحان بالروح الجديدة الموجودة داخل الفريق..."
       ]
      ]
     }
    ],
-   "bytes": 234078,
-   "sha256": "5e379f7c2aa22716bdd44a0e12516de47a3b98f7bc17f049c1a2f0ab483b22bc",
-   "canon": "fce4ac6d97ec5949cb5c3ce8149fe27c959d5ef5570f3f0af757c543b06978aa",
-   "source_stamp": "2026-12-08T12:01:20Z",
+   "bytes": 233162,
+   "sha256": "cd1663ccd33cf7fb6321d00f93ea205c0d54fd1cb32d534283d062108ccbe84a",
+   "canon": "3c0f36edadf2f3fb611e09d4926f6dce42bbbc2b97f49446c869c147b00db59f",
+   "source_stamp": "2026-12-08T12:05:24Z",
    "merged_keys": 0,
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-08T12:01:20Z",
-    "refreshed_at": "2026-12-08T12:01:20Z"
+    "updated_at": "2026-12-08T12:05:24Z",
+    "refreshed_at": "2026-12-08T12:05:24Z"
    },
-   "content": "01059aeeafbd70d1e7ef728bb3234c6d7a3bb01b7d18121aa4b427454abc1fa0",
-   "stamp": "2026-12-08T12:01:20Z",
+   "content": "691854feb6c915b3cffb7c7e032f2ac7d630fed43fd5741cd6db5134a3836806",
+   "stamp": "2026-12-08T12:05:24Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3.5,
+   "age_minutes": 2.7,
+   "coverage_records": 240,
    "content_records": 240,
    "content_fields": {
     "title_ar": 240,
@@ -4937,7 +4922,8 @@
    "content": "abc9b6e2390d8a045530d35c5c88225fe05b066ccd135824889d054630b9f83b",
    "stamp": "2026-12-08T11:32:21Z",
    "stamp_field": "updated_at",
-   "age_minutes": 32.5,
+   "age_minutes": 35.8,
+   "coverage_records": 3908,
    "content_records": 3908,
    "content_fields": {
     "ar": 3908,
@@ -4991,7 +4977,8 @@
    "content": "de658236d76f921c5abf4cac2032e67e86644b61e2a1371a0c165f0dd1c24302",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 902.1,
+   "age_minutes": 905.4,
+   "coverage_records": 70,
    "content_records": 66,
    "content_fields": {
     "satellites": 54,
@@ -5112,7 +5099,8 @@
    "content": "f95ec34c67a7097685f6dcfdb8edf9b7c1d0fab7601a1792fbc6bdfed69f3b07",
    "stamp": "2026-12-08T12:03:01Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.8,
+   "age_minutes": 5.1,
+   "coverage_records": 70,
    "content_records": 38,
    "content_fields": {
     "home.starters": 38,
@@ -5427,7 +5415,8 @@
    "content": "2d99de23babecdf983c7c9687ca50c876cf684208e7ebd26826074b7b9f7c03b",
    "stamp": "2026-12-08T11:34:08Z",
    "stamp_field": "updated_at",
-   "age_minutes": 30.7,
+   "age_minutes": 34.0,
+   "coverage_records": 477,
    "content_records": 477,
    "content_fields": {
     "competition_ar": 477,
@@ -5508,7 +5497,8 @@
    "content": "6376e42ba25f0c88814137629c1d8e2b5603d9b9fb00031c7db9eac74bc2561a",
    "stamp": "2026-12-08T11:32:22Z",
    "stamp_field": "updated_at",
-   "age_minutes": 32.5,
+   "age_minutes": 35.7,
+   "coverage_records": 85,
    "content_records": 56,
    "content_fields": {
     "tables": 53,
@@ -5531,19 +5521,19 @@
    "status": "fail",
    "records": 48,
    "complete": 48,
-   "partial": 12,
+   "partial": 3,
    "empty": 0,
    "fields": {
     "scorers": {
      "present": 36,
-     "ratio": 0.75
+     "ratio": 0.9231
     },
     "assists": {
      "present": 36,
-     "ratio": 0.75
+     "ratio": 0.9231
     },
     "names_ar": {
-     "present": 48,
+     "present": 39,
      "ratio": 1.0
     }
    },
@@ -5602,6 +5592,33 @@
        ]
       ]
      ]
+    },
+    {
+     "check": "ok_but_empty",
+     "count": 8,
+     "detail": "a record says status ok and carries no scorer or assist row",
+     "sample": [
+      [
+       "CAF Confederation Cup",
+       "كأس الكونفدرالية الإفريقية"
+      ],
+      [
+       "تشامبيونز شيب",
+       "دوري الدرجة الأولى الإنجليزي"
+      ],
+      [
+       "تصفيات كأس الأمم الأفريقية",
+       "تصفيات كأس أمم أفريقيا"
+      ],
+      [
+       "دوري أبطال إفريقيا",
+       "دوري أبطال أفريقيا"
+      ],
+      [
+       "دوري روشن السعودي",
+       "الدوري السعودي"
+      ]
+     ]
     }
    ],
    "warnings": [
@@ -5623,14 +5640,15 @@
    "content": "d635cc8584998687ef5e836e3e209658b30e517f41d975c931bc6a2398762b72",
    "stamp": "2026-12-08T11:33:43Z",
    "stamp_field": "updated_at",
-   "age_minutes": 31.1,
-   "content_records": 45,
+   "age_minutes": 34.4,
+   "coverage_records": 39,
+   "content_records": 36,
    "content_fields": {
     "scorers": 36,
     "assists": 36,
-    "names_ar": 44
+    "names_ar": 35
    },
-   "complete_ratio": 0.75,
+   "complete_ratio": 0.9231,
    "photos": {
     "checked": 657,
     "bad": 0
@@ -5677,7 +5695,8 @@
    "content": "818ce2224b123a5e4a80838eaef632ad2470ed483c0df9f17c5b0608e1fda08f",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2450.0,
+   "age_minutes": 2453.2,
+   "coverage_records": 35,
    "content_records": 35,
    "content_fields": {
     "position": 35,
@@ -5811,7 +5830,8 @@
    "content": "1771214861b56255cf9493726f7fc5f60e5ed708540ec56d3e2f226b26bb1d50",
    "stamp": "2026-12-08T11:29:25Z",
    "stamp_field": "updated_at",
-   "age_minutes": 35.4,
+   "age_minutes": 38.7,
+   "coverage_records": 394,
    "content_records": 364,
    "content_fields": {
     "scorers": 340,

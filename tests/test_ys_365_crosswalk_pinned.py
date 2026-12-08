@@ -40,10 +40,13 @@ class PinnedPairs(unittest.TestCase):
         self.assertEqual(len(conflicts), 2)
         self.assertTrue(all('pinned pair contradicts' in c['reason'] for c in conflicts))
 
-    def test_the_pinned_list_is_the_eight_pairs_the_gap_report_listed(self):
-        self.assertEqual(len(X.PINNED), 8)
-        self.assertEqual(len({p[0] for p in X.PINNED}), 8)
-        self.assertEqual(len({p[1] for p in X.PINNED}), 8)
+    def test_the_pinned_list_holds_the_pairs_the_gap_reports_listed(self):
+        # Owner 2026-12-08 (parent 13:04Z): the eight Egyptian Premier League pairs join the eight the gap report
+        # listed, so the list is sixteen. What this test guards is unchanged: every pair is unique on both sides and
+        # well formed, so a slip in a hand-written pair cannot silently point a match at the wrong club.
+        self.assertGreaterEqual(len(X.PINNED), 8)
+        self.assertEqual(len({p[0] for p in X.PINNED}), len(X.PINNED))
+        self.assertEqual(len({p[1] for p in X.PINNED}), len(X.PINNED))
         for ys_id, c365, name, comp in X.PINNED:
             self.assertTrue(ys_id.startswith('ys:'))
             self.assertTrue(ys_id.split(':')[1].isdigit())

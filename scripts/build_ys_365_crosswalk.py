@@ -41,6 +41,18 @@ PINNED = [
     ('ys:4081', '996', 'غازي عنتاب', 'الدوري التركي'),
     ('ys:4678', '1009', 'ألانيا سبور', 'الدوري التركي'),
     ('ys:7866', '5450', 'أورلاندو بايرتس', 'دوري أبطال أفريقيا'),
+    # Owner 2026-12-08 (parent 13:04Z): today's four Egyptian Premier League fixtures. Checked against the 365scores
+    # payload itself (competitionId 552, games 4804766-4804769): the competitor ids and the Arabic names below are what
+    # 365 returns, and the kickoffs are 15:00Z and 18:00Z, the same as the centre's. Pinned because these fixtures never
+    # produce a kickoff vote, so the builder cannot pair them on its own and the Egyptian league stays silent.
+    ('ys:101747', '8306', 'طلائع الجيش', 'الدوري المصري'),
+    ('ys:205190', '8311', 'وادي دجلة', 'الدوري المصري'),
+    ('ys:687954', '50527', 'البنك الاهلي', 'الدوري المصري'),
+    ('ys:178268', '8308', 'الجونة', 'الدوري المصري'),
+    ('ys:608449', '50882', 'سيراميكا كليوباترا', 'الدوري المصري'),
+    ('ys:101757', '8310', 'المقاولون العرب', 'الدوري المصري'),
+    ('ys:101766', '8312', 'الاتحاد السكندري', 'الدوري المصري'),
+    ('ys:101754', '8300', 'الشرقية إنبي', 'الدوري المصري'),
 ]
 
 

@@ -36,6 +36,9 @@ PREDICTED = os.path.join(ROOT, 'expected_lineups.json')
 LINEUPS = os.path.join(ROOT, 'lineups')
 
 LANE_SOURCES = ('365scores', 'sofascore')
+# The sources the repo's own builder reads. A `none` from one of these is a real read; a `none` from the
+# builder about a source it never opens is not a newer word about that source's sheet.
+BUILDER_SOURCES = {'365scores'}
 INDEX_FIELDS = ('file', 'lineup_type', 'source', 'source_by_side', 'status_by_side', 'name_script',
                 'checked_at', 'rows', 'kickoff_utc', 'competition_ar', 'home_name_ar', 'away_name_ar',
                 # Owner 2026-12-07 (parent): the lane records how it read and how old the read was, and this whitelist
@@ -264,8 +267,19 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
                     st['predicted_kept_newer'] += 1
                     continue
                 if not newer(e.get('checked_at'), cur.get('checked_at')):
-                    st['predicted_kept_newer'] += 1
-                    continue
+                    # Owner 2026-12-08 (lineups lane): a `none` row written by the 365-only builder is not a newer
+                    # read of a sheet from a source that builder never opens. Without this, every gate fire rebuilds
+                    # the doc from 365, stamps `none` with the run time, and then beats the lane's SofaScore sheet on
+                    # checked_at - the sheet is dropped not because anyone re-read it, but because nobody read it.
+                    # The sheet's own read time stays its checked_at; only a same-source read may outrank it.
+                    # Owner 2026-12-08 (parent): the rule protects a `predicted` sheet only, and a `confirmed` sheet
+                    # from another source loses to a `none` from 365 by the same route. A confirmed XI is stronger
+                    # evidence than a predicted one, so the shape is the same defect with a worse outcome: the screen
+                    # says "no lineup" about a match whose XI is published.
+                    if not (cur_state == 'none' and state in ('predicted', 'confirmed')
+                            and (e.get('source') or '') not in BUILDER_SOURCES):
+                        st['predicted_kept_newer'] += 1
+                        continue
             entry = fixture_entry(e, state)
             if i is None:
                 predicted['fixtures'].append(entry)

@@ -44,6 +44,8 @@ import unicodedata
 import urllib.error
 import urllib.request
 
+import fixture_match
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
 CENTRE_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/match_center.json'
@@ -643,30 +645,27 @@ def pick_game(row, games, crosswalk):
                   'names': [(g.get('homeCompetitor') or {}).get('name'),
                             (g.get('awayCompetitor') or {}).get('name')]}
             return g, 'crosswalk pair', ev
-    scored = []
-    for g in near:
-        hn = (g.get('homeCompetitor') or {}).get('name')
-        an = (g.get('awayCompetitor') or {}).get('name')
-        straight = min(team_sim(row.get('home_ar'), hn), team_sim(row.get('away_ar'), an))
-        crossed = min(team_sim(row.get('home_ar'), an), team_sim(row.get('away_ar'), hn))
-        comp = name_sim(row.get('competition_ar'), g.get('competitionDisplayName'))
-        scored.append((max(straight, crossed), g, 'straight' if straight >= crossed else 'crossed', comp))
-    scored.sort(key=lambda x: -x[0])
-    best = scored[0]
-    if best[0] < NAME_MIN:
-        return None, 'no game at that kickoff with both names matching (best %.2f)' % best[0], None
-    ok_comp, comp_note = competition_agrees(row.get('competition_ar'), best[1].get('competitionDisplayName'))
+    # The names and the competition are decided in one place for every lane (scripts/fixture_match.py): the tight
+    # window first, then a single strong game in the wide window, a tie separated by the competition, and a refusal
+    # when the competition does not separate it. This lane scored names on its own with its own floor, and the same
+    # fixture read comp=0.00 here and 1.00 in another lane (owner 2026-12-09). The competition disagreement gate
+    # below stays: a game that plays in another competition is not this fixture, however well the names agree.
+    g, decision = fixture_match.pick(row, near)
+    if not g:
+        return None, decision.get('reason') or decision.get('state') or 'not this fixture', None
+    ok_comp, comp_note = competition_agrees(row.get('competition_ar'), g.get('competitionDisplayName'))
     if not ok_comp:
         return None, ('the game at that kickoff plays in %r, which is not %r'
-                      % ((best[1].get('competitionDisplayName') or ''), row.get('competition_ar'))), None
-    if len(scored) > 1 and (best[0] - scored[1][0]) < NAME_MARGIN:
-        return None, 'two games at that kickoff match equally well (%.2f vs %.2f)' % (best[0], scored[1][0]), None
-    g = best[1]
-    ev = {'how': 'names at that kickoff', 'score': round(best[0], 2), 'orientation': best[2],
-          'competition': comp_note,
-          'names': [(g.get('homeCompetitor') or {}).get('name'), (g.get('awayCompetitor') or {}).get('name')],
-          'runner_up': round(scored[1][0], 2) if len(scored) > 1 else None}
-    return g, 'names at that kickoff (%.2f, %s)' % (best[0], best[2]), ev
+                      % ((g.get('competitionDisplayName') or ''), row.get('competition_ar'))), None
+    ev = {'how': decision.get('matched_by'), 'score': decision.get('score'),
+          'orientation': decision.get('orientation'), 'competition': comp_note,
+          'comp': decision.get('comp'), 'comp_unknown': decision.get('comp_unknown'),
+          'kickoff_delta_minutes': decision.get('kickoff_delta_minutes'),
+          'names': [(g.get('homeCompetitor') or {}).get('name'), (g.get('awayCompetitor') or {}).get('name')]}
+    why = 'names at that kickoff (%.2f, %s)' % (decision['score'], decision['orientation'])
+    if decision.get('matched_by') == 'widened_window':
+        why += ' on a %+.0f min kickoff difference' % (decision.get('kickoff_delta_minutes') or 0)
+    return g, why, ev
 
 
 # ------------------------------------------------------------------ the run

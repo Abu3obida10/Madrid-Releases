@@ -730,6 +730,66 @@ def _pair_of(row, fields):
     return None
 
 
+def _correction_chain(row):
+    """This row's kickoff history, oldest first.
+
+    The field is kickoff_corrections and it is a list, because kickoff_corrected_from on the published wire is a bare
+    string written by the contract lane (match_channels.json, match_stats.json: the time before the correction, with
+    kickoff_corrected_source and kickoff_corrected_note beside it). The same name cannot hold a list for one lane and
+    a string for another without the reader having to know which file it is looking at.
+
+    A row written by the earlier build of this reconciliation carries a single object under the old name; it is read
+    as a one-entry chain so the record it holds survives the rename instead of being replaced by the next correction.
+    """
+    cur = row.get('kickoff_corrections')
+    if not cur:
+        legacy = row.get('kickoff_corrected_from')
+        if isinstance(legacy, dict):
+            one = dict(legacy)
+            one.setdefault('from_utc', one.get('kickoff_utc'))
+            one.setdefault('from_key', one.get('match_key'))
+            one.setdefault('to_utc', None)
+            return [one]
+        return []
+    if isinstance(cur, dict):
+        return [dict(cur)]
+    return [dict(c) for c in cur if isinstance(c, dict)]
+
+
+def _record_correction(row, from_full, to_full, from_key, to_key, at):
+    """Append what the time was, what it became, when, and on whose word - and never the same change twice.
+
+    Owner 2026-12-09 (parent 00:08): one value loses the lane's own reading as soon as the centre moves the fixture a
+    second time, and the question asked a month later is when the time changed and who changed it, not what the last
+    value was. So the row carries the whole chain, oldest first, and the first entry's from_utc is what the lane read.
+
+    A run that finds the change it already recorded appends nothing: the lane re-reads its own time every tick, so a
+    chain that grew on every run would be a log of the loop rather than a history of the fixture.
+    """
+    chain = _correction_chain(row)
+    last = chain[-1] if chain else None
+    same = (last is not None
+            and str(last.get('from_utc') or '') == str(from_full or '')
+            and str(last.get('to_utc') or '') == str(to_full or ''))
+    if not same:
+        chain.append({
+            'from_utc': from_full or None,
+            'to_utc': to_full,
+            'from_key': from_key,
+            'to_key': to_key,
+            'source': 'match_center.json',
+            'reason': 'the centre dates this fixture at %s under the key %s, so the kickoff follows the match it '
+                      'belongs to' % (to_full, to_key),
+            'at_utc': at,
+        })
+    row['kickoff_corrections'] = chain
+    # 0014's shape under the contract lane's name: a dict there would make one field two types on one wire, so it
+    # moves into the chain above. A string is the contract lane's own record and is left exactly as it is.
+    if isinstance(row.get('kickoff_corrected_from'), dict):
+        row.pop('kickoff_corrected_from', None)
+    return not same
+
+
 def reconcile_kickoffs(rows, centre_rows, at_utc=None):
     """A live row's kickoff has to agree with the match it is, and with the key it carries.
 
@@ -747,7 +807,7 @@ def reconcile_kickoffs(rows, centre_rows, at_utc=None):
     two fixtures, and picking one would put a score on the wrong match. A row whose pair the centre does not carry is
     left exactly as it is - inventing a time is how a kickoff becomes a guess.
 
-    The centre's value is published, the lane's own value stays on the row as kickoff_corrected_from with the reason,
+    The centre's value is published and the lane's own value stays on the row in kickoff_corrections with the reason,
     and a moved fixture also records the key it was filed under before.
     """
     centre_by_key, centre_by_pair = {}, {}
@@ -792,13 +852,7 @@ def reconcile_kickoffs(rows, centre_rows, at_utc=None):
         if want_key != key:
             row.setdefault('rekeyed_from', key)
             row['match_key'] = want_key
-        row['kickoff_corrected_from'] = {
-            'kickoff_utc': have_full or None,
-            'match_key': key if want_key != key else None,
-            'reason': 'the centre dates this fixture at %s under the key %s, so the kickoff follows the match it '
-                      'belongs to' % (want_ko, want_key),
-            'at_utc': at,
-        }
+        _record_correction(row, have_full, want_ko, key if want_key != key else None, want_key, at)
         canon = str(row.get('canon') or '')
         if have and canon.startswith(have):
             # canon is built from the kickoff, so a stale one would keep asserting the time just corrected

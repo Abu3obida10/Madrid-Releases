@@ -50,9 +50,12 @@ class SwappedPair(unittest.TestCase):
 
     def test_the_time_the_lane_read_is_kept_on_the_row(self):
         L.reconcile_kickoffs(self.rows, self.centre, at_utc='2026-12-08T17:00:00Z')
-        self.assertEqual(self.rows[0]['kickoff_corrected_from']['kickoff_utc'], '2026-12-06T12:00:00Z')
-        self.assertIn('the centre dates this fixture at', self.rows[0]['kickoff_corrected_from']['reason'])
-        self.assertEqual(self.rows[0]['kickoff_corrected_from']['at_utc'], '2026-12-08T17:00:00Z')
+        chain = self.rows[0]['kickoff_corrections']
+        self.assertIsInstance(chain, list)
+        self.assertEqual(chain[-1]['from_utc'], '2026-12-06T12:00:00Z')
+        self.assertEqual(chain[-1]['to_utc'], '2026-12-06T12:20:00Z')
+        self.assertIn('the centre dates this fixture at', chain[-1]['reason'])
+        self.assertEqual(chain[-1]['at_utc'], '2026-12-08T17:00:00Z')
 
     def test_the_canon_follows_the_corrected_kickoff(self):
         L.reconcile_kickoffs(self.rows, self.centre, at_utc='2026-12-08T17:00:00Z')
@@ -77,7 +80,7 @@ class StaleRow(unittest.TestCase):
         self.assertEqual(rows[0]['match_key'], self.NEW)
         self.assertEqual(rows[0]['kickoff_utc'], '2026-12-17T20:00:00Z')
         self.assertEqual(rows[0]['rekeyed_from'], self.OLD)
-        self.assertEqual(rows[0]['kickoff_corrected_from']['match_key'], self.OLD)
+        self.assertEqual(rows[0]['kickoff_corrections'][-1]['from_key'], self.OLD)
 
     def test_a_pair_the_centre_carries_twice_is_left_alone(self):
         rows = [live_row(self.OLD, '2026-12-15T17:00:00Z', status='not_started', pair=('189689', '8633'))]
@@ -89,12 +92,57 @@ class StaleRow(unittest.TestCase):
         self.assertEqual(rows[0]['kickoff_utc'], '2026-12-15T17:00:00Z')
 
 
+class KickoffHistory(unittest.TestCase):
+    """The chain, not the last value: a month later the question is when the time changed and on whose word."""
+
+    KEY = '2026-12-06|12:20|ys:463259|ys:101917'
+
+    def _row(self):
+        return live_row(self.KEY, '2026-12-06T12:00:00Z')
+
+    def test_the_lane_reading_survives_a_second_move_by_the_centre(self):
+        row = self._row()
+        L.reconcile_kickoffs([row], [centre_row(self.KEY, '2026-12-06T12:20:00Z')], at_utc='2026-12-08T17:00:00Z')
+        L.reconcile_kickoffs([row], [centre_row(self.KEY, '2026-12-06T12:35:00Z')], at_utc='2026-12-09T09:00:00Z')
+        chain = row['kickoff_corrections']
+        self.assertEqual(len(chain), 2)
+        self.assertEqual(chain[0]['from_utc'], '2026-12-06T12:00:00Z')
+        self.assertEqual(chain[0]['to_utc'], '2026-12-06T12:20:00Z')
+        self.assertEqual(chain[0]['at_utc'], '2026-12-08T17:00:00Z')
+        self.assertEqual(chain[1]['from_utc'], '2026-12-06T12:20:00Z')
+        self.assertEqual(chain[1]['to_utc'], '2026-12-06T12:35:00Z')
+        self.assertEqual(chain[1]['at_utc'], '2026-12-09T09:00:00Z')
+        self.assertEqual(row['kickoff_utc'], '2026-12-06T12:35:00Z')
+
+    def test_a_run_that_changes_nothing_appends_nothing(self):
+        row = self._row()
+        centre = [centre_row(self.KEY, '2026-12-06T12:20:00Z')]
+        L.reconcile_kickoffs([row], centre, at_utc='2026-12-08T17:00:00Z')
+        # the lane reads 12:00 again on the next tick and the centre still says 12:20: the same change, not a new one
+        row['kickoff_utc'] = '2026-12-06T12:00:00Z'
+        L.reconcile_kickoffs([row], centre, at_utc='2026-12-08T17:30:00Z')
+        self.assertEqual(len(row['kickoff_corrections']), 1)
+        self.assertEqual(row['kickoff_utc'], '2026-12-06T12:20:00Z')
+
+    def test_a_row_written_before_the_chain_keeps_its_one_correction(self):
+        row = self._row()
+        row['kickoff_corrected_from'] = {'kickoff_utc': '2026-12-06T12:00:00Z', 'match_key': None,
+                                         'reason': 'the centre dates this fixture at 12:20', 'at_utc': '2026-12-08T17:00:00Z'}
+        L.reconcile_kickoffs([row], [centre_row(self.KEY, '2026-12-06T12:35:00Z')], at_utc='2026-12-09T09:00:00Z')
+        chain = row['kickoff_corrections']
+        self.assertEqual(len(chain), 2)
+        self.assertEqual(chain[0]['from_utc'], '2026-12-06T12:00:00Z')
+        self.assertEqual(chain[0]['at_utc'], '2026-12-08T17:00:00Z')
+        self.assertEqual(chain[1]['to_utc'], '2026-12-06T12:35:00Z')
+        self.assertNotIn('kickoff_corrected_from', row)
+
+
 class Untouched(unittest.TestCase):
     def test_a_row_that_already_agrees_is_left_alone(self):
         rows = [live_row('2026-12-06|12:20|ys:1|ys:2', '2026-12-06T12:20:00Z')]
         fixed, unjoined, amb = L.reconcile_kickoffs(rows, [centre_row(rows[0]['match_key'], '2026-12-06T12:20:00Z')])
         self.assertEqual((fixed, unjoined, amb), (0, 0, 0))
-        self.assertNotIn('kickoff_corrected_from', rows[0])
+        self.assertNotIn('kickoff_corrections', rows[0])
 
     def test_a_row_with_no_centre_row_is_counted_not_guessed(self):
         rows = [live_row('2026-12-06|12:20|ys:9|ys:8', '2026-12-06T12:20:00Z')]

@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T20:16:30Z",
+ "updated_at": "2026-12-08T20:19:27Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21384,10 +21384,15 @@
    "away_team_id": 178475,
    "home_fotmob_id": 10260,
    "away_fotmob_id": 178475,
-   "status": null,
-   "score": {},
-   "score_home": null,
-   "score_away": null,
+   "status": "live",
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-08T20:16:35Z",
+    "source": "live-lane/unstated"
+   },
+   "score_home": 0,
+   "score_away": 0,
    "minute": null,
    "minute_stale": null,
    "status_note": null,
@@ -21402,7 +21407,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/6106292/Manchester-United-vs-RB-Leipzig",
-   "read_at_utc": "2026-12-08T19:46:36Z",
+   "read_at_utc": "2026-12-08T20:16:35Z",
    "note": "Man Utd fixture after Coventry: Champions League v RB Leipzig, 22:00 Cairo per 3altrack.com and cairomubasher.com/259906.",
    "commentators": [
     {
@@ -21443,7 +21448,7 @@
     "club": "مانشستر يونايتد"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 17,
    "score_read_before_end": null,
    "home_ar_renamed_from": "مان يونايتد",
    "name_correction_notes": [
@@ -21470,13 +21475,12 @@
     }
    ],
    "away_ar_renamed_from": "لايبزج",
-   "score_source_state": null,
-   "kickoff_slot_state": "kept",
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "scorers_state": "parsed",
    "kickoff_source": "https://www.ysscores.com/ar/match/6106292/Manchester-United-vs-RB-Leipzig",
-   "kickoff_source_read_at": "2026-12-08T13:22:07Z",
-   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
+   "kickoff_source_read_at": "2026-12-08T13:22:07Z"
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -49881,12 +49885,12 @@
    "away_team_id": 101757,
    "home_fotmob_id": null,
    "away_fotmob_id": null,
-   "status": "live",
+   "status": "finished",
    "state": "single_source_ys",
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-08T19:52:17Z",
+    "as_of": "2026-12-08T20:16:14Z",
     "source": "live-lane/unstated"
    },
    "channel_ar": "أون سبورت ماكس",
@@ -49930,8 +49934,8 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 112,
-   "score_read_before_end": null,
+   "score_read_minutes": 136,
+   "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
@@ -49944,7 +49948,7 @@
    },
    "stadium_ar_previous": "ستاد هيئة قناة السويس",
    "source_url": "https://www.ysscores.com/ar/match/5996775/Cleopatra-FC-vs-El-Mokawloon-SC",
-   "read_at_utc": "2026-12-08T19:52:17Z",
+   "read_at_utc": "2026-12-08T20:16:14Z",
    "kickoff_source": "https://www.ysscores.com/ar/match/5996775/Cleopatra-FC-vs-El-Mokawloon-SC",
    "kickoff_source_read_at": "2026-12-08T13:58:43Z",
    "commentators": [
@@ -49956,7 +49960,8 @@
    "score_home": 0,
    "score_away": 0,
    "minute": 1,
-   "status_note": 1
+   "status_note": 1,
+   "goals_state": "zero_zero"
   },
   {
    "match_key": "2026-12-10|15:00|ys:103017|ys:517894",
@@ -51444,13 +51449,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:13Z",
+   "read_at_utc": "2026-12-08T20:16:09Z",
    "referee_ar": "أندريا كولومبو",
    "round_ar": null,
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-08T19:52:13Z",
+    "as_of": "2026-12-08T20:16:09Z",
     "source": "live-lane/unstated"
    },
    "score_away": 2,
@@ -51491,7 +51496,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 127,
+   "score_read_minutes": 151,
    "score_read_before_end": false,
    "away_ar_renamed_from": "فيينورد",
    "name_correction_notes": [
@@ -51567,13 +51572,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:15Z",
+   "read_at_utc": "2026-12-08T20:16:12Z",
    "referee_ar": "عرفان بيليتو",
    "round_ar": null,
    "score": {
     "home": 4,
     "away": 2,
-    "as_of": "2026-12-08T19:52:15Z",
+    "as_of": "2026-12-08T20:16:12Z",
     "source": "live-lane/unstated"
    },
    "score_away": 2,
@@ -51614,7 +51619,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 127,
+   "score_read_minutes": 151,
    "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -51680,13 +51685,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:19Z",
+   "read_at_utc": "2026-12-08T20:16:16Z",
    "referee_ar": "السيد منير",
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-08T19:52:19Z",
+    "as_of": "2026-12-08T20:16:16Z",
     "source": "live-lane/unstated"
    },
    "score_away": 2,
@@ -51698,7 +51703,7 @@
    "stadium_ar": "استاد الإسكندرية",
    "state": "single_source_ys",
    "stats": null,
-   "status": "live",
+   "status": "finished",
    "status_note": 3,
    "team_id_note": null,
    "status_raw": "single-source",
@@ -51728,8 +51733,8 @@
     "source": "365scores"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 112,
-   "score_read_before_end": null,
+   "score_read_minutes": 136,
+   "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
@@ -51743,7 +51748,8 @@
    "kickoff_source_read_at": "2026-12-08T13:58:45Z",
    "absent": {
     "goals": "no_source: no scorer source covers this fixture"
-   }
+   },
+   "goals_state": "not_recorded"
   },
   {
    "alias_patch": null,
@@ -51787,13 +51793,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:24Z",
+   "read_at_utc": "2026-12-08T20:16:21Z",
    "referee_ar": "لويس سميث",
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-08T19:52:24Z",
+    "as_of": "2026-12-08T20:16:21Z",
     "source": "live-lane/unstated"
    },
    "score_away": 0,
@@ -51827,7 +51833,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 7,
+   "score_read_minutes": 31,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "referee_ar_provenance": {
@@ -51887,13 +51893,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:26Z",
+   "read_at_utc": "2026-12-08T20:16:23Z",
    "referee_ar": "آدم هيرتسج",
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-08T19:52:26Z",
+    "as_of": "2026-12-08T20:16:23Z",
     "source": "live-lane/unstated"
    },
    "score_away": 0,
@@ -51923,7 +51929,7 @@
    "channel_state": "box_overdue",
    "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 7,
+   "score_read_minutes": 31,
    "score_read_before_end": null,
    "away_ar_renamed_from": "ولفرهامبتون",
    "name_correction_notes": [
@@ -51996,21 +52002,18 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:28Z",
+   "read_at_utc": "2026-12-08T20:16:26Z",
    "referee_ar": "أوليفر لانجفورد",
    "round_ar": null,
    "score": {
     "home": 0,
-    "away": 0,
-    "as_of": "2026-12-08T19:52:28Z",
+    "away": 1,
+    "as_of": "2026-12-08T20:16:26Z",
     "source": "live-lane/unstated"
    },
-   "score_away": 0,
+   "score_away": 1,
    "score_home": 0,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": "https://www.ysscores.com/ar/match/5836986/Swansea-City-vs-Bolton-Wanderers",
@@ -52036,7 +52039,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 7,
+   "score_read_minutes": 31,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "referee_ar_provenance": {
@@ -52052,7 +52055,10 @@
     "read_at_utc": "2026-12-08T06:05:29Z"
    },
    "stadium_ar_previous": "ملعب سوان سي دوت كوم",
-   "kickoff_source_read_at": "2026-12-08T13:58:54Z"
+   "kickoff_source_read_at": "2026-12-08T13:58:54Z",
+   "absent": {
+    "goals": "no_source: no scorer source covers this fixture"
+   }
   },
   {
    "alias_patch": null,
@@ -52096,21 +52102,18 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:30Z",
+   "read_at_utc": "2026-12-08T20:16:28Z",
    "referee_ar": "ديفيد ويب",
    "round_ar": null,
    "score": {
-    "home": 0,
+    "home": 1,
     "away": 0,
-    "as_of": "2026-12-08T19:52:30Z",
+    "as_of": "2026-12-08T20:16:28Z",
     "source": "live-lane/unstated"
    },
    "score_away": 0,
-   "score_home": 0,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "score_home": 1,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": "https://www.ysscores.com/ar/match/5836984/Millwall-FC-vs-Sheffield-United",
@@ -52136,7 +52139,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 8,
+   "score_read_minutes": 31,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "referee_ar_provenance": {
@@ -52152,7 +52155,10 @@
     "read_at_utc": "2026-12-08T06:05:39Z"
    },
    "stadium_ar_previous": "العرين",
-   "kickoff_source_read_at": "2026-12-08T13:58:56Z"
+   "kickoff_source_read_at": "2026-12-08T13:58:56Z",
+   "absent": {
+    "goals": "no_source: no scorer source covers this fixture"
+   }
   },
   {
    "alias_patch": null,
@@ -52196,21 +52202,18 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:32Z",
+   "read_at_utc": "2026-12-08T20:16:30Z",
    "referee_ar": "إدوارد داكويرث",
    "round_ar": null,
    "score": {
-    "home": 0,
+    "home": 1,
     "away": 0,
-    "as_of": "2026-12-08T19:52:32Z",
+    "as_of": "2026-12-08T20:16:30Z",
     "source": "live-lane/unstated"
    },
    "score_away": 0,
-   "score_home": 0,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "score_home": 1,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": "https://www.ysscores.com/ar/match/5836987/West-Bromwich-Albion-vs-Cardiff-City",
@@ -52236,7 +52239,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 8,
+   "score_read_minutes": 32,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "referee_ar_provenance": {
@@ -52252,7 +52255,10 @@
     "read_at_utc": "2026-12-08T06:05:49Z"
    },
    "stadium_ar_previous": "اوثورنس",
-   "kickoff_source_read_at": "2026-12-08T13:58:58Z"
+   "kickoff_source_read_at": "2026-12-08T13:58:58Z",
+   "absent": {
+    "goals": "no_source: no scorer source covers this fixture"
+   }
   },
   {
    "alias_patch": null,
@@ -52296,23 +52302,25 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:46:39Z",
+   "read_at_utc": "2026-12-08T20:16:37Z",
    "referee_ar": "غافين وارد",
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
-   "scorers": {
-    "home": [],
-    "away": []
+   "score": {
+    "home": 1,
+    "away": 0,
+    "as_of": "2026-12-08T20:16:37Z",
+    "source": "live-lane/unstated"
    },
+   "score_away": 0,
+   "score_home": 1,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": "https://www.ysscores.com/ar/match/5836982/Birmingham-City-vs-Watford-FC",
    "stadium_ar": "سانت أندراوس",
    "state": "single_source_ys",
    "stats": null,
-   "status": null,
+   "status": "live",
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52331,14 +52339,14 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 17,
    "score_read_before_end": null,
-   "score_source_state": null,
+   "score_source_state": "sourced",
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
    },
-   "kickoff_slot_state": "kept",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "commentator_absent_reason": "page_has_no_broadcast_block",
    "commentator_absent_provenance": {
@@ -52348,7 +52356,9 @@
    },
    "stadium_ar_previous": "ملعب سانت آندروس",
    "kickoff_source_read_at": "2026-12-08T13:59:03Z",
-   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
+   "absent": {
+    "goals": "no_source: no scorer source covers this fixture"
+   }
   },
   {
    "alias_patch": null,
@@ -52397,12 +52407,17 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:49:31Z",
+   "read_at_utc": "2026-12-08T20:16:39Z",
    "referee_ar": "توماس كيرك",
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-08T20:16:39Z",
+    "source": "live-lane/unstated"
+   },
+   "score_away": 0,
+   "score_home": 0,
    "scorers": {
     "home": [],
     "away": []
@@ -52413,7 +52428,7 @@
    "stadium_ar": "استاد لندن الأولمبي",
    "state": "single_source_ys",
    "stats": null,
-   "status": null,
+   "status": "live",
    "status_note": null,
    "team_id_note": null,
    "status_raw": "single-source",
@@ -52442,7 +52457,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 17,
    "score_read_before_end": null,
    "away_ar_renamed_from": "ميدلسبره",
    "name_correction_notes": [
@@ -52454,8 +52469,8 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "score_source_state": null,
-   "kickoff_slot_state": "kept",
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "referee_ar_provenance": {
     "source": "ysscores_match_page",
@@ -52465,8 +52480,7 @@
     "referee_id_ys": "1801647"
    },
    "stadium_ar_previous": "ملعب لندن الأولمبي",
-   "kickoff_source_read_at": "2026-12-08T13:59:05Z",
-   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
+   "kickoff_source_read_at": "2026-12-08T13:59:05Z"
   },
   {
    "alias_patch": null,
@@ -52515,12 +52529,17 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:49:33Z",
+   "read_at_utc": "2026-12-08T20:16:41Z",
    "referee_ar": "أليخاندرو هرنانديز",
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-08T20:16:41Z",
+    "source": "live-lane/unstated"
+   },
+   "score_away": 0,
+   "score_home": 0,
    "scorers": {
     "home": [],
     "away": []
@@ -52531,7 +52550,7 @@
    "stadium_ar": "فيلا بارك",
    "state": "single_source_ys",
    "stats": null,
-   "status": null,
+   "status": "live",
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52563,14 +52582,13 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 17,
    "score_read_before_end": null,
-   "score_source_state": null,
-   "kickoff_slot_state": "kept",
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "referee_ar_previous": "اليخاندرو  هيرنانديز",
-   "kickoff_source_read_at": "2026-12-08T13:59:07Z",
-   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
+   "kickoff_source_read_at": "2026-12-08T13:59:07Z"
   },
   {
    "alias_patch": null,
@@ -52619,12 +52637,17 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:49:35Z",
+   "read_at_utc": "2026-12-08T20:16:44Z",
    "referee_ar": "إستفان كوفاتش",
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-08T20:16:44Z",
+    "source": "live-lane/unstated"
+   },
+   "score_away": 0,
+   "score_home": 0,
    "scorers": {
     "home": [],
     "away": []
@@ -52635,7 +52658,7 @@
    "stadium_ar": "الأولمبيكو",
    "state": "single_source_ys",
    "stats": null,
-   "status": null,
+   "status": "live",
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52667,7 +52690,7 @@
     "source": "365scores"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 17,
    "score_read_before_end": null,
    "away_ar_renamed_from": "سبورتنج لشبونة",
    "name_correction_notes": [
@@ -52679,12 +52702,11 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "score_source_state": null,
-   "kickoff_slot_state": "kept",
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "stadium_ar_previous": "ملعب الأولمبيكو",
-   "kickoff_source_read_at": "2026-12-08T13:56:12Z",
-   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
+   "kickoff_source_read_at": "2026-12-08T13:56:12Z"
   },
   {
    "alias_patch": null,
@@ -52733,23 +52755,25 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:37Z",
+   "read_at_utc": "2026-12-08T20:16:46Z",
    "referee_ar": "جوجا كيكاتشيشفيلي",
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
-   "scorers": {
-    "home": [],
-    "away": []
+   "score": {
+    "home": 1,
+    "away": 0,
+    "as_of": "2026-12-08T20:16:46Z",
+    "source": "live-lane/unstated"
    },
+   "score_away": 0,
+   "score_home": 1,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": "https://www.ysscores.com/ar/match/6106241/FC-Bayern-Munich-vs-SK-Slavia-Prague",
    "stadium_ar": "أليانز أرينا",
    "state": "single_source_ys",
    "stats": null,
-   "status": null,
+   "status": "live",
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52780,7 +52804,7 @@
     "read_at_utc": "2026-12-08T04:48:08Z"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 17,
    "score_read_before_end": null,
    "home_ar_renamed_from": "بايرن ميونيخ",
    "name_correction_notes": [
@@ -52792,8 +52816,8 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "score_source_state": null,
-   "kickoff_slot_state": "kept",
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "referee_ar_provenance": {
     "source": "ysscores_match_page",
@@ -52803,7 +52827,9 @@
     "referee_id_ys": "1500927"
    },
    "kickoff_source_read_at": "2026-12-08T13:56:15Z",
-   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
+   "absent": {
+    "goals": "no_source: no scorer source covers this fixture"
+   }
   },
   {
    "alias_patch": null,
@@ -52852,12 +52878,17 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:39Z",
+   "read_at_utc": "2026-12-08T20:16:48Z",
    "referee_ar": "ساندرو شيرر",
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-08T20:16:48Z",
+    "source": "live-lane/unstated"
+   },
+   "score_away": 0,
+   "score_home": 0,
    "scorers": {
     "home": [],
     "away": []
@@ -52868,7 +52899,7 @@
    "stadium_ar": "ألوين أرينا",
    "state": "single_source_ys",
    "stats": null,
-   "status": null,
+   "status": "live",
    "status_note": null,
    "team_id_note": null,
    "status_raw": "single-source",
@@ -52899,7 +52930,7 @@
     "read_at_utc": "2026-12-08T04:49:59Z"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 17,
    "score_read_before_end": null,
    "away_ar_renamed_from": "جالاتاسراي",
    "name_correction_notes": [
@@ -52911,8 +52942,8 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "score_source_state": null,
-   "kickoff_slot_state": "kept",
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "referee_ar_provenance": {
     "source": "ysscores_match_page",
@@ -52921,8 +52952,7 @@
     "read_at_utc": "2026-12-08T04:49:59Z",
     "referee_id_ys": "850734"
    },
-   "kickoff_source_read_at": "2026-12-08T13:56:17Z",
-   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
+   "kickoff_source_read_at": "2026-12-08T13:56:17Z"
   },
   {
    "alias_patch": null,
@@ -52971,12 +53001,17 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:41Z",
+   "read_at_utc": "2026-12-08T20:16:51Z",
    "referee_ar": "كليمان توربان",
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-08T20:16:51Z",
+    "source": "live-lane/unstated"
+   },
+   "score_away": 0,
+   "score_home": 0,
    "scorers": {
     "home": [],
     "away": []
@@ -52987,7 +53022,7 @@
    "stadium_ar": "سبوتيفاي كامب نو",
    "state": "single_source_ys",
    "stats": null,
-   "status": null,
+   "status": "live",
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -53020,15 +53055,14 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 17,
    "score_read_before_end": null,
-   "score_source_state": null,
-   "kickoff_slot_state": "kept",
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "referee_ar_previous": "كليمن توربان",
    "stadium_ar_previous": "سبوتفاي كامب نو",
-   "kickoff_source_read_at": "2026-12-08T13:56:19Z",
-   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
+   "kickoff_source_read_at": "2026-12-08T13:56:19Z"
   },
   {
    "alias_patch": null,
@@ -53077,23 +53111,25 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:46:34Z",
+   "read_at_utc": "2026-12-08T20:16:53Z",
    "referee_ar": "فيليكس تسفاير",
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
-   "scorers": {
-    "home": [],
-    "away": []
+   "score": {
+    "home": 1,
+    "away": 0,
+    "as_of": "2026-12-08T20:16:53Z",
+    "source": "live-lane/unstated"
    },
+   "score_away": 0,
+   "score_home": 1,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": "https://www.ysscores.com/ar/match/6106319/SSC-Napoli-vs-Club-Brugge-KV",
    "stadium_ar": "استاد دييغو أرماندو مارادونا",
    "state": "single_source_ys",
    "stats": null,
-   "status": null,
+   "status": "live",
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -53126,15 +53162,17 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 17,
    "score_read_before_end": null,
-   "score_source_state": null,
-   "kickoff_slot_state": "kept",
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "referee_ar_previous": "فيليكس زواير",
    "stadium_ar_previous": "ملعب دييغو أرماندو مارادونا",
    "kickoff_source_read_at": "2026-12-08T13:56:22Z",
-   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
+   "absent": {
+    "goals": "no_source: no scorer source covers this fixture"
+   }
   },
   {
    "alias_patch": null,
@@ -53569,7 +53607,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": null,
-   "state": "not_started",
+   "state": "feed_only",
    "stats": null,
    "status": "not_started",
    "status_note": null,
@@ -53648,7 +53686,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": "سانت ماري",
-   "state": "not_started",
+   "state": "feed_only",
    "stats": null,
    "status": "not_started",
    "status_note": null,
@@ -53759,7 +53797,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": "أنفيلد",
-   "state": "not_started",
+   "state": "feed_only",
    "stats": null,
    "status": "not_started",
    "status_note": null,
@@ -53854,7 +53892,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": "سيغنال إيدونا بارك",
-   "state": "not_started",
+   "state": "feed_only",
    "stats": null,
    "status": "not_started",
    "status_note": null,
@@ -53959,7 +53997,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": "إم إتش بي أرينا",
-   "state": "not_started",
+   "state": "feed_only",
    "stats": null,
    "status": "not_started",
    "status_note": null,
@@ -54058,7 +54096,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": "ملعب فيليبس",
-   "state": "not_started",
+   "state": "feed_only",
    "stats": null,
    "status": "not_started",
    "status_note": null,
@@ -54163,7 +54201,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": "ستاد بوليرت ديليليس",
-   "state": "not_started",
+   "state": "feed_only",
    "stats": null,
    "status": "not_started",
    "status_note": null,
@@ -56947,18 +56985,18 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:21Z",
+   "read_at_utc": "2026-12-08T20:16:19Z",
    "referee_ar": "عبدالرحمن الجاسم",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
-    "home": 3,
+    "home": 4,
     "away": 0,
-    "as_of": "2026-12-08T19:52:21Z",
+    "as_of": "2026-12-08T20:16:19Z",
     "source": "live-lane/unstated"
    },
    "score_away": 0,
-   "score_home": 3,
+   "score_home": 4,
    "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
@@ -56967,7 +57005,7 @@
    "state": "single_source_ys",
    "stats": null,
    "stats_gap": null,
-   "status": "live",
+   "status": "finished",
    "status_note": 3,
    "status_raw": null,
    "team_id_note": null,
@@ -56999,8 +57037,8 @@
     "source": "جريدة الراية القطرية"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 97,
-   "score_read_before_end": null,
+   "score_read_minutes": 121,
+   "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "listing_read",
@@ -57032,7 +57070,8 @@
    "stadium_ar_previous": "ملعب الإنماء بمدينة الملك عبدالله الرياضية بجدة",
    "absent": {
     "goals": "no_source: no scorer source covers this fixture"
-   }
+   },
+   "goals_state": "not_recorded"
   },
   {
    "alias_patch": null,
@@ -58161,14 +58200,14 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:52:34Z",
+   "read_at_utc": "2026-12-08T20:16:32Z",
    "referee_ar": "فارع حلام",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-08T19:52:34Z",
+    "as_of": "2026-12-08T20:16:32Z",
     "source": "live-lane/unstated"
    },
    "score_away": 1,
@@ -58200,7 +58239,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 8,
+   "score_read_minutes": 32,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "referee_ar_provenance": {
@@ -58974,7 +59013,7 @@
    "source": "match_channels_projection",
    "source_url": null,
    "stadium_ar": "رايفايزن أرينا",
-   "state": "not_started",
+   "state": "feed_only",
    "stats": null,
    "stats_gap": null,
    "status": "not_started",
@@ -144382,10 +144421,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T20:16:30Z",
+ "updated": "2026-12-08T20:19:27Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T20:16:30Z",
+  "decided_at": "2026-12-08T20:19:27Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,

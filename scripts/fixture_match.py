@@ -277,13 +277,19 @@ def one_side_at_kickoff(row, games):
         if not gt or gt.replace(second=0, microsecond=0) != t.replace(second=0, microsecond=0):
             continue
         home, away = names_of(g)
+        # Both orientations, and BOTH sides of each: a fixture is as often recognised by its away club as its home
+        # one - «الحسين الأردني» against «الحسين إربد» misses on the home name while «السيب» matches exactly - and a
+        # rule that only credits the home side silently never fires for half the fixtures.
         pairs = (('home', team_sim(row.get('home_ar'), home), team_sim(row.get('away_ar'), away)),
-                 ('home', team_sim(row.get('home_ar'), away), team_sim(row.get('away_ar'), home)))
+                 ('away', team_sim(row.get('away_ar'), away), team_sim(row.get('home_ar'), home)),
+                 ('home', team_sim(row.get('home_ar'), away), team_sim(row.get('away_ar'), home)),
+                 ('away', team_sim(row.get('away_ar'), home), team_sim(row.get('home_ar'), away)))
         for side, mine, theirs in pairs:
             if mine >= ONE_SIDE_MIN and theirs < NAME_MIN:
                 comp, comp_known = competition_sim(row.get('competition_ar'), g.get('competitionDisplayName'))
                 out.append({'game': g, 'score': round(mine, 3), 'other_side_score': round(theirs, 3),
-                            'side': side, 'orientation': 'straight' if side == 'home' else 'crossed',
+                            'side': side, 'orientation': ('straight' if pairs.index((side, mine, theirs)) < 2
+                                                          else 'crossed'),
                             'comp': comp, 'comp_known': comp_known,
                             'delta_minutes': round((gt - t).total_seconds() / 60.0, 1)})
                 break

@@ -68,6 +68,15 @@ class OneSideAtTheKickoffIsFenced(unittest.TestCase):
         self.assertEqual(d['matched_by'], 'one_side_at_kickoff')
         self.assertEqual(d['matched_side'], 'home')
 
+    def test_the_away_side_carries_it_too(self):
+        """A fixture is as often recognised by its away club: «الحسين الأردني» against «الحسين إربد» misses on the
+        home name while the away name matches exactly, and a rule that only credits the home side never fires."""
+        g, d = F.pick(row(home_ar='الحسين الأردني', away_ar='السيب', competition_ar='دوري أبطال آسيا 2'),
+                      [game(17, 'الحسين إربد', 'السيب', '2026-12-08T18:00:00Z', comp='دوري أبطال آسيا 2')], INDEX)
+        self.assertEqual(g['id'], 17)
+        self.assertEqual(d['matched_side'], 'away')
+        self.assertLess(d['other_side_score'], F.NAME_MIN)
+
     def test_the_same_one_sided_game_is_refused_when_the_competition_disagrees(self):
         g, d = F.pick(row(), [game(12, 'ريال مدريد', 'فريق مجهول تماما', '2026-12-08T18:00:00Z',
                                    comp='الدوري الإيطالي')], INDEX)

@@ -494,6 +494,13 @@ def main(argv=None):
                    'previous row untouched.',
            'updated_at': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
            'matches': list(merged.values())}
+    # 2026-12-08: 191 of these rows were keyed by team name; the centre records every one of those keys on the
+    # row it moved, so the file is rekeyed onto the centre's key space here and counted. A row no rule can
+    # resolve keeps its own key. Nothing is dropped: two rows for one fixture merge into the canonical one.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import centre_legacy_map as clm
+    doc['matches'], doc['rekey'], doc['key_map'] = clm.apply_to_doc(
+        doc['matches'], center.get('matches') or [], id_fields=('ys_match_id', 'fg_match_id'))
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, 'w', encoding='utf8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)

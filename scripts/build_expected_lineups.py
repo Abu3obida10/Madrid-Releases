@@ -403,6 +403,12 @@ def main():
         'fixtures': fixtures,
         'unmapped': unmapped,
     }
+    # 2026-12-08: 30 of these fixtures were keyed by team name; the centre records each of those keys on the row
+    # it moved, so they are rekeyed onto its key space and counted. Four were already in the file under the
+    # centre's key and merge into it, the canonical row winning.
+    import centre_legacy_map as clm
+    doc['fixtures'], doc['rekey'], doc['key_map'] = clm.apply_to_doc(
+        doc['fixtures'], centre.get('matches') or [], id_fields=('game_365_id',))
     with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
     print(json.dumps({'out': a.out, 'counts': doc['counts'], 'fill': doc['fill'],

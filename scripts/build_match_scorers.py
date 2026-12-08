@@ -1019,11 +1019,21 @@ def main():
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)
     doc2, st = build(doc, a.only, a.limit, a.pace, a.budget, offset=a.offset, keys=keys, skip_done=a.skip_done)
+    # 2026-12-08: 261 rows were keyed by team name and 229 of them were the same fixture already in the file under
+    # the centre's key. The rekey moves them onto that key and merges the duplicate into the canonical row, which
+    # wins on every field they share; the old row still contributes the fields it alone carries (filgoal_id).
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import centre_legacy_map as clm
+    doc2['rows'], doc2['rekey'], doc2['key_map'] = clm.apply_to_doc(
+        doc2['rows'], clm.load_centre_rows(CENTRE), id_fields=('filgoal_id', 'fg_match_id'))
+
     if content_signature(doc2) == before:
         print('nothing filled: the content is identical to the published file, so nothing is written')
         return 0
-    if len(doc2['rows']) < prev_n:
-        raise SystemExit('refusing to write: %d rows over the published %d' % (len(doc2['rows']), prev_n))
+    merged_rows = (doc2.get('rekey') or {}).get('merged', 0)
+    if len(doc2['rows']) + merged_rows < prev_n:
+        raise SystemExit('refusing to write: %d rows over the published %d (%d merges accounted)'
+                         % (len(doc2['rows']), prev_n, merged_rows))
     print('rows %d | reached %d | added %d | named %d | deduped %d | no_page %d | no_events %d | refused %d | reasons %d | stop %s'
           % (st['rows'], st['reached'], st['added'], st['named'], st['deduped'], st['no_page'], st['no_events'],
              len(st['refused']), st.get('reasons') or 0, st.get('stop') or st.get('http_error')))

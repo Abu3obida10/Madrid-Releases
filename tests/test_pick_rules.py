@@ -108,6 +108,34 @@ class TheCompetitionGateIsARefusal(unittest.TestCase):
                                    comp='الدوري الإيطالي')], None)
         self.assertEqual(g['id'], 16)
 
+class AClubParticleIsNotAnotherClub(unittest.TestCase):
+    """Owner 2026-12-09: «كوفنتري» and «كوفنتري سيتي» are one club; «الأهلي» and «الأهلي بنغازي» are two. The
+    extra word decides which, and only a written list of club particles may be the extra word."""
+
+    def test_a_particle_extra_word_is_the_same_club(self):
+        self.assertEqual(F.token_subset('كوفنتري', 'كوفنتري سيتي'), (True, ['سيتي']))
+
+    def test_a_place_extra_word_is_a_different_club(self):
+        ok, extra = F.token_subset('الأهلي', 'الأهلي بنغازي')
+        self.assertFalse(ok)
+        self.assertEqual(extra, ['بنغازي'])
+
+    def test_the_away_side_is_decided_too(self):
+        """The bug this pins: only the home pair was checked, so a home name that matched exactly hid the away
+        name that needed the particle rule."""
+        g, d = F.pick(row(home_ar='مانشستر يونايتد', away_ar='كوفنتري',
+                          competition_ar='الدوري الإنجليزي'),
+                      [game(21, 'مانشستر يونايتد', 'كوفنتري سيتي', '2026-12-08T21:00:00Z',
+                            comp='الدوري الإنجليزي')], INDEX)
+        self.assertEqual(g['id'], 21)
+        self.assertEqual(d['matched_by'], 'name_token_subset')
+        self.assertEqual(d['extra_words'], ['سيتي'])
+
+    def test_a_place_word_never_enters_by_the_particle_rule(self):
+        g, d = F.pick(row(home_ar='الأهلي', away_ar='الاتحاد', competition_ar='الدوري الليبي'),
+                      [game(22, 'الأهلي بنغازي', 'الاتحاد', '2026-12-08T21:00:00Z', comp='الدوري الليبي')], INDEX)
+        self.assertIsNone(g)
+
 
 if __name__ == '__main__':
     unittest.main()

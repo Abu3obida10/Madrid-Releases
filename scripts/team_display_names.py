@@ -135,7 +135,7 @@ def shared_ids(rows):
     return shared
 
 
-def plan(rows, table=None, shared=None):
+def plan(rows, table=None, shared=None, stats=None):
     """(qualified, unresolved, conflicts): what each id that shares its name should print instead.
 
     The target is always built from the bare name - the marker when the row was already qualified, the row's own
@@ -147,6 +147,7 @@ def plan(rows, table=None, shared=None):
         shared = shared_ids(rows)
     here = shared & set(seen)
     qualified, unresolved = {}, {}
+    already_present = []
     for tid in sorted(here):
         cur = max(seen[tid].items(), key=lambda kv: (kv[1], len(kv[0])))[0]
         base = markers.get(tid) or cur
@@ -157,6 +158,14 @@ def plan(rows, table=None, shared=None):
         if club and fold(club) != fold(base):
             qualified[tid] = (club, 'the club page prints this qualified name (%s)' % country
                               if country else 'the club page prints this qualified name')
+        elif country in NISBA and fold(NISBA[country]) and fold(base).endswith(fold(NISBA[country])):
+            # The name already carries the qualifier - «النصر العماني» with Oman's adjective appended again is
+            # «النصر العماني العُماني», and the second copy is this builder's, not the source's (owner 2026-12-09).
+            # Counted rather than silently skipped: a number that grows later means the names coming in already
+            # carry their country, not that this function is wrong.
+            qualified[tid] = (base, 'the name already carries the qualifier (%s), so nothing was appended'
+                              % NISBA[country])
+            already_present.append(tid)
         elif country in NISBA:
             qualified[tid] = ((base + ' ' + NISBA[country]).strip(),
                               'generated from the country the club page states (%s)' % country)
@@ -170,12 +179,16 @@ def plan(rows, table=None, shared=None):
         after.setdefault(fold(nm), set()).add(tid)
     conflicts = [{'name': nm, 'ids': sorted(ids)} for nm, ids in sorted(after.items())
                  if nm and len(ids) > 1]
+    if stats is not None:
+        stats['qualifier_already_present'] = len(already_present)
+        stats['qualifier_already_present_ids'] = sorted(already_present)
     return qualified, unresolved, conflicts
 
 
 def apply(rows, table=None, shared=None):
     """Write the qualified name on every row whose team shares its name. Returns the report the file carries."""
-    qualified, unresolved, conflicts = plan(rows, table, shared)
+    stats = {}
+    qualified, unresolved, conflicts = plan(rows, table, shared, stats)
     changed = 0
     for r in rows or []:
         for idf, nmf in SIDES:
@@ -198,5 +211,7 @@ def apply(rows, table=None, shared=None):
             changed += 1
     return {'shared_ids': len(qualified) + len(unresolved), 'qualified': len(qualified),
             'changed': changed,
+            'qualifier_already_present': stats.get('qualifier_already_present', 0),
+            'qualifier_already_present_ids': stats.get('qualifier_already_present_ids', []),
             'unresolved': [dict(team_id=k, **v) for k, v in sorted(unresolved.items())],
             'conflicts': conflicts}

@@ -213,6 +213,40 @@ def names_of(game):
             (game.get('awayCompetitor') or {}).get('name') or '')
 
 
+def token_subset(a, b):
+    """(True, extra) when one name's words all appear in the other and every extra word is a club particle.
+
+    «كوفنتري» against «كوفنتري سيتي»: every word of the shorter is in the longer and the one extra word is a
+    particle, so it is the same club. «الأهلي» against «الأهلي بنغازي»: the extra word is a place, and a place is
+    exactly what makes it a different club, so it is not. The extra words come back either way so the decision can
+    be read and counted.
+    """
+    ta, tb = name_tokens(a), name_tokens(b)
+    if not ta or not tb:
+        return False, []
+    short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    extra = list(long_)
+    for w in short:
+        if w not in extra:
+            return False, []
+        extra.remove(w)
+    if not extra:
+        return False, []
+    return all(w in CLUB_PARTICLES for w in extra), extra
+
+
+def side_ok(mine, theirs, floor):
+    """(ok, extra_words): one side of a fixture against one side of the game, by ratio or by club particle.
+
+    Each side is decided on its own. Checking only the home pair is how the Coventry row stayed unresolved: the
+    home names were identical and returned no extra words, so the away pair was never consulted.
+    """
+    if team_sim(mine, theirs) >= floor:
+        return True, []
+    ok, extra = token_subset(mine, theirs)
+    return ok, (extra if ok else [])
+
+
 def candidates(row, games, window_min=None):
     """Every game within `window_min` of the fixture's kickoff that both names recognise, best first."""
     t = kickoff_of(row)
@@ -228,16 +262,28 @@ def candidates(row, games, window_min=None):
         straight = min(team_sim(row.get('home_ar'), home), team_sim(row.get('away_ar'), away))
         crossed = min(team_sim(row.get('home_ar'), away), team_sim(row.get('away_ar'), home))
         score = max(straight, crossed)
-        if score < NAME_MIN:
+        orient = 'straight' if straight >= crossed else 'crossed'
+        gh, ga = (home, away) if orient == 'straight' else (away, home)
+        ok_h, extra_h = side_ok(row.get('home_ar'), gh, NAME_MIN)
+        ok_a, extra_a = side_ok(row.get('away_ar'), ga, NAME_MIN)
+        if not (ok_h and ok_a):
             continue
         comp, comp_known = competition_sim(row.get('competition_ar'), g.get('competitionDisplayName'))
-        out.append({'game': g, 'score': round(score, 3),
-                    'orientation': 'straight' if straight >= crossed else 'crossed',
+        out.append({'game': g, 'score': round(score, 3), 'orientation': orient,
+                    'by_tokens': bool(extra_h or extra_a),
+                    'extra_words': extra_h + extra_a,
                     'comp': comp, 'comp_known': comp_known,
                     'delta_minutes': round((gt - t).total_seconds() / 60.0, 1)})
     out.sort(key=lambda c: -c['score'])
     return out
 
+
+# The words a club adds to its own name without becoming a different club: «كوفنتري» and «كوفنتري سيتي» are one
+# club, «الأهلي» and «الأهلي بنغازي» are two. A written list, never inferred at run time (owner 2026-12-09), and
+# every use is recorded as `name_token_subset` on the row so the widening can be counted.
+CLUB_PARTICLES = ('سيتي', 'يونايتد', 'كلوب', 'تاون', 'روفرز', 'واندررز', 'اتليتيك', 'اثليتيك', 'سبورتنغ',
+                  'سبورتينغ', 'ستارز', 'اف', 'سي', 'اس', 'fc', 'sc', 'afc', 'club', 'united', 'city', 'town',
+                  'rovers', 'wanderers', 'athletic', 'sporting', 'stars')
 
 STRONG_MIN = 0.95           # a name this close, with nothing else in the window, is the same club
 ONE_SIDE_MIN = 0.95         # and one side this close at the same minute is the same fixture (owner 2026-12-09)
@@ -269,11 +315,16 @@ def same_day_candidates(row, games):
         straight = min(team_sim(row.get('home_ar'), home), team_sim(row.get('away_ar'), away))
         crossed = min(team_sim(row.get('home_ar'), away), team_sim(row.get('away_ar'), home))
         score = max(straight, crossed)
-        if score < STRONG_MIN:
+        orient = 'straight' if straight >= crossed else 'crossed'
+        gh, ga = (home, away) if orient == 'straight' else (away, home)
+        ok_h, extra_h = side_ok(row.get('home_ar'), gh, STRONG_MIN)
+        ok_a, extra_a = side_ok(row.get('away_ar'), ga, STRONG_MIN)
+        if not (ok_h and ok_a):
             continue
         comp, comp_known = competition_sim(row.get('competition_ar'), g.get('competitionDisplayName'))
-        out.append({'game': g, 'score': round(score, 3),
-                    'orientation': 'straight' if straight >= crossed else 'crossed',
+        out.append({'game': g, 'score': round(score, 3), 'orientation': orient,
+                    'by_tokens': bool(extra_h or extra_a),
+                    'extra_words': extra_h + extra_a,
                     'comp': comp, 'comp_known': comp_known,
                     'delta_minutes': round((gt - t).total_seconds() / 60.0, 1)})
     out.sort(key=lambda c: -c['score'])
@@ -330,6 +381,13 @@ def pick(row, games, index=None):
 
     A tie is a refusal, never a pick. `decision` is what a lane records instead of a bare yes/no.
     """
+    def mark_tokens(best, decision):
+        """A candidate that only qualified through the club-particle rule says so on the row."""
+        if best.get('by_tokens'):
+            decision['matched_by'] = 'name_token_subset'
+            decision['extra_words'] = best.get('extra_words')
+        return decision
+
     def gate(game, decision):
         """Apply the competition gate when the caller supplied the registry."""
         if index is None:
@@ -365,21 +423,22 @@ def pick(row, games, index=None):
                     decision.update({'score': best['score'], 'comp': best['comp'],
                                      'kickoff_delta_minutes': best['delta_minutes'],
                                      'resolved_by': 'competition_tiebreak'})
-                    return gate(best['game'], decision)
+                    return gate(best['game'], mark_tokens(best, decision))
             decision.update({'state': TIE_UNRESOLVED, 'reason': 'two games match equally well and the competition '
                                                                'does not separate them', 'tie': [
                 {'game_365_id': c['game'].get('id'), 'score': c['score'], 'comp': c['comp'],
                  'comp_known': c['comp_known']} for c in tied[:4]]})
             return None, decision
-        return gate(best['game'], decision)
+        return gate(best['game'], mark_tokens(best, decision))
 
     wide = candidates(row, games, KICKOFF_WIDE_MIN)
     if len(wide) == 1:
         best = wide[0]
-        return gate(best['game'], {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
-                                   'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
-                                   'matched_by': 'widened_day', 'resolved_by': 'window_45',
-                                   'kickoff_delta_minutes': best['delta_minutes']})
+        return gate(best['game'], mark_tokens(best, {
+            'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
+            'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
+            'matched_by': 'widened_day', 'resolved_by': 'window_45',
+            'kickoff_delta_minutes': best['delta_minutes']}))
     if len(wide) > 1:
         return None, {'state': TIE_UNRESOLVED,
                       'reason': 'two games inside the wide window match equally well',
@@ -389,10 +448,11 @@ def pick(row, games, index=None):
     day = same_day_candidates(row, games)
     if len(day) == 1:
         best = day[0]
-        return gate(best['game'], {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
-                                   'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
-                                   'matched_by': 'widened_day', 'resolved_by': 'same_cairo_day',
-                                   'kickoff_delta_minutes': best['delta_minutes']})
+        return gate(best['game'], mark_tokens(best, {
+            'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
+            'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
+            'matched_by': 'widened_day', 'resolved_by': 'same_cairo_day',
+            'kickoff_delta_minutes': best['delta_minutes']}))
     if len(day) > 1:
         return None, {'state': TIE_UNRESOLVED, 'reason': 'two games on the same Cairo day match equally well',
                       'tie': [{'game_365_id': c['game'].get('id'), 'score': c['score'],

@@ -55,7 +55,8 @@ def row(scorers, final=(3, 1), ys='123'):
 
 class Parser(unittest.TestCase):
     def test_goals_reads_side_minute_type_name_and_assist(self):
-        gs = M.goals(PAGE)
+        # the disallowed entry is read too, but only when asked for: the default list is the goals that count
+        gs = M.goals(PAGE, include_disallowed=True)
         self.assertEqual([(g['side'], g['minute'], g['type'], g['player']) for g in gs],
                          [('home', 30, 'normal', 'محمد أسامة'), ('home', 43, 'disallowed', 'بريان مبويمو'),
                           ('away', 53, 'penalty', 'جاك رودوني'), ('away', 76, 'own', 'ريان أستلي')])
@@ -70,7 +71,10 @@ class Parser(unittest.TestCase):
         self.assertIsNone(pen['photo'])
 
     def test_a_missed_penalty_and_a_substitution_are_not_goals(self):
-        self.assertEqual(len(M.goals(PAGE)), 4)
+        # neither the missed penalty nor the substitution is an entry; the disallowed goal is one, and it is only
+        # in the list a caller asks for by name (owner 2026-12-08: it counted as a goal and published 2-4)
+        self.assertEqual(len(M.goals(PAGE)), 3)
+        self.assertEqual(len(M.goals(PAGE, include_disallowed=True)), 4)
 
     def test_a_page_without_goals_returns_nothing(self):
         self.assertEqual(M.goals('<div class="match-event-item start-end-match"></div>'), [])
@@ -79,14 +83,14 @@ class Parser(unittest.TestCase):
 class Merge(unittest.TestCase):
     def test_a_goal_the_file_lacks_is_added(self):
         new, rep = M.merge_row(row([{'player_name_ar': 'محمد أسامة', 'side': 'home', 'minute': 30,
-                                     'type': 'normal', 'state': 'single_source_ysscores'}]), M.goals(PAGE))
+                                     'type': 'normal', 'state': 'single_source_ysscores'}]), M.goals(PAGE, include_disallowed=True))
         self.assertEqual(rep['added'], 3)          # penalty, own goal and disallowed goal are new
         self.assertEqual(rep['named'], 0)
         self.assertEqual(M.goal_count(new['scorers'], 'home'), 1)
 
     def test_a_goal_without_a_name_gets_the_page_name(self):
         new, rep = M.merge_row(row([{'player_name_ar': None, 'side': 'away', 'minute': 53, 'type': 'normal',
-                                     'state': 'live_ticks_365'}]), M.goals(PAGE))
+                                     'state': 'live_ticks_365'}]), M.goals(PAGE, include_disallowed=True))
         pen = [e for e in new['scorers'] if e['minute'] == 53][0]
         self.assertEqual(pen['player_name_ar'], 'جاك رودوني')
         self.assertEqual(pen['state'], 'two_source_agree')
@@ -95,7 +99,7 @@ class Merge(unittest.TestCase):
     def test_the_same_goal_in_another_script_is_not_added_twice(self):
         # the file has the player in Latin, the page in Arabic, at the same minute: one goal, not two
         new, rep = M.merge_row(row([{'player_name_ar': 'Matheus Cunha', 'side': 'home', 'minute': 30,
-                                     'type': 'normal', 'state': 'live_ticks_365'}]), M.goals(PAGE))
+                                     'type': 'normal', 'state': 'live_ticks_365'}]), M.goals(PAGE, include_disallowed=True))
         self.assertEqual(len([e for e in new['scorers'] if e['side'] == 'home' and e['minute'] == 30]), 1)
         self.assertEqual(rep['added'], 3)
 

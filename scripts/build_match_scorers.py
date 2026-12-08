@@ -237,8 +237,15 @@ def events(page):
     return out
 
 
-def goals(page):
-    """[{side, minute, type, player, photo}] for the goals on the page. Empty list when the page carries none."""
+def goals(page, include_disallowed=False):
+    """[{side, minute, type, player, photo}] for the goals on the page. Empty list when the page carries none.
+
+    Owner 2026-12-08 (parent 11:26): a page prints a disallowed goal as an event of its own, and counting `len()` of
+    this list counted it - the Aalesund page reads 1-4 and its six entries are one goal, four goals and one
+    \u0647\u062f\u0641 \u0645\u0644\u063a\u064a. So the default is the goals that count, and a caller that wants the
+    disallowed entries as well (the list a card draws, which is a feature) asks for them by name. A caller that
+    forgets can no longer overcount; `goal_count` stays the one counter and agrees with this default.
+    """
     out = []
     for e in events(page):
         name = (e.get('event_name') or '').replace('\n', ' ').strip()
@@ -258,6 +265,8 @@ def goals(page):
         out.append({'side': side, 'minute': int(minute), 'type': GOAL_TYPES[name],
                     'player': (e.get('player_a') or '').strip() or None, 'photo': photo, 'assist': assist})
     out.sort(key=lambda g: (g['minute'], g['side']))
+    if not include_disallowed:
+        out = [g for g in out if g['type'] in GOAL_ENTRY_TYPES]
     return out
 
 
@@ -1181,7 +1190,9 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
             stats['no_page'] += 1
             out.append(row)
             continue
-        gs = goals(page) if page else []
+        # the disallowed entries are wanted here: they reach the row as type disallowed with their reason attached,
+        # and every count taken below uses goal_count, which never counts them.
+        gs = goals(page, include_disallowed=True) if page else []
         # 2026-12-08 (parent 09:21): an id that came from the two teams' own pages is a candidate, not a claim. The
         # page has to agree before the id is used: same two teams in the same order, same date, and the goals counted
         # on the page equal to our score. A page that disagrees is refused and the row is left exactly as it was - a

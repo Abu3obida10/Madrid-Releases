@@ -1,15 +1,15 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-08T08:52:24Z",
- "centre_updated_at": "2026-12-08T08:31:11Z",
+ "updated_at": "2026-12-08T09:10:40Z",
+ "centre_updated_at": "2026-12-08T08:52:43Z",
  "source_stamps": {
-  "match_center.json": "2026-12-08T08:31:11Z",
+  "match_center.json": "2026-12-08T08:52:43Z",
   "ys_match_page.json": "2026-12-05T12:33:12Z",
   "fotmob_match_ids.json": "2026-12-07T23:31:47Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. For a person (referee, coach) the Arabic is written only when a source states it: a rule-built spelling is kept out of name_ar and left as name_ar_generated, with name_ar_absent=not_published. A venue name may be rule-built and says so. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of three states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee) or missing (nothing states why, so it is a defect). coverage_counts adds them up; only missing is a defect count.",
- "centre_age_min": 21,
+ "centre_age_min": 17,
  "coverage_counts": {
   "venue": {
    "present": 466,
@@ -17,8 +17,8 @@
    "missing": 0
   },
   "referee": {
-   "present": 393,
-   "checked_absent": 82,
+   "present": 401,
+   "checked_absent": 74,
    "missing": 1
   },
   "round": {
@@ -28,8 +28,8 @@
   },
   "coaches": {
    "present": 417,
-   "checked_absent": 59,
-   "missing": 0
+   "checked_absent": 55,
+   "missing": 4
   },
   "form": {
    "present": 243,
@@ -59,8 +59,8 @@
    "no_source": 2
   },
   "referee": {
-   "removed_unwitnessed": 60,
-   "no_source": 12,
+   "removed_unwitnessed": 55,
+   "no_source": 9,
    "not_read_this_cycle": 3,
    "probed_empty": 7
   },
@@ -80,7 +80,7 @@
  },
  "counts": {
   "venue": 466,
-  "referee": 393,
+  "referee": 401,
   "round": 377,
   "coaches": 417,
   "form": 243,
@@ -149,7 +149,7 @@
    },
    "referee": {
     "fixtures": 15,
-    "with_field": 15,
+    "with_field": 16,
     "state": "published"
    },
    "round": {
@@ -196,7 +196,7 @@
    },
    "referee": {
     "fixtures": 27,
-    "with_field": 24,
+    "with_field": 27,
     "state": "published"
    },
    "round": {
@@ -478,7 +478,7 @@
    },
    "referee": {
     "fixtures": 8,
-    "with_field": 8,
+    "with_field": 16,
     "state": "published"
    },
    "round": {
@@ -572,7 +572,7 @@
    },
    "referee": {
     "fixtures": 7,
-    "with_field": 6,
+    "with_field": 7,
     "state": "published"
    },
    "round": {
@@ -760,7 +760,7 @@
    },
    "referee": {
     "fixtures": 10,
-    "with_field": 9,
+    "with_field": 10,
     "state": "published"
    },
    "round": {
@@ -1183,7 +1183,7 @@
    },
    "referee": {
     "fixtures": 19,
-    "with_field": 19,
+    "with_field": 24,
     "state": "published"
    },
    "round": {
@@ -1230,7 +1230,7 @@
    },
    "referee": {
     "fixtures": 18,
-    "with_field": 17,
+    "with_field": 18,
     "state": "published"
    },
    "round": {
@@ -1277,8 +1277,8 @@
    },
    "referee": {
     "fixtures": 22,
-    "with_field": 0,
-    "state": "probed_empty"
+    "with_field": 4,
+    "state": "published"
    },
    "round": {
     "fixtures": 25,
@@ -2550,8 +2550,8 @@
    },
    "referee": {
     "fixtures": 0,
-    "with_field": 0,
-    "state": "not_probed"
+    "with_field": 1,
+    "state": "published"
    },
    "round": {
     "fixtures": 0,
@@ -22280,7 +22280,10 @@
     "h2h": "removed_unwitnessed",
     "stats": "removed_unwitnessed",
     "venue.city": "probed_empty",
-    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented"
+    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
+    "referee.name_latin": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it",
+    "status_365.status_id": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all",
+    "status_365.value": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -22307,7 +22310,10 @@
    "dropped": {
     "fields": [
      "h2h",
+     "referee.name_latin",
      "stats",
+     "status_365.status_id",
+     "status_365.value",
      "written_at"
     ],
     "allowed": [],
@@ -22316,6 +22322,19 @@
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
     "stats": "the previous build published this and no page read this cycle states it, so it is not restated"
+   },
+   "stopped": {
+    "fields": [
+     "referee.name_latin",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+    }
    }
   },
   "2026-12-07|13:45|ys:102141|ys:176352": {
@@ -22409,7 +22428,8 @@
     "stats_withheld.proven_page.page_kickoff_utc": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all",
     "stats_withheld.proven_page.page_url": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all",
     "stats_withheld.rows_withheld": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all",
-    "stats_withheld.rule": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all"
+    "stats_withheld.rule": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all",
+    "referee.country": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -22418,6 +22438,7 @@
    "stopped": {
     "fields": [
      "absent_dropped.stats",
+     "referee.country",
      "stats_withheld.proven_id",
      "stats_withheld.proven_page.page_away",
      "stats_withheld.proven_page.page_home",
@@ -22429,6 +22450,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped.stats": "this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "stats_withheld.proven_id": "this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "stats_withheld.proven_page.page_away": "this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "stats_withheld.proven_page.page_home": "this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -22448,6 +22470,7 @@
    "dropped": {
     "fields": [
      "absent_dropped.stats",
+     "referee.country",
      "stats",
      "stats_withheld.proven_id",
      "stats_withheld.proven_page.page_away",
@@ -23167,7 +23190,10 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
-    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented"
+    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
+    "referee.name_latin": "the sources read this cycle (365 page, probe page) state referee but not this value, so the block is published without it",
+    "status_365.status_id": "the sources read this cycle (365 page, probe page) do not state status_365 at all",
+    "status_365.value": "the sources read this cycle (365 page, probe page) do not state status_365 at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -23184,7 +23210,20 @@
     "goals": "checked_absent"
    },
    "score": {},
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "referee.name_latin",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (365 page, probe page) do not state it",
+     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (365 page, probe page) do not state it",
+     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (365 page, probe page) do not state it"
+    }
+   }
   },
   "2026-12-08|15:00|ys:687954|ys:178268": {
    "competition_ar": "الدوري المصري",
@@ -23209,7 +23248,10 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
-    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented"
+    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
+    "referee.name_latin": "the sources read this cycle (filgoal page) state referee but not this value, so the block is published without it",
+    "status_365.status_id": "the sources read this cycle (filgoal page) do not state status_365 at all",
+    "status_365.value": "the sources read this cycle (filgoal page) do not state status_365 at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -23226,7 +23268,20 @@
     "goals": "checked_absent"
    },
    "score": {},
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "referee.name_latin",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+    }
+   }
   },
   "2026-12-08|18:00|ys:608449|ys:101757": {
    "competition_ar": "الدوري المصري",
@@ -23255,17 +23310,20 @@
     "venue.city": "not_probed",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
-    "venue.capacity": "the sources read this cycle (no source at all) state venue but not this value, so the block is published without it"
+    "venue.capacity": "the sources read this cycle (no source at all) state venue but not this value, so the block is published without it",
+    "referee.name_latin": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": false,
    "file": "match_details/2026_12_08_18_00_ys_608449_ys_101757.json",
    "stopped": {
     "fields": [
+     "referee.name_latin",
      "venue.capacity"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
@@ -24660,7 +24718,8 @@
     "goals": "not_played",
     "venue.city": "probed_empty",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "referee.name_latin": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -24679,11 +24738,13 @@
    },
    "stopped": {
     "fields": [
-     "first_read.why"
+     "first_read.why",
+     "referee.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
    "score": null,
@@ -24938,7 +24999,8 @@
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
-    "referee.name_latin": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it"
+    "referee.name_latin": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it",
+    "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -24957,12 +25019,14 @@
    },
    "stopped": {
     "fields": [
+     "absent_dropped.coaches",
      "coaches",
      "first_read.why",
      "referee.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "absent_dropped.coaches": "this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it"
@@ -25049,18 +25113,27 @@
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
     "venue.capacity": "the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it",
-    "venue.country_code": "the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it"
+    "venue.country_code": "the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it",
+    "referee.name_latin": "the sources read this cycle (filgoal page) state referee but not this value, so the block is published without it",
+    "status_365.status_id": "the sources read this cycle (filgoal page) do not state status_365 at all",
+    "status_365.value": "the sources read this cycle (filgoal page) do not state status_365 at all"
    },
    "conflicts": 0,
    "probed": true,
    "file": "match_details/2026_12_08_20_00_ys_8654_ys_8549.json",
    "stopped": {
     "fields": [
+     "referee.name_latin",
+     "status_365.status_id",
+     "status_365.value",
      "venue.capacity",
      "venue.country_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
      "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it",
      "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it"
     }
@@ -25208,7 +25281,8 @@
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
-    "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all"
+    "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all",
+    "referee.name_latin": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -25229,13 +25303,15 @@
     "fields": [
      "absent_dropped.coaches",
      "coaches",
-     "first_read.why"
+     "first_read.why",
+     "referee.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped.coaches": "this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
    "score": null,
@@ -25432,7 +25508,8 @@
     "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "referee.name_latin": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -25451,11 +25528,15 @@
    },
    "stopped": {
     "fields": [
-     "first_read.why"
+     "coaches",
+     "first_read.why",
+     "referee.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
    "score": null,
@@ -25489,7 +25570,8 @@
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
-    "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all"
+    "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all",
+    "referee.name_latin": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -25510,13 +25592,15 @@
     "fields": [
      "absent_dropped.coaches",
      "coaches",
-     "first_read.why"
+     "first_read.why",
+     "referee.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped.coaches": "this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
    "score": null,
@@ -25545,7 +25629,8 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
-    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented"
+    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
+    "referee.name_latin": "the sources read this cycle (filgoal page) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -25562,7 +25647,16 @@
     "goals": "checked_absent"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "referee.name_latin"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+    }
+   }
   },
   "2026-12-09|20:00|ys:316652|ys:102035": {
    "competition_ar": "البطولة المغربية الاحترافية إنوي",
@@ -25656,7 +25750,10 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
-    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented"
+    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
+    "referee.name_latin": "the sources read this cycle (filgoal page) state referee but not this value, so the block is published without it",
+    "status_365.status_id": "the sources read this cycle (filgoal page) do not state status_365 at all",
+    "status_365.value": "the sources read this cycle (filgoal page) do not state status_365 at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -25673,7 +25770,20 @@
     "goals": "checked_absent"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "referee.name_latin",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+    }
+   }
   },
   "2026-12-09|20:00|ys:8650|ys:9773": {
    "competition_ar": "دوري أبطال أوروبا",
@@ -26149,7 +26259,8 @@
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "venue.capacity": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it",
-    "venue.country_code": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it"
+    "venue.country_code": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it",
+    "referee.name_latin": "the sources read this cycle (lineup file) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -26157,11 +26268,13 @@
    "file": "match_details/2026_12_07_13_00_ys_78792_ys_74659.json",
    "stopped": {
     "fields": [
+     "referee.name_latin",
      "venue.capacity",
      "venue.country_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
@@ -26179,6 +26292,7 @@
    "dropped": {
     "fields": [
      "h2h",
+     "referee.name_latin",
      "stats",
      "venue.capacity",
      "venue.country_code",
@@ -26231,7 +26345,8 @@
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "venue.capacity": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it",
-    "venue.country_code": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it"
+    "venue.country_code": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it",
+    "referee.name_latin": "the sources read this cycle (lineup file) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -26239,11 +26354,13 @@
    "file": "match_details/2026_12_07_14_00_ys_5936_ys_5977.json",
    "stopped": {
     "fields": [
+     "referee.name_latin",
      "venue.capacity",
      "venue.country_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
@@ -26259,6 +26376,7 @@
     "fields": [
      "goals",
      "h2h",
+     "referee.name_latin",
      "stats",
      "venue.capacity",
      "venue.country_code",
@@ -26452,7 +26570,8 @@
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "venue.capacity": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it",
-    "venue.country_code": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it"
+    "venue.country_code": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it",
+    "referee.name_latin": "the sources read this cycle (lineup file) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -26460,11 +26579,13 @@
    "file": "match_details/2026_12_07_16_00_ys_6585_ys_78789.json",
    "stopped": {
     "fields": [
+     "referee.name_latin",
      "venue.capacity",
      "venue.country_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
@@ -26479,6 +26600,7 @@
    "dropped": {
     "fields": [
      "h2h",
+     "referee.name_latin",
      "stats",
      "venue.capacity",
      "venue.country_code",
@@ -26611,7 +26733,10 @@
     "h2h": "removed_unwitnessed",
     "stats": "removed_unwitnessed",
     "venue.city": "probed_empty",
-    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented"
+    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
+    "referee.name_latin": "the sources read this cycle (filgoal page, lineup file) state referee but not this value, so the block is published without it",
+    "status_365.status_id": "the sources read this cycle (filgoal page, lineup file) do not state status_365 at all",
+    "status_365.value": "the sources read this cycle (filgoal page, lineup file) do not state status_365 at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -26638,7 +26763,10 @@
    "dropped": {
     "fields": [
      "h2h",
+     "referee.name_latin",
      "stats",
+     "status_365.status_id",
+     "status_365.value",
      "written_at"
     ],
     "allowed": [],
@@ -26647,6 +26775,19 @@
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
     "stats": "the previous build published this and no page read this cycle states it, so it is not restated"
+   },
+   "stopped": {
+    "fields": [
+     "referee.name_latin",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
+    }
    }
   },
   "2026-12-07|17:00|ys:162386|ys:10187": {
@@ -27130,18 +27271,27 @@
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
     "venue.capacity": "the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it",
-    "venue.country_code": "the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it"
+    "venue.country_code": "the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it",
+    "referee.name_latin": "the sources read this cycle (filgoal page) state referee but not this value, so the block is published without it",
+    "status_365.status_id": "the sources read this cycle (filgoal page) do not state status_365 at all",
+    "status_365.value": "the sources read this cycle (filgoal page) do not state status_365 at all"
    },
    "conflicts": 0,
    "probed": true,
    "file": "match_details/2026_12_08_16_00_ys_101897_ys_101918.json",
    "stopped": {
     "fields": [
+     "referee.name_latin",
+     "status_365.status_id",
+     "status_365.value",
      "venue.capacity",
      "venue.country_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
      "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it",
      "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it"
     }
@@ -27236,7 +27386,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": false,
     "coaches": false,
     "form": false,
@@ -27246,9 +27396,8 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "no_source",
     "round": "no_source",
-    "coaches": "removed_unwitnessed",
+    "coaches": "the previous build published this field and this cycle read no source that states it",
     "form": "no_source",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
@@ -27263,9 +27412,9 @@
    "file": "match_details/2026_12_08_16_00_ys_101688_ys_101759.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "checked_absent",
-    "coaches": "checked_absent",
+    "coaches": "missing",
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",
@@ -27321,7 +27470,8 @@
     "goals": "not_played",
     "venue.city": "probed_empty",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "referee.name_latin": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it"
    },
    "conflicts": 0,
    "probed": true,
@@ -27340,11 +27490,13 @@
    },
    "stopped": {
     "fields": [
-     "first_read.why"
+     "first_read.why",
+     "referee.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
    "score": null,
@@ -27899,7 +28051,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": false,
@@ -27909,7 +28061,6 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "removed_unwitnessed",
     "form": "no_source",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
@@ -27926,7 +28077,7 @@
    "file": "match_details/2026_12_09_17_00_ys_10283_ys_6618.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "checked_absent",
@@ -27936,10 +28087,12 @@
    },
    "stopped": {
     "fields": [
+     "coaches",
      "first_read.why"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
@@ -27948,7 +28101,6 @@
    "dropped": {
     "fields": [
      "first_read.why",
-     "referee",
      "written_at"
     ],
     "allowed": [],
@@ -27966,7 +28118,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": false,
     "coaches": true,
     "form": false,
@@ -27976,7 +28128,6 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "removed_unwitnessed",
     "round": "not_read_this_cycle",
     "form": "no_source",
     "h2h": "not_read_this_cycle",
@@ -27995,7 +28146,7 @@
    "file": "match_details/2026_12_09_13_45_ys_1689659_ys_102101.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "checked_absent",
     "coaches": "present",
     "form": "checked_absent",
@@ -28005,10 +28156,12 @@
    },
    "stopped": {
     "fields": [
+     "coaches",
      "first_read.why"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
@@ -28017,7 +28170,6 @@
    "dropped": {
     "fields": [
      "first_read.why",
-     "referee",
      "written_at"
     ],
     "allowed": [],
@@ -28035,7 +28187,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": false,
     "coaches": false,
     "form": false,
@@ -28045,9 +28197,8 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "no_source",
     "round": "no_source",
-    "coaches": "removed_unwitnessed",
+    "coaches": "the previous build published this field and this cycle read no source that states it",
     "form": "no_source",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
@@ -28062,9 +28213,9 @@
    "file": "match_details/2026_12_09_13_45_ys_389880_ys_101598.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "checked_absent",
-    "coaches": "checked_absent",
+    "coaches": "missing",
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",
@@ -28102,7 +28253,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": false,
     "coaches": true,
     "form": false,
@@ -28112,7 +28263,6 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "removed_unwitnessed",
     "round": "not_read_this_cycle",
     "form": "no_source",
     "h2h": "not_read_this_cycle",
@@ -28130,7 +28280,7 @@
    "file": "match_details/2026_12_09_16_00_ys_101748_ys_101665.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "checked_absent",
     "coaches": "present",
     "form": "checked_absent",
@@ -28140,10 +28290,12 @@
    },
    "stopped": {
     "fields": [
+     "coaches",
      "first_read.why"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
@@ -28152,7 +28304,6 @@
    "dropped": {
     "fields": [
      "first_read.why",
-     "referee",
      "written_at"
     ],
     "allowed": [],
@@ -28170,7 +28321,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": false,
     "coaches": true,
     "form": false,
@@ -28180,7 +28331,6 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "removed_unwitnessed",
     "round": "not_read_this_cycle",
     "form": "no_source",
     "h2h": "not_read_this_cycle",
@@ -28199,7 +28349,7 @@
    "file": "match_details/2026_12_09_16_00_ys_101898_ys_205686.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "checked_absent",
     "coaches": "present",
     "form": "checked_absent",
@@ -28209,10 +28359,12 @@
    },
    "stopped": {
     "fields": [
+     "coaches",
      "first_read.why"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
@@ -28221,7 +28373,6 @@
    "dropped": {
     "fields": [
      "first_read.why",
-     "referee",
      "written_at"
     ],
     "allowed": [],
@@ -28239,7 +28390,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": false,
     "coaches": false,
     "form": false,
@@ -28249,9 +28400,8 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "removed_unwitnessed",
     "round": "not_read_this_cycle",
-    "coaches": "removed_unwitnessed",
+    "coaches": "the previous build published this field and this cycle read no source that states it",
     "form": "no_source",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
@@ -28266,9 +28416,9 @@
    "file": "match_details/2026_12_09_16_00_ys_1288463_ys_101713.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "checked_absent",
-    "coaches": "checked_absent",
+    "coaches": "missing",
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",
@@ -28289,7 +28439,6 @@
     "fields": [
      "coaches",
      "first_read.why",
-     "referee",
      "written_at"
     ],
     "allowed": [],
@@ -28308,7 +28457,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": false,
     "coaches": false,
     "form": false,
@@ -28318,9 +28467,8 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "no_source",
     "round": "no_source",
-    "coaches": "removed_unwitnessed",
+    "coaches": "the previous build published this field and this cycle read no source that states it",
     "form": "no_source",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
@@ -28335,9 +28483,9 @@
    "file": "match_details/2026_12_09_16_00_ys_102122_ys_102153.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "checked_absent",
-    "coaches": "checked_absent",
+    "coaches": "missing",
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",

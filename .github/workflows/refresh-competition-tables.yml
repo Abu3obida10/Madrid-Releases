@@ -36,11 +36,21 @@ jobs:
         # last 40 minutes, this run has nothing to do and says so instead of spending two minutes of GETs.
         id: fresh
         run: |
-          LAST=$(git log -1 --format=%ct -- competition_standings.json 2>/dev/null || echo 0)
+          # Owner 2026-12-08 (parent): the gate measured competition_standings.json alone and gated three
+          # files. The push loop re-commits the standings it carried, so the gate kept reading "0 minute(s)
+          # ago" and skipped the build while competition_scorers.json and player_names_ar.json sat unchanged
+          # since the previous evening. The gate now takes the oldest of the three: any file that has gone
+          # unbuilt for 40 minutes opens the build, whatever the others say.
           NOW=$(date +%s)
-          AGE=$(( (NOW - LAST) / 60 ))
-          echo "competition_standings.json last committed ${AGE} minute(s) ago"
-          if [ "$LAST" -gt 0 ] && [ $((NOW - LAST)) -lt 2400 ]; then
+          OLDEST=0
+          for f in competition_standings.json competition_scorers.json player_names_ar.json; do
+            C=$(git log -1 --format=%ct -- "$f" 2>/dev/null || echo 0)
+            [ -n "$C" ] || C=0
+            if [ "$C" -gt 0 ]; then AGE=$(( NOW - C )); else AGE=2400; fi
+            echo "$f last committed $(( AGE / 60 )) minute(s) ago"
+            if [ "$OLDEST" -eq 0 ] || [ "$AGE" -gt "$OLDEST" ]; then OLDEST=$AGE; fi
+          done
+          if [ "$OLDEST" -lt 2400 ]; then
             echo "skip=1" >> "$GITHUB_OUTPUT"
           else
             echo "skip=0" >> "$GITHUB_OUTPUT"

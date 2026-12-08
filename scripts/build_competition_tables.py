@@ -1227,13 +1227,47 @@ def nonnull(o):
     return 0 if o is None else 1
 
 
+def write_attempt(doc, non_null, refused):
+    """Every doc carries one record of the last attempt to write it, refused or not.
+
+    The block has the same keys whether the write was refused or made, so recording a refusal never changes
+    the count the guard compares. Without that, the first refusal would add leaves to the file on disk, and
+    the next build - identical but without the block - would look thinner than the file it was replacing and
+    be refused forever. A file locked by the record of its own refusal is worse than a silent one.
+    """
+    doc['write_attempt'] = {'at': stamp(), 'non_null': non_null, 'refused': bool(refused)}
+    return doc
+
+
+def record_refusal(path, doc, before, after):
+    """The refusal belongs on the file, not only in a log nobody reads.
+
+    The published values are left exactly as they were - nothing is thinned - and the block says the build
+    that ran would have thinned them, with both counts and the time it happened.
+    """
+    try:
+        on_disk = json.load(open(path, encoding='utf-8'))
+    except (OSError, ValueError):
+        return
+    if not isinstance(on_disk, dict):
+        return
+    write_attempt(on_disk, after, True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(on_disk, f, ensure_ascii=False, indent=1, sort_keys=False)
+    os.replace(tmp, path)
+    print('REFUSING to write %s: this build would thin the file' % path)
+    print('  refusal recorded on the file: %d -> %d' % (before, after))
+
+
 def write(path, doc, guard=True):
+    after = nonnull(doc)
+    write_attempt(doc, after, False)
     if guard and os.path.exists(path):
         before = nonnull(json.load(open(path, encoding='utf-8')))
-        after = nonnull(doc)
         print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
         if after < before:
-            print('REFUSING to write %s: this build would thin the file' % path)
+            record_refusal(path, doc, before, after)
             return False
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:

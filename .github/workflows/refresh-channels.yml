@@ -39,6 +39,10 @@ jobs:
           python3 scripts/refresh_channels.py
           # sides, keys and canon tags come from the centre row for the same fixture (see the script docstring)
           python3 scripts/channels_side_order.py --write
+          # Owner 2026-12-08 (parent): a channels row published a kickoff time for five fixtures the centre says
+          # are not announced, so a screen reading this file rendered 17:00 as confirmed. The centre is the
+          # authority and carries the whole contract; this copies it by team ids and withholds the time.
+          python3 scripts/apply_kickoff_contract.py --write
           # the favourites feed is derived from match_channels and match_center, so it belongs to the
           # lane that refreshes channels. It had no caller at all and froze at 2026-12-06T21:54:50Z.
           python3 scripts/build_favorites.py --write

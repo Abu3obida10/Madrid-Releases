@@ -152,6 +152,48 @@ def fold_disagreement(t, shot, row):
                      % (computed['home'], computed['away'], shot['home'], shot['away']))}
 
 
+def translate_lane_keys(lane, root):
+    """Give each live tick the centre's match_key, so the app can find the fixture it belongs to.
+
+    Owner 2026-12-08 (parent): the app joins a tick to a centre row by exact string equality with that row's
+    match_key (LiveMatch.kt rowToInfo -> key = match_key; MatchRepository ticks[it.key]). The lane keys its
+    matches the way its source names them, so 152 of 175 keys matched no centre row and could never reach the
+    screen. match_stats.json publishes the bridge in `key_map` (a retired or legacy key -> the centre's key);
+    this applies it and changes nothing else. A key the map does not carry is published exactly as it arrived,
+    so the worst case is today's behaviour, never a break.
+    """
+    try:
+        with open(os.path.join(root, 'match_stats.json'), encoding='utf-8') as f:
+            km = (json.load(f) or {}).get('key_map') or {}
+    except Exception as e:
+        print('live keys: key_map unreadable (%s) - every key published as it arrived' % e)
+        return 0, 0, []
+    # The centre's own bridge is the second source: 464 rows carry `legacy_keys`, and every key key_map lacks is
+    # there. Both are the centre's published names for its own rows, so neither is a name match made here.
+    try:
+        with open(os.path.join(root, 'match_center.json'), encoding='utf-8') as f:
+            legacy = {}
+            for row in (json.load(f) or {}).get('matches') or []:
+                for lk in row.get('legacy_keys') or []:
+                    legacy.setdefault(lk, row.get('match_key'))
+    except Exception as e:
+        print('live keys: centre legacy_keys unreadable (%s) - key_map alone' % e)
+        legacy = {}
+    matches = lane.get('matches') or {}
+    out, moved, missing = {}, 0, []
+    for k, v in matches.items():
+        target = km.get(k) or legacy.get(k)
+        if target and target not in matches and target not in out:
+            out[target] = v
+            moved += 1
+        else:
+            out[k] = v
+            if not target:
+                missing.append(k)
+    lane['matches'] = out
+    return moved, len(out) - moved, missing
+
+
 def sanitise_lane(lane):
     """Make -1 impossible in the file this mirrors, and stop calling a postponed match FT.
 
@@ -579,6 +621,10 @@ def main():
     # file - the one thing this function exists to make impossible. One call, moved earlier, not a second copy
     # inside the branch: two publish paths are why the hole existed, and two sanitisers would keep it.
     refused = sanitise_lane(lane)
+    moved_keys, kept_keys, missing_keys = translate_lane_keys(lane, a.root)
+    if moved_keys or missing_keys:
+        print('live keys: %d translated through key_map, %d published as they were (%d not in the map)'
+              % (moved_keys, kept_keys, len(missing_keys)))
     if refused:
         print('refused %d negative goal value(s) at the writer' % refused)
     if lane.get('paused') or not lane.get('matches'):

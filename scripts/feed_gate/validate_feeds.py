@@ -503,6 +503,12 @@ FAILING_CHECKS = frozenset({
     "goals_missing_up",               # a finished score with no goal list and no reason rose above the ceiling
     "goals_missing_ceiling_stale",    # fewer than the ceiling: lower it in this commit
     "goals_state_absent",             # a finished row that does not say which kind of absence it carries
+    # Owner 2026-12-08 (parent): the team name has one writer, the centre. A channel row that prints its own
+    # spelling of a name the centre already settled is still readable, so this is not the blocking set - but the
+    # run must not publish it: the app shows whichever file it read last, and two lanes answering "what is this
+    # club called" is the same defect as two lanes answering "which fixture is this". 13 fixtures over 8 team
+    # ids at 13:25:20Z.
+    "channel_name_not_centre_name",
 })
 
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
@@ -541,6 +547,8 @@ REPORTING_CHECKS = frozenset({
     "stats_missing", "status_null", "status_stale", "template_junk", "timestamp_out_of_window",
     "timestamp_unparseable", "title_truncated", "transponder_unsourced", "venue_missing",
     "version_marker_frozen", "version_marker_missing", "window_collapsed", "window_too_thin",
+    "channel_names_not_compared",     # the comparison never ran: said out loud rather than passed
+    "channel_name_absent_from_centre",  # a channel fixture the centre has no row for: never compared, so not a pass
 })
 
 
@@ -1918,6 +1926,126 @@ def check_version_marker(directory, ctx):
         add_error(res, "version_marker_frozen", 1,
                   "the content changed but updated_at is still %s, so every lane caching this file reads it as fresh"
                   % was, [str(was)])
+    if res["errors"]:
+        res["status"] = "fail"
+    return res
+
+
+def _match_identity():
+    """The one fixture-identity rule (scripts/match_identity.py), or None when it is not importable.
+
+    Two lanes that each answer "is this the same fixture" their own way is the defect match_identity was
+    written to end, so this check borrows that module instead of growing a second rule. A missing module is
+    not a licence to fall back to a private comparison: the caller says the comparison never happened.
+    """
+    scripts = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    try:
+        import match_identity
+        return match_identity
+    except Exception:                      # noqa: BLE001 - reported by the caller as "never compared"
+        return None
+
+
+def check_channel_names_copy_centre(directory):
+    """A channel row's team name has to be the centre's name, character for character.
+
+    Owner 2026-12-08 (parent): the team name has one writer, and it is the centre. `apply_shared` is the only
+    place that adds a country qualifier; every other layer - the ysscores channel layer included - copies the
+    centre's name and never qualifies on its own. At 13:25:20Z the direction had flipped: match_channels.json
+    printed "كهرباء الإسماعيلية المصري" for a fixture the centre printed as "كهرباء الإسماعيلية", 13 fixtures
+    over 8 team ids, and one row read "النصر العماني العُماني" where the centre read "النصر العماني". Two
+    spellings of one club is not a display difference, it is a second answer to the same question, and the app
+    shows whichever file it read last.
+
+    The comparison is literal: no normalisation, no diacritic folding, no qualifier stripping. The rule the
+    parent set is "a channel row whose name is not in the centre, character for character, is a failure", so a
+    row that differs only by a haraka fails here too - if that is ever the wrong answer the repair is to copy
+    the name, not to loosen the check.
+
+    Two states this check will not blur into a pass. A channel fixture with no centre row is not this check's
+    question (the missing-fixture count is centre_guard's), so it is named in a warning rather than skipped in
+    silence. And when the centre cannot be read, or the identity module cannot be imported, the check says it
+    compared nothing instead of returning a clean result: an unrun check must never look like a passing one.
+    """
+    res = {"status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
+           "fields": {}, "metrics": {}, "errors": [], "warnings": []}
+    path = os.path.join(directory, "match_channels.json")
+    if not os.path.exists(path):
+        return None
+    try:
+        doc = json.load(open(path))
+    except Exception as exc:               # noqa: BLE001 - the parse error is reported by check_channel_entries
+        add_warning(res, "channel_names_not_compared", 1,
+                    "match_channels.json does not parse, so no name was compared with the centre: %s"
+                    % str(exc)[:120], [])
+        return res
+    mi = _match_identity()
+    if mi is None:
+        add_warning(res, "channel_names_not_compared", 1,
+                    "scripts/match_identity.py could not be imported, so no name was compared with the centre",
+                    [])
+        return res
+    try:
+        with open(os.path.join(directory, "match_center.json"), encoding="utf-8") as f:
+            centre_rows = json.load(f).get("matches") or []
+    except (OSError, ValueError) as exc:
+        add_warning(res, "channel_names_not_compared", 1,
+                    "match_center.json could not be read, so no name was compared with it: %s" % str(exc)[:120],
+                    [])
+        return res
+    # identity_of, not fixture_key_of: a fixture's name is part of the name-based key, so joining on it
+    # would make every name difference look like a fixture the centre does not have - the check would pass
+    # exactly when the thing it exists to catch happens. identity_of uses the ys ids the app itself joins
+    # on and falls back to names only for a row that carries no key.
+    centre = {}
+    for row in centre_rows:
+        k = mi.identity_of(row)
+        if k:
+            centre.setdefault(k, row)
+    chan_home = ("home_name_ar", "home_ar", "home")
+    chan_away = ("away_name_ar", "away_ar", "away")
+    centre_home = ("home_ar", "home_name_ar", "home")
+    centre_away = ("away_ar", "away_name_ar", "away")
+
+    def name_of(row, fields):
+        for f in fields:
+            v = row.get(f)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+        return ""
+
+    differ, unbacked = [], []
+    compared = matched = 0
+    for m in doc.get("matches") or []:
+        k = mi.identity_of(m)
+        if not k:
+            continue
+        c = centre.get(k)
+        if c is None:
+            unbacked.append("%s %s - %s" % (k[1], name_of(m, chan_home), name_of(m, chan_away)))
+            continue
+        compared += 1
+        clean = True
+        for side, cf, kf in (("home", chan_home, centre_home), ("away", chan_away, centre_away)):
+            a, b = name_of(m, cf), name_of(c, kf)
+            if a != b:
+                clean = False
+                differ.append("%s %s: channels prints %r, centre prints %r" % (k[1], side, a, b))
+        if clean:
+            matched += 1
+    res["records"] = compared
+    res["complete"] = matched
+    res["partial"] = compared - matched
+    res["fields"] = {"compared": compared, "name_from_centre": matched, "not_compared": len(unbacked)}
+    res.setdefault("sets", {})["channel_names_not_from_centre"] = differ
+    add_error(res, "channel_name_not_centre_name", len(differ),
+              "a channel row prints a team name the centre does not print for that fixture, so the team name "
+              "has two writers and the app shows whichever file it read last", differ)
+    add_warning(res, "channel_name_absent_from_centre", len(unbacked),
+                "a channel fixture has no row in the centre, so its names were never compared with it (the "
+                "missing-fixture count is centre_guard's question, not this one)", unbacked)
     if res["errors"]:
         res["status"] = "fail"
     return res
@@ -3959,6 +4087,15 @@ def main(argv=None):
         results["match_channels_entries"] = ch_entries
     if ch_marker is not None:
         results["match_channels_version"] = ch_marker
+
+    # Owner 2026-12-08 (parent): the team name has one writer, the centre, and a channel row that prints its
+    # own spelling of that name is a publish failure with the team named in it. This runs beside the entries
+    # check because both read the same bytes, and its result carries its own name so a reader of health.json
+    # can tell which rule failed without opening the file.
+    ch_names = check_channel_names_copy_centre(a.dir)
+    if ch_names is not None:
+        apply_allowances(ch_names, (limits.get("allow") or {}).get("match_channels_names") or {})
+        results["match_channels_names"] = ch_names
 
     # The per-row comparison runs on the same bytes the structural check just read. It writes nothing: only
     # a run in which every check passed may become the next reference, and that is not known until here.

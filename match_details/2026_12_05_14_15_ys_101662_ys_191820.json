@@ -25,7 +25,10 @@
   "stats": "not_read_this_cycle",
   "venue.city": "probed_empty",
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-  "venue_365": "the 365 game names الكهرباء x نفط ميسان, not this fixture"
+  "venue_365": "the 365 game names الكهرباء x نفط ميسان, not this fixture",
+  "absent_dropped.venue": "the sources read this cycle (filgoal page) do not state absent_dropped at all",
+  "absent_dropped.status_365.status_id": "the previous build published this field and this cycle read no source that states it",
+  "absent_dropped.status_365.value": "the previous build published this field and this cycle read no source that states it"
  },
  "conflicts": [
   {
@@ -193,15 +196,17 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-08T11:11:04Z",
+ "written_at": "2026-12-08T11:34:08Z",
  "stopped": {
   "fields": [
+   "absent_dropped.venue",
    "status_365.status_id",
    "status_365.value",
    "venue"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
+   "absent_dropped.venue": "this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page) do not state it",
    "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
    "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page) do not state it",
    "venue": "this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it"
@@ -211,5 +216,9 @@
   "venue": "the sources read this cycle state no venue for this fixture, so the value the previous build published is not restated without a source that states it",
   "status_365.status_id": "the sources read this cycle (filgoal page) do not state status_365 at all",
   "status_365.value": "the sources read this cycle (filgoal page) do not state status_365 at all"
- }
+ },
+ "rejected_stop_names": [
+  "absent_dropped.status_365.status_id",
+  "absent_dropped.status_365.value"
+ ]
 }

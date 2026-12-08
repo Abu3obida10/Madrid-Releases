@@ -669,6 +669,56 @@ class FilterSpelling(unittest.TestCase):
         self.assertIn('%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83', src['url'])  # الزمالك
 
 
+class GeneralDeskSignal(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a general desk publishes only when the line carries a positive sport signal,
+    and the politics vocabulary is the second line rather than the first.
+
+    The row that forced it is on the served strip: a Netanyahu headline about forming a cabinet, admitted by
+    تشكيل, which is a line-up in a stadium and a cabinet in a palace. Escaping the exclusions is no longer
+    enough for a general desk; naming a club, a competition, a player, a scoreline or a football action is.
+    """
+
+    NETANYAHU = 'نتنياهو: «أعداء إسرائيل» في طهران ينتظرون تشكيل الحكومة الجديدة'
+
+    def test_the_netanyahu_line_is_not_sport(self):
+        self.assertFalse(B.is_sport(self.NETANYAHU, strict=True))
+
+    def test_a_cabinet_formation_is_not_a_line_up(self):
+        self.assertFalse(B.is_sport('تشكيل الحكومة الجديدة ينتظر موافقة البرلمان غدا', strict=True))
+        self.assertTrue(B.is_sport('تشكيل الأهلي المتوقع أمام الزمالك في قمة الدوري', strict=True))
+
+    def test_a_club_and_a_football_action_still_publish(self):
+        # the row that proved the new query works: a club name and إيقاف, nothing else
+        self.assertTrue(B.is_sport('فيفا يصدم الزمالك بإيقاف قيد جديد', strict=True))
+
+    def test_a_politics_word_does_not_kill_a_club_row(self):
+        # طلائع الجيش is a club; الجيش is an army. The club outranks the backstop.
+        self.assertTrue(B.is_sport('طلائع الجيش يفوز على الأهلي في الدوري', strict=True))
+
+    def test_a_committee_being_formed_is_not_a_line_up(self):
+        # تشكيل on its own is not a positive signal - it is a line-up in a stadium and a committee in a ministry
+        # - and this line names no club, no competition, no player and no score, with no politics word to help
+        self.assertFalse(B.is_sport('تشكيل لجنة لتقصي الحقائق بشأن أزمة الكهرباء', strict=True))
+
+    def test_the_politics_backstop_catches_a_line_with_a_football_word(self):
+        # a security story that carries a pitch word and names no club and no competition: the positive signal
+        # would let it through on مباراة, so this is the row the backstop exists for
+        self.assertFalse(B.is_sport('قوات الأمن تعتقل مشجعين قبل مباراة', strict=True))
+        # and the same line with a club in it is a football story again
+        self.assertTrue(B.is_sport('قوات الأمن تعتقل مشجعين قبل مباراة الأهلي', strict=True))
+
+    def test_a_general_row_with_no_positive_signal_is_not_sport(self):
+        self.assertFalse(B.is_sport('مصادر تكشف تفاصيل جديدة عن أزمة الكهرباء في المحافظات', strict=True))
+
+    def test_a_match_report_carries_its_own_signal(self):
+        self.assertTrue(B.is_sport('الحكم يلغي هدفا قاتلا في الوقت بدل الضائع', strict=True))
+
+    def test_the_desk_that_redirects_in_a_loop_is_dropped(self):
+        # العربي الجديد answers 200 from an ordinary address and 301-loops from the runner's, four builds in
+        # five. There is no other URL to point at, so the desk is out rather than noisy.
+        self.assertNotIn('alaraby_sport', [f['name'] for f in B.FEEDS])
+
+
 class FeedDateFormats(unittest.TestCase):
     """Owner 2026-12-08 (parent): every date shape the desks actually emit, one test each, plus the shape none
     of them sends yet.

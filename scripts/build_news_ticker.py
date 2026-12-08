@@ -156,9 +156,16 @@ FEEDS = [
     {'name': 'aljazeera_sport', 'name_ar': 'الجزيرة - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:aljazeera.net/sport&hl=ar&gl=EG&ceid=EG:ar',
      'lang': 'ar', 'publish': True, 'host': 'aljazeera.net', 'strip_suffix': True, 'filter_sport': True},
-    # العربي الجديد - sport section feed, 25 rows, dated within the hour.
-    {'name': 'alaraby_sport', 'name_ar': 'العربي الجديد - رياضة',
-     'url': 'https://www.alaraby.co.uk/rss/sport', 'lang': 'ar', 'publish': True},
+    # Owner 2026-12-08 (parent): العربي الجديد is dropped, not fixed, and this is why. The URL is right: asked
+    # from an ordinary address at 06:02Z it answered 200 with 27 dated rows, and every variant of it - with a
+    # trailing slash, over http, with a query string - answered 200 too. The runner's address is what gets
+    # refused: urllib reports 301 "redirect error that would lead to an infinite redirect loop", which is the
+    # outlet bouncing our egress back to the URL it was asked for. That is not a moved feed and there is no
+    # other URL to point at, so the desk cannot be fixed from here. It failed four of the last five builds and
+    # its newest item was 21:46Z, so it was also contributing nothing. Restore this entry if the runner ever
+    # gets through again; nothing else about it needs to change.
+    # {'name': 'alaraby_sport', 'name_ar': 'العربي الجديد - رياضة',
+    #  'url': 'https://www.alaraby.co.uk/rss/sport', 'lang': 'ar', 'publish': True},
     # الشرق الأوسط: its sport-section feed is stale (newest 26 November), the paper's own feed is live, so the
     # paper is read whole and only a row that names the sport is published.
     {'name': 'aawsat_sport', 'name_ar': 'الشرق الأوسط - رياضة',
@@ -656,24 +663,58 @@ def _sport_word(t, word):
                      % (pre, re.escape(_fold_ar(word))), _fold_ar(t)) is not None
 
 
+# Owner 2026-12-08 (parent): a general desk must carry a POSITIVE sport signal, not merely escape the
+# exclusions. "تشكيل الحكومة الجديدة" escaped everything - تشكيل is a sport word (a line-up) and a context word
+# (a squad), so a Netanyahu headline satisfied both old conditions and reached a football launcher's screen.
+# A general desk now publishes only when the line names a club, a competition, a player, a scoreline, or a
+# football action. The signal does the work; the exclusion below is the second line.
+COMPETITIONS = ('الدوري', 'دوري', 'كأس', 'كاس', 'بطولة', 'البطولة', 'أبطال', 'الكونفدرالية', 'تصفيات',
+                'مونديال', 'الليغا', 'البريميرليغ', 'الهدافين', 'الترتيب', 'ميركاتو', 'الميركاتو', 'كلاسيكو',
+                'أولمبياد', 'الأولمبياد')
+# words that happen on a pitch. تشكيل is deliberately NOT here: it is a line-up in a stadium and a cabinet in
+# a palace, and it was the word that let a politics story through.
+FOOTBALL_ACTIONS = ('مباراة', 'مباريات', 'مواجهة', 'مواجهات', 'هدف', 'أهداف', 'هدفين', 'هاتريك', 'فوز',
+                    'يفوز', 'خسارة', 'يخسر', 'تعادل', 'يتعادل', 'انتقال', 'انتقالات', 'تعاقد', 'تعاقدات',
+                    'تجديد', 'إصابة', 'مدرب', 'استبعاد', 'إيقاف', 'إقالة', 'صفقة', 'صفقات', 'احتراف',
+                    'ركلة', 'حكم', 'حكام', 'ملعب', 'لاعب', 'لاعبين', 'منتخب', 'فريق', 'نادي', 'تشكيلة',
+                    'جولة', 'الناشئين', 'الناشئات', 'معسكر', 'تدريبات', 'مران')
+# Owner 2026-12-08 (parent): the backstop. State words, not country names - a country appears in a real match
+# report and excluding on it would cost real rows. Matched with a word boundary like the sport words, so a name
+# that merely contains the letters does not trip it.
+POLITICS = ('حكومة', 'الحكومة', 'وزير', 'وزارة', 'الوزراء', 'برلمان', 'البرلمان', 'انتخابات', 'الانتخابات',
+            'عقوبات', 'جيش', 'الجيش', 'قوات', 'ميليشيا', 'حرب', 'الحرب', 'غارة', 'غارات', 'قصف', 'سفارة',
+            'سفير', 'الخارجية', 'الأمم المتحدة', 'مجلس الأمن', 'نتنياهو', 'ترامب', 'بوتين', 'الحوثي',
+            'الحوثيين', 'حماس', 'حزب الله', 'الرئيس الأمريكي', 'رئيس الوزراء', 'رئيس الجمهورية')
+
+
+def _politics(t):
+    """A state or politics word in the line."""
+    return any(_sport_word(t, w) for w in POLITICS)
+
+
 def is_sport(text, strict=False):
-    """Whether this line is sport. strict: a sport word AND a context word, for the general desks."""
+    """Whether this line is sport. strict: a general desk, which needs a positive signal, not just an escape."""
     t = text or ''
     folded = _fold_ar(t)
     if any(_fold_ar(w) in folded for w in NOT_SPORT):
         return False
     score = _scoreline(t)
     club = _club(t)
-    if not (score or club or any(_sport_word(t, w) for w in SPORT)):
+    competition = any(_sport_word(t, w) for w in COMPETITIONS)
+    # a club or a competition outranks the politics backstop: "طلائع الجيش" is a club, "الجيش" is an army
+    if _politics(t) and not (club or competition):
+        return False
+    action = any(_sport_word(t, w) for w in FOOTBALL_ACTIONS)
+    if not (score or club or competition or action or any(_sport_word(t, w) for w in SPORT)):
         return False
     if strict:
-        context = [w for w in SPORT_CONTEXT if _sport_word(t, w)]
-        # a scoreline or a club name is its own context: a result and a club are what kind of story this is
-        if not (context or score or club):
+        if not (score or club or competition or action):
             return False
-        if all(w in INJURY_CONTEXT for w in context) and any(_fold_ar(e) in folded for e in NONSPORT_EVENTS):
+        # a casualty story that happens to use a football word: only a club, a competition or a result saves it
+        if any(_fold_ar(e) in folded for e in NONSPORT_EVENTS) and not (club or competition or score):
             return False
         return True
+    return True
     return True
 
 

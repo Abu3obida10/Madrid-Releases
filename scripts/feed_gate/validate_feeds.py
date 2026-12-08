@@ -503,12 +503,6 @@ FAILING_CHECKS = frozenset({
     "goals_missing_up",               # a finished score with no goal list and no reason rose above the ceiling
     "goals_missing_ceiling_stale",    # fewer than the ceiling: lower it in this commit
     "goals_state_absent",             # a finished row that does not say which kind of absence it carries
-    # Owner 2026-12-08 (parent): the team name has one writer, the centre. A channel row that prints its own
-    # spelling of a name the centre already settled is still readable, so this is not the blocking set - but the
-    # run must not publish it: the app shows whichever file it read last, and two lanes answering "what is this
-    # club called" is the same defect as two lanes answering "which fixture is this". 13 fixtures over 8 team
-    # ids at 13:25:20Z.
-    "channel_name_not_centre_name",
 })
 
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
@@ -549,6 +543,13 @@ REPORTING_CHECKS = frozenset({
     "version_marker_frozen", "version_marker_missing", "window_collapsed", "window_too_thin",
     "channel_names_not_compared",     # the comparison never ran: said out loud rather than passed
     "channel_name_absent_from_centre",  # a channel fixture the centre has no row for: never compared, so not a pass
+    # Owner 2026-12-08 (parent, 15:44 EET): "قاعدة الاسم مينفعش تقفل النشر قبل إن طبقة القنوات تنسخ الاسم ...
+    # الفحص اللي بيمنع وهو لسه مش قادر يعدّي = توقف كامل مش جودة." The team name has one writer, the centre, and a
+    # channel row that prints its own spelling of it is still a defect - but it reports until the lane that owns
+    # the rows can satisfy it. It becomes blocking in its own commit on the first cycle the count reaches zero.
+    "channel_name_not_centre_name",
+    # Same ordering for the kickoff_map rule: report first, block when the count is zero.
+    "kickoff_corroborated_one_source",
 })
 
 
@@ -2046,6 +2047,79 @@ def check_channel_names_copy_centre(directory):
     add_warning(res, "channel_name_absent_from_centre", len(unbacked),
                 "a channel fixture has no row in the centre, so its names were never compared with it (the "
                 "missing-fixture count is centre_guard's question, not this one)", unbacked)
+    if res["errors"]:
+        res["status"] = "fail"
+    return res
+
+
+_SOURCE_SITES = ("filgoal", "arbkoora", "ysscores", "365scores", "fotmob", "match_live")
+
+
+def _source_site(label):
+    """The site a source label names, so two labels for one site count as one source.
+
+    `agreeing_sources` carries labels like "ysscores (match_live)". Two of those are one source, not two, and a
+    rule that says "two independent sources" has to read them that way or it counts the same reading twice.
+    """
+    low = str(label or "").strip().lower()
+    for site in _SOURCE_SITES:
+        if site in low:
+            return site
+    return low
+
+
+def check_kickoff_map_provenance(directory):
+    """A row that says `corroborated` has to name two independent sources.
+
+    Owner 2026-12-08 (parent): "البوابة لازم ترفض أي corroborated مش بيسمّي المصدرين." The word is not in
+    match_center's kickoff_source_kind at all - that field's five values are pinned, own_read, listing_read,
+    conflicted and unrecorded - so "corroborated 0 of 1063" was a true number about a field that cannot hold
+    the word. It lives in kickoff_map.json's kickoff_state, and until this check nothing in the gate read that
+    file: 173 rows, 65 of them corroborated, and no rule anywhere that the word had to be earned.
+
+    The file's own confidence_rule says corroborated means "two or more independent sources carry the same
+    minute". This check holds a row to the sources it names: at least two distinct sites in agreeing_sources.
+    It does not re-read the sources and cannot - it is a file gate, and a rule that claimed to have re-read
+    them would be lying about what it did.
+
+    Severity is reporting for now, by the ordering the parent set for the name rule: a check that stops a
+    publish before the lane that owns the rows can satisfy it is a halt, not a quality bar. It becomes blocking
+    in its own commit on the first cycle the count reaches zero.
+    """
+    res = {"status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
+           "fields": {}, "metrics": {}, "errors": [], "warnings": []}
+    path = os.path.join(directory, "kickoff_map.json")
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as exc:
+        add_warning(res, "kickoff_map_not_compared", 1,
+                    "kickoff_map.json does not parse, so no row was checked for its sources: %s" % str(exc)[:120],
+                    [])
+        return res
+    cor = 0
+    earned, unearned = 0, []
+    for row in doc.get("matches") or []:
+        if row.get("kickoff_state") != "corroborated":
+            continue
+        cor += 1
+        sites = {_source_site(x) for x in (row.get("agreeing_sources") or []) if str(x or "").strip()}
+        if len(sites) >= 2:
+            earned += 1
+        else:
+            unearned.append("%s: kickoff_state corroborated, agreeing_sources %r (%d independent site(s))"
+                            % (row.get("match_key") or row.get("ys_match_id"), row.get("agreeing_sources"),
+                               len(sites)))
+    res["records"] = cor
+    res["complete"] = earned
+    res["partial"] = cor - earned
+    res["fields"] = {"corroborated": cor, "two_independent_sources": earned}
+    res.setdefault("sets", {})["kickoff_corroborated_one_source"] = unearned
+    add_error(res, "kickoff_corroborated_one_source", len(unearned),
+              "a row says corroborated and names fewer than two independent sources, so the word is a claim "
+              "with nothing behind it in the row itself", unearned)
     if res["errors"]:
         res["status"] = "fail"
     return res
@@ -4096,6 +4170,13 @@ def main(argv=None):
     if ch_names is not None:
         apply_allowances(ch_names, (limits.get("allow") or {}).get("match_channels_names") or {})
         results["match_channels_names"] = ch_names
+
+    # kickoff_map.json is served and was in no check at all: 65 rows say `corroborated` and nothing asked them to
+    # name two sources. Its own confidence_rule states the rule; this is the gate holding the file to it.
+    km_prov = check_kickoff_map_provenance(a.dir)
+    if km_prov is not None:
+        apply_allowances(km_prov, (limits.get("allow") or {}).get("kickoff_map_provenance") or {})
+        results["kickoff_map_provenance"] = km_prov
 
     # The per-row comparison runs on the same bytes the structural check just read. It writes nothing: only
     # a run in which every check passed may become the next reference, and that is not known until here.

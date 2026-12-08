@@ -87,15 +87,13 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # Owner 2026-12-08 (parent): a record that says status ok and publishes no row joins them. The file parses
         # and the app can read it, so it is not one of the seven; but the run must not publish a record that claims a
         # competition's table and shows nothing, because no reader can tell that from a source that returned nothing.
-        # Owner 2026-12-08 (parent): "اسم الفريق له كاتب واحد: المركز ... أي layer تانية بتنسخ الاسم من المركز
-        # حرفيًا، ومبتأهّلش من عندها" and a channel row that prints its own spelling is a failure. The file still
-        # parses and the app can read it, so it is not one of the seven; but the app shows whichever file it read
-        # last, so two lanes must not answer "what is this club called" with two different strings.
+        # Owner 2026-12-08 (parent 15:44 EET): "قاعدة الاسم مينفعش تقفل النشر قبل إن طبقة القنوات تنسخ الاسم ...
+        # الفحص اللي بيمنع وهو لسه مش قادر يعدّي = توقف كامل مش جودة." The name rule reports until the lane that
+        # owns the rows reaches zero, and so does the kickoff_map rule; each becomes blocking in its own commit.
         self.assertEqual(set(V.FAILING_CHECKS), {'stats_conflict_up', 'stats_conflict_ceiling_stale',
                                                 'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
                                                 'goals_missing_up', 'goals_missing_ceiling_stale',
-                                                'goals_state_absent', 'ok_but_empty',
-                                                'channel_name_not_centre_name'})
+                                                'goals_state_absent', 'ok_but_empty'})
         for check in sorted(V.FAILING_CHECKS):
             self.assertTrue(V.is_blocking(check), check)
         self.assertEqual(set(V.BLOCKING_CHECKS) & set(V.FAILING_CHECKS), set())

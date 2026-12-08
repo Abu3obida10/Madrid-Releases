@@ -8,6 +8,7 @@ Rows in the table's day with no listed broadcaster get a channel_note saying so 
 """
 import datetime as dt, difflib, html, json, os, re, sys, unicodedata, urllib.parse, urllib.request
 import feed_stamp
+import name_corrections  # the Arabic name table, one owner for every lane that prints a name
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
@@ -470,6 +471,15 @@ def main(argv):
     _kinds = reconcile_channel_kinds(feed)
     print('channel_kind reconciled: %s, labels the registry cannot name: %d'
           % ({k: v for k, v in _kinds.items() if k != 'unresolved'}, len(_kinds['unresolved'])))
+    # Owner 2026-12-08 (parent): the name table is applied here, before the write, because this file has one writer
+    # and the centre lane is not the only card the app reads. A corrected name that reached one lane and not the
+    # other printed two names for one match_key; the field names differ by lane, so they are mapped onto the table's
+    # instead of the table being copied.
+    _names = name_corrections.apply(feed.get('matches') or [],
+                                    field_alias={'home_name_ar': 'home_ar', 'away_name_ar': 'away_ar',
+                                                 'competition': 'competition_ar'})
+    if _names:
+        print('name corrections applied to match_channels.json: %d value(s)' % _names)
     _changed, _stamp = feed_stamp.save_feed(path, feed)
     print('match_channels.json written, version marker %s (%s)' % (_stamp, 'moved' if _changed else 'unchanged'))
     # ORDER IS LOAD-BEARING (owner's contract): write -> apply the ys channel layer -> fill channel_kind on the    # pairs the layer just added -> rebuild the alias/satellite layer -> publish. All in this one process, so the

@@ -32,6 +32,7 @@ import argparse
 import apply_follow_flags  # the follow flag and its stamp, one owner for the rule
 import competition_display  # one name per competition, one owner for the rule
 import kickoff_policy  # which kickoff times a row may publish, one owner for the rule
+import name_corrections  # the Arabic name table and the rule that applies it, one owner for both lanes
 import datetime as dt
 import hashlib
 import json
@@ -1768,38 +1769,12 @@ def apply_name_corrections(rows):
     Owner 2026-12-07 (parent): a Latin name on an Arabic card is the same defect as a Latin channel name one field
     over. data/name_corrections.json holds each replacement with its method - a numeral, an attested Arabic name, or
     a transliteration - so a judgement is written down as a judgement. The value it replaced stays on the row.
+
+    Owner 2026-12-08 (parent): the table is applied by every lane that prints a name, so the rule lives in
+    scripts/name_corrections.py and this is the centre lane's call into it. It used to be the only caller, which is
+    how the same fixture came to print a corrected name here and the old spelling on the channels row.
     """
-    try:
-        corr = json.load(open(os.path.join(ROOT, 'data', 'name_corrections.json'), encoding='utf-8')).get('rows') or []
-    except (OSError, ValueError):
-        return 0
-    by = {}
-    for c in corr:
-        if c.get('field') and c.get('from') and c.get('to'):
-            by[(c['field'], norm_channel(c['from']))] = c
-    fixed = 0
-    for r in rows:
-        for (field, key), c in by.items():
-            cur = r.get(field)
-            if not cur or cur == c['to'] or norm_channel(cur) != key:
-                continue
-            r[field + '_renamed_from'] = cur
-            r[field] = c['to']
-            if field in ('stadium_ar', 'referee_ar'):
-                r[field + '_provenance'] = {'source': 'name_correction',
-                                            'source_label': 'data/name_corrections.json'}
-            # Owner 2026-12-08: a row the centre creates from a lane carries every field, and the ones it does
-            # not know are None - so setdefault returned that None and the append below died on the first fixture
-            # that needed a name correction and was not already in the centre, failing the whole build. The notes
-            # list is made when the value is missing or None; a list already there is appended to as before.
-            _notes = r.get('name_correction_notes')
-            if not isinstance(_notes, list):
-                _notes = []
-                r['name_correction_notes'] = _notes
-            _notes.append({'field': field, 'from': cur, 'to': c['to'],
-                           'method': c.get('method'), 'note': c.get('note')})
-            fixed += 1
-    return fixed
+    return name_corrections.apply(rows)
 
 
 def apply_team_ids(rows):

@@ -115,6 +115,26 @@ def key_parts(key):
     return parts[0], parts[1], parts[2], parts[3]
 
 
+def identity_of(row, date_field='date', kickoff_field='kickoff_utc',
+                home_fields=('home_ar', 'home_name_ar', 'home'),
+                away_fields=('away_ar', 'away_name_ar', 'away')):
+    """What this row is, as one value both lanes compute the same way.
+
+    Owner 2026-12-08 (parent): the centre and the channels carried the same eleven fixtures under one match_key -
+    the ys ids, which are the identity the app itself uses - and were still compared by Arabic name, so every one
+    of them was reported as a missing fixture and a phantom at the same time. The key wins when the row has one;
+    the name-based fixture key is the fallback for a row that has none (a postponed row, a source with no ids).
+
+    The two shapes are tagged so they can never be mistaken for one another: ('key', date, time, home, away) or
+    ('names', date, home, away). A name is what a card prints; it is not what a row is.
+    """
+    parts = key_parts(row.get('match_key'))
+    if parts:
+        return ('key',) + parts
+    k = fixture_key_of(row, date_field, kickoff_field, home_fields, away_fields)
+    return ('names',) + k if k else None
+
+
 def canon_key(kickoff_utc, home, away):
     """The canon string the centre carries: the full kickoff, then the two side identities."""
     return '%s|%s|%s' % (str(kickoff_utc or ''), home or '', away or '')

@@ -1185,6 +1185,25 @@ def _norm_key(s):
 HIS_SPELLING = {'تشامبيون شيب': 'تشامبيونز شيب'}
 
 
+def _centre_competition_names():
+    """The competition names match_center.json prints, as a set. Empty when the file is not there."""
+    try:
+        rows = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8')).get('matches') or []
+    except (IOError, OSError, ValueError):
+        return set()
+    return {str(r.get('competition_ar') or '').strip() for r in rows if r.get('competition_ar')}
+
+
+def _agreed_name(cid, feed_keys, centre_names, cid_of):
+    """The one name the feed and the centre both print for this competition, or None."""
+    if not cid:
+        return None
+    feed = {k for k in feed_keys if cid_of.get(k) == cid}
+    centre_norm = {_norm_key(c) for c in centre_names}
+    common = {n for n in feed if _norm_key(n) in centre_norm}
+    return next(iter(common)) if len(common) == 1 else None
+
+
 def load_scope():
     """(his list, centre string -> his name, canonical id by spelling, canonical name by canonical id)."""
     his, alias_to_his, cid_of, canon_name = [], {}, {}, {}
@@ -1281,6 +1300,7 @@ def annotate(docs, fill_missing=False, prefer=None):
                     return h
         return None
 
+    centre_names = _centre_competition_names()
     for doc in docs:
         comps = doc.get('competitions') or {}
         by_cid = {}
@@ -1298,8 +1318,21 @@ def annotate(docs, fill_missing=False, prefer=None):
         for key, rec in comps.items():
             cid = cid_of.get(key)
             hn = his_name_for(key)
+            # Owner 2026-12-08 (parent 13:42Z): the order is a name the feed and the centre both print, then his
+            # list's own spelling, then the correction table - and the table applies to whichever of the two won,
+            # not only to the names it lists. A his-list entry that reaches none of the three stops the build.
+            _agreed = _agreed_name(cid, comps.keys(), centre_names, cid_of) if hn else None
+            if _agreed:
+                _shown, _src = HIS_SPELLING.get(_agreed, _agreed), 'feed+centre'
+            elif hn:
+                _shown, _src = HIS_SPELLING.get(hn, hn), 'his_list'
+            else:
+                _shown, _src = None, None
+            if hn and not _shown:
+                raise SystemExit('competition %r is on his list and no display name could be decided for it' % key)
             rec['in_his_list'] = bool(hn)
-            rec['his_list_name'] = hn
+            rec['his_list_name'] = _shown
+            rec['his_list_name_source'] = _src
             rec['canonical_id'] = cid
             al = []
             if cid:

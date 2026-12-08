@@ -1644,7 +1644,14 @@ def check_match_details(res, rows, ctx):
     for key, r in rows:
         has = r.get("has") or {}
         absent = r.get("absent") or {}
-        if not r.get("probed"):
+        # 2026-12-08 (parent): `probed` changed meaning to "a page was read for this row in this cycle", so a row
+        # carried forward from the last build reports False and would be accused of never having been read. The
+        # question this metric asks is "was a page ever read", and the index states that as `probed_ever`; `probed`
+        # stays the fallback for a file that does not carry it yet, so this reads the same on old files.
+        ever = r.get("probed_ever")
+        if ever is None:
+            ever = r.get("probed")
+        if not ever:
             not_probed.append((key, r.get("status")))
         for f in missing:
             if not has.get(f):

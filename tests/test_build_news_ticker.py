@@ -597,6 +597,157 @@ class FeedLayerTests(unittest.TestCase):
         self.assertIn('ValueError', row['error'])
 
 
+class FilterSpelling(unittest.TestCase):
+    """Owner 2026-12-08 (parent): three separate defects behind one empty desk, each pinned to a real headline
+    that the filter dropped on the live almasryalyoum feed at 03:54Z, or admitted when it should not have.
+
+    They fail differently, so they are tested separately: the spelling fold (a word list that only works when
+    the desk spells a word our way), the vocabulary (a result written as a club and a scoreline, with no word
+    from SPORT in it at all), and the desk's query (a whole-newspaper feed read as if it were a sport desk).
+    """
+
+    # the real row: it writes دورى and الأهلى, while SPORT holds دوري and الأهلي
+    MAQSURA = 'طوارئ فى مسار والأهلى قبل مواجهتهما المرتقبة فى دورى الكرة النسائية'
+
+    def test_a_word_spelled_with_alef_maqsura_is_read(self):
+        self.assertTrue(B.is_sport(self.MAQSURA, strict=True))
+
+    def test_the_same_row_spelled_with_ya_still_reads(self):
+        self.assertTrue(B.is_sport('طوارئ في مسار والأهلي قبل مواجهتهما المرتقبة في دوري الكرة النسائية',
+                                   strict=True))
+
+    def test_the_exclusion_list_is_folded_too(self):
+        # the same bug in the other direction: a front page that writes اسعار without the hamza must still hit
+        # the exclusion that holds أسعار
+        self.assertIn(B._fold_ar('أسعار'), B._fold_ar('اسعار الذهب اليوم الثلاثاء'))
+
+    def test_a_scoreline_result_with_no_sport_word_is_sport(self):
+        # the real row, and it carries not one word from SPORT
+        self.assertTrue(B.is_sport('فوز الأهلي على اسكو دي كارا 2-0', strict=True))
+
+    def test_the_scoreline_pattern_does_not_read_a_date(self):
+        self.assertIsNone(B.SCORELINE.search('2026-12-08'))
+        self.assertFalse(B._scoreline('موعد الاجتماع يوم 2026-12-08 في مقر النادي'))
+
+    def test_a_scoreline_needs_an_arabic_letter_in_the_line(self):
+        # the live sky_sports row: a win-loss record and a football score are the same characters
+        chargers = 'Chargers fire McDaniel as offensive coordinator after woeful 1-11 start'
+        self.assertFalse(B._scoreline(chargers))
+        self.assertFalse(B.is_sport(chargers, strict=True))
+        # and the Arabic result the pattern was added for still reads
+        self.assertTrue(B._scoreline('فوز الأهلي على اسكو دي كارا 2-0'))
+
+    def test_a_version_is_not_a_scoreline(self):
+        self.assertFalse(B._scoreline('الإصدار 4-5 من التطبيق متاح الآن'))
+
+    def test_a_bank_that_shares_the_clubs_name_is_not_sport(self):
+        self.assertFalse(B.is_sport('البنك الأهلي يعلن شهادات ادخار جديدة بفائدة 27%', strict=True))
+
+    def test_a_street_that_shares_the_clubs_name_is_not_sport(self):
+        # the one false positive the club list produced across all fifteen live desks: a shorouknews story
+        # about Ismail Yassin's granddaughter, admitted by "شارع الزمالك"
+        self.assertFalse(B.is_sport('حفيدة إسماعيل ياسين: جدي وفر حياة مرفهة لوالدي.. وكان عيد ميلاده بيقفل '
+                                    'شارع الزمالك', strict=True))
+
+    def test_a_club_alone_is_sport(self):
+        self.assertTrue(B.is_sport('الزمالك يكشف سبب تأجيل ملف المدير الرياضي', strict=True))
+
+    def test_the_almasryalyoum_query_names_the_sport(self):
+        # the config change, which is not a filter change: the plain site: query read the whole newspaper and
+        # every row was correctly dropped, so the desk published nothing at all
+        src = [s for s in B.FEEDS if s['name'] == 'almasryalyoum'][0]
+        self.assertIn('site%3Aalmasryalyoum.com', src['url'])
+        self.assertIn('%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83', src['url'])  # الزمالك
+
+
+class FeedDateFormats(unittest.TestCase):
+    """Owner 2026-12-08 (parent): every date shape the desks actually emit, one test each, plus the shape none
+    of them sends yet.
+
+    The list is a census, not a guess: all fifteen feeds in FEEDS were fetched live on 2026-12-08 and their raw
+    pubDate strings counted. Three shapes came back and no others - RFC 822 with GMT, RFC 822 with a numeric
+    offset, and Youm7's Arabic sentence. ISO 8601 is the fourth: no desk we carry sends it today, and anahar
+    does, which is why it is read here. A desk that starts sending a fifth shape should fail one of these tests
+    instead of building an empty desk that looks like a quiet afternoon.
+    """
+
+    SAME_INSTANT = B.dt.datetime(2026, 12, 8, 3, 50, tzinfo=B.dt.timezone.utc)
+
+    def test_rfc_822_with_gmt_is_read(self):
+        # eleven desks send this: almasryalyoum, shorouknews, elwatannews, yallakora, filgoal, kooora,
+        # alarabiya_sport, aljazeera_sport, sky_sports, kicker, and every Google News mirror behind them
+        self.assertEqual(B._parse_pubdate('Tue, 08 Dec 2026 03:50:00 GMT'), self.SAME_INSTANT)
+
+    def test_rfc_822_with_a_numeric_offset_is_read(self):
+        # alaraby_sport, aawsat_sport, almountakhab, football_italia
+        self.assertEqual(B._parse_pubdate('Tue, 08 Dec 2026 05:50:00 +0200'), self.SAME_INSTANT)
+
+    def test_the_arabic_sentence_youm7_sends_is_read(self):
+        self.assertEqual(B._parse_pubdate('الثلاثاء، 08 ديسمبر 2026 05:50 ص'), self.SAME_INSTANT)
+
+    def test_the_iso_date_annahar_sends_is_read(self):
+        # the exact string the live feed sent at 05:50 local. It read as None before this branch existed, so a
+        # desk with nine fresh sport items built zero rows and reported itself as an empty feed.
+        self.assertEqual(B._parse_pubdate('2026-12-08T05:50:00+02:00'), self.SAME_INSTANT)
+
+    def test_an_iso_date_in_utc_with_a_z_is_read(self):
+        self.assertEqual(B._parse_pubdate('2026-12-08T03:50:00Z'), self.SAME_INSTANT)
+
+    def test_the_four_shapes_name_the_same_instant(self):
+        shapes = ['Tue, 08 Dec 2026 03:50:00 GMT', 'Tue, 08 Dec 2026 05:50:00 +0200',
+                  'الثلاثاء، 08 ديسمبر 2026 05:50 ص', '2026-12-08T05:50:00+02:00']
+        self.assertEqual({B._parse_pubdate(s) for s in shapes}, {self.SAME_INSTANT})
+
+    def test_a_date_it_cannot_read_is_still_none(self):
+        # the new branch is guarded by a date prefix, so it cannot swallow a shape it does not speak
+        self.assertIsNone(B._parse_pubdate('08/12/2026 05:50'))
+        self.assertIsNone(B._parse_pubdate('2026'))
+        self.assertIsNone(B._parse_pubdate(''))
+        self.assertIsNone(B._parse_pubdate(None))
+
+    def test_a_fifth_shape_is_counted_and_named_not_silent(self):
+        xml = ('<rss><channel><item><title>خبر</title><link>u</link>'
+               '<pubDate>08/12/2026 05:50</pubDate></item></channel></rss>')
+        diag = {}
+        rows = B.parse_feed(xml, {'name': 'desk'}, diag)
+        self.assertEqual(rows, [])
+        self.assertEqual(diag['items'], 1)
+        self.assertEqual(diag['undated'], 1)
+        self.assertEqual(diag['shapes'], ['99/99/9999 99:99'])
+        reason = B.feed_empty_reason(diag)
+        self.assertIn('none had a readable date', reason)
+        self.assertIn('99/99/9999 99:99', reason)
+
+    def test_an_item_with_no_date_at_all_is_counted_too(self):
+        xml = '<rss><channel><item><title>خبر بلا تاريخ</title><link>u</link></item></channel></rss>'
+        diag = {}
+        self.assertEqual(B.parse_feed(xml, {'name': 'desk'}, diag), [])
+        self.assertEqual(diag['undated'], 1)
+        self.assertEqual(diag['shapes'], ['(no pubDate)'])
+
+    def test_a_partly_undated_feed_says_how_many(self):
+        xml = ('<rss><channel>'
+               '<item><title>خبر مقروء</title><link>u1</link>'
+               '<pubDate>2026-12-08T05:50:00+02:00</pubDate></item>'
+               '<item><title>خبر غامض</title><link>u2</link>'
+               '<pubDate>08/12/2026 05:50</pubDate></item>'
+               '</channel></rss>')
+        diag = {}
+        rows = B.parse_feed(xml, {'name': 'desk'}, diag)
+        self.assertEqual([r[0] for r in rows], ['2026-12-08T03:50:00Z'])
+        self.assertEqual(diag['items'], 2)
+        self.assertEqual(diag['undated'], 1)
+        self.assertIn('1 of them undated', B.feed_empty_reason(diag))
+
+    def test_a_feed_dated_in_a_shape_we_read_counts_nothing_undated(self):
+        xml = ('<rss><channel><item><title>خبر</title><link>u</link>'
+               '<pubDate>2026-12-08T05:50:00+02:00</pubDate></item></channel></rss>')
+        diag = {}
+        self.assertEqual(len(B.parse_feed(xml, {'name': 'desk'}, diag)), 1)
+        self.assertEqual(diag.get('undated', 0), 0)
+        self.assertEqual(B.feed_empty_reason({}), 'the feed answered with no items')
+
+
 class FeedRetry(unittest.TestCase):
     """Owner 2026-12-08 (parent): a feed that fails with an HTTPError is tried twice, and the row says so.
 

@@ -101,7 +101,17 @@ FEEDS = [
     # itself), and filter_sport is on because these desks publish politics and gold prices beside the football:
     # only a row that names the sport enters the ticker.
     {'name': 'almasryalyoum', 'name_ar': 'المصري اليوم - رياضة',
-     'url': 'https://news.google.com/rss/search?q=site:almasryalyoum.com&hl=ar&gl=EG&ceid=EG:ar',
+     # Owner 2026-12-08 (parent): the plain site: query read the whole newspaper - gold prices, an arrest,
+     # three obituaries, rain photos - and every one of its thirty rows was correctly dropped by the strict
+     # sport filter, so the desk published nothing and read as a quiet desk. Measured live at 03:54Z against
+     # the same thirty rows with the sport terms added: seven survive the strict filter and four of those sit
+     # inside the six-hour display window, against zero before. Same shape as elwatannews below, and the query
+     # is percent-encoded because its words are Arabic:
+     #   site:almasryalyoum.com (الدوري OR مباراة OR كرة القدم OR الأهلي OR الزمالك)
+     'url': ('https://news.google.com/rss/search?q=site%3Aalmasryalyoum.com%20'
+             '%28%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20OR%20%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9%20OR%20'
+             '%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85%20OR%20%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A'
+             '%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29&hl=ar&gl=EG&ceid=EG:ar'),
      'lang': 'ar', 'publish': True, 'host': 'almasryalyoum.com', 'strip_suffix': True,
      'filter_sport': True},
     {'name': 'shorouknews', 'name_ar': 'الشروق - رياضة',
@@ -576,25 +586,92 @@ def _load_nonsport_events():
 
 NONSPORT_EVENTS = _load_nonsport_events()
 
+# Owner 2026-12-08 (parent): the word lists above are only as good as the desk's spelling of them. Matching the
+# raw text passed "دوري" and failed "دورى" on the same headline, because SPORT holds one spelling and the desk
+# wrote the other. That is a coincidence, not a filter. Arabic is folded to one spelling per letter before any
+# match - hamza forms to alef, alef maqsura to ya, taa marbuta to ha, diacritics and tatweel dropped - which is
+# the same fold norm() already uses.
+_AR_FOLD = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ى': 'ي', 'ة': 'ه'})
+
+
+def _fold_ar(text):
+    """Arabic with its letter variants folded, so a word list does not depend on how a desk spells a word."""
+    return _DIACRITIC.sub('', (text or '')).replace(TATWEEL, '').translate(_AR_FOLD)
+
+
+# Owner 2026-12-08 (parent): a result written as a scoreline is a sport fact with no sport word in it -
+# "فوز الأهلي على اسكو دي كارا 2-0" contains nothing from SPORT. Strict on purpose: two numbers with a dash
+# between them, a boundary on both sides so a date or a longer number cannot match, and both sides a football
+# score rather than any pair of digits.
+SCORELINE = re.compile(r'(?<![\d\u2013\u2014-])(\d{1,2})\s*[-\u2013\u2014]\s*(\d{1,2})(?![\d\u2013\u2014-])')
+# a version or an update is the one place two numbers and a dash read as something other than a result
+SCORELINE_GUARD = ('الإصدار', 'إصدار', 'النسخة', 'نسخة', 'تحديث')
+
+# Owner 2026-12-08 (parent): an Egyptian desk names the club, not the sport. Narrow on purpose - the names
+# that are a club and nothing else in a headline. The ambiguous ones (الاتحاد، الهلال، النصر، الرجاء، المصري)
+# are deliberately absent: those lines almost always carry a word from SPORT as well, and a word that is also a
+# bank, a union or a crescent is not worth the false positives.
+CLUBS = ('الأهلي', 'الزمالك', 'بيراميدز', 'الإسماعيلي', 'سموحة', 'إنبي', 'فاركو', 'الجونة', 'المقاولون',
+         'طلائع الجيش', 'حرس الحدود', 'المصري البورسعيدي', 'الاتحاد السكندري', 'غزل المحلة',
+         'بلدية المحلة', 'مودرن سبورت')
+# "البنك الأهلي" is a bank before it is a club, and it sits on the same front page as the football. "شارع
+# الزمالك" is a street in Cairo before it is a club, and it turned up on the live shorouknews feed inside
+# a story about Ismail Yassin's granddaughter - the one false positive the club list produced when it
+# was measured across all fifteen desks.
+CLUB_GUARD = ('بنك الأهلي', 'الأهلي المصري', 'شارع الزمالك', 'حي الزمالك', 'منطقة الزمالك',
+              'جزيرة الزمالك')
+
+
+def _scoreline(t):
+    """A result written as a scoreline, when the line is not talking about a version or an update.
+
+    Owner 2026-12-08 (parent): an Arabic letter is required in the line as well. A win-loss record - "woeful
+    1-11 start" - and a football score are the same characters, and the one thing that tells them apart in our
+    feeds is that an Arabic desk writes Arabic. If that ever costs a genuinely all-Latin headline on an Arabic
+    desk, that headline is not what belongs on the screen anyway.
+    """
+    if not re.search(r'[\u0600-\u06ff]', t or ''):
+        return False
+    folded = _fold_ar(t)
+    if any(_fold_ar(g) in folded for g in SCORELINE_GUARD):
+        return False
+    for m in SCORELINE.finditer(t or ''):
+        if int(m.group(1)) <= 20 and int(m.group(2)) <= 20:
+            return True
+    return False
+
+
+def _club(t):
+    """A club name in the line, with the bank that shares one club's name removed first."""
+    t = t or ''
+    for g in CLUB_GUARD:
+        t = t.replace(g, ' ')
+    return any(_sport_word(t, c) for c in CLUBS)
+
 
 def _sport_word(t, word):
     """Whether the text says this word, with only a preposition allowed in front and a boundary behind."""
-    pre = '|'.join(re.escape(p) for p in SPORT_PREFIXES)
-    return re.search(r'(?<![\u0600-\u06ff])(?:%s)%s(?![\u0600-\u06ff])' % (pre, re.escape(word)), t) is not None
+    pre = '|'.join(re.escape(_fold_ar(p)) for p in SPORT_PREFIXES)
+    return re.search(r'(?<![\u0600-\u06ff])(?:%s)%s(?![\u0600-\u06ff])'
+                     % (pre, re.escape(_fold_ar(word))), _fold_ar(t)) is not None
 
 
 def is_sport(text, strict=False):
     """Whether this line is sport. strict: a sport word AND a context word, for the general desks."""
     t = text or ''
-    if any(w in t for w in NOT_SPORT):
+    folded = _fold_ar(t)
+    if any(_fold_ar(w) in folded for w in NOT_SPORT):
         return False
-    if not any(_sport_word(t, w) for w in SPORT):
+    score = _scoreline(t)
+    club = _club(t)
+    if not (score or club or any(_sport_word(t, w) for w in SPORT)):
         return False
     if strict:
         context = [w for w in SPORT_CONTEXT if _sport_word(t, w)]
-        if not context:
+        # a scoreline or a club name is its own context: a result and a club are what kind of story this is
+        if not (context or score or club):
             return False
-        if all(w in INJURY_CONTEXT for w in context) and any(e in t for e in NONSPORT_EVENTS):
+        if all(w in INJURY_CONTEXT for w in context) and any(_fold_ar(e) in folded for e in NONSPORT_EVENTS):
             return False
         return True
     return True
@@ -619,6 +696,22 @@ def _parse_pubdate(pub):
             return when.astimezone(dt.timezone.utc)
     except (TypeError, ValueError):
         pass
+    # Owner 2026-12-08 (parent): the desks we carry date their feeds in three shapes - RFC 822 with GMT, RFC 822
+    # with a numeric offset, and Youm7's Arabic sentence - and the two branches around this one read all three.
+    # Anahar sends a fourth: ISO 8601 with an offset, "2026-12-08T05:50:00+02:00", which parsedate_to_datetime
+    # refuses and which fell through the Arabic pattern as well. A live desk with nine fresh sport items built
+    # zero rows and reported itself as an empty feed, which is the same silent empty that cost us elwatannews.
+    # One test per shape is pinned in tests/test_build_news_ticker.py (class FeedDateFormats), so a desk that
+    # starts sending a fifth shape is caught by a test rather than by a desk going quietly to zero.
+    if re.match(r'^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}', pub):
+        try:
+            when = dt.datetime.fromisoformat(pub.replace('Z', '+00:00'))
+        except ValueError:
+            when = None
+        if when is not None:
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=dt.timezone.utc)
+            return when.astimezone(dt.timezone.utc)
     m = re.search(r'(\d{1,2})\s+(\S+)\s+(\d{4})\s+(\d{1,2}):(\d{2})\s*([\u0645\u0635])?', pub)
     if not m:
         return None
@@ -646,7 +739,41 @@ AR_MONTHS = {'يناير': 1, 'فبراير': 2, 'مارس': 3, 'ابريل': 4,
              'نوفمبر': 11, 'ديسمبر': 12}
 
 
-def parse_feed(xml, src=None):
+def date_shape(pub):
+    """A pubDate's shape with every digit replaced by 9, so a desk's format can be named in a health row.
+
+    Owner 2026-12-08 (parent): a desk that dates its feed in a shape we cannot read used to look exactly like a
+    desk that published nothing. The shape is what tells the two apart in the log.
+    """
+    return re.sub(r'\d', '9', (pub or '').strip())[:40] or '(empty)'
+
+
+def _note_undated(diag, pub):
+    """Count one item whose date could not be read, remembering the shape it was written in."""
+    if diag is None:
+        return
+    diag['undated'] = diag.get('undated', 0) + 1
+    diag.setdefault('shapes', [])
+    shape = date_shape(pub)
+    if shape not in diag['shapes']:
+        diag['shapes'].append(shape)
+
+
+def feed_empty_reason(diag):
+    """Why a feed that answered with items produced no rows, in the desk's own terms."""
+    items = (diag or {}).get('items') or 0
+    undated = (diag or {}).get('undated') or 0
+    if undated and items and undated >= items:
+        # every item carried a date and none of them could be read: the desk changed its format, not its day
+        return ('answered with %d items and none had a readable date (pubDate shape %s)'
+                % (items, (diag.get('shapes') or ['?'])[0]))
+    if undated:
+        return 'answered with %d items, %d of them undated (pubDate shape %s)' % (
+            items, undated, (diag.get('shapes') or ['?'])[0])
+    return 'the feed answered with no items'
+
+
+def parse_feed(xml, src=None, diag=None):
     """[(published_at ISO, text, url, has_video)] newest first, from an RSS 2.0 feed.
 
     The title is the whole row: a feed item's own words, with the outlet's own decorations removed - Youm7
@@ -663,9 +790,15 @@ def parse_feed(xml, src=None):
     rows = []
 
     def _row(title, link, pub, outlet, video=False):
-        if not title or not pub:
-            return
         if src.get('host') and outlet and src['host'].lower() not in outlet.lower():
+            return
+        if diag is not None:
+            diag['items'] = diag.get('items', 0) + 1
+        if not title or not pub:
+            # an item with no date at all is the same failure as one dated in a shape we cannot read, so it is
+            # counted here rather than vanishing between the two branches
+            if title:
+                _note_undated(diag, pub or '(no pubDate)')
             return
         if src.get('strip_prefix'):
             title = re.sub(src['strip_prefix'], '', title)
@@ -675,8 +808,11 @@ def parse_feed(xml, src=None):
         try:
             when = _parse_pubdate(pub)
         except (TypeError, ValueError):
-            return
+            when = None
         if when is None:
+            # a date we cannot read is counted and its shape remembered, so the desk reports a format it does
+            # not speak instead of an empty afternoon
+            _note_undated(diag, pub)
             return
         rows.append((when.strftime('%Y-%m-%dT%H:%M:%SZ'), title.strip(), link, bool(video)))
 
@@ -1185,9 +1321,10 @@ def main(argv):
     for src in FEEDS:
         started = time.time()
         retried = False
+        diag = {}
         try:
             text, retried = fetch_feed(src, now)
-            rows = parse_feed(text, src)
+            rows = parse_feed(text, src, diag)
         except Exception as e:  # noqa: BLE001
             feed_health[src['name']] = dict(feed_failure(e), ms=int((time.time() - started) * 1000))
             if src.get('host'):
@@ -1198,8 +1335,12 @@ def main(argv):
         if not rows:
             # a desk that answers with nothing is a failed source, not a quiet one: these desks publish around
             # the clock, and an empty answer is what a changed section id or a bot wall looks like from here.
+            # Owner 2026-12-08 (parent): items that all carried a date we could not read are named as that, with
+            # the shape, because "no items" is what a format change looks like from here.
             feed_health[src['name']] = {'ok': False, 'rows': 0, 'ms': int((time.time() - started) * 1000),
-                                        'error': 'the feed answered with no items'}
+                                        'error': feed_empty_reason(diag)}
+            if diag.get('shapes'):
+                feed_health[src['name']]['date_shapes'] = diag['shapes'][:3]
             continue
         feeds.append({'name': src['name'], 'publish': src.get('publish', True),
                       'filter_sport': bool(src.get('filter_sport')), 'rows': rows})

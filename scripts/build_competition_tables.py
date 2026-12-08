@@ -894,7 +894,7 @@ def build_scorers(only):
             rec['assists'] = scorers_rows(t.get('assists'), 'ysscores')
             rec['sources'].append({'name': 'ysscores', 'competition': k,
                                    'url': 'https://www.ysscores.com/ar/championship/%s-goals' % (
-                                       (t.get('ys_championship_slug') or '')), 'names_ar': True})
+                                       (t.get('ys_championship_slug') or t.get('slug') or '')), 'names_ar': True})
             primary = 'ysscores'
         if 'fotmob' in src:
             k, t = src['fotmob']

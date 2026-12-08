@@ -10,9 +10,15 @@ This lane never touches league_scorers.json (its own publisher owns it). Same ro
 Column meaning on the ysscores table (checked against Egyptian Premier League: Salah Mohsen 5 goals / 4 penalties
 on both ysscores and FotMob): first number = goals, second = penalty goals, third = penalties missed. Assists tab = one number.
 
-Politeness: honest UA, ONE GET per page, 62 s apart, stop on 403/429. Team of each player comes from the player page
-(first club link), cached in pipeline/league_scorers_eg_teams.json so each player costs one GET ever. National-team
-competitions get no team (the site prints no team for the table row and the player page lists the club, not the country).
+Politeness: honest UA, ONE GET per page, 62 s apart, stop on 403/429. The team of each player is printed on the
+row itself (the second line of the name cell) and is read from there. The player page (first club link) is only the
+fallback for a row that prints no team, cached in pipeline/league_scorers_eg_teams.json so each player costs one GET
+ever, and it is never used for a national-team competition: that page lists the club, not the country.
+
+2026-12-08 (main): this lane used to say the site prints no team for a national-team table row, so it left 30 AFCON
+qualification rows with an empty team. It does print it: the row markup carries
+`<div class="text"><span>player</span><p>team</p></div>`, and the parser never read the `<p>`. A field that is on the
+page and missing from our file is a reader bug, not a source gap.
 Nothing is guessed: no table = status no_source; a table whose newest played match is older than 120 days is
 status previous_season (rows kept for reference, the app should hide it).
 Usage: build_league_scorers_eg.py [--write] [--pace 62] [--budget 2700]
@@ -54,7 +60,14 @@ def get(u, last=[0.0], pace=62.0):
 
 
 def parse_table(t):
-    """-> (scorers, assists): rows {rank, name, ys_player_id, photo, nums}. Scorer rows carry 2-3 numbers, assist rows 1."""
+    """-> (scorers, assists): rows {rank, name, ys_player_id, photo, team_ar, nums}. Scorer rows carry 2-3 numbers.
+
+    The name cell prints the player and, under it, the team the table credits him with:
+    `<div class="text"><span>player</span><p>team</p></div>`. That `<p>` is the team for this table - a country on a
+    national-team competition, a club on a club competition - and it is read here because it is the source's own
+    answer for the row. Reading it off the player page instead gave the club on a national table, and on the AFCON
+    qualification table the reader returned nothing at all.
+    """
     scorers, assists = [], []
     for blk in re.split(r'<div class="rank-row">', t)[1:]:
         m = re.search(r'rank-col number">(\d+)<', blk)
@@ -63,8 +76,10 @@ def parse_table(t):
             continue
         nums = [int(x) for x in re.findall(r'<div class="rank-col[^"]*"[^>]*>(\d+)</div>', blk.split('rank-group matches')[1])]
         ph = re.search(r'<img src="([^"]*)"', blk)
+        tm = re.search(r'<div class="text">\s*<span>[^<]*</span>\s*<p>([^<]+)</p>', blk)
         row = {'rank': int(m.group(1)), 'name': html.unescape(n.group(1)), 'ys_player_id': int(n.group(2)),
-               'photo': ph.group(1) if ph else None, 'nums': nums}
+               'photo': ph.group(1) if ph else None, 'nums': nums,
+               'team_ar': ' '.join(html.unescape(tm.group(1)).split()) if tm else None}
         (scorers if len(nums) >= 2 else assists).append(row)
     return scorers, assists
 
@@ -97,7 +112,8 @@ def build(now, fetch, cache, crests, budget_end=None):
     today = now.date()
     rows = []
     for lid, slug, name_ar, name_en in COMPS:
-        row = {'competition_ar': name_ar, 'competition_en': name_en, 'fotmob_league_id': lid, 'slug': None,
+        row = {'competition_ar': name_ar, 'competition_en': name_en, 'fotmob_league_id': lid, 'slug': slug,
+               'ys_championship_slug': slug,
                'scorers': [], 'assists': [], 'status': 'no_source', 'source': None, 'updated': None}
         url = 'https://www.ysscores.com/ar/championship/%s-goals' % slug
         h = fetch(url)
@@ -117,7 +133,9 @@ def build(now, fetch, cache, crests, budget_end=None):
         for key, src in (('scorers', sc[:15]), ('assists', asst[:15])):
             for r in src:
                 o = {'rank': r['rank'], 'player_ar': r['name'], 'ys_player_id': r['ys_player_id'], 'photo': r['photo'],
-                     'ys_team_id': None, 'team_ar': None, 'value': r['nums'][0]}
+                     'ys_team_id': None, 'team_ar': r.get('team_ar'), 'value': r['nums'][0]}
+                if o['team_ar']:
+                    o['team_source'] = 'the row the source prints'
                 if key == 'scorers':
                     o['penalties'] = r['nums'][1]
                     o['penalties_missed'] = r['nums'][2] if len(r['nums']) > 2 else None
@@ -127,18 +145,25 @@ def build(now, fetch, cache, crests, budget_end=None):
             row['status'] = 'previous_season'
             row['refresh_note'] = 'newest played match is %s: this is last season, hide until a new edition starts' % newest
         rows.append(row)
-    # team per player (one GET each, cached), clubs only; scorers first, then assists
+    # team per player: the row's own team first, then the player page for a row that prints none (one GET each,
+    # cached), clubs only - on a national-team competition the player page lists the club, not the country, so it is
+    # never consulted there.
     for row in rows:
-        if row['fotmob_league_id'] in NATIONAL or row['status'] not in ('ok', 'partial'):
+        if row['status'] not in ('ok', 'partial'):
             continue
+        national = row['fotmob_league_id'] in NATIONAL
         for key in ('scorers', 'assists'):
             for o in row[key]:
+                if o.get('team_ar') or national:
+                    continue
                 t = cache.get(str(o['ys_player_id']))
                 if t is None and (budget_end is None or time.time() < budget_end):
                     t = team_of(o['ys_player_id'], cache, crests, fetch)
                 if t and t.get('ys_team_id'):
                     o['ys_team_id'] = t['ys_team_id']
                     o['team_ar'] = crests.get(t['ys_team_id'])
+                    if o['team_ar']:
+                        o['team_source'] = 'the player page, for a row that prints no team'
     return rows
 
 

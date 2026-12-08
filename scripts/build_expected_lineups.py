@@ -30,6 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import backfill_scores as b365  # noqa: E402  (get_json, pick_game, ALLSCORES, C365, parse helpers)
+import formation_pitch  # noqa: E402
 
 GAME = 'https://webws.365scores.com/web/game/?' + b365.C365 + '&gameId=%s'
 SCHEMA = 'expected-lineups/1'
@@ -214,11 +215,31 @@ def cairo_day(iso):
     return (t + dt.timedelta(hours=2)).strftime('%Y-%m-%d') if t else None
 
 
+def yard_coords(m):
+    """The pitch position 365scores sends with a lineup member, or (None, None) when the page carries none.
+
+    Owner 2026-12-08 (parent): the page already carries `yardFormation` - `fieldSide` is the width, `fieldLine` the
+    depth from the side's own goal line, both 0..100, which is exactly the card's contract. This builder used to
+    write None over it, so a source that sent positions was served as if it had not. Reading it is not a guess;
+    computing a pitch from the formation is the fallback for the sources that send no positions at all.
+    """
+    yf = m.get('yardFormation') or {}
+    if not isinstance(yf, dict):
+        return None, None
+    x, y = yf.get('fieldSide'), yf.get('fieldLine')
+
+    def on_pitch(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 100
+
+    return (x, y) if on_pitch(x) and on_pitch(y) else (None, None)
+
+
 def player(m, photo_by_id):
     pos = POSITION.get((m.get('position') or {}).get('id'))
     if not pos:
         return None
     a = photo_by_id.get(m.get('id')) or {}
+    x, y = yard_coords(m)
     return {
         'player_id': m.get('id'),
         'name_ar': a.get('name'),
@@ -228,8 +249,8 @@ def player(m, photo_by_id):
         'position_ar': pos[1],
         'shirt_number': a.get('jerseyNumber'),
         'photo': (PHOTO % (a.get('imageVersion'), a.get('athleteId'))) if a.get('athleteId') else None,
-        'x': None,
-        'y': None,
+        'x': x,
+        'y': y,
     }
 
 
@@ -255,7 +276,7 @@ def side(competitor, members, prev):
     # as a team sheet. Only the exact word is confirmed.
     confirmed = str(lu.get('status') or '').strip() == 'مؤكد'
     first_seen = (prev or {}).get('first_seen_utc') or dt.datetime.now(dt.timezone.utc).isoformat()
-    return {
+    out = {
         'team_name_ar': (competitor or {}).get('name'),
         'team_id': (competitor or {}).get('id'),
         'status': 'confirmed' if confirmed else 'predicted',
@@ -272,6 +293,10 @@ def side(competitor, members, prev):
         'starters': starters,
         'bench': bench,
     }
+    # Owner 2026-12-08 (parent): a source that publishes a formation and no positions still gets a pitch, because
+    # the card draws from x/y alone and an unplaced starter is served as a column.
+    formation_pitch.place(out)
+    return out
 
 
 def main():

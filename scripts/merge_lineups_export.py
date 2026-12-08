@@ -31,6 +31,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import feed_stamp  # noqa: E402
+import formation_pitch  # noqa: E402
 
 INDEX = os.path.join(ROOT, 'lineups_index.json')
 PREDICTED = os.path.join(ROOT, 'expected_lineups.json')
@@ -226,8 +227,14 @@ def fixture_entry(e, state='predicted'):
            'read_mode': e.get('read_mode'), 'read_age_s': e.get('read_age_s'),
            'rows': e.get('rows')}
     for side in ('home', 'away'):
-        if sides.get(side):
-            out[side] = sides[side]
+        block = sides.get(side)
+        if not block:
+            continue
+        if block.get('starters'):
+            # Owner 2026-12-08 (parent): the card draws from x/y alone, so a side that published a formation and
+            # eleven names but no positions is placed on the pitch here instead of being served as a column.
+            formation_pitch.place(block)
+        out[side] = block
     return out
 
 

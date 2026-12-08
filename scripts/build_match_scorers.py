@@ -1029,6 +1029,14 @@ def main():
              len(st['refused']), st.get('reasons') or 0, st.get('stop') or st.get('http_error')))
     for r in st['refused']:
         print('REFUSED', r['match_key'], 'score', r['final_score'], 'before', r['before'], 'after', r['after'])
+    # Owner 2026-12-08 (parent): a row that leaves the file must leave a mark in the file it left. These counters
+    # were printed to the log and never reached the document, so a deduped or refused scorer left no trace anywhere
+    # a reader of match_scorers.json would look. They go in under `build`, capped, with the real totals beside them.
+    doc2['build'] = {'rows': st['rows'], 'reached': st['reached'], 'added': st['added'], 'named': st['named'],
+                     'deduped': st['deduped'], 'no_page': st['no_page'], 'no_events': st['no_events'],
+                     'refused': len(st['refused']), 'refused_total': len(st['refused']),
+                     'refused_rows': st['refused'][:50],
+                     'stop': st.get('stop') or st.get('http_error')}
     if a.write:
         changed, was, marker = write_feed(doc2)
         print('written', OUT, '| changed %s | marker %s -> %s' % (changed, was, marker))

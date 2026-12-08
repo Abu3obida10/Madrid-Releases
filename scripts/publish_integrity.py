@@ -30,6 +30,19 @@ ROW_KEYS = ('matches', 'rows', 'items', 'files', 'events', 'data', 'competitions
 # would have reported zero and looked like a pass.
 KEY_TIME_FILES = {'match_center.json', 'match_channels.json'}
 
+# files that publish the team ids their name table cannot decide
+MISSING_NAME_FILES = {'match_center.json'}
+
+
+def missing_name_problems(doc):
+    """Team ids the centre carries with no decided name in data/team_names.json.
+
+    Owner 2026-12-08 (parent): `apply` reports the gap and never fills it, because the name is decided by a rule and
+    by a person, not by whichever spelling a team printed the first time it appeared. A printed warning is not a
+    guard, so a served file carrying an undecided id fails the run here, by name.
+    """
+    return [(m.get('team_id'), m.get('field'), m.get('name')) for m in (doc.get('team_names_missing') or [])]
+
 
 def key_time_problems(doc):
     """Rows whose stated kickoff contradicts the time in their own match_key.
@@ -115,7 +128,7 @@ def main():
         except Exception as e:
             print('publish_integrity: cannot read %s: %s (treating this as the first run)' % (a.state, e))
 
-    now, bad, dropped, gone, key_time = {}, [], [], [], []
+    now, bad, dropped, gone, key_time, no_name = {}, [], [], [], [], []
     stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     for name in served:
         url = '%s/v1/file/%s?cb=%d' % (a.base, name, int(time.time()))
@@ -135,6 +148,8 @@ def main():
         now[name] = {'rows': rows, 'bytes': len(raw), 'sha256': sha}
         if name in KEY_TIME_FILES:
             key_time.extend((name,) + p for p in key_time_problems(doc))
+        if name in MISSING_NAME_FILES:
+            no_name.extend((name,) + p for p in missing_name_problems(doc))
         old = (prev.get(name) or {}).get('rows')
         if isinstance(rows, int) and isinstance(old, int) and old > 0:
             if rows < old * (1.0 - a.max_drop):
@@ -155,7 +170,10 @@ def main():
         print('  KICKOFF  %-28s %s says %s, its own key says %s (%s - %s)'
               % (name, key, ko or 'none', '|'.join(key.split('|')[:2]), home, away))
 
-    failed = bool(bad or dropped or gone or key_time)
+    for name, tid, field, nm in no_name:
+        print('  NO-NAME  %-28s team %s has no decided name (row says %s in %s)' % (name, tid, nm, field))
+
+    failed = bool(bad or dropped or gone or key_time or no_name)
     if not a.no_write:
         written = write_state(a.state,
                               {'checked_at': stamp, 'base': a.base, 'max_drop': a.max_drop, 'files': now},

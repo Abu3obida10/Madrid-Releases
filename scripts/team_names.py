@@ -124,15 +124,46 @@ def _key_ids(row):
     return {'home': ids[0], 'away': ids[1]}
 
 
-def apply(rows, table=None, centre=True):
+def apply(rows, table=None, centre=True, missing=None):
     """Write each row's team names from the table. Returns how many values changed.
 
     The centre rows carry `home_team_id`/`away_team_id`; the channels rows carry the same ids inside `match_key`.
     A row whose id has no decided name is left alone and counted in the return value's partner print, never
     renamed from a name that merely looks close.
+
+    Owner 2026-12-08 (parent): a team id that prints more than one name and has no decided row in the table is
+    recorded in `missing` when a caller passes a list, and the gate fails on it by name. The name is decided by a
+    rule and by a person, not by whichever spelling a team happened to print the first time it appeared, so this
+    function reports the gap and never fills it - a table that grew itself would make first appearance the
+    decision, and nobody would have seen it.
+
+    An id the table has no row for and that prints one name is not a gap: the table holds the ids that disagreed,
+    not every team in the feed. Measured on the served centre when this was written: 534 ids have no row, and the
+    ones that need one are the ids that print two names.
     """
     table = load() if table is None else table
     fixed = 0
+    seen = set()
+    if missing is not None:
+        # which ids print more than one name among these rows - the only ids the table has to decide
+        names = {}
+        for r in rows or []:
+            if centre:
+                pairs = ((r.get('home_team_id'), r.get('home_ar')), (r.get('away_team_id'), r.get('away_ar')))
+            else:
+                parts = str(r.get('match_key') or '').split('|')
+                if len(parts) != 4:
+                    continue
+                pairs = ((parts[2], r.get('home_name_ar')), (parts[3], r.get('away_name_ar')))
+            for tid, nm in pairs:
+                tid = str(tid or '')
+                if tid.startswith('ys:'):
+                    tid = tid[3:]
+                if tid and nm:
+                    names.setdefault(tid, set()).add(nm)
+        conflicted = {t for t, v in names.items() if len(v) > 1}
+    else:
+        conflicted = None
     for r in rows or []:
         if centre:
             pairs = (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar'))
@@ -157,7 +188,12 @@ def apply(rows, table=None, centre=True):
                 tid = tid[3:]
             row = table.get(tid)
             cur = r.get(nmf)
-            if not row or not cur or cur == row['name']:
+            if not row:
+                if conflicted is not None and tid in conflicted and cur and (tid, nmf) not in seen:
+                    seen.add((tid, nmf))
+                    missing.append({'team_id': tid, 'field': nmf, 'name': cur})
+                continue
+            if not cur or cur == row['name']:
                 continue
             r[nmf + '_renamed_from'] = cur
             r[nmf] = row['name']

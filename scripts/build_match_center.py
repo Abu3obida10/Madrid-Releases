@@ -2635,9 +2635,16 @@ def main(argv=None):
         print('names corrected from data/name_corrections.json: %d' % _renamed)
     # Owner 2026-12-08 (parent): one name per team id. The table is decided once in data/team_names.json and never
     # recomputed from the counts here, so a name cannot flip because two fixtures were added.
-    _one_name = team_names.apply(doc['matches'], centre=True)
+    _missing_names = []
+    _one_name = team_names.apply(doc['matches'], centre=True, missing=_missing_names)
     if _one_name:
         print('team names unified from data/team_names.json: %d' % _one_name)
+    # Owner 2026-12-08 (parent): a team id the table has no decided name for is published as a gap, not filled in
+    # here, and publish_integrity fails the gate on it by name.
+    doc['team_names_missing'] = _missing_names
+    if _missing_names:
+        print('team ids with no decided name in data/team_names.json: %d - %s'
+              % (len(_missing_names), ', '.join(sorted({m['team_id'] for m in _missing_names})[:8])))
 
     # Owner 2026-12-08 (parent, 06:05): a source that fills an unannounced time with a slot the competition never
     # plays must not reach the file. This runs after every lane has had its say, so it is the last word on a

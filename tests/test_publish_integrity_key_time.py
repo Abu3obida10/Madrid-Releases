@@ -53,7 +53,8 @@ class TheKickoffAndTheKeyAgree(unittest.TestCase):
     def test_the_check_fails_the_run_not_just_prints(self):
         with open(os.path.join(ROOT, 'scripts', 'publish_integrity.py'), encoding='utf-8') as f:
             src = f.read()
-        self.assertIn('failed = bool(bad or dropped or gone or key_time)', src)
+        line = [l for l in src.splitlines() if l.strip().startswith('failed = bool(')][0]
+        self.assertIn('key_time', line, 'the key check has to fail the run, not only print')
 
 
 if __name__ == '__main__':

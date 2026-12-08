@@ -1055,6 +1055,22 @@ class LeftoverNameCard(unittest.TestCase):
         head = B.headline(B.clean('الزمالك يعلن جدول أعمال الجمعية العمومية'))
         self.assertTrue(head.startswith('الزمالك'), head)
 
+    # Owner 2026-12-08 (parent): the same name card leaves the outlet in front of the story in two more
+    # shapes - "ال:" (AS:) and "الاس،" (AS،). Measured on the served file at 09:10:30Z: 3 of 117 lines began
+    # that way, and removing it emptied none of them.
+    def test_the_outlet_before_a_colon_is_not_the_headline(self):
+        head = B.headline(B.clean('ال: برناردو سيلفا… تعويذة مورينيو المفقودة'))
+        self.assertTrue(head.startswith('برناردو'), head)
+
+    def test_the_outlet_before_a_comma_is_not_the_headline(self):
+        head = B.headline(B.clean('الاس، برناردو سيلفا… تعويذة مورينيو المفقودة!'))
+        self.assertTrue(head.startswith('برناردو'), head)
+
+    def test_a_word_that_only_starts_like_the_outlet_is_untouched(self):
+        for text in ('الاسطورة يعود للتدريبات', 'الأسطورة يعود للتدريبات', 'اسبانيا تعلن قائمتها'):
+            head = B.headline(B.clean(text))
+            self.assertTrue(head.startswith(text.split()[0]), (text, head))
+
 
 class GraphicMustBeALineup(unittest.TestCase):
     """Owner 2026-12-08 (parent): a table graphic carries names too, and the reader called it a lineup.

@@ -904,6 +904,13 @@ def is_fixture_row(title):
 # bare "ال" glued to the front of the story. Measured on RealMadRIdArabic18 2026-12-08: three served headlines
 # opened with it ("ال ريال مدريد يُتابع…"). Arabic has no standalone "ال", so a leading one is a leftover.
 LEFTOVER_AL = re.compile(r'^\u0627\u0644[\u0640]*\s+')
+# Owner 2026-12-08 (parent): the same name card leaves the outlet in front of the story in two more shapes -
+# "ال:" is AS: and "الاس،" is AS،. Measured on the served file at 09:10:30Z: 3 of 117 lines began that way and
+# removing it emptied none of them. A separator is what makes it a byline, so a word that merely starts with
+# those letters (الاسطورة، اسبانيا) is left alone.
+LEFTOVER_BYLINE = re.compile(
+    r'^\s*(?:\u0627\u0644\s*[:\uff1a]'
+    r'|(?:\u0627\u0644\u0627\u0633|\u0627\u0644\u0623\u0633|\u0623\u0633|AS|As)\s*[\u060c,:\uff1a\-\u2013])\s*')
 
 
 def cap_title(title):
@@ -970,6 +977,9 @@ def headline(text):
     line = drop_empty_brackets(safe_separators(latin_clean(strip_video_tag(cleaned))[0]))
     # Owner 2026-12-08 (parent): the name card left "ال" glued to the front of the story - see LEFTOVER_AL.
     line = LEFTOVER_AL.sub('', line).strip()
+    line = LEFTOVER_BYLINE.sub('', line).strip()
+    if not line:
+        return ''
     return cap_title(line)
 
 

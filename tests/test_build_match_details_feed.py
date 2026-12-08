@@ -714,3 +714,18 @@ class AnAbsentReasonBelongsToTheFieldNotTheFixture(unittest.TestCase):
     def test_a_previous_probed_empty_is_not_evidence_for_this_cycle(self):
         # the field is recomputed from its own page every build; nothing carries the old claim forward
         self.assertEqual(b.absent_reason(False, True), 'not_probed')
+
+
+class TheIndexSaysWhenItWasBuilt(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a field named updated_at reports this file's build, not another file's age."""
+
+    def test_updated_at_is_the_build_time_and_the_centre_stamp_sits_beside_it(self):
+        s = b.index_stamps('2026-12-07T23:16:08Z', '2026-12-08T02:30:00Z')
+        self.assertEqual(s['updated_at'], '2026-12-08T02:30:00Z')
+        self.assertEqual(s['centre_updated_at'], '2026-12-07T23:16:08Z')
+
+    def test_two_builds_over_the_same_centre_do_not_report_the_same_age(self):
+        a = b.index_stamps('2026-12-07T23:16:08Z', '2026-12-08T02:30:00Z')
+        c = b.index_stamps('2026-12-07T23:16:08Z', '2026-12-08T03:00:00Z')
+        self.assertNotEqual(a['updated_at'], c['updated_at'])
+        self.assertEqual(a['centre_updated_at'], c['centre_updated_at'])

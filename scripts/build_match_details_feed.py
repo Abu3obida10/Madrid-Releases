@@ -1151,6 +1151,18 @@ def absent_reason(read_now, can_state=True):
     return 'not_probed' if can_state is None or can_state else 'no_source'
 
 
+def index_stamps(centre_updated_at, built_at=None):
+    """The index's own build time, with the stamps it was derived from kept beside it.
+
+    Owner 2026-12-08 (parent): this field used to carry match_center.json's stamp, so a field named updated_at
+    reported the age of another file. A reader measuring whether this index was current concluded it was stale
+    when it had just been rebuilt, and that mistake cost a night. updated_at is now when this file was written.
+    Every stamp it derives from stays beside it under its own name and is never merged into it.
+    """
+    return {'updated_at': built_at or time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+            'centre_updated_at': centre_updated_at}
+
+
 def main():
     write = '--write' in sys.argv
     limit = None
@@ -1638,7 +1650,10 @@ def main():
     index = {
         'schema': 'match-details-index/2',
         'block': 'match_details',
-        'updated_at': center.get('updated_at'),
+        **index_stamps(center.get('updated_at')),
+        'source_stamps': {'match_center.json': center.get('updated_at'),
+                          'ys_match_page.json': ys_read,
+                          'fotmob_match_ids.json': (fotmob_map_doc or {}).get('generated_at')},
         'note': 'One file per match under match_details/. Every value carries its own source, source_url '
                 'and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no '
                 'source page read for this fixture) or probed_empty (a page was read and did not carry it). '

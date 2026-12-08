@@ -4187,12 +4187,16 @@ def main(argv=None):
             # on the same line. `records` (48 keys) and `coverage` (39 keys that publish) are two different
             # denominators, and the ratio reads the second: three numbers in three places is one number read by
             # whoever found it first, and that reading is wrong whenever the two differ.
-            print("  %-32s %-6s records %4d  coverage %4d  complete %4d  ratio %5.1f%%  partial %4d  empty %3d  "
+            # `complete` is not printed: validate_file ends with res["complete"] = res["records"], so it is the
+            # record count twice and the numerator the ratio actually used is gone by then. The line carries the
+            # ratio's own numerator (`carrying`), rebuilt from the ratio and the denominator it was taken over.
+            _cov = res.get("coverage_records", res.get("records", 0))
+            _ratio = float(res.get("complete_ratio") or 0.0)
+            print("  %-32s %-6s records %4d  coverage %4d  carrying %4d  ratio %5.1f%%  partial %4d  empty %3d  "
                   "errors %d  warnings %d"
-                  % (name, res["status"], res.get("records", 0),
-                     res.get("coverage_records", res.get("records", 0)), res.get("complete", 0),
-                     100.0 * float(res.get("complete_ratio") or 0.0),
-                     res.get("partial", 0), res.get("empty", 0), len(res["errors"]), len(res["warnings"])))
+                  % (name, res["status"], res.get("records", 0), _cov, int(round(_ratio * _cov)),
+                     100.0 * _ratio, res.get("partial", 0), res.get("empty", 0),
+                     len(res["errors"]), len(res["warnings"])))
         for line in reasons:
             print("  ! %s" % line)
         for r in reports:

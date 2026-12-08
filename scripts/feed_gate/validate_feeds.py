@@ -166,6 +166,10 @@ SPECS = {
         "enum_paths": [],
         "kickoff_fields": ["published_at"],
         "max_age_min": 1560,    # last 24 hours by design; a day of slack before it is a warning
+        # The rows are a moving window, not a data set: the file says how wide it is (max_age_minutes, 360 today)
+        # and carries the stamp of the build that applied it. check_news_window reads both.
+        "window_field": "max_age_minutes",
+        "window_stamp_field": "published_at",
     },
     "player_names_ar.json": {
         "records": "names",     # a dict: latin name -> {ar, source_url, athlete_id}
@@ -1012,6 +1016,71 @@ def check_news(res, rows, ctx):
               "the same ticker line appears twice", [])
 
 
+# A window file's count is not a measure of its data. news.json holds the last six hours - max_age_minutes 360 in
+# the file itself - and across the 50 runs in health/history.json on 2026-12-07/08 its count moved between 198 and
+# 240 with nothing lost, because it follows how much was published. So a count floor alone would fail a quiet
+# night, and a window check alone would pass a builder that returned three rows. The window is measured three
+# ways, each catching what the others miss: every row inside the window, a floor low enough that only an empty or
+# stub build hits it, and no collapse between two builds.
+WINDOW_FLOOR = 60        # under a third of the lowest count in those 50 runs (198): a quiet night passes, a
+                         # builder that returns a handful does not
+WINDOW_DROP = 0.5        # half of the previous build is not a window getting shorter, it is a builder failing
+WINDOW_GRACE_MIN = 15    # the builder filters at fetch time and stamps afterwards, so an item can cross the
+                         # line between the two: measured on the file now, the oldest item is 0.7 minutes over
+
+
+def check_news_window(res, rows, ctx):
+    """A rolling window is judged on its window, its floor and its change - never on its count.
+
+    The window is read against the file's own build stamp, not against this run's clock: the window is what the
+    builder applied, and a file read hours later is not wrong for holding what was inside the window when it was
+    written. An item outside it is a real defect - a ticker that shows last week's headline is showing a stale
+    line as if it were news.
+    """
+    spec = SPECS["news.json"]
+    doc = ctx.get("doc") if isinstance(ctx.get("doc"), dict) else {}
+    stamp_field = spec.get("window_stamp_field") or "published_at"
+    window_min = doc.get(spec.get("window_field") or "max_age_minutes")
+    ref = parse_iso(doc.get("updated_at")) or parse_iso(doc.get("refreshed_at")) or ctx["now"]
+    if isinstance(window_min, (int, float)) and window_min > 0:
+        cutoff = ref - dt.timedelta(minutes=float(window_min) + WINDOW_GRACE_MIN)
+        outside = []
+        for key, row in rows:
+            when = parse_iso(row.get(stamp_field))
+            if when is None:
+                outside.append((str(key), "no readable %s" % stamp_field))
+            elif when < cutoff:
+                outside.append((str(key), "%s is %.0f minutes old"
+                                % (stamp_field, (ref - when).total_seconds() / 60.0)))
+        add_error(res, "item_outside_window", len(outside),
+                  "the file holds %d item(s) older than its own window of %d minutes (grace %d): %s"
+                  % (len(outside), int(window_min), WINDOW_GRACE_MIN,
+                     "; ".join("%s - %s" % o for o in outside[:4])),
+                  [(k, w) for k, w in outside[:4]])
+    else:
+        res.setdefault("reports", []).append(
+            {"check": "window_not_declared",
+             "detail": "the file does not say how wide its window is, so its rows cannot be checked against one"})
+    if len(rows) < WINDOW_FLOOR:
+        add_error(res, "window_too_thin", 1,
+                  "the file holds %d item(s) and a window that is not broken holds at least %d"
+                  % (len(rows), WINDOW_FLOOR))
+    prev = (ctx.get("prev_files") or {}).get("news.json") or {}
+    prev_records = prev.get("records")
+    if not prev_records:
+        # Absence is not a pass: with no previous build there is nothing to compare, and saying so is the only
+        # honest reading. The floor above still applies.
+        res.setdefault("reports", []).append(
+            {"check": "window_change_unchecked",
+             "detail": "no previous build in the history, so a collapse between two builds cannot be read this "
+                       "run"})
+    elif len(rows) < prev_records * WINDOW_DROP:
+        add_error(res, "window_collapsed", 1,
+                  "the previous build held %d item(s) and this one holds %d: more than half left between two "
+                  "builds, which is a builder failing, not a window getting shorter"
+                  % (prev_records, len(rows)))
+
+
 def check_crest_coverage(res, rows, ctx):
     """Every team id a match row points at needs a crest, or the screen shows an empty square."""
     by_id = ctx.get("crests_by_id")
@@ -1462,7 +1531,7 @@ CUSTOM = {
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],
     "player_names_ar.json": [check_player_names],
-    "news.json": [check_news],
+    "news.json": [check_news, check_news_window],
     "expected_lineups.json": [check_lineups],
     "match_details/index.json": [check_match_details, check_dropped_fields],
     "competition_standings.json": [check_standings],
@@ -1547,6 +1616,10 @@ def validate_file(name, path, spec, ctx):
     # record is defective now but not whether the record is new, and a fixture that arrives before its
     # source has the value reads exactly like a value that was lost.
     res.setdefault("sets", {})["rows"] = [str(k) for k, _ in rows]
+    # A window file's row count follows how much was published, not how much was kept, so the count is measured
+    # by its own window checks and not against the baseline. The flag travels with the result.
+    if spec.get("window_field"):
+        res["window_measured"] = True
 
     ctx = dict(ctx)
     ctx["doc"] = doc
@@ -1873,8 +1946,17 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     now_cov, base_cov = coverage_of(res), base
     b_rec, n_rec = base_cov.get("records") or 0, now_cov["records"]
     if b_rec and n_rec < b_rec - max(min_rows, int(round(b_rec * margin_records))):
-        out.append({"check": "records_dropped",
-                    "detail": "records %d -> %d (baseline %d)" % (b_rec, n_rec, b_rec)})
+        if res.get("window_measured"):
+            # The rows are a moving window: a smaller file can be a quieter six hours with nothing lost, so the
+            # count is measured by the window checks (inside the window, above the floor, not halved) and not
+            # against a baseline written at a busier hour.
+            reports.append({"check": "records_moved_in_window",
+                            "detail": "records %d -> %d (baseline %d): the rows are a rolling window, so the count "
+                                      "is read by its window, its floor and its change between builds"
+                                      % (b_rec, n_rec, b_rec)})
+        else:
+            out.append({"check": "records_dropped",
+                        "detail": "records %d -> %d (baseline %d)" % (b_rec, n_rec, b_rec)})
     b_cr, n_cr = base_cov.get("complete_ratio") or 0.0, now_cov["complete_ratio"]
     # one row is 1/records of a ratio: on a 36-row file two rows move it 5.6%, so the allowance is
     # whichever is larger, the flat margin or two and a half rows' worth of the file
@@ -2658,6 +2740,19 @@ def main(argv=None):
         except Exception:                      # noqa: BLE001
             base_doc = {}
 
+    # The previous build, read before the per-file checks run: a check that compares a build with the one before
+    # it needs the witness, not only the baseline, which moves once per green run. The same read is used later by
+    # the frozen-stamp comparison.
+    hist_path = a.history or os.path.join(os.path.dirname(os.path.abspath(a.health)) or ".", "history.json")
+    prev_files = {}
+    if os.path.exists(hist_path):
+        try:
+            runs = json.load(open(hist_path)).get("runs") or []
+            prev_files = (runs[-1].get("files") or {}) if runs else {}
+        except Exception:                      # noqa: BLE001 - a damaged history must not stop the gate
+            prev_files = {}
+    ctx["prev_files"] = prev_files
+
     results, regressions, reports = {}, [], []
     for name in wanted:
         res = validate_file(name, os.path.join(a.dir, name), SPECS[name], ctx)
@@ -2695,15 +2790,8 @@ def main(argv=None):
     # A file whose bytes moved while its stamp stood still lies about its age, and every freshness
     # check downstream inherits that lie: a frozen updated_at made a rebuilt file look untouched on
     # 2026-12-07 and cost two wrong conclusions. The previous run is the witness: history.json keeps
-    # each file's sha256 and stamp, so a rebuild that forgot to bump the stamp shows up here.
-    hist_path = a.history or os.path.join(os.path.dirname(os.path.abspath(a.health)) or ".", "history.json")
-    prev_files = {}
-    if os.path.exists(hist_path):
-        try:
-            runs = json.load(open(hist_path)).get("runs") or []
-            prev_files = (runs[-1].get("files") or {}) if runs else {}
-        except Exception:                  # noqa: BLE001 - a damaged history must not stop the gate
-            prev_files = {}
+    # each file's sha256 and stamp, so a rebuild that forgot to bump the stamp shows up here. prev_files was
+    # read before the per-file checks.
     for name, res in results.items():
         before = prev_files.get(name) or {}
         if res["status"] == "absent" or not before.get("sha") or not res.get("sha256"):

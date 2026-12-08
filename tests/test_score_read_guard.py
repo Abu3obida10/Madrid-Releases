@@ -222,6 +222,16 @@ class TheGateFailsBothWays(unittest.TestCase):
         self.assertNotIn('score_read_before_end_ceiling_stale', checks)
         self.assertNotIn('goals_missing_ceiling_stale', checks)
 
+    def test_the_stale_line_names_the_rows_and_the_ceiling_apart(self):
+        # Owner 2026-12-09 (parent): the number printed used to be the ceiling, so "2" read as two broken rows when
+        # the file carried one. The line now names the rows at fault and the ceiling separately.
+        rows = self._full_feed(V.SCORE_READ_BEFORE_END_CEILING, V.GOALS_MISSING_CEILING - 1)
+        res = self._run(rows)
+        stale = [e for e in res['errors'] if e['check'] == 'goals_missing_ceiling_stale']
+        self.assertEqual(len(stale), 1)
+        self.assertIn('rows at fault: 1', stale[0]['detail'])
+        self.assertIn('recorded ceiling: 2', stale[0]['detail'])
+
     def test_a_finished_row_without_goals_state_is_an_error(self):
         res = self._run([row()])
         self.assertIn('goals_state_absent', {e['check'] for e in res['errors']})

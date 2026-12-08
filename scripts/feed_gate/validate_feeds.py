@@ -532,9 +532,10 @@ REPORTING_CHECKS = frozenset({
     "legacy_key_other_date", "legacy_key_time_differs", "lineup_side_missing",
     "live_fixture_field_dropped", "match_details_baseline", "metric_worse", "name_missing",
     "name_source_url", "not_probed", "past_match_without_channel", "past_match_without_score",
-    "photo", "placeholder", "played_arithmetic", "points_arithmetic", "rank_sequence",
+    "photo_url_invalid", "photo_placeholder", "placeholder", "played_arithmetic", "points_arithmetic",
+    "rank_sequence",
     "referee_missing", "round_missing", "satellite_norad", "satellite_position",
-    "satellite_position_deg", "satellite_position_drift", "score_source_url_mismatch",
+    "satellite_position_deg", "satellite_position_drift", "score_unlabelled", "score_source_url_wrong",
     "scorer_name", "scorer_name_ar_missing", "scorer_name_unknown", "scorer_photo_missing",
     "scorer_rank_sequence", "scorer_side", "scorer_type", "scorer_value",
     "scorers_awaiting_parse", "scorers_empty", "scorers_not_list", "scorers_state",
@@ -1160,7 +1161,14 @@ PHOTO_BAD = ("placeholder", "default", "no-photo", "nophoto", "player.png", "sil
 
 
 def check_photos(res, rows):
-    bad, seen = [], 0
+    """Two findings, two names (owner 2026-12-09, parent).
+
+    `photo_url_invalid` is a photo that is not an http(s) URL: the screen cannot load it, and that is a defect.
+    `photo_placeholder` is a real URL to the source's own stand-in image: the screen loads it and draws a silhouette,
+    which is what the source published. The old name carried both under "not a real http(s) URL", so 8 rows that
+    were fine read as 8 broken photos, and the number that matters (0 invalid) was invisible.
+    """
+    invalid, placeholder, seen = [], [], 0
     for key, row in rows:
         for path, value in leaves(row):
             if field_of(path) not in ("photo", "player_photo", "photo_url", "headshot"):
@@ -1169,10 +1177,14 @@ def check_photos(res, rows):
                 continue
             seen += 1
             v = str(value).strip()
-            if not is_http(v) or any(b in v.lower() for b in PHOTO_BAD):
-                bad.append((key, ".".join(path), v[:90]))
-    res["photos"] = {"checked": seen, "bad": len(bad)}
-    add_error(res, "photo", len(bad), "player photo is not a real http(s) URL or null", bad)
+            if not is_http(v):
+                invalid.append((key, ".".join(path), v[:90]))
+            elif any(b in v.lower() for b in PHOTO_BAD):
+                placeholder.append((key, ".".join(path), v[:90]))
+    res["photos"] = {"checked": seen, "invalid": len(invalid), "placeholder": len(placeholder)}
+    add_error(res, "photo_url_invalid", len(invalid), "a player photo is not an http(s) URL", invalid)
+    add_error(res, "photo_placeholder", len(placeholder),
+              "a player photo points at the source's own stand-in image, so the screen draws a silhouette", placeholder)
 
 
 def check_crest_urls(res, rows, sample, offline):
@@ -1435,9 +1447,12 @@ def check_score_read(res, rows, ctx):
                   "(%d now): an absence nobody wrote reads as 'there were no goals'" % (GOALS_MISSING_CEILING,
                                                                                        len(missing)), missing)
     elif len(finished) >= FINISHED_ROWS_BASELINE and len(missing) < GOALS_MISSING_CEILING:
+        # Owner 2026-12-09 (parent): "الرقم اللي بيطبع هو السقف مش عدد الصفوف ... يطبع الصفوف (٠) والسقف في نفس
+        # السطر، وبطريقة تفرّق بينهم." The count is the gap, and the line names the rows at fault and the ceiling
+        # apart from it, so nobody reads the ceiling as a number of broken rows again.
         add_error(res, "goals_missing_ceiling_stale", GOALS_MISSING_CEILING - len(missing),
-                  "the recorded number of finished rows with no goal list and no reason is %d and the file carries "
-                  "%d: lower GOALS_MISSING_CEILING in this commit" % (GOALS_MISSING_CEILING, len(missing)))
+                  "rows at fault: %d; recorded ceiling: %d; gap: %d - lower GOALS_MISSING_CEILING to %d in this "
+                  "commit" % (len(missing), GOALS_MISSING_CEILING, GOALS_MISSING_CEILING - len(missing), len(missing)))
     else:
         add_metric(res, "goals_state", len(finished), len(rows),
                    "finished rows carrying a result and a goals_state, with the missing count unchanged against the "
@@ -2381,8 +2396,15 @@ def check_score_provenance(res, rows, ctx):
                 wrong.append("%s says source_url_source %s, source_url is %s" % (key, ss, host))
             elif not ss and host:
                 unlabelled.append("%s says %s, source_url is %s and no source_url_source says so" % (key, src, host))
-    add_error(res, "score_source_url_mismatch", len(unlabelled) + len(wrong),
-              "a row names one site and points at another", unlabelled + wrong)
+    # Owner 2026-12-09 (parent): "اسم واحد يجمع اتنين هو اللي خلّى «٣١ مشكلة» تطلع «٠ مشكلة»". Two findings, two
+    # names. `unlabelled` is a row that names no site at all - a data boundary, not a wrong value. `wrong` is a row
+    # that names one site and points at another - the provenance hole this check exists for. One name over both
+    # numbers made the second read as 31 cases when it had none.
+    add_error(res, "score_unlabelled", len(unlabelled),
+              "a row names no site for its value while its page belongs to one: the label is 'unstated' or generic, "
+              "so a reader cannot tell which site the number came from", unlabelled)
+    add_error(res, "score_source_url_wrong", len(wrong),
+              "a row names one site and points at another", wrong)
     # Owner 2026-12-08 (parent 16:44): "verified من غير verified_url = مرفوض في البوابة. القيمة اللي بتقول «متحقّق»
     # من غير صفحة اتقرأت مش متحقّقة." A row that claims a second read has to carry the page it was read on: the
     # claim is the whole value of the field, and without the url the next reader cannot tell it from a row somebody

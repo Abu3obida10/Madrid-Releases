@@ -41,10 +41,24 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
+from competition_display import display_ar  # noqa: E402
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = 'match_details'
 INDEX = 'match_details/index.json'   # inside the served match_details/ path: fetched by path, no worker change
+
+
+def competition_label(raw):
+    """The competition name this feed publishes: the display layer's, never the raw source string.
+
+    Owner 2026-12-08 (parent): the centre, the tables and the scorers all read competition_display.DISPLAY_AR, and
+    the feed glues a stage onto the competition name with a pipe that the launcher cannot split. This file was the
+    one path still publishing the raw label - one index row and its match file kept showing
+    "الدوري الإنجليزي | الدرجة الأولى" after the centre had dropped the pipe. The label here is display only: the
+    filgoal comparison and the conflict records keep the raw centre string, so the matching layer and the display
+    layer do not mix. An unknown label passes through untouched.
+    """
+    return display_ar(raw)
 
 S_FOTMOB_MATCH = 'FotMob match page'
 S_FOTMOB_TEAM = 'FotMob team page'
@@ -615,7 +629,7 @@ def carry_h2h_labels(doc, prev_doc):
         if not r.get('competition_ar'):
             label = known.get((r.get('utc'), r.get('home_ar'), r.get('away_ar')))
             if label:
-                r['competition_ar'] = label
+                r['competition_ar'] = competition_label(label)
                 r['competition_ar_carried'] = True
                 carried += 1
     return carried
@@ -1302,7 +1316,7 @@ def h2h_block(h):
         return None
     rows = [{'utc': m.get('utc'), 'home_ar': m.get('home_ar'), 'away_ar': m.get('away_ar'),
              'score_home': m.get('score_home'), 'score_away': m.get('score_away'),
-             'competition_ar': m.get('league_ar')} for m in h['matches'][:10]]
+             'competition_ar': competition_label(m.get('league_ar'))} for m in h['matches'][:10]]
     out = {'matches': rows, 'finished_matches': h.get('finished_matches'), 'source': S_H2H}
     if h.get('summary_published') and h.get('summary'):
         out['summary'] = h['summary']
@@ -1355,7 +1369,7 @@ def page_h2h_block(lu):
             continue
         out.append({'utc': r.get('utc'), 'home_ar': home_ar, 'away_ar': away_ar,
                     'score_home': r.get('score_home'), 'score_away': r.get('score_away'),
-                    'competition_ar': comp_ar})
+                    'competition_ar': competition_label(comp_ar)})
     if not out:
         return None
     return {'matches': out[:5], 'source': raw.get('source'),
@@ -2251,7 +2265,8 @@ def main():
             continue
         if limit and len(docs) >= limit:
             break
-        comp = rec.get('competition_ar')
+        comp_raw = rec.get('competition_ar')
+        comp = competition_label(comp_raw)
         pub = publication.setdefault(comp, {})
         lu_key, lu = pick_keyed(lineups, rec)
         vr_key, vr = pick_keyed(venue_ref, rec)
@@ -2332,7 +2347,8 @@ def main():
             probed_now = True
 
         doc = {'schema': 'match-details/2', 'match_key': mk, 'kickoff_utc': rec.get('kickoff_utc'),
-               'competition_ar': comp, 'competition_full_ar': rec.get('competition_full_ar'),
+               'competition_ar': comp,
+               'competition_full_ar': competition_label(rec.get('competition_full_ar')),
                'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
                'status': rec.get('status'), 'score': rec.get('score'),
                'absent': {}, 'conflicts': [], 'renderings': []}
@@ -2352,14 +2368,15 @@ def main():
         elif rec.get('round_ar'):
             doc['round'] = {'value': rec['round_ar'], **pv(S_CENTRE, None, center.get('updated_at'),
                                                            note='the page this round came from is not recorded in the centre')}
-        if fg_comp and rec.get('competition_ar') and not same_competition(fg_comp, rec['competition_ar']):
+        # the comparison is a matching question, so it reads the raw centre string, never the display name
+        if fg_comp and comp_raw and not same_competition(fg_comp, comp_raw):
             doc['conflicts'].append({'field': 'competition_ar', 'values': [
-                {'value': rec['competition_ar'], 'source': S_CENTRE, 'read_at_utc': center.get('updated_at')},
+                {'value': comp_raw, 'source': S_CENTRE, 'read_at_utc': center.get('updated_at')},
                 {'value': fg_comp, 'source': S_FILGOAL, 'source_url': fg.get('source_url'),
                  'read_at_utc': fg.get('read_at_utc')}]})
-        elif fg_comp and rec.get('competition_ar') and fg_comp != rec['competition_ar']:
+        elif fg_comp and comp_raw and fg_comp != comp_raw:
             doc['renderings'].append({'field': 'competition_ar', 'values': [
-                {'value': rec['competition_ar'], 'source': S_CENTRE},
+                {'value': comp_raw, 'source': S_CENTRE},
                 {'value': fg_comp, 'source': S_FILGOAL, 'source_url': fg.get('source_url')}]})
 
         # ---- venue
@@ -2825,8 +2842,8 @@ def main():
         # value this build can read from the centre on the same cycle.
         centre_facts = {'status': rec.get('status'), 'score': rec.get('score'),
                         'kickoff_utc': rec.get('kickoff_utc'),
-                        'competition_ar': rec.get('competition_ar'),
-                        'competition_full_ar': rec.get('competition_full_ar'),
+                        'competition_ar': competition_label(rec.get('competition_ar')),
+                        'competition_full_ar': competition_label(rec.get('competition_full_ar')),
                         'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar')}
         _carried_labels = carry_h2h_labels(doc, published_doc(mk))
         stopped, allowed = note_dropped(doc, prev_row, allow=allow)

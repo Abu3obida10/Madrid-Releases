@@ -46,6 +46,7 @@ jobs:
       - name: Build the ticker
         run: python3 scripts/build_news_ticker.py --write
       - name: English queue, held untranslated and never served
+        id: queue_en
         # Owner 2026-12-07 (parent): English items wait here until a translation step exists. This file is not
         # served, and nothing Latin may enter news.json, so a dead feed costs a queue row and never the ticker.
         # The file's one address is
@@ -62,6 +63,12 @@ jobs:
       - name: State, check, commit, push
         if: always()
         run: |
+          # 2026-12-08 (parent): the queue step above is allowed to fail (continue-on-error) and this step runs on
+          # always(), so a half-written pipeline/news_queue_en.json was committed and published by a green run.
+          # Nobody looks at a green run, so the file is now published only when the step that writes it succeeded.
+          # Everything else this lane publishes is unchanged.
+          queue_ok=0
+          if [ "${{ steps.queue_en.outcome }}" = "success" ]; then queue_ok=1; fi
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
@@ -78,11 +85,26 @@ jobs:
               # 2026-12-07: reset --hard deletes a generated file that only existed in the discarded commit, and
               # this loop rebuilt two of the three generated files, so pipeline/news_queue_en.json vanished on a
               # retried attempt while every step reported success. Rebuild all three here.
-              python3 scripts/build_news_queue_en.py --write || true
+              if python3 scripts/build_news_queue_en.py --write; then queue_ok=1; else queue_ok=0; echo "::warning::the English queue rebuild failed on attempt $i; pipeline/news_queue_en.json will not be published"; fi
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add -A
+            # 2026-12-08 (parent): named paths, never -A. With -A this lane stages whatever another lane left in
+            # the tree, and a news commit carrying someone else's half-written file is the same fault as the queue
+            # file above, one lane over. This list is every destination this lane writes: news.json and
+            # pipeline/news_ticker_log.json and pipeline/news_video_cache.json from build_news_ticker.py,
+            # health/news_status.json from write_news_status.py, state.json from make_state.py, and
+            # match_satellite_verified.json, which make_state.py derives before it hashes it - that file has to be
+            # staged with state.json or the published hash would describe bytes that are not on main.
+            for f in news.json pipeline/news_ticker_log.json pipeline/news_video_cache.json \
+                     health/news_status.json state.json match_satellite_verified.json; do
+              if [ -e "$f" ]; then git add -- "$f"; fi
+            done
+            if [ "$queue_ok" = "1" ]; then
+              git add -- pipeline/news_queue_en.json
+            else
+              echo "::warning::pipeline/news_queue_en.json is not published: the step that writes it did not succeed"
+            fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "news: home-screen ticker refresh [skip ci]"
             if git push origin HEAD:main; then

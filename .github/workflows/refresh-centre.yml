@@ -33,8 +33,17 @@ concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file
   # rebuilds cannot be in flight at once. The group is per published file, not global: a single group
   # for every lane cancelled queued runs outright (feed-gate and cycle-stamp within a minute).
+  # 2026-12-08 (parent 06:35Z): cancel-in-progress is now true. Four dispatches on 2026-12-07
+  # (19:15:55, 19:18:55, 19:21:55, 19:24:55Z) were still status=queued with conclusion=None eleven hours
+  # later: they never started, so no failure count could see them, and under false nothing ever removes
+  # them. Every run is a full rebuild from origin/main whose only write is one atomic push, so a
+  # superseded run has no value and leaves nothing the next run does not regenerate. Only this workflow
+  # uses the group today (the other lanes' push/workflow_run triggers were removed 2026-12-07), so
+  # superseding cannot cancel another lane's work. The dispatcher that feeds this lane is changed in the
+  # same breath to count only in_progress runs as busy, so a queued ghost is superseded by the next
+  # dispatch instead of suppressing it.
   group: match-center
-  cancel-in-progress: false
+  cancel-in-progress: true
 permissions:
   contents: write
   actions: read
@@ -65,8 +74,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # 2026-12-08 (parent 06:36Z): tests.test_center_status_vocabulary MOVED out of this step; it is not dropped.
+      # It asserts over the served match_center.json row by row, so one bad row already in the committed file
+      # killed the run here - before quarantine_centre_rows.py (:94) could name its reason - and the publish never
+      # happened. That is the same failure that held the centre still for 27 minutes on 2026-12-07, seven runs
+      # dead in 12-13s each, and this call site had no quarantine in front of it. The module still runs at :95,
+      # after the quarantine, which is the call site that actually guards the publish. Putting the name back here
+      # restores a single-row single point of failure.
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary
+        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
         run: |
           set -euo pipefail

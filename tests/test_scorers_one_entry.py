@@ -60,20 +60,38 @@ class T(unittest.TestCase):
             self.assertEqual(comps[k]['folded']['identical_to'], PLAIN)
             self.assertEqual(comps[k]['folded']['scorers'], 2)
 
-    def test_rows_that_are_not_the_published_entrys_own_are_kept(self):
+    def test_a_duplicate_with_a_different_list_merges_the_rows_it_can(self):
         base = entry(rows())
-        other = entry(rows(3, 'تاني'))
+        other = entry(rows() + [{'player_ar': 'لاعب جديد', 'team_ar': 'فريق', 'value': 7, 'rank': 3},
+                                {'player_ar': 'بلا فريق', 'team_ar': None, 'value': 6, 'rank': 4}])
         d = doc({PLAIN: copy.deepcopy(base), OLD: other})
         B.annotate([d], prefer={'c365:1': PLAIN})
-        self.assertEqual(len(d['competitions'][OLD]['scorers']), 3)
-        self.assertTrue(d['competitions'][OLD]['alias_rows_kept'])
-        self.assertNotIn('folded', d['competitions'][OLD])
+        comps = d['competitions']
+        # the two rows it already had stay once, the new row with a team is merged, the one with no team is parked
+        self.assertEqual(len(comps[PLAIN]['scorers']), 3)
+        self.assertEqual(comps[OLD]['scorers'], [])
+        self.assertEqual(comps[OLD]['merged'], {'added': 2, 'already_in_published': 4, 'no_team': 2, 'into': PLAIN})
+        self.assertEqual(len(comps[OLD]['dropped_rows']['scorers']), 3)
+        reasons = [r['dropped_reason'] for r in comps[OLD]['dropped_rows']['scorers']]
+        self.assertTrue(any('no team' in r for r in reasons))
 
-    def test_nothing_is_folded_into_an_entry_that_does_not_carry_the_rows(self):
+    def test_a_row_with_no_team_is_parked_and_never_deleted(self):
+        base = entry(rows())
+        other = entry([{'player_ar': 'بلا فريق', 'team_ar': '', 'value': 6, 'rank': 1}])
+        d = doc({PLAIN: copy.deepcopy(base), OLD: other})
+        B.annotate([d], prefer={'c365:1': PLAIN})
+        parked = d['competitions'][OLD]['dropped_rows']['scorers']
+        self.assertEqual(len(parked), 1)
+        self.assertEqual(parked[0]['player_ar'], 'بلا فريق')
+        self.assertEqual(parked[0]['value'], 6)
+        self.assertEqual(len(d['competitions'][PLAIN]['scorers']), 2)
+
+    def test_a_duplicate_is_merged_into_an_entry_that_carries_nothing_yet(self):
         d = doc({PLAIN: entry([]), OLD: entry(rows())})
         B.annotate([d], prefer={'c365:1': PLAIN})
-        self.assertEqual(len(d['competitions'][OLD]['scorers']), 2)
-        self.assertNotIn('folded', d['competitions'][OLD])
+        self.assertEqual(len(d['competitions'][PLAIN]['scorers']), 2)
+        self.assertEqual(d['competitions'][OLD]['scorers'], [])
+        self.assertEqual(d['competitions'][OLD]['merged']['added'], 4)
 
     def test_the_guard_lets_an_identical_fold_through(self):
         before, after = folded_pair()

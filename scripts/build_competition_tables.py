@@ -1326,7 +1326,8 @@ def annotate(docs, fill_missing=False, prefer=None):
                                                'joined string')
                     else:
                         rec['display_ar'] = shown or None
-            if doc.get('block') == 'competition_scorers' and in_group and key != survivor:
+            if (doc.get('block') == 'competition_scorers' and in_group and key != survivor
+                    and not rec.get('merged')):
                 src = comps.get(survivor) or {}
                 keep = {lst: set(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in (src.get(lst) or []))
                         for lst in ('scorers', 'assists')}
@@ -1348,10 +1349,42 @@ def annotate(docs, fill_missing=False, prefer=None):
                                    'a second time'
                                    % (cid, survivor, rec['folded']['scorers'], rec['folded']['assists']))
                 elif any(mine[lst] for lst in mine):
-                    rec['alias_rows_kept'] = True
-                    rec['note'] = ('this spelling is the same competition (%s) as %s, but its rows are not that '
-                                   'entry\'s own rows, so nothing was folded and nothing was dropped'
-                                   % (cid, survivor))
+                    # Owner 2026-12-08 (main): c365:588 is one competition under two spellings carrying two different
+                    # lists - 20 rows from 365 with a team, 15 from ys with none. Keeping both draws the competition
+                    # twice; folding them as identical would be a lie. So a row missing from the published entry is
+                    # merged into it only when its team is known, and every row that is not merged is moved to
+                    # dropped_rows on this entry with its reason instead of being deleted: the screen reads scorers
+                    # and assists, the file keeps what it had and a later reader can audit it.
+                    have = {lst: set(_norm_key(r.get('player_ar')) for r in (src.get(lst) or []))
+                            for lst in ('scorers', 'assists')}
+                    counts = {'added': 0, 'already_in_published': 0, 'no_team': 0}
+                    parked = {'scorers': [], 'assists': []}
+                    for lst in ('scorers', 'assists'):
+                        keep = list(src.get(lst) or [])
+                        for r in mine[lst]:
+                            nm = _norm_key(r.get('player_ar'))
+                            if nm and nm in have[lst]:
+                                counts['already_in_published'] += 1
+                                parked[lst].append(dict(r, dropped_reason='already in %s' % survivor))
+                                continue
+                            if not (r.get('team_ar') or '').strip():
+                                counts['no_team'] += 1
+                                parked[lst].append(dict(r, dropped_reason='no team: a scorer row with no team is the '
+                                                                        'defect this screen is being fixed for'))
+                                continue
+                            keep.append(r)
+                            have[lst].add(nm)
+                            counts['added'] += 1
+                        src[lst] = keep
+                    rec['scorers'] = []
+                    rec['assists'] = []
+                    rec['alias_of'] = survivor
+                    rec['merged'] = dict(counts, into=survivor)
+                    rec['dropped_rows'] = parked
+                    rec['note'] = ('this spelling is the same competition (%s) as %s with a different list: %d row(s) '
+                                   'merged into %s, %d already there, %d dropped for carrying no team (kept in '
+                                   'dropped_rows)' % (cid, survivor, counts['added'], survivor,
+                                                      counts['already_in_published'], counts['no_team']))
             if '|' in key:
                 rows_here = bool(rec.get('scorers')) or any((t.get('row_count') or 0) for t in (rec.get('tables') or []))
                 if rows_here:
@@ -1543,9 +1576,9 @@ def write(path, doc, guard=True):
         if after < before:
             saved = identical_fold_leaves(doc, on_disk)
             if saved and after + saved >= before:
-                print('%s: the file is %d leaf/leaves lighter (%d -> %d) and the fold accounts for %d of them, all '
-                      'rows the surviving entry still carries, so this is not a thinning'
-                      % (os.path.basename(path), before - after, before, after, saved))
+                print('%s: %d leaf/leaves lighter (%d -> %d), and %d of those belong to rows that are byte-identical '
+                      'to a row the surviving entry still carries, so this is not a thinning'
+                      % (os.path.basename(path), before - after, before, after, min(saved, before - after)))
             else:
                 record_refusal(path, doc, before, after)
                 return False

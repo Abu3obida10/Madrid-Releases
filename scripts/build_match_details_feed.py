@@ -528,6 +528,35 @@ def stop_reason(field, absent, reads):
             'it' % (owner, read_txt))
 
 
+def strip_build_stamps(doc):
+    """Remove every build stamp from a finished document: `stopped.fields`, `stopped.reasons`, `absent`.
+
+    Owner 2026-12-08 (parent 09:19): the filter ran on the index row and left the per-match file naming
+    `written_at` in `stopped.fields` on 467 of 467 documents. The index said the row was clean and the document
+    it points at still named a stamp - the contradiction was moved, not fixed. Runs on the document before it is
+    written, so the two cannot disagree. Returns how many names it removed.
+    """
+    removed = 0
+    st = doc.get('stopped')
+    if isinstance(st, dict):
+        named = st.get('fields') or []
+        kept = [f for f in named if not is_a_build_stamp(f)]
+        removed += len(named) - len(kept)
+        if kept:
+            st['fields'] = kept
+            if isinstance(st.get('reasons'), dict):
+                st['reasons'] = {k: v for k, v in st['reasons'].items() if not is_a_build_stamp(k)}
+        else:
+            doc.pop('stopped', None)
+    absent = doc.get('absent')
+    if isinstance(absent, dict):
+        for f in [k for k in absent if is_a_build_stamp(k)]:
+            absent.pop(f)
+            removed += 1
+    return removed
+
+
+
 def is_a_build_stamp(field):
     """True when the path names something this build wrote, not something a page states."""
     return field.split('.')[0] in BUILD_METADATA
@@ -2079,6 +2108,7 @@ def main():
     probed_unread_carried = 0
     stamps_dropped_from_stops = 0
     stamps_dropped_from_absent = 0
+    stamps_dropped_from_docs = 0
     probed_unread_examples = []
     unread_indexed = 0
     id_proved_unread = []
@@ -2877,6 +2907,7 @@ def main():
     # which is the only place a row rebuilt this cycle and a row carried from an earlier one are judged alike.
     for _mk, _doc in docs.items():
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
+        stamps_dropped_from_docs += strip_build_stamps(_doc)
         _w = _doc.get('stats_withheld')
         _r = index_rows.get(_mk)
         if not _w or not isinstance(_r, dict):
@@ -3099,6 +3130,7 @@ def main():
     # whichever branch built the row (read, carried, or stopped).
     for _mk, _doc in docs.items():
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
+        strip_build_stamps(_doc)
         reverify_corrected_block(_doc)
         stale_absent_dropped(_doc, _doc.get('absent'))
     if write:
@@ -3233,6 +3265,7 @@ def main():
     # Owner 2026-12-08 (parent 08:19): printed every build, at 0 as well - the same rule as the line above.
     print('stops that named a build stamp: %d field(s) dropped' % stamps_dropped_from_stops)
     print('build stamps removed from absent maps: %d reason(s) dropped' % stamps_dropped_from_absent)
+    print('build stamps removed from match documents: %d name(s) dropped' % stamps_dropped_from_docs)
     print('probed rows saying not_probed: %d built this cycle (guard refuses the write above 0) · '
           '%d carried rows reclassified to not_read_this_cycle' % (probed_unread_built, probed_unread_carried))
     if unread:

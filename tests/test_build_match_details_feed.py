@@ -1076,3 +1076,43 @@ class ABuildStampIsNotAReasonEither(unittest.TestCase):
         self.assertTrue(b.is_a_build_stamp('generated_utc'))
         self.assertFalse(b.is_a_build_stamp('venue.capacity'))
         self.assertFalse(b.is_a_build_stamp('referee'))
+
+class AStampIsNotInTheMatchDocumentEither(unittest.TestCase):
+    """Owner 2026-12-08 (parent 09:19): the index said the row was clean and the match document it points at still
+    named `written_at` in `stopped.fields` on 467 of 467 documents. The contradiction was moved, not fixed.
+    """
+
+    def test_the_document_is_cleaned(self):
+        doc = {'stopped': {'fields': ['written_at', 'venue'], 'reasons': {'written_at': 'x', 'venue': 'y'}},
+               'absent': {'written_at': 'z', 'venue': 'q'}}
+        b.strip_build_stamps(doc)
+        self.assertEqual(doc['stopped']['fields'], ['venue'])
+        self.assertNotIn('written_at', doc['stopped']['reasons'])
+        self.assertNotIn('written_at', doc['absent'])
+
+    def test_a_stop_that_only_named_a_stamp_goes_with_it(self):
+        doc = {'stopped': {'fields': ['written_at']}, 'absent': {}}
+        b.strip_build_stamps(doc)
+        self.assertNotIn('stopped', doc)
+
+    def test_the_written_match_files_name_no_stamp(self):
+        import glob
+        import json
+        import os
+        import time
+        index = 'match_details/index.json'
+        # Only documents a build in this run wrote. A fresh checkout carries the last commit's files, and their
+        # mtimes are the checkout time, so the index's own `updated_at` is what says whether a build ran here.
+        if not os.path.exists(index):
+            self.skipTest('no index in this tree')
+        stamp = str(json.load(open(index, encoding='utf-8')).get('updated_at') or '')
+        try:
+            built = time.mktime(time.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S')) - time.timezone
+        except ValueError:
+            self.skipTest('index carries no readable updated_at')
+        if time.time() - built > 300:
+            self.skipTest('no build in this tree in the last half hour (index says %s)' % stamp)
+        files = [p for p in glob.glob('match_details/*.json') if not p.endswith('index.json')]
+        bad = [p for p in files
+               if 'written_at' in (((json.load(open(p, encoding='utf-8')).get('stopped') or {}).get('fields')) or [])]
+        self.assertEqual(bad[:3], [], '%d of %d match documents still name a build stamp' % (len(bad), len(files)))

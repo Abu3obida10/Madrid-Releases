@@ -34,6 +34,7 @@ import competition_display  # one name per competition, one owner for the rule
 import kickoff_policy  # which kickoff times a row may publish, one owner for the rule
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for both lanes
 import team_names  # one name per team id, decided once
+import team_display_names  # the qualifier when two ids print the same name
 import datetime as dt
 import hashlib
 import json
@@ -2862,6 +2863,17 @@ def main(argv=None):
     if _missing_names:
         print('team ids with no decided name in data/team_names.json: %d - %s'
               % (len(_missing_names), ', '.join(sorted({m['team_id'] for m in _missing_names})[:8])))
+
+    # Owner 2026-12-08 (parent): ten names on the served centre were each printed by more than one team id, so a
+    # card could not say which club it meant. The qualified name was already in team_country.json for 15 of those
+    # 23 ids and no builder read it; a bare page gets its qualifier from the country the same page states. This
+    # runs last: it reads the name name_corrections and team_names just decided.
+    _qualified = team_display_names.apply(doc['matches'])
+    if _qualified['changed'] or _qualified['conflicts']:
+        print('team names qualified where two ids share a name: %d written (%d ids, %d unresolved, %d still shared)'
+              % (_qualified['changed'], _qualified['qualified'], len(_qualified['unresolved']),
+                 len(_qualified['conflicts'])))
+    doc['team_names_qualified'] = _qualified
 
     # Owner 2026-12-08 (parent, 06:05): a source that fills an unannounced time with a slot the competition never
     # plays must not reach the file. This runs after every lane has had its say, so it is the last word on a

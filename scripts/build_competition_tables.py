@@ -798,6 +798,25 @@ def apply_name_map(rec, nmap):
             r['name_source_url'] = entry.get('source_url')
             got += 1
             inline += 1
+    missing = 0
+    for r in rows:
+        cur = r.get('player_ar') or ''
+        if cur and ar.search(cur):
+            continue
+        # 2026-12-08 (main): a Latin name sitting in an Arabic field is a claim the file cannot support. The name
+        # stays on the row in player_en, where it is what it is, and the row says it has no Arabic name instead of
+        # wearing one. The search above runs on player_en; for the rows whose Latin name is in player_ar the search
+        # was run against all 78 distinct names on 2026-12-08 and found none (365 prints those athletes in Latin), so
+        # it is not repeated here every cycle: 69 came back "365 prints this player in Latin", 5 "no athlete at this
+        # club", 4 "the row carries no club".
+        latin = cur or (r.get('player_en') or '')
+        if latin and not (r.get('player_en') or '').strip():
+            r['player_en'] = latin
+        r['player_ar'] = None
+        r['name_ar_missing'] = True
+        missing += 1
+    if missing:
+        rec['names_ar_missing'] = missing
     if rows:
         rec['names_ar_rows'] = got
         rec['names_latin_rows'] = len(rows) - got

@@ -2621,10 +2621,18 @@ def superseded_note(sup, new_files, limit=4):
     for name in names[:limit]:
         entry = sup["files"][name]
         cur = new_files.get(name) or {}
-        parts.append("%s records %s -> %s, complete %.1f%% -> %.1f%%"
-                     % (name, entry.get("records"), cur.get("records", 0),
-                        float(entry.get("complete_ratio") or 0.0) * 100.0,
-                        float(cur.get("complete_ratio") or 0.0) * 100.0))
+        old_rec, new_rec = entry.get("records"), cur.get("records", 0)
+        old_pct = float(entry.get("complete_ratio") or 0.0) * 100.0
+        new_pct = float(cur.get("complete_ratio") or 0.0) * 100.0
+        # A file whose records and ratio stand still but whose content_records moved is still a different
+        # reference, and printing "85 -> 85, 100.0% -> 100.0%" reads as a bug in the note. Say which number
+        # moved instead of printing the two that did not.
+        if old_rec != new_rec or abs(old_pct - new_pct) >= 0.05:
+            parts.append("%s records %s -> %s, complete %.1f%% -> %.1f%%"
+                         % (name, old_rec, new_rec, old_pct, new_pct))
+        else:
+            parts.append("%s content_records %s -> %s (records and complete unchanged)"
+                         % (name, entry.get("content_records"), cur.get("content_records", 0)))
     if len(names) > limit:
         parts.append("and %d more file(s)" % (len(names) - limit))
     if sup.get("files_dropped"):

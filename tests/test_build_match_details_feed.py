@@ -1023,3 +1023,32 @@ class ProbedRowCannotSayUnread(unittest.TestCase):
         doc = {'absent': {'venue': 'not_probed'}}
         self.assertEqual(b.reconcile_probed_reasons(doc, False), 0)
         self.assertEqual(doc['absent'], {'venue': 'not_probed'})
+
+class ABuildStampIsNotAField(unittest.TestCase):
+    """A stamp this build writes is not a field a page states, and the stop rule may not treat it as one.
+
+    Owner 2026-12-08 (parent 08:34): 466 of 471 rows were stopped for `written_at` when the previous index came
+    from another lineage. A stop signal with 466 false alarms buries the one that is real.
+    """
+
+    def test_the_metadata_list_is_explicit(self):
+        self.assertIn('written_at', b.BUILD_METADATA)
+        self.assertIn('generated_utc', b.BUILD_METADATA)
+        self.assertNotIn('venue', b.BUILD_METADATA)
+
+    def test_a_lost_stamp_does_not_stop_the_row(self):
+        doc = {'absent': {'written_at': 'the sources read this cycle do not state written_at at all'}}
+        prev_row = {'has': {'written_at': True}}
+        stopped, allowed = b.note_dropped(doc, prev_row)
+        self.assertEqual((stopped, allowed), ([], []))
+
+    def test_a_lost_field_still_stops_the_row(self):
+        doc = {'absent': {'venue': 'not_probed'}}
+        prev_row = {'has': {'venue': True}}
+        stopped, _allowed = b.note_dropped(doc, prev_row)
+        self.assertEqual(stopped, ['venue'])
+
+    def test_a_stamp_never_reaches_a_stopped_row(self):
+        prev_row = {'has': {'venue': True, 'written_at': True}, 'venue': {'name_latin': 'X'}}
+        row = b.stopped_row(prev_row, {'fields': ['written_at', 'venue']}, {}, None, None)
+        self.assertEqual((row.get('stopped') or {}).get('fields'), ['venue'])

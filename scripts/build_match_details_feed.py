@@ -537,9 +537,13 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
     Owner 2026-12-08 (parent): a stop holds back the field it cannot prove, not the facts the centre states every
     cycle. Status, score and kickoff come from the centre and publish even when the row is stopped.
     """
-    fields = list((stopped or {}).get('fields') or [])
+    # Owner 2026-12-08 (parent 08:34): filtered here as well as in note_dropped, because a stop reaches this
+    # function from more than one producer and the guard found 466 rows still naming `written_at` after the first
+    # filter. A build stamp is never a field a page states, whichever pass put it in the list.
+    fields = [f for f in ((stopped or {}).get('fields') or []) if f not in BUILD_METADATA]
     row = dict(prev_row or {},
-               stopped=dict(stopped or {}, reasons={f: stop_reason(f, absent, reads) for f in fields}))
+               stopped=dict(stopped or {}, fields=fields,
+                            reasons={f: stop_reason(f, absent, reads) for f in fields}))
     # Owner 2026-12-08 (parent 07:47): the row carried the PREVIOUS document's absent map and only the centre
     # facts were refreshed, so a reason written for an id that has since been corrected outlived the correction
     # and sat beside the value it denied. This build's own absence record is merged in, and any reason for a
@@ -714,6 +718,14 @@ def mismatch_keys(doc):
     return out
 
 
+# Owner 2026-12-08 (parent 08:34): a stamp this build puts on a document is not a field a page states, and the
+# stop rule may never treat one as a published field that went missing. When the previous index came from another
+# lineage, `written_at` differed on nearly every row and 466 of 471 rows were stopped for it - a stop signal with
+# 466 false alarms buries the one that is real. The list is explicit so a new stamp has to be named here, and the
+# guard below refuses a write that lets one through.
+BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built_at_utc')
+
+
 def note_dropped(doc, prev_row, allow=()):
     """Record the fields a previous build published that this one cannot prove, and never stop the cycle.
 
@@ -723,7 +735,8 @@ def note_dropped(doc, prev_row, allow=()):
     went and why, and every other fixture publishes normally.
     """
     prev_has = (prev_row or {}).get('has') or {}
-    dropped = sorted(f for f in (doc.get('absent') or {}) if prev_has.get(f))
+    dropped = sorted(f for f in (doc.get('absent') or {})
+                     if prev_has.get(f) and f not in BUILD_METADATA)
     allowed = sorted(f for f in dropped if f in (allow or ()))
     stopped = [f for f in dropped if f not in allowed]
     if dropped:
@@ -2053,6 +2066,7 @@ def main():
     not_probed_on_probed = 0
     probed_unread_built = 0
     probed_unread_carried = 0
+    stamps_dropped_from_stops = 0
     probed_unread_examples = []
     unread_indexed = 0
     id_proved_unread = []
@@ -2935,12 +2949,35 @@ def main():
         # counted here, and the guard above does not refuse for it. The stopped-row path copies the previous
         # row's absent map and never merges this cycle's, which is how the landed chain carries 9 of these
         # (2026-12-15|17:00|ys:189689|ys:8633 and two others, h2h + venue + venue.city each).
+        # Owner 2026-12-08 (parent 08:34): a stop block carried from an earlier index names whatever that build
+        # stopped on. When it names a build stamp the stop was never real: the stamp goes, and a stop left with no
+        # field goes with it. Last place every row passes through, so carried and rebuilt rows are treated alike.
+        _st = _r.get('stopped')
+        if isinstance(_st, dict) and _st.get('fields'):
+            _kept = [f for f in _st['fields'] if f not in BUILD_METADATA]
+            if len(_kept) != len(_st['fields']):
+                stamps_dropped_from_stops += len(_st['fields']) - len(_kept)
+                if _kept:
+                    _st['fields'] = _kept
+                    _st['reasons'] = {f: w for f, w in (_st.get('reasons') or {}).items() if f in _kept}
+                else:
+                    _r.pop('stopped', None)
         probed_unread_carried += reconcile_probed_reasons(_r, _r.get('probed'))
         _r['coverage'] = {_f: field_state(bool((_r.get('has') or {}).get(_f)), (_r.get('absent') or {}).get(_f))
                           for _f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
     # Owner 2026-12-08 (parent 08:29): the guard, in the builder. A row this build built may not say `not_probed`
     # on a field while it says a page was read for it - the two are answers about the same fixture. The build
     # refuses the write and names the cells, so the path that produced them is fixed instead of reclassified.
+    # Owner 2026-12-08 (parent 08:34): the rule as a guard. A stop that names a build stamp means the stop rule is
+    # asking about metadata again, and the write is refused rather than published as a false alarm.
+    _meta_stops = [(mk, [f for f in ((r.get('stopped') or {}).get('fields') or []) if f in BUILD_METADATA])
+                   for mk, r in index_rows.items()]
+    _meta_stops = [(mk, fs) for mk, fs in _meta_stops if fs]
+    if _meta_stops:
+        print('REFUSED write: %d row(s) stopped on a build stamp, which is not a field: %s'
+              % (len(_meta_stops), '; '.join('%s %s' % (mk, ','.join(fs)) for mk, fs in _meta_stops[:5])))
+        return 3
+
     if probed_unread_built:
         print('REFUSED write: %d cell(s) on probed rows say not_probed (built this cycle): %s'
               % (probed_unread_built, '; '.join(probed_unread_examples)))
@@ -3169,6 +3206,7 @@ def main():
           % (_centre_stamp, _centre_age if _centre_age is not None else 'unknown'))
     report_id_proved_unread(id_proved_unread, unread)
     # Owner 2026-12-08 (parent 08:19): printed every build, at 0 as well - the same rule as the line above.
+    print('stops that named a build stamp: %d field(s) dropped' % stamps_dropped_from_stops)
     print('probed rows saying not_probed: %d built this cycle (guard refuses the write above 0) · '
           '%d carried rows reclassified to not_read_this_cycle' % (probed_unread_built, probed_unread_carried))
     if unread:

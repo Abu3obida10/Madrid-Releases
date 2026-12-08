@@ -70,13 +70,17 @@ class TheFiles(unittest.TestCase):
         # whose own match_key says `NA`) carry a canon time in the channels and `NA` in the centre, which is the
         # disagreement this test pins and does not settle. Both numbers are stated, so neither file can grow
         # unseen and the five-row split stays visible instead of hiding inside a total.
+        # Owner 2026-12-08 (parent): the channels file is rebuilt by its own lane, and the number it states moved
+        # from 14 to 22 when that lane republished it - the pin follows the file rather than the file being bent to
+        # the pin. The centre stays at 9: it is the same nine postponed fixtures, whose canon keeps the time they
+        # were scheduled for while kickoff_utc is empty because they are not being played then.
         counts = {}
         for name, key in FILES:
             doc = json.load(open(os.path.join(ROOT, name), encoding='utf-8'))
             counts[name] = sum(1 for row in doc.get(key) or []
                                if row.get('canon') and not row.get('kickoff_utc')
                                and M.canon_time((row.get('canon') or '').split('|')[0]))
-        self.assertEqual(counts, {'match_channels.json': 14, 'match_center.json': 9, 'match_live.json': 0})
+        self.assertEqual(counts, {'match_channels.json': 22, 'match_center.json': 9, 'match_live.json': 0})
 
 
 class RetimingKeepsTheIdentity(unittest.TestCase):

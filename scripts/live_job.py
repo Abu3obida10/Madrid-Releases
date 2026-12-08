@@ -275,7 +275,16 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     win = []
     for m in feed:
         ko = parse_iso(m.get('kickoff_utc'))
-        if m.get('ys_match_id') and ko and now - dt.timedelta(hours=3) <= ko <= now + dt.timedelta(hours=24):
+        # Owner 2026-12-08 (parent): a channel row carries its ys id inside match_key (`date|time|ys:a|ys:b`) and
+        # leaves ys_match_id null, so the window test dropped every fixture but the one row that happened to carry
+        # the field - a run that read one match out of thirty-six and called it a cycle. The id is taken from the
+        # key when the field is empty.
+        mid = m.get('ys_match_id')
+        if not mid:
+            mid = next((p[3:] for p in str(m.get('match_key') or '').split('|') if p.startswith('ys:')), None)
+            if mid:
+                m = dict(m, ys_match_id=mid)
+        if mid and ko and now - dt.timedelta(hours=3) <= ko <= now + dt.timedelta(hours=24):
             win.append(m)
     rows = {}
     for m in win:
@@ -371,7 +380,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         # run's version.
         _seen = {r.get('match_key') for r in _out_rows}
         _out_rows += [r for r in (load(lp).get('rows') or []) if r.get('match_key') not in _seen]
-        _out_rows.sort(key=lambda r: (r['kickoff_utc'] or '', r['ys_match_id']))
+        _out_rows.sort(key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
     out = dict(
         block='match_live', schema='match_live v1: keyed by match_key and ys_match_id; status not_started|live|finished; minute is the source text as printed',
         source='ysscores match pages (one GET per page, 62 s apart, stop on 403/429) joined to match_channels.json',

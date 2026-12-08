@@ -1,27 +1,107 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-08T06:33:03Z",
- "refreshed_at": "2026-12-08T06:33:03Z",
+ "updated_at": "2026-12-08T06:35:53Z",
+ "refreshed_at": "2026-12-08T06:35:53Z",
  "newest_item_at": "2026-12-08T06:32:02Z",
  "max_age_minutes": 360,
+ "desks_removed": [
+  {
+   "name": "bbc_arabic_sport",
+   "name_ar": "بي بي سي عربي - رياضة",
+   "decided": "2026-12-07",
+   "reason": "the address serves the general Arabic feed, not a sport section: 23 rows and the first was a story about oil tankers in Hormuz. With filter_sport on it published nothing run after run while the health block said ok."
+  }
+ ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-08T06:33:03Z",
-  "ok": true,
-  "failed": [],
+  "checked_at": "2026-12-08T06:35:53Z",
+  "ok": false,
+  "failed": [
+   {
+    "name": "alaraby_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 301: The HTTP server returned a redirect error that would lead to an "
+   }
+  ],
+  "stale": [
+   {
+    "name": "aawsat_sport",
+    "kind": "feed",
+    "state": "stale",
+    "newest_on_wire": "2026-12-08T05:31:02Z",
+    "newest_on_screen": null,
+    "items_kept": 5,
+    "items_display": 0,
+    "error": "answered with 30 rows, kept 5 in 24h, none inside the 360-minute display window"
+   },
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "stale",
+    "newest_on_wire": "2026-12-07T22:53:00Z",
+    "newest_on_screen": null,
+    "items_kept": 26,
+    "items_display": 0,
+    "error": "answered with 30 rows, kept 26 in 24h, none inside the 360-minute display window"
+   },
+   {
+    "name": "aljazeera_sport",
+    "kind": "feed",
+    "state": "stale",
+    "newest_on_wire": "2026-12-08T01:15:36Z",
+    "newest_on_screen": null,
+    "items_kept": 12,
+    "items_display": 0,
+    "error": "answered with 30 rows, kept 12 in 24h, none inside the 360-minute display window"
+   },
+   {
+    "name": "almountakhab",
+    "kind": "feed",
+    "state": "stale",
+    "newest_on_wire": "2026-12-07T22:11:18Z",
+    "newest_on_screen": null,
+    "items_kept": 30,
+    "items_display": 0,
+    "error": "answered with 30 rows, kept 30 in 24h, none inside the 360-minute display window"
+   },
+   {
+    "name": "filgoal",
+    "kind": "feed",
+    "state": "stale",
+    "newest_on_wire": "2026-12-07T22:38:12Z",
+    "newest_on_screen": null,
+    "items_kept": 15,
+    "items_display": 0,
+    "error": "answered with 30 rows, kept 15 in 24h, none inside the 360-minute display window"
+   },
+   {
+    "name": "kooora",
+    "kind": "feed",
+    "state": "stale",
+    "newest_on_wire": "2026-12-08T03:02:26Z",
+    "newest_on_screen": null,
+    "items_kept": 28,
+    "items_display": 0,
+    "error": "answered with 30 rows, kept 28 in 24h, none inside the 360-minute display window"
+   }
+  ],
   "channels": {
    "read": 26,
    "total": 26
   },
   "feeds": {
    "read": 14,
-   "total": 14
+   "total": 15,
+   "publishing": 12,
+   "off_by_design": 3,
+   "stale": 6
   },
   "throttled": [],
   "throttle_alert": false,
   "carried": 4,
-  "clips_dropped": 63,
+  "clips_dropped": 64,
   "videos_dropped": 27,
   "story_dupes": 1,
   "dropped_by_reason": {
@@ -29,7 +109,7 @@
    "phase": 4,
    "score": 5,
    "archive": 3,
-   "watch": 5
+   "watch": 6
   }
  },
  "sources": [
@@ -302,12 +382,18 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "ok",
    "items": 14,
+   "items_display": 10,
    "videos_dropped": 0,
    "clips_dropped": 6,
+   "dropped_by_reason": {
+    "listing": 3,
+    "watch": 3
+   },
    "newest": "2026-12-08T06:30:00Z",
-   "error": null,
-   "retried": null
+   "newest_on_wire": "2026-12-08T06:30:00Z",
+   "error": null
   },
   {
    "name": "almasryalyoum",
@@ -316,12 +402,15 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "ok",
    "items": 27,
+   "items_display": 7,
    "videos_dropped": 0,
    "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": "2026-12-08T04:27:00Z",
-   "error": null,
-   "retried": null
+   "newest_on_wire": "2026-12-08T04:27:00Z",
+   "error": null
   },
   {
    "name": "shorouknews",
@@ -330,12 +419,15 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "ok",
    "items": 2,
+   "items_display": 2,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "newest": "2026-12-08T06:30:32Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {},
+   "newest": "2026-12-08T06:23:12Z",
+   "newest_on_wire": "2026-12-08T06:30:32Z",
+   "error": null
   },
   {
    "name": "elwatannews",
@@ -344,12 +436,17 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
-   "items": 19,
+   "state": "ok",
+   "items": 20,
+   "items_display": 7,
    "videos_dropped": 0,
-   "clips_dropped": 0,
+   "clips_dropped": 1,
+   "dropped_by_reason": {
+    "watch": 1
+   },
    "newest": "2026-12-08T06:15:56Z",
-   "error": null,
-   "retried": null
+   "newest_on_wire": "2026-12-08T06:15:56Z",
+   "error": null
   },
   {
    "name": "yallakora",
@@ -358,12 +455,17 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "ok",
    "items": 28,
+   "items_display": 5,
    "videos_dropped": 0,
    "clips_dropped": 2,
+   "dropped_by_reason": {
+    "listing": 2
+   },
    "newest": "2026-12-08T02:48:25Z",
-   "error": null,
-   "retried": null
+   "newest_on_wire": "2026-12-08T02:48:25Z",
+   "error": null
   },
   {
    "name": "filgoal",
@@ -372,12 +474,17 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "stale",
    "items": 15,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 15,
-   "newest": "2026-12-07T22:38:12Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {
+    "listing": 15
+   },
+   "newest": null,
+   "newest_on_wire": "2026-12-07T22:38:12Z",
+   "error": "answered with 30 rows, kept 15 in 24h, none inside the 360-minute display window"
   },
   {
    "name": "kooora",
@@ -386,12 +493,17 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "stale",
    "items": 28,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 2,
-   "newest": "2026-12-08T03:02:26Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {
+    "watch": 2
+   },
+   "newest": null,
+   "newest_on_wire": "2026-12-08T03:02:26Z",
+   "error": "answered with 30 rows, kept 28 in 24h, none inside the 360-minute display window"
   },
   {
    "name": "alarabiya_sport",
@@ -400,12 +512,17 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "stale",
    "items": 26,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 3,
-   "newest": "2026-12-07T22:53:00Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {
+    "listing": 3
+   },
+   "newest": null,
+   "newest_on_wire": "2026-12-07T22:53:00Z",
+   "error": "answered with 30 rows, kept 26 in 24h, none inside the 360-minute display window"
   },
   {
    "name": "aljazeera_sport",
@@ -414,12 +531,33 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "stale",
    "items": 12,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "newest": "2026-12-08T01:15:36Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": "2026-12-08T01:15:36Z",
+   "error": "answered with 30 rows, kept 12 in 24h, none inside the 360-minute display window"
+  },
+  {
+   "name": "alaraby_sport",
+   "name_ar": "العربي الجديد - رياضة",
+   "url": "https://www.alaraby.co.uk/rss/sport",
+   "lang": "ar",
+   "publish": true,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
+   "items_display": 0,
+   "videos_dropped": 0,
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": null,
+   "error": "failed twice: HTTPError: HTTP Error 301: The HTTP server returned a redirect error that would lead to an ",
+   "retried": true
   },
   {
    "name": "aawsat_sport",
@@ -428,12 +566,15 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "stale",
    "items": 5,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "newest": "2026-12-08T05:31:02Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": "2026-12-08T05:31:02Z",
+   "error": "answered with 30 rows, kept 5 in 24h, none inside the 360-minute display window"
   },
   {
    "name": "almountakhab",
@@ -442,12 +583,15 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
+   "state": "stale",
    "items": 30,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "newest": "2026-12-07T22:11:18Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": "2026-12-07T22:11:18Z",
+   "error": "answered with 30 rows, kept 30 in 24h, none inside the 360-minute display window"
   },
   {
    "name": "sky_sports",
@@ -456,12 +600,15 @@
    "lang": "en",
    "publish": false,
    "ok": true,
+   "state": "off",
    "items": 0,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "newest": "2026-12-08T06:00:00Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": "2026-12-08T06:00:00Z",
+   "error": null
   },
   {
    "name": "kicker",
@@ -470,12 +617,15 @@
    "lang": "de",
    "publish": false,
    "ok": true,
+   "state": "off",
    "items": 0,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "newest": "2026-12-08T06:15:36Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": "2026-12-08T06:15:36Z",
+   "error": null
   },
   {
    "name": "football_italia",
@@ -484,12 +634,15 @@
    "lang": "en",
    "publish": false,
    "ok": true,
+   "state": "off",
    "items": 0,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "newest": "2026-12-07T21:57:47Z",
-   "error": null,
-   "retried": null
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": "2026-12-07T21:57:47Z",
+   "error": null
   }
  ],
  "items": [
@@ -723,7 +876,7 @@
    "published_at": "2026-12-08T01:42:19Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPUHpTN2FDSmFkVEtFUjV6VU5HcE5HcXlMeUVnSUtjWTFqd2ZMV1hUSnUzTVV0YTBrNXBCLUFHTDJybnNpbl9JZGxEbFlsYkdwMVU5WFdCb0xFMU5BUGVtaHAzRzRCWVphMHRldVpOeHZuY2wxQ3c4a0s1emg2c1FkODl5Q0hmMlk5VXJyN3ZkVmh3MFZGQUIwZEZGVjNPYzF5cjRVcWQ2UQ?oc=5",
-   "carried_at": "2026-12-08T06:33:03Z"
+   "carried_at": "2026-12-08T06:35:53Z"
   },
   {
    "id": "34fd246b0e0d",
@@ -738,7 +891,7 @@
    "published_at": "2026-12-08T01:47:19Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOXzJfbTZzRlFFcjNBRlgyNWlSZkl1eFdVNklWemd2UXNxSkZXTHZzZDBHaWtXdDJWcDNyUkREMHdwUVJjX25XdHpkeTl2MzhXb25CTFVVUHBDSi1RNW04Nnd2ZjluWm1UVjlsQnZEUDN6Y1RrQkp5ZzhIQVdGbng0TXdjemtZZS12R05HVG1BbFJqQTJrakpsMGdXTm5mVk9tZm8zWXNnQQ?oc=5",
-   "carried_at": "2026-12-08T06:33:03Z"
+   "carried_at": "2026-12-08T06:35:53Z"
   },
   {
    "id": "919f51da33bf",
@@ -760,7 +913,7 @@
    "published_at": "2026-12-08T01:24:49Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPOXNXRmhBZzRwNThYemZrcTJlRXNLUnZGSjMzRXBSYmpIQzQyMDlObWdnMjFxZ0RHMEttQjBmNnNMOE45cEgyZThpaTMyeDFha25VaFR4ZTlrazdLcENsZ2lyYUI0d3JmTE0wTGZaVE9KRTByZnBxVkpjVGZrNzduLVJXU1djR2NUd0ZpWFRKYV96b2wyYnM1WHJVVjVXN1JYMmZtcEtEdw?oc=5",
-   "carried_at": "2026-12-08T06:33:03Z"
+   "carried_at": "2026-12-08T06:35:53Z"
   },
   {
    "id": "2db3e655e795",
@@ -768,7 +921,7 @@
    "published_at": "2026-12-08T01:15:00Z",
    "source": "almasryalyoum",
    "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE5BeUVSa3BObHVZXzhINlJfdG95MU94My13cTJWVXVHRGtmWWhSMFoxNERFS0dhRENuQmFwUUNDSzBHNHViaTFXWFFGcnEzRnlYVlltTDZXTHZBZ0JacGg4?oc=5",
-   "carried_at": "2026-12-08T06:33:03Z"
+   "carried_at": "2026-12-08T06:35:53Z"
   },
   {
    "id": "f94f375ad4b9",

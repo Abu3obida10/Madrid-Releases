@@ -303,3 +303,46 @@ class SavedPages(unittest.TestCase):
         self.assertIsNone(p['score_home'])
         self.assertIsNone(p['score_away'])
         self.assertEqual(p['score_disagreement'], {'page': ['2', '1'], 'title': ['3', '1']})
+
+
+class NullScoreRetry(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a live page with no score is read again before the row is marked.
+
+    The 15:00Z Egyptian fixture was read live with no score at 15:05:51Z and the same page carried 0-0 three
+    minutes later, so one read of a live match can miss what it is already showing.
+    """
+
+    LIVE = ('<script type="application/ld+json">{"startDate":"2026-12-01T10:00:00+00:00"}</script>'
+            '<div class="main-result"><b>1</b><span>\u0627\u0644\u0634\u0648\u0637 \u0627\u0644\u0623\u0648\u0644</span><b>0</b></div>'
+            '<input id="match_status" hidden type="text" value="1">')
+    EMPTY = '<div class="main-result"><b>0</b></div>'
+
+    def rows(self):
+        return {'9': {'status': 'live', 'score_home': None,
+                      'source_url': 'https://www.ysscores.com/ar/match/9/x'}}
+
+    def test_a_late_score_is_picked_up_and_the_minute_stays_a_number(self):
+        rows = self.rows()
+        out = L.reread_null_scores(rows, lambda u: self.LIVE, lambda s: None, 0)
+        self.assertEqual(out['filled'], 1)
+        self.assertEqual((rows['9']['score_home'], rows['9']['score_away']), (1, 0))
+        self.assertIsNone(rows['9']['minute'])
+        self.assertEqual(rows['9']['minute_text'], '\u0627\u0644\u0634\u0648\u0637 \u0627\u0644\u0623\u0648\u0644')
+        self.assertNotIn('score_null_after_retries', rows['9'])
+
+    def test_a_score_that_never_arrives_is_marked(self):
+        rows = self.rows()
+        out = L.reread_null_scores(rows, lambda u: self.EMPTY, lambda s: None, 0)
+        self.assertTrue(rows['9'].get('score_null_after_retries'))
+        self.assertEqual(out['attempts'], 2)
+        self.assertEqual(out['still_null'], 1)
+
+    def test_offline_reads_nothing(self):
+        rows = self.rows()
+
+        def boom(_u):
+            raise AssertionError('no fetch offline')
+
+        out = L.reread_null_scores(rows, boom, lambda s: None, 0, offline=True)
+        self.assertEqual(out['attempts'], 0)
+        self.assertEqual(out['pages'], 0)

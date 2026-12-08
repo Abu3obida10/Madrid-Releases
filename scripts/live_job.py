@@ -219,7 +219,7 @@ def row_from_feed(m):
         'canon': row_canon({'kickoff_utc': m.get('kickoff_utc')}, hid, aid),
         'kickoff_utc': m.get('kickoff_utc'), 'home_ar': m.get('home_name_ar') or m.get('home'),
         'away_ar': m.get('away_name_ar') or m.get('away'), 'competition_ar': m.get('competition'),
-        'status': 'not_started', 'minute': None, 'score_home': None, 'score_away': None,
+        'status': 'not_started', 'minute': None, 'minute_text': None, 'score_home': None, 'score_away': None,
         'stadium_ar': None, 'referee_ar': None, 'channel_ar': pair.get('channel'), 'commentator_ar': pair.get('commentator'),
         'state': 'feed_only', 'source_url': None, 'read_at_utc': None,
     }
@@ -402,6 +402,62 @@ def write_ticks(rows, now, read_error=None):
     return touched
 
 
+RETRY_AFTER_S = 45
+RETRY_ATTEMPTS = 3
+
+
+def reread_null_scores(rows, fetch, sleep, pause, offline=False):
+    """A live page whose score is still null is re-read: 0-0 arrives a minute late, not never.
+
+    Owner 2026-12-08 (parent): 2026-12-08|15:00|ys:101747|ys:205190 was read at 15:05:51Z as live with no score,
+    and the same page carried 0-0 three minutes later. The page renders the score after the whistle, so a single
+    read of a live match can miss the result it is showing a minute later. A live row with no score is read again
+    after 45 s, up to three attempts in all; what is still null after that is marked `score_null_after_retries`,
+    which says the source is late rather than that this run never looked.
+
+    These reads are counted apart from the page budget: they are a second pass over a handful of pages already
+    read, not more pages, and the count is reported so the cost per hour is a number and not a guess.
+    """
+    out = {'pages': 0, 'attempts': 0, 'filled': 0, 'still_null': 0}
+    if offline:
+        return out
+    pending = [r for r in rows.values()
+               if r.get('status') == 'live' and r.get('score_home') is None and r.get('source_url')]
+    out['pages'] = len(pending)
+    for _ in range(RETRY_ATTEMPTS - 1):
+        if not pending:
+            break
+        sleep(RETRY_AFTER_S)
+        still = []
+        for r in pending:
+            url = r['source_url']
+            out['attempts'] += 1
+            try:
+                sleep(pause)
+                p = parse(fetch(url), match_id_of(url, r.get('ys_match_id')))
+            except Skip:
+                still.append(r)
+                continue
+            if p.get('score_home') is None:
+                still.append(r)
+                continue
+            _st = status_of(p, parse_iso(p.get('start_utc')), dt.datetime.now(dt.timezone.utc))
+            _mt = (p['status_text'] or None) if _st == 'live' else None
+            r.update(status=_st, minute=tick_minute(_mt), minute_text=_mt,
+                     score_home=to_int(p['score_home']), score_away=to_int(p['score_away']),
+                     read_at_utc=iso(dt.datetime.now(dt.timezone.utc)))
+            r.pop('score_null_after_retries', None)
+            out['filled'] += 1
+        pending = still
+    for r in pending:
+        r['score_null_after_retries'] = True
+        out['still_null'] += 1
+    if out['pages']:
+        print('score retries: %d live row(s) with no score, %d extra read(s), %d filled, %d still null'
+              % (out['pages'], out['attempts'], out['filled'], out['still_null']))
+    return out
+
+
 def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_live=False,
         allow_shrink=False, merge_published=False, read_error=None):
     feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
@@ -428,7 +484,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         base = row_from_feed(m)
         prev = old.get(base['ys_match_id'])
         if prev:
-            for k in ('status', 'minute', 'score_home', 'score_away', 'stadium_ar', 'referee_ar', 'state', 'source_url', 'read_at_utc'):
+            for k in ('status', 'minute', 'minute_text', 'score_home', 'score_away', 'stadium_ar', 'referee_ar', 'state', 'source_url', 'read_at_utc', 'score_null_after_retries'):
                 base[k] = prev.get(k)
         rows[base['ys_match_id']] = base
     stopped = None
@@ -471,12 +527,17 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 start = parse_iso(p.get('start_utc')) or parse_iso(m.get('kickoff_utc'))
                 r = rows[mid]
                 st = status_of(p, start, now)
-                r.update(status=st, minute=(p['status_text'] or None) if st == 'live' else None,
+                # Owner 2026-12-08 (parent): `minute` is a number field and the app reads it as one; the printed
+                # text goes beside it in minute_text, the same rule live_ticks follows. A live row used to publish
+                # «الشوط الأول» inside `minute`, which is text where a number belongs.
+                _mt = (p['status_text'] or None) if st == 'live' else None
+                r.update(status=st, minute=tick_minute(_mt), minute_text=_mt,
                          score_home=to_int(p['score_home']), score_away=to_int(p['score_away']),
                          stadium_ar=p['stadium_ar'] or r.get('stadium_ar'), referee_ar=p['referee_ar'] or r.get('referee_ar'),
                          state='single_source_ys', source_url=url, read_at_utc=iso(dt.datetime.now(dt.timezone.utc)))
         except Stop as e:
             stopped = str(e)
+    score_retries = reread_null_scores(rows, fetch, sleep, pause, offline=offline)
     resolved = R.add_channel_ids(list(rows.values()))
     # Owner 2026-12-08 (parent): this file printed the source spelling while the centre printed the decided one -
     # 68 values on 50 ids differed across 307 joined matches and 65 of them had the centre on the decided name, so
@@ -522,7 +583,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         _out_rows += [r for r in (load(lp).get('rows') or []) if r.get('match_key') not in _seen]
         _out_rows.sort(key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
     out = dict(
-        block='match_live', schema='match_live v1: keyed by match_key and ys_match_id; status not_started|live|finished; minute is the source text as printed',
+        block='match_live', schema='match_live v1: keyed by match_key and ys_match_id; status not_started|live|finished; minute is a number or null, the source text as printed is in minute_text',
         source='ysscores match pages (one GET per page, 62 s apart, stop on 403/429) joined to match_channels.json',
         rate_limits='one GET per page; at most %d GETs per hourly run; stop on 403/429' % max_pages,
         updated_at=iso(now), stopped=stopped,
@@ -570,7 +631,8 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         if 'generated_at' in cards:
             cards['generated_at'] = iso(now)
         dump(cards_p, cards)
-    return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped, cards_changed=changed)
+    return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped, cards_changed=changed,
+                score_retries=score_retries)
 
 
 if __name__ == '__main__':

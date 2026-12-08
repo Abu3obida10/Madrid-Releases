@@ -35,8 +35,17 @@ class Thmanyah2IsAChannel(unittest.TestCase):
         self.assertIn('thmanyah2', registry_ids())
 
     def test_the_label_is_no_longer_offered_as_a_platform(self):
-        self.assertNotIn('ثمانية 2', M.platform_names().get(M.norm('thmanyah-app'), []))
+        """The question is not which key it hides under: the label must not be a platform for any channel."""
+        self.assertNotIn('ثمانية 2', [n for names in M.platform_names().values() for n in names])
         self.assertIsNone(M.pick_platform('thmanyah2', 'ثمانية 2', M.platform_names()))
+
+    def test_two_ids_that_differ_only_by_punctuation_are_not_one_key(self):
+        """norm() folds punctuation away, so thmanyah-app and thmanyahapp used to share one key: the tv channel
+        and the app channel of one network answered for each other."""
+        plats = {'thmanyah-app': ['ثمانية 2'], 'thmanyahapp': ['ثمانية']}
+        self.assertEqual(M.pick_platform('thmanyah-app', 'ثمانية 2', plats), 'ثمانية 2')
+        self.assertEqual(M.pick_platform('thmanyahapp', 'ثمانية', plats), 'ثمانية')
+        self.assertIsNone(M.pick_platform('thmanyah2', 'ثمانية 2', plats))
 
     def test_the_channel_id_builder_resolves_the_label(self):
         self.assertEqual(B.channel_ids().get(B.norm('ثمانية 2')), 'thmanyah2')

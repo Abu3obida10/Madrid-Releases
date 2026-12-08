@@ -488,7 +488,13 @@ def read_not_implemented(name):
 
 # ------------------------------------------------------------------ merge
 def platform_names():
-    """channel_id -> the alias table's platform labels for it (a channel can sit on several platforms)."""
+    """channel_id -> the alias table's platform labels for it (a channel can sit on several platforms).
+
+    Keyed by the id exactly as written. Ids are compared as strings, never through norm(): norm() folds
+    punctuation away, so norm('thmanyah-app') and norm('thmanyahapp') are one key - the tv channel and the app
+    channel of the same network - and one channel's platform labels would answer for the other (owner 2026-12-09).
+    Names are the only thing normalised here.
+    """
     out = {}
     try:
         for a in json.load(open(ALIAS, encoding='utf-8'))['aliases']:
@@ -496,7 +502,7 @@ def platform_names():
                 continue
             cid = a.get('platform_id') or a.get('channel_id')
             if cid and a.get('app_name'):
-                out.setdefault(norm(cid), []).append(a['app_name'])
+                out.setdefault(cid, []).append(a['app_name'])
     except Exception:  # noqa: BLE001
         pass
     return out
@@ -504,7 +510,7 @@ def platform_names():
 
 def pick_platform(cid, channel, plats):
     """The label the alias table gives this channel: its own name when it has one, else the shortest."""
-    names = plats.get(norm(cid) if cid else '', [])
+    names = plats.get(cid or '', [])
     if not names:
         return None
     same = [n for n in names if norm(n) == norm(channel)]

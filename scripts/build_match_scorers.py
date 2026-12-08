@@ -1583,6 +1583,61 @@ def compare_with_centre(doc, centre_path=None):
     return agree, disagree, diffs
 
 
+def fill_final_score_from_centre(doc, centre_path=None):
+    """A finished fixture takes its final_score from the centre when the row carries none.
+
+    Owner 2026-12-09 (parent): the centre had manchester united x leipzig `status: finished` with `score {home: 1,
+    away: 1}` read at 22:59Z, and the scorers row for the same key carried `final_score: null` beside two goals that
+    were already parsed. The number was read in the centre and the file never took it, so a finished match with two
+    named goals reached the screen with no result. The centre is the same source this job already seeds rows from,
+    so a finished row with no score of its own takes the centre's, and the row says where the number came from.
+
+    Two limits keep this from turning into a guess. Only a centre row that says finished is read: a live or
+    not_started score is a number still moving, and the file's own rule is that a wrong number on the card is worse
+    than an empty row. And a row that already carries a score is never overwritten here: a disagreement with the
+    centre is counted by compare_with_centre and printed with both numbers, and the correction records under
+    data/score_corrections.json are the only thing allowed to replace a published score.
+
+    The goals already on the row are checked against the score it just took. A list that does not add up to it is
+    held (needs_review with an empty list and both numbers in the note), which is the rule the correction pass
+    already applies - a short list is worse than an empty one.
+    """
+    try:
+        centre = json.load(open(centre_path or CENTRE, encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        return {'filled': 0, 'held': 0}
+    idx = {r.get('match_key'): r for r in centre.get('matches') or []}
+    filled = held = 0
+    for row in doc.get('rows') or []:
+        fs = row.get('final_score')
+        if isinstance(fs, list) and len(fs) == 2 and all(isinstance(x, int) for x in fs):
+            continue
+        c = idx.get(row.get('match_key'))
+        if not c or c.get('status') != 'finished':
+            continue
+        h, a = c.get('score_home'), c.get('score_away')
+        if not (isinstance(h, int) and isinstance(a, int)):
+            continue
+        row['final_score'] = [h, a]
+        row['final_score_source'] = 'match_center'
+        as_of = (c.get('score') or {}).get('as_of') or ''
+        took = ('final_score taken from match_center at %s: the centre had this fixture finished %d-%d%s and the '
+                'row carried no score of its own' % (now_utc(), h, a, (' (read at %s)' % as_of) if as_of else ''))
+        row['note'] = ((row.get('note') or '') + '; ' + took).lstrip('; ') if row.get('note') else took
+        filled += 1
+        goals = [g for g in (row.get('scorers') or []) if isinstance(g, dict) and g.get('type') != 'disallowed']
+        counts = (sum(1 for g in goals if g.get('side') == 'home'),
+                  sum(1 for g in goals if g.get('side') == 'away'))
+        if goals and counts != (h, a):
+            row['scorers'] = []
+            row['scorers_state'] = 'needs_review'
+            row['note'] = ("held for review at %s: the row took the centre's %d-%d and the goal list on it was "
+                           "%d home and %d away, so the list does not add up and none of it is published"
+                           % (now_utc(), h, a, counts[0], counts[1]))
+            held += 1
+    return {'filled': filled, 'held': held}
+
+
 def rekey_non_id_keys(doc, channels=None):
     """A row keyed by team names or a hash is moved onto the date|time|ys:<home>|ys:<away> shape the file uses.
 
@@ -1776,6 +1831,14 @@ def main():
         if marked:
             print('no FilGoal page: %d finished row(s) marked not_recorded with the reason and the read date'
                   % marked)
+    # 2026-12-09 (parent): a finished fixture with no score of its own takes the centre's. It runs after the
+    # corrections, so a corrected score is never replaced by the centre's older number, and before the verification
+    # note and the centre comparison, because both compare against final_score and must read the value that is
+    # published.
+    fill_stats = fill_final_score_from_centre(doc2)
+    if fill_stats['filled']:
+        print('final_score taken from match_center on %d finished row(s) that carried none, %d held because the '
+              'goal list did not add up to it' % (fill_stats['filled'], fill_stats['held']))
     annotate_score_verification(doc2)
 
     if content_signature(doc2) == before:
@@ -1803,7 +1866,9 @@ def main():
                      'refused_rows': st['refused'][:50],
                      'duplicates_merged': merged_dup,
                      'duplicates_report': dup_report,
-                     'stop': st.get('stop') or st.get('http_error')}
+                     'stop': st.get('stop') or st.get('http_error'),
+                     'score_from_centre': fill_stats['filled'],
+                     'score_from_centre_held': fill_stats['held']}
     # 2026-12-08 (parent 09:20): the counters a reader needs every cycle, in the document and not only in a log
     # nobody opens. no_page sat in the build log while 32 finished rows were in it, so the number that explained the
     # gap was the one number not published.

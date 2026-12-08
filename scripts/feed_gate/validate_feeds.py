@@ -54,6 +54,9 @@ TRAILING_ELLIPSIS = ("…", "...")
 MIN_FREQ, MAX_FREQ = 1000, 30000        # MHz; Ku 10700-12750, C 3400-4200, Ka 18000-22000
 MAX_SCORE, MAX_MINUTE, MAX_SHIRT = 50, 140, 99
 KICKOFF_PAST_DAYS, KICKOFF_FUTURE_DAYS = 200, 400
+# The centre's own timezone. `date` is the day he looks for a match under, the key is the UTC instant, and a
+# 23:00Z kickoff is 01:00 the next day in Cairo - so a date check has to accept both conventions (parent 06:42Z).
+LOCAL_UTC_OFFSET_HOURS = 2
 STALE_AFTER_HOURS = 3                   # a past kickoff this old with no score is stale data
 
 # ---------------------------------------------------------------- file registry
@@ -735,24 +738,30 @@ def check_kickoffs(res, rows, spec, stamp):
 
 
 def check_date_matches_kickoff(res, rows):
-    """A row's date and its kickoff are the same fact said twice: they must name the same day.
+    """A row's date and its kickoff must name the same night, in either of the two day conventions used here.
 
-    Owner 2026-12-08 (parent 06:36Z): the key and the canon are both built from kickoff_utc, so a `date` that
-    names another day contradicts the row's own identity. One served centre row carried 2026-12-03 in date while
-    its key and canon both said 2026-12-02|23:00, and no check compared the two - which is how six wrong days sat
-    in the files all night. A null on either side is not a disagreement: a postponed row keeps its date with no
-    kickoff, and a row with no date is counted by the coverage counters instead.
+    Owner 2026-12-08 (parent 06:42Z): `date` is the day he looks for the match under, and the key is the UTC
+    instant - so 23:00Z on 2 December is 01:00 on 3 December in Cairo, and `date: 2026-12-03` against
+    `kickoff_utc: 2026-12-02T23:00:00Z` is two conventions doing their jobs, not a disagreement. The first
+    version of this check treated it as one and a builder then rewrote good dates to satisfy it; an instrument
+    that forces the data to agree with it is worse than no instrument. So the date may be the UTC day or the
+    Cairo (UTC+2) day, and anything naming neither is the real defect and still fires.
     """
     bad = []
     for key, row in rows:
-        d = field_value(row, "date")
+        d = str(field_value(row, "date") or "")[:10]
         ko = field_value(row, "kickoff_utc")
         if not d or not ko:
             continue
-        if str(d)[:10] != str(ko)[:10]:
-            bad.append((key, str(d)[:10], str(ko)[:10]))
+        parsed = parse_iso(ko)
+        utc_day = str(ko)[:10]
+        local_day = ((parsed + dt.timedelta(hours=LOCAL_UTC_OFFSET_HOURS)).strftime("%Y-%m-%d")
+                     if parsed is not None else utc_day)
+        if d not in (utc_day, local_day):
+            bad.append((key, d, str(ko)))
     add_error(res, "date_disagrees_with_kickoff", len(bad),
-              "date and kickoff_utc are not the same day (a row's date is the kickoff's own day)", bad)
+              "date is neither the kickoff's UTC day nor its Cairo day (the row would file the match under the wrong night)",
+              bad)
 
 
 def check_key_has_kickoff(res, rows, stamp):

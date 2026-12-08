@@ -1852,29 +1852,6 @@ def apply_postponements(rows):
     return n
 
 
-def normalise_dates(rows):
-    """A row's date is the kickoff's own day: where the two disagree, the date is the field that drifted.
-
-    Owner 2026-12-08 (parent 06:36Z): the key and the canon are both built from kickoff_utc, so a `date` that
-    says another day contradicts the row's own identity. One served row carried 2026-12-03 in date while its
-    key and canon both said 2026-12-02|23:00, and nothing compared the two - which is how six wrong days sat
-    in the files without a check noticing. The change is recorded on the row rather than made quietly, and the
-    gate (validate_feeds.check_date_matches_kickoff) judges every file this builder does not own.
-    """
-    n = 0
-    for rec in rows:
-        ko = str(rec.get('kickoff_utc') or '')[:10]
-        d = str(rec.get('date') or '')[:10]
-        if not ko or not d or d == ko:
-            continue
-        rec['date_corrected_from'] = d
-        rec['date'] = ko
-        rec['date_correction'] = ('the key and the canon are built from kickoff_utc; date said %s and '
-                                  'disagreed with it, so date is the field that drifted' % d)
-        n += 1
-    return n
-
-
 def enforce_postponed_support(rows):
     """postponed requires a reason from a named source, or the row is not postponed.
 
@@ -2200,9 +2177,6 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     _post = apply_postponements(out)
     if _post:
         print('rows marked postponed (data/postponements.json): %d' % _post)
-    _dates = normalise_dates(out)
-    if _dates:
-        print('rows whose date disagreed with their own kickoff and took the kickoff day: %d' % _dates)
 
     # an id is written only where the key and the canon agree about which club the side is
     refused_ids = refuse_team_ids(out)

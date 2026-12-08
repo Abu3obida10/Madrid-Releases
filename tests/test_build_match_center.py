@@ -483,6 +483,43 @@ class VoidAndTimeless(unittest.TestCase):
             B.guard_rows([], prev, (), ['2026-12-06|15:45|ado-den-haag|excelsior-rotterdam'])
 
 
+class JustifiedFieldDrop(unittest.TestCase):
+    """Owner 2026-12-08 (parent): the centre stopped publishing at 05:09:20Z because guard_fields read only
+    matches[] and counted three rows that the hold rule had moved into held[] - whole, with their stadium and
+    their reason - as a shrink. A justified drop passes and a silent one still stops."""
+
+    def row(self, **kw):
+        r = {'match_key': '2027-01-10|NA|ys:8633|ys:8581', 'stadium_ar': '\u0625\u064a\u0633\u062a\u0627\u062f\u064a\u0648 \u0628\u064a\u0631\u0646\u0627\u0628\u064a\u0648'}
+        r.update(kw)
+        return r
+
+    def test_a_field_on_a_row_held_whole_is_not_a_shrink(self):
+        prev = [self.row()]
+        B.guard_fields([], prev, (), (), [{'match_key': '2027-01-10|NA|ys:8633|ys:8581',
+                                          'reason': 'match_key carries no kickoff time (the source has not announced one)',
+                                          'row': self.row()}])
+
+    def test_a_held_row_does_not_excuse_a_different_row_losing_the_field(self):
+        prev = [self.row(), self.row(match_key='2027-01-17|NA|ys:9864|ys:8633')]
+        with self.assertRaises(ValueError):
+            B.guard_fields([], prev, (), (), [{'match_key': '2027-01-10|NA|ys:8633|ys:8581',
+                                               'reason': 'no kickoff time', 'row': self.row()}])
+
+    def test_a_field_that_disappears_with_no_reason_stops_the_publish(self):
+        prev = [self.row(match_key='2026-12-13|20:00|ys:8633|ys:8371')]
+        out = [{'match_key': '2026-12-13|20:00|ys:8633|ys:8371'}]
+        with self.assertRaises(ValueError):
+            B.guard_fields(out, prev)
+
+    def test_a_reason_written_on_the_row_passes_and_an_empty_one_does_not(self):
+        prev = [self.row(match_key='2026-12-13|20:00|ys:8633|ys:8371')]
+        k = '2026-12-13|20:00|ys:8633|ys:8371'
+        B.guard_fields([{'match_key': k, 'stadium_dropped': {'value': 'x', 'reason': 'the source page names no venue',
+                                                             'source': 'match_channels.json'}}], prev)
+        with self.assertRaises(ValueError):
+            B.guard_fields([{'match_key': k, 'stadium_dropped': {'value': 'x', 'reason': '  ', 'source': 'x'}}], prev)
+
+
 class TeamIdRefusal(unittest.TestCase):
     """Owner 2026-12-07: a CAF fixture carried the Saudi Al Hilal badge because its canon named ys:2529 while its
     own key named ys:102769. An id is written only where the two agree; where they do not, nothing is drawn."""

@@ -1195,14 +1195,23 @@ def guard_rows(out, prev_rows, merged=(), held=()):
     raise ValueError('refusing to publish %d rows over the published %d' % (len(out), len(prev_rows)))
 
 
-def guard_fields(out, prev_rows, merged_rows=(), family_keys=()):
+def guard_fields(out, prev_rows, merged_rows=(), family_keys=(), held_rows=()):
     """A field never goes backwards: if the published file carried a stadium on 171 rows, the new one must too.
 
     A row merged into another takes its values with it, so that much is allowed and nothing more. Owner 2026-12-07
     (parent): a channel also goes backwards on purpose when the source named a broadcaster family and no channel -
     that row is on the matcher's own decision list and carries the family as a lead - so exactly those rows may
     lose it, proved row by row, and nothing else may.
+
+    Owner 2026-12-08 (parent, after the centre stopped publishing at 05:09:20Z on this guard): a justified drop
+    passes and a silent one stops. Two shapes are justified, and both are named rather than assumed. A row held out
+    of matches[] is still published whole in held[] with its reason written on it, so its field has not
+    disappeared from the file - the guard read only matches[] and called that a shrink. And a row that stays in
+    matches[] and loses the field must carry <field>_dropped with a reason written on the row itself. Everything
+    else is unaccounted, and one unaccounted row stops the publish. The three counts print every cycle:
+    kept | dropped_justified | unaccounted.
     """
+    held_whole = [(h.get('row') or {}) for h in held_rows if h.get('match_key')]
     for f in ('stadium_ar', 'referee_ar', 'channel_primary'):
         before = sum(1 for r in prev_rows if r.get(f))
         after = sum(1 for r in out if r.get(f))
@@ -1210,8 +1219,17 @@ def guard_fields(out, prev_rows, merged_rows=(), family_keys=()):
         if f == 'channel_primary':
             allowed += sum(1 for r in out if r.get('match_key') in family_keys
                            and r.get('channel_state') == 'family_only')
+        allowed += sum(1 for r in held_whole if r.get(f))
+        # the parent's own names for the written reason: stadium_dropped / stadium_refused on the row
+        reason_keys = (f.replace('_ar', '') + '_dropped', f.replace('_ar', '') + '_refused', f + '_dropped')
+        allowed += sum(1 for r in out if not r.get(f) and any(
+            isinstance(r.get(rk), dict) and str((r.get(rk) or {}).get('reason') or '').strip()
+            for rk in reason_keys))
+        unaccounted = max(0, before - after - allowed)
+        print('%s kept %d | dropped_justified %d | unaccounted %d' % (f, after, allowed, unaccounted))
         if after < before - allowed:
-            raise ValueError('refusing to publish %s on %d rows over the published %d' % (f, after, before))
+            raise ValueError('refusing to publish %s on %d rows over the published %d (unaccounted %d)'
+                             % (f, after, before, unaccounted))
 
 
 def canon_key(rec):
@@ -2243,6 +2261,23 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         if key_has_time(rec.get('match_key')):
             usable.append(rec)
             continue
+        _prev_row = {r.get('match_key'): r for r in prev_rows}.get(rec.get('match_key')) or {}
+        if (rec.get('kickoff_time_unknown') or rec.get('kickoff_state') == 'not_announced'
+                or _prev_row.get('kickoff_time_unknown') or _prev_row.get('kickoff_state') == 'not_announced'):
+            for _f, _v in _prev_row.items():
+                if _f.startswith('kickoff_') and _v not in (None, '') and rec.get(_f) in (None, ''):
+                    rec[_f] = _v
+            # Owner 2026-12-08 (parent): a row the kickoff contract already publishes as not_announced carries its
+            # reason on it (kickoff_time_unknown, kickoff_reason_ar) and the documented date|NA|home|away key. Holding
+            # it here deleted a real fixture from the file - Raja v Al Ahly, Real Madrid v Levante, Malaga v Real
+            # Madrid, Agosto v Al Ahly, Real Madrid v Betis - and the published file had carried all five. A row with
+            # a written reason is not a row to hide.
+            usable.append(rec)
+            held = [h for h in held if h.get('match_key') != rec.get('match_key')]
+            held.append({'match_key': rec.get('match_key'),
+                         'reason': 'published with kickoff_time_unknown: the source has not announced a kickoff and '
+                                   'the row says so on itself, so the fixture keeps its place'})
+            continue
         if (rec.get('status') or '') == 'postponed':
             # Owner 2026-12-07 (parent): a postponed fixture with no announced kickoff is a real match with a real
             # state, and holding it out of matches[] does not protect the app from an odd key - it deletes a match the
@@ -2263,7 +2298,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     out = usable
 
     guard_rows(out, prev_rows, merged_keys, held_keys)
-    guard_fields(out, prev_rows, merged_rows, family_keys())
+    guard_fields(out, prev_rows, merged_rows, family_keys(), held)
 
     if channels_array:
         sat_by_ident = load_sat_layer()

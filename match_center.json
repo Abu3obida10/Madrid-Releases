@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T05:09:20Z",
+ "updated_at": "2026-12-08T05:45:20Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -20654,35 +20654,38 @@
    "note": "CAF Confederation Cup group matchday 4 away at Raja; ys 63334573.",
    "commentators": null,
    "canon": "NA|ys:102049|ys:101745",
-   "legacy_keys": [
-    "2027-01-08|17:00|ys:102049|ys:101605",
-    "2027-01-08|17:00|ys:102049|ys:101745",
-    "2027-01-08|17:00|raja-club-athletic|al-ahly-egypt"
-   ],
    "broadcast_scope": null,
    "channel_primary": null,
    "channel_alt": null,
    "channel_others": [],
    "rejected_legacy_keys": [
     {
-     "key": "2027-01-08|NA|ys:102049|ys:101745",
-     "why": "kickoff 2027-01-08 NA is not the row's 2027-01-08 17:00"
+     "key": "2027-01-08|17:00|ys:102049|ys:101605",
+     "why": "kickoff 2027-01-08 17:00 is not the row's 2027-01-08 NA"
+    },
+    {
+     "key": "2027-01-08|17:00|ys:102049|ys:101745",
+     "why": "kickoff 2027-01-08 17:00 is not the row's 2027-01-08 NA"
+    },
+    {
+     "key": "2027-01-08|17:00|raja-club-athletic|al-ahly-egypt",
+     "why": "kickoff 2027-01-08 17:00 is not the row's 2027-01-08 NA"
     },
     {
      "key": "2026-12-20|16:00|al-ahly-egypt|raja-club-athletic",
-     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 17:00"
+     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 NA"
     },
     {
      "key": "2026-12-20|16:00|ys:101605|ys:102049",
-     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 17:00"
+     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 NA"
     },
     {
      "key": "2026-12-20|16:00|ys:101745|ys:102049",
-     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 17:00"
+     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 NA"
     },
     {
      "key": "2026-12-20|16:00|ys:101745|ys:101745",
-     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 17:00"
+     "why": "kickoff 2026-12-20 16:00 is not the row's 2027-01-08 NA"
     }
    ],
    "commentator_state": "not_announced_yet",
@@ -20760,10 +20763,6 @@
     ]
    },
    "canon": "NA|ys:8633|ys:8581",
-   "legacy_keys": [
-    "2027-01-10|14:00|ys:8633|ys:8581",
-    "2027-01-10|14:00|real-madrid|levante-ud"
-   ],
    "home_team_id_source": "canon ys:8633",
    "away_team_id_source": "canon ys:8581",
    "broadcast_scope": null,
@@ -20797,8 +20796,12 @@
    "match_key_previous": "2027-01-10|14:00|ys:8633|ys:8581",
    "rejected_legacy_keys": [
     {
-     "key": "2027-01-10|NA|ys:8633|ys:8581",
-     "why": "kickoff 2027-01-10 NA is not the row's 2027-01-10 14:00"
+     "key": "2027-01-10|14:00|ys:8633|ys:8581",
+     "why": "kickoff 2027-01-10 14:00 is not the row's 2027-01-10 NA"
+    },
+    {
+     "key": "2027-01-10|14:00|real-madrid|levante-ud",
+     "why": "kickoff 2027-01-10 14:00 is not the row's 2027-01-10 NA"
     }
    ],
    "kickoff_source_agreement": null
@@ -20894,11 +20897,6 @@
    "note": "CAF Confederation Cup group matchday 5 away at Primeiro de Agosto; ys 47968046.",
    "commentators": null,
    "canon": "NA|ys:101667|ys:101745",
-   "legacy_keys": [
-    "2027-01-15|17:00|h565db0e8|h782d28bb",
-    "2027-01-15|17:00|ys:101667|ys:101745",
-    "2027-01-15|17:00|cd-1º-de-agosto|al-ahly-egypt"
-   ],
    "source": "filgoal_only",
    "broadcast_scope": null,
    "channel_primary": "بي إن سبورت 3",
@@ -20914,24 +20912,32 @@
    },
    "rejected_legacy_keys": [
     {
-     "key": "2027-01-15|NA|ys:101667|ys:101745",
-     "why": "kickoff 2027-01-15 NA is not the row's 2027-01-15 17:00"
+     "key": "2027-01-15|17:00|h565db0e8|h782d28bb",
+     "why": "kickoff 2027-01-15 17:00 is not the row's 2027-01-15 NA"
+    },
+    {
+     "key": "2027-01-15|17:00|ys:101667|ys:101745",
+     "why": "kickoff 2027-01-15 17:00 is not the row's 2027-01-15 NA"
+    },
+    {
+     "key": "2027-01-15|17:00|cd-1º-de-agosto|al-ahly-egypt",
+     "why": "kickoff 2027-01-15 17:00 is not the row's 2027-01-15 NA"
     },
     {
      "key": "2026-11-29|16:00|al-ahly-egypt|primeiro-de-agosto",
-     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 17:00"
+     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 NA"
     },
     {
      "key": "2026-11-29|16:00|ys:101605|ys:101667",
-     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 17:00"
+     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 NA"
     },
     {
      "key": "2026-11-29|16:00|ys:101745|ys:101667",
-     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 17:00"
+     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 NA"
     },
     {
      "key": "2026-11-29|16:00|ys:101667|ys:101745",
-     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 17:00"
+     "why": "kickoff 2026-11-29 16:00 is not the row's 2027-01-15 NA"
     }
    ],
    "commentator_state": "not_announced_yet",
@@ -21078,10 +21084,6 @@
     ]
    },
    "canon": "NA|ys:9864|ys:8633",
-   "legacy_keys": [
-    "2027-01-17|14:00|ys:9864|ys:8633",
-    "2027-01-17|14:00|málaga-cf|real-madrid"
-   ],
    "home_team_id_source": "canon ys:9864",
    "away_team_id_source": "canon ys:8633",
    "broadcast_scope": null,
@@ -21115,8 +21117,12 @@
    "match_key_previous": "2027-01-17|14:00|ys:9864|ys:8633",
    "rejected_legacy_keys": [
     {
-     "key": "2027-01-17|NA|ys:9864|ys:8633",
-     "why": "kickoff 2027-01-17 NA is not the row's 2027-01-17 14:00"
+     "key": "2027-01-17|14:00|ys:9864|ys:8633",
+     "why": "kickoff 2027-01-17 14:00 is not the row's 2027-01-17 NA"
+    },
+    {
+     "key": "2027-01-17|14:00|málaga-cf|real-madrid",
+     "why": "kickoff 2027-01-17 14:00 is not the row's 2027-01-17 NA"
     }
    ],
    "kickoff_source_agreement": null
@@ -21297,10 +21303,6 @@
     ]
    },
    "canon": "NA|ys:8633|ys:8603",
-   "legacy_keys": [
-    "2027-01-24|14:00|ys:8633|ys:8603",
-    "2027-01-24|14:00|real-madrid|real-betis-balompié"
-   ],
    "home_team_id_source": "canon ys:8633",
    "away_team_id_source": "canon ys:8603",
    "broadcast_scope": null,
@@ -21334,8 +21336,12 @@
    "match_key_previous": "2027-01-24|14:00|ys:8633|ys:8603",
    "rejected_legacy_keys": [
     {
-     "key": "2027-01-24|NA|ys:8633|ys:8603",
-     "why": "kickoff 2027-01-24 NA is not the row's 2027-01-24 14:00"
+     "key": "2027-01-24|14:00|ys:8633|ys:8603",
+     "why": "kickoff 2027-01-24 14:00 is not the row's 2027-01-24 NA"
+    },
+    {
+     "key": "2027-01-24|14:00|real-madrid|real-betis-balompié",
+     "why": "kickoff 2027-01-24 14:00 is not the row's 2027-01-24 NA"
     }
    ],
    "kickoff_source_agreement": null
@@ -50355,14 +50361,34 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   },
   {
+   "match_key": "2027-01-08|NA|ys:102049|ys:101745",
+   "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
+  },
+  {
+   "match_key": "2027-01-10|NA|ys:8633|ys:8581",
+   "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
+  },
+  {
+   "match_key": "2027-01-15|NA|ys:101667|ys:101745",
+   "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
+  },
+  {
+   "match_key": "2027-01-17|NA|ys:9864|ys:8633",
+   "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
+  },
+  {
+   "match_key": "2027-01-24|NA|ys:8633|ys:8603",
+   "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
+  },
+  {
    "match_key": "postponed|ys:7866|ys:207873",
-   "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
+   "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T05:09:20Z",
+ "updated": "2026-12-08T05:45:20Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T05:09:20Z",
+  "decided_at": "2026-12-08T05:45:20Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "629a8c8ab884bb7537c1f2eac70eaa281587bc6e8026aafe786a51c49be1d123",
   "alias_table_competitions_followed": 34,

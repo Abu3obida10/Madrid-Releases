@@ -21,9 +21,10 @@
   "venue.city": "the source gives a country id and code, not the city",
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
   "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
-  "stats": "probed_empty",
+  "stats": "the sources read this cycle state no stats for this fixture, so the value the previous build published is not restated without a source that states it",
   "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-  "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+  "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+  "venue.country_code": "the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it"
  },
  "stats": {
   "rows": [
@@ -541,14 +542,102 @@
  "stopped": {
   "fields": [
    "stats",
-   "stats_flagged_fields_dropped.#",
    "venue.country_code"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "stats": "the page that states stats was read this cycle and did not carry it (read: venue/ref page, lineup file)",
-   "stats_flagged_fields_dropped.#": "this build rebuilt stats_flagged_fields_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+   "stats": "this build rebuilt stats and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
    "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+  }
+ },
+ "coaches": {
+  "home": {
+   "name_latin": "Giorgio Gorgone",
+   "provenance": {
+    "name_latin": {
+     "source": "FotMob match page",
+     "source_url": "https://www.fotmob.com/match/4906201",
+     "read_at_utc": "2026-12-07T17:54:40Z"
+    }
+   },
+   "sources": [
+    {
+     "source": "FotMob match page",
+     "source_url": "https://www.fotmob.com/match/4906201",
+     "read_at_utc": "2026-12-07T17:54:40Z"
+    }
+   ],
+   "source_kind": "match_page: FotMob",
+   "name_ar": null,
+   "name_ar_source": "missing"
+  },
+  "away": {
+   "name_latin": "Francesco Modesto",
+   "provenance": {
+    "name_latin": {
+     "source": "FotMob match page",
+     "source_url": "https://www.fotmob.com/match/4906201",
+     "read_at_utc": "2026-12-07T17:54:40Z"
+    }
+   },
+   "sources": [
+    {
+     "source": "FotMob match page",
+     "source_url": "https://www.fotmob.com/match/4906201",
+     "read_at_utc": "2026-12-07T17:54:40Z"
+    }
+   ],
+   "source_kind": "match_page: FotMob",
+   "name_ar": null,
+   "name_ar_source": "missing"
+  }
+ },
+ "h2h": {
+  "matches": [
+   {
+    "utc": "2025-08-30T17:00:00.000Z",
+    "home_ar": null,
+    "away_ar": null,
+    "score_home": 2,
+    "score_away": 1,
+    "competition_ar": "الدوري الإيطالي الدرجة الثانية"
+   },
+   {
+    "utc": "2019-08-11T18:30:00.000Z",
+    "home_ar": null,
+    "away_ar": null,
+    "score_home": 3,
+    "score_away": 2,
+    "competition_ar": "كأس إيطاليا"
+   }
+  ],
+  "finished_matches": 2,
+  "source": "match_h2h.json"
+ },
+ "coverage": {
+  "venue": {
+   "state": "present"
+  },
+  "referee": {
+   "state": "present"
+  },
+  "round": {
+   "state": "present"
+  },
+  "coaches": {
+   "state": "present"
+  },
+  "form": {
+   "state": "checked_absent"
+  },
+  "h2h": {
+   "state": "present"
+  },
+  "stats": {
+   "state": "present"
+  },
+  "goals": {
+   "state": "present"
   }
  }
 }

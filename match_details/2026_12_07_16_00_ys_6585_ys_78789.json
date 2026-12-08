@@ -16,13 +16,15 @@
  },
  "absent": {
   "form": "no_source",
-  "h2h": "probed_empty",
-  "stats": "probed_empty",
-  "venue.city": "the source gives a country id and code, not the city",
+  "h2h": "removed_unwitnessed",
+  "stats": "removed_unwitnessed",
+  "venue.city": "probed_empty",
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
   "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
   "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-  "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+  "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+  "venue.capacity": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it",
+  "venue.country_code": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it"
  },
  "goals": [
   {
@@ -172,6 +174,43 @@
    "source_kind": "match_page: FotMob",
    "name_ar": null,
    "name_ar_source": "missing"
+  }
+ },
+ "stopped": {
+  "fields": [
+   "venue.capacity",
+   "venue.country_code"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it",
+   "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it"
+  }
+ },
+ "coverage": {
+  "venue": {
+   "state": "present"
+  },
+  "referee": {
+   "state": "present"
+  },
+  "round": {
+   "state": "present"
+  },
+  "coaches": {
+   "state": "present"
+  },
+  "form": {
+   "state": "checked_absent"
+  },
+  "h2h": {
+   "state": "checked_absent"
+  },
+  "stats": {
+   "state": "checked_absent"
+  },
+  "goals": {
+   "state": "present"
   }
  }
 }

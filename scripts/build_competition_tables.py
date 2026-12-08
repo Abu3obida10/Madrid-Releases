@@ -776,6 +776,35 @@ def alias_groups():
                 groups.append((cs, [cs, mt]))
     except (IOError, OSError, ValueError):
         pass
+    # Owner 2026-12-08 (main): every spelling the canonical map carries generates its key, even when it is not the
+    # spelling that survives. The map is the one record that lists all of them; the two files above are rewritten by
+    # other lanes, and on 2026-12-08 a rewrite dropped one spelling of c365:1 from both of them, so its key stopped
+    # being built and the guard read 268 values as lost. A spelling whose competition has no rows still gets no key.
+    try:
+        d = json.load(open(os.path.join(ROOT, 'competition_ids_canonical_map.json'), encoding='utf-8'))
+        ents = [c for c in (d.get('competitions') or []) if c.get('name_ar') or c.get('spellings')]
+        # A spelling another entry answers to is not this entry's alias. The map carries one catch-all entry (friendly
+        # matches) whose spellings list every competition with no verified id; reading that list as one competition
+        # gave seven competitions the first holder's rows before it could be published (found 2026-12-08).
+        claimed = {}
+        for c in ents:
+            for x in [c.get('name_ar')] + list(c.get('spellings') or []):
+                if x:
+                    claimed.setdefault(x, set()).add(c.get('stable_key'))
+        for c in ents:
+            sk = c.get('stable_key')
+            # a name-keyed entry is a bucket of names this lane could not link, not one competition: the friendly
+            # bucket lists fourteen competitions under one key, and reading it as a group gave the first of them the
+            # rows of another (found 2026-12-08 before it was published). Only a verified 365 id is a group.
+            if not str(sk or '').startswith('c365:'):
+                continue
+            sp = [x for x in (c.get('spellings') or []) if x and claimed.get(x) == {sk}]
+            base = c.get('name_ar') or (sp[0] if sp else None)
+            if not base:
+                continue
+            groups.append((base, [base] + [x for x in sp if x != base]))
+    except (IOError, OSError, ValueError):
+        pass
     return groups
 
 
@@ -1652,6 +1681,48 @@ def record_refusal(path, doc, before, after):
     print('  refusal recorded on the file: %d -> %d' % (before, after))
 
 
+def _row_key(r):
+    return json.dumps(r, sort_keys=True, ensure_ascii=False)
+
+
+def record_renames(doc, on_disk):
+    """A key that leaves the file because the canonical name moved is a rename, and a rename must leave a trace.
+
+    Owner 2026-12-08 (main): a rename with no trace reads to the guard as a lost entry, and a file frozen by its own
+    guard is worse than a silent one. When every scorer and assist row of a key that is on disk and no longer in this
+    build is byte-identical to a row that exactly one published entry still carries, that entry records the old key in
+    `folded_keys` with the counts and the key it became. Anything that cannot be shown that way is left alone, so a
+    build that really loses rows still trips the guard.
+    """
+    prev = (on_disk or {}).get('competitions') or {}
+    now = doc.get('competitions') or {}
+    traced = 0
+    for key in [k for k in prev if k not in now]:
+        old = prev.get(key) or {}
+        rows = {lst: old.get(lst) or [] for lst in ('scorers', 'assists')}
+        if not (rows['scorers'] or rows['assists']):
+            continue
+        hits = []
+        for cand, rec in now.items():
+            if all(all(_row_key(r) in set(_row_key(x) for x in (rec.get(lst) or [])) for r in rows[lst])
+                   for lst in ('scorers', 'assists')):
+                hits.append(cand)
+        if len(hits) != 1:
+            continue
+        target = hits[0]
+        rec = now[target]
+        seen = rec.setdefault('folded_keys', [])
+        if any(isinstance(e, dict) and e.get('key') == key for e in seen):
+            continue
+        seen.append({'key': key, 'folded_into': target, 'folded_at': stamp(),
+                     'scorers': len(rows['scorers']), 'assists': len(rows['assists']),
+                     'reason': ('the name this competition is published under moved to %s, so this spelling is no '
+                                'longer published; every row it carried is byte-identical to a row %s still carries'
+                                % (target, target))})
+        traced += 1
+    return traced
+
+
 def identical_fold_leaves(doc, on_disk):
     """Leaves a fold removed, counted only where every removed row is still carried by the entry it was folded into.
 
@@ -1677,14 +1748,34 @@ def identical_fold_leaves(doc, on_disk):
             keep = set(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in (src.get(lst) or []))
             if all(json.dumps(r, sort_keys=True, ensure_ascii=False) in keep for r in removed):
                 saved += nonnull(removed)
+    # A key that left the file under record_renames: its rows are still carried here, so what it held is not lost.
+    for key, rec in now.items():
+        for entry in (rec.get('folded_keys') or []):
+            if not isinstance(entry, dict):
+                continue
+            old_key = entry.get('key')
+            if not old_key or old_key in now:
+                continue
+            old = prev.get(old_key) or {}
+            if not (old.get('scorers') or old.get('assists')):
+                continue
+            if all(all(_row_key(r) in set(_row_key(x) for x in (rec.get(lst) or [])) for r in (old.get(lst) or []))
+                   for lst in ('scorers', 'assists')):
+                saved += nonnull(old)
     return saved
 
 
 def write(path, doc, guard=True):
-    after = nonnull(doc)
-    write_attempt(doc, after, False)
+    on_disk = None
     if guard and os.path.exists(path):
         on_disk = json.load(open(path, encoding='utf-8'))
+        renamed = record_renames(doc, on_disk)
+        if renamed:
+            print('%s: %d key(s) renamed, and the entry that carries their rows says so'
+                  % (os.path.basename(path), renamed))
+    after = nonnull(doc)
+    write_attempt(doc, after, False)
+    if on_disk is not None:
         before = nonnull(on_disk)
         print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
         if after < before:

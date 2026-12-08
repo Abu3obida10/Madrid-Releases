@@ -574,6 +574,13 @@ def main():
         lane = json.loads(raw)
     except Exception as e:
         print('lane unreadable:', e); return 2
+    # Owner 2026-12-08 (parent): the sanitiser runs once, here, in front of both publish paths. It used to sit
+    # after the paused branch, so a paused run published the raw lane and a source's -1 goal reached the served
+    # file - the one thing this function exists to make impossible. One call, moved earlier, not a second copy
+    # inside the branch: two publish paths are why the hole existed, and two sanitisers would keep it.
+    refused = sanitise_lane(lane)
+    if refused:
+        print('refused %d negative goal value(s) at the writer' % refused)
     if lane.get('paused') or not lane.get('matches'):
         # Owner 2026-12-08 (parent): a paused lane used to leave the previous snapshot on disk untouched, and that
         # snapshot kept its own paused=false and age_s=1 from the last tick. So the served file said the lane was
@@ -597,9 +604,6 @@ def main():
                 raw = json.dumps(lane, ensure_ascii=False).encode('utf8')
         except Exception as e:
             print('name resolve skipped:', e)
-    refused = sanitise_lane(lane)
-    if refused:
-        print('refused %d negative goal value(s) at the writer' % refused)
     now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     p = os.path.join(a.root, 'match_live.json')
     live = json.load(open(p, encoding='utf8'))

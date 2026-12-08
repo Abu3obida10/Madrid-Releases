@@ -64,6 +64,26 @@ class Merge(unittest.TestCase):
         self.assertEqual(st["kept_existing_newer"], 1)
         self.assertEqual(self.index["matches"]["old|key"]["checked_at"], "2026-12-07T15:00:00+00:00")
 
+    def test_a_none_from_the_builder_does_not_beat_another_sources_predicted_sheet(self):
+        # 2026-12-08 (lineups lane + parent): the 365-only builder never opens SofaScore, so its `none` is not a
+        # newer read of that sheet. It used to win on checked_at alone and drop a sheet nobody had re-read.
+        self.predicted = {"fixtures": [{"match_key": "k1", "state": "none",
+                                        "checked_at": "2026-12-08T07:15:00+00:00"}]}
+        st = self.merge({"k1": entry("k1", source="sofascore", lt="predicted",
+                                     checked="2026-12-08T06:03:10+00:00")})
+        self.assertEqual(self.predicted["fixtures"][0]["state"], "predicted")
+        self.assertEqual(st["predicted_kept_newer"], 0)
+
+    def test_a_none_from_the_builder_does_not_beat_another_sources_confirmed_sheet(self):
+        # parent 2026-12-08: the rule protected `predicted` only. A confirmed XI is stronger evidence than a
+        # predicted one, so losing it to a `none` from a source that was never read is the same defect, worse.
+        self.predicted = {"fixtures": [{"match_key": "k1", "state": "none",
+                                        "checked_at": "2026-12-08T07:15:00+00:00"}]}
+        st = self.merge({"k1": entry("k1", source="sofascore", lt="standard",
+                                     checked="2026-12-08T06:03:10+00:00")})
+        self.assertEqual(self.predicted["fixtures"][0]["state"], "confirmed")
+        self.assertEqual(st["predicted_kept_newer"], 0)
+
     def test_an_entry_with_no_read_time_never_wins(self):
         st = self.merge({"old|key": entry("old|key", checked=None)})
         self.assertEqual(st["kept_existing_newer"], 1)

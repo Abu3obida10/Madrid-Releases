@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T11:10:22Z",
+ "updated_at": "2026-12-08T11:13:22Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21339,10 +21339,6 @@
    "read_at_utc": "2026-12-05T23:06:52Z",
    "commentators": null,
    "canon": "2026-12-17T20:00:00Z|ys:189689|ys:8633",
-   "legacy_keys": [
-    "2026-12-15|17:00|ys:189689|ys:8633",
-    "2026-12-15|17:00|real-ávila-cf|real-madrid"
-   ],
    "home_team_id_source": "canon ys:189689",
    "away_team_id_source": "canon ys:8633",
    "competition_note": "was \"كأس ملك إسبانيا - دور الـ 32\" in the feed",
@@ -21376,8 +21372,12 @@
    "match_key_previous": "2026-12-15|17:00|ys:189689|ys:8633",
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-17|20:00|ys:189689|ys:8633",
-     "why": "kickoff 2026-12-17 20:00 is not the row's 2026-12-15 17:00"
+     "key": "2026-12-15|17:00|ys:189689|ys:8633",
+     "why": "kickoff 2026-12-15 17:00 is not the row's 2026-12-17 20:00"
+    },
+    {
+     "key": "2026-12-15|17:00|real-ávila-cf|real-madrid",
+     "why": "kickoff 2026-12-15 17:00 is not the row's 2026-12-17 20:00"
     }
    ],
    "kickoff_source_agreement": "corrected",
@@ -21385,7 +21385,8 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source_kind": "pinned"
+   "kickoff_source_kind": "pinned",
+   "kickoff_source_note": "ysscores page"
   },
   {
    "match_key": "2026-12-20|16:00|ys:101745|ys:102049",
@@ -22095,10 +22096,6 @@
     ]
    },
    "canon": "2027-01-03T15:15:00Z|ys:8633|ys:8305",
-   "legacy_keys": [
-    "2027-01-03|14:00|ys:8633|ys:8305",
-    "2027-01-03|14:00|real-madrid|getafe-cf"
-   ],
    "home_team_id_source": "canon ys:8633",
    "away_team_id_source": "canon ys:8305",
    "broadcast_scope": null,
@@ -22133,8 +22130,12 @@
    "match_key_previous": "2027-01-03|14:00|ys:8633|ys:8305",
    "rejected_legacy_keys": [
     {
-     "key": "2027-01-03|15:15|ys:8633|ys:8305",
-     "why": "kickoff 2027-01-03 15:15 is not the row's 2027-01-03 14:00"
+     "key": "2027-01-03|14:00|ys:8633|ys:8305",
+     "why": "kickoff 2027-01-03 14:00 is not the row's 2027-01-03 15:15"
+    },
+    {
+     "key": "2027-01-03|14:00|real-madrid|getafe-cf",
+     "why": "kickoff 2027-01-03 14:00 is not the row's 2027-01-03 15:15"
     }
    ],
    "kickoff_source_agreement": "corrected",
@@ -22142,7 +22143,8 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source_kind": "pinned"
+   "kickoff_source_kind": "pinned",
+   "kickoff_source_note": "ysscores page"
   },
   {
    "match_key": "2027-01-05|15:00|ys:178268|ys:101745",
@@ -48220,9 +48222,6 @@
    "canon": "2026-12-10T15:00:00Z|ys:103017|ys:517894",
    "stadium_ar": null,
    "referee_ar": null,
-   "legacy_keys": [
-    "2026-12-09|15:00|ys:103017|ys:517894"
-   ],
    "channel_primary": "On Sport Max",
    "channel_alt": null,
    "channel_others": [],
@@ -48263,8 +48262,8 @@
    "match_key_previous": "2026-12-09|15:00|ys:103017|ys:517894",
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-10|15:00|ys:103017|ys:517894",
-     "why": "kickoff 2026-12-10 15:00 is not the row's 2026-12-09 15:00"
+     "key": "2026-12-09|15:00|ys:103017|ys:517894",
+     "why": "kickoff 2026-12-09 15:00 is not the row's 2026-12-10 15:00"
     }
    ],
    "kickoff_source_agreement": "corrected",
@@ -48282,7 +48281,8 @@
      "method": "attested",
      "note": null
     }
-   ]
+   ],
+   "kickoff_source_note": "ysscores page"
   },
   {
    "match_key": "2026-12-09|18:00|ys:797212|ys:316488",
@@ -59067,10 +59067,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T11:10:22Z",
+ "updated": "2026-12-08T11:13:22Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T11:10:22Z",
+  "decided_at": "2026-12-08T11:13:22Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "629a8c8ab884bb7537c1f2eac70eaa281587bc6e8026aafe786a51c49be1d123",
   "alias_table_competitions_followed": 34,

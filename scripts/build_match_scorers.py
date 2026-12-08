@@ -261,6 +261,55 @@ def goals(page):
     return out
 
 
+VERIFIED_IDS = os.path.join(ROOT, 'data', 'scorers_ys_ids_verified.json')
+
+
+def page_identity(page):
+    """The page's own answer to "which match is this": the two team ids in order, and the kickoff date."""
+    if not page:
+        return {'home': None, 'away': None, 'start': None}
+    for m in re.finditer(r'application/ld\+json">\s*(\{.*?\})\s*</script>', page, re.S):
+        try:
+            d = json.loads(m.group(1))
+        except ValueError:
+            continue
+        if d.get('@type') != 'SportsEvent':
+            continue
+
+        def tid(side):
+            u = (d.get(side) or {}).get('url') or ''
+            g = re.search(r'/ar/team/(\d+)', u)
+            return g.group(1) if g else None
+        return {'home': tid('homeTeam'), 'away': tid('awayTeam'), 'start': d.get('startDate')}
+    return {'home': None, 'away': None, 'start': None}
+
+
+def attach_verified_ids(doc, path=None):
+    """Give a row the ys match id found on the two teams' own pages (data/scorers_ys_ids_verified.json).
+
+    Owner 2026-12-08 (parent 09:20): 32 finished rows carried a score and no list because nothing in any published
+    file linked them to a match page, and the builder skips a row without an id before it fetches. The id is a
+    candidate, not a claim: build() re-checks every one of them against the page itself (same two teams, same order,
+    same date, and the page's own goals counted to our score) and refuses the ones that disagree. Nothing here
+    decides that a page is the right match; it only says which page to ask.
+    """
+    try:
+        recs = (json.load(open(path or VERIFIED_IDS, encoding='utf-8')) or {}).get('accepted') or []
+    except (IOError, OSError, ValueError):
+        return doc, 0
+    by = dict((r.get('match_key'), r) for r in recs if r.get('match_key') and r.get('ys_match_id'))
+    filled = 0
+    for row in doc.get('rows') or []:
+        rec = by.get(row.get('match_key'))
+        if not rec or row.get('ys_match_id'):
+            continue
+        row['ys_match_id'] = str(rec['ys_match_id'])
+        row['ys_id_source'] = 'verified_team_pages'
+        row['ys_id_evidence'] = rec.get('verified')
+        filled += 1
+    return doc, filled
+
+
 def goal_count(scorers, side):
     return sum(1 for e in (scorers or []) if e.get('side') == side and (e.get('type') or 'normal') in GOAL_ENTRY_TYPES)
 
@@ -1133,9 +1182,51 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
             out.append(row)
             continue
         gs = goals(page) if page else []
+        # 2026-12-08 (parent 09:21): an id that came from the two teams' own pages is a candidate, not a claim. The
+        # page has to agree before the id is used: same two teams in the same order, same date, and the goals counted
+        # on the page equal to our score. A page that disagrees is refused and the row is left exactly as it was - a
+        # right list on the wrong match is worse than an empty one, and the id is refused rather than attached.
+        verified_id = row.get('ys_id_source') == 'verified_team_pages'
+        ident = page_identity(page) if verified_id else None
+        parts = (key or '').split('|')
+        want = [p.split(':', 1)[1] for p in parts[2:4] if p.startswith('ys:')]
+        ok_teams = bool(verified_id and len(want) == 2
+                        and ident.get('home') == want[0] and ident.get('away') == want[1])
+        ok_date = bool(verified_id and parts and (ident.get('start') or '').startswith(parts[0]))
+        counted = [goal_count(gs, 'home'), goal_count(gs, 'away')]
+        fs_want = row.get('final_score')
+        ok_score = (not isinstance(fs_want, list) or len(fs_want) != 2 or counted == list(fs_want))
+
+        def refuse(why):
+            stats.setdefault('id_refused', []).append(
+                {'match_key': key, 'ys_match_id': ys_id, 'reason': why, 'teams_and_order': ok_teams,
+                 'date_agrees': ok_date, 'page_goals_counted': counted, 'our_score': fs_want})
+            bad = dict(row)
+            bad['ys_id_refused'] = {'ys_match_id': ys_id, 'reason': why, 'teams_and_order': ok_teams,
+                                    'date_agrees': ok_date, 'page_goals_counted': counted,
+                                    'our_score': fs_want, 'at': now_utc()}
+            bad.pop('ys_id_source', None)
+            bad.pop('ys_match_id', None)
+            out.append(bad)
+
+        if verified_id and not (ok_teams and ok_date):
+            refuse('the page is not this match: %s' % ('teams or order differ' if not ok_teams else 'date differs'))
+            continue
         if not gs:
             stats['no_events'] += 1
+            # the page was read and it carries no goal event at all: that is the source being empty, not a row
+            # nobody read. It is marked so it stops sitting in the not_parsed queue, and the two are different words.
+            if verified_id:
+                absent = dict(row)
+                absent['scorers_absence'] = 'absent_at_source'
+                absent['note'] = ('the match page was read at %s and carries no goal event for this fixture, so the '
+                                  'source has no list to give' % now_utc())
+                out.append(absent)
+                continue
             out.append(row)
+            continue
+        if verified_id and not ok_score:
+            refuse('the page lists %d-%d against our %s' % (counted[0], counted[1], fs_want))
             continue
         new, rep = merge_row(row, gs)
         fs = row.get('final_score')
@@ -1343,6 +1434,10 @@ def main():
     # merged and the list that survives are judged against the corrected score; and again at the end, because build()
     # rewrites final_score and would put the superseded value back. Neither pass overwrites
     # final_score_superseded, so the value that was actually published is the one the row keeps.
+    doc, ids_filled = attach_verified_ids(doc)
+    if ids_filled:
+        print('ids attached from the two teams\' own pages: %d candidate row(s), each re-checked against its page '
+              'before it is used' % ids_filled)
     doc, corr_stats = apply_score_corrections(doc)
     if corr_stats['applied']:
         print('scores corrected before the merge: %d row(s) (the merge and the kept list see the corrected score), '
@@ -1416,6 +1511,26 @@ def main():
                      'duplicates_merged': merged_dup,
                      'duplicates_report': dup_report,
                      'stop': st.get('stop') or st.get('http_error')}
+    # 2026-12-08 (parent 09:20): the counters a reader needs every cycle, in the document and not only in a log
+    # nobody opens. no_page sat in the build log while 32 finished rows were in it, so the number that explained the
+    # gap was the one number not published.
+    _states = {}
+    for _r in doc2['rows']:
+        _s = _r.get('scorers_state') or 'unknown'
+        _states[_s] = _states.get(_s, 0) + 1
+    _cov = {'rows': len(doc2['rows']),
+            'parsed': _states.get('parsed', 0),
+            'not_parsed': _states.get('not_parsed', 0),
+            'needs_review': _states.get('needs_review', 0),
+            'absent_at_source': sum(1 for _r in doc2['rows'] if _r.get('scorers_absence') == 'absent_at_source'),
+            'no_page': st['no_page'],
+            'ids_attached': ids_filled,
+            'ids_refused': len(st.get('id_refused') or [])}
+    doc2['build']['coverage'] = _cov
+    doc2['build']['id_refused_rows'] = (st.get('id_refused') or [])[:50]
+    print('coverage: rows %(rows)d | parsed %(parsed)d | not_parsed %(not_parsed)d | needs_review '
+          '%(needs_review)d | absent_at_source %(absent_at_source)d | no_page %(no_page)d | ids attached '
+          '%(ids_attached)d | ids refused %(ids_refused)d' % _cov)
     if a.write:
         changed, was, marker = write_feed(doc2)
         print('written', OUT, '| changed %s | marker %s -> %s' % (changed, was, marker))

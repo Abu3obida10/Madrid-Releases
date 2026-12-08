@@ -5,7 +5,7 @@ name: refresh-lineups
 # practice, not every 30, and an XI lands 44-49 minutes before kickoff - باختاكور v تراكتور had both sides
 # confirmed 49 minutes before kickoff, and the Saudi fixture at 15:40 flipped from predicted to confirmed 44
 # minutes before. On a 75-minute cycle the shard for the day is rebuilt after the match has started, or not at
-# all. This lane asks one question before it does anything: is a fixture inside three hours of kickoff? If not, it
+# all. This lane asks one question before it does anything: is a fixture inside the lineups window around now? If not, it
 # prints one line and stops, so most fires cost a checkout and a second of python.
 #
 # What it owns: lineups_YYYYMMDD.json for today and tomorrow, the per-match files under lineups/ for the fixtures
@@ -24,13 +24,13 @@ on:
     # 12-fixture cap exactly as they were.
     inputs:
       hours:
-        description: 'How far around now a kickoff counts as near (scheduled runs use 3)'
-        required: false
-        default: '3'
-      max:
-        description: 'Most fixtures one run may read (scheduled runs use 12)'
+        description: 'How far around now a kickoff counts as near (scheduled runs use 12)'
         required: false
         default: '12'
+      max:
+        description: 'Most fixtures one run may read (scheduled runs use 40)'
+        required: false
+        default: '40'
   # Owner 2026-12-07: this file landed at 13:00Z with a */15 cron and by 13:34Z GitHub had created zero runs for
   # it, while every other scheduled lane in the repo kept firing. A schedule is not a schedule until it has run,
   # and the credential we hold cannot dispatch it (403, no Actions write). A push is a lever we do hold, so a push
@@ -51,12 +51,19 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Is a fixture inside three hours of kickoff?
+      - name: Is a fixture inside the lineups window around now?
         id: gate
         run: |
           set -euo pipefail
-          python3 scripts/lineups_near_kickoff.py --hours "${{ github.event.inputs.hours || '3' }}" \
-            --max "${{ github.event.inputs.max || '12' }}" \
+          # Owner 2026-12-08 (parent): three hours read zero fixtures on a day whose nearest kickoff was eight hours
+          # out, so the lane exited quiet while XIs were already sitting in the source, and the log said only
+          # `count=0`. The window and the cap are now printed with every fire, so the next question about why this
+          # lane did nothing is answered from the log instead of guessed from it. 12 hours covers 30 fixtures on
+          # 2026-12-08 (3 hours covers 0, 24 hours covers 61) and the cap must stay at or above that count.
+          HOURS="${{ github.event.inputs.hours || '12' }}"
+          MAX="${{ github.event.inputs.max || '40' }}"
+          echo "lineups gate: window ${HOURS}h cap ${MAX} fixtures"
+          python3 scripts/lineups_near_kickoff.py --hours "$HOURS" --max "$MAX" \
             --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
       - name: Cache period
         id: cache_period

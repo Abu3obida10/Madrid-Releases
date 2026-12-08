@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-08T16:01:45Z",
- "commit": "7694afcce4329f4340798dc2b9eff131da95b6af",
+ "generated_at": "2026-12-08T16:04:44Z",
+ "commit": "5d05003597a56900748bdf5c9efe85a5f08f2555",
  "ref": "main",
  "ok": true,
  "summary": {
@@ -12,23 +12,23 @@
   "errors": 15,
   "warnings": 25,
   "regressions": 8,
-  "reports": 34,
+  "reports": 32,
   "blocking": 0,
-  "reporting": 441,
+  "reporting": 447,
   "unclassified": []
  },
  "reasons": [
-  "match_center.json: score_source_url_mismatch - 8 (a row names one site and points at another)",
+  "match_center.json: score_source_url_mismatch - 11 (a row names one site and points at another)",
   "match_center.json: photo - 4 (player photo is not a real http(s) URL or null)",
   "match_center.json: goals_missing_ceiling_stale - 2 (the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit)",
   "match_stats.json: stats_kickoff_not_the_centre_kickoff - 2 (match_stats kickoff differs from match_center for the same key)",
-  "live_ticks.json: in_play_no_clock - 2 (2 row(s) in play carry no minute: 2026-12-08|15:30|ys:101649|ys:149994, 2026-12-08|15:30|ys:156000|ys:203826)",
+  "live_ticks.json: in_play_no_clock - 5 (5 row(s) in play carry no minute: 2026-12-08|15:30|ys:101649|ys:149994, 2026-12-08|15:30|ys:156000|ys:203826, 2026-12-08|16:00|ys:101655|ys:165184, 2026-12-08|16:00|ys:101688|ys:101759, 2026-12-08|16:00|ys:101897|ys:101918)",
   "news.json: dash - 1 (em/en dash used as a value in a rendered field)",
   "expected_lineups.json: lineup_side_missing - 78 (lineup side is empty)",
   "expected_lineups.json: integer_range - 71 (score/minute/shirt is not an integer in range)",
   "expected_lineups.json: empty_string - 1 (empty string instead of null)",
   "match_details/index.json: placeholder - 215 (placeholder string where a value belongs)",
-  "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-08T15:08:14Z and match_center.json says 2026-12-08T16:01:15Z, so the index is 53 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)",
+  "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-08T15:08:14Z and match_center.json says 2026-12-08T16:04:16Z, so the index is 56 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)",
   "match_details/index.json: key_matches_content - 1 (per-match file(s) whose key claims one kickoff and whose kickoff_utc claims another: the file contradicts itself (1 file(s) across 1 key(s)))",
   "match_scorers.json: scorers_empty_no_reason - 29 (a published empty scorer list carries no reason for being empty: the row has to say what the source said (a note, or not_parsed), so an empty list is never read as 'nobody looked')",
   "match_scorers.json: photo - 4 (player photo is not a real http(s) URL or null)",
@@ -48,10 +48,10 @@
   {
    "file": "match_center.json",
    "check": "score_source_url_mismatch",
-   "count": 8,
+   "count": 11,
    "blocking": false,
    "detail": "a row names one site and points at another",
-   "text": "match_center.json: score_source_url_mismatch - 8 (a row names one site and points at another)"
+   "text": "match_center.json: score_source_url_mismatch - 11 (a row names one site and points at another)"
   },
   {
    "file": "match_center.json",
@@ -80,10 +80,10 @@
   {
    "file": "live_ticks.json",
    "check": "in_play_no_clock",
-   "count": 2,
+   "count": 5,
    "blocking": false,
-   "detail": "2 row(s) in play carry no minute: 2026-12-08|15:30|ys:101649|ys:149994, 2026-12-08|15:30|ys:156000|ys:203826",
-   "text": "live_ticks.json: in_play_no_clock - 2 (2 row(s) in play carry no minute: 2026-12-08|15:30|ys:101649|ys:149994, 2026-12-08|15:30|ys:156000|ys:203826)"
+   "detail": "5 row(s) in play carry no minute: 2026-12-08|15:30|ys:101649|ys:149994, 2026-12-08|15:30|ys:156000|ys:203826, 2026-12-08|16:00|ys:101655|ys:165184, 2026-12-08|16:00|ys:101688|ys:101759, 2026-12-08|16:00|ys:101897|ys:101918",
+   "text": "live_ticks.json: in_play_no_clock - 5 (5 row(s) in play carry no minute: 2026-12-08|15:30|ys:101649|ys:149994, 2026-12-08|15:30|ys:156000|ys:203826, 2026-12-08|16:00|ys:101655|ys:165184, 2026-12-08|16:00|ys:101688|ys:101759, 2026-12-08|16:00|ys:101897|ys:101918)"
   },
   {
    "file": "news.json",
@@ -130,8 +130,8 @@
    "check": "details_index_behind_centre",
    "count": 1,
    "blocking": false,
-   "detail": "the details index says 2026-12-08T15:08:14Z and match_center.json says 2026-12-08T16:01:15Z, so the index is 53 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
-   "text": "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-08T15:08:14Z and match_center.json says 2026-12-08T16:01:15Z, so the index is 53 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)"
+   "detail": "the details index says 2026-12-08T15:08:14Z and match_center.json says 2026-12-08T16:04:16Z, so the index is 56 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
+   "text": "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-08T15:08:14Z and match_center.json says 2026-12-08T16:04:16Z, so the index is 56 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)"
   },
   {
    "file": "match_details/index.json",
@@ -290,16 +290,6 @@
  ],
  "reports": [
   {
-   "check": "complete_ratio_diluted",
-   "detail": "complete 95.5% -> 93.1% with records 381 -> 405 and complete count 364 -> 377: the ratio fell, the count did not",
-   "file": "match_center.json"
-  },
-  {
-   "check": "field_coverage_diluted",
-   "detail": "score_home 95.5% -> 93.1% with records 381 -> 405 and present 364 -> 377: the ratio fell, the count did not",
-   "file": "match_center.json"
-  },
-  {
    "check": "field_coverage_diluted",
    "detail": "scorers 95.0% -> 92.6% with records 381 -> 405 and present 362 -> 375: the ratio fell, the count did not",
    "file": "match_center.json"
@@ -316,22 +306,22 @@
   },
   {
    "check": "complete_ratio_diluted",
-   "detail": "complete 97.1% -> 79.3% with records 175 -> 357 and complete count 170 -> 283: the ratio fell, the count did not",
+   "detail": "complete 97.1% -> 79.2% with records 175 -> 361 and complete count 170 -> 286: the ratio fell, the count did not",
    "file": "live_ticks.json"
   },
   {
    "check": "clock_field_out_of_play",
-   "detail": "minute carried by 83 -> 86 of the rows with content; this field is a clock, so the count that fails is the rows in play: 3 of 5 carry it. Finished rows: 83 carry it, 269 carry none (records 175 -> 357)",
+   "detail": "minute carried by 83 -> 86 of the rows with content; this field is a clock, so the count that fails is the rows in play: 3 of 8 carry it. Finished rows: 83 carry it, 270 carry none (records 175 -> 361)",
    "file": "live_ticks.json"
   },
   {
    "check": "field_coverage_diluted",
-   "detail": "score_365_folded 100.0% -> 49.0% with records 175 -> 357 and present 175 -> 175: the ratio fell, the count did not",
+   "detail": "score_365_folded 100.0% -> 48.5% with records 175 -> 361 and present 175 -> 175: the ratio fell, the count did not",
    "file": "live_ticks.json"
   },
   {
    "check": "field_coverage_diluted",
-   "detail": "events 96.6% -> 47.3% with records 175 -> 357 and present 169 -> 169: the ratio fell, the count did not",
+   "detail": "events 96.6% -> 46.8% with records 175 -> 361 and present 169 -> 169: the ratio fell, the count did not",
    "file": "live_ticks.json"
   },
   {
@@ -6687,8 +6677,8 @@
    "file": "match_center.json",
    "status": "fail",
    "records": 405,
-   "complete": 377,
-   "partial": 28,
+   "complete": 380,
+   "partial": 25,
    "empty": 0,
    "fields": {
     "channel_ar": {
@@ -6696,8 +6686,8 @@
      "ratio": 0.7111
     },
     "score_home": {
-     "present": 377,
-     "ratio": 0.9309
+     "present": 380,
+     "ratio": 0.9383
     },
     "scorers": {
      "present": 375,
@@ -6706,15 +6696,12 @@
    },
    "metrics": {
     "past_match_without_score": {
-     "count": 5,
-     "ratio": 0.0131,
+     "count": 2,
+     "ratio": 0.0052,
      "detail": "kickoff has passed and the row carries no score",
      "rows": [
       "2026-12-06|13:30|ys:90073|ys:149599",
-      "2026-12-07|13:00|ys:56022114|ys:28835706",
-      "2026-12-08|16:00|ys:101897|ys:101918",
-      "2026-12-08|16:00|ys:101688|ys:101759",
-      "2026-12-08|16:00|ys:101655|ys:165184"
+      "2026-12-07|13:00|ys:56022114|ys:28835706"
      ]
     },
     "status_stale": {
@@ -6736,15 +6723,12 @@
      ]
     },
     "status_null": {
-     "count": 5,
-     "ratio": 0.0123,
+     "count": 2,
+     "ratio": 0.0049,
      "detail": "row carries no status at all, so nothing downstream can say what state the match is in",
      "rows": [
       "2026-12-06|13:30|ys:90073|ys:149599",
-      "2026-12-07|13:00|ys:56022114|ys:28835706",
-      "2026-12-08|16:00|ys:101897|ys:101918",
-      "2026-12-08|16:00|ys:101688|ys:101759",
-      "2026-12-08|16:00|ys:101655|ys:165184"
+      "2026-12-07|13:00|ys:56022114|ys:28835706"
      ]
     },
     "score_read_before_end": {
@@ -6807,14 +6791,14 @@
     },
     {
      "check": "score_source_url_mismatch",
-     "count": 8,
+     "count": 11,
      "detail": "a row names one site and points at another",
      "sample": [
       "2026-12-08|15:00|ys:101747|ys:205190 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
       "2026-12-08|15:00|ys:687954|ys:178268 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
-      "2026-12-08|14:00|ys:101718|ys:101915 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
-      "2026-12-08|15:30|ys:101649|ys:149994 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
-      "2026-12-08|15:30|ys:156000|ys:203826 says live-lane/unstated, source_url is ysscores and no source_url_source says so"
+      "2026-12-08|16:00|ys:101897|ys:101918 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
+      "2026-12-08|16:00|ys:101688|ys:101759 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
+      "2026-12-08|16:00|ys:101655|ys:165184 says live-lane/unstated, source_url is ysscores and no source_url_source says so"
      ]
     }
    ],
@@ -6853,7 +6837,7 @@
     },
     {
      "check": "past_match_without_score",
-     "count": 5,
+     "count": 2,
      "detail": "kickoff has passed and the row carries no score",
      "sample": [
       [
@@ -6862,18 +6846,6 @@
       ],
       [
        "2026-12-07|13:00|ys:56022114|ys:28835706",
-       null
-      ],
-      [
-       "2026-12-08|16:00|ys:101897|ys:101918",
-       null
-      ],
-      [
-       "2026-12-08|16:00|ys:101688|ys:101759",
-       null
-      ],
-      [
-       "2026-12-08|16:00|ys:101655|ys:165184",
        null
       ]
      ]
@@ -6907,7 +6879,7 @@
     },
     {
      "check": "status_null",
-     "count": 5,
+     "count": 2,
      "detail": "row carries no status at all, so nothing downstream can say what state the match is in",
      "sample": [
       [
@@ -6916,18 +6888,6 @@
       ],
       [
        "2026-12-07|13:00|ys:56022114|ys:28835706",
-       null
-      ],
-      [
-       "2026-12-08|16:00|ys:101897|ys:101918",
-       null
-      ],
-      [
-       "2026-12-08|16:00|ys:101688|ys:101759",
-       null
-      ],
-      [
-       "2026-12-08|16:00|ys:101655|ys:165184",
        null
       ]
      ]
@@ -6976,10 +6936,10 @@
      ]
     }
    ],
-   "bytes": 4414915,
-   "sha256": "cc1505d530adc3feb16d536c7ef9f8b805e0df0a5b23253f0fbf581da10c4d02",
-   "canon": "67b8564be1ee6e949b0984522e6e5c72adfd2f7dcb499f2425b7c436165e5ebd",
-   "source_stamp": "2026-12-08T16:01:15Z",
+   "bytes": 4414807,
+   "sha256": "ac3fed5faff08151f9c8616c007465bb1d3906cb94730aae3ed65e8299f1f55c",
+   "canon": "d1b0d882b134353f9113f20e4e25bde3dcd66eacb47d6092f62e3e61077c8c83",
+   "source_stamp": "2026-12-08T16:04:16Z",
    "merged_keys": 557,
    "population": {
     "rule": "kickoff_passed",
@@ -6987,20 +6947,20 @@
     "dropped": 658
    },
    "stamps": {
-    "updated_at": "2026-12-08T16:01:15Z"
+    "updated_at": "2026-12-08T16:04:16Z"
    },
-   "content": "33d071d9d51bf4d3c1a1d6c5f61b196d033228b3afea0267f177aaf6fd503655",
-   "stamp": "2026-12-08T16:01:15Z",
+   "content": "16136d71fa902b3cdad804454ca5f8ded532b66ccf520294ff98cc787fcd0ef2",
+   "stamp": "2026-12-08T16:04:16Z",
    "stamp_field": "updated_at",
    "age_minutes": 0.4,
    "coverage_records": 405,
    "content_records": 404,
    "content_fields": {
     "channel_ar": 288,
-    "score_home": 377,
+    "score_home": 380,
     "scorers": 375
    },
-   "complete_ratio": 0.9309,
+   "complete_ratio": 0.9383,
    "photos": {
     "checked": 1053,
     "bad": 4
@@ -7154,7 +7114,7 @@
    "content": "b08c9e183146e915953a21f54ae8775a44ba58814ca22f733c650b05f2cd394e",
    "stamp": "2026-12-08T15:45:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 16.5,
+   "age_minutes": 19.5,
    "coverage_records": 421,
    "content_records": 421,
    "content_fields": {
@@ -7277,7 +7237,7 @@
    "content": "4b278794f2f761f7473b03ddb6e462614afe7e2196f409dcad5d8a0d43078e30",
    "stamp": "2026-12-08T15:46:11+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 15.5,
+   "age_minutes": 18.5,
    "coverage_records": 328,
    "content_records": 328,
    "content_fields": {
@@ -7333,8 +7293,8 @@
    "content": "a9219b2f3733244ce23f7d2c6d44cee38f8778861ea30dd67a66f18b21026c70",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 1838.1,
-   "age_unproven": 1838,
+   "age_minutes": 1841.1,
+   "age_unproven": 1841,
    "coverage_records": 495,
    "content_records": 495,
    "content_fields": {
@@ -7387,7 +7347,7 @@
    "content": "6bf1460f5be1b622e18b7882824521ce9a31e6b15e87472cafa8d3aefd1c3e09",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2686.8,
+   "age_minutes": 2689.8,
    "coverage_records": 742,
    "content_records": 742,
    "content_fields": {
@@ -7408,27 +7368,27 @@
   "live_ticks.json": {
    "file": "live_ticks.json",
    "status": "fail",
-   "records": 357,
-   "complete": 283,
-   "partial": 62,
+   "records": 361,
+   "complete": 286,
+   "partial": 63,
    "empty": 12,
    "fields": {
     "minute": {
      "present": 86,
-     "ratio": 0.2409
+     "ratio": 0.2382
     },
     "score_365_folded": {
      "present": 175,
-     "ratio": 0.4902
+     "ratio": 0.4848
     },
     "events": {
      "present": 169,
-     "ratio": 0.4734
+     "ratio": 0.4681
     }
    },
    "metrics": {
     "in_play_rows": {
-     "count": 5
+     "count": 8
     },
     "in_play_with_clock": {
      "count": 3
@@ -7437,42 +7397,45 @@
      "count": 83
     },
     "finished_without_clock": {
-     "count": 269
+     "count": 270
     }
    },
    "errors": [
     {
      "check": "in_play_no_clock",
-     "count": 2,
-     "detail": "2 row(s) in play carry no minute: 2026-12-08|15:30|ys:101649|ys:149994, 2026-12-08|15:30|ys:156000|ys:203826",
+     "count": 5,
+     "detail": "5 row(s) in play carry no minute: 2026-12-08|15:30|ys:101649|ys:149994, 2026-12-08|15:30|ys:156000|ys:203826, 2026-12-08|16:00|ys:101655|ys:165184, 2026-12-08|16:00|ys:101688|ys:101759, 2026-12-08|16:00|ys:101897|ys:101918",
      "sample": [
       "2026-12-08|15:30|ys:101649|ys:149994",
-      "2026-12-08|15:30|ys:156000|ys:203826"
+      "2026-12-08|15:30|ys:156000|ys:203826",
+      "2026-12-08|16:00|ys:101655|ys:165184",
+      "2026-12-08|16:00|ys:101688|ys:101759",
+      "2026-12-08|16:00|ys:101897|ys:101918"
      ]
     }
    ],
    "warnings": [],
-   "bytes": 2487048,
-   "sha256": "1979639872683459ed763e49d99256863459bdb527d7d130f8293ca1bfe58410",
-   "canon": "0a96a0c597089f322fcf72b6cbf1dfa464e089db76544129e7d1fc4dfb655107",
-   "source_stamp": "2026-12-08T15:58:03Z",
+   "bytes": 2489038,
+   "sha256": "96e6b737c644698717b931ba5adb70580180fc5658bf79f3f7c0750d41439066",
+   "canon": "4a30b146513da54a7f4c69ce6c4b48435b473a142e9d40f7092a143031b56968",
+   "source_stamp": "2026-12-08T16:01:05Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T15:58:03Z",
-    "generated_utc": "2026-12-08T15:58:03.927Z"
+    "updated_at": "2026-12-08T16:01:05Z",
+    "generated_utc": "2026-12-08T16:01:05.660Z"
    },
-   "content": "823e96f3c1e415f08b7d496655bf95d53fc85a964d728dd396e273bd46136fdf",
-   "stamp": "2026-12-08T15:58:03Z",
+   "content": "72ab09df1769321f9762173e4c25c055604ed44be219b239dffdad6c4f62388c",
+   "stamp": "2026-12-08T16:01:05Z",
    "stamp_field": "updated_at",
    "age_minutes": 3.6,
-   "coverage_records": 357,
+   "coverage_records": 361,
    "content_records": 178,
    "content_fields": {
     "minute": 86,
     "score_365_folded": 175,
     "events": 169
    },
-   "complete_ratio": 0.7927,
+   "complete_ratio": 0.7922,
    "clock_field": "minute",
    "photos": {
     "checked": 5615,
@@ -7558,20 +7521,20 @@
      ]
     }
    ],
-   "bytes": 227944,
-   "sha256": "8b6a9bcb0d3f453ee929a8960d44560f9d4e9d9161cc4d0e26fdaed751d2c8d2",
-   "canon": "ee7a51dceb4039c418404db490aca2dbf70be7c50b212fe93b2be28455e5e620",
-   "source_stamp": "2026-12-08T15:59:45Z",
+   "bytes": 229809,
+   "sha256": "43d0c38d43809433c85d39192679511b60d960cfa70652b64a4bddd0c95c21bc",
+   "canon": "57596e25f2aa34b506b85ad217034b80448c77276436b06bdbc5438398a66a52",
+   "source_stamp": "2026-12-08T16:02:43Z",
    "merged_keys": 0,
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-08T15:59:45Z",
-    "refreshed_at": "2026-12-08T15:59:45Z"
+    "updated_at": "2026-12-08T16:02:43Z",
+    "refreshed_at": "2026-12-08T16:02:43Z"
    },
-   "content": "216c8032b2c79ea6ef1839558d83b2885c19992781114503dc5ad490fac79594",
-   "stamp": "2026-12-08T15:59:45Z",
+   "content": "67277a95ef7c80f563eebaf07e5983bcbf05c4611f8f99abc796750b434cfc6c",
+   "stamp": "2026-12-08T16:02:43Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.9,
+   "age_minutes": 2.0,
    "coverage_records": 240,
    "content_records": 240,
    "content_fields": {
@@ -7624,7 +7587,7 @@
    "content": "c7c4adf0b233323a8d187a127936dbc921fbc110e3ce1844597be08c91c0b37f",
    "stamp": "2026-12-08T15:38:25Z",
    "stamp_field": "updated_at",
-   "age_minutes": 23.3,
+   "age_minutes": 26.3,
    "coverage_records": 3915,
    "content_records": 3915,
    "content_fields": {
@@ -7679,7 +7642,7 @@
    "content": "de658236d76f921c5abf4cac2032e67e86644b61e2a1371a0c165f0dd1c24302",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1139.0,
+   "age_minutes": 1142.0,
    "coverage_records": 70,
    "content_records": 66,
    "content_fields": {
@@ -7801,7 +7764,7 @@
    "content": "10c2f84cd82a521a52c16ea32b132ea613f0491d4eff26354ec37f311ea769e2",
    "stamp": "2026-12-08T15:58:47Z",
    "stamp_field": "updated_at",
-   "age_minutes": 2.9,
+   "age_minutes": 5.9,
    "coverage_records": 81,
    "content_records": 42,
    "content_fields": {
@@ -7940,10 +7903,10 @@
     {
      "check": "details_index_behind_centre",
      "count": 1,
-     "detail": "the details index says 2026-12-08T15:08:14Z and match_center.json says 2026-12-08T16:01:15Z, so the index is 53 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
+     "detail": "the details index says 2026-12-08T15:08:14Z and match_center.json says 2026-12-08T16:04:16Z, so the index is 56 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
      "sample": [
       "2026-12-08T15:08:14Z",
-      "2026-12-08T16:01:15Z"
+      "2026-12-08T16:04:16Z"
      ]
     },
     {
@@ -8099,7 +8062,7 @@
    "content": "2594452997233575840dd508882b61625dc2931cbc7e1f6e7b4191ce16cceb70",
    "stamp": "2026-12-08T15:08:14Z",
    "stamp_field": "updated_at",
-   "age_minutes": 53.5,
+   "age_minutes": 56.5,
    "coverage_records": 916,
    "content_records": 916,
    "content_fields": {
@@ -8201,7 +8164,7 @@
    "content": "49b3b1478f8df1908dc0cd164ab010faf7043886db1a9296b90f837389b8eabc",
    "stamp": "2026-12-08T15:38:25Z",
    "stamp_field": "updated_at",
-   "age_minutes": 23.3,
+   "age_minutes": 26.3,
    "coverage_records": 93,
    "content_records": 58,
    "content_fields": {
@@ -8269,7 +8232,7 @@
    "content": "2f68a9b8982b89862267bc0ab2f84838ef5afa6f04d98989b247c8997b7421d3",
    "stamp": "2026-12-08T15:40:08Z",
    "stamp_field": "updated_at",
-   "age_minutes": 21.6,
+   "age_minutes": 24.6,
    "coverage_records": 41,
    "content_records": 38,
    "content_fields": {
@@ -8324,7 +8287,7 @@
    "content": "818ce2224b123a5e4a80838eaef632ad2470ed483c0df9f17c5b0608e1fda08f",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2686.8,
+   "age_minutes": 2689.8,
    "coverage_records": 35,
    "content_records": 35,
    "content_fields": {
@@ -8562,7 +8525,7 @@
    "content": "88b87652164346663f38f9f8c5d84aec61b97072e4718337af63624b68e4f75a",
    "stamp": "2026-12-08T15:53:06Z",
    "stamp_field": "updated_at",
-   "age_minutes": 8.6,
+   "age_minutes": 11.6,
    "coverage_records": 401,
    "content_records": 371,
    "content_fields": {
@@ -8669,13 +8632,13 @@
   },
   "kickoff_map_provenance": {
    "status": "ok",
-   "records": 70,
-   "complete": 70,
+   "records": 67,
+   "complete": 67,
    "partial": 0,
    "empty": 0,
    "fields": {
-    "corroborated": 70,
-    "two_independent_sources": 70
+    "corroborated": 67,
+    "two_independent_sources": 67
    },
    "metrics": {},
    "errors": [],

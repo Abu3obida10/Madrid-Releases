@@ -32,6 +32,13 @@ from datetime import datetime, timezone
 STAMP_FIELDS = ("updated_at", "generated_at", "updated", "cycle_at")
 COLLECTIONS = ("matches", "items", "rows", "competitions", "alerts", "files", "teams", "events")
 EXEMPT = {"state.json"}
+# Owner 2026-12-08 (parent): health/ is the gate's own record, not a published feed. health.json says what
+# the last run found, baseline.json is the reference that run compared against, history.json is the series.
+# The guards run at 10:59:53Z "restored" health/baseline.json over a checkout nobody had touched: the new
+# baseline was on origin/main and the checkout was simply older, so the guard read a newer reference as a
+# regression and rewrote the measurement with an older one. A guard that repairs a file nobody rebuilt is
+# worse than no guard, because the line it prints looks like a real finding.
+EXEMPT_DIRS = ("health/",)
 MAX_REPORTS = 6      # per file, keep the message readable
 MAX_DEPTH = 8        # recursion guard on deep files
 ID_FIELDS = ("match_key", "id", "key", "file", "sha256", "competition_id", "name")
@@ -115,10 +122,29 @@ def live_json(path):
         return None
 
 
+def dirty_paths():
+    """The files this working tree has changed and not committed: what a rebuild leaves behind."""
+    r = sh("git", "status", "--porcelain")
+    return [line[3:].strip() for line in r.stdout.splitlines() if line.strip()]
+
+
 def main():
     sh("git", "fetch", "--quiet", "origin", "main")
     r = sh("git", "diff", "--name-only", "origin/main", "--", "*.json")
-    changed = [p for p in r.stdout.split() if p.endswith(".json") and p not in EXEMPT]
+    differ = [p for p in r.stdout.split() if p.endswith(".json") and p not in EXEMPT]
+    # Owner 2026-12-08 (parent): the guard's subject is a file this tree REBUILT, and a rebuild is an
+    # uncommitted change. Diffing against origin/main asks a different question - "does this tree match the
+    # newest published commit" - and every lane push makes the answer no, so the guard repaired files nobody
+    # had touched (health/baseline.json at 10:59:53Z, three data files at 11:01Z) and printed it as a
+    # regression. The subject is now the uncommitted set; the live copy it is compared with is still
+    # origin/main's, so the rule itself is unchanged.
+    changed = [p for p in dirty_paths()
+               if p.endswith(".json") and p not in EXEMPT and not p.startswith(EXEMPT_DIRS)]
+    if not changed:
+        print("GUARD: nothing to check - no uncommitted change to a published json file (health/ and "
+              "state.json are the gate's own record, never a feed); %d json file(s) differ from origin/main "
+              "because this checkout is behind" % len(differ))
+        return 0
     allow = {}
     for item in os.environ.get("GUARD_ALLOW", "").split(","):
         item = item.strip()

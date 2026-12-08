@@ -53,47 +53,6 @@ def _one(keys):
     return None, sorted(keys)
 
 
-def bind(rows, feed, centre=None):
-    by_ys = {str(m.get('ys_match_id')): m for m in (feed or {}).get('matches') or [] if m.get('ys_match_id')}
-    idx = pair_index(feed, centre)
-    bound, unbound = [], []
-    for r in rows:
-        rec = {'date_cairo': r.get('date_cairo'), 'kickoff_utc': r.get('kickoff_utc'),
-               'home': r.get('home'), 'away': r.get('away'), 'comp': r.get('comp'),
-               'ys_match_id': r.get('ys_match_id')}
-        ys = r.get('ys_match_id')
-        ch = by_ys.get(str(ys)) if ys else None
-        if ch is not None and ch.get('match_key'):
-            rec['match_key'] = ch['match_key']
-            rec['key_source'] = 'ys_match_id %s' % ys
-            rec['kickoff_differs'] = bool(ch.get('kickoff_utc') and r.get('kickoff_utc')
-                                          and str(ch['kickoff_utc']) != str(r['kickoff_utc']))
-            bound.append(rec)
-            continue
-        hname = str(r.get('home') or '').strip()
-        aname = str(r.get('away') or '').strip()
-        key, cand = _one(idx.get((hname, aname)))
-        if key:
-            rec['match_key'] = key
-            rec['key_source'] = 'club pair, exact'
-            rec['kickoff_differs'] = False
-            bound.append(rec)
-            continue
-        why = []
-        if not ys:
-            why.append('no ys_match_id on the row')
-        if not key:
-            why.append('pair %r v %r %s' % (hname, aname,
-                                            ('matches %d keys in the tree, none chosen: %s'
-                                             % (len(cand), ', '.join(cand))) if cand
-                                            else 'is on no row in the tree'))
-        rec['unbound_reason'] = '; '.join(why)
-        if cand:
-            rec['key_candidates'] = cand
-        unbound.append(rec)
-    return bound, unbound
-
-
 def bind_in_order(rows, feed, centre=None):
     """One record per input row, in input order: a row is either bound or carries its reason."""
     by_ys = {str(m.get('ys_match_id')): m for m in (feed or {}).get('matches') or [] if m.get('ys_match_id')}

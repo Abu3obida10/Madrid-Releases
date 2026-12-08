@@ -67,5 +67,26 @@ class Bind(unittest.TestCase):
         self.assertEqual(stats["by_source"]["club pair"], 1)
 
 
+class OneRuleOneFunction(unittest.TestCase):
+    """Owner 2026-12-08 (parent): bind() and bind_in_order() were the same rule written twice. Production called
+    one of them and the other was dead - and a dead copy of a rule still reads as the rule, so the next person to
+    change the binding would have had two places to change and no way to see which one runs. One calculation, one
+    function, production calls it, the test exercises it.
+    """
+
+    def test_the_module_has_one_binder(self):
+        self.assertTrue(hasattr(B, "bind_in_order"), "the binder production calls is gone")
+        self.assertFalse(hasattr(B, "bind"),
+                         "a second binder is back: production calls bind_in_order, so this one cannot be live")
+
+    def test_apply_and_the_binder_agree_row_by_row(self):
+        doc = {"matches": [row("جنوى", "تورينو"), row("بازل", "سيرفيت"), row("أ", "ب")]}
+        recs = B.bind_in_order(doc["matches"], FEED)
+        B.apply(doc, FEED)
+        for r, rec in zip(doc["matches"], recs):
+            self.assertEqual(r.get("match_key"), rec.get("match_key"))
+            self.assertEqual(r.get("unbound_reason"), rec.get("unbound_reason"))
+
+
 if __name__ == "__main__":
     unittest.main()

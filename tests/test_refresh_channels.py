@@ -75,5 +75,33 @@ class DayLayerFreshness(unittest.TestCase):
         self.assertTrue(R.day_layer_window_is_current([], '2026-12-08'))
 
 
+class ChannelStateReadsItsOwnBroadcasts(unittest.TestCase):
+    """Owner 2026-12-09 (parent): a row may not say `not_yet` while its own `broadcasts` names a channel.
+
+    The published row `2026-12-09|20:00|ys:316652|ys:102035` carried `channel_state: not_yet`,
+    `channel_kind: none`, `pairs: []` and a real tv broadcast «المغربية الرياضية» at the same time: the state
+    was computed from `pairs` alone, so a channel that arrived on the broadcast layer left the row
+    contradicting itself. These cases pin the state and the kind to the row's own evidence in both layers.
+    """
+
+    def test_a_broadcast_with_no_pair_is_announced(self):
+        m = {'match_key': 'k', 'pairs': [],
+             'broadcasts': [{'channel': 'المغربية الرياضية', 'channel_id': 'arryadia', 'channel_kind': 'tv'}]}
+        self.assertEqual(R.channel_state_of(m), 'announced')
+
+    def test_the_row_kind_comes_from_the_broadcast_when_there_is_no_pair(self):
+        feed = {'matches': [{'match_key': 'k', 'pairs': [], 'channel_kind': 'none',
+                             'broadcasts': [{'channel': 'المغربية الرياضية', 'channel_kind': 'tv'}]}]}
+        R.fill_channel_kinds(feed)
+        self.assertEqual(feed['matches'][0]['channel_kind'], 'tv')
+
+    def test_a_row_with_nothing_still_says_not_yet(self):
+        self.assertEqual(R.channel_state_of({'pairs': [], 'broadcasts': []}), 'not_yet')
+
+    def test_an_announced_row_with_no_broadcast_is_unchanged(self):
+        # the pre-existing shape: a pair names the channel, broadcasts may be empty
+        self.assertEqual(R.channel_state_of({'pairs': [{'channel': 'beIN 1'}], 'broadcasts': []}), 'announced')
+
+
 if __name__ == '__main__':
     unittest.main()

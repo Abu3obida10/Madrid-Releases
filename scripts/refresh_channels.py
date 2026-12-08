@@ -276,6 +276,13 @@ def load_rights():
         return {}
 
 
+def _broadcast_name(b):
+    """The channel a broadcast entry names, or '' - one reader for the field names the layers use."""
+    if not isinstance(b, dict):
+        return ''
+    return str(b.get('channel') or b.get('channel_name_ar') or b.get('name') or '').strip()
+
+
 def channel_state_of(m, rights=None):
     """announced / none / expected / not_yet, decided from the row's own evidence. Never from a guess.
 
@@ -283,6 +290,13 @@ def channel_state_of(m, rights=None):
     that broadcaster. Which numbered channel carries it is not derivable and is never written.
     """
     if any((p.get('channel') or '').strip() for p in m.get('pairs') or []):
+        return 'announced'
+    # Owner 2026-12-09 (parent): the row `2026-12-09|20:00|ys:316652|ys:102035` said `channel_state: not_yet`
+    # while its own `broadcasts` carried «المغربية الرياضية» (kind tv) - the state was computed from `pairs`
+    # alone, so a channel that arrived on the broadcast layer and not on the pair layer left the row
+    # contradicting itself. The state is decided from the row's own evidence in both layers now, and a named
+    # broadcast is an announcement, whatever layer it arrived on.
+    if any(_broadcast_name(b) for b in m.get('broadcasts') or []):
         return 'announced'
     if m.get('no_broadcast') is True or m.get('channel_none_source'):
         return 'none'
@@ -416,6 +430,14 @@ def fill_channel_kinds(feed):
                 else:
                     filled += 1
                 b['channel_kind'] = want
+        # Owner 2026-12-09 (parent): the row's kind came from the primary pair only, so a row whose channel
+        # arrived on the broadcast layer kept `channel_kind: none` beside a real tv broadcast. The row's kind is
+        # the primary pair's kind, and the primary broadcast's when there is no pair.
+        if not primary:
+            for b in m.get('broadcasts') or []:
+                if b.get('channel') and b.get('channel_kind') and b['channel_kind'] != 'unknown':
+                    primary = b['channel_kind']
+                    break
         # the row's own kind is the primary pair's kind: a stale one on the row is the same defect one level up
         if primary and primary != m.get('channel_kind'):
             if m.get('channel_kind'):

@@ -216,6 +216,24 @@ TICKS = os.path.join(ROOT, 'live_ticks.json')
 # Owner 2026-12-08 (parent): a tick is keyed by the fixture and nothing else. The published file carried `k1` and
 # `k3` - development keys that are not matches - and merging rows into the file kept them and their header alive.
 # Anything that is not date|time|ys:x|ys:y never enters the map, and the keys already in it are filtered on read.
+MINUTE_HEAD = re.compile(r'^\s*(\d{1,3})')
+
+
+def tick_minute(value):
+    """The minute as a number, or None. `minute` is a number field and the app reads it as one.
+
+    Owner 2026-12-08 (parent): 33 rows carried Arabic text in `minute` («انتهت المباراة»), and a string in a numeric
+    field is a wrong render or a crash on the screen. A state belongs in `status`, which already carries FT/LIVE/NS;
+    the printed text is kept beside it in `minute_text` for anything that wants to show it.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    m = MINUTE_HEAD.match(str(value or ''))
+    return int(m.group(1)) if m else None
+
+
 TICK_KEY = re.compile(r'^\d{4}-\d{2}-\d{2}\|\d{1,2}:\d{2}\|ys:\d+\|ys:\d+$')
 TICK_STATUS = {'finished': 'FT', 'live': 'LIVE', 'not_started': 'NS', 'postponed': 'POSTPONED'}
 TICK_TEXT = {'FT': 'Ended', 'LIVE': 'Live', 'NS': 'Not started', 'POSTPONED': 'Postponed'}
@@ -249,7 +267,7 @@ def write_ticks(rows, now, read_error=None):
             e['status_text'] = TICK_TEXT.get(status)
             e.setdefault('status_source', 'live_job')
         if r.get('minute'):
-            e['minute'] = r.get('minute')
+            e['minute'] = tick_minute(r.get('minute'))
             e['minute_text'] = r.get('minute')
             e['minute_at'] = stamp
         for src, dst in (('score_home', 'home_goals'), ('score_away', 'away_goals')):

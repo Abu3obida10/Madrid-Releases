@@ -1825,7 +1825,9 @@ def annotate_score_source_state(rows):
     sourced - the row names a source and carries the page it was read from, so the value can be checked.
     unverified - there is a value and no page behind it: six finished rows on 2026-12-08 could not be checked against
     any source at all, and 'none' would have read as "this match has no score" instead of "nobody can prove this one".
-    none - the row carries no score.
+    none - the row carries no score, and the field says nothing: the value is null. A row used to spell it 'none',
+    which is a word where a missing value belongs - a reader asking "does this row have a score" has to know the word
+    to answer, and the field then carries a claim that looks like data.
     The live lane's own word for its source is left alone: it also appears in match_details.json, so renaming it there
     would change two files in one commit for a distinction that belongs on the centre's row.
     """
@@ -1833,13 +1835,13 @@ def annotate_score_source_state(rows):
     for rec in rows:
         sc = rec.get('score') if isinstance(rec.get('score'), dict) else {}
         if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
-            rec['score_source_state'] = 'none'
+            rec['score_source_state'] = None
         elif sc.get('verified_url') or rec.get('source_url') \
                 or (rec.get('score_verification') or {}).get('agrees'):
             rec['score_source_state'] = 'sourced'
         else:
             rec['score_source_state'] = 'unverified'
-        counts[rec['score_source_state']] += 1
+        counts[rec['score_source_state'] or 'none'] += 1
     print('score_source_state: sourced=%d unverified=%d none=%d'
           % (counts['sourced'], counts['unverified'], counts['none']))
     return counts

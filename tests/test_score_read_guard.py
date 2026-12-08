@@ -321,10 +321,13 @@ class TheScoreSaysWhetherItCanBeChecked(unittest.TestCase):
         C.annotate_score_source_state([rec])
         self.assertEqual(rec['score_source_state'], 'unverified')
 
-    def test_a_row_with_no_score_is_none(self):
+    def test_a_row_with_no_score_says_nothing(self):
+        # Owner 2026-12-08 (parent): the absence of a score is null, not the word 'none'. The field carried a value
+        # that looked like data on 8 published rows, so a reader asking "does this row have a score" had to know the
+        # word to answer. This test held the old spelling and is updated with the decision, not loosened.
         rec = {'match_key': 'k', 'status': 'not_started'}
         C.annotate_score_source_state([rec])
-        self.assertEqual(rec['score_source_state'], 'none')
+        self.assertIsNone(rec['score_source_state'])
 
 
 class AScoreWithNoSourceGetsThePageThatProvesIt(unittest.TestCase):

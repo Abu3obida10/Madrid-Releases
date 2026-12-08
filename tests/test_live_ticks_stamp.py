@@ -228,7 +228,10 @@ class OnlyFixtureKeys(unittest.TestCase):
         with open(path, encoding='utf-8') as f:
             doc = json.load(f)
         self.assertEqual(sorted(doc['matches']), ['2026-12-08|15:00|ys:1|ys:2', '2026-12-08|18:00|ys:3|ys:4'])
-        self.assertEqual(doc['matches']['2026-12-08|18:00|ys:3|ys:4']['minute'], '22')
+        # Owner 2026-12-08 (parent): minute is a number the app parses, so the tick carries 22, not '22'. The
+        # printed form lives in minute_text.
+        self.assertEqual(doc['matches']['2026-12-08|18:00|ys:3|ys:4']['minute'], 22)
+        self.assertEqual(doc['matches']['2026-12-08|18:00|ys:3|ys:4']['minute_text'], '22')
 
 
 class TheSuiteDoesNotWriteTheRepoFile(unittest.TestCase):

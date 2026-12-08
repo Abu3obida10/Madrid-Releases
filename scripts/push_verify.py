@@ -12,6 +12,7 @@ usage: python3 scripts/push_verify.py --files match_center.json state.json [--co
 """
 import argparse
 import hashlib
+import os
 import subprocess
 import sys
 
@@ -36,6 +37,16 @@ def main():
     ap.add_argument("--files", nargs="+", required=True)
     ap.add_argument("--commit", default="HEAD")
     a = ap.parse_args()
+    # 2026-12-08 (parent): handed a directory, blob_sha returned a hash of git's tree listing and tree_sha
+    # returned None because open() cannot read a directory, so the guard printed `pushed <hash>  built absent`
+    # and failed - six times in eleven hours, unconditionally, on every run that passed it match_details. It read
+    # as "a merge changed a generated file" and it was the guard that could not read the path it was given.
+    dirs = [p for p in a.files if os.path.isdir(p)]
+    if dirs:
+        print('PUSH VERIFY FAILED: this guard compares files, not directories')
+        for p in dirs:
+            print('  %-28s is a directory - name the file inside it (for example %s/index.json)' % (p, p))
+        return 1
     bad = []
     for p in a.files:
         c, t = blob_sha(a.commit, p), tree_sha(p)

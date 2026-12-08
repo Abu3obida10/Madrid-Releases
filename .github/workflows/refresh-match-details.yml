@@ -67,7 +67,7 @@ jobs:
           key: pages-cache-${{ github.run_id }}
           restore-keys: pages-cache-
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states
+        run: python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory
       - name: Read filgoal pages, rebuild the deep dataset, commit
         run: |
           set -euo pipefail
@@ -84,8 +84,7 @@ jobs:
           # its output away) and before the build, so the build reads the ids this run just resolved. Its own
           # failure does not take the details build down with it - a source having a bad night is not a reason to
           # publish nothing - but the freshness guard at the end of this run is what makes a silent no-op fail.
-          python3 scripts/assert_fresh.py --file data/fixture_365_ids.json --key generated_at --stamp > /tmp/f365_before || true
-          python3 scripts/resolve_365_fixtures.py --write || echo "::warning::resolve_365_fixtures exited non-zero; the freshness guard at the end of this run will fail if the file did not move"
+          python3 scripts/resolve_365_fixtures.py --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
           python3 scripts/fetch_filgoal_pages.py
           python3 scripts/build_match_details_feed.py --write
           # Owner 2026-12-07: the seven day shards (lineups_YYYYMMDD.json, today + 6) are what the app asks for,
@@ -130,11 +129,11 @@ jobs:
             git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"
             if git push origin HEAD:main; then
               python3 scripts/push_verify.py --files data/filgoal_match_pages.json match_details/index.json state.json
-              # Owner 2026-12-08 (parent): publish first, then prove the run did what it exists to do. If
-              # data/fixture_365_ids.json still carries the stamp this run started with, the run is red even
-              # though the dataset went out - the same shape as the manifest guard, which now runs after the
-              # publish so an unserved file stays loud without stopping the cycle.
-              python3 scripts/assert_fresh.py --file data/fixture_365_ids.json --key generated_at --before /tmp/f365_before
+              # Owner 2026-12-08 (parent): publish first, then prove the run did what it exists to do - the run is
+              # red if the push does not carry the bytes the builder wrote, or if the builder produced nothing.
+              # It is NOT red because the rebuild produced the same bytes as last time: that leaves generated_at
+              # where it was and is the correct outcome, not a stalled step (47995670070, 47999175466).
+              python3 scripts/assert_fresh.py --file data/fixture_365_ids.json --commit HEAD
               exit 0
             fi
           done

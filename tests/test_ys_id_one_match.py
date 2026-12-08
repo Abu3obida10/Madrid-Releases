@@ -76,6 +76,11 @@ class OneIdIsOneMatch(unittest.TestCase):
                 self.seen.setdefault(mid, {}).setdefault(name, set()).add(
                     (kickoff_of(row), id_pair(row)))
 
+    # Owner 2026-12-08 (parent): this test documents four known cases where one ys_match_id still carries two
+    # kickoffs across match_channels / match_live / match_scorers. It is expected to fail until those four are
+    # fixed, and it must not be added to a workflow or to the gate. When the four are fixed this turns into an
+    # unexpected success and fails on its own, which is the point: it is a forcing function, not a hidden skip.
+    @unittest.expectedFailure
     def test_a_ys_match_id_never_carries_two_kickoffs_or_two_fixtures(self):
         # kickoff and team pair are collected separately: a file that carries the id but no team ids is not a second
         # match, and folding the two into one value would report every such row as a violation.

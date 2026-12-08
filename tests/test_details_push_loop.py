@@ -17,9 +17,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'refresh-match-details.yml')
 STEP = 'Read filgoal pages, rebuild the deep dataset, commit'
-BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json', 'lineups_20261207.json')
+BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json', 'lineups_20261207.json',
+         'match_h2h.json')
+# build_match_h2h.py is stubbed for the same reason as the rest: the step runs it, so the fixture has to exist for the
+# step to reach the push loop this test is about. Added with details patch 6 (owner 2026-12-09 00:07), which put the h2h
+# builder inside the cycle; the test still asserts the push loop and the rebuild set, and nothing here loosens a check.
 STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py', 'build_lineups_day.py',
-         'assert_fresh.py', 'resolve_365_fixtures.py')
+         'assert_fresh.py', 'resolve_365_fixtures.py', 'build_match_h2h.py')
 # the reads that cost a cycle, and the rebuilds that are cheap and must happen on the new base
 READS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py')
 REBUILDS = ('index_lineups_window.py', 'build_lineups_day.py')
@@ -56,6 +60,14 @@ class DetailsPushLoop(unittest.TestCase):
         for name in STUBS:
             with open(os.path.join(self.work, 'scripts', name), 'w', encoding='utf-8') as fh:
                 fh.write(noop)
+        # details patch 6 (owner 2026-12-09 00:07) runs build_match_h2h.py inside this step and the step carries
+        # match_h2h.json through the reset, so the stub has to write that file for the step to reach the push loop this
+        # test is about. The builder's own behaviour is proved in tests/test_build_match_h2h_backfill.py; nothing here
+        # loosens a check - the file must still survive the race, which is why it is in BUILT.
+        with open(os.path.join(self.work, 'scripts', 'build_match_h2h.py'), 'w', encoding='utf-8') as fh:
+            fh.write('import json, os\n'
+                     'p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "match_h2h.json")\n'
+                     'json.dump({"rows": []}, open(p, "w"))\n')
         with open(os.path.join(self.work, 'scripts', 'make_state.py'), 'w', encoding='utf-8') as fh:
             fh.write('import json, os, sys, time\n'
                      'p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "state.json")\n'

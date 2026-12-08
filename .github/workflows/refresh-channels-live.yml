@@ -60,10 +60,16 @@ jobs:
             echo "::warning::CHANNELS LANE: day listing FAILED at $(date -u +%H:%M:%SZ)"
           fi
           echo "CHANNELS LANE: starting refresh_channels.py at $(date -u +%H:%M:%SZ)"
+          # 2026-12-08 (parent): this used to be a warning, so a merge that threw published 496 rows with 331
+          # fixtures missing and the run was green for days. The build still publishes what it computed (the file is
+          # complete and consistent), but the step now ENDS red: every exit below returns this code, and the
+          # push-race exit keeps its own 1.
+          REFRESH_RC=0
           if python3 scripts/refresh_channels.py; then
             echo "CHANNELS LANE: refresh_channels.py COMPLETED at $(date -u +%H:%M:%SZ)"
           else
-            echo "::warning::CHANNELS LANE: refresh_channels.py FAILED at $(date -u +%H:%M:%SZ); the guard decides publishability"
+            REFRESH_RC=1
+            echo "::error::CHANNELS LANE: refresh_channels.py FAILED at $(date -u +%H:%M:%SZ); published what it computed, step will end red"
           fi
           # the fill the channels lane leaves in data/channel_fill.json is applied on every run (2026-12-07: it
           # sat unread, so its work never reached a screen); a failure here is a warning, not a stopped lane
@@ -101,7 +107,7 @@ jobs:
           # the third line could run - the whole channels lane never published again (run 79, exit 128).
           # One line, no continuation: nothing to mis-escape.
           git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json pipeline/ys_day_layer.json 2>/dev/null || git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json
-          if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish"; exit 0; fi
+          if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish"; exit $REFRESH_RC; fi
           git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
           # 2026-12-08 (parent): the carry across the reset below was a hand-written list of four files, and a
           # list is exactly how two generated files were thrown away before the commit while the job went green
@@ -131,9 +137,9 @@ jobs:
             python3 scripts/make_state.py >/dev/null 2>&1
             git add match_channels.json fixture_layer.json channel_ys_layer.json state.json data/kickoff_reread_queue.json pipeline/ys_day_layer.json 2>/dev/null || true
             git add pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json 2>/dev/null || true
-            if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish on attempt $i"; exit 0; fi
+            if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish on attempt $i"; exit $REFRESH_RC; fi
             git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
-            if git push origin HEAD:main; then echo "CHANNELS LANE: pushed on attempt $i"; exit 0; fi
+            if git push origin HEAD:main; then echo "CHANNELS LANE: pushed on attempt $i"; exit $REFRESH_RC; fi
             echo "CHANNELS LANE: push raced, rebuilding on the newest main in $((i*5))s"
             sleep $((i*5))
           done

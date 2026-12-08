@@ -384,7 +384,10 @@ def day_layer_window_is_current(window, today):
     would append fixtures whose kickoff has passed while carrying yesterday's generated_at - a stale file that looks
     fresh. A layer whose window does not contain today is skipped loudly and left in place as evidence.
     """
-    if not (window and len(window) == 2):
+    # 2026-12-08 (parent): the committed layer carried `window: 2` (a day count, not a pair), len() of it raised
+    # TypeError, the broad except below swallowed it and the lane published 496 rows with 331 fixtures never
+    # merged, green, for days. Anything that is not a two-entry list is "no window to judge".
+    if not (isinstance(window, (list, tuple)) and len(window) == 2):
         return True  # no window to judge: the merge path reports the file as absent or malformed
     return str(window[0]) <= today <= str(window[1])
 
@@ -455,6 +458,10 @@ def main(argv):
     # fixture is born in this file, and the projection carries it into the centre. Append only, never overwrite, never
     # re-key, and one invalid row refuses the whole layer (fixture_layer_merge.py). Three numbers every run, so a quiet
     # layer is visible. Owner 2026-12-07.
+    _fl_error = None
+    _fl = {}
+    _dl = {}
+    _rows_before = len(feed.get('matches') or [])
     try:
         import fixture_layer_merge
         _fl = fixture_layer_merge.merge_from_repo(feed)
@@ -464,8 +471,9 @@ def main(argv):
                  ' (no layer this cycle)' if _fl.get('absent') else ''))
         for _p in (_fl.get('problems') or [])[:10]:
             print('  fixture layer refused: %s' % _p)
-    except Exception as e:  # a broken layer must not stop the channel refresh that was already computed
-        print('fixture layer not merged: %s' % e)
+    except Exception as e:  # the refresh still writes what it computed; the run fails at the end, see the return
+        _fl_error = e
+        print('fixture layer not merged: %s: %s' % (type(e).__name__, e))
     # The day-listing reader (scripts/ys_day_fixtures.py) appends the fixtures the forward walk cannot key from a
     # name: it reads the two ys ids off the listing row itself. Same contract, same validated append path, its own
     # file. It runs before the channel_state loop below, so a fixture it creates is decided with every other row.
@@ -498,7 +506,7 @@ def main(argv):
                 print('  day layer refused: %s' % _p)
     except Exception as e:  # the refresh still finishes and still writes; the run fails at the end, see the return
         _dl_error = e
-        print('day layer not merged: %s' % e)
+        print('day layer not merged: %s: %s' % (type(e).__name__, e))
     rights = load_rights()
     for m in feed['matches']:
         st = channel_state_of(m, rights)
@@ -609,6 +617,25 @@ def main(argv):
     except Exception as e:  # a broken derive must not lose the channel rows that were just written
         print('satellite derive failed: %s' % e)
     print(json.dumps(report, ensure_ascii=False, indent=1))
+    # One line every run, so a quiet merge is explained by the log. Owner 2026-12-08 (parent).
+    _layer_rows = 0
+    try:
+        _layer_rows = len(json.load(open(os.path.join(ROOT, 'pipeline', 'ys_day_layer.json'),
+                                         encoding='utf-8')).get('rows') or [])
+    except Exception:
+        _layer_rows = 0
+    _merge_rc = 1 if (_dl_error is not None or _fl_error is not None) else 0
+    _written = len(feed.get('matches') or [])
+    _day_seen = (_dl.get('appended', 0) + _dl.get('skipped', 0) + _dl.get('refused', 0)) if _dl else 0
+    print('refresh_channels counters: channels rows %d (was %d) | day layer fixtures %d (accounted %d) | '
+          'written %d | merge rc %d' % (_written, _rows_before, _layer_rows, _day_seen, _written, _merge_rc))
+    if _fl_error is not None:
+        print('::error::fixture layer not merged - %s: %s' % (type(_fl_error).__name__, _fl_error))
+        return 1
+    if _dl and not _dl.get('absent') and _layer_rows and _day_seen < _layer_rows:
+        print('::error::day layer has %d rows and the merge accounted for %d (appended+skipped+refused): rows went '
+              'missing between the layer and the file' % (_layer_rows, _day_seen))
+        return 1
     if _dl_error is not None:
         # Owner 2026-12-08 (parent): a swallowed exception here is how six green runs published a channels file with
         # none of the day layer's fixtures in it. The file on disk is complete and consistent - every row that was

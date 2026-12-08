@@ -602,76 +602,12 @@ def apply_lane(live, lane, now_iso):
     return changed
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--input'); ap.add_argument('--url', default=DEFAULT_URL)
-    ap.add_argument('--root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    a = ap.parse_args()
-    try:
-        if a.input:
-            raw = open(a.input, 'rb').read()
-        else:
-            req = urllib.request.Request(a.url, headers={'User-Agent': 'MadridTV-personal-app'})
-            raw = urllib.request.urlopen(req, timeout=30).read()
-        lane = json.loads(raw)
-    except Exception as e:
-        print('lane unreadable:', e); return 2
-    # Owner 2026-12-08 (parent): the sanitiser runs once, here, in front of both publish paths. It used to sit
-    # after the paused branch, so a paused run published the raw lane and a source's -1 goal reached the served
-    # file - the one thing this function exists to make impossible. One call, moved earlier, not a second copy
-    # inside the branch: two publish paths are why the hole existed, and two sanitisers would keep it.
-    refused = sanitise_lane(lane)
-    moved_keys, kept_keys, missing_keys = translate_lane_keys(lane, a.root)
-    if moved_keys or missing_keys:
-        print('live keys: %d translated through key_map, %d published as they were (%d not in the map)'
-              % (moved_keys, kept_keys, len(missing_keys)))
-    if refused:
-        print('refused %d negative goal value(s) at the writer' % refused)
-    if lane.get('paused') or not lane.get('matches'):
-        # Owner 2026-12-08 (parent): a paused lane used to leave the previous snapshot on disk untouched, and that
-        # snapshot kept its own paused=false and age_s=1 from the last tick. So the served file said the lane was
-        # running while it had been standing still since 23:13Z, and anything reading the file's own fields believed
-        # it. The paused path now publishes a paused snapshot: paused=true, stamped now, the rows carried as they
-        # are. match_live.json is not touched on this path - three other lanes write it and it is not this file's.
-        if lane.get('matches'):
-            lane['paused'] = True
-            lane['generated_utc'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-            ch2, stamp2 = save_feed(os.path.join(a.root, 'live_ticks.json'), lane)
-            print('lane paused: live_ticks published as paused with %d row(s) carried | changed %s | marker %s'
-                  % (len(lane.get('matches') or {}), ch2, stamp2))
-        else:
-            print('lane paused or empty, files untouched')
-        return 2
-    if not a.input:
-        try:
-            nf = resolve_goal_names(lane)
-            print('scorer names filled:', nf)
-            if nf:
-                raw = json.dumps(lane, ensure_ascii=False).encode('utf8')
-        except Exception as e:
-            print('name resolve skipped:', e)
-    now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    p = os.path.join(a.root, 'match_live.json')
-    live = json.load(open(p, encoding='utf8'))
-    try:
-        _chrows = list(json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
-    except Exception as e:
-        print('match_channels unavailable for appends:', e)
-        _chrows = []
-    # appends run before apply_lane so a freshly appended row takes its status, minute and score from the same tick
-    # through the same mapping every existing row uses: there is no second copy of that mapping here
-    append_missing(live, lane, now, _chrows)
-    preseed_upcoming(live, now, _chrows)
-    n = apply_lane(live, lane, now)
-    # 2026-12-06 (parent 04:10Z): a row's identity is (date, home_id, away_id), not match_key. The app joins
-    # the live lane onto a card by that triple, and match_live's keys are a different string shape from
-    # match_channels' (slug|slug vs hash|hash): 0 of 284 keys are shared, so a key join finds nothing at all.
-    # The ys ids are already on the row; publish them under the names the app uses. Never invent one - a row
-    # without an id keeps null and is counted, because a guessed identity is worse than none.
+def finish_rows(live, root):
+    """Identity, key shape, canon and channel ids for every row, the same steps for a normal run and a paused one."""
     no_id = 0
     feed_by = {}
     try:
-        feed_by = {m.get('match_key'): m for m in json.load(open(os.path.join(a.root, 'match_channels.json'),
+        feed_by = {m.get('match_key'): m for m in json.load(open(os.path.join(root, 'match_channels.json'),
                                                                  encoding='utf8')).get('matches') or []}
     except Exception as e:
         print('feed unavailable for ids:', e)
@@ -679,7 +615,7 @@ def main():
     # no live row joined the centre by its own key. The rows move to the channel row's current key here, in the writer,
     # and the retired key stays on the row as rekeyed_from. Only the key changes: no time, status, score, canon or id.
     try:
-        _ch = list(json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
+        _ch = list(json.load(open(os.path.join(root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
     except Exception as e:
         print('feed unavailable for re-keying:', e)
         _ch = []
@@ -725,6 +661,93 @@ def main():
     # logo for a match in progress. The id is resolved from the registry here, on every mirror run, and a name that
     # does not resolve keeps the reason on the row.
     R.add_channel_ids(live.get('rows') or [])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--input'); ap.add_argument('--url', default=DEFAULT_URL)
+    ap.add_argument('--root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    a = ap.parse_args()
+    try:
+        if a.input:
+            raw = open(a.input, 'rb').read()
+        else:
+            req = urllib.request.Request(a.url, headers={'User-Agent': 'MadridTV-personal-app'})
+            raw = urllib.request.urlopen(req, timeout=30).read()
+        lane = json.loads(raw)
+    except Exception as e:
+        print('lane unreadable:', e); return 2
+    # Owner 2026-12-08 (parent): the sanitiser runs once, here, in front of both publish paths. It used to sit
+    # after the paused branch, so a paused run published the raw lane and a source's -1 goal reached the served
+    # file - the one thing this function exists to make impossible. One call, moved earlier, not a second copy
+    # inside the branch: two publish paths are why the hole existed, and two sanitisers would keep it.
+    refused = sanitise_lane(lane)
+    moved_keys, kept_keys, missing_keys = translate_lane_keys(lane, a.root)
+    if moved_keys or missing_keys:
+        print('live keys: %d translated through key_map, %d published as they were (%d not in the map)'
+              % (moved_keys, kept_keys, len(missing_keys)))
+    if refused:
+        print('refused %d negative goal value(s) at the writer' % refused)
+    if lane.get('paused') or not lane.get('matches'):
+        # Owner 2026-12-08 (parent): a paused lane used to leave the previous snapshot on disk untouched, and that
+        # snapshot kept its own paused=false and age_s=1 from the last tick. So the served file said the lane was
+        # running while it had been standing still since 23:13Z, and anything reading the file's own fields believed
+        # it. The paused path now publishes a paused snapshot: paused=true, stamped now, the rows carried as they
+        # are. match_live.json is not touched on this path - three other lanes write it and it is not this file's.
+        if lane.get('matches'):
+            lane['paused'] = True
+            lane['generated_utc'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+            ch2, stamp2 = save_feed(os.path.join(a.root, 'live_ticks.json'), lane)
+            print('lane paused: live_ticks published as paused with %d row(s) carried | changed %s | marker %s'
+                  % (len(lane.get('matches') or {}), ch2, stamp2))
+        else:
+            print('lane paused or empty, files untouched')
+        # Owner 2026-12-08 (parent 12:24Z): this branch returned before preseed_upcoming, so while nothing was in
+        # play no row was ever added for a fixture about to kick off, and the row only appeared after the lane's
+        # first tick: the 11:00Z Iraqi fixtures were absent at 10:23Z, 37 minutes before kickoff, and the four
+        # Egyptian matches of the day were not in the file at all. Pre-seeding is additive and needs no tick, so it
+        # runs here too. Nothing else in match_live.json changes on this path, and nothing is written when no
+        # fixture is inside the hour.
+        try:
+            _p = os.path.join(a.root, 'match_live.json')
+            _live = json.load(open(_p, encoding='utf8'))
+            _ch = list(json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
+            _now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            if preseed_upcoming(_live, _now, _ch):
+                finish_rows(_live, a.root)
+                _live['updated_at'] = _now
+                chp, stp = save_feed(_p, _live)
+                print('paused: match_live preseeded | changed %s | marker %s' % (chp, stp))
+        except Exception as e:
+            print('paused: preseed skipped:', e)
+        return 2
+    if not a.input:
+        try:
+            nf = resolve_goal_names(lane)
+            print('scorer names filled:', nf)
+            if nf:
+                raw = json.dumps(lane, ensure_ascii=False).encode('utf8')
+        except Exception as e:
+            print('name resolve skipped:', e)
+    now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    p = os.path.join(a.root, 'match_live.json')
+    live = json.load(open(p, encoding='utf8'))
+    try:
+        _chrows = list(json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
+    except Exception as e:
+        print('match_channels unavailable for appends:', e)
+        _chrows = []
+    # appends run before apply_lane so a freshly appended row takes its status, minute and score from the same tick
+    # through the same mapping every existing row uses: there is no second copy of that mapping here
+    append_missing(live, lane, now, _chrows)
+    preseed_upcoming(live, now, _chrows)
+    n = apply_lane(live, lane, now)
+    # 2026-12-06 (parent 04:10Z): a row's identity is (date, home_id, away_id), not match_key. The app joins
+    # the live lane onto a card by that triple, and match_live's keys are a different string shape from
+    # match_channels' (slug|slug vs hash|hash): 0 of 284 keys are shared, so a key join finds nothing at all.
+    # The ys ids are already on the row; publish them under the names the app uses. Never invent one - a row
+    # without an id keeps null and is counted, because a guessed identity is worse than none.
+    finish_rows(live, a.root)
     ch, stamp = save_feed(p, live)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file

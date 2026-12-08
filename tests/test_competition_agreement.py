@@ -61,12 +61,27 @@ class ABucketIsNotACompetition(unittest.TestCase):
             self.assertNotEqual(note, 'label_resolved', '%r vs %r claimed an identity' % (ours, theirs))
 
 
-class AnUnknownLabelIsNotEvidence(unittest.TestCase):
-    def test_a_label_the_registry_does_not_carry_is_refused_with_its_reason(self):
+class AnUnknownLabelIsMissingCoverageNotADisagreement(unittest.TestCase):
+    """Owner 2026-12-09: on 2026-12-05 all 24 competition refusals were one side unknown - the source appends the
+    stage to the label («دوري أبطال أفريقيا - المجموعات») and the registry keys the competition without it - and
+    refusing them cost 18 fixtures that were on the screen. A refusal is for two KNOWN competitions that differ."""
+
+    def test_one_known_side_and_one_unknown_resolves_and_says_it_is_unverified(self):
         ok, reason, note = F.competitions_agree('مسابقة مش موجودة', 'الدوري المصري', INDEX)
+        self.assertTrue(ok)
+        self.assertEqual(note, 'unverified')
+        self.assertIn('مسابقة مش موجودة', reason)
+
+    def test_a_stage_suffix_is_not_part_of_the_competition(self):
+        plain = F.competition_of('دوري أبطال أفريقيا', INDEX)[0]
+        staged = F.competition_of('دوري أبطال أفريقيا - المجموعات', INDEX)[0]
+        self.assertTrue(plain)
+        self.assertEqual(staged, plain)
+
+    def test_two_unknown_labels_with_different_spellings_still_refuse(self):
+        ok, _reason, note = F.competitions_agree('مسابقة مش موجودة', 'مسابقة تانية خالص', INDEX)
         self.assertFalse(ok)
         self.assertIsNone(note)
-        self.assertIn('مسابقة مش موجودة', reason)
 
     def test_one_side_with_no_label_is_refused(self):
         self.assertEqual(F.competitions_agree('', 'الدوري المصري', INDEX), (False, 'one side names no competition', None))

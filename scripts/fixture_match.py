@@ -122,11 +122,24 @@ def competition_index(path=None):
     return out
 
 
+STAGE_SUFFIX = re.compile(r'\s*[-–—]\s*(المجموعات|مجموعات|الدور|دور|ربع|نصف|النهائي|نهائي|الملحق|تصفيات|التصفيات).*$')
+
+
 def competition_of(label, index):
-    """(competition id, reason). A label that names no competition, or more than one, is not evidence."""
+    """(competition id, reason). A label that names no competition, or more than one, is not evidence.
+
+    A source appends the stage to the competition it is showing - «دوري أبطال أفريقيا - المجموعات», «كاس الاتحاد
+    الإنجليزي - الدور الثالث» - and the stage is not part of the competition's identity. The suffix is dropped and
+    the label looked up again before it is called unknown (owner 2026-12-09: on 2026-12-05 every one of the 24
+    competition refusals was a stage suffix, not a disagreement).
+    """
     if not label:
         return None, 'no competition label on this side'
     ids = index.get(norm(label)) or set()
+    if not ids:
+        stripped = STAGE_SUFFIX.sub('', str(label)).strip()
+        if stripped and stripped != label:
+            ids = index.get(norm(stripped)) or set()
     if not ids:
         return None, 'the registry carries no competition for %r' % (label,)
     if len(ids) > 1:
@@ -156,6 +169,12 @@ def competitions_agree(ours, theirs, index):
         return False, 'the registry puts %r and %r in two competitions (%s, %s)' % (ours, theirs, a, b), None
     if norm(ours) == norm(theirs):
         return True, None, 'spelling'
+    if (a and not b) or (b and not a):
+        # One label is in the registry and the other is not. That is missing coverage, not a disagreement: on
+        # 2026-12-05 all 24 refusals were this shape and none was two known competitions, and refusing them cost 18
+        # fixtures that were on the owner's screen. The row is resolved and marked unverified so the gap is visible
+        # instead of the match disappearing.
+        return True, (ea or eb), 'unverified'
     return False, (ea or eb or 'neither label names a competition'), None
 
 
@@ -318,6 +337,8 @@ def pick(row, games, index=None):
         if not agree:
             decision.update({'state': 'competition_refused', 'reason': reason})
             return None, decision
+        if note == 'unverified':
+            decision['competition_unverified'] = reason
         if note == 'label_resolved':
             decision['competition_label_resolved'] = {'ours': ours, 'theirs': theirs}
         elif note == 'spelling':

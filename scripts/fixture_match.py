@@ -14,6 +14,8 @@ The decision, in order, and nothing else:
      equally good games is how a wrong match reaches the screen, and a missing match is the smaller defect.
 """
 import difflib
+import json
+import os
 import re
 import unicodedata
 
@@ -91,6 +93,70 @@ def competition_sim(ours, theirs):
     if not ours or not theirs:
         return 0.0, False
     return round(team_sim(ours, theirs), 3), True
+
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+COMPETITION_MAP = os.path.join(ROOT, 'competition_ids_canonical_map.json')
+
+
+def competition_index(path=None):
+    """label -> the competition ids that carry it, from the canonical competition map.
+
+    An entry with no `competition_id` is not a competition: `name:`-keyed rows are buckets, and one of them holds
+    fourteen real league labels - the Polish, Turkish, Moroccan, Algerian and Iraqi first divisions among them -
+    under «المباريات الودية للأندية» (owner 2026-12-09). A label that only ever appears in such a bucket names no
+    competition, and treating it as one would let a league fixture agree with a friendly.
+    """
+    try:
+        doc = json.load(open(path or COMPETITION_MAP, encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        return {}
+    out = {}
+    for c in doc.get('competitions') or []:
+        cid = c.get('competition_id')
+        if not cid:
+            continue
+        for lab in [c.get('name_ar')] + list(c.get('spellings') or []):
+            if lab:
+                out.setdefault(norm(lab), set()).add(str(cid))
+    return out
+
+
+def competition_of(label, index):
+    """(competition id, reason). A label that names no competition, or more than one, is not evidence."""
+    if not label:
+        return None, 'no competition label on this side'
+    ids = index.get(norm(label)) or set()
+    if not ids:
+        return None, 'the registry carries no competition for %r' % (label,)
+    if len(ids) > 1:
+        return None, 'the label %r names %d competitions: %s' % (label, len(ids), ', '.join(sorted(ids)))
+    return sorted(ids)[0], None
+
+
+def competitions_agree(ours, theirs, index):
+    """(agree, reason, note) where note is 'id', 'label_resolved' or 'spelling'.
+
+    Agreement is by competition id, never by the label text: `LaLiga` and `LaLiga EA Sports` are one competition
+    and the registry says so, while two labels it puts in different competitions are a refusal - two clubs in one
+    day in two competitions is the wrong match (owner 2026-12-09).
+
+    A label with no id at all is a bucket, not a competition: `name:`-keyed rows hold fourteen real leagues under
+    «المباريات الودية للأندية», so there only the SAME spelling agrees, and it says so as `spelling` rather than
+    claiming an identity. Two different spellings inside a bucket are not an agreement - that is how a league
+    fixture would agree with a friendly.
+    """
+    if not ours or not theirs:
+        return False, 'one side names no competition', None
+    a, ea = competition_of(ours, index)
+    b, eb = competition_of(theirs, index)
+    if a and b:
+        if a == b:
+            return True, None, ('id' if norm(ours) == norm(theirs) else 'label_resolved')
+        return False, 'the registry puts %r and %r in two competitions (%s, %s)' % (ours, theirs, a, b), None
+    if norm(ours) == norm(theirs):
+        return True, None, 'spelling'
+    return False, (ea or eb or 'neither label names a competition'), None
 
 
 def kickoff_of(row):

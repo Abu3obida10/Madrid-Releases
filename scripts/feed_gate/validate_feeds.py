@@ -492,6 +492,10 @@ BLOCKING_CHECKS = frozenset({
 # row is right - but one more of them is a decision nobody made, and a check that only warns prints an OK that gets
 # quoted. These stop the run (ok false, exit 1) without claiming the file cannot be read.
 FAILING_CHECKS = frozenset({
+    # Owner 2026-12-08 (parent): a record that says ok and publishes no row. The file is readable - so this is not
+    # the blocking set - but the run must not publish a record that claims a table and shows nothing, and a reader
+    # cannot tell it from a competition whose source returned nothing.
+    "ok_but_empty",
     "stats_conflict_up",              # more disagreeing stat fields than the recorded ceiling: a decision nobody made
     "stats_conflict_ceiling_stale",   # fewer than the ceiling: the constant has to come down in this commit
     "score_read_before_end_up",       # a finished row whose score was read before the final whistle: a new one
@@ -1753,6 +1757,26 @@ def check_scorer_lists(res, rows, ctx):
                "scorer row carries no photo (the list draws a blank)", [])
 
 
+def check_ok_but_empty(res, rows, ctx):
+    """A record that says ok and holds no rows is refused, whatever else it carries.
+
+    Owner 2026-12-08 (parent): nine spellings of four competitions were published with `status: ok`, an empty
+    scorers list and an empty assists list. Their rows had been folded into the published spelling and the fold was
+    recorded, but the record itself still said ok - and a reader, or a total, cannot tell that from a competition
+    whose source returned nothing. The fold writes `status: alias` and names the key that holds the rows, so `ok`
+    on this file means the key carries its own table, and this check is the one that keeps it that way.
+    """
+    bad = []
+    for key, row in rows:
+        if (row.get("status") or "") != "ok":
+            continue
+        if any(row.get(f) for f in ("scorers", "assists")):
+            continue
+        bad.append((key, (row.get("folded") or {}).get("identical_to")))
+    add_error(res, "ok_but_empty", len(bad),
+              "a record says status ok and carries no scorer or assist row", bad)
+
+
 def check_satellites(res, rows, ctx):
     bad_pos, bad_deg, bad_norad = [], [], []
     for key, s in rows:
@@ -2018,7 +2042,7 @@ CUSTOM = {
     "expected_lineups.json": [check_lineups],
     "match_details/index.json": [check_match_details, check_dropped_fields],
     "competition_standings.json": [check_standings],
-    "competition_scorers.json": [check_scorer_lists],
+    "competition_scorers.json": [check_scorer_lists, check_ok_but_empty],
     "satellites.json": [check_satellites],
     "match_scorers.json": [check_match_scorers],
 }
@@ -2228,7 +2252,17 @@ def validate_file(name, path, spec, ctx):
                 res["status"] = "fail"
 
     required = spec["required"]
-    for _key, row in rows:
+    # Owner 2026-12-08 (parent): a spelling whose rows were folded into the published entry is not a competition of
+    # its own - it names the entry that holds them - so coverage cannot be computed on it. Counting it did exactly
+    # what the fold exists to prevent: on 2026-12-08 nine folded spellings of four competitions took complete_ratio
+    # from 92.3% to 75.0% and the scorers count from 45 to 36 with no row leaving the file. `records` stays the
+    # file's own key count; coverage reads the keys that publish.
+    coverage_rows = [(k, r) for k, r in rows if not (r.get("folded") or {}).get("identical_to")]
+    # The keys that said where their rows went, kept so a report about a field leaving rows can tell a fold from
+    # a row that really left the file.
+    res.setdefault("sets", {})["folded_keys"] = sorted(
+        str(k) for k, r in rows if (r.get("folded") or {}).get("identical_to"))
+    for _key, row in coverage_rows:
         present = [f for f in required if nonempty(row.get(f))]
         if len(present) == len(required):
             res["complete"] += 1
@@ -2237,15 +2271,16 @@ def validate_file(name, path, spec, ctx):
         else:
             res["partial"] += 1
     res["records"] = len(rows)
+    res["coverage_records"] = len(coverage_rows)
     for f in spec.get("key_fields") or []:
-        n = sum(1 for _k, r in rows if nonempty(field_value(r, f)))
-        res["fields"][f] = {"present": n, "ratio": round(n / len(rows), 4) if rows else 0.0}
+        n = sum(1 for _k, r in coverage_rows if nonempty(field_value(r, f)))
+        res["fields"][f] = {"present": n, "ratio": round(n / len(coverage_rows), 4) if coverage_rows else 0.0}
     # The rows this file is actually about, beside every row it holds. On 2026-12-07 competition_scorers
     # dropped four competition rows that held no scorers, no assists and no Arabic names while growing from
     # 484 to 755 scorer entries; the row count fell 51 -> 47 and the field count read that as lost data.
     about = spec.get("key_fields") or spec.get("required") or []
     content_keys, content_fields = [], {f: 0 for f in about}
-    for key, row in rows:
+    for key, row in coverage_rows:
         carried = [f for f in about if carries(field_value(row, f))]
         if carried:
             content_keys.append(str(key))
@@ -2255,14 +2290,14 @@ def validate_file(name, path, spec, ctx):
     res["content_fields"] = content_fields
     # The empty rows travel, not the full ones: in most files every row carries content, so the list of rows
     # with nothing in them is the short side, and the baseline already carries every key.
-    res.setdefault("sets", {})["empty_rows"] = sorted({str(k) for k, _ in rows} - set(content_keys))
+    res.setdefault("sets", {})["empty_rows"] = sorted({str(k) for k, _ in coverage_rows} - set(content_keys))
     # The rows each field is missing from, so a later run can say which row lost a value instead of comparing two
     # counts that both move. The short side is what travels: most rows carry a key field, so the rows without it
     # are the few. With these, a row that left the file and a row that stayed and lost the field are told apart.
     for f in about:
         res.setdefault("sets", {})["field_missing:" + f] = sorted(
-            {str(k) for k, row in rows if not carries(field_value(row, f))})
-    res["complete_ratio"] = round(res["complete"] / len(rows), 4) if rows else 0.0
+            {str(k) for k, row in coverage_rows if not carries(field_value(row, f))})
+    res["complete_ratio"] = round(res["complete"] / len(coverage_rows), 4) if coverage_rows else 0.0
     if spec.get("in_play"):
         check_in_play_clock(res, rows, spec)
         res["clock_field"] = spec.get("clock_field") or "minute"
@@ -2820,10 +2855,21 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                          (" (+%d more)" % (len(still) - 6)) if len(still) > 6 else "",
                                          b_rec, n_rec)})
             elif judged and not gone:
-                reports.append({"check": "field_lost_by_departed_rows",
-                                "detail": "%s carried by %d -> %d while records went %d -> %d: every row that "
-                                          "carried it and no longer does has left the file"
-                                          % (f, b_c, n_c, b_rec, n_rec)})
+                folded = now_sets.get("folded_keys") or []
+                if folded:
+                    # A folded spelling did not leave the file - it names the entry that publishes its rows - so a
+                    # report that says the row left would be the same blindness in the other direction.
+                    reports.append({"check": "field_lost_folded",
+                                    "detail": "%s carried by %d -> %d: the row(s) that no longer carry it were "
+                                              "folded into the entry that publishes their rows (%s), so no row "
+                                              "left the file"
+                                              % (f, b_c, n_c, ", ".join(folded[:6])
+                                                 + ((" (+%d more)" % (len(folded) - 6)) if len(folded) > 6 else ""))})
+                else:
+                    reports.append({"check": "field_lost_by_departed_rows",
+                                    "detail": "%s carried by %d -> %d while records went %d -> %d: every row that "
+                                              "carried it and no longer does has left the file"
+                                              % (f, b_c, n_c, b_rec, n_rec)})
             elif not judged:
                 # The counts cannot place the loss, so they do not claim one. When more values went than rows
                 # left, the difference is a loss whatever the per-row detail says, and that is stated as the

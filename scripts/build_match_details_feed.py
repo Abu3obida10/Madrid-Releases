@@ -1591,53 +1591,15 @@ def withhold_contradicted_block(doc, mk, fotmob_map, cited_audit):
     return len(rows)
 
 
-def reverify_corrected_block(doc):
-    """The id check runs again on the page the block cites, once that citation has been corrected.
-
-    Owner 2026-12-08 (parent 07:47): "after the id is corrected the check runs again on the corrected page."
-    The in-row check has to see the id the block actually cited, and rebuild_citations rewrites that citation to
-    the proven id afterwards - so on its own it leaves rows saying id_unverified about a page the block no longer
-    cites, which is what three of the four corrected fixtures did. This pass reads the finished block: when every
-    fotmob citation in it is one id, and the only doubt recorded is that id mismatch - no round-wide placeholder
-    date, no stats_id_flags entry, no failed team-name audit - the rows go back to verified and the block records
-    which correction the recheck followed. Nothing here invents a proof: the single cited id is the proof the
-    map gave for this fixture, and every other doubt the earlier check could raise still stops the recheck.
-    """
-    st = doc.get('stats')
-    if not isinstance(st, dict):
-        return 0
-    rows = st.get('rows') or []
-    if not rows or not (st.get('rows_unverified') or 0):
-        return 0
-    if st.get('unverified_state') == 'placeholder_date' or st.get('flagged'):
-        return 0
-    reason = str(st.get('unverified_reason') or '')
-    if 'no matching Latin team name' in reason or 'placeholder date' in reason:
-        return 0
-    ids = set()
-    for r in rows:
-        for src in (r.get('sources') or []):
-            m = FOTMOB_MATCH_URL.search(str(src.get('url') or ''))
-            if m:
-                ids.add(m.group(1))
-    if len(ids) != 1:
-        return 0
-    proven = ids.pop()
-    n = 0
-    for r in rows:
-        if r.get('state') == 'id_unverified':
-            r['state'] = 'verified'
-            n += 1
-    if not n:
-        return 0
-    st['reverified_after_id_correction'] = {
-        'proven_id': proven,
-        'rows': n,
-        'cited_before': sorted({c.get('from') for c in ((st.get('citations') or {}).get('corrected') or [])}),
-        'rule': 'the id check runs a second time on the page the block cites after the correction'}
-    st.pop('unverified_reason', None)
-    st.pop('rows_unverified', None)
-    return n
+# Owner 2026-12-08 (parent 07:56, confirmed 11:32): a function stood here that promoted `id_unverified` to
+# `verified` once every fotmob citation in the block named one id. That is a comparison of urls, not a reading of the
+# page: the doubt the state records is "these numbers may belong to another match", and a corrected url says nothing
+# about the numbers. rebuild_citations rewrites the citation, so a pass that ran after it always found one id and
+# always cleared the doubt - which is how four blocks read from another match's page came out `verified`. The state
+# clears only when a page is read again and the row is written from what the page says (that is the stats lane, not
+# this file). Until then the doubt stands: a row that stays `id_unverified` for good is the honest outcome, and a
+# doubt that outlives its fix is cheaper than a confidence nobody earned. The `reverified_after_id_correction` field
+# went with it - it recorded a correction no reader ever saw.
 
 
 def rebuild_citations(block, proven_id):
@@ -2562,32 +2524,7 @@ def main():
             if doc.get('stats'):
                 doc['stats'], _cit = rebuild_citations(doc['stats'], _map_id)
                 doc['stats'], _ysc = apply_ys_citation_reads(doc['stats'], ys_reads)
-            # Owner 2026-12-08 (parent): "after the id is corrected the check runs again on the corrected page."
-            # The check above has to see the id the block actually cited, and rebuild_citations rewrites that
-            # citation to the proven id afterwards - so on its own it would leave a row saying id_unverified about a
-            # page it no longer cites. The same tests run a second time, on the block as it now stands. A row only
-            # returns to verified when every citation is the proven id and nothing else about the page is in doubt
-            # (the team-name audit, a round-wide placeholder date, a stats_id_flags entry).
-            if (_map_id and not _bad_audit and mk not in fotmob_placeholder and not fl
-                    and (doc['stats'].get('rows_unverified') or 0)):
-                _c2 = set()
-                for _r in (doc['stats'].get('rows') or []):
-                    for _x in (_r.get('sources') or []):
-                        _u = str(_x.get('url') or '')
-                        if 'fotmob.com/match/' in _u:
-                            _c2.add(_u.rsplit('/match/', 1)[-1].split('/')[0].split('?')[0])
-                if _c2 and all(c == _map_id for c in _c2):
-                    _n2 = 0
-                    for _r in (doc['stats'].get('rows') or []):
-                        if _r.get('state') == 'id_unverified':
-                            _r['state'] = 'verified'
-                            _n2 += 1
-                    doc['stats']['reverified_after_id_correction'] = {
-                        'cited_before': _cited, 'proven_id': _map_id, 'rows': _n2,
-                        'rule': 'the id check runs a second time on the page the block cites after the correction'}
-                    doc['stats'].pop('unverified_reason', None)
-                    doc['stats'].pop('rows_unverified', None)
-        gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
+
         gb, merged_rows = goals_merge(gb)
         kept, goals_absent_reason = goals_reconcile(gb, rec.get('score'))
         goals_corrected = bool(goals_absent_reason)
@@ -3282,7 +3219,6 @@ def main():
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         strip_build_stamps(_doc)
         stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
-        reverify_corrected_block(_doc)
         stale_absent_dropped(_doc, _doc.get('absent'))
         unwitnessed_refused += len(_doc.get('unwitnessed_return_refused') or {})
     if write:

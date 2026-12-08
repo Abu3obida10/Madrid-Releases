@@ -734,6 +734,27 @@ def check_kickoffs(res, rows, spec, stamp):
               "timestamp outside %s..%s" % (lo.date(), hi.date()), out)
 
 
+def check_date_matches_kickoff(res, rows):
+    """A row's date and its kickoff are the same fact said twice: they must name the same day.
+
+    Owner 2026-12-08 (parent 06:36Z): the key and the canon are both built from kickoff_utc, so a `date` that
+    names another day contradicts the row's own identity. One served centre row carried 2026-12-03 in date while
+    its key and canon both said 2026-12-02|23:00, and no check compared the two - which is how six wrong days sat
+    in the files all night. A null on either side is not a disagreement: a postponed row keeps its date with no
+    kickoff, and a row with no date is counted by the coverage counters instead.
+    """
+    bad = []
+    for key, row in rows:
+        d = field_value(row, "date")
+        ko = field_value(row, "kickoff_utc")
+        if not d or not ko:
+            continue
+        if str(d)[:10] != str(ko)[:10]:
+            bad.append((key, str(d)[:10], str(ko)[:10]))
+    add_error(res, "date_disagrees_with_kickoff", len(bad),
+              "date and kickoff_utc are not the same day (a row's date is the kickoff's own day)", bad)
+
+
 def check_key_has_kickoff(res, rows, stamp):
     """live_ticks keys look like 2026-12-03|12:30|slug|slug: the date part must parse."""
     lo = (stamp or now_utc()) - dt.timedelta(days=KICKOFF_PAST_DAYS)
@@ -1854,6 +1875,7 @@ def validate_file(name, path, spec, ctx):
         if stats_centre:
             check_stats_follows_centre(res, rows, stats_centre)
     check_kickoffs(res, rows, spec, stamp)
+    check_date_matches_kickoff(res, rows)
     if spec.get("key_has_kickoff"):
         check_key_has_kickoff(res, rows, stamp)
     check_int_ranges(res, rows)

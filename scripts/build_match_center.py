@@ -45,6 +45,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import match_identity  # noqa: E402
+from freq_sources import measured_sources
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -1386,7 +1387,7 @@ def load_freq_index():
                  'symbol_rate_ksps': s.get('symbol_rate_ksps', s.get('symbol_rate')),
                  'fec': s.get('fec'),
                  'encryption': s.get('encryption'),
-                 'source_count': len(s.get('sources') or []) if 'sources' in s else s.get('source_count')}
+                 'source_count': len(measured_sources(s)) if 'sources' in s else s.get('source_count')}
                 for s in c.get('satellites') or [] if (s.get('status') or 'recorded') == 'recorded']
         rec = {'channel_id': c.get('channel_id'), 'kind': c.get('kind'), 'platform': c.get('platform'),
                'app_only': bool(c.get('app_only')), 'satellites': sats}

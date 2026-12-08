@@ -27,6 +27,7 @@ import json
 import os
 import re
 import sys
+from freq_sources import measured_sources
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FREQ = os.path.join(ROOT, 'channels_frequencies.json')
@@ -47,7 +48,7 @@ def position_rank(position):
 
 def order_key(line):
     return (position_rank(line.get('position')),
-            -len(line.get('sources') or []),
+            -len(measured_sources(line)),
             float(line.get('frequency') or line.get('frequency_mhz') or 0))
 
 

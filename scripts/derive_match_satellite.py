@@ -48,6 +48,7 @@ from datetime import datetime, timezone
 # flag, not restated here: two copies of one rule drift, and the copy nothing exercises is the one that breaks.
 # tests/test_satellite_provenance.py runs this script end to end, so the import cannot go missing unnoticed.
 from set_primary_lines import NOT_PRINTED
+from freq_sources import measured_sources, source_names
 
 # How many matches this layer may lose between two builds before the build refuses to publish. The incident the guard
 # below exists for was a second builder writing a different schema to this path, which looked like 73 deleted matches;
@@ -470,7 +471,7 @@ def main():
             # primary_line false for the details screen.
             def line_rank(pair):
                 idx, ln = pair
-                return (-len(ln.get("sources") or []), ln.get("frequency_mhz") or 0, idx)
+                return (-len(measured_sources(ln)), ln.get("frequency_mhz") or 0, idx)
 
             flagged = [i for i, ln in enumerate(lines) if ln.get("primary_line") is True]
             if len(flagged) == 1:
@@ -505,8 +506,8 @@ def main():
                     "frequency_tune_mhz": ln["frequency_mhz"],
                     "satellite_ar": sat_ar,
                     "polarity_ar": pol_ar,
-                    "satellite_sources": list(ln.get("sources") or []),
-                    "satellite_source_count": len(ln.get("sources") or []),
+                    "satellite_sources": source_names(ln),
+                    "satellite_source_count": len(measured_sources(ln)),
                     "primary_line": idx == primary_idx,
                     "card_line_ar": (f"{sat_ar} · {fmt_num(ln['frequency_mhz'])} {pol_ar}" if idx == primary_idx else None),
                 })

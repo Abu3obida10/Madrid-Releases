@@ -27,6 +27,7 @@ import os
 import re
 import sys
 import urllib.request
+from freq_sources import measured_sources
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'kingofsat_channels.json')
@@ -305,7 +306,7 @@ def annotate(ours, side):
                         hit = e
                         break
             if 'sources' in s:
-                s['source_count'] = len(s.get('sources') or [])
+                s['source_count'] = len(measured_sources(s))
             else:
                 s.pop('source_count', None)
     out['counts'] = dict(out.get('counts') or {})

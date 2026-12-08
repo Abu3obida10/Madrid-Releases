@@ -49,7 +49,11 @@ def main():
     repo_files = None
     try:
         arr = get('https://api.github.com/repos/%s/contents/?ref=%s' % (a.repo, a.ref))
-        repo_files = [x['name'] for x in arr if x.get('type') == 'file' and x['name'].endswith('.json')]
+        # 2026-12-08 (parent): manifest.json is an index of the root files, not a data file the app reads.
+        # The worker answers it from raw and does not list it in /v1/files, so demanding it here would
+        # fail this step on every run.
+        repo_files = [x['name'] for x in arr
+                      if x.get('type') == 'file' and x['name'].endswith('.json') and x['name'] != 'manifest.json']
     except Exception as e:
         print('file_manifest_guard: cannot list the repo: %s' % e)
         return 2

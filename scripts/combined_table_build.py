@@ -24,6 +24,7 @@ COMBINED_OUT_DIR point them elsewhere when a run needs to.
 """
 import json, os, re, sys, unicodedata, collections, datetime
 import competition_display  # one name per competition, one owner for the rule
+from freq_sources import source_names
 
 # The repo root is where this file lives, one level up: the five inputs are read from there and the two
 # tables are written back there. Neither depends on the shell's working directory any more (it used to
@@ -93,7 +94,7 @@ def name_or_state(value):
 def read_marker(p):
     if p.get('read_time') or p.get('checked_at'):
         return 'read'
-    if any(READ.search(s or '') for s in (p.get('sources') or [])):
+    if any(READ.search(s or '') for s in source_names(p)):
         return 'read'
     return 'no_read_marker'
 

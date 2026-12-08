@@ -177,6 +177,8 @@ class Guard(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         os.makedirs(os.path.join(tmp, 'scripts'))
         shutil.copy(os.path.join(ROOT, 'scripts', 'set_primary_lines.py'), os.path.join(tmp, 'scripts'))
+        # the script reads a line's sources through freq_sources, so the mini-tree carries it too
+        shutil.copy(os.path.join(ROOT, 'scripts', 'freq_sources.py'), os.path.join(tmp, 'scripts'))
         shutil.copy(FREQ, tmp)
         target = os.path.join(tmp, 'channels_frequencies.json')
         before = _io.open(target, encoding='utf-8').read()

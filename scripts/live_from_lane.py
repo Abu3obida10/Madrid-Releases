@@ -10,7 +10,10 @@ Rules (nothing guessed):
     disputed or none leaves the file's score as it was
   - a lane row marked stale keeps its score but gets score_is_current false
 Usage: live_from_lane.py [--input FILE | --url URL] [--root DIR]
-Exit 0 always when the lane is readable; 2 when the lane is unreadable or paused/empty (files untouched).
+Exit 0 when the lane was read and published; 2 when the lane was paused or empty (a readable lane with nothing in
+it - the paused snapshot is the published state); 3 when the lane could not be read at all. 2 does not cover an
+unreadable lane: this sentence said it did, live-lane-mirror.yml believed it, and that is how a run that never
+read the lane went green. scripts/mirror_exit.py owns what each code means for the run.
 """
 import argparse, datetime as dt, json, os, re, sys, time, urllib.request
 

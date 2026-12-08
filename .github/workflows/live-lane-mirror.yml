@@ -39,8 +39,9 @@ jobs:
           # read the lane at all (429 on every route) went green and only the commit step turned one of them red by
           # accident. An unreadable lane is a failed run and says so; the paused code 2 is the one accepted non-zero
           # exit, because the paused path publishes a snapshot on purpose.
-          if [ "$rc" -eq 3 ]; then echo "::error::lane unreadable: live_from_lane.py could not read live_ticks.json (exit $rc)"; exit "$rc"; fi
-          if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then echo "::error::live_from_lane.py exited $rc"; exit "$rc"; fi
+          # The rule is a function, not these lines: scripts/mirror_exit.py decides, exits with the code
+          # live_from_lane.py returned (0 and 2 pass), and is under test. Editing it here is how it went wrong once.
+          python3 scripts/mirror_exit.py "$rc"
       - name: A stale live_ticks.json fails the run, live match or not
         # Owner 2026-12-08 (parent 13:27Z): the guard ran only when the mirror's rc was non-zero, and it failed only
         # while a match was in play, so a lane that had stopped writing on a quiet afternoon was green by construction

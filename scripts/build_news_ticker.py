@@ -599,6 +599,11 @@ GRAPHIC_TITLE_MAX = 90        # a caption shorter than this is not the story, th
 GRAPHIC_MAX_PER_BUILD = 6     # 4 in a normal file; a cap so a busy hour cannot stall a build
 GRAPHIC_RING_MIN = 0.75       # how much of a circle must be team colour before it counts as a shirt number
 GRAPHIC_MIN_PLAYERS = 6       # fewer names than this is not a lineup, it is noise
+# Owner 2026-12-08 (parent): a table graphic carries names too, and the reader found 24 of them with no shirt
+# number and one Arabic name between them. Measured on the real lineup the same day: 19 names, 9 numbers, 14
+# mapped. A lineup is published only when it carries numbers OR names the app's own map knows.
+GRAPHIC_MIN_NUMBERS = 5
+GRAPHIC_MIN_MAPPED = 6
 GRAPHIC_DIGIT_MAX = 99        # a shirt number, not a scoreline
 TESS = shutil.which('tesseract')
 
@@ -863,8 +868,13 @@ def graphic_lineup(post, names_ar, counter=None):
         c['too_few'] = c.get('too_few', 0) + 1
         return []
     c['players'] = c.get('players', 0) + len(players)
-    c['numbers'] = c.get('numbers', 0) + sum(1 for p in players if p['num'])
-    c['mapped_ar'] = c.get('mapped_ar', 0) + sum(1 for p in players if p['ar'] != p['latin'])
+    numbers = sum(1 for p in players if p['num'])
+    mapped = sum(1 for p in players if p['ar'] != p['latin'])
+    c['numbers'] = c.get('numbers', 0) + numbers
+    c['mapped_ar'] = c.get('mapped_ar', 0) + mapped
+    if numbers < GRAPHIC_MIN_NUMBERS and mapped < GRAPHIC_MIN_MAPPED:
+        c['weak'] = c.get('weak', 0) + 1
+        return []
     return ['%s (%d)' % (p['ar'], p['num']) if p['num'] else p['ar'] for p in players]
 
 
@@ -1690,6 +1700,14 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             continue
         # Owner 2026-12-08: a carried line is the same line, so it gets the same cleanup - otherwise a fix
         # only reaches the strip once the old copy ages out of the window, and the hole stays on screen.
+        # Owner 2026-12-08 (parent): the rule has to run on the carry as well. Measured on the first build that
+        # carried c17 (08:34:55Z): the five fixture rows were still on the file, all five with carried_at set,
+        # because they were carried from a file written before the rule existed and a carried line never passes
+        # a feed filter. A dropped story is dropped for good, not until it ages out.
+        if is_fixture_row(old.get('title_ar') or ''):
+            if stats is not None:
+                _count_reason(stats, 'carry', 'fixture')
+            continue
         carried.append(dict(old, carried_at=now.strftime('%Y-%m-%dT%H:%M:%SZ'),
                             title_ar=cap_title(drop_empty_brackets(safe_separators(old.get('title_ar') or '')))))
         have.add(old.get('id'))

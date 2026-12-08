@@ -1029,6 +1029,44 @@ class LeftoverNameCard(unittest.TestCase):
         self.assertTrue(head.startswith('الزمالك'), head)
 
 
+class GraphicMustBeALineup(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a table graphic carries names too, and the reader called it a lineup.
+
+    Measured on the first served build that carried c16 (08:34:55Z): attempted 6, too_few 5, and the sixth gave
+    24 names, 0 shirt numbers and 1 Arabic name - a table, read as a lineup. The real lineup that day gave 19
+    names, 9 numbers and 14 mapped names, so the guard sits between the two.
+    """
+
+    def _run(self, players):
+        old = (B.graphic_players, B.TESS, B._graphic_tools, B.get, B.post_image_url, B.get_bytes)
+        B.graphic_players = lambda path, names, workdir=None: players
+        B.TESS = '/usr/bin/tesseract'
+        B._graphic_tools = lambda: (object, object)
+        B.get = lambda url: 'embed'
+        B.post_image_url = lambda html: 'https://example.invalid/p.jpg'
+        B.get_bytes = lambda url: b''
+        try:
+            return B.graphic_lineup('chan/1', {}, {})
+        finally:
+            (B.graphic_players, B.TESS, B._graphic_tools, B.get, B.post_image_url, B.get_bytes) = old
+
+    def test_a_table_of_names_is_not_published_as_a_lineup(self):
+        table = [{'num': None, 'latin': 'Name %d' % i, 'ar': 'Name %d' % i} for i in range(24)]
+        table[0]['ar'] = 'اسم'
+        self.assertEqual(self._run(table), [])
+
+    def test_the_real_lineup_is_published(self):
+        real = [{'num': 5, 'latin': 'Eric Garcia', 'ar': 'إريك جارسيا'},
+                {'num': 23, 'latin': 'Kounde', 'ar': 'جوليس كوندي'},
+                {'num': 6, 'latin': 'Gavi', 'ar': 'جافي'},
+                {'num': 17, 'latin': 'Gordon', 'ar': 'غوردون'},
+                {'num': 30, 'latin': "O'Reilly", 'ar': 'نيكو أوريلي'},
+                {'num': 42, 'latin': 'Semenyo', 'ar': 'أنطوان سيمنيو'}]
+        lines = self._run(real)
+        self.assertEqual(len(lines), 6)
+        self.assertIn('إريك جارسيا (5)', lines[0])
+
+
 class FeedDateFormats(unittest.TestCase):
     """Owner 2026-12-08 (parent): every date shape the desks actually emit, one test each, plus the shape none
     of them sends yet.

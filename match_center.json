@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T08:52:43Z",
+ "updated_at": "2026-12-08T09:34:24Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -30173,16 +30173,23 @@
    "away_fotmob_id": 8402,
    "status": "finished",
    "score": {
-    "home": 2,
+    "home": 1,
     "away": 4,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-05T16:59:22.931Z",
+    "as_of": "2026-12-08T09:11:51Z",
     "ticks_agree": true,
-    "verified_url": null,
-    "verified_at": null
+    "verified_url": "https://www.ysscores.com/ar/match/5105066/x",
+    "verified_at": "2026-12-08T09:11:51Z",
+    "corrected_by": "data/score_corrections.json",
+    "superseded": {
+     "home": 2,
+     "away": 4,
+     "source": "ysscores",
+     "as_of": "2026-12-05T16:59:22.931Z"
+    }
    },
-   "score_home": 2,
+   "score_home": 1,
    "score_away": 4,
    "minute": null,
    "minute_stale": null,
@@ -30229,8 +30236,8 @@
      }
     ]
    },
-   "source_url": "https://www.ysscores.com/ar/match/5105066/Aalesunds-FK-vs-FK-Bodø-Glimt",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "source_url": "https://www.ysscores.com/ar/match/5105066/x",
+   "read_at_utc": "2026-12-08T09:11:51Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -30327,7 +30334,7 @@
      "found": 1
     }
    },
-   "score_read_minutes": 119,
+   "score_read_minutes": 3972,
    "score_read_before_end": false,
    "away_ar_renamed_from": "بودو/غليمت",
    "name_correction_notes": [
@@ -30344,6 +30351,13 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5105066/Aalesunds-FK-vs-FK-Bodø-Glimt",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "score_superseded": {
+    "home": 2,
+    "away": 4,
+    "source": "ysscores",
+    "as_of": "2026-12-05T16:59:22.931Z"
+   },
+   "score_correction_note_ar": "الصح 1-4 لأوليسوند، مش 2-4. الهدف البيتي التاني (54'، ماركوس ريد) معلَّم على الصفحة «هدف ملغي»، والـ2-4 المنشور كان قراية حية في الدقيقة ~85 قبل إلغاء الهدف. قايمة الأهداف المنشورة (1-4) هي الصح أصلًا.",
    "goals_state": "not_recorded"
   },
   {
@@ -57422,10 +57436,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T08:52:43Z",
+ "updated": "2026-12-08T09:34:24Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T08:52:43Z",
+  "decided_at": "2026-12-08T09:34:24Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "629a8c8ab884bb7537c1f2eac70eaa281587bc6e8026aafe786a51c49be1d123",
   "alias_table_competitions_followed": 34,

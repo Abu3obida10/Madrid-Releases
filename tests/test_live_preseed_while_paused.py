@@ -53,7 +53,7 @@ class PausedLane(unittest.TestCase):
         rows = json.load(open(os.path.join(self.tmp, 'match_live.json')))['rows']
         self.assertEqual([r['match_key'] for r in rows], [key])
         self.assertEqual(rows[0]['state'], 'preseeded_from_channels')
-        self.assertEqual((rows[0]['home_id'], rows[0]['away_id']), (1, 2))
+        self.assertEqual((rows[0]['home_id'], rows[0]['away_id']), ('ys:1', 'ys:2'))
 
     def test_a_fixture_two_hours_away_writes_nothing(self):
         key, lane = self._root(120)

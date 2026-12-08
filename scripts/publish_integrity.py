@@ -25,6 +25,34 @@ import urllib.request
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 ROW_KEYS = ('matches', 'rows', 'items', 'files', 'events', 'data', 'competitions', 'teams', 'fixtures')
 
+# files whose rows state a kickoff that also lives inside their own match_key. Measured on the served files: all
+# three contradictions are in match_channels.json and none in match_center.json, so a rule on the centre alone
+# would have reported zero and looked like a pass.
+KEY_TIME_FILES = {'match_center.json', 'match_channels.json'}
+
+
+def key_time_problems(doc):
+    """Rows whose stated kickoff contradicts the time in their own match_key.
+
+    Owner 2026-12-08 (parent): the centre writes `kickoff_utc` and its `match_key` carries the same time, and
+    nothing compared the two, so a row could say 09-12 while its key said 10-12 - and every name-based join and
+    every "today's fixtures" count follows one of the two. Measured on the served centre: three rows.
+    A row that states no kickoff is not a contradiction: it is saying it does not know yet, which the key already
+    encodes as NA, and a key that is not a dated key (postponed) has no time to compare.
+    """
+    out = []
+    for r in (doc.get('matches') or []):
+        parts = str(r.get('match_key') or '').split('|')
+        if len(parts) != 4 or parts[1] in ('', 'NA'):
+            continue
+        ko = str(r.get('kickoff_utc') or '')
+        if not ko:
+            continue
+        if (ko[:10], ko[11:16]) != (parts[0], parts[1]):
+            out.append((r.get('match_key'), ko, r.get('home_ar') or r.get('home_name_ar'),
+                        r.get('away_ar') or r.get('away_name_ar')))
+    return out
+
 
 def fetch(url, timeout=45):
     # The worker serves some files with cache-control max-age=60 through a passthrough that has been seen twenty
@@ -87,7 +115,7 @@ def main():
         except Exception as e:
             print('publish_integrity: cannot read %s: %s (treating this as the first run)' % (a.state, e))
 
-    now, bad, dropped, gone = {}, [], [], []
+    now, bad, dropped, gone, key_time = {}, [], [], [], []
     stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     for name in served:
         url = '%s/v1/file/%s?cb=%d' % (a.base, name, int(time.time()))
@@ -105,6 +133,8 @@ def main():
             continue
         rows = rows_of(doc)
         now[name] = {'rows': rows, 'bytes': len(raw), 'sha256': sha}
+        if name in KEY_TIME_FILES:
+            key_time.extend((name,) + p for p in key_time_problems(doc))
         old = (prev.get(name) or {}).get('rows')
         if isinstance(rows, int) and isinstance(old, int) and old > 0:
             if rows < old * (1.0 - a.max_drop):
@@ -121,8 +151,11 @@ def main():
         print('  DROPPED  %-28s %d -> %d rows' % (name, old, new))
     for name in gone:
         print('  GONE     %-28s served yesterday, not today' % name)
+    for name, key, ko, home, away in key_time:
+        print('  KICKOFF  %-28s %s says %s, its own key says %s (%s - %s)'
+              % (name, key, ko or 'none', '|'.join(key.split('|')[:2]), home, away))
 
-    failed = bool(bad or dropped or gone)
+    failed = bool(bad or dropped or gone or key_time)
     if not a.no_write:
         written = write_state(a.state,
                               {'checked_at': stamp, 'base': a.base, 'max_drop': a.max_drop, 'files': now},

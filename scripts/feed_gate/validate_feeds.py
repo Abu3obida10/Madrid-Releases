@@ -1832,7 +1832,11 @@ def check_match_scorers(res, rows, ctx):
                awaiting_parse)
     # The Arabic name of a scorer is per goal, not per row: 753 goals, 753 names on 2026-12-07, and the row
     # level counter that used to read `player_name_ar` at the top of the row reported 0 of 601 rows instead.
-    goals = [(key, s) for key, r in rows for s in (r.get("scorers") or []) if isinstance(s, dict)]
+    # A disallowed goal is not a goal: it does not count towards the score, so it is neither a goal that needs a
+    # name nor a goal in the denominator (16 of 1103 entries on 2026-12-08). A null type stays counted: the source
+    # did not say what it was, and an unknown is never read as "not a goal".
+    goals = [(key, s) for key, r in rows for s in (r.get("scorers") or [])
+             if isinstance(s, dict) and s.get("type") != "disallowed"]
     no_ar = [(key, s.get("minute")) for key, s in goals if not str(s.get("player_name_ar") or "").strip()]
     add_metric(res, "scorer_name_ar_missing", len(no_ar), max(1, len(goals)),
                "goals whose scorer carries no Arabic name, so the screen has nothing to draw", no_ar)

@@ -586,6 +586,73 @@ def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
     return 0
 
 
+def _reg_key(nm):
+    """A channel name folded for exact matching: no spaces, no punctuation, Arabic letter variants folded."""
+    s = (nm or '').strip().lower()
+    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
+        s = s.replace(a, b)
+    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+
+
+_REG_IDS = None
+
+
+def _registry_ids():
+    """Folded channel name -> channel_id, from channels_frequencies.json. Read once."""
+    global _REG_IDS
+    if _REG_IDS is None:
+        out = {}
+        try:
+            doc = json.load(open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8'))
+            chans = doc.get('channels') or []
+        except (OSError, ValueError):
+            chans = []
+        for c in chans:
+            cid = c.get('channel_id')
+            if not cid:
+                continue
+            for s in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
+                k = _reg_key(s)
+                if k:
+                    out.setdefault(k, cid)
+            out.setdefault(_reg_key(cid), cid)
+        _REG_IDS = out
+    return _REG_IDS
+
+
+def pair_channel_id(channel):
+    """(channel_id, state): a registry key, or None and the reason there is none.
+
+    Owner 2026-12-09 (parent 00:26 EET): this lane wrote chan_id(ch) into channel_id, and chan_id folds a name into a
+    slug, so the served row for 2026-12-09|13:00 carried channel_id «الوطنية 2» - a display name where an id belongs,
+    which the gate's registry rule names and which the centre cannot place. The tvguide lane stopped doing this on
+    2026-12-07 ("an id comes from the registry or it is null"); this lane kept it.
+
+    No fuzzy matching: the name is an exact registry name, alias, or key after folding, and otherwise there is no id
+    and the pair says so.
+    """
+    k = _reg_key(channel)
+    cid = _registry_ids().get(k) if k else None
+    if cid:
+        return cid, 'registry name'
+    return None, 'not a registry name, alias or key after folding, so no id is claimed'
+
+
+def make_pair(ch, cm, sc, rg):
+    """The pair this lane writes, carrying the id it can prove. Out of apply_layer so a test can read it."""
+    cid, cid_state = pair_channel_id(ch)
+    pair = {'channel': ch, 'commentator': cm or None,
+            'sources': ['ysscores'], 'platform': None,
+            'tags': [{'origin': 'ys', 'source': 'ysscores'}],
+            'origin': 'ys', 'origin_set': ['ys'],
+            'source_label': 'ysscores.com', 'channel_id': cid,
+            'broadcast_scope': sc, 'region': rg}
+    if cid is None:
+        pair['channel_id_state'] = cid_state
+    return pair
+
+
 def apply_layer(args):
     dry = '--dry-run' in args
     pub = load(CHANNELS, None)
@@ -771,12 +838,7 @@ def apply_layer(args):
             ids = {chan_id(p.get('channel')) for p in (row.get('pairs') or [])}
             if chan_id(ch) not in ids:
                 sc, rg = rec.get('broadcast_scope'), rec.get('region')
-                pair = {'channel': ch, 'commentator': cm or None,
-                        'sources': ['ysscores'], 'platform': None,
-                        'tags': [{'origin': 'ys', 'source': 'ysscores'}],
-                        'origin': 'ys', 'origin_set': ['ys'],
-                        'source_label': 'ysscores.com', 'channel_id': chan_id(ch),
-                        'broadcast_scope': sc, 'region': rg}
+                pair = make_pair(ch, cm, sc, rg)
                 previous = [p.get('channel') for p in (row.get('pairs') or []) if p.get('channel')]
                 # Parent 2026-12-06 00:51Z: keep the old pair (nothing is deleted) but the app must show
                 # the channel that is true today. ysscores is a live read of today's page and agreed with

@@ -2445,6 +2445,10 @@ def compare_match_details(directory, now):
         kickoff = parse_iso(row.get("kickoff_utc"))
         return {"key": key,
                 "fixture": md_fixture(row),
+                # Both clocks travel, each under its own name. The line a person reads prints UTC - the same
+                # clock as the row key, the file name and match_live - because a bare number under the label
+                # "kickoff" was read as the baseline storing Cairo time, and it cost a wrong diagnosis.
+                "kickoff_utc": (kickoff.strftime("%Y-%m-%dT%H:%MZ") if kickoff else None),
                 "kickoff_cairo": (kickoff.astimezone(cairo).strftime("%Y-%m-%dT%H:%M")
                                   if kickoff else None),
                 "window": md_window(kickoff, now)}
@@ -2541,18 +2545,18 @@ def compare_match_details(directory, now):
             note = ", reason %s" % why if why else ", no reason recorded"
         lines.append("match_details baseline: %s lost %s (kickoff %s, window %s%s)"
                      % (item["fixture"] or item["key"], field,
-                        item["kickoff_cairo"] or "unknown", item["window"], note))
+                        item.get("kickoff_utc") or "unknown", item["window"], note))
     for item in key_mismatch[:MD_MAX_NAMED]:
         if item.get("recorded"):
             lines.append("match_details baseline: %s now records key_mismatch %s (kickoff %s, window %s) - "
                          "not recorded before, so not a drop"
                          % (item["fixture"] or item["key"], ", ".join(item["keys"]),
-                            item["kickoff_cairo"] or "unknown", item["window"]))
+                            item.get("kickoff_utc") or "unknown", item["window"]))
         else:
             lines.append("match_details baseline: %s carries values from another fixture's page %s "
                          "(kickoff %s, window %s)"
                          % (item["fixture"] or item["key"], ", ".join(item["keys"]),
-                            item["kickoff_cairo"] or "unknown", item["window"]))
+                            item.get("kickoff_utc") or "unknown", item["window"]))
     if unknown_km:
         lines.append("match_details baseline: %d row(s) carry a key_mismatch shape this gate does not read, "
                      "so they are not compared" % unknown_km)

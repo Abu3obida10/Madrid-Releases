@@ -368,5 +368,48 @@ class AMissingShaIsWrittenRatherThanAssumed(unittest.TestCase):
             self.assertIn('written', V.write_match_details_baseline(tmp, NOW, block))
 
 
+class TheReportLinePrintsUtc(unittest.TestCase):
+    """A bare number under the label "kickoff" reads as whatever clock the reader assumes.
+
+    The baseline row is keyed and filed in UTC (2026-12-07|12:15|... and match_details/2026_12_07_12_15_...json).
+    The human line printed the Cairo value under that bare label, and a reader took it for the stored kickoff,
+    concluded the baseline was written in Cairo time and was about to re-baseline a healthy file. The line now
+    prints UTC - the same clock as the key, the file name and match_live - and the Cairo value stays in the
+    structured entry under its own name.
+    """
+
+    def test_the_kickoff_in_the_line_is_utc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = '2026-12-08|20:00|ys:8654|ys:8549'
+            kickoff = NOW + dt.timedelta(hours=2)
+            build(tmp, {key: served_row(kickoff, stopped={'fields': ['venue.capacity']})},
+                  {key: baseline_row(kickoff)})
+            block, lines = V.compare_match_details(tmp, NOW)
+            said = [x for x in lines if 'kickoff' in x]
+            self.assertTrue(said, lines)
+            utc = kickoff.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
+            for line in said:
+                stamp = line.split('kickoff ', 1)[1].split(',', 1)[0].strip()
+                self.assertTrue(stamp.endswith('Z'), line)
+                self.assertEqual(stamp, utc, line)
+            item = block['down']['venue.capacity'][0]
+            self.assertEqual(item['kickoff_utc'], utc)
+            self.assertEqual(item['kickoff_cairo'], cairo(kickoff))
+
+    def test_a_key_mismatch_line_is_utc_too(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = '2026-12-08|20:00|ys:8654|ys:8549'
+            kickoff = NOW + dt.timedelta(hours=2)
+            build(tmp, {key: served_row(kickoff, key_mismatch=['home_ar'])},
+                  {key: baseline_row(kickoff, key_mismatch=[])})
+            block, lines = V.compare_match_details(tmp, NOW)
+            said = [x for x in lines if 'key_mismatch' in x and 'kickoff' in x]
+            self.assertTrue(said, lines)
+            utc = kickoff.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
+            for line in said:
+                stamp = line.split('kickoff ', 1)[1].split(',', 1)[0].strip()
+                self.assertEqual(stamp, utc, line)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T12:25:10Z",
+ "updated_at": "2026-12-08T12:31:10Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -34957,7 +34957,22 @@
    "referee_ar": "داني ماكيلي",
    "stadium_ar": "ايب لنسترا",
    "scorers": {
-    "home": [],
+    "home": [
+     {
+      "player": "ديلان فينتي",
+      "minute": 79,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/17865022008426.png",
+      "state": "single_source_ysscores"
+     },
+     {
+      "player": "ماكسنس ريفيرا",
+      "minute": 82,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/17865021785722.png",
+      "state": "single_source_ysscores"
+     }
+    ],
     "away": [
      {
       "player": "رفيق العرقيوي",
@@ -35195,6 +35210,20 @@
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17865050707677.png",
       "state": "single_source_ysscores"
+     },
+     {
+      "player": "ماتيس سوراي",
+      "minute": 64,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/17865053037155.png",
+      "state": "single_source_ysscores"
+     },
+     {
+      "player": "روبن ويجينبيرج",
+      "minute": 85,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/17865052827664.png",
+      "state": "single_source_ysscores"
      }
     ],
     "away": [
@@ -35203,6 +35232,13 @@
       "minute": 62,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17865038591737.png",
+      "state": "single_source_ysscores"
+     },
+     {
+      "player": "ماركو بياكا",
+      "minute": 67,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/17865039592299.png",
       "state": "single_source_ysscores"
      }
     ]
@@ -60552,10 +60588,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T12:25:10Z",
+ "updated": "2026-12-08T12:31:10Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T12:25:10Z",
+  "decided_at": "2026-12-08T12:31:10Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,

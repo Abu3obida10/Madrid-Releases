@@ -314,9 +314,44 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
     return rows, skipped, problems, needs
 
 
+ALIAS_TABLE = os.path.join(ROOT, 'data', 'competition_alias_table.json')
+
+
+def followed_names(path=ALIAS_TABLE):
+    """Every centre string that maps to one of the followed competitions, the followed names themselves included."""
+    doc = json.load(open(path, encoding='utf-8'))
+    followed = set(doc.get('followed') or [])
+    names = set(followed)
+    for e in doc.get('entries') or []:
+        if e.get('maps_to') in followed:
+            names.add(e.get('centre_string'))
+    return names
+
+
+def far_filter(rows, skipped, first_day, after, names=None):
+    """Keep a row dated `after` or more days past `first_day` only when its competition is followed. A dropped row is
+    listed in skipped with the reason, so the count of what the far days refused is a number in the file."""
+    names = followed_names() if names is None else names
+    cut = str(first_day + dt.timedelta(days=after))
+    keep = []
+    for r in rows:
+        if r['date'] >= cut and r.get('competition_ar') not in names:
+            skipped.append({'comp': r.get('competition_ar'), 'home_ar': r.get('home_ar'), 'away_ar': r.get('away_ar'),
+                            'match_id': r.get('match_id'), 'match_key': r.get('match_key'),
+                            'reason': 'beyond the near window and not a followed competition'})
+        else:
+            keep.append(r)
+    return keep, skipped
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--days', type=int, default=8, help='how many days from today, today included (default 8)')
+    ap.add_argument('--follow-only-after', type=int, default=0,
+                    help='from this day offset on, keep only fixtures of a followed competition (the 34 in '
+                         'data/competition_alias_table.json). 0 = no limit. The near days stay complete; the far days '
+                         'exist so a followed competition has its next round before the source stops publishing it, '
+                         'and the file stays light because only followed rows are kept there.')
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--page', help='replay a saved listing instead of fetching')
     ap.add_argument('--day', help='the day a replayed listing is for, YYYY-MM-DD')
@@ -334,6 +369,7 @@ def main(argv=None):
     exclusions = declared_doc.get('exclusions') or {}
 
     fetched, sources = [], {}
+    far_stopped = None
     if args.page:
         if not args.day:
             print('--page needs --day'); return 2
@@ -356,6 +392,13 @@ def main(argv=None):
             try:
                 html = fetch(DATE_URL, {'get_date': locale_date(day)}, opener)
             except Exception as e:  # noqa: BLE001
+                if args.follow_only_after and n >= args.follow_only_after:
+                    # A far day is a bonus: the near days are already in hand and must not be lost to a 429 on day 20.
+                    # The file says how far it got (window) and what stopped it (far_stopped), so a short read is
+                    # visible in the data, not only in this log.
+                    print('far day %s did not answer: %s; keeping the %d days read' % (day, e, len(fetched)))
+                    far_stopped = '%s: %s' % (day, e)
+                    break
                 print('day %s did not answer: %s' % (day, e)); return 2
             fetched.append((day, html, DATE_URL + '?' + locale_date(day)))
             if n < args.days - 1 and args.pace > 0:
@@ -367,6 +410,8 @@ def main(argv=None):
     rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases, exclusions,
                                           side_corrections=(json.load(open(SIDE_CORRECTIONS, encoding='utf-8'))
                                                             if os.path.exists(SIDE_CORRECTIONS) else {}))
+    if args.follow_only_after and fetched:
+        rows, skipped = far_filter(rows, skipped, fetched[0][0], args.follow_only_after)
     doc = {
         'schema': 'fixture-layer/1',
         'generated_at': now_utc(),
@@ -378,13 +423,14 @@ def main(argv=None):
                  'declared, because the publish gate fails on either being missing.'),
         # Owner 2026-12-08 (docs/reader-freshness.md): the file carries when its source was actually read, so a
         # reader that stopped reading is visible in the data instead of only in a log nobody opens.
-        'source_read_at': now_utc(), 'source_read_ok': True,
+        'source_read_at': now_utc(), 'source_read_ok': True, 'far_stopped': far_stopped,
         'sources': sources,
         'counts': {'rows': len(rows), 'skipped': len(skipped),
                    'skipped_by_reason': {k: sum(1 for s in skipped if s['reason'].startswith(k))
                                          for k in ('competition is not declared', 'excluded by competition_country.json',
                                                    'the id pair is already',
-                                                   'not a fixture', 'home ', 'away ', 'duplicate key')}},
+                                                   'not a fixture', 'home ', 'away ', 'duplicate key',
+                                                   'beyond the near window')}},
         'rows': rows,
         'skipped': skipped,
         'needs_country': needs,

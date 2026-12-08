@@ -1089,7 +1089,7 @@ def main():
             ko_dt = datetime.datetime.strptime(ko, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
         except Exception:
             continue
-        if ko_dt > NOW_DT - datetime.timedelta(hours=3):
+        if ko_dt > NOW_DT - PHASE_WINDOW:      # one window, named once: PHASE_WINDOW
             continue  # a match that kicked off less than 3h ago can still be starting late
         m['state_corrected_from'] = 'not_started'
         m['state'] = 'finished' if (m.get('stats') and st in ('finished', 'ft')) else 'not_read'

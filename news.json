@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-08T08:38:07Z",
- "refreshed_at": "2026-12-08T08:38:07Z",
- "newest_item_at": "2026-12-08T08:36:53Z",
+ "updated_at": "2026-12-08T08:40:34Z",
+ "refreshed_at": "2026-12-08T08:40:34Z",
+ "newest_item_at": "2026-12-08T08:39:18Z",
  "max_age_minutes": 360,
  "desks_removed": [
   {
@@ -15,9 +15,16 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-08T08:38:07Z",
-  "ok": true,
-  "failed": [],
+  "checked_at": "2026-12-08T08:40:34Z",
+  "ok": false,
+  "failed": [
+   {
+    "name": "yallakora",
+    "kind": "feed",
+    "state": "throttled",
+    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests"
+   }
+  ],
   "stale": [
    {
     "name": "aawsat_sport",
@@ -30,14 +37,14 @@
     "error": "answered with 30 rows, kept 2 in 24h, none inside the 360-minute display window"
    },
    {
-    "name": "alarabiya_sport",
+    "name": "alaraby_sport",
     "kind": "feed",
     "state": "stale",
-    "newest_on_wire": "2026-12-07T22:53:00Z",
+    "newest_on_wire": "2026-12-07T21:46:23Z",
     "newest_on_screen": null,
-    "items_kept": 25,
+    "items_kept": 24,
     "items_display": 0,
-    "error": "answered with 30 rows, kept 25 in 24h, none inside the 360-minute display window"
+    "error": "answered with 24 rows, kept 24 in 24h, none inside the 360-minute display window"
    },
    {
     "name": "almountakhab",
@@ -50,18 +57,7 @@
     "error": "answered with 30 rows, kept 30 in 24h, none inside the 360-minute display window"
    }
   ],
-  "redirected": [
-   {
-    "name": "alaraby_sport",
-    "kind": "feed",
-    "state": "redirect",
-    "newest_on_wire": null,
-    "newest_on_screen": null,
-    "items_kept": 0,
-    "items_display": 0,
-    "error": "redirect loop: HTTP Error 301: The HTTP server returned a redirect error that would lead to an  - nothing read this cycle, not retried"
-   }
-  ],
+  "redirected": [],
   "channels": {
    "read": 26,
    "total": 26
@@ -71,13 +67,15 @@
    "total": 15,
    "publishing": 12,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 1,
    "stale": 3,
-   "redirected": 1
+   "redirected": 0
   },
-  "throttled": [],
+  "throttled": [
+   "yallakora"
+  ],
   "throttle_alert": false,
-  "carried": 19,
+  "carried": 21,
   "graphic": {
    "attempted": 6,
    "too_few": 5,
@@ -86,16 +84,15 @@
    "mapped_ar": 1,
    "with_lineup": 1
   },
-  "clips_dropped": 56,
+  "clips_dropped": 50,
   "videos_dropped": 25,
-  "story_dupes": 4,
+  "story_dupes": 3,
   "dropped_by_reason": {
-   "listing": 40,
+   "listing": 37,
    "score": 5,
    "phase": 2,
    "archive": 3,
-   "watch": 3,
-   "fixture": 3
+   "watch": 3
   }
  },
  "sources": [
@@ -116,7 +113,7 @@
    "kind": "telegram",
    "ok": true,
    "items": 12,
-   "newest": "2026-12-07T18:36:16Z",
+   "newest": "2026-12-07T18:38:28Z",
    "error": null
   },
   {
@@ -175,8 +172,8 @@
    "url": "https://t.me/s/Milan_Arabic",
    "kind": "telegram",
    "ok": true,
-   "items": 8,
-   "newest": "2026-12-07T06:54:28Z",
+   "items": 9,
+   "newest": "2026-12-07T13:39:21Z",
    "error": null
   },
   {
@@ -335,7 +332,7 @@
    "url": "https://t.me/s/mercato077",
    "kind": "telegram",
    "ok": true,
-   "items": 9,
+   "items": 8,
    "newest": "2026-12-07T20:42:42Z",
    "error": null
   },
@@ -389,7 +386,7 @@
    "ok": true,
    "state": "ok",
    "items": 27,
-   "items_display": 4,
+   "items_display": 5,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
@@ -405,13 +402,15 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 5,
+   "items": 4,
    "items_display": 4,
    "videos_dropped": 0,
-   "clips_dropped": 0,
-   "dropped_by_reason": {},
+   "clips_dropped": 1,
+   "dropped_by_reason": {
+    "watch": 1
+   },
    "newest": "2026-12-08T08:34:22Z",
-   "newest_on_wire": "2026-12-08T08:34:22Z",
+   "newest_on_wire": "2026-12-08T08:39:44Z",
    "error": null
   },
   {
@@ -425,10 +424,8 @@
    "items": 20,
    "items_display": 6,
    "videos_dropped": 0,
-   "clips_dropped": 1,
-   "dropped_by_reason": {
-    "watch": 1
-   },
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": "2026-12-08T08:01:39Z",
    "newest_on_wire": "2026-12-08T08:01:39Z",
    "error": null
@@ -439,19 +436,17 @@
    "url": "https://news.google.com/rss/search?q=site:yallakora.com&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "ok",
-   "items": 24,
-   "items_display": 4,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
+   "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 6,
-   "dropped_by_reason": {
-    "listing": 3,
-    "fixture": 3
-   },
-   "newest": "2026-12-08T08:18:00Z",
-   "newest_on_wire": "2026-12-08T08:18:00Z",
-   "error": null
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": null,
+   "error": "failed twice: throttled: HTTP Error 429: Too Many Requests",
+   "retried": true
   },
   {
    "name": "filgoal",
@@ -498,17 +493,17 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
-   "state": "stale",
-   "items": 25,
-   "items_display": 0,
+   "state": "ok",
+   "items": 24,
+   "items_display": 1,
    "videos_dropped": 0,
    "clips_dropped": 3,
    "dropped_by_reason": {
     "listing": 3
    },
-   "newest": null,
-   "newest_on_wire": "2026-12-07T22:53:00Z",
-   "error": "answered with 30 rows, kept 25 in 24h, none inside the 360-minute display window"
+   "newest": "2026-12-08T08:23:00Z",
+   "newest_on_wire": "2026-12-08T08:23:00Z",
+   "error": null
   },
   {
    "name": "aljazeera_sport",
@@ -534,15 +529,15 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
-   "state": "redirect",
-   "items": 0,
+   "state": "stale",
+   "items": 24,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": null,
-   "error": "redirect loop: HTTP Error 301: The HTTP server returned a redirect error that would lead to an  - nothing read this cycle, not retried"
+   "newest_on_wire": "2026-12-07T21:46:23Z",
+   "error": "answered with 24 rows, kept 24 in 24h, none inside the 360-minute display window"
   },
   {
    "name": "aawsat_sport",
@@ -626,7 +621,7 @@
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-07T21:57:47Z",
+   "newest_on_wire": "2026-12-08T08:41:09Z",
    "error": null
   }
  ],
@@ -687,8 +682,14 @@
    "title_ar": "الاتحاد السكندري يستضيف الشرقية إنبي في مواجهة قوية بالدوري",
    "published_at": "2026-12-08T08:23:54Z",
    "source": "shorouknews",
-   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOY1hCUDJYX1ZNNlZtS2I3bFg4RlpDeVNYRUdVZzdEWVozUEtZLS1HVlVMNjVpZUlIa0ZPY2V2RV9OSS1pM3hQVHYtRHhGZFJpb212azlFSC15OUdhLVlnV1ZfVUR3REN5R284WmpoMXhPZXRvZnVYbmlVeDNqQWVkLWQ1MkJpT0dVYkxQcHQyTFcwUWJhTWdSRjg0MW1RaG9FWERqOU5aWQ?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOY1hCUDJYX1ZNNlZtS2I3bFg4RlpDeVNYRUdVZzdEWVozUEtZLS1HVlVMNjVpZUlIa0ZPY2V2RV9OSS1pM3hQVHYtRHhGZFJpb212azlFSC15OUdhLVlnV1ZfVUR3REN5R284WmpoMXhPZXRvZnVYbmlVeDNqQWVkLWQ1MkJpT0dVYkxQcHQyTFcwUWJhTWdSRjg0MW1RaG9FWERqOU5aWQ?oc=5"
+  },
+  {
+   "id": "75336d7579e6",
+   "title_ar": "ميسي: فقدت الرغبة والسعادة",
+   "published_at": "2026-12-08T08:23:00Z",
+   "source": "alarabiya_sport",
+   "url": "https://news.google.com/rss/articles/CBMiigJBVV95cUxOaDVMMHpjRGdzNjZ4YjltMTd5d3RIYzg2ZmJjeXhSbmM0c3pmZGxrOHFpQkpkUzliZFB6N29uaTNFR0drblhuM0hsNWZNc2FldjNLdm9SLUdqMkV1czMtN2FYbVFCbjJKaWlJN2ZwR25TaEl2bXpWcndLYVBERGNUNWZhV2VOdWJmNUowNDk0eW40cjVRaGtHa2t2c2VoNDduLXhqeUdGNEZwYjkxWEhLY0tOVk1qNUxYdHdSTHNGREF1X1hXdi1mcF9mVUIzQ0k1SkFqMFVwWlVTMnFNOGszOHdQclN2N0ZkUWVCVXgyUG5RXzRfTFZrSF9aUFhTM2VlWTFMbkM4YnlpZ9IBjwJBVV95cUxNT0lDV09aVWVOVzhMQ21nUGRtbjdPajNHR0pYeXplcFE4elhzWTJpcUV4d1NqSGFoSmZSb0E0MER1cjRrTzE0dzZsRjNlekxZVTNOem5UTzdvdzhwXzZCbjZPenZaV3ZVWnM0NHF6RzN5V29EZW95aGJyeFloYVdMNFJ4azNoSXRwcUVjd2o1RGo3a3JvRE9DTWQtMjM3U3FPNXlZUl9FVjRKM2VpOWNQYjZBaEJrQzkwUXg1U00wNW01SGFHNmVWWlVOWkR4NXlENGFBTF94UFQyRFFRZ2tENEZCaHNYRFZibk5FNmpaN2J0WmFSVl9mcWloLXpTMXdLRHpoYXB2bVVua3BWb2FF?oc=5"
   },
   {
    "id": "a3673a623149",
@@ -696,7 +697,7 @@
    "published_at": "2026-12-08T08:20:09Z",
    "source": "elwatannews",
    "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE1iY0RJXzRuUjZrTnJoNmF2MVVXdU8zX19HcWVUbm1aXzc0TVAwa2NYcE5fN1NMS0h4R0VpcWJXdjlzYnkweV83TW1ZLXNWczhSM0hzcmltUlFRTlhQ?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "ec2ae93c33d5",
@@ -711,14 +712,23 @@
    "title_ar": "غرامة سويسرية.. يلا كورة يكشف سبب إيقاف قيد الزمالك من فيفا",
    "published_at": "2026-12-08T08:18:00Z",
    "source": "yallakora",
-   "url": "https://news.google.com/rss/articles/CBMi8ANBVV95cUxPTWVBRG5OMTVsY1VXNmtVTFZwa1VjQXBYM3ZCUjlVQkR5Y1Fsd3hsTlFNQjd3Mnh4YjFaM3ByRlZJZ3lReTBEeF8za2VXSU5ob2g3LWVUX3FfU0hQcTBBQ1hnOTVud0NBQS04NW1oc3ZkVVBiWWd0WUU2VlpyYlBKUlpDZEVSaVNmNFNXSFNlNGt6VmhHblhJLU9ySVRJU2hTSWlqRUt2OUgwaEV2elFQelFsMGNiMjdXaEhISDFNUmY0TWMwLWJZUmlGZUFSdUlqQ0ZVRnBNbXMtRHo0NUd2aEp6LXViQkhTOXExSl9LMUk0RjlidklOVmppX1Z3TEw5MVI4LVJDMEJJTGdabG85LU5NbFlwY0dFaVFsWW9tQVZpMmh4c0E3djRteEVYX3UzSW01bExJajd6Q0tXTEJoelZmMFN3WXU0b2hhbTFOWlFxRXUyTS1mcXN1eVh4RlBqUE5YQ3Q4VXoxcU5nWlVMX1hBd19wMnMtdGxsbFZhbmFQdmd4cGM1dDNWNUVrZkFoSFdhRW9OZGRQY1VsVlk4SGhyMElNZDZTMF9oejRuUjB5ck1qSXBjYTlwX0drU2NWNThYVVI4ZDBfY1BmVElLT3NOTXJ2OXROWG1pTUNQSUhSYTA0QVRRdkNiVnJsZXd00gH2A0FVX3lxTE9ETTRyTUxjZ0U1aWkxTXIxY0FwRTRmSFJtU2VPb3h4TEFiRXJTaktfa1Zxd2h1TU0zZkh5S3ZZd0FDSUNCLXZHTktqYXlkNmwtd1F6Rkw2STZHLXRpS1Z6Ri13d2FVVDdNSmNadUw0c0lDMlFpMUhEeXBsQ0JHUDRlbTlhWW50WE1RUktOamxpclZ4WnVqRnYyUXdlSTdPTzZiUEZNVU1TZTRPQ2dWXzFjSllhS19Kd1NXaXJRLTlkS1VxWmdYak5aLWlXUGtKV2pHX09KZXg4Wm9CM0JzUjVocDdvN0Q0QnoyYUtxclBkSloxSGQtak9jWkkxVG52LXNiMGFGc1U5dVZnT0pYNm5UMzJfT2JxOW50ZkpoR1lOOGVhTjJKOE1IZ3ZqNEtLczlrSnREaWJoeXFXMzhnTUJ3TGRVSURyQmNVM3h5eERhUmtxWHpJeG5kd0g5Y2Y1UXgyUVpvc1g3M2lOZ0R6OVU1Wk1QUE1MbUVSaExkY21TLVZUdHZHaG5xZzNsVVRFNnVCNDBQR1hBM3htT2xxUFN1a1pCdTQ1NDc3bEJ6a0d0ODhUNER0Q2lzQ0ZuQVdQQlU5OTRnTE0xcUkxRURJeE00MThPTjBpR2xNb2tEbTMyYlhuZF9wUGRxa0dNcEQyZm5yS3MzNUE?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMi8ANBVV95cUxPTWVBRG5OMTVsY1VXNmtVTFZwa1VjQXBYM3ZCUjlVQkR5Y1Fsd3hsTlFNQjd3Mnh4YjFaM3ByRlZJZ3lReTBEeF8za2VXSU5ob2g3LWVUX3FfU0hQcTBBQ1hnOTVud0NBQS04NW1oc3ZkVVBiWWd0WUU2VlpyYlBKUlpDZEVSaVNmNFNXSFNlNGt6VmhHblhJLU9ySVRJU2hTSWlqRUt2OUgwaEV2elFQelFsMGNiMjdXaEhISDFNUmY0TWMwLWJZUmlGZUFSdUlqQ0ZVRnBNbXMtRHo0NUd2aEp6LXViQkhTOXExSl9LMUk0RjlidklOVmppX1Z3TEw5MVI4LVJDMEJJTGdabG85LU5NbFlwY0dFaVFsWW9tQVZpMmh4c0E3djRteEVYX3UzSW01bExJajd6Q0tXTEJoelZmMFN3WXU0b2hhbTFOWlFxRXUyTS1mcXN1eVh4RlBqUE5YQ3Q4VXoxcU5nWlVMX1hBd19wMnMtdGxsbFZhbmFQdmd4cGM1dDNWNUVrZkFoSFdhRW9OZGRQY1VsVlk4SGhyMElNZDZTMF9oejRuUjB5ck1qSXBjYTlwX0drU2NWNThYVVI4ZDBfY1BmVElLT3NOTXJ2OXROWG1pTUNQSUhSYTA0QVRRdkNiVnJsZXd00gH2A0FVX3lxTE9ETTRyTUxjZ0U1aWkxTXIxY0FwRTRmSFJtU2VPb3h4TEFiRXJTaktfa1Zxd2h1TU0zZkh5S3ZZd0FDSUNCLXZHTktqYXlkNmwtd1F6Rkw2STZHLXRpS1Z6Ri13d2FVVDdNSmNadUw0c0lDMlFpMUhEeXBsQ0JHUDRlbTlhWW50WE1RUktOamxpclZ4WnVqRnYyUXdlSTdPTzZiUEZNVU1TZTRPQ2dWXzFjSllhS19Kd1NXaXJRLTlkS1VxWmdYak5aLWlXUGtKV2pHX09KZXg4Wm9CM0JzUjVocDdvN0Q0QnoyYUtxclBkSloxSGQtak9jWkkxVG52LXNiMGFGc1U5dVZnT0pYNm5UMzJfT2JxOW50ZkpoR1lOOGVhTjJKOE1IZ3ZqNEtLczlrSnREaWJoeXFXMzhnTUJ3TGRVSURyQmNVM3h5eERhUmtxWHpJeG5kd0g5Y2Y1UXgyUVpvc1g3M2lOZ0R6OVU1Wk1QUE1MbUVSaExkY21TLVZUdHZHaG5xZzNsVVRFNnVCNDBQR1hBM3htT2xxUFN1a1pCdTQ1NDc3bEJ6a0d0ODhUNER0Q2lzQ0ZuQVdQQlU5OTRnTE0xcUkxRURJeE00MThPTjBpR2xNb2tEbTMyYlhuZF9wUGRxa0dNcEQyZm5yS3MzNUE?oc=5",
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
-   "id": "7db71ef0a320",
-   "title_ar": "هل يعتزل بنهاية الموسم؟.. ميسي يكشف موقفه من الخطوة الأصعب!",
-   "published_at": "2026-12-08T08:14:50Z",
-   "source": "kooora",
-   "url": "https://news.google.com/rss/articles/CBMitwRBVV95cUxQTUp6SVhmQzBpcC14cG4wbzZGUXpuVC1DVGN4dS1kM3dFS1kxY0FMWjd5dG4xMklaZ3RUa2hNNGozMUx2OG1QclctSXRKVkdJblg4T3ZwZkFDN3dUcEM1T2VKTVMtMmlFUXdwSWg5NV9LMWlLZWtpby1ZQk1INnhPMXVBcnRVMDJzMEVKUm81WkFNdHN3T3hGNzZ2M1hDM0o5OHVkTnJONGhSVWRmQkpVS2tyTVJpRlNFYmJRNUttM0I2aWhEQUFXM2xQa2hwRU1acThUSXFjZW1XTXFCdG9nVEktY0g1a0lYdlRydWpBb1F3Z0ZvLXF5YV9uVHMxckUyR2FHUHQ1eDBBWHQyaE1fOGZiS0JwYjdJbGVZbmxzYWpSdEtqMlpadHRWTUQya3hRVDF5b2NxSnYyU2RpTVNvVUF5NjYtNmFyai1EZ01MaGxYTGZIc3doRkZPdFRuZ2xibVhRRmxudFB1TkNYVGRYT3hXU09kQWRiV1B6VklGN3A0ak5RczZjREVwcU5TaF9JYU1oVVhHQXNabmwzMUVqZjMwakl5c2N4RDBSX3I2dW1hcnQ5Q3lTQ3NUS20wUkVYTnlBR2w5Y3l1Q1M1UTBSd0VzQTJxQjFtR1JQY0FNSUtqRnFMSW9GNUZNRHhaSXNYenZId3BtWEY0a0ZBQlRwQjdRUmFGMDltNDR4T09uWWpWNXB3bjV4OGxvTnR3QnozVHotUnBxR0pHWFBUajBpdEUyOFFvSm8?oc=5"
+   "id": "239d6c8cf97f",
+   "title_ar": "ليونيل ميسي: لقد واجهت صعوبة كبيرة في العودة إلى الشعور بالسعادة والمتعة اللتين لطالما وجدتهما في اللعب داخل أرضية...",
+   "published_at": "2026-12-08T08:39:18Z",
+   "source": "Akhbar_Alkora",
+   "url": "https://t.me/Akhbar_Alkora/239380"
+  },
+  {
+   "id": "ed58a95a7a88",
+   "title_ar": "ماورو سوما (معلق قناة ميلان): أنشيلوتي أكد أن رحيل إندريك عن ريال مدريد لن يكون سهلًا",
+   "published_at": "2026-12-08T08:38:01Z",
+   "source": "Milan_Arabic",
+   "url": "https://t.me/Milan_Arabic/92295",
+   "body_ar": "ماورو سوما (معلق قناة ميلان): أنشيلوتي أكد أن رحيل إندريك عن ريال مدريد لن يكون سهلًا الأمر يتعلق بريال مدريد وليس بميلان! سألت انشيلوتي هل إندريك لاعب قوي؟ وكانت نظرة أنشيلوتي كافية للإجابة! ميلان لن يتراجع عن الصفقة !"
   },
   {
    "id": "d13f0a574019",
@@ -765,6 +775,13 @@
    "url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxPWWIyaE52aGlyNUtwTjFNazkxUWZQZ1ZoS3p0NnJQaGxpdThBbGxmc0NCdVJLNmFPYnltVFUwUkNUN2ZUdlZXSmZZU0VwVGVUNFRvTkppcU42LXh3NXdWVHhrVko0TXU4a0h6SVcwU2ZtcEt6Y1VTOEVfdGxsR0dZOWhDak1MNDJtaHEyT0F4eW9kY212WlVzNTJvNmFGZ2Q5TTVoNU9aMnFtTGJJ?oc=5"
   },
   {
+   "id": "7db71ef0a320",
+   "title_ar": "هل يعتزل بنهاية الموسم؟.. ميسي يكشف موقفه من الخطوة الأصعب!",
+   "published_at": "2026-12-08T08:14:50Z",
+   "source": "kooora",
+   "url": "https://news.google.com/rss/articles/CBMitwRBVV95cUxQTUp6SVhmQzBpcC14cG4wbzZGUXpuVC1DVGN4dS1kM3dFS1kxY0FMWjd5dG4xMklaZ3RUa2hNNGozMUx2OG1QclctSXRKVkdJblg4T3ZwZkFDN3dUcEM1T2VKTVMtMmlFUXdwSWg5NV9LMWlLZWtpby1ZQk1INnhPMXVBcnRVMDJzMEVKUm81WkFNdHN3T3hGNzZ2M1hDM0o5OHVkTnJONGhSVWRmQkpVS2tyTVJpRlNFYmJRNUttM0I2aWhEQUFXM2xQa2hwRU1acThUSXFjZW1XTXFCdG9nVEktY0g1a0lYdlRydWpBb1F3Z0ZvLXF5YV9uVHMxckUyR2FHUHQ1eDBBWHQyaE1fOGZiS0JwYjdJbGVZbmxzYWpSdEtqMlpadHRWTUQya3hRVDF5b2NxSnYyU2RpTVNvVUF5NjYtNmFyai1EZ01MaGxYTGZIc3doRkZPdFRuZ2xibVhRRmxudFB1TkNYVGRYT3hXU09kQWRiV1B6VklGN3A0ak5RczZjREVwcU5TaF9JYU1oVVhHQXNabmwzMUVqZjMwakl5c2N4RDBSX3I2dW1hcnQ5Q3lTQ3NUS20wUkVYTnlBR2w5Y3l1Q1M1UTBSd0VzQTJxQjFtR1JQY0FNSUtqRnFMSW9GNUZNRHhaSXNYenZId3BtWEY0a0ZBQlRwQjdRUmFGMDltNDR4T09uWWpWNXB3bjV4OGxvTnR3QnozVHotUnBxR0pHWFBUajBpdEUyOFFvSm8?oc=5"
+  },
+  {
    "id": "1816a84c9bf6",
    "title_ar": "البنك الأهلي يبحث عن استعادة الانتصارات أمام الجونة في الدوري",
    "published_at": "2026-12-08T08:14:22Z",
@@ -784,7 +801,8 @@
    "title_ar": "بينها مناقشة ملفات شركة الكرة.. الزمالك يعلن جدول أعمال الجمعية العمومية",
    "published_at": "2026-12-08T08:08:00Z",
    "source": "yallakora",
-   "url": "https://news.google.com/rss/articles/CBMi2ARBVV95cUxOMFNFeVpCUjJDUTNOclk2UUtBUm5nSGFVNWZVa0tOd1dtaDRTMjNBbC1Fam1HR1R5eHU0ejdUNjViMzZQUF9SMkExWGRYNzEwaUZBZER1Y013RW9ob3ZJX0JsZ3BzdTk2ZUR4TWdpYVRTVUpJMTB0THN2LXF0aGI4TERTd0prUTlhSXJhazRmSzBfNjcxTGE0VUJ5ZW9oWFdKRHZZQUZzSkpsLU92LTIwZHVzLXJTQVJyWkJ1dnNzazRWWnpQVkpWempfcjVfcDQ0VE5TWmNBYy11MWpyTlk2U2V5UXJJTFU0NnMyTGVINmxnNGJhTGtGTl8yWVNWTkxpdF9FZHloTTl1RVptblFYbEphVkpkY3FUTGVNdUFBaVdMYUpJWlJHLWVDQWFwVnp0QS11NTFOQ1dzTjlHMEd1Z0VUZWVwaTRMd0pJRWdfSlNsSUhHR3BTM19ab2U1N1Vta2kyY05GVTVnaThMNXJuY1h3UWthMDJKanlTTVB4eTVkZWVRTllSRldBQk5USGRFb2ZZejFYMThiME5IRzh2WjhtSnlBVXBabWgyRmNQVkhrMEsxdlUxLUk3OXlEOUpUOGlFSnN4c2lfUVhmUTRhWU9EZXlSVlJzUWxmOFNqdXp1VzgtWm5PMlRkaTRBTHc1eWUydmxBcV9Nc2NvQ3FnT1RYUzZkVU9iN1pJdUxBQVBna04wSmxoYXlhamhQNGpJcHJHdW9vTjdzcEwxNU9xM21kWG8tc1lMU2tnS1dQT21OUFlrbjV0OTUwVEh6U2pHVzJMbzIya2jSAd4EQVVfeXFMUE92b0VCd29fYUdmNGUwT2xaalBzd1p1UUw4MXZxQkRKamN1clBWZGU2VTZFaVFraGd3d21VZlYxT2g3aGVpMjVubjNYVkh2ZGJxYVBKQkhnbm80RkNQNmx3VlZGa19CNlBEaDRuSlYtYTd1cmZYVVJwYnZVcG9ZUE5fSmVaTFlwdnVCME5oVE1HU2ZlYzl1cW9TbVBOTU1DOEFKVWJHMUFjX1FYMkRwczZ2SXZJdFJwN3FENkMwVDduT2Y3OXoxclBJcUxoZWF1XzVTSHhvbDdlRVl3Y011QnZueFg4bGVfX054VkM0bGd2OFFueVR1NGNTOWZQTG5BVkJvUlJsRjU5MVdJc1k3NlRnbFh1bWpSUlR1UHhpY2ZHcUV6bXJZVkpUenh6M1BlRkxFRUpSS3RJbEdvancyMjJQYTBnTkhNTGQtNVg3R3I5OHNZOXRKaWpwcjZvSGlQMVlrQ1dpTWhkV3oxTnpoRWxBZUhZaC1UbjY3ZUNmQmd5TlFWUEd6RU1tNjItVFNWLTYyUTlpdTJjU25Wc0ViUjhtUUhlQ0NDYnB5Z05GV0VsU3JJcXhUQWE2TTB1RzM0MnlDMTF4OV9yNG9aY2JXcnV4dFpjc3hpWEVLNThEbm5IaDVRN0dTMDdad2ZzbEt3WDN4ejVXb3VQamhrVmswQ3owNmFvUXRlYmpfNE9CSW9uSUVQWDl4Z0VEaEc1WG1qWWVweWdyNXFSQktYRjdDS3NNbFE5aEk5a2h2X21vRHpncXZ4WjVEaF80azdXck56cVdzbzdoNFVtUktzX253?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMi2ARBVV95cUxOMFNFeVpCUjJDUTNOclk2UUtBUm5nSGFVNWZVa0tOd1dtaDRTMjNBbC1Fam1HR1R5eHU0ejdUNjViMzZQUF9SMkExWGRYNzEwaUZBZER1Y013RW9ob3ZJX0JsZ3BzdTk2ZUR4TWdpYVRTVUpJMTB0THN2LXF0aGI4TERTd0prUTlhSXJhazRmSzBfNjcxTGE0VUJ5ZW9oWFdKRHZZQUZzSkpsLU92LTIwZHVzLXJTQVJyWkJ1dnNzazRWWnpQVkpWempfcjVfcDQ0VE5TWmNBYy11MWpyTlk2U2V5UXJJTFU0NnMyTGVINmxnNGJhTGtGTl8yWVNWTkxpdF9FZHloTTl1RVptblFYbEphVkpkY3FUTGVNdUFBaVdMYUpJWlJHLWVDQWFwVnp0QS11NTFOQ1dzTjlHMEd1Z0VUZWVwaTRMd0pJRWdfSlNsSUhHR3BTM19ab2U1N1Vta2kyY05GVTVnaThMNXJuY1h3UWthMDJKanlTTVB4eTVkZWVRTllSRldBQk5USGRFb2ZZejFYMThiME5IRzh2WjhtSnlBVXBabWgyRmNQVkhrMEsxdlUxLUk3OXlEOUpUOGlFSnN4c2lfUVhmUTRhWU9EZXlSVlJzUWxmOFNqdXp1VzgtWm5PMlRkaTRBTHc1eWUydmxBcV9Nc2NvQ3FnT1RYUzZkVU9iN1pJdUxBQVBna04wSmxoYXlhamhQNGpJcHJHdW9vTjdzcEwxNU9xM21kWG8tc1lMU2tnS1dQT21OUFlrbjV0OTUwVEh6U2pHVzJMbzIya2jSAd4EQVVfeXFMUE92b0VCd29fYUdmNGUwT2xaalBzd1p1UUw4MXZxQkRKamN1clBWZGU2VTZFaVFraGd3d21VZlYxT2g3aGVpMjVubjNYVkh2ZGJxYVBKQkhnbm80RkNQNmx3VlZGa19CNlBEaDRuSlYtYTd1cmZYVVJwYnZVcG9ZUE5fSmVaTFlwdnVCME5oVE1HU2ZlYzl1cW9TbVBOTU1DOEFKVWJHMUFjX1FYMkRwczZ2SXZJdFJwN3FENkMwVDduT2Y3OXoxclBJcUxoZWF1XzVTSHhvbDdlRVl3Y011QnZueFg4bGVfX054VkM0bGd2OFFueVR1NGNTOWZQTG5BVkJvUlJsRjU5MVdJc1k3NlRnbFh1bWpSUlR1UHhpY2ZHcUV6bXJZVkpUenh6M1BlRkxFRUpSS3RJbEdvancyMjJQYTBnTkhNTGQtNVg3R3I5OHNZOXRKaWpwcjZvSGlQMVlrQ1dpTWhkV3oxTnpoRWxBZUhZaC1UbjY3ZUNmQmd5TlFWUEd6RU1tNjItVFNWLTYyUTlpdTJjU25Wc0ViUjhtUUhlQ0NDYnB5Z05GV0VsU3JJcXhUQWE2TTB1RzM0MnlDMTF4OV9yNG9aY2JXcnV4dFpjc3hpWEVLNThEbm5IaDVRN0dTMDdad2ZzbEt3WDN4ejVXb3VQamhrVmswQ3owNmFvUXRlYmpfNE9CSW9uSUVQWDl4Z0VEaEc1WG1qWWVweWdyNXFSQktYRjdDS3NNbFE5aEk5a2h2X21vRHpncXZ4WjVEaF80azdXck56cVdzbzdoNFVtUktzX253?oc=5",
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "3dfbe3bead4c",
@@ -792,13 +810,6 @@
    "published_at": "2026-12-08T08:01:39Z",
    "source": "elwatannews",
    "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE1FRjNNYTFOTkdiYzJEbTZTRm5IVkFiTjdXQ0kyRFZ6NHIzX2cyTXNWUTVvVlR0c18zUVNNTlRFcmoxclNtQmh0TVV0VnppSnRabGdIdUVsVQ?oc=5"
-  },
-  {
-   "id": "239d6c8cf97f",
-   "title_ar": "ليونيل ميسي: لقد واجهت صعوبة كبيرة في العودة إلى الشعور بالسعادة والمتعة اللتين لطالما وجدتهما في اللعب داخل أرضية...",
-   "published_at": "2026-12-08T08:00:21Z",
-   "source": "mercato077",
-   "url": "https://t.me/mercato077/164805"
   },
   {
    "id": "d808af089c0a",
@@ -819,14 +830,16 @@
    "title_ar": "ميسي: أفكر في مستقبلي \"عاما بعد عام\" حتى أستعيد متعة اللعب",
    "published_at": "2026-12-08T07:59:00Z",
    "source": "yallakora",
-   "url": "https://news.google.com/rss/articles/CBMi6ANBVV95cUxOZ2NYajd3UlRxNUNHcVQwbjg4c0hJSmk4Wnp6Zm5nZ2ZxNmY1TEp1WkpaSDZ0NFRkTHVTOGVYVHJyM3JjcmxFNWxYUU1sNTU2R2sxWW1vSDRyS2VTVVJvVHJCVWg2LVF3aXBxSXdFM1Y3RGNndXJPTkM5a2pTb0lfeTUzQWlGVkw4TWkyZUp0N0dqbHhmdnAxQnl4cmpmdldNZmtKVlFYMTRVTjdFaHFoOXBWUmIwb1RNRS1fckFQUFJTQU5HZ1RfT3FYQXpLVWhETnVvbUJ2Vy1rTGlVV282WUtEQ1MyN3ZIeEhFTUQzb3NYREMzbk9CU3dHRmwxNTE3YXdlWXlKcGRObWw5MzdCdWJZVGUySjFUdDRnUWpQZnRSTHB2T1FOUXl5Nm5udUE2ZnBBT1JScUwxRFpaODZiTU1Wc21wLTM0R0ZtZW5PVF9sdTNhUGR3V0lOX1VVUDJZTTBkMklRd1pkcTFxS2tlUDk4MC11WTlQTElhdDkwZGNIX2FJUXRTRjRyUFRkcC1IdzA1d24tQkNpTmRzNnpvWDdIUkJMOURvWUVaeW9mYXRxT2FGLWd6MzdQV0dHWFE2V19aaExSRmVuYnNnSk5WeVJ0bFVNdFhHLVhVcF9kVVRaaktyYjhyUNIB7gNBVV95cUxPaXlRT1FWdk96RVZLWmZoZXRFLWlUMUlEV210dDVCWGY0aVhxVmdtbXhia0RTeGhJcWlIUVFkT2FoRzdUVFVvV2lFT3lIVDVpb25JTElMQ3dmeTRGN0ZIWUJOdEtYYmpuTEFSTnN6ZGV2R0lNamo2NEFxYVpvczg4a0hFMGpnTEg3ZG90LUtLZUFFVXJqcXlmT3ZvcmlWcktFOGxZVHBmbkc5YU5QclhFT3RvZUs1bnR2OS1xRDRSd0RDVDFCX0RzYzlNVTRHeUk3Vk5VYVhsVVBsNm1oWUdmZUlTek1ZVHJKMjVxUlhDNXltZUNSLXNYRzdBV09rNnh1eTZodW1ycXZmalhrTlEwbGQwN2RPTXhlLXV1M09SSnIyUmN6OFJyLVhLdlV6c3l3WG1YdjV0ME5TcF9sMzFYTzNVNUtMRmQzSHFBcmVoM1VWbUNsX1VvNEdIOE1aenA0QjNZNmdjUENWNUp4MVFLNWRqR3dGT254b2N4aGxkOERLUGFsTEhKellub2lEb0plbl9HcmtyRkstSHA3Ujk0Mk84Ulc5SWZ4YlQ0T0ZkcFBXRVo1V2xXQlY4YTUxM3cyVkNEUVhKejBDNkFNbjhESHY5dDdvZ19MV0lLcGFjTEk4R0VMQlBxbDBrMWRwZw?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMi6ANBVV95cUxOZ2NYajd3UlRxNUNHcVQwbjg4c0hJSmk4Wnp6Zm5nZ2ZxNmY1TEp1WkpaSDZ0NFRkTHVTOGVYVHJyM3JjcmxFNWxYUU1sNTU2R2sxWW1vSDRyS2VTVVJvVHJCVWg2LVF3aXBxSXdFM1Y3RGNndXJPTkM5a2pTb0lfeTUzQWlGVkw4TWkyZUp0N0dqbHhmdnAxQnl4cmpmdldNZmtKVlFYMTRVTjdFaHFoOXBWUmIwb1RNRS1fckFQUFJTQU5HZ1RfT3FYQXpLVWhETnVvbUJ2Vy1rTGlVV282WUtEQ1MyN3ZIeEhFTUQzb3NYREMzbk9CU3dHRmwxNTE3YXdlWXlKcGRObWw5MzdCdWJZVGUySjFUdDRnUWpQZnRSTHB2T1FOUXl5Nm5udUE2ZnBBT1JScUwxRFpaODZiTU1Wc21wLTM0R0ZtZW5PVF9sdTNhUGR3V0lOX1VVUDJZTTBkMklRd1pkcTFxS2tlUDk4MC11WTlQTElhdDkwZGNIX2FJUXRTRjRyUFRkcC1IdzA1d24tQkNpTmRzNnpvWDdIUkJMOURvWUVaeW9mYXRxT2FGLWd6MzdQV0dHWFE2V19aaExSRmVuYnNnSk5WeVJ0bFVNdFhHLVhVcF9kVVRaaktyYjhyUNIB7gNBVV95cUxPaXlRT1FWdk96RVZLWmZoZXRFLWlUMUlEV210dDVCWGY0aVhxVmdtbXhia0RTeGhJcWlIUVFkT2FoRzdUVFVvV2lFT3lIVDVpb25JTElMQ3dmeTRGN0ZIWUJOdEtYYmpuTEFSTnN6ZGV2R0lNamo2NEFxYVpvczg4a0hFMGpnTEg3ZG90LUtLZUFFVXJqcXlmT3ZvcmlWcktFOGxZVHBmbkc5YU5QclhFT3RvZUs1bnR2OS1xRDRSd0RDVDFCX0RzYzlNVTRHeUk3Vk5VYVhsVVBsNm1oWUdmZUlTek1ZVHJKMjVxUlhDNXltZUNSLXNYRzdBV09rNnh1eTZodW1ycXZmalhrTlEwbGQwN2RPTXhlLXV1M09SSnIyUmN6OFJyLVhLdlV6c3l3WG1YdjV0ME5TcF9sMzFYTzNVNUtMRmQzSHFBcmVoM1VWbUNsX1VvNEdIOE1aenA0QjNZNmdjUENWNUp4MVFLNWRqR3dGT254b2N4aGxkOERLUGFsTEhKellub2lEb0plbl9HcmtyRkstSHA3Ujk0Mk84Ulc5SWZ4YlQ0T0ZkcFBXRVo1V2xXQlY4YTUxM3cyVkNEUVhKejBDNkFNbjhESHY5dDdvZ19MV0lLcGFjTEk4R0VMQlBxbDBrMWRwZw?oc=5",
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "651084ae95eb",
    "title_ar": "القضايا وصلت إلى 5.. فيفا يعلن إيقاف قيد جديدًا للزمالك",
    "published_at": "2026-12-08T07:57:00Z",
    "source": "yallakora",
-   "url": "https://news.google.com/rss/articles/CBMiygNBVV95cUxNREpqVVdPNHVWUGVOdnlNY3RqbzhFZG5TVGxjNVZpMFR2bHh2OTkzbkw2Q3pkelJVVko4SHZpeGZMQjB0YnVzMDIybkNxcUtiRFpuaXNHcG4tUzUyVnJMeTNlTnBWSGdSU3hBNjhyVW5Dbk8yOE5tT2gxWXhoZUxvZVVtUUtvM0xXNmVuY3dzSUk4WmZZUzRSNzd2bWNYS0VZWGtrMGE5TDhfQ1kyZF8tLXduLU9MZEhsMjR0YVZBMnZUMnNGWl9Tdk1BSWwwNTd4N2NNeTBHMjF3c2pwd29qc2hEUy1DTGwyWEs3N0wtQS15LVgxb2gwaGd5MlZvTDlLNlQ0MV9MVGtvQVZzNzAyd0pNUVNDUGxfOFMyamtwb3VlZzhqaXFQby1WODV6RDh6OXJSUWdfNjFWYlJpSEY0NS14dHU2WU4zc3ZNcnJUMDBGUDlsWVpSVmVDdE0ybkZZM3lhTEVpN25GdUl3YXNnR1pHeGQ0MmZIdnR2dG5ZbmlNajNERE9IN2FYaWZuUXhLMFRlUl9JelNlY1c4YzBRcFVNV1hHU19zc2M2TC1PaXpjMW9WMVlOaEo0TVlLZ25MSnJzZzFQc3owd9IBzwNBVV95cUxOZHBGUW5CaW5WTXR2MlVMeUNFWjUzZUIzM0tvVU45S2VCQUpFckhjUGYzS0stWFllZVZOY3RLTktuSDBRcy1PcmZ0NUVZY3Y5aVlLR0lxb0Z4QTJYMU5GQ0ZBd1ZDbzluMXA1STVXZmlEbkM3TzdSeVExN3l5OVBNVUpQOVhqM2o5M20zUWtEYlhkSDhzb2pJWkJEMVBxcmw2dXFVVHZ3X1RkME4yWTlPV2w4SXhoY2RkMGlnaTBDM085RWgwNXNjRk9iMXBCSXB6TFkzTzhEYlVFeEozZm9vQlVfSHlyMl9IZVBGMEJhZjBZR3Q0SXpBaG42WnRFWkZNN0E3aHptbHZsUWxRMEJLWWx1WWhnengzOFd0OU5KOFZvcXJtOVJXbVJUU3Jqc19wMzJzczlMVW4wZXozbDNIUE9sR1NvdWtXYlJwMVN6Y0drVXdoNjFkQVg2YTBJM01HQWt2NzR6V3A4Rk44V0pKTXExUERtdVE0MkRyT0xfYjlLVnJnZVFRYWwwdVZVa3Axb2xVRjBjYzZZNDROUmFRdTBSeGhibjVHQmV1eEtfdGdZRjlneGFDcVI2LWJoVDM5SzlFXzJhQWdCamdYMlpZ?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMiygNBVV95cUxNREpqVVdPNHVWUGVOdnlNY3RqbzhFZG5TVGxjNVZpMFR2bHh2OTkzbkw2Q3pkelJVVko4SHZpeGZMQjB0YnVzMDIybkNxcUtiRFpuaXNHcG4tUzUyVnJMeTNlTnBWSGdSU3hBNjhyVW5Dbk8yOE5tT2gxWXhoZUxvZVVtUUtvM0xXNmVuY3dzSUk4WmZZUzRSNzd2bWNYS0VZWGtrMGE5TDhfQ1kyZF8tLXduLU9MZEhsMjR0YVZBMnZUMnNGWl9Tdk1BSWwwNTd4N2NNeTBHMjF3c2pwd29qc2hEUy1DTGwyWEs3N0wtQS15LVgxb2gwaGd5MlZvTDlLNlQ0MV9MVGtvQVZzNzAyd0pNUVNDUGxfOFMyamtwb3VlZzhqaXFQby1WODV6RDh6OXJSUWdfNjFWYlJpSEY0NS14dHU2WU4zc3ZNcnJUMDBGUDlsWVpSVmVDdE0ybkZZM3lhTEVpN25GdUl3YXNnR1pHeGQ0MmZIdnR2dG5ZbmlNajNERE9IN2FYaWZuUXhLMFRlUl9JelNlY1c4YzBRcFVNV1hHU19zc2M2TC1PaXpjMW9WMVlOaEo0TVlLZ25MSnJzZzFQc3owd9IBzwNBVV95cUxOZHBGUW5CaW5WTXR2MlVMeUNFWjUzZUIzM0tvVU45S2VCQUpFckhjUGYzS0stWFllZVZOY3RLTktuSDBRcy1PcmZ0NUVZY3Y5aVlLR0lxb0Z4QTJYMU5GQ0ZBd1ZDbzluMXA1STVXZmlEbkM3TzdSeVExN3l5OVBNVUpQOVhqM2o5M20zUWtEYlhkSDhzb2pJWkJEMVBxcmw2dXFVVHZ3X1RkME4yWTlPV2w4SXhoY2RkMGlnaTBDM085RWgwNXNjRk9iMXBCSXB6TFkzTzhEYlVFeEozZm9vQlVfSHlyMl9IZVBGMEJhZjBZR3Q0SXpBaG42WnRFWkZNN0E3aHptbHZsUWxRMEJLWWx1WWhnengzOFd0OU5KOFZvcXJtOVJXbVJUU3Jqc19wMzJzczlMVW4wZXozbDNIUE9sR1NvdWtXYlJwMVN6Y0drVXdoNjFkQVg2YTBJM01HQWt2NzR6V3A4Rk44V0pKTXExUERtdVE0MkRyT0xfYjlLVnJnZVFRYWwwdVZVa3Axb2xVRjBjYzZZNDROUmFRdTBSeGhibjVHQmV1eEtfdGdZRjlneGFDcVI2LWJoVDM5SzlFXzJhQWdCamdYMlpZ?oc=5",
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "3e2b04f9c213",
@@ -893,7 +906,7 @@
    "published_at": "2026-12-08T07:43:11Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209533",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "fac7cdd85033",
@@ -939,7 +952,7 @@
    "published_at": "2026-12-08T07:33:05Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMi4wVBVV95cUxQbmd5QUtYaVV5TlQ5VG9nWEVmME1WVVFhb0F2TVdBX1IwVE1KdTJJTnVVai01VkdxVDdtOHVVSDIxdjlfZFJHUUcxQmRPWmpMSjRWVVZhRVF6SzZ1My1vTjBRZDU5eVEzRFBCczk2X0RDOURHTDZOLVZ5VWxBNDdDMWxYOG9oN016cTB2c0hoVTliZ1ZGdHdLRjR3c0I5M2xUVVBYd0trWmRWS0VPNldSQThoTUUzOGVDMEt4T0NjTFNRb0NuVFFNMDAzREhjaElxX1g0WndvMXotcGtCUk5QVGtwWGtmeGtoaG9pU0pxUDNfTDZWTGF1NkZIZXB3WGJJZDIyN0VTcXFJVS1RczQzVHFVMGV5YVdjVmRjNDRlLWx1alU5M3NPM3BuQkhjWjh5VHRjckw1UEo1ZER2Qy1jMlMzcTlKZmt5RkdxT3BQeEpoNFFaQ1JaSlYwTEFPRGJXSDFFU2IyZjhzcnRfV2wtTVlJUS1CbTctN2RNOTQ5dGxLUllPWllfdmd2a215dlAxSFU0NVlTLVJDT3RRVkxzZmgwcl9uSWtiWG90WVRDNXZfTEhrMnNES25LcW13WFB6UmxCWjYydGp2aXZrYlNwamZYRVBITkRmWFJGTFR2MGFwUzZPV2hNeXYxd21GOXZrNklveHBFcW91MlhKZGZqSi1GcHliTFcyM2JYWXNvZ2RBSDdvUl9Geld6dVNzQV90M21fQ3JIWjRTVGJtaUJoME80dG5OZjlGWUYxd2UyMmJnV2VORnctQmFxZm80ejItRFRYV01wTzZkT3lyNzAwdmN5RldzU1VjWDdMVWtqSHNubm1mUDNTY3ZaRC1tSkdxRnBtNlg0ZF9PTFhlY2lyanFRRFF0dURtVm1DMXN1c2RjOTc1UFhyUDlHdWpBVUJsaERyeHhtNEw1SFdLakMyNnRGcGl4UnQ0Q3k3QnBDMGpFSjJDbDRfRVdySWRnX3ByRy1Z?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "3f4d4aae2cb2",
@@ -970,7 +983,7 @@
    "published_at": "2026-12-08T07:31:48Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209531",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "80cef9599bb2",
@@ -993,7 +1006,7 @@
    "published_at": "2026-12-08T07:24:02Z",
    "source": "mercato077",
    "url": "https://t.me/mercato077/164793",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "3c6fc7524ae8",
@@ -1009,7 +1022,7 @@
    "published_at": "2026-12-08T07:21:22Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209529",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "9339f7a6a64e",
@@ -1047,7 +1060,7 @@
    "published_at": "2026-12-08T07:15:04Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209526",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "3d15cbcd5160",
@@ -1125,7 +1138,7 @@
    "published_at": "2026-12-08T06:54:33Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209522",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "7c2e1bc9dd79",
@@ -1188,7 +1201,7 @@
    "published_at": "2026-12-08T06:32:02Z",
    "source": "RealMadRIdArabic18",
    "url": "https://t.me/RealMadrIdArabic18/384471",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "2907eb1a9cdb",
@@ -1203,7 +1216,7 @@
    "published_at": "2026-12-08T06:23:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPRFJSYjVPVjFBQm5XU2FBSnRjMTMzT2xEakdaZW83WHpuTDRITk5pWnFqYV90ZGpBZkJpQlBJQ0Z5LXpscVgxa3BJYmxoX01aRnQzdDE3MVAyWlFYazhhbWtIS1FsSnFVbTcySWFZZ0NBcTVOdFAwRldjT2VnV08yZmZNOF9yVGVQU1JhZ0ViWTB2T1Vucl9KNE1BelE0a0x0YVJiei1uOA?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "d9165b9e8c4b",
@@ -1235,14 +1248,6 @@
    "url": "https://www.youm7.com/story/2026/12/8/سيراميكا-يصطدم-بالمقاولون-العرب-الليلة-فى-الجولة-العاشرة-بالدوري/7645790"
   },
   {
-   "id": "3461ea0c90ac",
-   "title_ar": "بيرنام: يجب على المملكة المتحدة أن تكون في موقع المبادرة في مواجهة المعلومات المضللة الروسية",
-   "published_at": "2026-12-08T05:19:13Z",
-   "source": "shorouknews",
-   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOa21uZmdvQUFiMEs2WEl2UmhSWDZLZldoOGstLU92eXlmTU8yU0dORmJWajdSbTc0S1Uzd01sOUFhSk8xTzg5WGQwdnpvdmJQa0xNRk9BaVhacVBpSWxWVHVQZzVnMWtLMXZhRlVNZXBpejZqWm1kSVZrcWwzZ3JmaGVLOFVVSnlWZV9MTXgtYUdIdTB0LXlmRmwwd29RczNwdW1aMVlKVQ?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
-  },
-  {
    "id": "05344729efdd",
    "title_ar": "ريال مدريد سيتحرك للتعاقد مع مايكل أوليسي فقط في حال فتح بايرن ميونخ باب الرحيل.",
    "published_at": "2026-12-08T05:47:09Z",
@@ -1265,6 +1270,14 @@
    "url": "https://www.youm7.com/story/2026/12/8/الأهلي-يبدأ-اليوم-الاستعداد-لمواجهة-غزل-المحلة-فى-الدوري-المصري/7644716"
   },
   {
+   "id": "3461ea0c90ac",
+   "title_ar": "بيرنام: يجب على المملكة المتحدة أن تكون في موقع المبادرة في مواجهة المعلومات المضللة الروسية",
+   "published_at": "2026-12-08T05:19:13Z",
+   "source": "shorouknews",
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOa21uZmdvQUFiMEs2WEl2UmhSWDZLZldoOGstLU92eXlmTU8yU0dORmJWajdSbTc0S1Uzd01sOUFhSk8xTzg5WGQwdnpvdmJQa0xNRk9BaVhacVBpSWxWVHVQZzVnMWtLMXZhRlVNZXBpejZqWm1kSVZrcWwzZ3JmaGVLOFVVSnlWZV9MTXgtYUdIdTB0LXlmRmwwd29RczNwdW1aMVlKVQ?oc=5",
+   "carried_at": "2026-12-08T08:40:34Z"
+  },
+  {
    "id": "a57274d5dbc9",
    "title_ar": "الزمالك يختتم استعداداته اليوم لمواجهة المصري البورسعيدي فى الدوري",
    "published_at": "2026-12-08T05:00:00Z",
@@ -1278,7 +1291,7 @@
    "source": "RealMadridWorldHD",
    "url": "https://t.me/RealMadridWorldHD/73079",
    "body_ar": "التشيرينغيتو، بيع فينيسيوس سيكون مهماً من أجل قدوم أوليسي. سيصبح على الأرجح أغلى لاعب في تاريخ ريال مدريد في حال قدومه في يونيو 2027.",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "80e4861357b7",
@@ -1328,8 +1341,7 @@
    "title_ar": "طوارئ فى مسار والأهلى قبل مواجهتهما المرتقبة فى دورى الكرة النسائية",
    "published_at": "2026-12-08T03:30:00Z",
    "source": "almasryalyoum",
-   "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE1abWNCMWxPVWw5UndIQVVXamxmaTFiWEVkNDZZbDBtSUdxamRtRmd0Qzh6Tm5rdWtIellkQ3V6NnFrYWRoZXd0YmRhUElSekRJZXNXeDBlalptSVlBc1FB?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE1abWNCMWxPVWw5UndIQVVXamxmaTFiWEVkNDZZbDBtSUdxamRtRmd0Qzh6Tm5rdWtIellkQ3V6NnFrYWRoZXd0YmRhUElSekRJZXNXeDBlalptSVlBc1FB?oc=5"
   },
   {
    "id": "990fe44aeae9",
@@ -1359,7 +1371,7 @@
    "published_at": "2026-12-08T02:48:25Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi2AJBVV95cUxQdWJ4TURkb3NyQ2Z5SUpIX01kQlZUTHRhRnQ2cnU0eVQ0UmFyRXBRcjBiZTZYdVExSkk4S2JMclc4ZE5NcUVDZS1DT0kzdzJnWmdDZm5la0FsVG50bGZPOFJXb2RwMU5mWGtXVndsRWl4N0xqa3F4YmdiUlZCaGNZbEMzajNWR1UwZlNIeFhzSEd3bC1CTDl0TnZjb2lxU05wOTBickEta2lFSUtVTjd6akNaUzYyUWdjN3h2UWZoMXUyNnp5dDhESmxaR1JtS19wN3V0NkxRaW9RMXFEY1V6N2pOZEtQX0lqY08yWm9uUjdrc3NhZzNmN2pCNERJOU85U25pSk05NDAwZlpjTGdjRWRubU5udEFDSnVyai1IT2hYS2F3d3hjY1V3S2VvZEFpdGhIcXRFOHlNS1J1YktQeUNLckxURHJiX29rVzY2azJDR25EdUFBWQ?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "73bd4723d224",
@@ -1367,7 +1379,7 @@
    "published_at": "2026-12-08T02:48:24Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi1wJBVV95cUxPMXRsb25BTVQxRTkyQlA4QXN5WHpTNDRoR0VYMHZhcHdqaUxUdlUxN1kyOEJmZzhtNmw4SGp1clcyUENnVEd6RzBpYTFCRlJnUDdTZk9zd1o2Z1JVWkhGYThleDVHeWZzQlkwZmUwYk9rSkJzOXpwVHROZTRPU21rdnV3RDJYbllUNDRHcVo2WElhczI0TVVaTkRhd1ZfUC1VLUVvSjlubWtSay1hNlM0UFNiM2YzcTVMOWhZRjJrWHo4ZDJsM3lWZ1BOZF9GUDBUMzJWSHdRZVhuM0Qya1Y0Sk5NWWtBVS1DQnR2YXdwYW1mcEVnVGRFUTVaWWNReTZJd0w5SV9JZFMzVnhrM1k4Qlo1LWlmamtORDFHcUZyOXlKWEMwTlJhMUVsSlpsVE9rOVpWZmRwOG5NcWYxVXkwMjZzWDE2bVFYTUViTkd6ZDd3LVp4VnJZ?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "ca70b271a89b",
@@ -1375,7 +1387,7 @@
    "published_at": "2026-12-08T02:48:21Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMiggNBVV95cUxOaXZDV1duRkMxWW5RYm8tZE5DdkJhOU81SlZGbGdxckgzMWJZRkd6R2RzOXc1Y2hrZ1NyVFNFT0xoSEltY2YzU2dXTy10TldRU052VHU3R1hvYl8wYms2VVkzWUF6QUpYa2JLeUR5RHBMWDU4azhHejFGb29CTmtWSUJDcUxJUUUtNjk4ZVc4UUJ5dmNQTmpIczJac3FRLVpFQ095ZTlzczNOUFZwV1BpeENOaGdndWo1SkNaeVpLbmN1M29iTjJDNF9ZZUtpU211WWozaFh6LUIwd0J0c1h0Y0UyM3JkNGRsLXo2bUlycXpyeVFpWlFyZGIzeEdVc3NXUXFVQ1RyV3BURXVQOHczMHV5bFEtSWt1bmJJdVRNQnE3M0dHaUl5TkVDYTlZdkItNTJoODhuZVEwRWpjdHcyQTdFQ3ExS011S1F2YnRuSTdkLU1uRU0ybUZMUS1nUkJBWWVnY3V3M0hmS1YtM1hqSFVVeU8ySWdJaTlaVGRhMFFpQQ?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "e7e0d8dc23ad",
@@ -1383,7 +1395,7 @@
    "published_at": "2026-12-08T02:48:21Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi6AJBVV95cUxPTWctUTJ3MUtUMGJldlVyWlVJSVA4Y3FZYllVeVZaMWJ6Q09UQXNvQ0pFcERKSThyNlB4Wmw5ZXF2dU9mN1BublplNGk5TldGMFF1Ti1XVHh2c3NhYV95eXIzaTlFS0xobGI3MWZTbmNxalpHcVhwNGtCVUFHQThPbFo0Z3p5OUNrR0daRjJnTDdUSWxsWFZ4ckVMa2JKQmFoUVBHalA4Mkt0SDkzeHVCTDM0ejBDelJrbzFmUE1DSmFKWlpKbUNQalN5dUxmVzItVU1DQ2Q5SVN0cFl2ZTNsUWlVdHRPNVdzOURJZFNmQVRCRDNORWJzemJkZmtZcEJLUDNtNHA4X1pYeC1FOVc2ZUtCa2dUckZFVE1Gb1Y5R2hXRDItYmgxYkxRT192MjJQNHBCMnUtOVBBMXdPWEp1eUVyWlhMUEVOWER6TXhrak16QVhhUkVlMlVSWWFwaEdmZmtyMURLRWY?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "80f7399cd906",
@@ -1391,7 +1403,7 @@
    "published_at": "2026-12-08T02:48:20Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMikANBVV95cUxORE1IVy1NNVBmTVM5SzVzOEZEVjJEaE96bEd0a1Z5VFJYWFRyTkdtN1dLVk52bVRUbU1IOVVTTUt1MmZ0LTFJdUhpUU1BckxQZUM2VHBzZWF3S0x4TGhma19RS0taMEE5N3Q5cG95QnlCaWdPWE1YbmpEazdWQlhOUDlWbWxqUDN3VThTVGp2ZEFzQ1lZaUQ0aGNSZUd4Y0xxVXNKbnFaTjk4WUFmbXVIZHQwSWZUcDNsd2RUX3haYkh1NnZBVzRpRWZ4eTRNN3lTX3NmV2J4cmxLUXd5WXE3dnJlbHJsZHhGa0NqbzN1WFBDSDBwTWplQmRNN0txN1lwMF9rM0Vya21wdkJUaVQzYjVJVm1SSEZaUUZVbFdhTXJFTnR6Q0JFWlB4NUtDakRXQlZITzVaVWRvRm1YUHhvREdnREpHaXEtNWRKa3htMG1vYmVhSUlaMXZFNkdlNUpHLXYtUXVKUF9yVGE3RmpjX0QtM1A5bUJ1dDRNNWljekVDcFM0R0lkUTRVQ3FtVDBD?oc=5",
-   "carried_at": "2026-12-08T08:38:07Z"
+   "carried_at": "2026-12-08T08:40:34Z"
   },
   {
    "id": "2f3e8ca4faa7",

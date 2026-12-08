@@ -1021,3 +1021,54 @@ class AbsentGoals(unittest.TestCase):
         row = out['matches'][0]
         self.assertEqual(row['scorers']['away'], [])
         self.assertNotIn('absent', row)
+
+
+class ShortGoalLists(unittest.TestCase):
+    """A list with fewer names than the score is marked, not left to read as the whole story.
+
+    Owner 2026-12-08 (parent, 07:38): three served rows published a goal list one goal short of their score and
+    nothing on the row said so. An empty list says "not read"; a short list says "this is what happened" while
+    missing a goal, which is the worse of the two. The count rides in goals_incomplete as expected and found.
+    """
+
+    def build(self, prev, live=None):
+        return B.build(doc(prev), [channels_row()], live or [], [], {}, STAMP)
+
+    def _goal(self, name, minute):
+        return {'player': name, 'minute': minute, 'type': 'goal', 'photo': None}
+
+    def test_one_short_side_carries_its_count(self):
+        prev = centre_row(status='finished', score_home=2, score_away=4,
+                          scorers={'home': [self._goal('لاعب', 10)],
+                                   'away': [self._goal('أ', 1), self._goal('ب', 2),
+                                            self._goal('ج', 3), self._goal('د', 4)]})
+        out, _ = self.build([prev], live=[live_row(status='finished', score_home=2, score_away=4)])
+        row = out['matches'][0]
+        self.assertEqual(row['absent']['goals_incomplete.home'], {'expected': 2, 'found': 1})
+        self.assertNotIn('goals_incomplete.away', row['absent'])
+        self.assertNotIn('goals', row['absent'])
+
+    def test_a_full_list_carries_no_marker(self):
+        prev = centre_row(status='finished', score_home=1, score_away=1,
+                          scorers={'home': [self._goal('لاعب', 10)],
+                                   'away': [self._goal('آخر', 20)]})
+        out, _ = self.build([prev], live=[live_row(status='finished', score_home=1, score_away=1)])
+        row = out['matches'][0]
+        self.assertFalse(row.get('absent') or {})
+
+    def test_two_short_sides_share_one_key_with_the_totals(self):
+        prev = centre_row(status='finished', score_home=3, score_away=2,
+                          scorers={'home': [self._goal('لاعب', 10)],
+                                   'away': [self._goal('آخر', 20)]})
+        out, _ = self.build([prev], live=[live_row(status='finished', score_home=3, score_away=2)])
+        row = out['matches'][0]
+        self.assertEqual(row['absent']['goals_incomplete'], {'expected': 5, 'found': 2})
+
+    def test_a_short_side_and_an_unread_side_are_told_apart(self):
+        prev = centre_row(status='finished', score_home=2, score_away=1,
+                          scorers={'home': [self._goal('لاعب', 10)], 'away': []})
+        out, _ = self.build([prev], live=[live_row(status='finished', score_home=2, score_away=1)])
+        row = out['matches'][0]
+        self.assertEqual(row['absent']['goals_incomplete.home'], {'expected': 2, 'found': 1})
+        self.assertIn('goals.away', row['absent'])
+        self.assertNotIn('goals', row['absent'])

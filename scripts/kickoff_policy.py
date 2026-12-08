@@ -218,7 +218,11 @@ def apply(rows, slots=None, pins=None, now=None):
             if 'kickoff_gmt' in rec:
                 rec['kickoff_gmt'] = ko.strftime('%H:%M')
             rec['kickoff_time_unknown'] = False
-            rec['kickoff_state'] = 'corrected'
+            # Owner 2026-12-08 (parent, 07:38): 'corrected' says how the time was established, not whether one
+            # exists, so it belongs to the agreement vocabulary. kickoff_state is cleared here: the row has a
+            # time again, and a certainty word would be the wrong thing to leave behind.
+            rec.pop('kickoff_state', None)
+            rec['kickoff_source_agreement'] = 'corrected'
             rec['kickoff_source'] = (pin.get('evidence') or {}).get('source_url')
             rec['kickoff_evidence'] = pin.get('evidence') or {}
             rec['kickoff_reason_ar'] = pin.get('note_ar')
@@ -241,7 +245,7 @@ def apply(rows, slots=None, pins=None, now=None):
 
     for rec in rows:
         counts['rows'] += 1
-        if rec.get('kickoff_state') in ('corrected', 'not_announced'):
+        if rec.get('kickoff_source_agreement') == 'corrected' or rec.get('kickoff_state') == 'not_announced':
             continue
         # A time already played is a record, not a promise: the slot table governs what we tell him about a
         # fixture that has not happened yet, and it must never rewrite the past.
@@ -286,6 +290,7 @@ def patch_ops(before_rows, after_rows):
     """
     fields = ('date', 'kickoff_utc', 'kickoff_gmt', 'match_key', 'canon', 'key_basis', 'kickoff_source',
               'kickoff_sources', 'kickoff_source_count', 'kickoff_agreement', 'kickoff_state',
+              'kickoff_source_agreement',
               'kickoff_conflict', 'kickoff_conflict_source', 'kickoff_time_unknown', 'kickoff_reason_ar',
               'kickoff_evidence', 'kickoff_source_time', 'kickoff_policy', 'kickoff_date_unknown',
               'kickoff_date_window')

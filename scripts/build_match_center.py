@@ -821,7 +821,8 @@ def mark_absent_goals(rec, sc_row):
     {home: [], away: []} and the card showed a 2-2 with nobody under it. The shape is the details lane's own:
     the lane's state word, then its reason, in an absent map keyed by the field. Names that exist are never
     dropped, a side whose score really is 0 keeps its empty list because empty has to keep meaning none, and a
-    side with fewer names than goals is left alone - that is a short list, not an absent one.
+    side with fewer names than goals is marked too: a short list is not an absent one, but it is not a full one
+    either, and it carries the count (expected, found) under goals_incomplete.
     """
     sc = rec.get('scorers')
     if not isinstance(sc, dict):
@@ -830,22 +831,42 @@ def mark_absent_goals(rec, sc_row):
     sides = [side for side in ('home', 'away')
              if (row_score(rec, side) or 0) > 0
              and not [e for e in (sc.get(side) or []) if e.get('player')]]
-    if not sides:
+    # Owner 2026-12-08 (parent, 07:38): a list with fewer names than the score is not a short list to leave
+    # alone - it reads as "this is what happened" and is missing a goal, which is worse than an empty list that
+    # says the goals were never read. Three rows shipped that way (2-4 with one home name, 2-0 with one, 2-2 with
+    # one) with nothing on them saying so. The names are the stats lane's own, so one meaning keeps one name
+    # across the two files: goals_incomplete carries expected and found, and the never-read case stays `goals`.
+    short = []
+    for side in ('home', 'away'):
+        goals = row_score(rec, side) or 0
+        if goals <= 0 or side in sides:
+            continue
+        have = len([e for e in (sc.get(side) or []) if e.get('player')])
+        if have < goals:
+            short.append((side, goals, have))
+    if not sides and not short:
         return 0
     state = str((sc_row or {}).get('scorers_state') or '').strip() or 'no_source'
     said = '%s: %s' % (state, GOALS_ABSENT_REASON.get(state)
                        or 'the scorer lane reports %s for this fixture' % state)
     absent = dict(rec.get('absent') or {})
-    if not named:
+    if sides and not named:
         # nothing on this row can be named: the object itself becomes unknown, the value this file already uses
         # for that, and the absent entry says which lane state left it that way
         rec['scorers'] = None
         absent['goals'] = said
-    else:
+    elif sides:
         for side in sides:
             absent['goals.' + side] = said
+    if short:
+        if len(short) == 1:
+            side, goals, have = short[0]
+            absent['goals_incomplete.' + side] = {'expected': goals, 'found': have}
+        else:
+            absent['goals_incomplete'] = {'expected': sum(g for _s, g, _h in short),
+                                          'found': sum(h for _s, _g, h in short)}
     rec['absent'] = absent
-    return len(sides)
+    return len(sides) + len(short)
 
 
 def apply_scorers(rec, sc_row, tick):
@@ -1026,12 +1047,18 @@ def normalise_statuses(rows, now):
         if label:
             if rec.get('kickoff_state') != label:
                 moved += 1
-            rec['kickoff_state'] = label
-            # Owner 2026-12-08 (parent): kickoff_state carries two meanings today - source agreement on rows
-            # with a time, time certainty on rows without one. The agreement vocabulary moves to its own field
-            # here, additively: kickoff_state keeps exactly the meaning it has until the app is known not to
-            # render it.
-            rec['kickoff_source_agreement'] = label if label in KICKOFF_AGREEMENT else None
+            # Owner 2026-12-08 (parent, 07:38): one field, one meaning. The agreement vocabulary lives in
+            # kickoff_source_agreement and nowhere else, and kickoff_state is left to say whether a time exists
+            # at all - so no reader has to work out which of two jobs a value in it is doing. The additive pass
+            # that wrote the label into both fields is what left seven postponed rows saying single_source with
+            # no time at all.
+            if label in KICKOFF_AGREEMENT:
+                rec['kickoff_source_agreement'] = label
+                if str(rec.get('kickoff_state') or '') in KICKOFF_AGREEMENT or not rec.get('kickoff_state'):
+                    rec.pop('kickoff_state', None)
+            else:
+                rec['kickoff_state'] = label
+                rec['kickoff_source_agreement'] = None
         if status is None:
             rec['status_unresolved'] = why
             unresolved.append({'match_key': rec.get('match_key'), 'kickoff_utc': rec.get('kickoff_utc'),
@@ -2149,15 +2176,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             apply_live(rec, lv, tick_for(rec))
         elif ch and not rec.get('status') and ch.get('match_state'):
             rec['status'] = ch['match_state']
-        if ch and not rec.get('kickoff_state'):
+        if ch and not rec.get('kickoff_source_agreement'):
             label = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
-            if label:
-                rec['kickoff_state'] = label
-            # Owner 2026-12-08 (parent): kickoff_state carries two meanings today - source agreement on rows
-            # with a time, time certainty on rows without one. The agreement vocabulary moves to its own field
-            # here, additively: kickoff_state keeps exactly the meaning it has until the app is known not to
-            # render it.
-            rec['kickoff_source_agreement'] = label if label in KICKOFF_AGREEMENT else None
+            # Owner 2026-12-08 (parent, 07:38): a channels status is an agreement label, so it lands in
+            # kickoff_source_agreement; kickoff_state carries time certainty only and is not written here.
+            if label in KICKOFF_AGREEMENT:
+                rec['kickoff_source_agreement'] = label
         label_provenance(rec, lv, ch)
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
@@ -2194,11 +2218,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['away_fotmob_id'] = ch.get('fotmob_away_id')
         # a row added here carries the same fields every other row carries. Owner 2026-12-07 (parent): status is the
         # match's state, so only the live state may fill it - ch['status'] is the channels lane's kickoff
-        # corroboration label, and it goes to kickoff_state instead of a field the app switches on.
+        # corroboration label, and it goes to kickoff_source_agreement, never to a field the app switches on and
+        # never to kickoff_state (owner 2026-12-08 07:38: one field, one meaning).
         rec['status'] = ch.get('match_state')
-        rec['kickoff_state'] = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
-        rec['kickoff_source_agreement'] = (rec.get('kickoff_state')
-                                          if rec.get('kickoff_state') in KICKOFF_AGREEMENT else None)
+        rec['kickoff_source_agreement'] = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
         # a row added here exists because a channels row did, so it says that even when the channels row carries
         # no state_default (owner 2026-12-07): the null it used to write is what made the field look untrustworthy
         rec['state'] = ch.get('state_default') or 'seeded_from_channel'

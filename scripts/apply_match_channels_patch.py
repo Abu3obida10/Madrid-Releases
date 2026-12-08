@@ -28,7 +28,7 @@ ISO = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
 # what a correction may write: when the fixture is played, and how that time was established
 CORRECTED = ('date', 'kickoff_utc', 'kickoff_gmt', 'match_key', 'canon', 'key_basis',
              'kickoff_source', 'kickoff_sources', 'kickoff_source_count', 'kickoff_agreement',
-             'kickoff_state', 'kickoff_conflict', 'kickoff_conflict_source',
+             'kickoff_state', 'kickoff_source_agreement', 'kickoff_conflict', 'kickoff_conflict_source',
              # a not-announced row publishes no time, so the statement of that has to move with the key
              'kickoff_time_unknown', 'kickoff_reason_ar', 'kickoff_evidence', 'kickoff_source_time',
              'kickoff_policy')

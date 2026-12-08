@@ -436,9 +436,19 @@ def note_dropped(doc, prev_row, allow=()):
     allowed = sorted(f for f in dropped if f in (allow or ()))
     stopped = [f for f in dropped if f not in allowed]
     if dropped:
+        # Owner 2026-12-08 (parent): a reason already written for these fields stands. A venue removed because it
+        # was read from another match's page is not "no source read this cycle states it", and replacing the
+        # sentence with the generic one would lose the only account of why the value went.
+        prior = doc.get('dropped') or {}
+        prior_fields = set(prior.get('fields') or [])
+        prior_detail = prior.get('wrong_page')
+        keeps = bool(prior_detail) and set(dropped) <= set(prior_detail.get('fields') or [])
         doc['dropped'] = {'fields': dropped, 'allowed': allowed,
-                          'reason': 'the previous build published these and no source read this cycle states '
-                                    'them; nothing here restates a value it cannot prove'}
+                          'reason': (prior.get('reason') if keeps else
+                                     'the previous build published these and no source read this cycle states '
+                                     'them; nothing here restates a value it cannot prove')}
+        if prior_detail:
+            doc['dropped']['wrong_page'] = prior_detail
     if stopped:
         # Owner 2026-12-07 (parent): a field that had a value and now has none is not published quietly. The
         # row is stopped: this build's version is not written and the last published row stands, with the
@@ -1603,6 +1613,28 @@ def main():
         for _f in (doc.get('stats_flagged_fields_dropped') or ()):
             if _f not in allow:
                 allow.append(_f)
+        # Owner 2026-12-08 (parent): five rows went blank this way and said `probed_empty`, which reads as "a page
+        # was read and had nothing" - not what happened. The row now says the value came from another match's page
+        # and was removed, at the field's own name and at its nested values.
+        _wrong = list(doc.get('stats_flagged_fields_dropped') or ())
+        if _wrong:
+            _cited = ((doc.get('stats') or {}).get('flagged') or {}).get('cited_id')
+            _why = ('read from a page filed under another fixture id (%s), so the value was removed rather than '
+                    'shown; a correction, not a loss' % (_cited if _cited else 'id not recorded'))
+            # only a field that is actually gone is recorded as removed: a field the wrong page named and a
+            # correct source then restated is present, and saying it is missing would contradict the value
+            _gone = [f for f in _wrong if not doc.get(f)]
+            for _f in _gone:
+                doc['absent'][_f] = 'source_wrong_match'
+                for _nested in ('%s.city' % _f, '%s.country_code' % _f, '%s.capacity' % _f):
+                    if _nested in (doc.get('absent') or {}):
+                        doc['absent'][_nested] = 'source_wrong_match'
+            if _gone:
+                _d = doc.setdefault('dropped', {'fields': [], 'allowed': [], 'reason': _why})
+                _d['fields'] = sorted(set(_d.get('fields') or []) | set(_gone))
+                _d['allowed'] = sorted(set(_d.get('allowed') or []) | set(_gone))
+                _d['reason'] = _why
+                _d['wrong_page'] = {'cited_id': _cited, 'fields': sorted(_gone)}
         allow = tuple(allow)
         reads = [n for n, ok in (('filgoal page', bool(fg)), ('venue/ref page', bool(vr)),
                                  ('lineup file', bool(lu)), ('365 page', bool(yp)),

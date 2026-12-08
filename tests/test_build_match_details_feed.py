@@ -776,3 +776,25 @@ class TheIndexSaysWhenItWasBuilt(unittest.TestCase):
         c = b.index_stamps('2026-12-07T23:16:08Z', '2026-12-08T03:00:00Z')
         self.assertNotEqual(a['updated_at'], c['updated_at'])
         self.assertEqual(a['centre_updated_at'], c['centre_updated_at'])
+
+
+class AWrongPageRemovalKeepsItsOwnReason(unittest.TestCase):
+    """Owner 2026-12-08 (parent): five rows went blank and said probed_empty - "a page was read and had nothing" -
+    when what happened is that the venue or referee came from another match's page and was removed."""
+
+    def test_the_wrong_page_reason_is_not_replaced_by_the_generic_one(self):
+        doc = {'absent': {'venue': 'source_wrong_match'},
+               'dropped': {'fields': ['venue'], 'allowed': ['venue'],
+                           'reason': 'read from a page filed under another fixture id (4818347)',
+                           'wrong_page': {'cited_id': '4818347', 'fields': ['venue']}}}
+        b.note_dropped(doc, {'has': {'venue': True}})
+        self.assertEqual(doc['dropped']['reason'],
+                         'read from a page filed under another fixture id (4818347)')
+        self.assertEqual(doc['dropped']['wrong_page']['cited_id'], '4818347')
+        self.assertEqual(doc['dropped']['fields'], ['venue'])
+
+    def test_a_loss_with_no_wrong_page_record_still_gets_the_generic_reason(self):
+        doc = {'absent': {'venue': 'probed_empty'}}
+        b.note_dropped(doc, {'has': {'venue': True}})
+        self.assertIn('no source read this cycle states them', doc['dropped']['reason'])
+        self.assertNotIn('wrong_page', doc['dropped'])

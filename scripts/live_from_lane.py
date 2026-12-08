@@ -718,6 +718,95 @@ def apply_lane(live, lane, now_iso):
     return changed
 
 
+def _pair_of(row, fields):
+    """(home, away) team ids from whichever field names this file uses, or None. 'ys:' is a spelling, not a team."""
+    def bare(v):
+        v = str(v or '').replace('ys:', '').strip()
+        return v if v and v not in ('None', 'null') else None
+    for a, b in fields:
+        h, w = bare((row or {}).get(a)), bare((row or {}).get(b))
+        if h and w:
+            return (h, w)
+    return None
+
+
+def reconcile_kickoffs(rows, centre_rows, at_utc=None):
+    """A live row's kickoff has to agree with the match it is, and with the key it carries.
+
+    Owner 2026-12-08 (parent, 17:00): rekey_rows moves a row onto the centre's key and changes nothing else, and the
+    centre's key carries the centre's own HH:MM. Four rows on the published wire held a key that said one time and a
+    kickoff that said another, in two different shapes:
+
+      - a swapped pair. 80064834 and 19378686 carry the centre's keys already, and the kickoffs underneath them are
+        each other's: the centre has al-oruba at 12:20 and al-jeel at 12:00, live held the opposite times.
+      - a row the centre moved. 6844006 and 5868188 were read on 2026-12-05 under keys the centre no longer carries
+        (12-15T17:00Z against 12-17T20:00Z, and 14:00Z against 15:15Z), so the key join cannot see them at all.
+
+    So a row is matched to its centre fixture by key when that works, and otherwise by the two ys team ids, which is
+    the identity both files carry. A pair the centre carries twice is left alone and counted: two legs of one tie are
+    two fixtures, and picking one would put a score on the wrong match. A row whose pair the centre does not carry is
+    left exactly as it is - inventing a time is how a kickoff becomes a guess.
+
+    The centre's value is published, the lane's own value stays on the row as kickoff_corrected_from with the reason,
+    and a moved fixture also records the key it was filed under before.
+    """
+    centre_by_key, centre_by_pair = {}, {}
+    for r in centre_rows or []:
+        r = r or {}
+        k = r.get('match_key')
+        kk_full = str(r.get('kickoff_utc') or '')
+        kk = kk_full[:19]
+        if not k or not kk:
+            continue
+        # the full string is kept: the centre prints the instant with its Z, and a correction that dropped it would
+        # change the published shape of the field while claiming only to change the time
+        centre_by_key[k] = (k, kk_full)
+        pair = _pair_of(r, (('home_team_id', 'away_team_id'),))
+        if not pair:
+            m = re.search(r'\|ys:([^|]+)\|ys:([^|]+)$', k)
+            pair = (m.group(1), m.group(2)) if m else None
+        if pair:
+            centre_by_pair.setdefault(pair, []).append((k, kk_full))
+    at = at_utc or dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+    fixed = unjoined = ambiguous = 0
+    for row in rows or []:
+        key = row.get('match_key')
+        have_full = str(row.get('kickoff_utc') or '')
+        have = have_full[:19]
+        target = centre_by_key.get(key)
+        if not target:
+            pair = _pair_of(row, (('home_id', 'away_id'), ('ys_home_team_id', 'ys_away_team_id')))
+            cands = centre_by_pair.get(pair) or [] if pair else []
+            if len(cands) > 1:
+                ambiguous += 1
+                continue
+            target = cands[0] if cands else None
+        if not target:
+            unjoined += 1
+            continue
+        want_key, want_ko = target
+        if have == want_ko[:19] and key == want_key:
+            continue
+        row['kickoff_utc'] = want_ko
+        row['date'] = want_ko[:10]
+        if want_key != key:
+            row.setdefault('rekeyed_from', key)
+            row['match_key'] = want_key
+        row['kickoff_corrected_from'] = {
+            'kickoff_utc': have_full or None,
+            'match_key': key if want_key != key else None,
+            'reason': 'the centre dates this fixture at %s under the key %s, so the kickoff follows the match it '
+                      'belongs to' % (want_ko, want_key),
+            'at_utc': at,
+        }
+        canon = str(row.get('canon') or '')
+        if have and canon.startswith(have):
+            # canon is built from the kickoff, so a stale one would keep asserting the time just corrected
+            row['canon'] = want_ko[:19] + canon[len(have):]
+        fixed += 1
+    return fixed, unjoined, ambiguous
+
+
 def finish_rows(live, root):
     """Identity, key shape, canon and channel ids for every row, the same steps for a normal run and a paused one."""
     no_id = 0
@@ -776,6 +865,18 @@ def finish_rows(live, root):
     # owner 2026-12-07 (parent): the live row carried channel_ar and no id, so the app could not draw a channel
     # logo for a match in progress. The id is resolved from the registry here, on every mirror run, and a name that
     # does not resolve keeps the reason on the row.
+    # Owner 2026-12-08 (parent, 17:00): a row rekeyed onto the centre's key still carried the time its own lane read,
+    # so key and kickoff contradicted each other on four rows. The key wins, the old value stays on the row, and a row
+    # with no centre row to check against is counted rather than guessed at.
+    try:
+        _ce = list(json.load(open(os.path.join(root, 'match_center.json'), encoding='utf8')).get('matches') or [])
+    except Exception as e:  # noqa: BLE001 - without the centre nothing is reconciled, and that is said out loud
+        print('centre unavailable for kickoff reconciliation:', e)
+        _ce = []
+    fixed, unjoined, ambiguous = reconcile_kickoffs(live.get('rows') or [], _ce)
+    if fixed or unjoined or ambiguous:
+        print('kickoff: %d row(s) took the centre kickoff for the fixture they are | %d row(s) have no centre row | '
+              '%d pair(s) the centre carries twice, left alone' % (fixed, unjoined, ambiguous))
     R.add_channel_ids(live.get('rows') or [])
 
 

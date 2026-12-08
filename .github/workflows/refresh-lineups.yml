@@ -148,6 +148,11 @@ jobs:
           # never carries yesterday's XIs. Owner 2026-12-07: until now nothing in the repo wrote this file, so the
           # shards published `unavailable` for most fixtures.
           python3 scripts/build_expected_lineups.py --days 2 --limit 200
+          # Owner 2026-12-08 (parent): a confirmed sheet reached expected_lineups.json and stopped there - the two
+          # writers of lineups/ needed a FotMob match id (one of today's thirty-six fixtures had one) or a
+          # hand-committed export (generated before the elevens were announced). This writes the announced sides
+          # from the file the line above just built, so a sheet that is read is a sheet that is served.
+          python3 scripts/write_confirmed_lineups.py --write
           # Owner 2026-12-07 (parent): the export is produced by the lineups lane and reaches this repo only when it
           # is committed by hand as data/expected_lineups_export.json. Merge it when it is present, immediately before
           # the index rebuild; skip silently when it is not, because a fire without a fresh export must neither fail

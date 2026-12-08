@@ -116,6 +116,11 @@ def main():
     rd = sf["read_at_utc"]
     ms["generated_at_utc"] = ms["livefeed_read_at_utc"] = rd
     ms.setdefault("source_freshness", {})["live-feed"] = {"fetched_at_utc": rd, "rows": len(sf["matches"])}
+    # 2026-12-08: this file's rows carry no id of their own, so they are not rekeyed here. The counter says how
+    # much of it the centre's key space cannot reach, and how much of that the centre already maps from an old key.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import centre_legacy_map as clm
+    ms["unkeyed"] = clm.unkeyed_counts(ms.get("matches") or [], clm.load_centre_rows(os.path.join(ROOT, "match_center.json")))
     json.dump(ms, open(os.path.join(ROOT, "match_satellite.json"), "w", encoding="utf8"), ensure_ascii=False, indent=1)
     print(f"match_satellite.json: matches joined to live-feed {joined}, broadcasters added {added}, promoted to confirmed {promoted}")
 

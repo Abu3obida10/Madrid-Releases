@@ -41,6 +41,7 @@ usage: build_lineups_day.py --window [N] [--today YYYY-MM-DD] [--predicted PATH]
 import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feed_stamp  # noqa: F401  (the one rule: feed_stamp.save_feed decides the marker)
+import lineup_names  # noqa: E402  (Arabic names, only from two witnesses in the corpus)
 import pitch_coords  # noqa: E402  (the one pitch: x is the width, y the depth, both 0..100)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,10 +59,10 @@ def state_of(m):
     return "read_error" if m.get("error") else "not_read"
 
 
-def predicted_block(row):
+def predicted_block(row, names=None):
     def side(s):
         s = s or {}
-        return {
+        block = {
             "team_name_ar": s.get("team_name_ar"), "status": s.get("status"),
             "source": s.get("source"),
             "status_label_ar": s.get("status_label_ar") or "متوقعة", "status_source_ar": s.get("status_source_ar"),
@@ -72,6 +73,8 @@ def predicted_block(row):
             "bench": [{k: p.get(k) for k in ("player_id", "shirt_number", "name_ar", "name_latin", "position", "photo")}
                       for p in s.get("bench") or []],
         }
+        lineup_names.fill(block, names)   # the same stopgap the announced sides get, and the same witness rule
+        return block
     h, a = row.get("home") or {}, row.get("away") or {}
     src = row.get("source") or h.get("source") or a.get("source") or "365scores"
     # Owner 2026-12-07 (parent): the sides are merged independently - SofaScore fills a side only where 365 has
@@ -160,7 +163,7 @@ def attach_coach(sides, found):
     return filled
 
 
-def slim_side(side, photos):
+def slim_side(side, photos, names=None):
     out = {k: v for k, v in side.items() if k not in ("starters", "subs", "bench", "coach")}
     def strip(p):
         p = {k: v for k, v in p.items() if k != "source_url"}  # the match-level source_url covers it
@@ -174,6 +177,9 @@ def slim_side(side, photos):
             out[k] = [strip(p) for p in side[k]]
     if "coach" in side and isinstance(side["coach"], dict):
         out["coach"] = {k: v for k, v in side["coach"].items() if k != "source_url"}
+    # Stopgap (owner 2026-12-08): a name another document of the same club already carries twice travels with the
+    # shard, marked unverified. The real fix belongs to the lane that writes the per-match documents.
+    lineup_names.fill(out, names)
     return out
 
 
@@ -195,6 +201,7 @@ def build(date, photos=True, root=None, predicted_path=None):
         """
         return str((feed_rows.get(key) or {}).get("date") or key[:10])
     pred = load_predicted(predicted_path or os.path.join(root, "expected_lineups.json"))
+    names = lineup_names.index_of(root)
     coaches = load_coaches(root)
     ent = idx["matches"]
     matches = {}
@@ -222,11 +229,12 @@ def build(date, photos=True, root=None, predicted_path=None):
             rec["source"] = {"name": d.get("lineup_source"), "url": d.get("source_url")}
             rec["read_at_utc"] = d.get("read_at_utc")
             rec["fotmob_match_id"] = d.get("fotmob_match_id")
-            rec["lineup"] = {"home": slim_side(d["home"], photos), "away": slim_side(d["away"], photos)}
+            rec["lineup"] = {"home": slim_side(d["home"], photos, names),
+                             "away": slim_side(d["away"], photos, names)}
             attach_coach(rec["lineup"], coaches.get(key))
         elif st == "predicted":
             if key in pred:
-                rec["predicted"] = predicted_block(pred[key])
+                rec["predicted"] = predicted_block(pred[key], names)
                 attach_coach(rec["predicted"], coaches.get(key))
             else:
                 rec["state"] = st = "predicted_not_carried"

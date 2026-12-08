@@ -109,6 +109,22 @@ jobs:
             echo "::warning::the tables build refused at least one file (exit $rc); the files it did write are still published"
           fi
           exit 0
+      # Owner 2026-12-08 (parent): competition_standings_dedup.json is the file the screen draws from - one key per
+      # competition instead of one table published three times under three spellings - and nothing rebuilt it, so it
+      # fell behind the file it is derived from (generated_at 08:45Z against a standings read at 11:32Z). It is built
+      # here, in this job and directly after the standings it reads, never as a separate lane: a derived file built
+      # somewhere else is a file that goes stale and nobody sees it. A failure warns and the run goes red at the end.
+      - name: Dedup the standings into one key per competition
+        if: steps.fresh.outputs.skip != '1'
+        run: |
+          set +e
+          python3 scripts/build_competition_standings_dedup.py --write
+          rc=$?
+          echo "DEDUP_RC=$rc" >> "$GITHUB_ENV"
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::the dedup build failed (exit $rc); the standings published, competition_standings_dedup.json did not"
+          fi
+          exit 0
       # 2026-12-08 (parent): the cup panels are their own lane inside this job and never take the tables down with
       # them. The builder reads every number it publishes at build time (13 competitions, at most 15 GETs), so the
       # file's generated_at is a real read time and nothing is carried from a branch. A failed build leaves the
@@ -152,7 +168,16 @@ jobs:
           else
             echo "::warning::cup_panels_rendered.json was not produced this run; the cup panels on the feed stay at their previous read time"
           fi
-          BUILT="competition_standings.json competition_scorers.json player_names_ar.json $CUP_FILE"
+          # 2026-12-08: the dedup step is allowed to fail, so its file may be missing on a bad run. A cp of a file
+          # nobody produced fails this step and takes the standings down with it, which is the failure the cup-panel
+          # block below already guards against; the same guard applies here.
+          DEDUP_FILE=""
+          if [ -f competition_standings_dedup.json ]; then
+            DEDUP_FILE="competition_standings_dedup.json"
+          else
+            echo "::warning::competition_standings_dedup.json was not produced this run; the deduped standings on the feed stay at their previous build"
+          fi
+          BUILT="competition_standings.json competition_scorers.json player_names_ar.json $DEDUP_FILE $CUP_FILE"
           rm -rf /tmp/built && mkdir -p /tmp/built
           cp $BUILT /tmp/built/
           for i in 1 2 3 4 5; do
@@ -168,7 +193,7 @@ jobs:
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "tables: competition standings (groups kept) and scorers/assists per competition"
             if git push origin HEAD:main; then
-              python3 scripts/push_verify.py --files competition_standings.json competition_scorers.json league_scorers.json league_scorers_ar.json league_scorers_eg.json league_table_map.json player_names_ar.json $CUP_FILE state.json
+              python3 scripts/push_verify.py --files competition_standings.json competition_standings_dedup.json competition_scorers.json league_scorers.json league_scorers_ar.json league_scorers_eg.json league_table_map.json player_names_ar.json $CUP_FILE state.json
               exit 0
             fi
           done
@@ -178,9 +203,14 @@ jobs:
       - name: Fail the run when a file was refused
         # The run must still be red when a builder refused something: green here would say the tables are current
         # when one of them is not. The commit above is already published by this point.
-        if: always() && steps.fresh.outputs.skip != '1' && env.TABLES_BUILD_RC != '0'
+        if: always() && steps.fresh.outputs.skip != '1' && (env.TABLES_BUILD_RC != '0' || env.DEDUP_RC != '0')
         run: |
-          echo "::error::the tables build refused a file this run (exit ${TABLES_BUILD_RC}); what it did write is committed"
+          if [ "${TABLES_BUILD_RC:-0}" != "0" ]; then
+            echo "::error::the tables build refused a file this run (exit ${TABLES_BUILD_RC}); what it did write is committed"
+          fi
+          if [ "${DEDUP_RC:-0}" != "0" ]; then
+            echo "::error::the dedup build failed this run (exit ${DEDUP_RC}); the screen's file is older than the standings"
+          fi
           exit 1
       # 2026-12-08 (parent): runs even when the guard skipped, because a skipped build that leaves a dead file is the
       # failure this catches. The limit is a number in scripts/feed_gate/limits.json.

@@ -245,7 +245,11 @@ def main():
         name = comp.get('competition_ar')
         if only and name not in only:
             continue
-        cid, cname = resolve(name, idx)
+        # Owner 2026-12-08 (parent): four competitions he gave an id to are spelled differently by 365 (السوداني,
+        # الكرواتي - الدرجة الأولى, الدنماركي الممتاز), so a name search would carry them empty forever. When the
+        # entry carries the id that was verified by hand, the id wins and no search runs.
+        given = str(comp.get('competition_id_365') or '')
+        cid, cname = (given, comp.get('competition_ar')) if given else resolve(name, idx)
         if not cid:
             stats['carried'] += 1
             print('  no 365 competition for %s - carried as it is' % name)

@@ -176,6 +176,10 @@ NO_STATS_PAGE = {
                            'competition\'s own list: /web/stats/?competitions=15 answers 10 goals (leader رافينيا) and '
                            '7 assists (leader فيرمين لوبيز) on 2026-12-07. It is not served from here because '
                            'competition_scorers.json reads league_scorers_ar.json, which does not carry id 15 yet',
+    'الدوري السوداني الممتاز': '365 answers id 5481 with competitorsStats only - 33 rows of goals scored, goals '
+                               'conceded and clean sheets - and no athletesStats block at all on 2026-12-08, so the '
+                               'source has no player scorer list for this competition. The request is the right one '
+                               '(the id, the country and the team names all answer), the player table is not there',
     'كأس السوبر السعودي': 'the FotMob league this build fell back on (10074) has no stats page, and the rows that '
                           'once sat under this key were stale copies of another competition. 365 does have this '
                           'competition\'s own list: /web/stats/?competitions=6164 answers 10 goals (leader فرانك '
@@ -995,6 +999,11 @@ def build_scorers(only):
             if SCORERS_ALIAS.get(k, k) == feed:
                 src['ys'] = (k, table)
         rec = {'status': 'no_source', 'scorers': [], 'assists': [], 'sources': []}
+        # 2026-12-08: the reason was only set inside the fotmob branch, so a competition with no fotmob entry that
+        # 365 serves no player table for published as no_source with nothing saying why. The reason belongs to the
+        # competition, not to one source.
+        if feed in NO_STATS_PAGE:
+            rec['no_source_reason'] = NO_STATS_PAGE[feed]
         # Arabic first: 365, then ysscores, then the FotMob list (English names)
         primary = None
         if '365' in src:

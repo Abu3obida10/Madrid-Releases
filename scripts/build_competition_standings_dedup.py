@@ -33,8 +33,20 @@ GROUP_AR={'Winners Stage - Group A':'دور الفائزين - المجموعة 
 byid={}
 for k,v in comps.items():
     byid.setdefault(str(v.get('competition_id')),[]).append(k)
+# Owner 2026-12-08 (parent): the survivor is the name people say, and the file that records that choice is
+# competition_ids_canonical_map.json (c365:1 -> تشامبيونز شيب). Picking the first key without duplicate_of made the
+# survivor depend on the order the standings file happened to be written in, so the drawn table could change name
+# between two runs of the same data.
+try:
+    _map=json.load(open(os.path.join(ROOT,'competition_ids_canonical_map.json'),encoding='utf-8'))
+    _pref={str(c.get('competition_id')):c.get('name_ar') for c in (_map.get('competitions') or []) if c.get('name_ar')}
+except (IOError,OSError,ValueError):
+    _pref={}
 canon={}
 for cid,keys in byid.items():
+    if _pref.get(cid) in keys:
+        canon[cid]=_pref[cid]
+        continue
     primary=[k for k in keys if not comps[k].get('duplicate_of')]
     canon[cid]=primary[0] if primary else keys[0]
 # --- Argentina: replace 5078 with 72

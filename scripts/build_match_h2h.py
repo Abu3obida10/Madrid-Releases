@@ -238,22 +238,48 @@ def key_by_fotmob():
     return out
 
 
-def fotmob_ids():
-    """Every fixture this repo can name a FotMob match id for, from the files that hold one."""
+def fotmob_ids(centre_rows=None):
+    """Every fixture this repo can name a FotMob match id for, the proved one first.
+
+    Owner 2026-12-08 (parent 16:35): the resolver's map was the one file this builder did not read, so five
+    fixtures whose FotMob page was already proved published no h2h while the page sat one fetch away. Only a
+    record the resolver marked verified or found counts; a lead is not an id.
+
+    Owner 2026-12-08 (parent 16:37): `2026-12-08|18:00|ys:608449|ys:101757` asked for /match/608449 and got a 404,
+    because `match_stats.json` carries 608449 in `fotmob_match_id` and 608449 is that fixture's own home team id.
+    A row in match_stats took precedence over the proved map, so a team id outranked a page that had been read. The
+    proved id now wins, and an id that is one of the fixture's own two team ids is not a FotMob id at all and is
+    never used.
+    """
     ids = {}
+    team_ids = {}
+    for rec in centre_rows or []:
+        team_ids[rec.get('match_key')] = {str(rec.get('home_team_id')), str(rec.get('away_team_id'))}
+    for mk, entry in ((load('data/fotmob_match_ids.json') or {}).get('ids') or {}).items():
+        if not isinstance(entry, dict) or entry.get('status') not in ('verified', 'found'):
+            continue
+        mid = str(entry.get('fotmob_id') or '')
+        if mid.isdigit():
+            ids[mk] = mid
+
+    def _keep(mk, fid):
+        fid = str(fid or '')
+        if not mk or not fid.isdigit() or mk in ids:
+            return
+        if fid in team_ids.get(mk, set()):
+            return
+        ids[mk] = fid
+
     for m in (load('match_stats.json') or {}).get('matches') or []:
         if m.get('fotmob_match_id'):
-            ids[m['match_key']] = str(m['fotmob_match_id'])
+            _keep(m.get('match_key'), m['fotmob_match_id'])
     ldir = os.path.join(ROOT, 'lineups')
     if os.path.isdir(ldir):
         for fn in os.listdir(ldir):
             if not fn.endswith('.json'):
                 continue
             d = load(os.path.join('lineups', fn)) or {}
-            k = d.get('match_key')
-            fid = d.get('fotmob_match_id') or d.get('fotmob_id')
-            if k and fid:
-                ids.setdefault(k, str(fid))
+            _keep(d.get('match_key'), d.get('fotmob_match_id') or d.get('fotmob_id'))
     return ids
 
 
@@ -425,7 +451,7 @@ def main():
     print('H2H_REKEY %s' % json.dumps(h2h_rekey, ensure_ascii=False))
     ar_names = {str(t.get('ys_team_id')): t.get('name_ar')
                 for t in (load('crests_by_id.json') or {}).get('teams') or [] if t.get('name_ar')}
-    ids = fotmob_ids()
+    ids = fotmob_ids(centre)
     comps = team_comps()
     horizon = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + days * 86400))
     floor = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 3 * 86400))
@@ -434,6 +460,20 @@ def main():
             if ids.get(r['match_key'])
             and floor <= (r.get('kickoff_utc') or '') <= horizon
             and (not only or r['match_key'] == only)]
+    # Owner 2026-12-08 (parent 16:35): a fixture whose page this repo has already proved an id for but whose
+    # kickoff has left the forward window never gets read, so it published no h2h and nothing said why. The
+    # backfill reads the oldest first and stops at a cap, and a fixture it fills is in `kept` next cycle and is
+    # never read twice.
+    back_floor = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 30 * 86400))
+    backfill = [r for r in centre
+                if ids.get(r['match_key']) and r['match_key'] not in kept
+                and back_floor <= (r.get('kickoff_utc') or '') < floor
+                and (not only or r['match_key'] == only)]
+    backfill.sort(key=lambda r: r.get('kickoff_utc') or '')
+    if backfill:
+        print('H2H_BACKFILL %d fixture(s) with a proved id and no h2h yet, reading %d'
+              % (len(backfill), min(len(backfill), 10)))
+        todo = todo + backfill[:10]
     # fixtures still to be played first: the screen is read before kickoff, and a run that spends its
     # reads on last week's matches leaves tonight's block empty
     nowz = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())

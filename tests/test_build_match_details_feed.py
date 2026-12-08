@@ -1519,3 +1519,60 @@ class AFixtureWithNoPageSaysWhichKindOfFixtureItIs(unittest.TestCase):
                          ['postponed|ys:3|ys:4'])
         self.assertEqual(block['reasons']['no source page has been read for this fixture'],
                          ['2026-12-09|15:00|ys:5|ys:6'])
+
+
+class ARoundTheSourceStatesIsReadFromTheFieldItStates(unittest.TestCase):
+    """Owner 2026-12-08 (parent 16:35): 365 leaves `stageName` null on a league game and states the round as
+    `roundName` ("الجولة") plus `roundNum` (10). The round was read from `stageName` only, so five fixtures whose
+    page the resolver had already proved published no round while the page said exactly which one it was.
+    """
+
+    def test_round_name_and_number_make_the_label(self):
+        label, note = b.round_from_365({'roundName': 'الجولة', 'roundNum': 10, 'stageName': None})
+        self.assertEqual(label, 'الجولة 10')
+        self.assertIn('composed', note)
+
+    def test_a_round_name_alone_is_the_label(self):
+        self.assertEqual(b.round_from_365({'roundName': 'مرحلة الدوري'}), ('مرحلة الدوري', None))
+
+    def test_a_source_that_states_no_round_states_no_round(self):
+        self.assertEqual(b.round_from_365({'roundName': None, 'roundNum': None}), (None, None))
+
+    def test_fill_from_365_writes_the_round_with_its_source_and_read_time(self):
+        doc = {'home_ar': 'السويس بتروجيت', 'away_ar': 'بيراميدز', 'absent': {'round': 'not_probed'}}
+        game = {'game': {'homeCompetitor': {'name': 'السويس بتروجيت'},
+                         'awayCompetitor': {'name': 'بيراميدز'},
+                         'roundName': 'الجولة', 'roundNum': 10, 'stageName': None},
+                '_read_at_utc': '2026-12-08T14:34:44Z'}
+        b.fill_from_365(doc, game, 4804770)
+        self.assertEqual(doc['round']['value'], 'الجولة 10')
+        self.assertIn('365scores.com', doc['round']['source_url'])
+        self.assertEqual(doc['round']['read_at_utc'], '2026-12-08T14:34:44Z')
+        self.assertNotIn('round', doc['absent'])
+
+
+class AnIdentityThatRestsOnTheKickoff(unittest.TestCase):
+    """Owner 2026-12-08 (parent 16:35): 365 spells a club its own way, and the similarity gate refused a game the
+    resolver had already proved. A club cannot play two matches at the same instant, so one competitor matching
+    exactly at the row's own kickoff names the same fixture; anything else still refuses.
+    """
+
+    def _game(self, start):
+        return {'game': {'homeCompetitor': {'name': 'منتخب السويس بتروجت'},
+                         'awayCompetitor': {'name': 'بيراميدز'},
+                         'roundName': 'الجولة', 'roundNum': 10, 'stageName': None, 'startTime': start},
+                '_read_at_utc': '2026-12-08T14:34:44Z'}
+
+    def test_one_side_exact_at_the_same_kickoff_is_the_same_fixture(self):
+        doc = {'home_ar': 'السويس بتروجيت', 'away_ar': 'بيراميدز',
+               'kickoff_utc': '2026-12-10T15:00:00Z', 'absent': {}}
+        b.fill_from_365(doc, self._game('2026-12-10T17:00:00+02:00'), 4804770)
+        self.assertIn('identity_365', doc)
+        self.assertEqual(doc['round']['value'], 'الجولة 10')
+
+    def test_another_kickoff_still_refuses_and_says_why(self):
+        doc = {'home_ar': 'السويس بتروجيت', 'away_ar': 'بيراميدز',
+               'kickoff_utc': '2026-12-10T15:00:00Z', 'absent': {}}
+        b.fill_from_365(doc, self._game('2026-12-11T17:00:00+02:00'), 4804770)
+        self.assertNotIn('round', doc)
+        self.assertIn('not this fixture', doc['absent']['venue_365'])

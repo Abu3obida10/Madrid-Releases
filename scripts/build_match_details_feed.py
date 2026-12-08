@@ -30,6 +30,7 @@ Usage: build_match_details_feed.py [--write] [--limit N] [--only-match KEY]
 """
 import difflib
 import calendar
+import datetime
 import json
 import os
 import re
@@ -162,6 +163,37 @@ def game_365(game_id, refresh=False):
     return doc
 
 
+def same_kickoff_utc(source_start, row_kickoff_utc):
+    """True when a source's own kickoff, in its own offset, is the same instant as the row's UTC kickoff."""
+    try:
+        start = datetime.datetime.fromisoformat(str(source_start))
+        row = datetime.datetime.fromisoformat(str(row_kickoff_utc).replace('Z', '+00:00'))
+    except (TypeError, ValueError):
+        return False
+    if start.tzinfo is None:
+        return False
+    return start.astimezone(datetime.timezone.utc) == row.astimezone(datetime.timezone.utc)
+
+
+def round_from_365(game):
+    """The round a 365 game states, as the Arabic label the screen shows.
+
+    Owner 2026-12-08 (parent 16:35): the round was read from `stageName` only. 365 leaves `stageName` null on a
+    league game and states the round as `roundName` ("الجولة") plus `roundNum` (10), so five fixtures whose page
+    the resolver had already proved published no round while the page said exactly which one it was. The label is
+    those two fields joined; nothing is invented, and the note says it was composed so a reader can see it.
+    """
+    if not isinstance(game, dict):
+        return None, None
+    name = str(game.get('roundName') or '').strip()
+    num = game.get('roundNum')
+    if name and isinstance(num, int) and num > 0:
+        return '%s %d' % (name, num), "composed from the source's roundName and roundNum"
+    if name:
+        return name, None
+    return None, None
+
+
 def fill_from_365(doc, game, game_id):
     """Fill only the fields no page carried, from the 365 game the resolver proved for this fixture.
 
@@ -176,16 +208,33 @@ def fill_from_365(doc, game, game_id):
     away = ((g.get('awayCompetitor') or {}).get('name') or '')
     url = GAME_365_URL % game_id
     read = game.get('_read_at_utc')
-    if not (name_close(home, doc.get('home_ar')) and name_close(away, doc.get('away_ar'))):
-        doc.setdefault('absent', {})['venue_365'] = (
-            'the 365 game names %s x %s, not this fixture' % (home, away))
-        return
+    home_ok = name_close(home, doc.get('home_ar'))
+    away_ok = name_close(away, doc.get('away_ar'))
+    if not (home_ok and away_ok):
+        # Owner 2026-12-08 (parent 16:35): 365 spells a club its own way ("منتخب السويس بتروجت" for
+        # "السويس بتروجيت"), and the similarity gate refused a game the resolver had already proved. A club cannot
+        # play two matches at the same instant, so one competitor matching exactly at the row's own kickoff names
+        # the same fixture; the other side's spelling is the source's and is kept on the row rather than dropped.
+        if same_kickoff_utc(g.get('startTime'), doc.get('kickoff_utc')) and (home_ok or away_ok):
+            doc['identity_365'] = {
+                'rule': 'the same kickoff and one competitor matching exactly name the same fixture, because a club '
+                        'cannot play two matches at the same instant',
+                'start_time': g.get('startTime'), 'home_365': home, 'away_365': away,
+                'source': S_365, 'source_url': url, 'read_at_utc': read}
+        else:
+            doc.setdefault('absent', {})['venue_365'] = (
+                'the 365 game names %s x %s, not this fixture' % (home, away))
+            return
     absent = doc.setdefault('absent', {})
-    if not doc.get('round') and g.get('stageName'):
-        doc['round'] = {'value': g['stageName'], **pv(S_365, url, read)}
-        if g.get('groupName'):
-            doc['round']['group'] = g['groupName']
-        absent.pop('round', None)
+    if not doc.get('round'):
+        _label, _note = round_from_365(g) if not g.get('stageName') else (g['stageName'], None)
+        if _label:
+            doc['round'] = {'value': _label, **pv(S_365, url, read)}
+            if _note:
+                doc['round']['note'] = _note
+            if g.get('groupName'):
+                doc['round']['group'] = g['groupName']
+            absent.pop('round', None)
     ven = g.get('venue') or {}
     if not doc.get('venue') and ven.get('name'):
         v = {'name_latin': None, 'name_ar': ven.get('name'), 'name_ar_source': 'source',

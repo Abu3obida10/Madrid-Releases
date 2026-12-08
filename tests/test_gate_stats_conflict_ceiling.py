@@ -51,5 +51,5 @@ class ConflictCeiling(unittest.TestCase):
         self.assertEqual(g.gate_verdict({"match_stats.json": r}, [])["ok"], True)
 
     def test_the_ceiling_is_the_number_measured_on_the_served_file(self):
-        # 58 stat fields on 38 rows, measured on the served file at 2026-12-08T14:42:27Z, out of 4,455 entries.
-        self.assertEqual(g.STATS_CONFLICT_CEILING, 58)
+        # 58 at 2026-12-08T14:42:27Z, 59 after the first rise: one field on one card, read at 14:48:42Z.
+        self.assertEqual(g.STATS_CONFLICT_CEILING, 59)

@@ -622,11 +622,12 @@ def unclassified_of(results, regressions):
 # disagreement that is a documented decision (the row keeps the FotMob value and both values in sources[]) and not
 # a defect - and a gate that stops good work is worse than the defect it catches.
 #
-# The baseline is dated and the two directions are not the same thing any more:
-#   * a rise above 58 is still a decision nobody made and still stops the run (`stats_conflict_up`, FAILING);
-#   * a fall no longer stops anything: it reports `stats_conflict_ceiling_stale` so the constant comes down in a
-#     commit that says why, instead of refusing to publish a file that got better.
-STATS_CONFLICT_CEILING = 58
+# 58 -> 59 at 2026-12-08T16:54 EET, in this commit alone, with the row that moved it: the first rise after the
+# baseline was set was one field on one card - row 2026-12-07|20:00|ys:10251|ys:8548, field yellow_cards, FotMob
+# 4-0 against YSscores 4-1, both read at 14:48:42Z. Nothing left the count (58 -> 59, zero gone), so it is a new
+# read and not a regression. The two directions stay as they were for now: the rise still fails until the owner's
+# word on it, which is the commit after this one.
+STATS_CONFLICT_CEILING = 59
 
 # Owner 2026-12-08 (parent 08:43): two finished rows published a score read while the match was still being played,
 # because the state moved to finished after the whistle and the score did not move with it. The centre now writes

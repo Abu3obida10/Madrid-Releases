@@ -17,6 +17,7 @@ Rules, each from a measurement:
 Usage: build_competition_standings_dedup.py [--write]
 """
 import json,re,os,sys,urllib.request,datetime
+import build_competition_tables as B  # the followed list and its spellings have one owner
 UA={'User-Agent':'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'}
 def get(u):
     return json.loads(urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=25).read().decode('utf-8'))
@@ -113,14 +114,23 @@ for cid,keys in byid.items():
     if others: dupmap[cid]={'canonical':k,'merged':others}
 out['الدوري الأرجنتيني الممتاز']=ar
 tot=sum(e.get('row_count') or 0 for e in out.values())
+# Owner 2026-12-09 (parent): the screen searches the name on his list. A name that is not the surviving spelling
+# had no key here at all, so the screen read nothing and said the table was missing. Each such name gets a key of
+# its own carrying the table's rows and an alias_of back to the entry that owns them, because the reader is not
+# known yet: a reader that follows alias_of and a reader that takes the tables off the key both work. tot is taken
+# before this so counts.rows stays the file's real total, not a total with the copies in it.
+alias_keys=B.followed_alias_entries(out)
+alias_rows=sum(sum(len(t.get('rows') or []) for t in (e.get('tables') or [])) for e in out.values()
+               if e.get('rows_copied_from'))
 latin_groups=[(k,t.get('name_ar')) for k,e in out.items() for t in (e.get('tables') or []) if LATIN.search(str(t.get('name_ar') or ''))]
 doc={'schema':'competition-standings-dedup/1',
      'generated_at':datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
      'source':{'served_url':'https://madrid-live.mostafahassan1582000.workers.dev/competition_standings.json',
                'served_updated_at':d.get('updated_at'),'built_from':'competition_standings.json as served at that updated_at'},
-     'rule':('One key per 365 competition id, under the spelling that entry already carried as canonical; every other spelling of the same id is recorded in duplicate_keys and in aliases instead of being drawn as its own table. The Argentine entry is corrected: 5078 answers federal-a (third tier) and is recorded under dropped, and 72 (liga-profesional, 30 rows) carries the top division under the name 365 answers for it. group_name_ar is filled from the source name when that name is Arabic, and left empty with a note when it is not Arabic and has no faithful translation - no name is invented.'),
+     'rule':('One key per 365 competition id, under the spelling that entry already carried as canonical; every other spelling of the same id is recorded in duplicate_keys and in aliases instead of being drawn as its own table. The Argentine entry is corrected: 5078 answers federal-a (third tier) and is recorded under dropped, and 72 (liga-profesional, 30 rows) carries the top division under the name 365 answers for it. group_name_ar is filled from the source name when that name is Arabic, and left empty with a note when it is not Arabic and has no faithful translation - no name is invented. PERMANENT EXCEPTION, 2026-12-09: a name on his followed list that is not the surviving spelling is kept as its own key with status alias, an alias_of pointing at the entry that carries the table, and a copy of that table. This is the contract the screen understands, not a stopgap: TablesSection.kt matches on CompetitionKey.of(nameAr, hisListName) and has no alias_of support at all, so a key with no tables reads as "no table available". The copy is counted in counts.alias_rows and marked rows_copied_from on the entry. The only removal condition is that the screen learns to follow alias_of, which is not planned; until then this exception is permanent and one table may appear under more than one key.'),
      'counts':{'competitions':len(out),'distinct_competition_ids':len(out),'rows':tot,
-               'keys_merged':sum(len(v['merged']) for v in dupmap.values()),'dropped':len(dropped)},
+               'keys_merged':sum(len(v['merged']) for v in dupmap.values()),'dropped':len(dropped),
+               'alias_keys':alias_keys,'alias_rows':alias_rows},
      'merged_ids':dupmap,'dropped':dropped,'competitions':out}
 if '--write' in sys.argv:
     json.dump(doc,open(OUT,'w',encoding='utf-8'),ensure_ascii=False,indent=1)

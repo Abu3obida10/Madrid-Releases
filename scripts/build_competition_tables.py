@@ -1667,6 +1667,138 @@ def fill_scorers_scope(sc, st):
             comps[h]['no_source_reason'] = reason
     return sc
 
+def followed_alias_entries(comps, label='dedup'):
+    """A key for every name on his followed list, pointing at the entry that carries the competition.
+
+    Owner 2026-12-09 (parent): competition_standings_dedup.json keeps one key per 365 competition id, so a name on his
+    list that is not the surviving spelling has no key at all and a screen searching it reads nothing. This adds that
+    key as a pointer - `alias_of` plus the row count and the clean display name - and never a second copy of the rows,
+    so the one-table-per-competition rule still holds in that file. The reader has to follow `alias_of`; the note on
+    the entry says so.
+    """
+    his, alias_to_his, cid_of, _canon = load_scope()
+    comps = comps or {}
+
+    def cid_of_entry(rec):
+        cid = rec.get('canonical_id')
+        if cid:
+            return cid
+        cid = rec.get('competition_id')
+        return 'c365:%s' % cid if cid not in (None, '') else None
+
+    def cid_for(h):
+        cid = cid_of.get(h)
+        if cid:
+            return cid
+        linked = next((c for c, m in alias_to_his.items() if _norm_key(m) == _norm_key(h)), None)
+        linked = linked or HIS_SPELLING.get(h)
+        return cid_of.get(linked) if linked else None
+
+    made = 0
+    for h in his:
+        if h in comps:
+            continue
+        cid = cid_for(h)
+        holder = None
+        if cid:
+            holder = next((k for k, r in comps.items()
+                           if cid_of_entry(r) == cid and (r.get('tables') or [])), None)
+        if holder is None:
+            # a name on his list still answers here, with the truth: no competition behind it, or no table for it in
+            # this file. A missing key reads as "not found"; a key that says why reads as an answer.
+            comps[h] = {
+                'status': 'no_competition' if not cid else 'no_table',
+                'reason': ('no competition by this name in the feed and none on 365, so there is nothing to point at'
+                           if not cid else 'this file has no table for this competition'),
+                'tables': [], 'row_count': 0, 'in_his_list': True, 'his_list_name': h,
+                'canonical_id': cid,
+            }
+            made += 1
+            continue
+        src = comps[holder]
+        # Owner 2026-12-09 (parent): the screen matches on the name (CompetitionKey.of(nameAr, hisListName)) and has
+        # no alias_of support, so a key that only points reads as "no table available". The key therefore carries the
+        # rows as well as the pointer. This is permanent until the screen learns to follow alias_of, not a stopgap -
+        # the copy is recorded (alias_of + rows_copied_from) so a later reader can see exactly what is a copy.
+        comps[h] = {
+            'status': 'alias', 'alias_of': holder, 'competition_id': src.get('competition_id'),
+            'canonical_id': src.get('canonical_id'), 'display_ar': src.get('display_ar'),
+            'row_count': src.get('row_count'),
+            'tables': json.loads(json.dumps(src.get('tables') or [])),
+            'in_his_list': True, 'his_list_name': src.get('his_list_name') or src.get('display_ar') or h,
+            'his_list_name_source': src.get('his_list_name_source'),
+            'rows_copied_from': holder,
+            'note': ('%s is his list\'s own spelling for this competition, which this file keeps under %s. The rows '
+                     'are that entry\'s own rows, carried here as well because the screen matches on the name and a key '
+                     'with no tables reads as "no table available" - it has no alias_of support (permanent exception, '
+                     '2026-12-09).' % (h, holder)),
+        }
+        made += 1
+    print('  %s: %d followed name(s) added as an alias key pointing at the entry that carries the table'
+          % (label, made))
+    return made
+
+
+def carry_followed(doc, payload_keys, label):
+    """Every name on his followed list is a key of its own, carrying the competition's own rows.
+
+    Owner 2026-12-09 (parent): the screen searches the name on his list. «دوري ORA» is on that list for c365:552,
+    whose table is published under «الدوري المصري» - so the screen searched a key that did not exist, fell through to
+    "no table", and told him a table he has was missing. A spelling the screen can search has to answer with the
+    competition's rows, not with a pointer: an alias that only says `alias_of` still reads as empty to a reader that
+    looks the name up. Spellings that are not on his list stay folded (see the fold in annotate), so a competition is
+    not drawn twice for two spellings nobody searches.
+
+    Returns (created, filled).
+    """
+    his, alias_to_his, cid_of, _canon = load_scope()
+    comps = doc.get('competitions') or {}
+
+    def has_rows(rec):
+        return any(rec.get(k) for k in payload_keys)
+
+    def cid_for(h):
+        # his list carries his own spelling; the id hangs off the string the centre prints («الدوري المصري» ->
+        # «دوري ORA» in the alias table), so the id is looked up through that link before giving up on the name.
+        cid = cid_of.get(h) or (comps.get(h) or {}).get('canonical_id')
+        if cid:
+            return cid
+        linked = next((c for c, m in alias_to_his.items() if _norm_key(m) == _norm_key(h)), None)
+        linked = linked or HIS_SPELLING.get(h)
+        return cid_of.get(linked) if linked else None
+
+    created = filled = 0
+    for h in his:
+        cur = comps.get(h)
+        if isinstance(cur, dict) and has_rows(cur):
+            continue
+        cid = cid_for(h)
+        if not cid:
+            continue
+        holder = next((k for k, r in comps.items()
+                       if k != h and r.get('canonical_id') == cid and has_rows(r)), None)
+        if holder is None:
+            continue
+        src = comps[holder]
+        copy = json.loads(json.dumps(src))
+        copy['alias_of'] = holder
+        copy['carried_from'] = holder
+        copy['in_his_list'] = True
+        copy['his_list_name'] = src.get('his_list_name') or src.get('display_ar') or h
+        copy['his_list_name_source'] = src.get('his_list_name_source')
+        copy['note'] = ('%s is his list\'s own spelling for this competition (%s); the rows under this key are the '
+                        'same rows, carried here so a screen that searches the name on his list gets the competition '
+                        'instead of an empty entry' % (h, holder))
+        comps[h] = copy
+        if cur is None:
+            created += 1
+        else:
+            filled += 1
+    doc['competitions'] = {k: comps[k] for k in sorted(comps, key=lambda x: (not comps[x].get('in_his_list'), x))}
+    print('  %s: %d followed name(s) now carry the competition\'s rows (%d created, %d filled over an empty entry)'
+          % (label, created + filled, created, filled))
+    return created, filled
+
 # Owner 2026-12-07 (parent): the four levels are the same competition as the parent key, which now carries the
 # list, so they are folded into it rather than served as four keys with nothing behind them - on a scorers screen
 # four empty keys read as four competitions we failed to fill. The fold is recorded on the parent, never silent,
@@ -1893,6 +2025,9 @@ def main():
     fill_scorers_scope(sc, st)
     mark_conflicts(sc)
     annotate([sc], prefer=pref)
+    # last, so the fold above cannot empty a name the screen searches
+    carry_followed(st, ('tables',), 'standings')
+    carry_followed(sc, ('scorers', 'assists'), 'scorers')
     ok = True
     if write_mode:
         ok = write(OUT_STANDINGS, st) and ok

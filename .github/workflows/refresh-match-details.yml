@@ -86,6 +86,14 @@ jobs:
           # publish nothing - but the freshness guard at the end of this run is what makes a silent no-op fail.
           python3 scripts/resolve_365_fixtures.py --followed-only --skip-attempted --followed-first --limit 400 --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
           python3 scripts/fetch_filgoal_pages.py
+          # Owner 2026-12-08 (parent 00:07): match_h2h.json had not been rebuilt since 05:28Z because nothing in
+          # .github/workflows ran build_match_h2h.py at all - the ten-a-cycle cap was never the whole problem, the
+          # step did not exist. It runs here, before the details build, so the index this run writes carries the
+          # meetings this run just read instead of showing them a cycle later. No `|| true` and no
+          # continue-on-error: a builder that fails and passes is the refresh_channels.py defect that cost 331
+          # matches, and a red run that says so is worth more than a green one that published nothing. It prints
+          # H2H_MEETINGS before/after, so the number is read from the log and from counts in the file.
+          python3 scripts/build_match_h2h.py --write --backfill-limit 400 --backfill-seconds 900
           python3 scripts/build_match_details_feed.py --write
           # Owner 2026-12-07: the seven day shards (lineups_YYYYMMDD.json, today + 6) are what the app asks for,
           # and nothing in the repo rebuilt them: they were made by hand once and then went stale while the
@@ -107,7 +115,7 @@ jobs:
           # Owner 2026-12-07 (parent): lineups_index.json is deliberately NOT in KEEP. It is rebuilt below on the new
           # base, so restoring a copy built from an older base would replace the publisher's entries, its aggregate
           # fields and its checked_at values - the same clobber refresh-lineups was cured of tonight.
-          KEEP="data/filgoal_match_pages.json data/fotmob_match_ids.json data/fixture_365_ids.json match_details state.json"
+          KEEP="data/filgoal_match_pages.json data/fotmob_match_ids.json data/fixture_365_ids.json match_details match_h2h.json state.json"
           SHARDS=$(ls lineups_*.json 2>/dev/null || true)
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           cp -r $KEEP $SHARDS /tmp/keep/
@@ -124,7 +132,7 @@ jobs:
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fixture_365_ids.json match_details state.json lineups_*.json lineups_index.json
+            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_*.json lineups_index.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"
             if git push origin HEAD:main; then

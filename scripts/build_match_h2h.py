@@ -456,6 +456,10 @@ def main():
     # the page-read block the details lane already writes every cycle: no fetch needed for these
     page_h2h = (load('data/fotmob_page_h2h.json') or {}).get('matches') or {}
     old = load(OUT) or {}
+    # Owner 2026-12-08 (parent 00:07): the owner wants the number read off the run, not inferred from it, so the
+    # builder states how many fixtures held at least one meeting before this run and after it, on the log and in
+    # the file's own counts block.
+    meetings_before = sum(1 for v in old.get('fixtures') or [] if v.get('matches'))
     kept = {v['match_key']: v for v in old.get('fixtures') or [] if v.get('match_key')}
     # 2026-12-08 (parent 07:16 EET): the file was keyed two ways - 169 of 212 fixtures by team name, while the
     # centre and match_stats use date|HH:MM|ys:<home>|ys:<away>. 1,546 meetings sat behind keys no consumer builds.
@@ -633,6 +637,10 @@ def main():
             fixtures.append(v)
     fixtures.sort(key=lambda v: (v.get('match_key') or ''))
     counts = file_counts(fixtures, unkeyed, counts)
+    counts['fixtures_with_meetings_before'] = meetings_before
+    counts['fixtures_with_meetings_after'] = counts['fixtures_with_rows']
+    print('H2H_MEETINGS fixtures_with_meetings before=%d after=%d'
+          % (meetings_before, counts['fixtures_with_rows']))
     counts['rekey'] = dict(h2h_rekey, name_keyed_unmapped=h2h_rekey.get('unmapped', 0),
                            canonical=sum(1 for v in fixtures if (v.get('match_key') or '') in idx['keys']))
 

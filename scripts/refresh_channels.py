@@ -552,6 +552,14 @@ def main(argv):
     _team_names = team_names.apply(feed.get('matches') or [], centre=False)
     if _team_names:
         print('team names unified in match_channels.json: %d value(s)' % _team_names)
+    # Owner 2026-12-08 (parent): the row carries the name twice - `home_name_ar` and a plain `home` - and both
+    # tables rewrite only the `*_name_ar` field, so a renamed team printed the new name beside the old one in the
+    # same row. Half a row renamed is worse than a wrong row: it reads right on one screen and wrong on the next.
+    # The mirror follows the decided name here, before the write, so a row cannot leave with two names in it.
+    for m in feed.get('matches') or []:
+        for _side in ('home', 'away'):
+            if m.get(_side + '_name_ar'):
+                m[_side] = m[_side + '_name_ar']
     _changed, _stamp = feed_stamp.save_feed(path, feed)
     print('match_channels.json written, version marker %s (%s)' % (_stamp, 'moved' if _changed else 'unchanged'))
     # ORDER IS LOAD-BEARING (owner's contract): write -> apply the ys channel layer -> fill channel_kind on the    # pairs the layer just added -> rebuild the alias/satellite layer -> publish. All in this one process, so the

@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-08T22:19:44Z",
- "commit": "92677705b86223d1bd9e4da5be3a8d794f42aa6c",
+ "generated_at": "2026-12-08T22:22:34Z",
+ "commit": "7c80706d45fda8a783c432a0e73116b33f897b64",
  "ref": "main",
  "ok": true,
  "summary": {
@@ -9,18 +9,19 @@
   "files_ok": 14,
   "files_failed": 6,
   "files_absent": 0,
-  "errors": 11,
-  "warnings": 25,
+  "errors": 10,
+  "warnings": 27,
   "regressions": 8,
   "reports": 32,
   "blocking": 0,
-  "reporting": 516,
-  "unclassified": []
+  "reporting": 514,
+  "unclassified": [
+   "channel_entry_no_id_allowed"
+  ]
  },
  "reasons": [
   "match_center.json: score_source_url_mismatch - 31 (a row names one site and points at another)",
   "match_center.json: photo - 4 (player photo is not a real http(s) URL or null)",
-  "match_center.json: goals_missing_ceiling_stale - 2 (the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit)",
   "match_stats.json: stats_kickoff_not_the_centre_kickoff - 2 (match_stats kickoff differs from match_center for the same key)",
   "expected_lineups.json: integer_range - 117 (score/minute/shirt is not an integer in range)",
   "expected_lineups.json: lineup_side_missing - 86 (lineup side is empty)",
@@ -56,14 +57,6 @@
    "blocking": false,
    "detail": "player photo is not a real http(s) URL or null",
    "text": "match_center.json: photo - 4 (player photo is not a real http(s) URL or null)"
-  },
-  {
-   "file": "match_center.json",
-   "check": "goals_missing_ceiling_stale",
-   "count": 2,
-   "blocking": false,
-   "detail": "the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit",
-   "text": "match_center.json: goals_missing_ceiling_stale - 2 (the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit)"
   },
   {
    "file": "match_stats.json",
@@ -6890,6 +6883,12 @@
       "2026-12-06|14:30|ys:282396|ys:8346"
      ]
     },
+    "goals_state": {
+     "count": 400,
+     "ratio": 0.9412,
+     "detail": "finished rows carrying a result and a goals_state, with the missing count unchanged against the recorded ceiling",
+     "rows": []
+    },
     "crest_missing_for_team_id": {
      "count": 83,
      "ratio": 0.1449,
@@ -6930,12 +6929,6 @@
        "https://imgs.ysscores.com/player/48/no_player.png"
       ]
      ]
-    },
-    {
-     "check": "goals_missing_ceiling_stale",
-     "count": 2,
-     "detail": "the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit",
-     "sample": []
     },
     {
      "check": "score_source_url_mismatch",
@@ -7072,6 +7065,12 @@
      ]
     },
     {
+     "check": "goals_state",
+     "count": 400,
+     "detail": "finished rows carrying a result and a goals_state, with the missing count unchanged against the recorded ceiling",
+     "sample": []
+    },
+    {
      "check": "crest_missing_for_team_id",
      "count": 83,
      "detail": "team id appears in match_center with no crest row in crests_by_id.json",
@@ -7100,7 +7099,7 @@
    "content": "3ec7b2686e8857de636167f0dfe27681ff390d74797b367db50a7a1d33d1a663",
    "stamp": "2026-12-08T22:19:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 0.5,
+   "age_minutes": 3.3,
    "coverage_records": 425,
    "content_records": 424,
    "content_fields": {
@@ -7262,7 +7261,7 @@
    "content": "f7f8e40255fe4c5014261ffffffa41d042ee19ec593310c1e13d8e9b64d8d5bd",
    "stamp": "2026-12-08T22:11:59Z",
    "stamp_field": "updated_at",
-   "age_minutes": 7.7,
+   "age_minutes": 10.5,
    "coverage_records": 444,
    "content_records": 444,
    "content_fields": {
@@ -7385,7 +7384,7 @@
    "content": "86a9a24d5a1bd7583edb83de81812b496bde68f2363d3c4d54baa1e8b1818fdc",
    "stamp": "2026-12-08T22:13:10+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 6.5,
+   "age_minutes": 9.3,
    "coverage_records": 328,
    "content_records": 328,
    "content_fields": {
@@ -7441,8 +7440,8 @@
    "content": "a9219b2f3733244ce23f7d2c6d44cee38f8778861ea30dd67a66f18b21026c70",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 2216.1,
-   "age_unproven": 2216,
+   "age_minutes": 2218.9,
+   "age_unproven": 2219,
    "coverage_records": 495,
    "content_records": 495,
    "content_fields": {
@@ -7495,7 +7494,7 @@
    "content": "6bf1460f5be1b622e18b7882824521ce9a31e6b15e87472cafa8d3aefd1c3e09",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 3064.8,
+   "age_minutes": 3067.6,
    "coverage_records": 742,
    "content_records": 742,
    "content_fields": {
@@ -7551,18 +7550,18 @@
    "errors": [],
    "warnings": [],
    "bytes": 2499008,
-   "sha256": "0e855a36b329dd7eb903c6737ed8cfc062b18525e1f6188c555158251fd8aced",
-   "canon": "dd97023f40d2d67e1c571d21d7f787d82c1fa983ce26a49f93a2d45b9d19fc1d",
-   "source_stamp": "2026-12-08T22:15:09Z",
+   "sha256": "195f0724bc17773c86142d1f442898d547f0c7e35420e83771952ee48f62cc30",
+   "canon": "e4bdbf64ed79a60c2ee61b7f5375bdbfddb31cd73673b8ba51a0802d8788ab81",
+   "source_stamp": "2026-12-08T22:19:06Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T22:15:09Z",
-    "generated_utc": "2026-12-08T22:15:09.892Z"
+    "updated_at": "2026-12-08T22:19:06Z",
+    "generated_utc": "2026-12-08T22:19:06.813Z"
    },
-   "content": "2ce4a9cc59fc023a5502a16d9f1f682e4419319f916145dbe9a9f94b28418005",
-   "stamp": "2026-12-08T22:15:09Z",
+   "content": "febe51c4c817fad81ff2ce5f68f5d8e4a6ad84552ecdfc8b69c2ae77fbe5939e",
+   "stamp": "2026-12-08T22:19:06Z",
    "stamp_field": "updated_at",
-   "age_minutes": 4.5,
+   "age_minutes": 3.4,
    "coverage_records": 380,
    "content_records": 203,
    "content_fields": {
@@ -7601,15 +7600,15 @@
    },
    "metrics": {
     "title_truncated": {
-     "count": 5,
-     "ratio": 0.0208,
+     "count": 6,
+     "ratio": 0.025,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "rows": [
+      "9be5d02fc828",
       "b4a08717b002",
       "40472cb450d6",
       "8e383777da73",
-      "393ad0ebf655",
-      "034f7a511b7a"
+      "393ad0ebf655"
      ]
     }
    },
@@ -7617,9 +7616,13 @@
    "warnings": [
     {
      "check": "title_truncated",
-     "count": 5,
+     "count": 6,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "sample": [
+      [
+       "9be5d02fc828",
+       "ت متتالية أمام الاندية الانجليزية في دوري ابطال..."
+      ],
       [
        "b4a08717b002",
        "ثيراً، وأسعى دائماً إلى فعل ما هو الأفضل للفريق..."
@@ -7635,26 +7638,22 @@
       [
        "393ad0ebf655",
        "دة، النادي بيحط معايير وبيعمل اجتماعات عبر زووم..."
-      ],
-      [
-       "034f7a511b7a",
-       "في كأس السوبر المصري ونسبة مشاركته لا تتخطى 50%..."
       ]
      ]
     }
    ],
-   "bytes": 184642,
-   "sha256": "653b9423dee2134303a91ccb9ab134d0c77d61110bcf3af4d2c8141415a6a351",
-   "canon": "754daade34f8f4172ff9d8a1aaa6ce23536d762fab1d05581bb3c8e67c58ac5f",
-   "source_stamp": "2026-12-08T22:16:37Z",
+   "bytes": 188139,
+   "sha256": "22ae613ad02d7a350deebd5e0e6cc3cff8628e5434e6513948ce75ea46897947",
+   "canon": "9512685346a1a65fc537f9cf1e6b2cadcb9e09641ad74863c4368ab70f9bfea8",
+   "source_stamp": "2026-12-08T22:19:22Z",
    "merged_keys": 0,
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-08T22:16:37Z",
-    "refreshed_at": "2026-12-08T22:16:37Z"
+    "updated_at": "2026-12-08T22:19:22Z",
+    "refreshed_at": "2026-12-08T22:19:22Z"
    },
-   "content": "324cf530a527e1a0380c508aa81d0f7fcaebdd3be18d2368a184b374437565d9",
-   "stamp": "2026-12-08T22:16:37Z",
+   "content": "7a67330b780cd782a957974a4a08fec69da4e0f19e88004eadf0751cf4318bfb",
+   "stamp": "2026-12-08T22:19:22Z",
    "stamp_field": "updated_at",
    "age_minutes": 3.1,
    "coverage_records": 240,
@@ -7709,7 +7708,7 @@
    "content": "73a1300bf1c20c6be8a0540f40f4f51d57b6fe60a755e689d9d4f1b4d3d4a099",
    "stamp": "2026-12-08T21:41:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 38.5,
+   "age_minutes": 41.3,
    "coverage_records": 3921,
    "content_records": 3921,
    "content_fields": {
@@ -7764,7 +7763,7 @@
    "content": "de658236d76f921c5abf4cac2032e67e86644b61e2a1371a0c165f0dd1c24302",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1517.0,
+   "age_minutes": 1519.8,
    "coverage_records": 70,
    "content_records": 66,
    "content_fields": {
@@ -7875,7 +7874,7 @@
    "content": "4a7e0f10049754cfc9782248b13424f0b68b673c6186d69de9d0f50195719238",
    "stamp": "2026-12-08T21:44:01Z",
    "stamp_field": "updated_at",
-   "age_minutes": 35.7,
+   "age_minutes": 38.5,
    "coverage_records": 108,
    "content_records": 65,
    "content_fields": {
@@ -8164,7 +8163,7 @@
    "content": "39371b811fbbc3c061d6748496602670911c83d422b004e00add9403efd95c96",
    "stamp": "2026-12-08T22:10:51Z",
    "stamp_field": "updated_at",
-   "age_minutes": 8.8,
+   "age_minutes": 11.7,
    "coverage_records": 916,
    "content_records": 916,
    "content_fields": {
@@ -8266,7 +8265,7 @@
    "content": "6e06f7d5c43dd708f00e944e7c28a87f6d4e056f4bb82b84fdcb15793d1b7db2",
    "stamp": "2026-12-08T21:41:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 38.5,
+   "age_minutes": 41.3,
    "coverage_records": 93,
    "content_records": 58,
    "content_fields": {
@@ -8334,7 +8333,7 @@
    "content": "8fac173a000d3284c6c323ee2f213c1ad9ad6b714842f0af910dd2c95394d47a",
    "stamp": "2026-12-08T21:42:54Z",
    "stamp_field": "updated_at",
-   "age_minutes": 36.8,
+   "age_minutes": 39.6,
    "coverage_records": 41,
    "content_records": 38,
    "content_fields": {
@@ -8389,8 +8388,8 @@
    "content": "818ce2224b123a5e4a80838eaef632ad2470ed483c0df9f17c5b0608e1fda08f",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 3064.8,
-   "age_unproven": 3065,
+   "age_minutes": 3067.6,
+   "age_unproven": 3068,
    "coverage_records": 35,
    "content_records": 35,
    "content_fields": {
@@ -8628,7 +8627,7 @@
    "content": "9d026aa257d7d1032cb6134e6048eb8f25894785517616b3ec68737af06cf0c1",
    "stamp": "2026-12-08T21:33:31Z",
    "stamp_field": "updated_at",
-   "age_minutes": 46.2,
+   "age_minutes": 49.0,
    "coverage_records": 415,
    "content_records": 387,
    "content_fields": {
@@ -8659,21 +8658,21 @@
   },
   "match_channels_entries": {
    "status": "ok",
-   "records": 696,
-   "complete": 696,
+   "records": 697,
+   "complete": 697,
    "partial": 0,
    "empty": 0,
    "fields": {
-    "entries": 696,
+    "entries": 697,
     "id_resolvable": 696,
-    "platform_present": 696
+    "platform_present": 697
    },
    "metrics": {},
    "errors": [],
    "warnings": [
     {
      "check": "channel_entry_no_platform_tv",
-     "count": 335,
+     "count": 336,
      "detail": "a television or web entry carries no platform value; that is its normal state and nothing served reads it",
      "sample": [
       "2026-11-29|13:00|ys:101904|ys:101898 الكأس 5",
@@ -8681,6 +8680,14 @@
       "2026-11-29|14:20|ys:479157|ys:150412 الكويت الرياضية",
       "2026-11-29|14:20|ys:479157|ys:150412 الكويت الرياضية",
       "2026-11-29|15:30|ys:101900|ys:568590 الكأس 6"
+     ]
+    },
+    {
+     "check": "channel_entry_no_id_allowed",
+     "count": 1,
+     "detail": "within the acknowledged backlog of 332",
+     "sample": [
+      "2026-12-09|13:00|ys:8153|ys:2015789 الوطنية 2 الوطنية 2"
      ]
     }
    ]

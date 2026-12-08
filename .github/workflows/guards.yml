@@ -1,0 +1,120 @@
+name: guards
+
+# Owner 2026-12-08 (parent): nine guards in this repo were written to stop a defect that had already happened, and
+# none of them was ever called - so none of them could stop anything. This lane runs every guard, all of them, and
+# fails once at the end with the list of the ones that failed. scripts/guard_callers.py runs here too and fails
+# when a guard in scripts/ has no line in this file, so a tenth guard cannot go quiet the same way.
+#
+# Not on pull_request: these guards read the published files, and a pull request publishes nothing.
+#
+# The push trigger does not fire for the lane pushes. Every lane pushes with GITHUB_TOKEN, and a push made with
+# that token starts no workflow - the same reason the push trigger in the other lanes produces no run. It fires
+# for a human push to main. The coverage that actually repeats is the 6-hour schedule; a run per cycle means a
+# step in feed-gate.yml, which is wiring, not this lane.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: guards
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # file_manifest_guard lists the repo through api.github.com, which allows 60 requests an hour without a
+      # credential on a shared runner address. It works without this token and says so when it is absent; with
+      # it, it cannot fail for a reason that is not about the data.
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Every guard that runs with no arguments, one per line. An argument is allowed: publish_integrity takes
+      # --no-write here because this lane measures, and the reference it compares against belongs to the lane
+      # that publishes.
+      GUARDS: |
+        scripts/guard_callers.py
+        scripts/canon_writer_guard.py
+        scripts/centre_guard.py
+        scripts/channel_layer_guard.py
+        scripts/check_layer_freshness.py
+        scripts/identity_guard.py
+        scripts/live_lane_guard.py
+        scripts/stats_guard.py
+        scripts/guard_regressions.py
+        scripts/served_refs_guard.py
+        scripts/file_manifest_guard.py
+        scripts/check_update_manifest.py
+        scripts/check_served.py
+        scripts/publish_integrity.py --no-write
+        scripts/check_served_matches_committed.py
+      # The guards that cannot run bare, each with the reason. A line here without a reason fails guard_callers,
+      # and every line is printed at the top of the run so the log says what did not run, not only what did.
+      SKIP: |
+        scripts/assert_fresh.py  # needs --file; refresh-match-details.yml calls it with one, twice per run
+        scripts/push_verify.py  # needs --files; four workflows call it right after a push
+        scripts/stage_guard.py  # needs a mode (--snapshot / --check); ys-backfill.yml calls it
+        scripts/check_match_satellite.py  # takes two file arguments; nothing calls it today - P1: refresh-satellite.yml
+        scripts/league_scorers_guard.py  # a library, not a script: it raises inside build_league_scorers.py, and running it bare only proves it imports
+        scripts/push_guard.py  # takes a snapshot or a verify argument; nothing calls it today - P1: the publish path
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run every guard, collect the failures, fail once at the end
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          : > /tmp/guards-ran.txt
+          : > /tmp/guards-failed.txt
+          echo "### Guards this lane does not run, and why"
+          printf '%s\n' "$SKIP" | sed '/^[[:space:]]*$/d'
+          printf '%s\n' "$GUARDS" > /tmp/guards-list.txt
+          while IFS= read -r line; do
+            g="${line%%#*}"
+            g="$(printf '%s' "$g" | xargs)"
+            [ -z "$g" ] && continue
+            start=$(date +%s)
+            out=$(timeout 900 python3 $g 2>&1 </dev/null)
+            r=$?
+            dur=$(( $(date +%s) - start ))
+            echo "::group::$g (rc=$r, ${dur}s)"
+            printf '%s\n' "$out"
+            echo "::endgroup::"
+            printf '%s\t%s\t%s\n' "$g" "$r" "$dur" >> /tmp/guards-ran.txt
+            if [ "$r" -ne 0 ]; then
+              printf '%s\t%s\t%s\n' "$g" "$r" "$dur" >> /tmp/guards-failed.txt
+              rc=1
+            fi
+          done < /tmp/guards-list.txt
+          {
+            echo "### Every guard, this run"
+            echo "| guard | rc | seconds |"
+            echo "|---|---|---|"
+            while IFS=$'\t' read -r g r d; do
+              echo "| \`$g\` | $r | $d |"
+            done < /tmp/guards-ran.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -s /tmp/guards-failed.txt ]; then
+            echo "### Guards that failed"
+            cat /tmp/guards-failed.txt
+            {
+              echo "### Guards that failed"
+              echo "| guard | rc | seconds |"
+              echo "|---|---|---|"
+              while IFS=$'\t' read -r g r d; do
+                echo "| \`$g\` | $r | $d |"
+              done < /tmp/guards-failed.txt
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "no guard failed"
+          fi
+          exit $rc

@@ -45,6 +45,12 @@ ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
 CACHE = os.environ.get('STATS_CACHE') or os.path.join(ROOT, '.stats_cache')
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 N_PER_RUN = int(os.environ.get('N_STATS', '18'))
+# Owner 2026-12-08 (parent): this cache existed and never worked. STATS_CACHE pointed at the runner's temp
+# directory, which is thrown away with the runner, so every run started cold and paid for all 18 pages. The
+# workflow now points it inside the workspace and restores it with actions/cache, the way the club profile
+# does, and the run prints what the cache actually saved.
+STATS_TTL = int(os.environ.get('STATS_CACHE_TTL') or 3600)
+FETCH_STATS = {'hit': 0, 'fetch': 0}
 SPACING = float(os.environ.get('STATS_SPACING', '4'))
 NOW_DT = datetime.datetime.now(datetime.timezone.utc)
 NOW = NOW_DT.strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -278,15 +284,27 @@ def fetch(url):
         return None, 'err %s' % e
 
 
-def cached_fetch(url, key):
+def cached_fetch(url, key, ttl=None):
+    """The page (or the copy of it this run may still use), how it was got, and when it was really read.
+
+    A live match passes ttl=0: its numbers move between two runs, so a cached copy would let the row stamp a
+    fresh read_at_utc on a page read half an hour ago. Everything else may reuse a page younger than
+    STATS_TTL, and the row then carries the cache file's own time as its read time, not this run's clock.
+    """
+    ttl = STATS_TTL if ttl is None else ttl
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, key)
-    if os.path.exists(p) and (time.time() - os.path.getmtime(p)) < 3600:
-        return open(p, encoding='utf-8').read(), 'cache'
+    if ttl > 0 and os.path.exists(p) and (time.time() - os.path.getmtime(p)) < ttl:
+        FETCH_STATS['hit'] += 1
+        return (open(p, encoding='utf-8').read(), 'cache',
+                time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(os.path.getmtime(p))))
     body, err = fetch(url)
     if body:
         open(p, 'w', encoding='utf-8').write(body)
-    return body, err or 'fetch'
+    FETCH_STATS['fetch'] += 1
+    # the file's own time, so a fetch and a later hit of that same file report the same read instant
+    stamp = os.path.getmtime(p) if body and os.path.exists(p) else time.time()
+    return body, err or 'fetch', time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(stamp))
 
 
 # ------------------------------------------------------------------ fotmob parse
@@ -875,7 +893,9 @@ def main():
             time.sleep(SPACING)
         fetched += 1
         fm_url = 'https://www.fotmob.com/match/%s' % mid
-        body, how = cached_fetch(fm_url, 'fm_%s.html' % mid)
+        # a live row is never served from the cache: the numbers on it are the reason the run exists
+        _ttl = 0 if status in ('live', 'ht') else None
+        body, how, fm_read_at = cached_fetch(fm_url, 'fm_%s.html' % mid, _ttl)
         # the identity check costs no request: the body is the one this read already fetched.
         pids, fids = page_team_ids(body), fixture_team_ids(entry)
         verdict = id_verdict(pids, fids)
@@ -893,13 +913,15 @@ def main():
                                       page_vs_fixture_reason(mid, page_identity(body), entry))
         fot = parse_fotmob(body) if body else {'values': {}, 'block_found': False}
         ys_url = 'https://www.ysscores.com/ar/match/%s/x' % mid
-        ys_body, ys_how = cached_fetch(ys_url, 'ys_%s.html' % mid)
+        ys_body, ys_how, _ys_read_at = cached_fetch(ys_url, 'ys_%s.html' % mid, _ttl)
         ys = parse_ys_stats(ys_body) if ys_body else {}
         rows = build_rows(fot['values'], ys, fm_url, ys_url, NOW)
         if rows:
             entry['stats'] = rows
             entry['state'] = ('finished' if status in ('finished', 'ft') else 'live') if fot['values'] else 'ys_only'
-            entry['read_at_utc'] = NOW
+            # the time the page was really read: this run's clock when it was fetched, the cache file's
+            # own time when it was reused
+            entry['read_at_utc'] = fm_read_at
             entry['sources_read'] = {'fotmob': how, 'ysscores': ys_how,
                                      'fotmob_block': fot['block_found']}
             nv = sum(1 for r in rows if r['status'] == 'verified')
@@ -912,6 +934,10 @@ def main():
             print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
                   % (entry['match_key'], entry['state'], how, ys_how, entry['reason']))
 
+    _n = FETCH_STATS['hit'] + FETCH_STATS['fetch']
+    print('page cache: %d fetched, %d from cache, %.0f%% hits (ttl %ds, %s)'
+          % (FETCH_STATS['fetch'], FETCH_STATS['hit'],
+             (100.0 * FETCH_STATS['hit'] / _n) if _n else 0.0, STATS_TTL, CACHE))
     base_note = prev.get('note') or ('Per-match team stats, two-source verified (FotMob + YSscores). '
                                     'Values are as the source reports them: no derived values, no units added. '
                                     'A stat absent from every source has no row (never zero).')

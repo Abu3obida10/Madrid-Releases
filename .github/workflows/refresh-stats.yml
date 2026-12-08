@@ -59,8 +59,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: The page cache this lane reuses between runs
+        uses: actions/cache@v4
+        with:
+          path: .stats_cache
+          key: stats-cache-${{ github.run_id }}
+          restore-keys: stats-cache-
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_stats tests.test_workflow_build_once
+        run: python3 scripts/run_tests.py tests.test_build_match_stats tests.test_workflow_build_once tests.test_page_cache
       # 2026-12-06 (parent 05:37Z): crests_by_id.json sat in the repo and 404'd on the worker for as long as
       # nobody looked. This fails the cycle when the repo carries a data file the worker does not serve.
       - name: Every repo data file is served by the worker
@@ -81,7 +87,10 @@ jobs:
         env:
           N_STATS: '18'
           STATS_SPACING: '4'
-          STATS_CACHE: ${{ runner.temp }}/stats-cache
+          # Owner 2026-12-08: this pointed at runner.temp, which is thrown away with the runner, so the hour
+          # long cache in cached_fetch was empty at the start of every run and the lane paid for all 18 pages.
+          STATS_CACHE: ${{ github.workspace }}/.stats_cache
+          STATS_CACHE_TTL: '3600'
         run: |
           set -euo pipefail
           git config user.name "madrid-stats-bot"

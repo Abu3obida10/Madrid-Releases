@@ -43,11 +43,30 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/lineups_near_kickoff.py --hours 3 --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
+      - name: The page cache this lane reuses between fires
+        uses: actions/cache@v4
+        with:
+          path: .match_page_cache
+          key: match-pages-${{ github.run_id }}
+          restore-keys: match-pages-
       - name: Unit tests
         if: steps.gate.outputs.count != '0'
-        run: python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups
+        run: python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache
       - name: Read those XIs, rebuild today and tomorrow, commit
         if: steps.gate.outputs.count != '0'
+        env:
+          # Owner 2026-12-08: inside the workspace, so actions/cache can keep it between fires. A cache in the
+          # runner's temp dir is a cache in the code and not in reality - that is the bug refresh-stats had.
+          # MATCH_PAGE_TTL is the whole trade: a page younger than this is reused instead of read.
+          MATCH_PAGE_CACHE: ${{ github.workspace }}/.match_page_cache
+          # A page inside the XI window is always read; before it a page is reused for an hour; a page that
+          # said finished or cancelled is reused to the end of the UTC day; a fixture with no kickoff on the
+          # centre gets the flat TTL. MATCH_PAGE_LOG_IDS is how many ids per bucket the run prints.
+          MATCH_PAGE_TTL: '900'
+          MATCH_XI_LEAD_MIN: '60'
+          MATCH_XI_TAIL_MIN: '15'
+          MATCH_PRE_KICKOFF_TTL: '3600'
+          MATCH_PAGE_LOG_IDS: '40'
         run: |
           set -euo pipefail
           git config user.name "madrid-lineups-bot"

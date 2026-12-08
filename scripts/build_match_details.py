@@ -18,10 +18,12 @@ kept.
 
 Usage: build_match_details.py [--write] [--limit N] [--only-match KEY] [--skip-teams]
 """
+import datetime as dt
 import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -300,6 +302,178 @@ def venue_block(name, url):
     return {'name': latin, 'name_ar': g, 'name_ar_source': 'generated' if g else 'missing', 'source_url': url}
 
 
+# ---------------------------------------------------------------- page cache
+# Owner 2026-12-08 (parent): one fixture sits inside the three-hour window for twenty-four fires, and every
+# fire read its page again - forty minutes apart, for a page whose lineup cannot have changed in between.
+# The cache keeps the page; what it never does is move the read time. A page served from the cache feeds the
+# lineup doc and the head-to-head block with the instant it was really read, because a cached page stamped
+# "now" would claim a read that never happened - the same defect as a freshness field inside the file it
+# describes.
+PAGE_CACHE = os.environ.get('MATCH_PAGE_CACHE') or os.path.join(ROOT, '.match_page_cache')
+PAGE_TTL = int(os.environ.get('MATCH_PAGE_TTL') or 900)
+PAGE_STATS = {'hit': 0, 'fetch': 0, 'unusable': 0}
+PAGE_LOCK = threading.Lock()
+# Owner 2026-12-08 (parent): the flat TTL above was honest and useless - at this lane's own fifteen-minute
+# cadence a page is already older than the TTL when the next fire asks for it, so it saved the duplicate fires
+# and nothing else. What follows reuses a page only where re-reading it cannot tell us anything new.
+XI_LEAD_MIN = int(os.environ.get('MATCH_XI_LEAD_MIN') or 60)   # a confirmed XI lands 44-49 minutes before kickoff
+XI_TAIL_MIN = int(os.environ.get('MATCH_XI_TAIL_MIN') or 15)
+PRE_KICKOFF_TTL = int(os.environ.get('MATCH_PRE_KICKOFF_TTL') or 3600)
+BUCKETS = ('window', 'pre_kickoff', 'terminal', 'unknown_kickoff')
+PAGE_BUCKETS = {b: {'fires': 0, 'hits': 0} for b in BUCKETS}
+BUCKET_IDS = {b: [] for b in BUCKETS}
+ID_SAMPLE = int(os.environ.get('MATCH_PAGE_LOG_IDS') or 40)
+KICKOFF_DISAGREEMENTS = []
+
+
+def parse_utc(value):
+    """A timestamp from the feeds as an aware UTC instant, or None when it is not one."""
+    if not value:
+        return None
+    try:
+        t = dt.datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+
+def page_status_of(pp):
+    """What the page itself says about this match, or None when it says nothing.
+
+    Owner 2026-12-08 (parent): "finished" is a status the page told us, never a fact inferred from the clock.
+    A kickoff four hours ago is not a finished match - it is a delayed, abandoned or postponed one - so the
+    page's own header.status (finished, started, cancelled) and its own utcTime are what get kept.
+    """
+    st = ((pp or {}).get('header') or {}).get('status')
+    if not isinstance(st, dict) or not st:
+        return None
+    return {'finished': bool(st.get('finished')), 'started': bool(st.get('started')),
+            'cancelled': bool(st.get('cancelled')), 'utc_time': st.get('utcTime')}
+
+
+def entry_path(mid):
+    return os.path.join(PAGE_CACHE, 'match-%s.json' % mid)
+
+
+def read_entry(mid):
+    """The cache entry for this fixture, or None: a cache file that will not parse is a miss, not a crash."""
+    path = entry_path(mid)
+    try:
+        with open(path, encoding='utf-8') as f:
+            kept = json.load(f)
+    except (OSError, ValueError):
+        if os.path.exists(path):
+            with PAGE_LOCK:
+                PAGE_STATS['unusable'] += 1
+        return None
+    return kept if isinstance(kept, dict) and kept.get('page') else None
+
+
+def entry_age_ok(entry, ttl, now_dt):
+    if not entry or ttl <= 0:
+        return False
+    read_at = parse_utc(entry.get('read_at_utc'))
+    return bool(read_at) and (now_dt - read_at).total_seconds() < ttl
+
+
+def note_bucket(bucket, mid, hit):
+    with PAGE_LOCK:
+        PAGE_BUCKETS[bucket]['fires'] += 1
+        if hit:
+            PAGE_BUCKETS[bucket]['hits'] += 1
+        if len(BUCKET_IDS[bucket]) < ID_SAMPLE and mid not in BUCKET_IDS[bucket]:
+            BUCKET_IDS[bucket].append(mid)
+
+
+def page_json(mid, ttl=None, read_at=None):
+    """The match page's pageProps and the UTC instant it was actually read.
+
+    The entry keeps what the page said about the match (finished / started / cancelled / its own kickoff), so a
+    later fire can reuse a finished fixture's page without re-reading it and without guessing from the clock.
+    read_at is the instant to stamp; it is passed in so a decision taken against a given clock stamps that clock
+    and not a second one, and so the tests can hold the clock still.
+    """
+    ttl = PAGE_TTL if ttl is None else ttl
+    if ttl > 0:
+        entry = read_entry(mid)
+        if entry_age_ok(entry, ttl, dt.datetime.now(dt.timezone.utc)):
+            with PAGE_LOCK:
+                PAGE_STATS['hit'] += 1
+            return entry['page'], entry.get('read_at_utc') or now()
+    read_at = read_at or now()
+    pp = get_json('https://www.fotmob.com/match/%s' % mid)
+    with PAGE_LOCK:
+        PAGE_STATS['fetch'] += 1
+    try:
+        os.makedirs(PAGE_CACHE, exist_ok=True)
+        with open(entry_path(mid), 'w', encoding='utf-8') as f:
+            json.dump({'url': 'https://www.fotmob.com/match/%s' % mid, 'read_at_utc': read_at,
+                       'page_status': page_status_of(pp), 'page': pp}, f)
+    except (OSError, ValueError):
+        with PAGE_LOCK:
+            PAGE_STATS['unusable'] += 1
+    return pp, read_at
+
+
+def page_for(mid, kickoff_utc=None, now_dt=None):
+    """(page, the instant it was read, the bucket the decision fell in, 'cache' or 'fetch').
+
+    The rule that cannot bend: inside [kickoff - XI_LEAD_MIN, kickoff + XI_TAIL_MIN] the page is always read.
+    A confirmed XI lands 44 to 49 minutes before kickoff, that window is why this lane exists, and a hit served
+    there would be a bug rather than a saving - tests/test_page_cache.py fails if one ever is. Outside it a page
+    younger than PRE_KICKOFF_TTL is reused. A fixture whose last read said finished or cancelled is reused to
+    the end of the UTC day, and that state comes from the page, never from the clock. A fixture with no kickoff
+    on the centre gets the flat TTL: a guessed kickoff is worse than a read.
+    """
+    now_dt = now_dt or dt.datetime.now(dt.timezone.utc)
+    ko = parse_utc(kickoff_utc)
+    entry = read_entry(mid)
+    st = (entry or {}).get('page_status') or {}
+    if st.get('finished') or st.get('cancelled'):
+        # the page said the match is over: reuse that read until the UTC day it was taken on is done. A date
+        # comparison, not a shrinking TTL, so the last fire of the day does not re-read a finished match.
+        bucket = 'terminal'
+        read_at = parse_utc((entry or {}).get('read_at_utc'))
+        fresh = bool(read_at) and read_at.date() == now_dt.date()
+    elif ko is None:
+        bucket, fresh = 'unknown_kickoff', entry_age_ok(entry, PAGE_TTL, now_dt)
+    elif ko - dt.timedelta(minutes=XI_LEAD_MIN) <= now_dt <= ko + dt.timedelta(minutes=XI_TAIL_MIN):
+        bucket, fresh = 'window', False
+    else:
+        bucket, fresh = 'pre_kickoff', entry_age_ok(entry, PRE_KICKOFF_TTL, now_dt)
+    if fresh:
+        note_bucket(bucket, mid, True)
+        with PAGE_LOCK:
+            PAGE_STATS['hit'] += 1
+        return entry['page'], entry.get('read_at_utc') or now(), bucket, 'cache'
+    note_bucket(bucket, mid, False)
+    pp, read_at = page_json(mid, 0, now_dt.strftime('%Y-%m-%dT%H:%M:%SZ'))
+    page_ko = parse_utc((page_status_of(pp) or {}).get('utc_time'))
+    # the page's own kickoff against the canonical one: a disagreement is a bug to report, never a value to pick
+    if ko and page_ko and ko != page_ko:
+        KICKOFF_DISAGREEMENTS.append('%s centre %s vs page %s' % (mid, kickoff_utc, page_ko.strftime('%Y-%m-%dT%H:%M:%SZ')))
+    return pp, read_at, bucket, 'fetch'
+
+
+def cache_report():
+    """What the cache actually saved this run, bucket by bucket, with ids to check a count against."""
+    n = PAGE_STATS['hit'] + PAGE_STATS['fetch']
+    print('match pages: %d fetched, %d from cache, %.0f%% hits (flat ttl %ds, %s)'
+          % (PAGE_STATS['fetch'], PAGE_STATS['hit'], (100.0 * PAGE_STATS['hit'] / n) if n else 0.0,
+             PAGE_TTL, PAGE_CACHE))
+    print('page reuse: ' + ' | '.join(
+        '%s fires %d hits %d' % (b, PAGE_BUCKETS[b]['fires'], PAGE_BUCKETS[b]['hits']) for b in BUCKETS))
+    for b in BUCKETS:
+        if BUCKET_IDS[b]:
+            print('  %s ids: %s' % (b, ' '.join(BUCKET_IDS[b])))
+    print('page reuse rules: inside [kickoff-%dm, kickoff+%dm] always read; before it reuse %ds; a page that said '
+          'finished or cancelled reuse to the end of the UTC day; no kickoff -> flat %ds'
+          % (XI_LEAD_MIN, XI_TAIL_MIN, PRE_KICKOFF_TTL, PAGE_TTL))
+    if KICKOFF_DISAGREEMENTS:
+        print('KICKOFF DISAGREES on %d fixture(s): %s'
+              % (len(KICKOFF_DISAGREEMENTS), '; '.join(KICKOFF_DISAGREEMENTS[:5])))
+
+
 # ---------------------------------------------------------------- fetching
 def get_json(url, tries=3):
     last = None
@@ -367,8 +541,8 @@ def h2h_block_from_page(h2h, source_url, read_at):
             'source_url': source_url, 'read_at_utc': read_at}
 
 
-def match_page(mid):
-    pp = get_json('https://www.fotmob.com/match/%s' % mid)
+def match_page(mid, kickoff_utc=None):
+    pp, page_read_at = page_for(mid, kickoff_utc)[:2]
     c = (pp or {}).get('content') or {}
     lu = c.get('lineup') or {}
     ib = ((c.get('matchFacts') or {}).get('infoBox') or {})
@@ -386,7 +560,10 @@ def match_page(mid):
     out = {'lineup_type': lu.get('lineupType'), 'source': lu.get('source'),
            'venue': vb,
            'referee': rb,
-           'h2h': h2h_block_from_page(c.get('h2h'), murl, now()),
+           'h2h': h2h_block_from_page(c.get('h2h'), murl, page_read_at),
+           # the instant this page was read, carried on the block so the lineup doc it feeds stamps the real
+           # read and not the moment this run happened to start
+           'page_read_at_utc': page_read_at,
            'sides': {}}
     for side in ('homeTeam', 'awayTeam'):
         s = lu.get(side) or {}
@@ -639,11 +816,28 @@ def main():
         todo = []
     print('matches %d, with fotmob id %d, building %d' % (len(keys), len(fid_for), len(todo)))
 
+    # Owner 2026-12-08 (parent): the kickoff a page is reused on is the centre's, the same one the shards and the
+    # gate read. match_stats carries its own kickoff; when the two disagree the page is read on the centre's time
+    # and the disagreement is reported as a bug, never quietly picked from.
+    ko_for = {}
+    for r in center:
+        for kk in [r['match_key']] + list(r.get('legacy_keys') or []):
+            ko_for[kk] = r.get('kickoff_utc')
+    try:
+        for m in json.load(open(os.path.join(ROOT, 'match_stats.json'), encoding='utf-8'))['matches']:
+            kk = next((x for x in [m.get('match_key')] + list(m.get('rekeyed_from') or []) if x in ko_for), None)
+            a, b = parse_utc(ko_for.get(kk)), parse_utc(m.get('kickoff_utc'))
+            if kk and a and b and a != b:
+                KICKOFF_DISAGREEMENTS.append('%s centre %s vs match_stats %s'
+                                             % (kk, ko_for.get(kk), m.get('kickoff_utc')))
+    except Exception as e:  # noqa: BLE001 - a missing stats file only means no cross-check
+        print('match_stats kickoff cross-check skipped: %s' % type(e).__name__)
+
     pages, errors = {}, {}
     with ThreadPoolExecutor(max_workers=12) as ex:
         def one(k):
             try:
-                return k, match_page(fid_for[k])
+                return k, match_page(fid_for[k], ko_for.get(k))
             except Exception as e:  # noqa: BLE001
                 # Owner 2026-12-08 (parent): the exception type alone made a dead match id (404) and a throttled
                 # read (429) the same word in the index, so a permanent defect read as a transient one. The status
@@ -657,6 +851,7 @@ def main():
                 pages[k] = v
 
     print('read %d pages, %d errors' % (len(pages), len(errors)))
+    cache_report()
     standard = {k: v for k, v in pages.items()
                 if v.get('lineup_type') == 'standard'
                 and any((v['sides'].get(s) or {}).get('starters') for s in ('homeTeam', 'awayTeam'))}
@@ -693,7 +888,8 @@ def main():
                # the head-to-head block comes off the same page read; without it here the per-match file the
                # feed builder actually reads never carries the meetings and the tab stays blank
                'h2h': v.get('h2h'),
-               'source_url': 'https://www.fotmob.com/match/%s' % fid_for[k], 'read_at_utc': now(),
+               'source_url': 'https://www.fotmob.com/match/%s' % fid_for[k],
+               'read_at_utc': v.get('page_read_at_utc') or now(),
                'home': None, 'away': None}
         for side, name in (('homeTeam', 'home'), ('awayTeam', 'away')):
             s = v['sides'][side]

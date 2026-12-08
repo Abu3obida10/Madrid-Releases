@@ -352,6 +352,14 @@ def build_row(match, game):
     events = unique
     for i, r in enumerate(events):
         r['seq'] = i + 1
+    # Owner 2026-12-09 (parent): a goal row with no page behind it is refused by the details builder as an
+    # unwitnessed return (`refuse_unwitnessed_return` -> `block_witness`), so 17 finished fixtures published
+    # their score with no goal list while this file carried the goals. Every event now names the page it was
+    # read from and the time it was read - the witness the consumer requires - instead of only the row.
+    _read_at = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    _page_url = 'https://www.365scores.com/ar/football/match/%s' % g.get('id')
+    for r in events:
+        r['source_urls'] = [{'url': _page_url, 'read_at_utc': _read_at, 'source': '365scores'}]
     # the same two-column scorer list the older rows carry as ft_scorers, rebuilt from the goal events so a
     # consumer does not have to know which row shape it is reading
     ft_scorers = []
@@ -389,6 +397,43 @@ def build_row(match, game):
         'read_at_utc': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         'source_url': 'https://www.365scores.com/ar/football/match/%s' % g.get('id'),
     }
+
+
+def backfill_kickoffs(rows, centre_rows):
+    """Give a carried row the kickoff the centre records, or mark it `no_kickoff`.
+
+    Owner 2026-12-09 (parent): a row with no `kickoff_utc` cannot be re-read and cannot enter a window, so it
+    froze on the day it was read while the screen showed it as the match's current state - a score and a goal
+    list from 3 December presented as today. The centre carries a kickoff for every fixture it lists, so the
+    row takes its kickoff from the centre by the match identity the centre itself uses: the row's own key
+    first, then the ys ids inside it. The source is written on the row (`kickoff_source`). A row the centre
+    does not carry is NOT given an invented time: it is marked `no_kickoff` and leaves the screen.
+    """
+    by_key = {r.get('match_key'): r for r in (centre_rows or []) if r.get('match_key')}
+    by_ys = {}
+    for r in (centre_rows or []):
+        ids = tuple(sorted(p for p in str(r.get('match_key') or '').split('|') if p.startswith('ys:')))
+        if ids:
+            by_ys.setdefault(ids, []).append(r)
+    filled, unknown = 0, []
+    for row in rows:
+        if (row.get('kickoff_utc') or '').strip():
+            continue
+        key = row.get('match_key')
+        src = by_key.get(key)
+        if not src:
+            ids = tuple(sorted(p for p in str(key or '').split('|') if p.startswith('ys:')))
+            cand = (by_ys.get(ids) or []) if ids else []
+            if len(cand) == 1:
+                src = cand[0]
+        if src and (src.get('kickoff_utc') or '').strip():
+            row['kickoff_utc'] = src['kickoff_utc']
+            row['kickoff_source'] = 'centre'
+            filled += 1
+        else:
+            row['no_kickoff'] = True
+            unknown.append(key)
+    return filled, unknown
 
 
 def main(argv=None):
@@ -501,6 +546,14 @@ def main(argv=None):
     import centre_legacy_map as clm
     doc['matches'], doc['rekey'], doc['key_map'] = clm.apply_to_doc(
         doc['matches'], center.get('matches') or [], id_fields=('ys_match_id', 'fg_match_id'))
+    # Owner 2026-12-09 (parent): a carried row keeps its bytes but may not keep a missing kickoff, and a row
+    # that was not read this run is marked as carried so the screen can show it as old instead of as current.
+    _built_keys = {r.get('match_key') for r in built}
+    for _r in doc['matches']:
+        if _r.get('match_key') not in _built_keys:
+            _r['carried'] = True
+    backfilled, no_kickoff = backfill_kickoffs(doc['matches'], center.get('matches') or [])
+    report_backfill = {'backfilled': backfilled, 'no_kickoff': len(no_kickoff), 'no_kickoff_keys': no_kickoff[:20]}
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, 'w', encoding='utf8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
@@ -514,6 +567,7 @@ def main(argv=None):
     with open(a.report, 'w', encoding='utf8') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
     report['skipped_fresh'] = fresh
+    report.update(report_backfill)
     with open(a.report, 'w', encoding='utf8') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
     print('candidates=%d built=%d skipped=%d fresh=%d rows_total=%d with_events=%d' %

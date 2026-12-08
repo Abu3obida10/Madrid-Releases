@@ -3738,6 +3738,15 @@ def main(argv=None):
     results, regressions, reports = {}, [], []
     for name in wanted:
         res = validate_file(name, os.path.join(a.dir, name), SPECS[name], ctx)
+        # Owner 2026-12-08 (parent): the size of the file this run actually read, beside every file. A verdict of
+        # `ok` on a 17-byte placeholder and a verdict of `ok` on a 1.6 MB centre look identical in the reasons
+        # list, and that is what made a healthy gate read like a stale one. The number is on the file, not
+        # inferred from its content, so it is the one fact a reader cannot argue with.
+        if res.get("status") != "absent":
+            try:
+                res["bytes"] = os.path.getsize(os.path.join(a.dir, name))
+            except OSError:
+                res["bytes"] = None
         apply_allowances(res, (limits.get("allow") or {}).get(name) or {})
         if res["status"] != "absent":
             verdict = check_regression(res, (base_doc.get("files") or {}).get(name),

@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-08T08:07:51Z",
- "refreshed_at": "2026-12-08T08:07:51Z",
+ "updated_at": "2026-12-08T08:09:30Z",
+ "refreshed_at": "2026-12-08T08:09:30Z",
  "newest_item_at": "2026-12-08T08:00:21Z",
  "max_age_minutes": 360,
  "desks_removed": [
@@ -15,7 +15,7 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-08T08:07:51Z",
+  "checked_at": "2026-12-08T08:09:30Z",
   "ok": true,
   "failed": [],
   "stale": [
@@ -40,16 +40,6 @@
     "error": "answered with 30 rows, kept 26 in 24h, none inside the 360-minute display window"
    },
    {
-    "name": "alaraby_sport",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-07T21:46:23Z",
-    "newest_on_screen": null,
-    "items_kept": 24,
-    "items_display": 0,
-    "error": "answered with 24 rows, kept 24 in 24h, none inside the 360-minute display window"
-   },
-   {
     "name": "almountakhab",
     "kind": "feed",
     "state": "stale",
@@ -70,32 +60,43 @@
     "error": "answered with 30 rows, kept 15 in 24h, none inside the 360-minute display window"
    }
   ],
-  "redirected": [],
+  "redirected": [
+   {
+    "name": "alaraby_sport",
+    "kind": "feed",
+    "state": "redirect",
+    "newest_on_wire": null,
+    "newest_on_screen": null,
+    "items_kept": 0,
+    "items_display": 0,
+    "error": "redirect loop: HTTP Error 301: The HTTP server returned a redirect error that would lead to an  - nothing read this cycle, not retried"
+   }
+  ],
   "channels": {
    "read": 26,
    "total": 26
   },
   "feeds": {
-   "read": 15,
+   "read": 14,
    "total": 15,
    "publishing": 12,
    "off_by_design": 3,
    "failed": 0,
-   "stale": 5,
-   "redirected": 0
+   "stale": 4,
+   "redirected": 1
   },
   "throttled": [],
   "throttle_alert": false,
   "carried": 9,
-  "clips_dropped": 57,
+  "clips_dropped": 58,
   "videos_dropped": 25,
-  "story_dupes": 14,
+  "story_dupes": 2,
   "dropped_by_reason": {
    "listing": 43,
    "phase": 4,
    "score": 5,
    "archive": 2,
-   "watch": 3
+   "watch": 4
   }
  },
  "sources": [
@@ -413,7 +414,7 @@
     "watch": 1
    },
    "newest": "2026-12-08T06:23:12Z",
-   "newest_on_wire": "2026-12-08T08:03:44Z",
+   "newest_on_wire": "2026-12-08T08:08:04Z",
    "error": null
   },
   {
@@ -424,11 +425,13 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 20,
+   "items": 17,
    "items_display": 6,
    "videos_dropped": 0,
-   "clips_dropped": 0,
-   "dropped_by_reason": {},
+   "clips_dropped": 1,
+   "dropped_by_reason": {
+    "watch": 1
+   },
    "newest": "2026-12-08T07:36:01Z",
    "newest_on_wire": "2026-12-08T07:40:30Z",
    "error": null
@@ -533,15 +536,15 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
-   "state": "stale",
-   "items": 24,
+   "state": "redirect",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-07T21:46:23Z",
-   "error": "answered with 24 rows, kept 24 in 24h, none inside the 360-minute display window"
+   "newest_on_wire": null,
+   "error": "redirect loop: HTTP Error 301: The HTTP server returned a redirect error that would lead to an  - nothing read this cycle, not retried"
   },
   {
    "name": "aawsat_sport",
@@ -645,45 +648,6 @@
    "url": "https://news.google.com/rss/articles/CBMiwANBVV95cUxQX3FBY29VQkgxa0NxUVQ2cF9TWWhERHE1MVZxM1VtVGZRWGIxbGsyb0RpZFpVdGJsNkRudjIzbHZkN3pnVVVDZEUzY1RBMzFGc2Rhald3TDU5UFhMblFRbHdvRjcyZlBlLXFwUy1WbnhZSjRsN1A4ZktKcWVtRS0ydGt4OGprZk16ZUtPUmxmRnVWb0cyM2FoYWdSSV8wNXRyVGxzb19zMzNrdVhXZzUtY2k4NXBWWDlyUlFDc3pKUWVOa1dmMmlPY3ptV09hVS1YR2UtUUpCdWNPYkhVY3E1SmJ4LXFMN1N0WGRVNm9JRFJVZUMzNlZvLTd3dGFHbDJUbWlaQWRUa2k3Yy1CWUJIOEFqTHRTWTJMbEhBSDFWT2dLQjhnQUV2MW1XYjlVUE1XYzUyWlVxX0VBVFpWWUdmbFBLbUhsY3pfUE13TGxDVHZ6MHZ1VGhOOUM0TlNScGpLcWRYUUNoWHhlZkhDN2xrdVFMZzZiUlA0WUhoN2RQcXA1TzlteHFMa3h3ODZ4RlBRZW5ZM2l2V0VrRXgyUTNJQXhpUEpOMTh0aE53Q3pCdjN1RktnNzFSRHhoZkpRNDBy0gHGA0FVX3lxTE5JRzdVc1RCVVJJSG41RDFxTmhqTE5DTF9tM3VPeFlOVmNpRlFMN09TTzZWb0dpU2pybVZvUVVibmNlUHNnOGhuWmhXeE1TenFTOGxNSENwQkNEOFdoOUVoNVRyb0NCcXZ4a0ZRQTJkUDBTR3RjcW84bHlPRFMwS0w1OFV5bGlwcGFtQkJxT2tyRW1WeWpTZW9sdk5Sa0ZtODRwdVEzQnlid3dJWURzOHF3MGFMUUYtc29vaE1Yay1CZDRBVzlwOXJ3c0d3OGpaRW9vdjQzMzNOaFlFbHNqWng2dGtDU0FOYVRkWjRsby1XeVJVWW9HT0hVdTVDRmcydjFxZ3NGSF8yWHZ4WFJOazc0RFluVllCOUNDdVYteXdhZzJ5ZXVpQXh2X29GcklReXBDWVk0VGNmbllWZVV5WmhKU25ZdkhiTlJpd2NtLUlyY3FMaC10UElsb3lMSVVwb05jZXV1VVlSSWhacnBBbTNVY3BmTDNEaEs3ZW5NbUZsUGgyUmtNMG1Ick5qNVpqRlpmdTdkTlcyX1NCYl9zbUpYcmJlMk42QlY3SU0yYkNmbjNFY0NWb2F0TXdpZGx1Tm5fZjliVnc?oc=5"
   },
   {
-   "id": "daaa26d849d1",
-   "title_ar": "لا أقلق بشأن التأهل إلى المراكز الثمانية الأولى في دوري أبطال أوروبا.",
-   "published_at": "2026-12-08T07:49:21Z",
-   "source": "PSG_Arabic_3",
-   "url": "https://t.me/PSG_Arabic_3/209537",
-   "body_ar": "لا أقلق بشأن التأهل إلى المراكز الثمانية الأولى في دوري أبطال أوروبا. إذا فزنا اليوم، فسنكون شبه متأكدين من التأهل في المراكز الثمانية الأولى، لكن ذلك لا يحدد من سيفوز باللقب، بل يحدد فقط أنك ستلعب مباراة إقصائية أقل. آمل أن ننتهي ضمن المراكز الثمانية الأولى، لكن الأمر ليس محسومًا بعد.»"
-  },
-  {
-   "id": "e3e6ce4be642",
-   "title_ar": "هل تراجع اداء لوكاس دين منذ انتقاله: لم يتراجع في شيء.",
-   "published_at": "2026-12-08T07:46:07Z",
-   "source": "PSG_Arabic_3",
-   "url": "https://t.me/PSG_Arabic_3/209534",
-   "body_ar": "هل تراجع اداء لوكاس دين منذ انتقاله: لم يتراجع في شيء. يتدرب كل يوم بأقصى شدة. يُظهر لكل اللاعبين ما يتمتع به من شخصية، لأنه خارج التشكيلة حاليًا، لكنه يتدرب كلاعب أساسي. هناك فترة تكيف لكل اللاعبين، والغريب أن اللاعبين الذين كنا نظن أنهم سيتكيفون بسرعة، يستغرقون وقتًا أطول، لكنه لم يتراجع في مستواه.»"
-  },
-  {
-   "id": "5d781650e62f",
-   "title_ar": "هالاند حلم لابورتا وغفارديول مطروح بجدية.. سبعة لاعبين من مانشستر سيتي على رادار برشلونة",
-   "published_at": "2026-12-08T07:40:16Z",
-   "source": "mercato077",
-   "url": "https://t.me/mercato077/164797",
-   "body_ar": "هالاند حلم لابورتا وغفارديول مطروح بجدية.. سبعة لاعبين من مانشستر سيتي على رادار برشلونة ▪ إيرلينغ هالاند ▪ يوشكو غفارديول ▪ فيتور ريس ▪ إنزو فيرنانديز ▪ ماتيوس نونيس ▪ ريان شرقي ▪ فيل فودين كما سبق أن تواجد دوناروما على أجندة النادي قبل عدة سنوات، لكن الاتصالات غير الرسمية التي جرت حينها لم تسفر عن أي اتفاق."
-  },
-  {
-   "id": "3f4d4aae2cb2",
-   "title_ar": "هالاند يضع برشلونة وجهته المفضّلة في صيف 2027!",
-   "published_at": "2026-12-08T07:32:02Z",
-   "source": "mercato077",
-   "url": "https://t.me/mercato077/164795",
-   "body_ar": "BBC هالاند يضع برشلونة وجهته المفضّلة في صيف 2027! بحسب ما نقلته هيئة الإذاعة البريطانية BBC عن صحيفة «El Nacional» الكتالونية، فإن مهاجم مانشستر سيتي إيرلينغ هالاند أبلغ المقربين منه بأنه لا يرغب في الدخول بمفاوضات مع أندية أخرى، وأن أولويته هي الانتقال إلى برشلونة في عام 2027، من أجل اللعب إلى جانب لامين يامال ورودري. الخبر يندرج ضمن الشائعات الصحفية، ولم يصدر أي تأكيد رسمي من اللاعب أو نادييه."
-  },
-  {
-   "id": "70a5d346ab95",
-   "title_ar": "ميسي: أفكر في مستقبلي \"عاما بعد عام\" حتى أستعيد متعة اللعب",
-   "published_at": "2026-12-08T07:59:00Z",
-   "source": "yallakora",
-   "url": "https://news.google.com/rss/articles/CBMi6ANBVV95cUxOZ2NYajd3UlRxNUNHcVQwbjg4c0hJSmk4Wnp6Zm5nZ2ZxNmY1TEp1WkpaSDZ0NFRkTHVTOGVYVHJyM3JjcmxFNWxYUU1sNTU2R2sxWW1vSDRyS2VTVVJvVHJCVWg2LVF3aXBxSXdFM1Y3RGNndXJPTkM5a2pTb0lfeTUzQWlGVkw4TWkyZUp0N0dqbHhmdnAxQnl4cmpmdldNZmtKVlFYMTRVTjdFaHFoOXBWUmIwb1RNRS1fckFQUFJTQU5HZ1RfT3FYQXpLVWhETnVvbUJ2Vy1rTGlVV282WUtEQ1MyN3ZIeEhFTUQzb3NYREMzbk9CU3dHRmwxNTE3YXdlWXlKcGRObWw5MzdCdWJZVGUySjFUdDRnUWpQZnRSTHB2T1FOUXl5Nm5udUE2ZnBBT1JScUwxRFpaODZiTU1Wc21wLTM0R0ZtZW5PVF9sdTNhUGR3V0lOX1VVUDJZTTBkMklRd1pkcTFxS2tlUDk4MC11WTlQTElhdDkwZGNIX2FJUXRTRjRyUFRkcC1IdzA1d24tQkNpTmRzNnpvWDdIUkJMOURvWUVaeW9mYXRxT2FGLWd6MzdQV0dHWFE2V19aaExSRmVuYnNnSk5WeVJ0bFVNdFhHLVhVcF9kVVRaaktyYjhyUNIB7gNBVV95cUxPaXlRT1FWdk96RVZLWmZoZXRFLWlUMUlEV210dDVCWGY0aVhxVmdtbXhia0RTeGhJcWlIUVFkT2FoRzdUVFVvV2lFT3lIVDVpb25JTElMQ3dmeTRGN0ZIWUJOdEtYYmpuTEFSTnN6ZGV2R0lNamo2NEFxYVpvczg4a0hFMGpnTEg3ZG90LUtLZUFFVXJqcXlmT3ZvcmlWcktFOGxZVHBmbkc5YU5QclhFT3RvZUs1bnR2OS1xRDRSd0RDVDFCX0RzYzlNVTRHeUk3Vk5VYVhsVVBsNm1oWUdmZUlTek1ZVHJKMjVxUlhDNXltZUNSLXNYRzdBV09rNnh1eTZodW1ycXZmalhrTlEwbGQwN2RPTXhlLXV1M09SSnIyUmN6OFJyLVhLdlV6c3l3WG1YdjV0ME5TcF9sMzFYTzNVNUtMRmQzSHFBcmVoM1VWbUNsX1VvNEdIOE1aenA0QjNZNmdjUENWNUp4MVFLNWRqR3dGT254b2N4aGxkOERLUGFsTEhKellub2lEb0plbl9HcmtyRkstSHA3Ujk0Mk84Ulc5SWZ4YlQ0T0ZkcFBXRVo1V2xXQlY4YTUxM3cyVkNEUVhKejBDNkFNbjhESHY5dDdvZ19MV0lLcGFjTEk4R0VMQlBxbDBrMWRwZw?oc=5"
-  },
-  {
    "id": "3e2b04f9c213",
    "title_ar": "الأشعة تحدد حجم إصابة صلاح محسن واستبعاده من مواجهة الزمالك",
    "published_at": "2026-12-08T07:53:00Z",
@@ -698,11 +662,34 @@
    "url": "https://news.google.com/rss/articles/CBMi0ARBVV95cUxQUVBPWGlLM1NabDJoSmNRV1JkNFJlQkJRbWpvOE04WXlEb0RjSi1ZVThqMElEbW1pekpjUzRpalFyZGo3bjlmbi1yam45eFpGSVE4djlfYl9vLXpQUVNxdW9QdUlTVWQ2SC14bTQtajJFREw3YnRLakExa3ZtVEdMUzg2Qk1Pa0RibHRqSk1zdmNnanAwZXlaWmotQk0yNVk5LXBpYVFnTGFFTW54cm1VMEhYU21GaW9teldLV2NfckpIYmE5ZEd3NXJJdnpDamVMaTlUQm5ORWlsM3BwU1JzZ0htSWlTbnp6R25fRHJaMXV4UWlTNnA4SzZvS1B5X3laRlM4VlRrZ1NaZDdhNXJiSXZfYV9nUTJSOHNFblNKLWd1VVlNY0dwN3pRbTBna1k1RFhaUldQbUhNekpkOU5lS1otTWE0a2E0WGNPaGhxTUlMaHphM0tEaWRNTnFLYUZGRWh1MHZ4MXV1WUFBd0x4cHdWSGYtTUdXQnJTRjdGWlFSSzRaMXJPeUgyTGZUb0FIZFpCN1AxTnc1NWxHSnBlVFJGbE81YUZjUDNzaEtjT0VHQkp5NDZtQWxYNmhmTC1RdEtFMHlsTTZEakpqblBlejl3aVJ3TmVIRmVMTG02UXNSTlpYTjE0SldKNm5PWi1LUHNjbThlZ2o3cE9xc1VMOXpQOTZnZlMwajBxRlQ0R2lHQXRWOUhvT0VVSVFKZXpfbnp5TUo0RlJGck91T1BnemJqRGRybWgyUllFSkctdjVwd05xMGQ4WVhDUGZEMUZs?oc=5"
   },
   {
+   "id": "daaa26d849d1",
+   "title_ar": "لا أقلق بشأن التأهل إلى المراكز الثمانية الأولى في دوري أبطال أوروبا.",
+   "published_at": "2026-12-08T07:49:21Z",
+   "source": "PSG_Arabic_3",
+   "url": "https://t.me/PSG_Arabic_3/209537",
+   "body_ar": "لا أقلق بشأن التأهل إلى المراكز الثمانية الأولى في دوري أبطال أوروبا. إذا فزنا اليوم، فسنكون شبه متأكدين من التأهل في المراكز الثمانية الأولى، لكن ذلك لا يحدد من سيفوز باللقب، بل يحدد فقط أنك ستلعب مباراة إقصائية أقل. آمل أن ننتهي ضمن المراكز الثمانية الأولى، لكن الأمر ليس محسومًا بعد.»"
+  },
+  {
+   "id": "a92b2c1af36e",
+   "title_ar": "\"جدول ترتيب الدوريات الخمسة الكبرى بعد نهاية الجولة الأسبوعية.\"",
+   "published_at": "2026-12-08T07:49:13Z",
+   "source": "mercato077",
+   "url": "https://t.me/mercato077/164800"
+  },
+  {
    "id": "5ebaa82059bb",
    "title_ar": "من نجم منتظر إلى عبء ثقيل.. مرموش يتصدر قائمة ضحايا دي زيربي",
    "published_at": "2026-12-08T07:46:16Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMiygRBVV95cUxQQ0VqV2dqcHE2bGdXZGRjZEozZ2FKYy1MS2ZQMk82cktTWVJZNGNhY2xNa1Nzc2NkZU9lSmxIUVpraFUyYWIxTlpCTDNyOFJkU2VVRkNGTWtqUXNtRXVDelFwamFfc0tMUjU1TWxlWExmTzNlck1xXzZPLThGaU9yN3F6U3gzQkhsalJEWFZmbXpTR3o1UmRaSzVoc3RhZkhURGxEUHN0MFkydGRhNlNBQXdxdkhhT0txVTN1Ukw0aFh6UExvVFh4WGpXTFRDRnpvMzByMnoyekVtRWN1SVN6Qm5rS2V2Q0JDSFN5Y3g3OHBwQmVVSTh6V0hBaXJ6SFc0M2stV2hwY1EzRG0yb01Nd0FlWnVvWmZvNS1fcGFQdHV0U1ZwNjltWHZaVEh4RC1pdm1VSTg3eWFLYUM0N2V6RG5WZXl4dVQyNmVSb0FoWWducnYzRC1qNlBzMF9hYVkzU0paVC1wbm5uQkF5d2xUZGM0Nll4LWJ2VjN0WXAzOFlabXRKU2I2SXF1OElhSzY1MUhJek5Fa05LSUNpNzFoTzVXcldXNDhJdXNremlSc191ZGFTOWwwZXgxSUM0SXFzWDJOemRneXZ2T0JZemNfa0xzZGxrNklZaTNQeGtuT3FuTXRXd01JSUM1SUlKb0VFTDdHU0JRaDNkU3ZXRDNfSjFCTHJROVYzcXRYQkZYNkpzenRIc3Y1akw2ZWxHR29vVzNZY3ROeTJtanRxblZBaEJEaTQ1SGd0Q0s5MDRfTWhEYVplNkV4M3lR?oc=5"
+  },
+  {
+   "id": "e3e6ce4be642",
+   "title_ar": "هل تراجع اداء لوكاس دين منذ انتقاله: لم يتراجع في شيء.",
+   "published_at": "2026-12-08T07:46:07Z",
+   "source": "PSG_Arabic_3",
+   "url": "https://t.me/PSG_Arabic_3/209534",
+   "body_ar": "هل تراجع اداء لوكاس دين منذ انتقاله: لم يتراجع في شيء. يتدرب كل يوم بأقصى شدة. يُظهر لكل اللاعبين ما يتمتع به من شخصية، لأنه خارج التشكيلة حاليًا، لكنه يتدرب كلاعب أساسي. هناك فترة تكيف لكل اللاعبين، والغريب أن اللاعبين الذين كنا نظن أنهم سيتكيفون بسرعة، يستغرقون وقتًا أطول، لكنه لم يتراجع في مستواه.»"
   },
   {
    "id": "fac7cdd85033",
@@ -713,11 +700,27 @@
    "body_ar": "ماركا، بعد التعثّر ضد ديبورتيفو ألافيس، ظلوا داخل النادي يؤمنون بإمكانية تدارك الموقف. ▫ وبعد الفوز على ريال سوسيداد، ساد اعتقاد داخل النادي بأن مباراة ألافيس لم تكن سوى \"كبوة عابرة\"، مما أعاد قدراً من التفاؤل، لكن الرحلة إلى ملعب سان ماميس وضعت الفريق في موقف بالغ الصعوبة."
   },
   {
+   "id": "5d781650e62f",
+   "title_ar": "هالاند حلم لابورتا وغفارديول مطروح بجدية.. سبعة لاعبين من مانشستر سيتي على رادار برشلونة",
+   "published_at": "2026-12-08T07:40:16Z",
+   "source": "mercato077",
+   "url": "https://t.me/mercato077/164797",
+   "body_ar": "هالاند حلم لابورتا وغفارديول مطروح بجدية.. سبعة لاعبين من مانشستر سيتي على رادار برشلونة ▪ إيرلينغ هالاند ▪ يوشكو غفارديول ▪ فيتور ريس ▪ إنزو فيرنانديز ▪ ماتيوس نونيس ▪ ريان شرقي ▪ فيل فودين كما سبق أن تواجد دوناروما على أجندة النادي قبل عدة سنوات، لكن الاتصالات غير الرسمية التي جرت حينها لم تسفر عن أي اتفاق."
+  },
+  {
    "id": "bf83849428a2",
    "title_ar": "9 بنود في عمومية الزمالك بعد فتح باب التسجيل رسميا.. بينها الميزانية",
    "published_at": "2026-12-08T07:36:01Z",
    "source": "elwatannews",
    "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE1VZlFYVTFCUURONklXcmZuVkNkUFdlbUZIRHhjRlBwZ081Rk8wYngxVVliTFdKc04weHZfdnZnR2hXazhNTlVmd0xRd055dTBieFdJbDJVZUt1UmtM?oc=5"
+  },
+  {
+   "id": "1bdcd4e87211",
+   "title_ar": "لم يشارك ترينت الكسندر ارنولد في أحد عشر مباراة هذا الموسم وكان ضمن التبديلات دون أن يشرك",
+   "published_at": "2026-12-08T07:15:43Z",
+   "source": "Madrid50k",
+   "url": "https://t.me/Madrid50k/352669",
+   "body_ar": "لم يشارك ترينت الكسندر ارنولد في أحد عشر مباراة هذا الموسم وكان ضمن التبديلات دون أن يشرك في مباراة اتليتك بلباو جلس على مقاعد البدلاء للمرة الرابعة على التوالي دون أن يلعب دقيقة واحدة."
   },
   {
    "id": "239d6c8cf97f",
@@ -727,34 +730,11 @@
    "url": "https://t.me/mercato077/164805"
   },
   {
-   "id": "3d15cbcd5160",
-   "title_ar": "غيّر لويس إنريكي نظرتنا -أنا وأشرف- لمركز الظهير.",
-   "published_at": "2026-12-08T07:12:24Z",
-   "source": "PSG_Arabic_3",
-   "url": "https://t.me/PSG_Arabic_3/209525",
-   "body_ar": "غيّر لويس إنريكي نظرتنا أنا وأشرف- لمركز الظهير. في العادة، يُفترض بالظهير أن يركز على الدفاع أكثر من الهجوم، لكننا نعلم أنه هنا، يمكن للظهير أن يلعب كجناح أو حتى كمهاجم صريح (رقم 9). بالطبع، لقد غيّر قناعاتي، وكذلك الأمر بالنسبة للمراكز الأخرى؛ فالأمر لا يقتصر عليّ فحسب، بل إن بقية اللاعبين أيضاً غيّروا نظرتهم لكرة القدم. »"
-  },
-  {
-   "id": "17197dae0b24",
-   "title_ar": "أنا بخير بدنيًا، ووجودي هنا يعني أنني بخير.",
-   "published_at": "2026-12-08T07:08:00Z",
-   "source": "PSG_Arabic_3",
-   "url": "https://t.me/PSG_Arabic_3/209524",
-   "body_ar": "أنا بخير بدنيًا، ووجودي هنا يعني أنني بخير. أحاول أن أكون في كامل جاهزيتي في كل مباراة، وأحاول إدارة تحركاتي ذهابا وإيابا على أرض الملعب بأفضل شكل ممكن. اليوم سأكون في كامل جاهزيتي.»"
-  },
-  {
-   "id": "a0e201ba471c",
-   "title_ar": "باريس سان جيرمان نادٍ كبير، لذا يجب أن نطالب بالأفضل من اللاعبين، ومن الجماهير، ومن كل المحيطين بالنادي. »",
-   "published_at": "2026-12-08T07:00:15Z",
-   "source": "PSG_Arabic_3",
-   "url": "https://t.me/PSG_Arabic_3/209523"
-  },
-  {
-   "id": "a92b2c1af36e",
-   "title_ar": "\"جدول ترتيب الدوريات الخمسة الكبرى بعد نهاية الجولة الأسبوعية.\"",
-   "published_at": "2026-12-08T07:49:13Z",
-   "source": "mercato077",
-   "url": "https://t.me/mercato077/164800"
+   "id": "70a5d346ab95",
+   "title_ar": "ميسي: أفكر في مستقبلي \"عاما بعد عام\" حتى أستعيد متعة اللعب",
+   "published_at": "2026-12-08T07:59:00Z",
+   "source": "yallakora",
+   "url": "https://news.google.com/rss/articles/CBMi6ANBVV95cUxOZ2NYajd3UlRxNUNHcVQwbjg4c0hJSmk4Wnp6Zm5nZ2ZxNmY1TEp1WkpaSDZ0NFRkTHVTOGVYVHJyM3JjcmxFNWxYUU1sNTU2R2sxWW1vSDRyS2VTVVJvVHJCVWg2LVF3aXBxSXdFM1Y3RGNndXJPTkM5a2pTb0lfeTUzQWlGVkw4TWkyZUp0N0dqbHhmdnAxQnl4cmpmdldNZmtKVlFYMTRVTjdFaHFoOXBWUmIwb1RNRS1fckFQUFJTQU5HZ1RfT3FYQXpLVWhETnVvbUJ2Vy1rTGlVV282WUtEQ1MyN3ZIeEhFTUQzb3NYREMzbk9CU3dHRmwxNTE3YXdlWXlKcGRObWw5MzdCdWJZVGUySjFUdDRnUWpQZnRSTHB2T1FOUXl5Nm5udUE2ZnBBT1JScUwxRFpaODZiTU1Wc21wLTM0R0ZtZW5PVF9sdTNhUGR3V0lOX1VVUDJZTTBkMklRd1pkcTFxS2tlUDk4MC11WTlQTElhdDkwZGNIX2FJUXRTRjRyUFRkcC1IdzA1d24tQkNpTmRzNnpvWDdIUkJMOURvWUVaeW9mYXRxT2FGLWd6MzdQV0dHWFE2V19aaExSRmVuYnNnSk5WeVJ0bFVNdFhHLVhVcF9kVVRaaktyYjhyUNIB7gNBVV95cUxPaXlRT1FWdk96RVZLWmZoZXRFLWlUMUlEV210dDVCWGY0aVhxVmdtbXhia0RTeGhJcWlIUVFkT2FoRzdUVFVvV2lFT3lIVDVpb25JTElMQ3dmeTRGN0ZIWUJOdEtYYmpuTEFSTnN6ZGV2R0lNamo2NEFxYVpvczg4a0hFMGpnTEg3ZG90LUtLZUFFVXJqcXlmT3ZvcmlWcktFOGxZVHBmbkc5YU5QclhFT3RvZUs1bnR2OS1xRDRSd0RDVDFCX0RzYzlNVTRHeUk3Vk5VYVhsVVBsNm1oWUdmZUlTek1ZVHJKMjVxUlhDNXltZUNSLXNYRzdBV09rNnh1eTZodW1ycXZmalhrTlEwbGQwN2RPTXhlLXV1M09SSnIyUmN6OFJyLVhLdlV6c3l3WG1YdjV0ME5TcF9sMzFYTzNVNUtMRmQzSHFBcmVoM1VWbUNsX1VvNEdIOE1aenA0QjNZNmdjUENWNUp4MVFLNWRqR3dGT254b2N4aGxkOERLUGFsTEhKellub2lEb0plbl9HcmtyRkstSHA3Ujk0Mk84Ulc5SWZ4YlQ0T0ZkcFBXRVo1V2xXQlY4YTUxM3cyVkNEUVhKejBDNkFNbjhESHY5dDdvZ19MV0lLcGFjTEk4R0VMQlBxbDBrMWRwZw?oc=5"
   },
   {
    "id": "70fd5aa05640",
@@ -777,7 +757,7 @@
    "published_at": "2026-12-08T07:43:11Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209533",
-   "carried_at": "2026-12-08T08:07:51Z"
+   "carried_at": "2026-12-08T08:09:30Z"
   },
   {
    "id": "bf62debbaed1",
@@ -802,6 +782,14 @@
    "url": "https://news.google.com/rss/articles/CBMi4wVBVV95cUxQbmd5QUtYaVV5TlQ5VG9nWEVmME1WVVFhb0F2TVdBX1IwVE1KdTJJTnVVai01VkdxVDdtOHVVSDIxdjlfZFJHUUcxQmRPWmpMSjRWVVZhRVF6SzZ1My1vTjBRZDU5eVEzRFBCczk2X0RDOURHTDZOLVZ5VWxBNDdDMWxYOG9oN016cTB2c0hoVTliZ1ZGdHdLRjR3c0I5M2xUVVBYd0trWmRWS0VPNldSQThoTUUzOGVDMEt4T0NjTFNRb0NuVFFNMDAzREhjaElxX1g0WndvMXotcGtCUk5QVGtwWGtmeGtoaG9pU0pxUDNfTDZWTGF1NkZIZXB3WGJJZDIyN0VTcXFJVS1RczQzVHFVMGV5YVdjVmRjNDRlLWx1alU5M3NPM3BuQkhjWjh5VHRjckw1UEo1ZER2Qy1jMlMzcTlKZmt5RkdxT3BQeEpoNFFaQ1JaSlYwTEFPRGJXSDFFU2IyZjhzcnRfV2wtTVlJUS1CbTctN2RNOTQ5dGxLUllPWllfdmd2a215dlAxSFU0NVlTLVJDT3RRVkxzZmgwcl9uSWtiWG90WVRDNXZfTEhrMnNES25LcW13WFB6UmxCWjYydGp2aXZrYlNwamZYRVBITkRmWFJGTFR2MGFwUzZPV2hNeXYxd21GOXZrNklveHBFcW91MlhKZGZqSi1GcHliTFcyM2JYWXNvZ2RBSDdvUl9Geld6dVNzQV90M21fQ3JIWjRTVGJtaUJoME80dG5OZjlGWUYxd2UyMmJnV2VORnctQmFxZm80ejItRFRYV01wTzZkT3lyNzAwdmN5RldzU1VjWDdMVWtqSHNubm1mUDNTY3ZaRC1tSkdxRnBtNlg0ZF9PTFhlY2lyanFRRFF0dURtVm1DMXN1c2RjOTc1UFhyUDlHdWpBVUJsaERyeHhtNEw1SFdLakMyNnRGcGl4UnQ0Q3k3QnBDMGpFSjJDbDRfRVdySWRnX3ByRy1Z?oc=5"
   },
   {
+   "id": "3f4d4aae2cb2",
+   "title_ar": "هالاند يضع برشلونة وجهته المفضّلة في صيف 2027!",
+   "published_at": "2026-12-08T07:32:02Z",
+   "source": "mercato077",
+   "url": "https://t.me/mercato077/164795",
+   "body_ar": "BBC هالاند يضع برشلونة وجهته المفضّلة في صيف 2027! بحسب ما نقلته هيئة الإذاعة البريطانية BBC عن صحيفة «El Nacional» الكتالونية، فإن مهاجم مانشستر سيتي إيرلينغ هالاند أبلغ المقربين منه بأنه لا يرغب في الدخول بمفاوضات مع أندية أخرى، وأن أولويته هي الانتقال إلى برشلونة في عام 2027، من أجل اللعب إلى جانب لامين يامال ورودري. الخبر يندرج ضمن الشائعات الصحفية، ولم يصدر أي تأكيد رسمي من اللاعب أو نادييه."
+  },
+  {
    "id": "532eb4fe2b99",
    "title_ar": "10 أتوبيسات لجماهير المصرى للسفر إلى برج العرب لمؤازرة الفريق أمام الزمالك",
    "published_at": "2026-12-08T07:32:00Z",
@@ -822,7 +810,7 @@
    "published_at": "2026-12-08T07:31:48Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209531",
-   "carried_at": "2026-12-08T08:07:51Z"
+   "carried_at": "2026-12-08T08:09:30Z"
   },
   {
    "id": "80cef9599bb2",
@@ -845,7 +833,7 @@
    "published_at": "2026-12-08T07:24:02Z",
    "source": "mercato077",
    "url": "https://t.me/mercato077/164793",
-   "carried_at": "2026-12-08T08:07:51Z"
+   "carried_at": "2026-12-08T08:09:30Z"
   },
   {
    "id": "3728cf5dafbc",
@@ -868,7 +856,7 @@
    "published_at": "2026-12-08T07:21:22Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209529",
-   "carried_at": "2026-12-08T08:07:51Z"
+   "carried_at": "2026-12-08T08:09:30Z"
   },
   {
    "id": "9339f7a6a64e",
@@ -885,14 +873,6 @@
    "url": "https://www.youm7.com/story/2026/12/8/الزمالك-يعقد-الجمعية-العمومية-اليوم-لتعديل-نسبة-النادي-فى-شركة/7645891"
   },
   {
-   "id": "1bdcd4e87211",
-   "title_ar": "لم يشارك ترينت الكسندر ارنولد في أحد عشر مباراة هذا الموسم وكان ضمن التبديلات دون أن يشرك",
-   "published_at": "2026-12-08T07:15:43Z",
-   "source": "Madrid50k",
-   "url": "https://t.me/Madrid50k/352669",
-   "body_ar": "لم يشارك ترينت الكسندر ارنولد في أحد عشر مباراة هذا الموسم وكان ضمن التبديلات دون أن يشرك في مباراة اتليتك بلباو جلس على مقاعد البدلاء للمرة الرابعة على التوالي دون أن يلعب دقيقة واحدة."
-  },
-  {
    "id": "ef0351faedfa",
    "title_ar": "إنه لاعب رائع. صحيح أنه لم يُظهر الكثير حتى الآن، لكننا نعلم أنه يمتلك إمكانيات كبيرة.",
    "published_at": "2026-12-08T07:15:04Z",
@@ -906,7 +886,15 @@
    "published_at": "2026-12-08T07:15:04Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209526",
-   "carried_at": "2026-12-08T08:07:51Z"
+   "carried_at": "2026-12-08T08:09:30Z"
+  },
+  {
+   "id": "3d15cbcd5160",
+   "title_ar": "غيّر لويس إنريكي نظرتنا -أنا وأشرف- لمركز الظهير.",
+   "published_at": "2026-12-08T07:12:24Z",
+   "source": "PSG_Arabic_3",
+   "url": "https://t.me/PSG_Arabic_3/209525",
+   "body_ar": "غيّر لويس إنريكي نظرتنا أنا وأشرف- لمركز الظهير. في العادة، يُفترض بالظهير أن يركز على الدفاع أكثر من الهجوم، لكننا نعلم أنه هنا، يمكن للظهير أن يلعب كجناح أو حتى كمهاجم صريح (رقم 9). بالطبع، لقد غيّر قناعاتي، وكذلك الأمر بالنسبة للمراكز الأخرى؛ فالأمر لا يقتصر عليّ فحسب، بل إن بقية اللاعبين أيضاً غيّروا نظرتهم لكرة القدم. »"
   },
   {
    "id": "00648013d7cf",
@@ -915,6 +903,14 @@
    "source": "Ahly_News72",
    "url": "https://t.me/Ahly_News72/174396",
    "body_ar": "صباح الخير على جمهور النادي الأهلي الراقي، المُخلص، الواعي، اللي دايمًا بيكون السند والدرع الحامي للنادي في كل وقت. أسعد الله صباحكم بكل خير وسعادة، وزادكم فخرًا بانتمائكم ل زينة النوادي وفخر الأمة."
+  },
+  {
+   "id": "17197dae0b24",
+   "title_ar": "أنا بخير بدنيًا، ووجودي هنا يعني أنني بخير.",
+   "published_at": "2026-12-08T07:08:00Z",
+   "source": "PSG_Arabic_3",
+   "url": "https://t.me/PSG_Arabic_3/209524",
+   "body_ar": "أنا بخير بدنيًا، ووجودي هنا يعني أنني بخير. أحاول أن أكون في كامل جاهزيتي في كل مباراة، وأحاول إدارة تحركاتي ذهابا وإيابا على أرض الملعب بأفضل شكل ممكن. اليوم سأكون في كامل جاهزيتي.»"
   },
   {
    "id": "d2b3762912c4",
@@ -941,11 +937,42 @@
    "body_ar": "صحفي)، ⤵ مايكل أوليسي يحظى بتقدير كبير للغاية من قبل الشخصيات الأكثر نفوذاً في مجلس إدارة ريال مدريد، بمن فيهم فلورنتينو بيريز نفسه. فلورنتينو يعشق هذا النوع من اللاعبين؛ اللاعبين من الطراز الرفيع، ذوي المستوى العالي، الذين يليقون بلقب \"الغالاكتيكوس\". باختصار، يحظى أوليسي بإعجاب كبير من قِبل رئيس النادي."
   },
   {
+   "id": "a0e201ba471c",
+   "title_ar": "باريس سان جيرمان نادٍ كبير، لذا يجب أن نطالب بالأفضل من اللاعبين، ومن الجماهير، ومن كل المحيطين بالنادي. »",
+   "published_at": "2026-12-08T07:00:15Z",
+   "source": "PSG_Arabic_3",
+   "url": "https://t.me/PSG_Arabic_3/209523"
+  },
+  {
    "id": "4f2ffa766eaa",
    "title_ar": "جلسة خاصة بين سامي قمصان وأقطاي عبد الله قبل مواجهة الأهلى وغزل المحلة",
    "published_at": "2026-12-08T07:00:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/جلسة-خاصة-بين-سامي-قمصان-وأقطاي-عبد-الله-قبل-مواجهة/7644715"
+  },
+  {
+   "id": "c072d8ac89a5",
+   "title_ar": "بالنسبة لي، لا يغير الأمر شيئاً يُذكر؛ قد يختلف الوضع بالنسبة للمدرب، لكن ليس بالنسبة لي.",
+   "published_at": "2026-12-08T06:54:33Z",
+   "source": "PSG_Arabic_3",
+   "url": "https://t.me/PSG_Arabic_3/209522",
+   "body_ar": "بالنسبة لي، لا يغير الأمر شيئاً يُذكر؛ قد يختلف الوضع بالنسبة للمدرب، لكن ليس بالنسبة لي. صحيح أن \"كفارا\" كان معتاداً على اللعب كثيراً في جهتي، وكذلك ديزيري دوي. إنهم لاعبون مهمون بالنسبة لنا، لكن لدينا لاعبون آخرون قادرون على القيام بالمهمة ومستعدون لمساعدة الفريق.»"
+  },
+  {
+   "id": "c1ea148b90a4",
+   "title_ar": "نونو منديز عن غياب كفارا",
+   "published_at": "2026-12-08T06:54:33Z",
+   "source": "PSG_Arabic_3",
+   "url": "https://t.me/PSG_Arabic_3/209522",
+   "carried_at": "2026-12-08T08:09:30Z"
+  },
+  {
+   "id": "7c2e1bc9dd79",
+   "title_ar": "يحظى أوليسي بإعجاب كبير من فلورنتينو بيريز وإدارة ريال مدريد.",
+   "published_at": "2026-12-08T06:54:03Z",
+   "source": "RealMadridWorldHD",
+   "url": "https://t.me/RealMadridWorldHD/73085",
+   "body_ar": "فابريزيو رومانو (صحفي): يحظى أوليسي بإعجاب كبير من فلورنتينو بيريز وإدارة ريال مدريد. لم يتحرك النادي بعرض رسمي في الصيف الماضي حفاظاً على علاقته الممتازة مع البايرن. أكتفى ريال مدريد بإبلاغهم بإهتمامه فقط في حال فتحوا باب البيع وهو ما رفضه البايرن. يركّز بايرن ميونخ حالياً على تجديد عقد أوليس براتب ضخم. يلتزم ريال مدريد بالمراقبة دون أي تدخل."
   },
   {
    "id": "2ed1e811d042",
@@ -964,6 +991,13 @@
    "body_ar": "ال CHTV ريال مدريد يُتابع تطورات ملف أوليسي عن كثب. ينتظرون قراره النهائي بشأن التجديد قبل شهر يونيو المقبل. عقده الحالي يمتد حتى صيف عام 2029."
   },
   {
+   "id": "8272648640f1",
+   "title_ar": "فيفا يضرب الزمالك بعقوبة جديدة.. 5 إيقافات للقيد قبل يناير",
+   "published_at": "2026-12-08T06:44:22Z",
+   "source": "elwatannews",
+   "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBvUm4yTENZRGhUN0RIMU9neWxJbVY4VlFXSmUzSEJLSzhubDZzQW5UbFE4d1QwQ1VPU0tpazBWSmdmWWFFT2xROTVZRlRvdXZuU2d5OWptU3VCRUR6?oc=5"
+  },
+  {
    "id": "3943e0be1f04",
    "title_ar": "ال أولوية ريال مدريد في صيف 2027 هو مايكل أوليسي!",
    "published_at": "2026-12-08T06:44:02Z",
@@ -980,37 +1014,6 @@
    "body_ar": "ال CHTV يُعد مايكل أوليسي الصفقة التي يحلم بها ريال مدريد. وإذا لم يجدد عقده مع بايرن ميونخ قبل شهر يونيو، فسيكون الهدف الأول للنادي الملكي."
   },
   {
-   "id": "c072d8ac89a5",
-   "title_ar": "بالنسبة لي، لا يغير الأمر شيئاً يُذكر؛ قد يختلف الوضع بالنسبة للمدرب، لكن ليس بالنسبة لي.",
-   "published_at": "2026-12-08T06:54:33Z",
-   "source": "PSG_Arabic_3",
-   "url": "https://t.me/PSG_Arabic_3/209522",
-   "body_ar": "بالنسبة لي، لا يغير الأمر شيئاً يُذكر؛ قد يختلف الوضع بالنسبة للمدرب، لكن ليس بالنسبة لي. صحيح أن \"كفارا\" كان معتاداً على اللعب كثيراً في جهتي، وكذلك ديزيري دوي. إنهم لاعبون مهمون بالنسبة لنا، لكن لدينا لاعبون آخرون قادرون على القيام بالمهمة ومستعدون لمساعدة الفريق.»"
-  },
-  {
-   "id": "c1ea148b90a4",
-   "title_ar": "نونو منديز عن غياب كفارا",
-   "published_at": "2026-12-08T06:54:33Z",
-   "source": "PSG_Arabic_3",
-   "url": "https://t.me/PSG_Arabic_3/209522",
-   "carried_at": "2026-12-08T08:07:51Z"
-  },
-  {
-   "id": "7c2e1bc9dd79",
-   "title_ar": "يحظى أوليسي بإعجاب كبير من فلورنتينو بيريز وإدارة ريال مدريد.",
-   "published_at": "2026-12-08T06:54:03Z",
-   "source": "RealMadridWorldHD",
-   "url": "https://t.me/RealMadridWorldHD/73085",
-   "body_ar": "فابريزيو رومانو (صحفي): يحظى أوليسي بإعجاب كبير من فلورنتينو بيريز وإدارة ريال مدريد. لم يتحرك النادي بعرض رسمي في الصيف الماضي حفاظاً على علاقته الممتازة مع البايرن. أكتفى ريال مدريد بإبلاغهم بإهتمامه فقط في حال فتحوا باب البيع وهو ما رفضه البايرن. يركّز بايرن ميونخ حالياً على تجديد عقد أوليس براتب ضخم. يلتزم ريال مدريد بالمراقبة دون أي تدخل."
-  },
-  {
-   "id": "8272648640f1",
-   "title_ar": "فيفا يضرب الزمالك بعقوبة جديدة.. 5 إيقافات للقيد قبل يناير",
-   "published_at": "2026-12-08T06:44:22Z",
-   "source": "elwatannews",
-   "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBvUm4yTENZRGhUN0RIMU9neWxJbVY4VlFXSmUzSEJLSzhubDZzQW5UbFE4d1QwQ1VPU0tpazBWSmdmWWFFT2xROTVZRlRvdXZuU2d5OWptU3VCRUR6?oc=5"
-  },
-  {
    "id": "edd924f405ee",
    "title_ar": "حصة تدريبية في فالديبيباس عند الساعة 1:00 ظهراً بتوقيت العراق.",
    "published_at": "2026-12-08T06:32:02Z",
@@ -1024,7 +1027,7 @@
    "published_at": "2026-12-08T06:32:02Z",
    "source": "RealMadRIdArabic18",
    "url": "https://t.me/RealMadrIdArabic18/384471",
-   "carried_at": "2026-12-08T08:07:51Z"
+   "carried_at": "2026-12-08T08:09:30Z"
   },
   {
    "id": "2907eb1a9cdb",
@@ -1097,7 +1100,7 @@
    "published_at": "2026-12-08T05:19:13Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOa21uZmdvQUFiMEs2WEl2UmhSWDZLZldoOGstLU92eXlmTU8yU0dORmJWajdSbTc0S1Uzd01sOUFhSk8xTzg5WGQwdnpvdmJQa0xNRk9BaVhacVBpSWxWVHVQZzVnMWtLMXZhRlVNZXBpejZqWm1kSVZrcWwzZ3JmaGVLOFVVSnlWZV9MTXgtYUdIdTB0LXlmRmwwd29RczNwdW1aMVlKVQ?oc=5",
-   "carried_at": "2026-12-08T08:07:51Z"
+   "carried_at": "2026-12-08T08:09:30Z"
   },
   {
    "id": "a57274d5dbc9",
@@ -1192,7 +1195,7 @@
    "published_at": "2026-12-08T02:48:25Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi2AJBVV95cUxQdWJ4TURkb3NyQ2Z5SUpIX01kQlZUTHRhRnQ2cnU0eVQ0UmFyRXBRcjBiZTZYdVExSkk4S2JMclc4ZE5NcUVDZS1DT0kzdzJnWmdDZm5la0FsVG50bGZPOFJXb2RwMU5mWGtXVndsRWl4N0xqa3F4YmdiUlZCaGNZbEMzajNWR1UwZlNIeFhzSEd3bC1CTDl0TnZjb2lxU05wOTBickEta2lFSUtVTjd6akNaUzYyUWdjN3h2UWZoMXUyNnp5dDhESmxaR1JtS19wN3V0NkxRaW9RMXFEY1V6N2pOZEtQX0lqY08yWm9uUjdrc3NhZzNmN2pCNERJOU85U25pSk05NDAwZlpjTGdjRWRubU5udEFDSnVyai1IT2hYS2F3d3hjY1V3S2VvZEFpdGhIcXRFOHlNS1J1YktQeUNLckxURHJiX29rVzY2azJDR25EdUFBWQ?oc=5",
-   "carried_at": "2026-12-08T08:07:51Z"
+   "carried_at": "2026-12-08T08:09:30Z"
   },
   {
    "id": "73bd4723d224",

@@ -25,9 +25,11 @@ REPO = [{'name': 'a.json', 'type': 'file'}, {'name': 'b.json', 'type': 'file'},
 
 
 class ManifestGuard(unittest.TestCase):
-    def run_guard(self, files, repo_missing=None):
+    def run_guard(self, files, repo_missing=None, repo_file_count=None):
         mod = load()
         served = {'files': [{'file': f} for f in files], 'repo_missing': repo_missing or []}
+        if repo_file_count is not None:
+            served['repo_file_count'] = repo_file_count
 
         def fake_get(url):
             return served if url.endswith('/v1/files') else REPO
@@ -38,9 +40,17 @@ class ManifestGuard(unittest.TestCase):
         return rc, out.getvalue()
 
     def test_all_served_passes(self):
-        rc, out = self.run_guard(['a.json', 'b.json', 'c.json'])
+        rc, out = self.run_guard(['a.json', 'b.json', 'c.json'], repo_file_count=3)
         self.assertEqual(rc, 0, out)
         self.assertIn('not served 0', out)
+        self.assertIn('the worker sees 3 repo files', out)
+
+    def test_a_stale_worker_list_is_named_as_stale(self):
+        # the 04:41Z shape: the worker saw 2 of the 3 repo files and the guard blamed the repo
+        rc, out = self.run_guard(['a.json', 'b.json'], repo_file_count=2)
+        self.assertEqual(rc, 1, out)
+        self.assertIn('disagree (2 vs 3)', out)
+        self.assertIn('not about the repo', out)
 
     def test_a_missing_file_prints_the_list_it_compared(self):
         rc, out = self.run_guard(['a.json', 'b.json'], repo_missing=['c.json'])

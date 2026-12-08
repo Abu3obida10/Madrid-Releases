@@ -55,8 +55,17 @@ def main():
         return 2
     registered = set(f['file'] for f in served.get('files') or [])
     missing = sorted(f for f in repo_files if f not in registered)
-    print('file_manifest_guard: repo files %d | served %d | not served %d'
-          % (len(repo_files), len(registered), len(missing)))
+    # 2026-12-08 (parent): the list this guard reads is the worker's own view of the repo, and it can be older
+    # than the repo. At 04:41Z the worker named 81 of the 83 files and the guard failed a repo that was fine.
+    # The worker reports how many repo files it sees (repo_file_count), so the two views can be compared and the
+    # verdict labelled with which one it judged. A count with no age is what let that pass for a data defect.
+    seen = served.get('repo_file_count')
+    seen_txt = seen if isinstance(seen, int) else 'an unreported number'
+    print('file_manifest_guard: repo files %d | served %d | not served %d | the worker sees %s repo files'
+          % (len(repo_files), len(registered), len(missing), seen_txt))
+    if isinstance(seen, int) and seen != len(repo_files):
+        print('  NOTE: the worker\'s repo listing and the repo disagree (%s vs %d) - the verdict below may be'
+              ' about the worker\'s older list, not about the repo' % (seen, len(repo_files)))
     if missing:
         # 2026-12-08 (parent): a count with no list cannot be checked, and this guard told the reader to "add to
         # __LV_FILES" two files that had been in it for hours - the worker's own list was stale, not the repo
@@ -69,7 +78,7 @@ def main():
             print('  %s: %s' % (f, 'the worker already lists it as repo_missing'
                                 if f in rm else 'the worker does not name it at all'))
         return 1
-    print('  OK: every repo data file is served')
+    print('  OK: every repo data file is served (%d repo files, the worker sees %s)' % (len(repo_files), seen_txt))
     return 0
 
 

@@ -67,6 +67,30 @@ class ServedRefsGuardTest(unittest.TestCase):
             json.dump({'files': ['present.json']}, fh)
         self.assertEqual(self._run('--strict'), 0)
 
+    def test_a_sources_map_is_provenance_not_a_reference(self):
+        # Owner 2026-12-08 (parent): data/club_name_aliases.json and data/match_venue_ref.json are named inside
+        # `sources` by two served files. Both are build inputs read from disk, and data/ is not a route, so the two
+        # names were reported as gaps that no route should ever close.
+        path = os.path.join(self.root, 'with_sources.json')
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'matches': [{'lineup': 'present.json'}],
+                       'sources': {'data/build_input.json': 'ok 12 rows'}}, fh)
+        self.assertEqual(guard.references(path), {'present.json'})
+
+    def test_a_per_row_provenance_object_is_not_a_reference(self):
+        # the measured shape in match_center.json: matches[].referee_ar_provenance.source_label names a build input
+        path = os.path.join(self.root, 'with_provenance.json')
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'matches': [{'lineup': 'present.json',
+                                    'referee_ar_provenance': {'source_label': 'data/build_input.json'}}]}, fh)
+        self.assertEqual(guard.references(path), {'present.json'})
+
+    def test_a_file_whose_only_gap_is_provenance_passes_strict(self):
+        os.remove(os.path.join(self.root, 'index.json'))
+        with open(os.path.join(self.root, 'index.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'files': ['present.json'], 'sources': {'data/not_a_route.json': 'ok'}}, fh)
+        self.assertEqual(self._run('--strict'), 0)
+
 
 if __name__ == '__main__':
     unittest.main()

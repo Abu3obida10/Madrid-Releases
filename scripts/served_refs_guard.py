@@ -27,7 +27,16 @@ def served_names(base):
     req = urllib.request.Request(base + '/v1/files', headers={'User-Agent': 'MadridTV-personal-app'})
     with urllib.request.urlopen(req, timeout=30) as r:
         doc = json.loads(r.read())
-    return {f['file'] for f in doc.get('files') or []}
+    names = {f['file'] for f in doc.get('files') or []}
+    # Owner 2026-12-08 (parent): /v1/files carries `nested_files` beside `files` - one row per file under a
+    # directory route, with the worker's own `served` verdict. Reading only `files` counted every lineups/ file as
+    # a gap while the wire answered 200 for it (measured 08:40Z:
+    # lineups/2026_11_29_01_30_ys_867280_ys_1427963.json -> 200, 17,697 B), so 266 lines sat in the baseline as
+    # known gaps that were never gaps. A gap list built from half the listing is not a measurement.
+    for row in doc.get('nested_files') or []:
+        if isinstance(row, dict) and row.get('served') and row.get('file'):
+            names.add(row['file'])
+    return names
 
 
 def references(path):
@@ -44,7 +53,16 @@ def references(path):
             if NAME.match(x):
                 found.add(x)
         elif isinstance(x, dict):
-            for v in x.values():
+            for k, v in x.items():
+                # Owner 2026-12-08 (parent): a provenance record says where a value came from, not what a reader
+                # should fetch. Two shapes carry one: a `sources` map (match_team_numbers.json names
+                # data/club_name_aliases.json there) and a per-row `*_provenance` object (match_center.json names
+                # data/match_venue_ref.json on 267 rows at matches[].referee_ar_provenance.source_label). Both files
+                # are build inputs read from disk, and data/ is not a route, so the two names were reported as gaps
+                # that no reader can reach and no route should serve. The rule excludes provenance subtrees; it is
+                # not a list of file names.
+                if k == 'sources' or k == 'provenance' or k.endswith('_provenance'):
+                    continue
                 walk(v)
         elif isinstance(x, list):
             for v in x:

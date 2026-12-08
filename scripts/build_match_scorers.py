@@ -45,6 +45,9 @@ import time
 import unicodedata
 import urllib.error
 import urllib.request
+import score_corrections  # noqa: E402  (local module: one corrections file for every score builder)
+SCORE_CORRECTIONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                 'data', 'score_corrections.json')
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'match_scorers.json')
@@ -1205,6 +1208,66 @@ def write_feed(doc, path=None):
     return changed, was, marker
 
 
+def apply_score_corrections(doc):
+    """Correct a published final_score from the same records the centre reads.
+
+    Owner 2026-12-08 (parent 08:47): the centre published 3-2 and this file published 1-1 for the same match, and both
+    reach the screen. The list on a corrected row belongs to the superseded score, and this file's own rule is that a
+    list is written only when its count equals the score - so the list is withheld, scorers_state says needs_review and
+    the note carries both numbers. A short list is worse than an empty one.
+    """
+    corrections = score_corrections.load(SCORE_CORRECTIONS)
+    applied = held = 0
+    for row in doc.get('rows') or []:
+        corr = corrections.get(row.get('match_key'))
+        if not corr:
+            continue
+        was = row.get('final_score')
+        row['final_score_superseded'] = was
+        row['final_score'] = [corr['home'], corr['away']]
+        row['score_correction_note_ar'] = corr.get('note_ar')
+        applied += 1
+        entries = [g for g in (row.get('scorers') or []) if isinstance(g, dict)]
+        counts = (sum(1 for g in entries if g.get('side') == 'home'),
+                  sum(1 for g in entries if g.get('side') == 'away'))
+        if entries and counts != (corr['home'], corr['away']):
+            row['scorers'] = []
+            row['scorers_state'] = 'needs_review'
+            row['note'] = ('the score was corrected to %d-%d from %s and the list on this row does not add up to it'
+                           % (corr['home'], corr['away'], was))
+            held += 1
+    return doc, {'applied': applied, 'held': held}
+
+
+def compare_with_centre(doc, centre_path=None):
+    """(agree, disagree, diffs) between this file's final_score and the centre's score for the same key.
+
+    Owner 2026-12-08 (parent 08:47): both files reach the same screen, so a disagreement is the user reading two
+    different results for one match. Counted and printed every run, with the keys, because a measurement that only
+    exists in a report is a measurement nobody re-runs.
+    """
+    try:
+        centre = json.load(open(centre_path or CENTRE, encoding='utf-8'))
+    except Exception:  # noqa: BLE001 - no centre to compare against is not an error
+        return 0, 0, []
+    idx = {r.get('match_key'): r for r in centre.get('matches') or []}
+    agree = disagree = 0
+    diffs = []
+    for row in doc.get('rows') or []:
+        c = idx.get(row.get('match_key'))
+        if not c or not (isinstance(c.get('score_home'), int) and isinstance(c.get('score_away'), int)):
+            continue
+        fs = row.get('final_score') or []
+        if len(fs) != 2 or not all(isinstance(x, int) for x in fs):
+            continue
+        if [c['score_home'], c['score_away']] == list(fs):
+            agree += 1
+        else:
+            disagree += 1
+            diffs.append((row.get('match_key'), list(fs), [c['score_home'], c['score_away']]))
+    return agree, disagree, diffs
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
@@ -1241,6 +1304,10 @@ def main():
         print('repo ids: %d not_parsed row(s) given the match id another file in the repo already carries, '
               '%d held for review (two ids disagree), %d left without any id for the resolver'
               % (idrep['filled'], idrep['needs_review'], idrep['unresolved']))
+    doc, corr_stats = apply_score_corrections(doc)
+    if corr_stats['applied']:
+        print('scores corrected from data/score_corrections.json: %d row(s) (superseded values kept on the row), '
+              '%d held for review because the list no longer adds up' % (corr_stats['applied'], corr_stats['held']))
     doc, seeded = seed_from_centre(doc)
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)
@@ -1280,6 +1347,10 @@ def main():
     if len(doc2['rows']) + merged_rows < prev_n:
         raise SystemExit('refusing to write: %d rows over the published %d (%d merges accounted)'
                          % (len(doc2['rows']), prev_n, merged_rows))
+    _agree, _disagree, _diffs = compare_with_centre(doc2)
+    print('final_score vs the centre: %d agree, %d disagree' % (_agree, _disagree))
+    for _k, _fs, _cs in _diffs:
+        print('  DISAGREE', _k, 'scorers', _fs, 'centre', _cs)
     print('rows %d | reached %d | added %d | named %d | deduped %d | no_page %d | no_events %d | refused %d | reasons %d | stop %s'
           % (st['rows'], st['reached'], st['added'], st['named'], st['deduped'], st['no_page'], st['no_events'],
              len(st['refused']), st.get('reasons') or 0, st.get('stop') or st.get('http_error')))

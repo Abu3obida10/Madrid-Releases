@@ -242,3 +242,81 @@ class TheGateFailsBothWays(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OneCorrectionsFileFeedsEveryScoreBuilder(unittest.TestCase):
+    """Owner 2026-12-08 (parent 08:47): the centre said 3-2 and match_scorers said 1-1 for the same match, and both
+    reach the screen. The file and the refusal live in scripts/score_corrections.py so no builder can carry its own."""
+
+    def setUp(self):
+        import build_match_scorers as S
+        import score_corrections as SC
+        self.S, self.SC = S, SC
+
+    def test_the_shared_reader_refuses_a_record_with_no_page(self):
+        import tempfile
+        p = os.path.join(tempfile.mkdtemp(), 'score_corrections.json')
+        with open(p, 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 'score-corrections/1', 'corrections': [
+                {'match_key': 'k', 'home': 2, 'away': 1, 'read_at_utc': '2026-12-08T06:43:00Z',
+                 'superseded': {'home': 0, 'away': 1}}]}, fh)
+        self.assertEqual(self.SC.load(p), {})
+
+    def test_the_shared_reader_refuses_a_wrong_schema(self):
+        import tempfile
+        p = os.path.join(tempfile.mkdtemp(), 'score_corrections.json')
+        with open(p, 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 'something-else/1', 'corrections': []}, fh)
+        self.assertEqual(self.SC.load(p), {})
+
+    def test_the_centre_reads_through_the_shared_reader(self):
+        self.assertEqual(C.load_score_corrections(), self.SC.load(C.SCORE_CORRECTIONS))
+        self.assertEqual(len(C.load_score_corrections()), 2)
+
+    def test_the_scorers_builder_corrects_the_final_score_and_withholds_the_short_list(self):
+        doc = {'rows': [{'match_key': '2026-12-06|11:15|ys:10228|ys:7788', 'final_score': [0, 1],
+                         'scorers': [{'side': 'away', 'player_name_ar': 'x'}], 'scorers_state': 'parsed'}]}
+        doc, st = self.S.apply_score_corrections(doc)
+        row = doc['rows'][0]
+        self.assertEqual(st, {'applied': 1, 'held': 1})
+        self.assertEqual(row['final_score'], [2, 1])
+        self.assertEqual(row['final_score_superseded'], [0, 1])
+        self.assertEqual(row['scorers'], [])
+        self.assertEqual(row['scorers_state'], 'needs_review')
+
+    def test_a_row_whose_list_still_adds_up_keeps_its_list(self):
+        doc = {'rows': [{'match_key': '2026-12-06|11:15|ys:10228|ys:7788', 'final_score': [2, 1],
+                         'scorers': [{'side': 'home'}, {'side': 'home'}, {'side': 'away'}],
+                         'scorers_state': 'parsed'}]}
+        doc, st = self.S.apply_score_corrections(doc)
+        self.assertEqual(st, {'applied': 1, 'held': 0})
+        self.assertEqual(len(doc['rows'][0]['scorers']), 3)
+        self.assertEqual(doc['rows'][0]['scorers_state'], 'parsed')
+
+    def test_the_comparison_names_a_disagreement(self):
+        import tempfile
+        centre = os.path.join(tempfile.mkdtemp(), 'match_center.json')
+        with open(centre, 'w', encoding='utf-8') as fh:
+            json.dump({'matches': [{'match_key': 'k', 'score_home': 3, 'score_away': 2}]}, fh)
+        agree, disagree, diffs = self.S.compare_with_centre({'rows': [{'match_key': 'k', 'final_score': [1, 1]}]},
+                                                            centre)
+        self.assertEqual((agree, disagree), (0, 1))
+        self.assertEqual(diffs, [('k', [1, 1], [3, 2])])
+
+
+class TheScoreSaysWhetherItCanBeChecked(unittest.TestCase):
+    def test_a_score_with_a_page_behind_it_is_sourced(self):
+        rec = row()
+        rec['source_url'] = 'https://example.invalid/page'
+        C.annotate_score_source_state([rec])
+        self.assertEqual(rec['score_source_state'], 'sourced')
+
+    def test_a_score_with_no_page_behind_it_is_unverified_not_none(self):
+        rec = row()
+        C.annotate_score_source_state([rec])
+        self.assertEqual(rec['score_source_state'], 'unverified')
+
+    def test_a_row_with_no_score_is_none(self):
+        rec = {'match_key': 'k', 'status': 'not_started'}
+        C.annotate_score_source_state([rec])
+        self.assertEqual(rec['score_source_state'], 'none')

@@ -57,6 +57,8 @@ SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 SCORE_BACKFILL = os.path.join(ROOT, 'data', 'score_backfill.json')
 SCORE_CORRECTIONS = os.path.join(ROOT, 'data', 'score_corrections.json')
+sys.path.insert(0, os.path.join(HERE))
+import score_corrections  # noqa: E402  (local module, same directory)
 # Owner 2026-12-08 (parent 08:43): two finished rows published a score read while the match was still being played -
 # 0-1 at minute 75 (the result was 2-1) and 1-1 at minute 84 (the result was 3-2). The row was moved to finished
 # after the final whistle without the score being read again, so the mid-match value stayed published. A finished
@@ -1545,31 +1547,13 @@ def load_ys_ref():
 
 
 def load_score_corrections():
-    """({match_key: record}) from data/score_corrections.json - a published score a source page contradicts.
+    """({match_key: record}) from data/score_corrections.json, through the shared reader.
 
-    Same rule as the kickoff pins: the record carries the page, the read time, the values it replaces and what the
-    page says. A record missing any of those is refused rather than applied, because a corrected score with no page
-    behind it is the same thing as a guess. This is the only path that changes a score a row already carries.
+    The file, the schema and the refusal live in scripts/score_corrections.py because match_scorers.json is built from
+    the same records: one corrections file feeds every builder that writes a score, and a builder that carried its own
+    copy of the rule is how two files end up publishing two different results for one match.
     """
-    out = {}
-    try:
-        doc = load(SCORE_CORRECTIONS)
-    except Exception:  # noqa: BLE001 - no corrections file is not an error, it corrects nothing
-        return {}
-    for rec in doc.get('corrections') or []:
-        if not isinstance(rec, dict):
-            continue
-        key = rec.get('match_key')
-        if not key:
-            continue
-        if not (isinstance(rec.get('home'), int) and isinstance(rec.get('away'), int)):
-            continue
-        if not rec.get('source_url') or not rec.get('read_at_utc'):
-            continue                      # a correction with no page behind it is not evidence and is not applied
-        if not isinstance(rec.get('superseded'), dict):
-            continue                      # the value it replaces is kept, or the change cannot be read afterwards
-        out[key] = rec
-    return out
+    return score_corrections.load(SCORE_CORRECTIONS)
 
 
 def apply_score_corrections(rec, corr):
@@ -1656,6 +1640,31 @@ def annotate_score_read(rows):
                 counts['before_end'] += 1
     print('score read: %d finished rows, %d read before the final whistle (floor %d min), %d finished rows with no '
           'read time' % (counts['finished'], counts['before_end'], SCORE_READ_FLOOR_MIN, counts['no_read_time']))
+    return counts
+
+
+def annotate_score_source_state(rows):
+    """score_source_state on every row: sourced | unverified | none.
+
+    sourced - the row names a source and carries the page it was read from, so the value can be checked.
+    unverified - there is a value and no page behind it: six finished rows on 2026-12-08 could not be checked against
+    any source at all, and 'none' would have read as "this match has no score" instead of "nobody can prove this one".
+    none - the row carries no score.
+    The live lane's own word for its source is left alone: it also appears in match_details.json, so renaming it there
+    would change two files in one commit for a distinction that belongs on the centre's row.
+    """
+    counts = {'sourced': 0, 'unverified': 0, 'none': 0}
+    for rec in rows:
+        sc = rec.get('score') if isinstance(rec.get('score'), dict) else {}
+        if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
+            rec['score_source_state'] = 'none'
+        elif sc.get('verified_url') or rec.get('source_url'):
+            rec['score_source_state'] = 'sourced'
+        else:
+            rec['score_source_state'] = 'unverified'
+        counts[rec['score_source_state']] += 1
+    print('score_source_state: sourced=%d unverified=%d none=%d'
+          % (counts['sourced'], counts['unverified'], counts['none']))
     return counts
 
 
@@ -2417,6 +2426,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
               % _score_corrected)
     annotate_score_read(out)
     annotate_goals_state(out)
+    annotate_score_source_state(out)
 
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
     # serving a row the app cannot place. A row comes back on its own once its key carries a time.

@@ -17,6 +17,14 @@ name: refresh-lineups
 on:
   schedule:
     - cron: '*/15 * * * *'
+  # 2026-12-08 (parent): GitHub fires the */15 cron about hourly (no run between 08:53Z and 09:47Z), and a lineup is
+  # worth something for the 45 minutes before kickoff. refresh-centre completes about every three minutes, and a
+  # workflow_run is the trigger this repo already relies on for the competition tables, so a finished centre run
+  # also starts this lane. The gate below keeps it cheap: a workflow_run fire exits at once when a run of this
+  # lane succeeded in the last eight minutes, and the window gate still decides whether anything is read.
+  workflow_run:
+    workflows: [refresh-centre]
+    types: [completed]
   workflow_dispatch:
     # Owner 2026-12-08 (parent): a dispatch may widen the window and the cap. The gate is a cost gate - read only
     # the fixtures whose XI can change in the next quarter of an hour - and it skipped the cycle while XIs were
@@ -53,8 +61,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: Is a fixture inside the lineups window around now?
         id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            last=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh-lineups.yml/runs?per_page=10&status=success" --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})][0].created_at' || true)
+            if [ -n "$last" ] && [ "$last" != "null" ]; then
+              age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+              echo "last successful lineups run $last, ${age}s ago"
+              if [ "$age" -lt 480 ]; then
+                echo "centre fire inside eight minutes of the last lineups run: nothing to do"
+                echo "count=0" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
+          fi
           # Owner 2026-12-08 (parent): three hours read zero fixtures on a day whose nearest kickoff was eight hours
           # out, so the lane exited quiet while XIs were already sitting in the source, and the log said only
           # `count=0`. The window and the cap are now printed with every fire, so the next question about why this

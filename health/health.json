@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-08T07:22:52Z",
- "commit": "0627ff7bb9bbcc43f89c38382601595cb00aae63",
+ "generated_at": "2026-12-08T07:25:43Z",
+ "commit": "4ac98efdd9b321e78b43450e238efb02357161e9",
  "ref": "main",
  "ok": true,
  "summary": {
@@ -9,17 +9,18 @@
   "files_ok": 15,
   "files_failed": 3,
   "files_absent": 0,
-  "errors": 3,
+  "errors": 4,
   "warnings": 23,
   "regressions": 1,
   "reports": 37,
   "blocking": 0,
-  "reporting": 36,
+  "reporting": 291,
   "unclassified": []
  },
  "reasons": [
   "match_center.json: placeholder - 17 (placeholder string where a value belongs)",
   "match_stats.json: stats_kickoff_not_the_centre_kickoff - 3 (match_stats kickoff differs from match_center for the same key)",
+  "match_details/index.json: field_dropped - 255 (a field the previous build published is gone and the row does not account for it (it needs a state that is not an unknown one, and a written reason), by field: written_at 255 (2026-12-01|10:00|ys:8699|ys:614354: no state recorded; 2026-12-01|10:00|ys:4688|ys:6454: no state recorded))",
   "match_details/index.json: placeholder - 15 (placeholder string where a value belongs)",
   "match_scorers.json: REGRESSION metric_worse - scorers_awaiting_parse 56.9% -> 6.6% with records 601 -> 623: 3 record(s) that were present and fine are defective now: 2026-12-02|15:00|cleopatra-fc|ghazl-el-mahalla, 2026-12-04|12:30|el-dakhlia-sc|tanta-sc, 2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt"
  ],
@@ -44,6 +45,13 @@
    "count": 15,
    "blocking": false,
    "detail": "placeholder string where a value belongs"
+  },
+  {
+   "file": "match_details/index.json",
+   "check": "field_dropped",
+   "count": 255,
+   "blocking": false,
+   "detail": "a field the previous build published is gone and the row does not account for it (it needs a state that is not an unknown one, and a written reason), by field: written_at 255 (2026-12-01|10:00|ys:8699|ys:614354: no state recorded; 2026-12-01|10:00|ys:4688|ys:6454: no state recorded)"
   },
   {
    "file": "match_scorers.json",
@@ -138,17 +146,17 @@
   },
   {
    "check": "records_moved_in_window",
-   "detail": "records 235 -> 56 (baseline 235): the rows are a rolling window, so the count is read by its window, its floor and its change between builds",
+   "detail": "records 235 -> 58 (baseline 235): the rows are a rolling window, so the count is read by its window, its floor and its change between builds",
    "file": "news.json"
   },
   {
    "check": "field_unjudged",
-   "detail": "title_ar carried by 235 -> 56 while records went 235 -> 56: 234 row(s) left the file, so the fields cannot be judged row by row - reported, not failed",
+   "detail": "title_ar carried by 235 -> 58 while records went 235 -> 58: 234 row(s) left the file, so the fields cannot be judged row by row - reported, not failed",
    "file": "news.json"
   },
   {
    "check": "field_unjudged",
-   "detail": "published_at carried by 235 -> 56 while records went 235 -> 56: 234 row(s) left the file, so the fields cannot be judged row by row - reported, not failed",
+   "detail": "published_at carried by 235 -> 58 while records went 235 -> 58: 234 row(s) left the file, so the fields cannot be judged row by row - reported, not failed",
    "file": "news.json"
   },
   {
@@ -168,7 +176,7 @@
   },
   {
    "check": "field_dropped_explained",
-   "detail": "660 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 4 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|16:00|ys:102111|ys:8577 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | removed_unwitnessed 323 (2026-12-01|10:00|ys:8699|ys:614354 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|10:00|ys:4688|ys:6454 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the source carries an Arabic name and a url slug only, no Latin name 4 (2026-12-07|19:30|ys:4096|ys:9819 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|18:00|ys:9939|ys:8487 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (365 page) do not state written_at at all 6 (2026-12-03|12:30|ys:316480|ys:101767 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-04|12:30|ys:316492|ys:101765 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (365 page, probe page) do not state written_at at all 29 (2026-12-06|13:00|ys:102104|ys:405958 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|16:00|ys:950070|ys:102050 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page) do not state written_at at all 24 (2026-12-06|13:00|ys:7800|ys:4681 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|13:00|ys:316413|ys:102107 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it 3 (2026-12-08|16:00|ys:101897|ys:101918 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-08|16:00|ys:101897|ys:101918 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (filgoal page, 365 page) do not state written_at at all 1 (2027-01-03|15:15|ys:8633|ys:8305 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page, lineup file) do not state written_at at all 3 (2026-12-07|13:45|ys:102141|ys:176352 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101614|ys:102145 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page, lineup file) state venue but not this value, so the block is published without it 2 (2026-12-07|18:15|ys:101614|ys:102145 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it; 2026-12-07|18:15|ys:101614|ys:102145 lost venue.source_kind: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state written_at at all 1 (2026-12-13|20:00|ys:8633|ys:8371 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped at all 3 (2026-12-07|16:00|ys:101919|ys:101904 lost absent_dropped.stats: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|16:00|ys:102111|ys:8577 lost absent_dropped.stats: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all 21 (2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all 2 (2026-12-07|18:15|ys:101895|ys:101656 lost status_365.status_id: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|18:15|ys:101895|ys:101656 lost status_365.value: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state written_at at all 44 (2026-12-01|12:15|ys:165228|ys:133900 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|19:00|ys:1111245|ys:8153 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:2529|ys:102117 lost referee.country: this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:101895|ys:101656 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state written_at at all 16 (2026-12-01|10:00|ys:4688|ys:6454 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|12:15|ys:4177|ys:421346 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (lineup file) do not state written_at at all 10 (2026-12-07|12:15|ys:1699506|ys:582823 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|14:30|ys:272869|ys:6354 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (lineup file) state venue but not this value, so the block is published without it 9 (2026-12-07|19:30|ys:4096|ys:9819 lost venue.source_kind: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|13:00|ys:78792|ys:74659 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (no source at all) do not state first_read at all 23 (2026-12-27|18:00|ys:101754|ys:687954 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-27|18:00|ys:797212|ys:101762 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it) | the sources read this cycle (no source at all) do not state written_at at all 27 (2026-12-06|13:00|ys:102109|ys:102105 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|13:30|ys:53424|ys:49250 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (venue/ref page) do not state written_at at all 1 (2026-12-06|15:45|ys:10217|ys:10218 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (venue/ref page, 365 page) do not state written_at at all 15 (2026-12-10|18:00|ys:101752|ys:101745 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-14|18:00|ys:101745|ys:139526 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (venue/ref page, lineup file) do not state absent_dropped at all 1 (2026-12-07|15:00|ys:685307|ys:1068865 lost absent_dropped.stats: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state stats_withheld at all 7 (2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it; 2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state written_at at all 38 (2026-12-06|16:00|ys:822400|ys:165086 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|16:00|ys:164919|ys:517894 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|15:00|ys:685307|ys:1068865 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file, 365 page) do not state written_at at all 40 (2026-12-01|10:00|ys:8699|ys:614354 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|18:00|ys:161849|ys:8581 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands)",
+   "detail": "408 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 4 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|16:00|ys:102111|ys:8577 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | removed_unwitnessed 321 (2026-12-01|10:00|ys:8699|ys:614354 lost h2h: the previous build published this and no page read this cycle states it, so it is not restated; 2026-12-01|10:00|ys:4688|ys:6454 lost h2h: the previous build published this and no page read this cycle states it, so it is not restated) | the source carries an Arabic name and a url slug only, no Latin name 4 (2026-12-07|19:30|ys:4096|ys:9819 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|18:00|ys:9939|ys:8487 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it 3 (2026-12-08|16:00|ys:101897|ys:101918 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-08|16:00|ys:101897|ys:101918 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (filgoal page, lineup file) do not state absent_dropped at all 1 (2026-12-07|18:15|ys:101614|ys:102145 lost absent_dropped.round: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it) | the sources read this cycle (filgoal page, lineup file) state venue but not this value, so the block is published without it 2 (2026-12-07|18:15|ys:101614|ys:102145 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it; 2026-12-07|18:15|ys:101614|ys:102145 lost venue.source_kind: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped at all 4 (2026-11-30|16:00|ys:1925|ys:9752 lost absent_dropped.round: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|16:00|ys:101919|ys:101904 lost absent_dropped.stats: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all 21 (2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all 2 (2026-12-07|18:15|ys:101895|ys:101656 lost status_365.status_id: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|18:15|ys:101895|ys:101656 lost status_365.value: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:2529|ys:102117 lost referee.country: this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:101895|ys:101656 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (lineup file) do not state absent_dropped at all 1 (2026-12-07|19:30|ys:4096|ys:9819 lost absent_dropped.round: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (lineup file) state venue but not this value, so the block is published without it 9 (2026-12-07|19:30|ys:4096|ys:9819 lost venue.source_kind: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|13:00|ys:78792|ys:74659 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (no source at all) do not state first_read at all 23 (2026-12-27|18:00|ys:101754|ys:687954 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-27|18:00|ys:797212|ys:101762 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state absent_dropped at all 3 (2026-12-06|11:15|ys:10228|ys:7788 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it; 2026-12-06|13:30|ys:6433|ys:8611 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state stats_withheld at all 7 (2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it; 2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|15:00|ys:685307|ys:1068865 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it)",
    "file": "match_details/index.json"
   },
   {
@@ -179,7 +187,37 @@
   {
    "file": "match_details/index.json",
    "check": "match_details_baseline",
-   "detail": "match_details baseline: 71 drop(s) - 0 live, 2 upcoming, 69 finished, 0 unknown; 40 new entr(ies); result warn"
+   "detail": "match_details baseline: 79 drop(s) - 0 live, 2 upcoming, 77 finished, 0 unknown; 40 new entr(ies); result warn"
+  },
+  {
+   "file": "match_details/index.json",
+   "check": "match_details_baseline",
+   "detail": "match_details baseline: هيرينفين x كامبور lost absent_dropped.goals (kickoff 2026-12-06T11:15Z, window finished, reason this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it)"
+  },
+  {
+   "file": "match_details/index.json",
+   "check": "match_details_baseline",
+   "detail": "match_details baseline: جو أهيد إيجلز x تفينتي أنشخيده lost absent_dropped.goals (kickoff 2026-12-06T13:30Z, window finished, reason this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it)"
+  },
+  {
+   "file": "match_details/index.json",
+   "check": "match_details_baseline",
+   "detail": "match_details baseline: جوزتيبي x طرابزون سبور lost absent_dropped.round (kickoff 2026-11-30T16:00Z, window finished, reason this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it)"
+  },
+  {
+   "file": "match_details/index.json",
+   "check": "match_details_baseline",
+   "detail": "match_details baseline: آينتراخت فرانكفورت x بوروسيا دورتموند lost absent_dropped.round (kickoff 2026-12-02T19:45Z, window finished, reason this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it)"
+  },
+  {
+   "file": "match_details/index.json",
+   "check": "match_details_baseline",
+   "detail": "match_details baseline: استقلال x نيفتشي فرغانة lost absent_dropped.round (kickoff 2026-12-07T18:15Z, window finished, reason this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it)"
+  },
+  {
+   "file": "match_details/index.json",
+   "check": "match_details_baseline",
+   "detail": "match_details baseline: جويسلي x نوتس كاونتي lost absent_dropped.round (kickoff 2026-12-07T19:30Z, window finished, reason this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (lineup file) do not state it)"
   },
   {
    "file": "match_details/index.json",
@@ -204,37 +242,7 @@
   {
    "file": "match_details/index.json",
    "check": "match_details_baseline",
-   "detail": "match_details baseline: نيوكاسل x مان يونايتد lost coaches.away.name_ar (kickoff 2026-12-02T20:15Z, window finished, reason this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it)"
-  },
-  {
-   "file": "match_details/index.json",
-   "check": "match_details_baseline",
-   "detail": "match_details baseline: نيوكاسل x مان يونايتد lost coaches.home.name_ar (kickoff 2026-12-02T20:15Z, window finished, reason this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it)"
-  },
-  {
-   "file": "match_details/index.json",
-   "check": "match_details_baseline",
-   "detail": "match_details baseline: الكهرباء x حرس الحدود lost goals (kickoff 2026-12-03T12:30Z, window finished)"
-  },
-  {
-   "file": "match_details/index.json",
-   "check": "match_details_baseline",
-   "detail": "match_details baseline: بروكسي x لا فينا lost goals (kickoff 2026-12-04T12:30Z, window finished)"
-  },
-  {
-   "file": "match_details/index.json",
-   "check": "match_details_baseline",
-   "detail": "match_details baseline: مسار x ميجا سبورت lost goals (kickoff 2026-12-04T12:30Z, window finished)"
-  },
-  {
-   "file": "match_details/index.json",
-   "check": "match_details_baseline",
-   "detail": "match_details baseline: تولوز x باريس سان جيرمان lost goals (kickoff 2026-12-04T19:45Z, window finished)"
-  },
-  {
-   "file": "match_details/index.json",
-   "check": "match_details_baseline",
-   "detail": "match_details baseline: 61 more drops not named here"
+   "detail": "match_details baseline: 69 more drops not named here"
   },
   {
    "file": "match_details/index.json",
@@ -251,9 +259,48 @@
   "check": "match_details_baseline",
   "baseline": "data/match_details_baseline_2026-12-07.json",
   "baseline_sha256": "f7e28b4f49d4af4f7afd1040f0ce5f51adab733bea2418d5b49d04c777aa1686",
-  "served_sha256": "b806b95dec4f761dacaf1418deb488516f7ccd15bfab05089657da4b8b6de339",
-  "served_updated_at": "2026-12-08T06:59:21Z",
+  "served_sha256": "f64a273d08488eb56d63e54be653ade2fd66d05ebfcc312dee682c99e2203eea",
+  "served_updated_at": "2026-12-08T07:24:59Z",
   "down": {
+   "absent_dropped.round": [
+    {
+     "key": "2026-11-30|16:00|ys:1925|ys:9752",
+     "fixture": "جوزتيبي x طرابزون سبور",
+     "kickoff_utc": "2026-11-30T16:00Z",
+     "kickoff_cairo": "2026-11-30T18:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|19:45|ys:9810|ys:9789",
+     "fixture": "آينتراخت فرانكفورت x بوروسيا دورتموند",
+     "kickoff_utc": "2026-12-02T19:45Z",
+     "kickoff_cairo": "2026-12-02T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|18:15|ys:101614|ys:102145",
+     "fixture": "استقلال x نيفتشي فرغانة",
+     "kickoff_utc": "2026-12-07T18:15Z",
+     "kickoff_cairo": "2026-12-07T20:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|19:30|ys:4096|ys:9819",
+     "fixture": "جويسلي x نوتس كاونتي",
+     "kickoff_utc": "2026-12-07T19:30Z",
+     "kickoff_cairo": "2026-12-07T21:30",
+     "window": "finished"
+    }
+   ],
+   "absent_dropped.venue": [
+    {
+     "key": "2026-12-02|18:00|ys:585662|ys:205190",
+     "fixture": "زد x وادي دجلة",
+     "kickoff_utc": "2026-12-02T18:00Z",
+     "kickoff_cairo": "2026-12-02T20:00",
+     "window": "finished"
+    }
+   ],
    "coaches.away.name_ar": [
     {
      "key": "2026-12-02|20:15|ys:10261|ys:10260",
@@ -273,6 +320,15 @@
     }
    ],
    "round": [
+    {
+     "key": "2026-12-02|20:15|ys:10261|ys:10260",
+     "fixture": "نيوكاسل x مان يونايتد",
+     "kickoff_utc": "2026-12-02T20:15Z",
+     "kickoff_cairo": "2026-12-02T22:15",
+     "window": "finished"
+    }
+   ],
+   "stats_corrected_on_stopped_row": [
     {
      "key": "2026-12-02|20:15|ys:10261|ys:10260",
      "fixture": "نيوكاسل x مان يونايتد",
@@ -364,6 +420,22 @@
      "fixture": "الزلفي x ضمك",
      "kickoff_utc": "2026-12-07T12:15Z",
      "kickoff_cairo": "2026-12-07T14:15",
+     "window": "finished"
+    }
+   ],
+   "absent_dropped.goals": [
+    {
+     "key": "2026-12-06|11:15|ys:10228|ys:7788",
+     "fixture": "هيرينفين x كامبور",
+     "kickoff_utc": "2026-12-06T11:15Z",
+     "kickoff_cairo": "2026-12-06T13:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|13:30|ys:6433|ys:8611",
+     "fixture": "جو أهيد إيجلز x تفينتي أنشخيده",
+     "kickoff_utc": "2026-12-06T13:30Z",
+     "kickoff_cairo": "2026-12-06T15:30",
      "window": "finished"
     }
    ],
@@ -1740,6 +1812,13 @@
      "window": "finished"
     },
     {
+     "key": "2026-12-07|19:30|ys:4096|ys:9819",
+     "fixture": "جويسلي x نوتس كاونتي",
+     "kickoff_utc": "2026-12-07T19:30Z",
+     "kickoff_cairo": "2026-12-07T21:30",
+     "window": "finished"
+    },
+    {
      "key": "2026-12-07|19:45|ys:8535|ys:8529",
      "fixture": "فيورنتينا x كالياري",
      "kickoff_utc": "2026-12-07T19:45Z",
@@ -1749,6 +1828,13 @@
     {
      "key": "2026-12-07|20:00|ys:10251|ys:8548",
      "fixture": "هيبرنيان x رينجرز",
+     "kickoff_utc": "2026-12-07T20:00Z",
+     "kickoff_cairo": "2026-12-07T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|20:00|ys:8302|ys:9864",
+     "fixture": "إشبيلية x مالقا",
      "kickoff_utc": "2026-12-07T20:00Z",
      "kickoff_cairo": "2026-12-07T22:00",
      "window": "finished"
@@ -2671,7 +2757,7 @@
    "coaches": 87,
    "conflicts": 1,
    "form": 1,
-   "goals": 58,
+   "goals": 60,
    "h2h": 77,
    "matches": 40,
    "probed": 39,
@@ -2993,7 +3079,7 @@
    "content": "b426b8f5c9cdff75752b648ba12037452a4491d015ff01a1c6a7e54cb30e23f7",
    "stamp": "2026-12-08T06:55:24Z",
    "stamp_field": "updated_at",
-   "age_minutes": 27.4,
+   "age_minutes": 30.3,
    "content_records": 380,
    "content_fields": {
     "channel_ar": 277,
@@ -3157,7 +3243,7 @@
    "content": "cb2b8d76007da1382e8966e2bba5b3f98e55b4d99f9a52408f6b1f2b1d5f2b43",
    "stamp": "2026-12-08T07:09:09Z",
    "stamp_field": "updated_at",
-   "age_minutes": 13.7,
+   "age_minutes": 16.5,
    "content_records": 376,
    "content_fields": {
     "stats": 310,
@@ -3277,7 +3363,7 @@
    "content": "10eb01f761c027ee8a5879725686e9f985e5a91a0edab0de5ee732fb5afab7a5",
    "stamp": "2026-12-08T07:10:32+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 12.3,
+   "age_minutes": 15.1,
    "content_records": 328,
    "content_fields": {
     "broadcasts": 328,
@@ -3330,7 +3416,7 @@
    "content": "a9219b2f3733244ce23f7d2c6d44cee38f8778861ea30dd67a66f18b21026c70",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 1319.3,
+   "age_minutes": 1322.1,
    "content_records": 495,
    "content_fields": {
     "crest": 495,
@@ -3380,7 +3466,7 @@
    "content": "6bf1460f5be1b622e18b7882824521ce9a31e6b15e87472cafa8d3aefd1c3e09",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2167.9,
+   "age_minutes": 2170.8,
    "content_records": 742,
    "content_fields": {
     "crest": 699,
@@ -3435,16 +3521,16 @@
    "errors": [],
    "warnings": [],
    "bytes": 2279463,
-   "sha256": "9b0ac757718ad0d0d7ef9c929db5ab67f6ae09489d0465f81a2851f44de9587e",
-   "canon": "dbdecd553a0c88950cadee109d8b8030a91c4a9919bf3ffb8ea972fac0da9891",
+   "sha256": "0d740fc7f5b38a1cf6584c56025e2f437ed0941e6f076bd7d1ba09dd526641eb",
+   "canon": "399c0ded1139613c5e1e156e4bb9b93f77348e5e925f00778d6ecc3056d4f2ae",
    "stamps": {
-    "updated_at": "2026-12-08T07:22:15Z",
-    "generated_utc": "2026-12-08T07:22:15.003Z"
+    "updated_at": "2026-12-08T07:25:13Z",
+    "generated_utc": "2026-12-08T07:25:13.346Z"
    },
-   "content": "5d079b9e5f3e3174f6a6f3ed422f828f38c5d401d15762235d7bd478ee18922f",
-   "stamp": "2026-12-08T07:22:15Z",
+   "content": "590d29f9c18ac27f947c34021a6a8a97998276fc9e49f2510209d53d1a010dbc",
+   "stamp": "2026-12-08T07:25:13Z",
    "stamp_field": "updated_at",
-   "age_minutes": 0.6,
+   "age_minutes": 0.5,
    "content_records": 175,
    "content_fields": {
     "minute": 83,
@@ -3466,24 +3552,24 @@
   "news.json": {
    "file": "news.json",
    "status": "ok",
-   "records": 56,
-   "complete": 56,
+   "records": 58,
+   "complete": 58,
    "partial": 0,
    "empty": 0,
    "fields": {
     "title_ar": {
-     "present": 56,
+     "present": 58,
      "ratio": 1.0
     },
     "published_at": {
-     "present": 56,
+     "present": 58,
      "ratio": 1.0
     }
    },
    "metrics": {
     "title_truncated": {
      "count": 3,
-     "ratio": 0.0536,
+     "ratio": 0.0517,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "rows": [
       "c690e9677717",
@@ -3514,22 +3600,22 @@
      ]
     }
    ],
-   "bytes": 40346,
-   "sha256": "ab5d8a5692f9eb9173de815169ccf9a2f079c5da51395e3e8f3dc654a0adb7c8",
-   "canon": "e41ff7e7ec23ca879e377f90beb93dab7d4c9bcf355911932078f17b784961bb",
+   "bytes": 40959,
+   "sha256": "24e45df3bd9219541a925384f7841c6e0fac879bf8d1a4ff04386c5470eebeb5",
+   "canon": "afe0dcd5a4a36af7d3b4ad636f948cf4c3720448992f56e161be7a4de4a42a02",
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-08T07:21:32Z",
-    "refreshed_at": "2026-12-08T07:21:32Z"
+    "updated_at": "2026-12-08T07:23:14Z",
+    "refreshed_at": "2026-12-08T07:23:14Z"
    },
-   "content": "6129b45b334513b1bcbe5e145a8fd92d6937a5d38253c01cc533caa4c65c4902",
-   "stamp": "2026-12-08T07:21:32Z",
+   "content": "3e2daf5b271e67462dbe8ceda01f5c8cd175f5e0d70167bb19276e6733aa6b67",
+   "stamp": "2026-12-08T07:23:14Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.3,
-   "content_records": 56,
+   "age_minutes": 2.4,
+   "content_records": 58,
    "content_fields": {
-    "title_ar": 56,
-    "published_at": 56
+    "title_ar": 58,
+    "published_at": 58
    },
    "complete_ratio": 1.0,
    "photos": {
@@ -3575,7 +3661,7 @@
    "content": "8c9b779e28f745070d192aba2528f55a03be04114ba3b125d70d9103b40bd034",
    "stamp": "2026-12-07T19:39:24Z",
    "stamp_field": "updated_at",
-   "age_minutes": 703.4,
+   "age_minutes": 706.3,
    "content_records": 3907,
    "content_fields": {
     "ar": 3907,
@@ -3627,7 +3713,7 @@
    "content": "de658236d76f921c5abf4cac2032e67e86644b61e2a1371a0c165f0dd1c24302",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 620.1,
+   "age_minutes": 622.9,
    "content_records": 66,
    "content_fields": {
     "satellites": 54,
@@ -3675,8 +3761,8 @@
    "content": "835629d5be7521b37dca81001e458990f724042e27945fc8e9d23a9316b258a0",
    "stamp": "2026-12-07T20:41:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 641.6,
-   "age_unproven": 642,
+   "age_minutes": 644.5,
+   "age_unproven": 644,
    "content_records": 55,
    "content_fields": {
     "home.starters": 55,
@@ -3710,8 +3796,8 @@
      "ratio": 1.0
     },
     "absent": {
-     "present": 476,
-     "ratio": 1.0
+     "present": 428,
+     "ratio": 0.8992
     }
    },
    "metrics": {
@@ -3802,6 +3888,33 @@
        "2026-12-06|13:00|ys:102109|ys:102105",
        "score.source",
        "none"
+      ]
+     ]
+    },
+    {
+     "check": "field_dropped",
+     "count": 255,
+     "detail": "a field the previous build published is gone and the row does not account for it (it needs a state that is not an unknown one, and a written reason), by field: written_at 255 (2026-12-01|10:00|ys:8699|ys:614354: no state recorded; 2026-12-01|10:00|ys:4688|ys:6454: no state recorded)",
+     "sample": [
+      [
+       "2026-12-01|10:00|ys:8699|ys:614354",
+       "written_at"
+      ],
+      [
+       "2026-12-01|10:00|ys:4688|ys:6454",
+       "written_at"
+      ],
+      [
+       "2026-12-01|12:15|ys:4177|ys:421346",
+       "written_at"
+      ],
+      [
+       "2026-12-01|12:15|ys:165243|ys:8542",
+       "written_at"
+      ],
+      [
+       "2026-12-01|12:15|ys:165228|ys:133900",
+       "written_at"
       ]
      ]
     }
@@ -3935,21 +4048,21 @@
      ]
     }
    ],
-   "bytes": 947492,
-   "sha256": "b806b95dec4f761dacaf1418deb488516f7ccd15bfab05089657da4b8b6de339",
-   "canon": "f0595108f1371aa0dd2511c502c508c1e54aed9ef1a056687e78913d803d614f",
+   "bytes": 818599,
+   "sha256": "f64a273d08488eb56d63e54be653ade2fd66d05ebfcc312dee682c99e2203eea",
+   "canon": "a95c80289edf4a6b9aee474fa8937265225e44843184e1fd0db63adda11563bc",
    "stamps": {
-    "updated_at": "2026-12-08T06:59:21Z"
+    "updated_at": "2026-12-08T07:24:59Z"
    },
-   "content": "1fd3c8879791b084aa44ceb9a822a4cbb3eeaa00ae318ffe54fea5771bb95bcd",
-   "stamp": "2026-12-08T06:59:21Z",
+   "content": "452ed0ad09d3d8e464ed3d5be845dce04ca1334db2c6f52fe1c071c381370277",
+   "stamp": "2026-12-08T07:24:59Z",
    "stamp_field": "updated_at",
-   "age_minutes": 23.5,
+   "age_minutes": 0.7,
    "content_records": 476,
    "content_fields": {
     "competition_ar": 476,
     "has": 476,
-    "absent": 476
+    "absent": 428
    },
    "complete_ratio": 0.9937,
    "photos": {
@@ -3964,7 +4077,7 @@
    "reports": [
     {
      "check": "field_dropped_explained",
-     "detail": "660 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 4 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|16:00|ys:102111|ys:8577 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | removed_unwitnessed 323 (2026-12-01|10:00|ys:8699|ys:614354 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|10:00|ys:4688|ys:6454 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the source carries an Arabic name and a url slug only, no Latin name 4 (2026-12-07|19:30|ys:4096|ys:9819 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|18:00|ys:9939|ys:8487 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (365 page) do not state written_at at all 6 (2026-12-03|12:30|ys:316480|ys:101767 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-04|12:30|ys:316492|ys:101765 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (365 page, probe page) do not state written_at at all 29 (2026-12-06|13:00|ys:102104|ys:405958 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|16:00|ys:950070|ys:102050 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page) do not state written_at at all 24 (2026-12-06|13:00|ys:7800|ys:4681 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|13:00|ys:316413|ys:102107 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it 3 (2026-12-08|16:00|ys:101897|ys:101918 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-08|16:00|ys:101897|ys:101918 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (filgoal page, 365 page) do not state written_at at all 1 (2027-01-03|15:15|ys:8633|ys:8305 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page, lineup file) do not state written_at at all 3 (2026-12-07|13:45|ys:102141|ys:176352 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101614|ys:102145 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page, lineup file) state venue but not this value, so the block is published without it 2 (2026-12-07|18:15|ys:101614|ys:102145 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it; 2026-12-07|18:15|ys:101614|ys:102145 lost venue.source_kind: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state written_at at all 1 (2026-12-13|20:00|ys:8633|ys:8371 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped at all 3 (2026-12-07|16:00|ys:101919|ys:101904 lost absent_dropped.stats: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|16:00|ys:102111|ys:8577 lost absent_dropped.stats: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all 21 (2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all 2 (2026-12-07|18:15|ys:101895|ys:101656 lost status_365.status_id: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|18:15|ys:101895|ys:101656 lost status_365.value: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state written_at at all 44 (2026-12-01|12:15|ys:165228|ys:133900 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|19:00|ys:1111245|ys:8153 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:2529|ys:102117 lost referee.country: this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:101895|ys:101656 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state written_at at all 16 (2026-12-01|10:00|ys:4688|ys:6454 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|12:15|ys:4177|ys:421346 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (lineup file) do not state written_at at all 10 (2026-12-07|12:15|ys:1699506|ys:582823 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|14:30|ys:272869|ys:6354 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (lineup file) state venue but not this value, so the block is published without it 9 (2026-12-07|19:30|ys:4096|ys:9819 lost venue.source_kind: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|13:00|ys:78792|ys:74659 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (no source at all) do not state first_read at all 23 (2026-12-27|18:00|ys:101754|ys:687954 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-27|18:00|ys:797212|ys:101762 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it) | the sources read this cycle (no source at all) do not state written_at at all 27 (2026-12-06|13:00|ys:102109|ys:102105 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|13:30|ys:53424|ys:49250 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (venue/ref page) do not state written_at at all 1 (2026-12-06|15:45|ys:10217|ys:10218 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (venue/ref page, 365 page) do not state written_at at all 15 (2026-12-10|18:00|ys:101752|ys:101745 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-14|18:00|ys:101745|ys:139526 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (venue/ref page, lineup file) do not state absent_dropped at all 1 (2026-12-07|15:00|ys:685307|ys:1068865 lost absent_dropped.stats: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state stats_withheld at all 7 (2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it; 2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state written_at at all 38 (2026-12-06|16:00|ys:822400|ys:165086 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-06|16:00|ys:164919|ys:517894 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|15:00|ys:685307|ys:1068865 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file, 365 page) do not state written_at at all 40 (2026-12-01|10:00|ys:8699|ys:614354 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|18:00|ys:161849|ys:8581 lost written_at: a field the previous build published has no value in this build; the row is stopped and the last published version stands)",
+     "detail": "408 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 4 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|16:00|ys:102111|ys:8577 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | removed_unwitnessed 321 (2026-12-01|10:00|ys:8699|ys:614354 lost h2h: the previous build published this and no page read this cycle states it, so it is not restated; 2026-12-01|10:00|ys:4688|ys:6454 lost h2h: the previous build published this and no page read this cycle states it, so it is not restated) | the source carries an Arabic name and a url slug only, no Latin name 4 (2026-12-07|19:30|ys:4096|ys:9819 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|18:00|ys:9939|ys:8487 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it 3 (2026-12-08|16:00|ys:101897|ys:101918 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-08|16:00|ys:101897|ys:101918 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (filgoal page, lineup file) do not state absent_dropped at all 1 (2026-12-07|18:15|ys:101614|ys:102145 lost absent_dropped.round: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it) | the sources read this cycle (filgoal page, lineup file) state venue but not this value, so the block is published without it 2 (2026-12-07|18:15|ys:101614|ys:102145 lost venue.name_latin: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it; 2026-12-07|18:15|ys:101614|ys:102145 lost venue.source_kind: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped at all 4 (2026-11-30|16:00|ys:1925|ys:9752 lost absent_dropped.round: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|16:00|ys:101919|ys:101904 lost absent_dropped.stats: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all 21 (2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|16:00|ys:101919|ys:101904 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all 2 (2026-12-07|18:15|ys:101895|ys:101656 lost status_365.status_id: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|18:15|ys:101895|ys:101656 lost status_365.value: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:2529|ys:102117 lost referee.country: this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:101895|ys:101656 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (lineup file) do not state absent_dropped at all 1 (2026-12-07|19:30|ys:4096|ys:9819 lost absent_dropped.round: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (lineup file) state venue but not this value, so the block is published without it 9 (2026-12-07|19:30|ys:4096|ys:9819 lost venue.source_kind: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|13:00|ys:78792|ys:74659 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (no source at all) do not state first_read at all 23 (2026-12-27|18:00|ys:101754|ys:687954 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-27|18:00|ys:797212|ys:101762 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state absent_dropped at all 3 (2026-12-06|11:15|ys:10228|ys:7788 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it; 2026-12-06|13:30|ys:6433|ys:8611 lost absent_dropped.goals: this build rebuilt absent_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) do not state stats_withheld at all 7 (2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_id: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it; 2026-12-07|15:00|ys:685307|ys:1068865 lost stats_withheld.proven_page.page_away: this build rebuilt stats_withheld and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|15:00|ys:685307|ys:1068865 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it)",
      "file": "match_details/index.json"
     }
    ]
@@ -4023,7 +4136,7 @@
    "content": "fc82ce78e621057f17d75dd62def9be10f331970c168c76fd70ee7bd34a4bfc6",
    "stamp": "2026-12-08T03:58:52Z",
    "stamp_field": "updated_at",
-   "age_minutes": 204.0,
+   "age_minutes": 206.8,
    "content_records": 56,
    "content_fields": {
     "tables": 53,
@@ -4088,8 +4201,8 @@
    "content": "a85644fe9988555e9b14f7babf87a6390531a0e3c447b3c9944a11e612f15a81",
    "stamp": "2026-12-07T19:40:54Z",
    "stamp_field": "updated_at",
-   "age_minutes": 701.9,
-   "age_unproven": 702,
+   "age_minutes": 704.8,
+   "age_unproven": 705,
    "content_records": 45,
    "content_fields": {
     "scorers": 45,
@@ -4141,7 +4254,7 @@
    "content": "818ce2224b123a5e4a80838eaef632ad2470ed483c0df9f17c5b0608e1fda08f",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2167.9,
+   "age_minutes": 2170.8,
    "content_records": 35,
    "content_fields": {
     "position": 35,
@@ -4250,7 +4363,7 @@
    "content": "fbb4803c665c607f192bbe277b23000aadd2a70fa3be7a51b0863aceab24f4d9",
    "stamp": "2026-12-08T05:55:56Z",
    "stamp_field": "updated_at",
-   "age_minutes": 86.9,
+   "age_minutes": 89.7,
    "content_records": 592,
    "content_fields": {
     "scorers": 533,

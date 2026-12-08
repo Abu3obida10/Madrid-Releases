@@ -1223,7 +1223,13 @@ def apply_score_corrections(doc):
         if not corr:
             continue
         was = row.get('final_score')
-        row['final_score_superseded'] = was
+        if 'final_score_superseded' not in row:
+            # the record carries the value that was published, and the row may have been rebuilt by the merge since
+            # the first pass, so the record wins over whatever the row holds now
+            sup = corr.get('superseded') or {}
+            row['final_score_superseded'] = ([sup['home'], sup['away']]
+                                             if sup.get('home') is not None and sup.get('away') is not None
+                                             else was)
         row['final_score'] = [corr['home'], corr['away']]
         row['score_correction_note_ar'] = corr.get('note_ar')
         applied += 1
@@ -1333,11 +1339,14 @@ def main():
         print('repo ids: %d not_parsed row(s) given the match id another file in the repo already carries, '
               '%d held for review (two ids disagree), %d left without any id for the resolver'
               % (idrep['filled'], idrep['needs_review'], idrep['unresolved']))
+    # 2026-12-08 (parent 09:12): the correction runs twice on purpose. Here, before the merge, so the rows being
+    # merged and the list that survives are judged against the corrected score; and again at the end, because build()
+    # rewrites final_score and would put the superseded value back. Neither pass overwrites
+    # final_score_superseded, so the value that was actually published is the one the row keeps.
     doc, corr_stats = apply_score_corrections(doc)
     if corr_stats['applied']:
-        print('scores corrected from data/score_corrections.json: %d row(s) (superseded values kept on the row), '
-              '%d held for review because the list no longer adds up' % (corr_stats['applied'], corr_stats['held']))
-    annotate_score_verification(doc)
+        print('scores corrected before the merge: %d row(s) (the merge and the kept list see the corrected score), '
+              '%d list(s) held because they do not add up to it' % (corr_stats['applied'], corr_stats['held']))
     doc, seeded = seed_from_centre(doc)
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)
@@ -1369,6 +1378,17 @@ def main():
     if merged_dup2:
         print('rows %d | distinct matches %d | duplicates %d after the rekey'
               % (len(doc2['rows']) + merged_dup2, len(doc2['rows']), merged_dup2))
+
+    # 2026-12-08 (parent 09:11): the final pass. Applied before build() alone, the correction was overwritten: on a
+    # real run the two corrected rows came out final_score null, and a null score on a finished match is worse than the
+    # wrong score it replaced. It runs after every step that rewrites a row and before the signature check, so a run
+    # that changes only a score still writes. The verification note goes with it, because it compares against
+    # final_score and must read the corrected value.
+    doc2, corr_stats = apply_score_corrections(doc2)
+    if corr_stats['applied']:
+        print('scores corrected from data/score_corrections.json: %d row(s) (superseded values kept on the row), '
+              '%d held for review because the list no longer adds up' % (corr_stats['applied'], corr_stats['held']))
+    annotate_score_verification(doc2)
 
     if content_signature(doc2) == before:
         print('nothing filled: the content is identical to the published file, so nothing is written')

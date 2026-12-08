@@ -109,7 +109,16 @@ FEEDS = [
      'lang': 'ar', 'publish': True, 'host': 'shorouknews.com', 'strip_suffix': True,
      'filter_sport': True},
     {'name': 'elwatannews', 'name_ar': 'الوطن - رياضة',
-     'url': 'https://news.google.com/rss/search?q=site:elwatannews.com&hl=ar&gl=EG&ceid=EG:ar',
+     # Owner 2026-12-08 (parent): this desk read the newspaper's front page, a site: query with no sport
+     # section, and answered with thirty general rows every cycle - the fast train, a corruption committee, a
+     # horoscope - all of them correctly dropped by the strict sport filter, so it published nothing and its
+     # last line on the strip left at 03:46Z. The site serves no RSS of its own (/rss and /rss/sport are 404),
+     # so the query names the sport instead: measured at 02:40Z, thirty rows and four that pass the strict
+     # filter and the clips. The query below is percent-encoded because its words are Arabic:
+     #   site:elwatannews.com (الدوري OR مباراة OR كرة القدم OR الأهلي OR الزمالك)
+     'url': ('https://news.google.com/rss/search?q=site%3Aelwatannews.com%20'
+             '%28%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20OR%20%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9%20OR%20%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85%20OR%20%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29'
+             '&hl=ar&gl=EG&ceid=EG:ar'),
      'lang': 'ar', 'publish': True, 'host': 'elwatannews.com', 'strip_suffix': True,
      'filter_sport': True},
     {'name': 'yallakora', 'name_ar': 'يلا كورة',

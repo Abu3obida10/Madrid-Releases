@@ -32,17 +32,26 @@ jobs:
       - name: Mirror
         id: m
         run: |
-          set +e
-          python3 scripts/live_from_lane.py
-          echo "rc=$?" >> "$GITHUB_OUTPUT"
-      - name: A stale file fails the run only while matches are live
+          rc=0
+          python3 scripts/live_from_lane.py || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          # Owner 2026-12-08 (parent 13:27Z): `set +e` recorded the code and let the step pass, so five runs that never
+          # read the lane at all (429 on every route) went green and only the commit step turned one of them red by
+          # accident. An unreadable lane is a failed run and says so; the paused code 2 is the one accepted non-zero
+          # exit, because the paused path publishes a snapshot on purpose.
+          if [ "$rc" -eq 3 ]; then echo "::error::lane unreadable: live_from_lane.py could not read live_ticks.json (exit $rc)"; exit "$rc"; fi
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then echo "::error::live_from_lane.py exited $rc"; exit "$rc"; fi
+      - name: A stale live_ticks.json fails the run, live match or not
+        # Owner 2026-12-08 (parent 13:27Z): the guard ran only when the mirror's rc was non-zero, and it failed only
+        # while a match was in play, so a lane that had stopped writing on a quiet afternoon was green by construction
+        # - "no live match" read as "everything is fine". The lane writes every few seconds whether or not anything is
+        # in play, so a file older than the tolerance is a dead lane and the run is red.
+        if: always()
         # Owner 2026-12-08 (parent): this step used to read `last_poll_utc` and `age_s` out of live_ticks.json,
         # so a file that had not been written for five hours went green because it still said `age_s: 1` inside
         # itself. A file grading its own freshness is the same defect as a check that never runs.
         # scripts/live_lane_guard.py takes the age from when the file was last written - its mtime and its last
-        # commit, whichever is later - and reports the file's own fields without ever using them. A quiet lane
-        # standing still is green; a lane standing still while a match is in play is red.
-        if: steps.m.outputs.rc != '0'
+        # commit, whichever is later - and reports the file's own fields without ever using them.
         run: python3 scripts/live_lane_guard.py
 
       - name: State, check, commit, push
@@ -62,30 +71,44 @@ jobs:
           # Owner 2026-12-07 19:40: 98 commits an hour on main and the dispatcher is about to fire three times as
           # often, so a lost race is the normal case, not the exception. Six attempts with the 5/10/20/30/60 backoff
           # refresh-centre uses, and the last line names what the remote said instead of a bare exit 1.
+          # Owner 2026-12-08 (parent, 13:24Z): a lost race threw the build away and re-read the worker, and the worker
+          # was answering 429 on every route (`error code: 1027`), so the re-read returned the unreadable code and the
+          # step failed at 11:18:55 and 11:21:56 while the build made from a good read seconds earlier was discarded.
+          # Two changes: the build is kept across the reset and retried as it is, and a re-read that is still needed
+          # reads the repo copy on raw.githubusercontent, which does not answer 429.
+          KEEP=/tmp/live-build
+          RAW_LANE=https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/live_ticks.json
+          mkdir -p "$KEEP"
           for i in 1 2 3 4 5 6; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
             if [ "$i" -gt 1 ]; then
               git fetch -q origin main && git reset -q --hard origin/main
-              # Owner 2026-12-08 (parent): the paused path exits 2 on purpose and the unreadable one exits 3 - it published a paused snapshot and
-              # nothing is live. Under `bash -e` that killed this step on the first retry, so any push race during a
-              # paused run aborted the publish and the served tick froze at 05:04Z for two hours while the run list
-              # showed a failing run and the repo looked fine. The line above says which case it was: "lane paused:
-              # ... published as paused" or "lane unreadable:". Paused is 2 and accepted; unreadable is 3 and stops the
-              # step here, which is the only code that means nothing could be read.
-              python3 scripts/live_from_lane.py || { rc=$?; [ "$rc" -eq 2 ] || exit "$rc"; }
+              if [ -f "$KEEP/match_live.json" ] && [ -f "$KEEP/live_ticks.json" ]; then
+                # the build in hand came from a read that worked: put it back on the new base instead of reading again
+                cp "$KEEP/match_live.json" "$KEEP/live_ticks.json" .
+              else
+                # Owner 2026-12-08 (parent): the paused path exits 2 on purpose and the unreadable one exits 3 - it published a paused snapshot and
+                # nothing is live. Under `bash -e` that killed this step on the first retry, so any push race during a
+                # paused run aborted the publish and the served tick froze at 05:04Z for two hours while the run list
+                # showed a failing run and the repo looked fine. The line above says which case it was: "lane paused:
+                # ... published as paused" or "lane unreadable:". Paused is 2 and accepted; unreadable is 3 and stops the
+                # step here, which is the only code that means nothing could be read.
+                python3 scripts/live_from_lane.py --url "$RAW_LANE" || { rc=$?; [ "$rc" -eq 2 ] || exit "$rc"; }
+              fi
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # named files, never -A: this lane publishes these three and must not sweep up another lane's work
             git add match_live.json live_ticks.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            cp match_live.json live_ticks.json "$KEEP"/
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"
             if git push origin HEAD:main > /tmp/push.out 2>&1; then
               cat /tmp/push.out
               python3 scripts/push_verify.py --files match_live.json live_ticks.json state.json
               exit 0
             fi
-            echo "push raced; discarding this build and re-reading the lane on the new base"
+            echo "push raced; keeping this build and retrying it on the new base"
             echo "   the last push said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
           done
           echo "::error::live lane could not push after 6 attempts: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"

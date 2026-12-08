@@ -21,9 +21,12 @@ class GuardReadsTheClockNotTheFile(unittest.TestCase):
         self.assertFalse(ok, msg)
         self.assertIn('has not been written', msg)
 
-    def test_a_quiet_lane_standing_still_is_not_a_failure(self):
+    def test_a_quiet_lane_standing_still_is_a_failure_too(self):
+        # owner 2026-12-08 13:27Z: "no live match" is not evidence that the lane is fine. It writes every few seconds
+        # on its own schedule, so a file that stopped moving is a dead lane whether or not anything is being played.
         ok, msg = G.verdict(5 * 3600, in_play=False)
-        self.assertTrue(ok, msg)
+        self.assertFalse(ok, msg)
+        self.assertIn('has not been written', msg)
 
     def test_an_unreadable_write_time_is_a_failure_not_a_pass(self):
         ok, msg = G.verdict(None, in_play=False)
@@ -62,6 +65,43 @@ class TheMirrorCommitsWhatThePausedPathWrites(unittest.TestCase):
         step = text.split('- name: State, check, commit, push', 1)[1].split('- name:', 1)[0]
         self.assertNotIn("steps.m.outputs.rc == '0'", step)
         self.assertIn('if: always()', step)
+
+class TheAgeIsTheCommitNotTheCheckout(unittest.TestCase):
+    """Owner 2026-12-08 (parent 13:27Z): a fresh checkout stamps every file with the current time, and the old
+    min(mtime, commit) therefore read a file that had not been written since 11:07Z as seconds old - the guard went
+    green on a dead lane. The commit is the write time unless this run changed the file."""
+
+    def _repo(self, commit_iso):
+        import datetime as dt
+        import subprocess
+        import tempfile
+        d = tempfile.mkdtemp()
+        subprocess.run(['git', 'init', '-q'], cwd=d, check=True)
+        subprocess.run(['git', 'config', 'user.email', 't@example.com'], cwd=d, check=True)
+        subprocess.run(['git', 'config', 'user.name', 't'], cwd=d, check=True)
+        p = os.path.join(d, 'live_ticks.json')
+        with open(p, 'w', encoding='utf8') as f:
+            f.write('{"matches": []}')
+        env = dict(os.environ, GIT_AUTHOR_DATE=commit_iso, GIT_COMMITTER_DATE=commit_iso)
+        subprocess.run(['git', 'add', 'live_ticks.json'], cwd=d, check=True)
+        subprocess.run(['git', 'commit', '-qm', 'x'], cwd=d, check=True, env=env)
+        os.utime(p, None)  # the checkout mtime: now, whatever the file's real last write was
+        return p
+
+    def test_an_untouched_file_takes_its_age_from_the_commit(self):
+        import datetime as dt
+        old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)).isoformat()
+        age = G.age_seconds(self._repo(old))
+        self.assertGreater(age, 4 * 3600, 'a checkout mtime must not make a five-hour-old file look fresh')
+
+    def test_a_file_this_run_wrote_takes_its_age_from_the_mtime(self):
+        import datetime as dt
+        old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)).isoformat()
+        p = self._repo(old)
+        with open(p, 'w', encoding='utf8') as f:
+            f.write('{"matches": [{"match_key": "x"}]}')  # written by this run: it differs from HEAD
+        self.assertLess(G.age_seconds(p), 120, 'a file this run wrote is fresh whatever its commit says')
+
 
 if __name__ == '__main__':
     unittest.main()

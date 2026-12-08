@@ -7,10 +7,17 @@ Owner 2026-12-08 (parent): the mirror's guard read `last_poll_utc` and `age_s` o
 grading its own freshness is worse than no check.
 
 The rule here, in one line: **the age is measured from when the file was last written, never from a field inside it.**
-The write time is the file's mtime, and on a checkout the commit time of the file in git, whichever is later - both
-are facts about the write, and neither can be set by the document.
+The write time is the commit time of the file in git, or its mtime when this run changed it - both are facts about the
+write, and neither can be set by the document.
 
-Exit 0 when the lane is fine or when nothing is in play, 1 when a match is in play and the file has stopped moving.
+Owner 2026-12-08 (parent 13:27Z), two changes after the 429 outage:
+  * a file older than the tolerance is a dead lane whether or not a match is in play. The lane writes every few
+    seconds; "nothing is live" was being read as "everything is fine", which is how five runs that never read the lane
+    went green.
+  * a fresh checkout sets every mtime to now, so an unmodified file's age comes from its commit, not its mtime. The
+    old code took the smaller of the two, which made any file read as seconds old on a runner.
+
+Exit 0 when the lane is moving, 1 when it is not.
 """
 import datetime as dt
 import json
@@ -18,43 +25,64 @@ import os
 import subprocess
 import sys
 
-TOLERANCE_S = 300
+# 900 s, not 300: the lane writes every ~5 s and its own runs are 3-5 minutes apart, so a quarter of an hour with
+# no write is a lane that has stopped, and anything shorter would fire on a slow runner rather than a dead lane.
+TOLERANCE_S = 900
 # fields inside live_ticks.json that describe the lane. They are reported for a human, and they are never the age:
 # the file cannot be its own clock.
 REPORTED_ONLY = ('age_s', 'stale_ms', 'last_poll_utc', 'generated_utc')
 
 
 def age_seconds(path, now=None):
-    """Seconds since the file was last written, from its mtime and its last commit, whichever is later."""
+    """Seconds since the file last changed: its commit time, or its mtime when this run changed it.
+
+    Owner 2026-12-08 (parent 13:27Z): a fresh checkout stamps every file with the current time, so an mtime-based age
+    reads a file that has not been written since 11:07Z as seconds old. Taking the smaller of mtime and commit made
+    that certain. The commit is the write time unless the working tree differs from HEAD, which is exactly the case
+    where this run wrote the file and the mtime is the truth.
+    """
     now = now or dt.datetime.now(dt.timezone.utc)
-    ages = []
     try:
-        ages.append((now - dt.datetime.fromtimestamp(os.path.getmtime(path), dt.timezone.utc)).total_seconds())
+        mtime = dt.datetime.fromtimestamp(os.path.getmtime(path), dt.timezone.utc)
     except OSError:
         return None
+    base = os.path.basename(path)
+    here = os.path.dirname(os.path.abspath(path))
+    changed = True
     try:
-        out = subprocess.run(['git', 'log', '-1', '--format=%cI', '--', os.path.basename(path)],
-                             cwd=os.path.dirname(os.path.abspath(path)),
+        diff = subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', base], cwd=here,
+                              capture_output=True, text=True, timeout=20)
+        changed = diff.returncode != 0
+    except Exception:
+        changed = True  # cannot tell whether this run wrote it: the mtime is the only evidence there is
+    if changed:
+        return (now - mtime).total_seconds()
+    try:
+        out = subprocess.run(['git', 'log', '-1', '--format=%cI', '--', base], cwd=here,
                              capture_output=True, text=True, timeout=20)
         if out.returncode == 0 and out.stdout.strip():
-            at = dt.datetime.fromisoformat(out.stdout.strip())
-            ages.append((now - at).total_seconds())
+            return (now - dt.datetime.fromisoformat(out.stdout.strip())).total_seconds()
     except Exception:
         pass
-    return min(ages)
+    return (now - mtime).total_seconds()
 
 
 def verdict(age_s, in_play, tolerance=TOLERANCE_S):
-    """(ok, message). A stale file is only a failure while a match is in play; a quiet lane is doing its job."""
+    """(ok, message). A file that has stopped moving is a dead lane whether or not a match is in play.
+
+    Owner 2026-12-08 (parent 13:27Z): `in_play` used to decide the verdict, and a quiet afternoon with a dead lane
+    therefore passed. The lane writes every few seconds on its own schedule; a match being live raises the stakes but
+    it is not what makes the file move, so it can only make the message louder, never the verdict greener.
+    """
     if age_s is None:
         return False, 'live_ticks.json has no readable write time, so this run cannot say whether it is moving'
-    if not in_play:
-        return True, ('no match is in play, so live_ticks.json standing still is correct (%.0f s since its last '
-                      'write)' % age_s)
     if age_s > tolerance:
-        return False, ('a match is in play and live_ticks.json has not been written for %.0f s (tolerance %d s)'
-                       % (age_s, tolerance))
-    return True, 'a match is in play and live_ticks.json was written %.0f s ago' % age_s
+        return False, ('live_ticks.json has not been written for %.0f s (tolerance %d s)%s'
+                       % (age_s, tolerance,
+                          ' and a match is in play' if in_play else '; no match is in play, which is not a reason for '
+                          'the lane to stand still'))
+    return True, ('live_ticks.json was written %.0f s ago%s'
+                  % (age_s, ' and a match is in play' if in_play else ''))
 
 
 LIVE_STATUSES = ('LIVE', 'HT', 'live', 'ht', 'live_et', 'live_pens')

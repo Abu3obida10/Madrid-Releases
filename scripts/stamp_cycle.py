@@ -301,6 +301,27 @@ def main():
             changed.append("cycle_at %s -> %s" % (old, cyc["cycle_at"]))
             if ca > top + 1:
                 resets.append("cycle_at: %s -> %s (was later than every lane stamp)" % (old, cyc["cycle_at"]))
+    # ran_this_cycle is a snapshot taken at write time, never a live answer: a boolean inside a generated file
+    # cannot know what happened after it was written (owner, 2026-12-08 01:48Z). It is computed here from
+    # cycle_at against the lane's own stamp - the same two numbers a reader has - and the reference it was
+    # computed against is written beside it as ran_this_cycle_as_of. Nothing else feeds it.
+    ca_final = ts(cyc.get("cycle_at")) if cyc.get("cycle_at") else None
+    for lane, entry in lanes.items():
+        if not isinstance(entry, dict):
+            continue
+        cad = entry.get("cadence_min")
+        own_t = ts(entry.get("last_run_at"))
+        ran = bool(ca_final is not None and own_t is not None and cad not in (None, 0)
+                   and (ca_final - own_t) <= int(cad) * 60)
+        was = entry.get("ran_this_cycle")
+        if was != ran:
+            entry["ran_this_cycle"] = ran
+            changed.append("ran_this_cycle %s %s -> %s (cycle_at %s vs its own stamp %s, cadence %s min)"
+                           % (lane, "none" if was is None else str(was).lower(), str(ran).lower(),
+                              cyc.get("cycle_at"), entry.get("last_run_at"), cad))
+        if entry.get("ran_this_cycle_as_of") != cyc.get("cycle_at"):
+            entry["ran_this_cycle_as_of"] = cyc.get("cycle_at")
+            changed.append("ran_this_cycle_as_of %s -> %s" % (lane, cyc.get("cycle_at")))
     if changed:
         with open("cycle_stamp.json", "w", encoding="utf-8") as f:
             json.dump(cyc, f, ensure_ascii=False, indent=1)
@@ -329,6 +350,11 @@ def main():
             lines.append("PRODUCER FLAGS - content moved but the file's own time did not (flagged, never rewritten):")
             lines += ["  " + f for f in flags]
             lines.append("")
+        lines.append("ran_this_cycle is a SNAPSHOT taken when this file was written, computed from cycle_at against")
+        lines.append("each lane's own last_run_at; ran_this_cycle_as_of names the cycle_at it was computed against.")
+        lines.append("It is not a live answer. A reader that wants the state now must compare cycle_at with")
+        lines.append("last_run_at itself - both fields are in this file.")
+        lines.append("")
         lines.append("All changes:")
         lines += ["  " + c for c in changed]
         with open(MSG_PATH, "w", encoding="utf-8") as f:

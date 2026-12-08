@@ -31,6 +31,18 @@ class TheFeedAndTheCentreDecideTheName(unittest.TestCase):
         self.assertEqual(rec.get('his_list_name_source'), 'feed+centre')
         self.assertNotIn('تشامبيون شيب', rec.get('his_list_name') or '')
 
+    def test_the_saudi_sponsor_name_is_kept(self):
+        d = doc('دوري روشن السعودي')
+        B.annotate([d])
+        rec = d['competitions']['دوري روشن السعودي']
+        self.assertEqual(rec.get('his_list_name'), 'دوري روشن السعودي')
+        self.assertEqual(rec.get('his_list_name_source'), 'his_list_kept')
+        self.assertIn('الراعي', rec.get('his_list_name_reason') or '')
+
+    def test_the_centre_prints_the_second_tier_by_its_arabic_name(self):
+        import competition_display
+        self.assertEqual(competition_display.display_ar('تشامبيون شيب'), 'دوري الدرجة الأولى الإنجليزي')
+
     def test_the_misspelling_no_longer_reaches_a_display_name(self):
         d = doc('دوري الدرجة الأولى الإنجليزي')
         B.annotate([d])
@@ -48,7 +60,7 @@ class NoNameWithoutADecision(unittest.TestCase):
             if not rec.get('in_his_list'):
                 continue
             self.assertTrue(rec.get('his_list_name'), '%s is on his list with no name' % k)
-            self.assertIn(rec.get('his_list_name_source'), ('feed+centre', 'his_list'),
+            self.assertIn(rec.get('his_list_name_source'), ('feed+centre', 'his_list', 'his_list_kept'),
                           '%s was named without a recorded rule' % k)
 
 

@@ -10,6 +10,13 @@ their own copy of the rule.
 
 DISPLAY_AR = {
     'الدوري الإنجليزي | الدرجة الأولى': 'دوري الدرجة الأولى الإنجليزي',
+    # Owner 2026-12-08 (parent 13:56Z): the centre prints the second tier as a transliteration of the English
+    # ("تشامبيون شيب"), which is a pronunciation, not an Arabic name. The feed and the centre both print
+    # «دوري الدرجة الأولى الإنجليزي» elsewhere, so the source read maps it here and every path that publishes a
+    # competition name - the centre, the tables, the scorers alias - gets the same name instead of each keeping
+    # its own copy of the rule.
+    'تشامبيون شيب': 'دوري الدرجة الأولى الإنجليزي',
+    'تشامبيونز شيب': 'دوري الدرجة الأولى الإنجليزي',
 }
 
 

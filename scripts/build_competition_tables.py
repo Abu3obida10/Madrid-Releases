@@ -1222,6 +1222,12 @@ def _norm_key(s):
 # so his spelling is carried here as an alias of the linked key rather than becoming a third key of its own.
 HIS_SPELLING = {'تشامبيون شيب': 'تشامبيونز شيب'}
 
+# Owner 2026-12-08 (parent 13:56Z): «دوري روشن السعودي» stays. The feed and the centre both print «الدوري
+# السعودي», but neither is wrong there and «روشن» is the competition's official sponsor, part of its adopted name -
+# so the agreement rule would cost information, not fix a defect. A name listed here keeps his spelling whatever
+# the sources agree on, and the reason travels with the row.
+KEEP_HIS_NAME = {'دوري روشن السعودي': 'الراعي الرسمي جزء من الاسم المعتمد'}
+
 
 def _centre_competition_names():
     """The competition names match_center.json prints, as a set. Empty when the file is not there."""
@@ -1360,7 +1366,9 @@ def annotate(docs, fill_missing=False, prefer=None):
             # list's own spelling, then the correction table - and the table applies to whichever of the two won,
             # not only to the names it lists. A his-list entry that reaches none of the three stops the build.
             _agreed = _agreed_name(cid, comps.keys(), centre_names, cid_of) if hn else None
-            if _agreed:
+            if hn and _norm_key(hn) in {_norm_key(k) for k in KEEP_HIS_NAME}:
+                _shown, _src = HIS_SPELLING.get(hn, hn), 'his_list_kept'
+            elif _agreed:
                 _shown, _src = HIS_SPELLING.get(_agreed, _agreed), 'feed+centre'
             elif hn:
                 _shown, _src = HIS_SPELLING.get(hn, hn), 'his_list'
@@ -1371,6 +1379,8 @@ def annotate(docs, fill_missing=False, prefer=None):
             rec['in_his_list'] = bool(hn)
             rec['his_list_name'] = _shown
             rec['his_list_name_source'] = _src
+            if _src == 'his_list_kept':
+                rec['his_list_name_reason'] = KEEP_HIS_NAME.get(hn)
             rec['canonical_id'] = cid
             al = []
             if cid:

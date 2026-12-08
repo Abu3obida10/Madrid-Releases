@@ -54,8 +54,10 @@ def main():
     # stays as the fallback for the window before the first manifest lands.
     try:
         arr = get('https://raw.githubusercontent.com/%s/%s/manifest.json' % (a.repo, a.ref))
-        if isinstance(arr, list) and arr:
-            repo_files = [n for n in arr if isinstance(n, str) and n.endswith('.json') and n != 'manifest.json']
+        # A manifest is a list of names. Anything else on that URL (a proxy error page, an API-shaped list) is
+        # not a manifest, and treating it as one made the guard compare against zero files.
+        if isinstance(arr, list) and arr and all(isinstance(n, str) for n in arr):
+            repo_files = [n for n in arr if n.endswith('.json') and n != 'manifest.json']
             print('file_manifest_guard: repo list from manifest.json (%d files)' % len(repo_files))
     except Exception as e:
         print('file_manifest_guard: no manifest.json yet (%s), asking the API' % e)

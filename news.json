@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-08T12:13:52Z",
- "refreshed_at": "2026-12-08T12:13:52Z",
- "newest_item_at": "2026-12-08T12:11:24Z",
+ "updated_at": "2026-12-08T12:16:45Z",
+ "refreshed_at": "2026-12-08T12:16:45Z",
+ "newest_item_at": "2026-12-08T12:16:05Z",
  "max_age_minutes": 360,
  "desks_removed": [
   {
@@ -15,9 +15,16 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-08T12:13:52Z",
-  "ok": true,
-  "failed": [],
+  "checked_at": "2026-12-08T12:16:45Z",
+  "ok": false,
+  "failed": [
+   {
+    "name": "filgoal",
+    "kind": "feed",
+    "state": "throttled",
+    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests"
+   }
+  ],
   "refused_known": [
    {
     "name": "alaraby_sport",
@@ -36,13 +43,13 @@
   },
   "feeds": {
    "declared": 12,
-   "read": 11,
+   "read": 10,
    "known": 1,
-   "unexplained": 0,
+   "unexplained": 1,
    "total": 15,
    "publishing": 11,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 1,
    "refused_known": 1,
    "stale": 0,
    "empty": 0,
@@ -79,9 +86,11 @@
     "detail": null
    }
   ],
-  "throttled": [],
+  "throttled": [
+   "filgoal"
+  ],
   "throttle_alert": false,
-  "carried": 60,
+  "carried": 81,
   "graphic": {
    "attempted": 12,
    "tried": [
@@ -181,11 +190,11 @@
    "attempted": 10,
    "with_body": 10
   },
-  "clips_dropped": 40,
+  "clips_dropped": 35,
   "videos_dropped": 25,
   "story_dupes": 15,
   "dropped_by_reason": {
-   "listing": 22,
+   "listing": 17,
    "score": 5,
    "phase": 3,
    "archive": 3,
@@ -200,7 +209,7 @@
    "kind": "telegram",
    "ok": true,
    "items": 14,
-   "newest": "2026-12-08T07:09:02Z",
+   "newest": "2026-12-08T09:46:49Z",
    "error": null
   },
   {
@@ -429,8 +438,8 @@
    "url": "https://t.me/s/mercato077",
    "kind": "telegram",
    "ok": true,
-   "items": 8,
-   "newest": "2026-12-08T09:40:23Z",
+   "items": 9,
+   "newest": "2026-12-08T09:40:53Z",
    "error": null
   },
   {
@@ -450,7 +459,7 @@
    "kind": "telegram",
    "ok": true,
    "items": 4,
-   "newest": "2026-12-07T21:59:56Z",
+   "newest": "2026-12-07T22:06:28Z",
    "error": null
   }
  ],
@@ -481,7 +490,7 @@
    "ok": true,
    "state": "ok",
    "items": 25,
-   "items_display": 5,
+   "items_display": 4,
    "videos_dropped": 0,
    "clips_dropped": 1,
    "dropped_by_reason": {
@@ -505,8 +514,9 @@
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": "2026-12-08T11:58:45Z",
-   "newest_on_wire": "2026-12-08T12:13:24Z",
-   "error": null
+   "newest_on_wire": "2026-12-08T12:16:46Z",
+   "error": null,
+   "retried": true
   },
   {
    "name": "elwatannews",
@@ -537,7 +547,7 @@
    "ok": true,
    "state": "ok",
    "items": 27,
-   "items_display": 23,
+   "items_display": 22,
    "videos_dropped": 0,
    "clips_dropped": 3,
    "dropped_by_reason": {
@@ -554,18 +564,17 @@
    "url": "https://news.google.com/rss/search?q=site:filgoal.com&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "ok",
-   "items": 26,
-   "items_display": 19,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
+   "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 4,
-   "dropped_by_reason": {
-    "listing": 4
-   },
-   "newest": "2026-12-08T12:00:00Z",
-   "newest_on_wire": "2026-12-08T12:00:00Z",
-   "error": null
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": null,
+   "error": "failed twice: throttled: HTTP Error 429: Too Many Requests",
+   "retried": true
   },
   {
    "name": "kooora",
@@ -670,7 +679,7 @@
    "ok": true,
    "state": "ok",
    "items": 30,
-   "items_display": 8,
+   "items_display": 7,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
@@ -739,6 +748,14 @@
    "url": "https://t.me/sport_news_6/551317"
   },
   {
+   "id": "456de9ed2233",
+   "title_ar": "حسب El Chiringuito ريال مدريد يضع مايكل أوليسي على رأس أولوياته في صيف 2027...",
+   "published_at": "2026-12-08T12:16:05Z",
+   "source": "mercato077",
+   "url": "https://t.me/mercato077/164840",
+   "body_ar": "حسب El Chiringuito ريال مدريد يضع مايكل أوليسي على رأس أولوياته في صيف 2027، النادي مستعد للتحرك بقوة إذا لم يجدد اللاعب عقده مع بايرن ميونخ. في حال إتمام الصفقة، قد يكون فينيسيوس جونيور هو الراحل عن ريال مدريد."
+  },
+  {
    "id": "61cfb464940d",
    "title_ar": "نور الدين أمرابط يكشف رغبة الزلزولي في الانتقال إلى الدوري الإنجليزي",
    "published_at": "2026-12-08T12:11:24Z",
@@ -779,7 +796,8 @@
    "title_ar": "لاعب صنداونز: تاو سيساعدنا في كأس إنتركونتيننتال بكل ما لديه من خبرة",
    "published_at": "2026-12-08T12:00:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMioARBVV95cUxOZzl5d0hPYTRnaEFGZVlCNGt1NW53R2RCaUlhSks0OHhvbHZBRlNFZVJYNmZSMkMwdllkaDVLUkN2dzIyZHpQSkt3cHRZa0RRZkhmUVdmdzdMSXQ3ZnlnMmpDVm5iNU5DaVpWRXpNalFEaklKQXNMNlhLbHBsdzU0dWRmbXIxNUU2bE1vZUx6U2J5aklPekt4N01EYVczWTBNQjZxT28wR2tGSEVPdFpNSjVRYmpiWllJcVVkVzZTVjhxalcwVWpTUmFaa2s0UzdjUVU1YTFmc3FGYjRfOWFKZkUyVWlkMmY5MzNwY0E3VXJWV0pMaE9GcHBfVkNmeFQ4TUhqRE5XZ3dHeU9NRmtiTU56TEtBdldTei1fM01VVXM2V3hRRVA4NUdZU2EwZVhJaUItR0xubVhZOHlxZnFHNWt1SUpLTGs4Q08wX3FyRDV0Uk9VNjBOT1g2V2tCSDV2SHRvZ3RjX1lpbXN6c1RtV3otZmJfajFOM1lidERpYmw0OTZUcVNtLV9VTFI5RlVNRkQtc2hWbDhtZS1XYzFBNl9QYmI0bk5vQ29ySGtZdlVrN0llQmMyU1NXa24wd1VYUkNRU1hGWldrUEFlT3NBdGl4VXZtVmtPLWhaYmR3NEx2TVpyYlhUNzNCckNsYVJCWmpMMU5CeC1JSkhTZ0RBcmlPTGotV29BSXNteThVczJkVTh4eXUzcDNQVzd5SUFU0gGmBEFVX3lxTE5oSGt3R2hFREVqcnNnQVZhQ0lzYVhIVl85LXkwUWJROXhzUElOSGhEb2dCaGwxTDIwdVVSNkRpaVVBODNGd0RBY3N6QW1KZy03RnlPTVZwcEQyZUx1UUNKVTA5NlpNdHJncGFodzdnTDkzaEdpd01jM0hhMFFMeDdjaDU0NkNpUUpWN05HUUtVSzVPTGhOMmFoOWR1VWdnaVA3ZDdWeS1CTDdsdHN2WDAxaFJ1NTZtMlJQX1lMOGhBazZxUXdKR25laU8wMm0zWFRwYjRGcXNfUFRPUWZCQU1pZjFGNmxVcnBvYl9qdTBhZWtHRTQ3eU9NYjMyQVNnS21QR0ptMTB1OHVlWjZhVWN0dFROUHM0YzAzT0YzVkhWS01qQ3A4RHctaHZ3NktSSGNHdVQzME1rVUFaX2YwaXV3aTYzejR1c3VzNXVhVUp3MU12WWZHUFkzUl9rS2NwSmhkQVZxMlRSa1l1UkZJMUxPNnpLVWI2N3Zvem9pLW94LXQ3RDJDbncwRTY0RXF4MHRiM3BjbzNOSWlyVHgzZ2F3ZWpMSEllZE1EUVNFMEVobnA0T2N3VU5UOTM3S3JHU3RZeHY0djBGdDBrUldxVDVUdmZENUZ1R1J5aXpiZUItYXBtMUU2ZldnVlNLdjNfR2V0b3FpUWpGRHNBenNOQldhcDUtZmVrSTlvZnVyMHpPUm90aUpITzVVbm0zS3BRVVl3Q21BNkE?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMioARBVV95cUxOZzl5d0hPYTRnaEFGZVlCNGt1NW53R2RCaUlhSks0OHhvbHZBRlNFZVJYNmZSMkMwdllkaDVLUkN2dzIyZHpQSkt3cHRZa0RRZkhmUVdmdzdMSXQ3ZnlnMmpDVm5iNU5DaVpWRXpNalFEaklKQXNMNlhLbHBsdzU0dWRmbXIxNUU2bE1vZUx6U2J5aklPekt4N01EYVczWTBNQjZxT28wR2tGSEVPdFpNSjVRYmpiWllJcVVkVzZTVjhxalcwVWpTUmFaa2s0UzdjUVU1YTFmc3FGYjRfOWFKZkUyVWlkMmY5MzNwY0E3VXJWV0pMaE9GcHBfVkNmeFQ4TUhqRE5XZ3dHeU9NRmtiTU56TEtBdldTei1fM01VVXM2V3hRRVA4NUdZU2EwZVhJaUItR0xubVhZOHlxZnFHNWt1SUpLTGs4Q08wX3FyRDV0Uk9VNjBOT1g2V2tCSDV2SHRvZ3RjX1lpbXN6c1RtV3otZmJfajFOM1lidERpYmw0OTZUcVNtLV9VTFI5RlVNRkQtc2hWbDhtZS1XYzFBNl9QYmI0bk5vQ29ySGtZdlVrN0llQmMyU1NXa24wd1VYUkNRU1hGWldrUEFlT3NBdGl4VXZtVmtPLWhaYmR3NEx2TVpyYlhUNzNCckNsYVJCWmpMMU5CeC1JSkhTZ0RBcmlPTGotV29BSXNteThVczJkVTh4eXUzcDNQVzd5SUFU0gGmBEFVX3lxTE5oSGt3R2hFREVqcnNnQVZhQ0lzYVhIVl85LXkwUWJROXhzUElOSGhEb2dCaGwxTDIwdVVSNkRpaVVBODNGd0RBY3N6QW1KZy03RnlPTVZwcEQyZUx1UUNKVTA5NlpNdHJncGFodzdnTDkzaEdpd01jM0hhMFFMeDdjaDU0NkNpUUpWN05HUUtVSzVPTGhOMmFoOWR1VWdnaVA3ZDdWeS1CTDdsdHN2WDAxaFJ1NTZtMlJQX1lMOGhBazZxUXdKR25laU8wMm0zWFRwYjRGcXNfUFRPUWZCQU1pZjFGNmxVcnBvYl9qdTBhZWtHRTQ3eU9NYjMyQVNnS21QR0ptMTB1OHVlWjZhVWN0dFROUHM0YzAzT0YzVkhWS01qQ3A4RHctaHZ3NktSSGNHdVQzME1rVUFaX2YwaXV3aTYzejR1c3VzNXVhVUp3MU12WWZHUFkzUl9rS2NwSmhkQVZxMlRSa1l1UkZJMUxPNnpLVWI2N3Zvem9pLW94LXQ3RDJDbncwRTY0RXF4MHRiM3BjbzNOSWlyVHgzZ2F3ZWpMSEllZE1EUVNFMEVobnA0T2N3VU5UOTM3S3JHU3RZeHY0djBGdDBrUldxVDVUdmZENUZ1R1J5aXpiZUItYXBtMUU2ZldnVlNLdjNfR2V0b3FpUWpGRHNBenNOQldhcDUtZmVrSTlvZnVyMHpPUm90aUpITzVVbm0zS3BRVVl3Q21BNkE?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "4e6e497e7d2e",
@@ -808,14 +826,16 @@
    "title_ar": "تقرير: واتكينز قد يغادر الهلال في يناير بسبب ظروف أسرته",
    "published_at": "2026-12-08T11:57:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMixgNBVV95cUxQSFYwc0JqYWJrYXZuWjNQWTNodEV0d3RSOGNXQzJaQlhmZnBmay05N2c3SFRnendBTTVXdFhlT0FyZFkwUmI0amVsZ2QyajdzZWdwTFVWVmthRjZOTjdWME56VmVCcEFZNWdlNEhaeHoycENXTjJXNzlVcUZ3alRsdkpFTWNKOG1tOWItMWZtVVp3U2hWN3hSVGptQ0JONFZOXzNzaEkyWVNHdGhXU0lHMEQtcngzdEFxdEtMUzg0akV0c29fTGNwV04zd3Q0Yk5RVFhiYkFCX2ZQek5YWmhkeG1qU0pZVENESTNCZjNaZHVlYjZXYlpUdHJvR1lLVHZjN0ZBaG1VMDlfc1VoSElFbFRZYTJ2enVWYUVOd3VfV1ZfNXhSOERyVndCMTY1aDZkeEd2MGxKaWhSNjBYd3lJWFNvRHpoMGRFVmhHU3FSMGZ0Y2FTcGNoSUM4bEpWYUZ2TFhoTnU2ZW1EX0RvQ3NmYXpndnJ6MEg0STdSQ3pNVzlQYTBueEJXWW5TcUVCN1o1MHFsam5XcW1JZXJPMTNKdXp2RXJseGxuU00wTmpLUzNzRGU3TWpORGF6a1JnNjhyZDZDVnZB0gHLA0FVX3lxTE9uaEN2dmF4eVhnTW11ZEFqdENtQldwMFBNNWltLUY4QVg0MTNqazhhSzBvRlZPbWVDUTRwcmFMaHVTYkJHTU40Umt5ZTd1T0JUNWpublFWZ1NHZEZBeXI2czV6NUNoQkN3ODNDWDg3YW9YUUM4ZjJvelBZODZPaC1MbWRCekt1UVBpd1hoOGE2UDJOWWNyNDBKSDFpTElpbDVkY0VkdWhVcEJBaWlrdlpVai1jbzJJaEVaZFFZZkJhQTJNTEVZMzFKc19BXzU4MEU5MG9rcEIzZklWWlRPUUNPemtOSThPWElrdVJBTDkta3JNdWsxMzg3cVRJbm9UeE5SZXhPUjdOWG1vd0wyb2R2bVNtcVp4UWMxZ3d6cUZKYlAteC1wS0ZxcVpjMFAyY3FSVUlSRE1vUi02bDZsUVNMWHdCc1lzalJYTXFqWHMzQWMtVF9oMzU4X09OS3F5UXNNajk2SnljYWg1aWZ0Z0NwOGxMVzM2TzZQa0duMmx1YV9jeGp2SWpDV1FaQlF3Mnl6V3FDMXQ2eDJadkdjbHgzbmhOMXVTTUR3VktPenRfSTktWEtHLVZwSWpiRzdCN2htMWUzdkQ5bk4ycw?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMixgNBVV95cUxQSFYwc0JqYWJrYXZuWjNQWTNodEV0d3RSOGNXQzJaQlhmZnBmay05N2c3SFRnendBTTVXdFhlT0FyZFkwUmI0amVsZ2QyajdzZWdwTFVWVmthRjZOTjdWME56VmVCcEFZNWdlNEhaeHoycENXTjJXNzlVcUZ3alRsdkpFTWNKOG1tOWItMWZtVVp3U2hWN3hSVGptQ0JONFZOXzNzaEkyWVNHdGhXU0lHMEQtcngzdEFxdEtMUzg0akV0c29fTGNwV04zd3Q0Yk5RVFhiYkFCX2ZQek5YWmhkeG1qU0pZVENESTNCZjNaZHVlYjZXYlpUdHJvR1lLVHZjN0ZBaG1VMDlfc1VoSElFbFRZYTJ2enVWYUVOd3VfV1ZfNXhSOERyVndCMTY1aDZkeEd2MGxKaWhSNjBYd3lJWFNvRHpoMGRFVmhHU3FSMGZ0Y2FTcGNoSUM4bEpWYUZ2TFhoTnU2ZW1EX0RvQ3NmYXpndnJ6MEg0STdSQ3pNVzlQYTBueEJXWW5TcUVCN1o1MHFsam5XcW1JZXJPMTNKdXp2RXJseGxuU00wTmpLUzNzRGU3TWpORGF6a1JnNjhyZDZDVnZB0gHLA0FVX3lxTE9uaEN2dmF4eVhnTW11ZEFqdENtQldwMFBNNWltLUY4QVg0MTNqazhhSzBvRlZPbWVDUTRwcmFMaHVTYkJHTU40Umt5ZTd1T0JUNWpublFWZ1NHZEZBeXI2czV6NUNoQkN3ODNDWDg3YW9YUUM4ZjJvelBZODZPaC1MbWRCekt1UVBpd1hoOGE2UDJOWWNyNDBKSDFpTElpbDVkY0VkdWhVcEJBaWlrdlpVai1jbzJJaEVaZFFZZkJhQTJNTEVZMzFKc19BXzU4MEU5MG9rcEIzZklWWlRPUUNPemtOSThPWElrdVJBTDkta3JNdWsxMzg3cVRJbm9UeE5SZXhPUjdOWG1vd0wyb2R2bVNtcVp4UWMxZ3d6cUZKYlAteC1wS0ZxcVpjMFAyY3FSVUlSRE1vUi02bDZsUVNMWHdCc1lzalJYTXFqWHMzQWMtVF9oMzU4X09OS3F5UXNNajk2SnljYWg1aWZ0Z0NwOGxMVzM2TzZQa0duMmx1YV9jeGp2SWpDV1FaQlF3Mnl6V3FDMXQ2eDJadkdjbHgzbmhOMXVTTUR3VktPenRfSTktWEtHLVZwSWpiRzdCN2htMWUzdkQ5bk4ycw?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
-   "id": "0bb756faeb7c",
-   "title_ar": "الذكاء الاصطناعي يتوقع نتيحة قمة ريال مدريد وأرسنال",
-   "published_at": "2026-12-08T11:55:50Z",
-   "source": "kooora",
-   "url": "https://news.google.com/rss/articles/CBMiowRBVV95cUxOTUlXZzU1cnB4eGZrenBzVWdLeHZiX3RNVzdvVk9Ka3o4YkdWNU9EOWZLMGZfOEVVNW1UVFpRdU9FRTVrekxuWU53Z0UzQ3M2dXlKMG1ESWRwUG5IbjNEZHN4VVdoQTdSOUlQRm52VXlUZE9MN1VaYTdYakRjYmxuYUJ5Q0YwUTFYME1CTmlKMUdSZjYxZ21YUTBXcTJWeVU5WFNmalc4cVFGcXFka0FhdnZSTFdpbGlkbGNkb0NUUUVsdTh3OTFUTDRjNkRqWGF2TWFqNXJ1ZFF3bEY1eUxJRTZFaVhIQlhZNlFSMHcyOHVGdWkySlE5d1VWMHYwWDhVTFA0NHcyRjNLMTU5cVY5RmZJZFR2M1hNdHJPMGFMNXBCS25GcU05bkdQamxEM3JYQldtdDlkaGFvTWJQT2lBajI1c0xwTHZTNWQ4UHBVVEV3X1lfQWVxdUp5a29La0w2WXVWcVNEMDQxeFhWUkhPdXR4Z1B2WXZZVkp6YkFMRDNfT285V29SaWhZd2RIN3pUVkxNM1czZ3JjT0ZndlB1OFM0bDFsaFAxYjJBQ2JDNXRoMTBEc01UZXJpalhORlNoU1VZQ0pMZ3pmd2FSbTFRN3JVTHluOGJBR2tEM3VvZ09Yc3NBVHRtTDZPaXVnaWdQdS1sWERKdmNsYWRWMXV0SDFxZTdyV0JMYmw5VGdwaUpsMklJaGNIWC14dlY5d3g3RDZF?oc=5"
+   "id": "bcfd2579a465",
+   "title_ar": "محمود شوقي: كان فيه اجتماع امبارح داخل النادي الأهلي، جمع الكابتن محمود الخطيب، والأستاذ ياسين منصور...",
+   "published_at": "2026-12-08T12:15:17Z",
+   "source": "Ahly_News72",
+   "url": "https://t.me/Ahly_News72/174416",
+   "body_ar": "محمود شوقي: كان فيه اجتماع امبارح داخل النادي الأهلي، جمع الكابتن محمود الخطيب، والأستاذ ياسين منصور، والأستاذ خالد مرتجي، رئيس النادي ونائبه وأمين الصندوق. الاجتماع ده لم يتطرق نهائيًا لملف كرة القدم، لأن ملف الكرة بيتناقش بين الأستاذ ياسين منصور والكابتن سيد عبد الحفيظ، وبيتم عرض الأمور على الكابتن محمود الخطيب بصفته رئيس النادي، وده أمر طبيعي. لكن الاجتماع الثلاثي اللي حصل كان اجتماع مالي في المقام الأول، وكان الهدف منه دراسة بعض الملفات الخاصة بتنمية موارد النادي الأهلي، وتسويق بعض الأمور، ومناقشة ملف الرعاية، وبعض الأمور التسويقية اللي ممكن تدر عوائد مالية للنادي على المدى القريب والبعيد."
   },
   {
    "id": "4eee5af87d5c",
@@ -838,7 +858,8 @@
    "title_ar": "أمين حارث يكذب الشائعات: لا مشكل لدي مع الجامعة أو مع أي شخص آخر",
    "published_at": "2026-12-08T12:04:35Z",
    "source": "almountakhab",
-   "url": "https://www.almountakhab.com/node/16233814"
+   "url": "https://www.almountakhab.com/node/16233814",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "0defbbadd138",
@@ -847,6 +868,13 @@
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/سمر-عصام-تعاون-وتنسيق-بين-جميع-الجهات-لتسهيل-التصويت-في/7647702",
    "body_ar": "أشادت المستشارة سمر عصام، نائبة رئيس هيئة النيابة الإدارية، بسير أعمال الجمعية العمومية العادية لنادي الزمالك ، مؤكدة وجود تعاون وتنسيق بين جميع الجهات المعنية لضمان انتظام العملية التنظيمية وتوفير التسهيلات اللازمة لأعضاء النادي خلال التسجيل والتصويت. وقالت سمر عصام، في تصريحات للموقع الرسمي لنادي الزمالك ، إن جميع أعضاء الهيئة القضائية يتعاونون مع أعضاء الجمعية العمومية، ويحرصون على الرد على استفساراتهم وتوضيح الإجراءات الخاصة بالتصويت، مشيرة إلى أن العملية تسير بسهولة ويسر في ظل التنظيم الجيد وتوفير الأجواء المناسبة أمام الأعضاء لممارسة حقهم في التصويت. وكانت اللجنة المشرفة على الجمعية العمومية العادية لنادي الزمالك قد أعلنت فتح باب التسجيل في التاسعة صباح اليوم الثلاثاء، على أن تستمر عملية التسجيل حتى السابعة مساءً. يتضمن جدول أعمال الجمعية العمومية العادية التصديق على محضر الاجتماع السابق، واستعراض تقرير مجلس الإدارة عن أعماله خلال السنة المالية المنتهية 2025/2026، وبرامج النشاط وخط"
+  },
+  {
+   "id": "0bb756faeb7c",
+   "title_ar": "الذكاء الاصطناعي يتوقع نتيحة قمة ريال مدريد وأرسنال",
+   "published_at": "2026-12-08T11:55:50Z",
+   "source": "kooora",
+   "url": "https://news.google.com/rss/articles/CBMiowRBVV95cUxOTUlXZzU1cnB4eGZrenBzVWdLeHZiX3RNVzdvVk9Ka3o4YkdWNU9EOWZLMGZfOEVVNW1UVFpRdU9FRTVrekxuWU53Z0UzQ3M2dXlKMG1ESWRwUG5IbjNEZHN4VVdoQTdSOUlQRm52VXlUZE9MN1VaYTdYakRjYmxuYUJ5Q0YwUTFYME1CTmlKMUdSZjYxZ21YUTBXcTJWeVU5WFNmalc4cVFGcXFka0FhdnZSTFdpbGlkbGNkb0NUUUVsdTh3OTFUTDRjNkRqWGF2TWFqNXJ1ZFF3bEY1eUxJRTZFaVhIQlhZNlFSMHcyOHVGdWkySlE5d1VWMHYwWDhVTFA0NHcyRjNLMTU5cVY5RmZJZFR2M1hNdHJPMGFMNXBCS25GcU05bkdQamxEM3JYQldtdDlkaGFvTWJQT2lBajI1c0xwTHZTNWQ4UHBVVEV3X1lfQWVxdUp5a29La0w2WXVWcVNEMDQxeFhWUkhPdXR4Z1B2WXZZVkp6YkFMRDNfT285V29SaWhZd2RIN3pUVkxNM1czZ3JjT0ZndlB1OFM0bDFsaFAxYjJBQ2JDNXRoMTBEc01UZXJpalhORlNoU1VZQ0pMZ3pmd2FSbTFRN3JVTHluOGJBR2tEM3VvZ09Yc3NBVHRtTDZPaXVnaWdQdS1sWERKdmNsYWRWMXV0SDFxZTdyV0JMYmw5VGdwaUpsMklJaGNIWC14dlY5d3g3RDZF?oc=5"
   },
   {
    "id": "f200a33b5146",
@@ -861,7 +889,8 @@
    "title_ar": "روما يستعد لضمه.. برشلونة يحدد سعر بالدي",
    "published_at": "2026-12-08T11:54:00Z",
    "source": "yallakora",
-   "url": "https://news.google.com/rss/articles/CBMi6AJBVV95cUxQYmdNaHpTRF9DLVVBb3lsRVVUVmp1ZnNkRUFpRGVtSGI1Q0Q1UEhrbGtyaE0zbDBaQW5DR2J4M05JaDItdGF2VGZaSDdkWGZNejFDWHRyb21XVFE0RTNuOTNYWWpJZnozazh4NXBVcHJVQ09KZWZmTmU2YkljaDVzWGQ1YTFZRkNzUWMyY2tDczRoOGEyaVRhZzF4S2tSV2FXVm5VMHFVM0tzS3JwVEhrODBlZDNzXzZGMGVTZU1vR0JyQUd4YUtFWlZrUDJSd2FZeGExTVRKaTlNcGhmTnFLQzVURFhLdkhpSEczZ1Q3TV9yYkRrTVBqMVFsV3BrWE50VGcxN0JyZjVzZFRHSklBa19vcDBGcHlsU3M3LUNmZjhKYjJYdGpzVURkZWxZX19Fcnl6cEotMzk0RTE3S3RBTTZCREhmTkV0OHNNODJ6UlFEVWpsS0JTSk1aSjNJQnh3Q0hGVDBCUmTSAe4CQVVfeXFMTTBvU1NOQ0REVUVWeGRwR29MM2taODJhaFB5MEdORjlVTWtOV2IzODlFekFoZHh6WlpMVWZDQjhlWnNuQlg5elJSdjc2WXFLZVZmbXJEQW9zX2pERDBHbXAwa3FWU05ta2gwOU43c2tsR0RnZ2JBMWZHSVMzQlJSY1BxOEpYY2lWWElJb3g3bVBxSDdfa2FScVZRdnUteE82TDVTWnlpOGJmSklrdl9udnE3c3FNWlJZWnRSQnVBaXRLR2o5WkRzTk5OWi1wSURXV1V3bzJxRDNhb01hREdxRWNmcWhuWXd1UjYyNUN5SV9ZdDhZa09uWGIzUWgzdGhOd2txWjBPQ3N1SmRabG5RcEhfWi1XN3hmWEpHSnk5d1llcHRwelRmbGFOZTNHdkFqNDVoVHdWS003ZjZuWUU3NXUtWkxPay1pQTRnUUFNQWlXclczSzVMZlRJcU5QZ0o1VFZjVU5UUUZEUDdCWTdB?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMi6AJBVV95cUxQYmdNaHpTRF9DLVVBb3lsRVVUVmp1ZnNkRUFpRGVtSGI1Q0Q1UEhrbGtyaE0zbDBaQW5DR2J4M05JaDItdGF2VGZaSDdkWGZNejFDWHRyb21XVFE0RTNuOTNYWWpJZnozazh4NXBVcHJVQ09KZWZmTmU2YkljaDVzWGQ1YTFZRkNzUWMyY2tDczRoOGEyaVRhZzF4S2tSV2FXVm5VMHFVM0tzS3JwVEhrODBlZDNzXzZGMGVTZU1vR0JyQUd4YUtFWlZrUDJSd2FZeGExTVRKaTlNcGhmTnFLQzVURFhLdkhpSEczZ1Q3TV9yYkRrTVBqMVFsV3BrWE50VGcxN0JyZjVzZFRHSklBa19vcDBGcHlsU3M3LUNmZjhKYjJYdGpzVURkZWxZX19Fcnl6cEotMzk0RTE3S3RBTTZCREhmTkV0OHNNODJ6UlFEVWpsS0JTSk1aSjNJQnh3Q0hGVDBCUmTSAe4CQVVfeXFMTTBvU1NOQ0REVUVWeGRwR29MM2taODJhaFB5MEdORjlVTWtOV2IzODlFekFoZHh6WlpMVWZDQjhlWnNuQlg5elJSdjc2WXFLZVZmbXJEQW9zX2pERDBHbXAwa3FWU05ta2gwOU43c2tsR0RnZ2JBMWZHSVMzQlJSY1BxOEpYY2lWWElJb3g3bVBxSDdfa2FScVZRdnUteE82TDVTWnlpOGJmSklrdl9udnE3c3FNWlJZWnRSQnVBaXRLR2o5WkRzTk5OWi1wSURXV1V3bzJxRDNhb01hREdxRWNmcWhuWXd1UjYyNUN5SV9ZdDhZa09uWGIzUWgzdGhOd2txWjBPQ3N1SmRabG5RcEhfWi1XN3hmWEpHSnk5d1llcHRwelRmbGFOZTNHdkFqNDVoVHdWS003ZjZuWUU3NXUtWkxPay1pQTRnUUFNQWlXclczSzVMZlRJcU5QZ0o1VFZjVU5UUUZEUDdCWTdB?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "72db3debb650",
@@ -942,14 +971,15 @@
    "published_at": "2026-12-08T11:44:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMizgRBVV95cUxQTktRWEFIdTVFQmdwaS1vdjF3Y1ZROUlfaVVobTZ3MkpPYVJhQXlRbVFFOEJNOEwxRGoxdXF6Z09yMUFMSnFUd0FVcUFkdDlIMWNwX0l5ZzlIYXN4R2dmYzNwRzlmLWE5YXQtcUx4dEpRcUlqRTNabkJkV3lvcFlTSXRIaUdLcWo3Ymc1UGU5NnhzT0JPOGJKa3pieHpSbGZTVTRLb19sRjBWRUtNWmZaRmtMUWV5MVZwVnluUTJibWlyWGtWRmY1TmdjekppRUhpQ3JWNkZGWC1raDhGTGpwS1JCTnprMGdEQ2hOTEdMR0Z3aWlqNHhYaXVwWFE2NmQya1ZTQllkbjVieHlMNmJtTk45Z0I0T3NFUExVajZMdmU2ZWtSVzBmd1dReUFLZUw0LW51SlBhNkwxMkdXVy04Y1B3SjFwdVlUVV9pUDFOeUg2TThPZzdlRXJlZjJwdzdwaVplWkxJc3Y0SmtBRHhlUkZOVUVjQjFlcGFWNHVSdzlib3FHd1lQZmtRZFJpQm5pZWdVeGUwNGRWZ216cjYzSklGeWx2QkJuUGRqemFzMHpFOEZuUjc2YVJBdUxBMEJ3MXJUNnVUeWRMVXYtdEptc3NhOWtKbnpVYW1qYUZJM2Fmckpzb2VQcXpIT2t4aEdCbUdabWs4NnpIZUdkNEZaWldvazdIcDhtMXlfXy10UE1Mc29DNXJIMzJKOW5XMXh5THJEWkJsdm1idEdmMGVSeV9OblFlWWdmVDg3bFh2MUFUU01XT2NKSmRndW56QdIB0wRBVV95cUxOLVZ1bXY4NEVpN2x5LVlCTEFON3RDMDVYRWtBYW9URUJoclFJV3Q1SkVtZFdXQ25rX2YzcEpkZ3cwa2hzUjZiVHVKVXpIakdjRXZCSmlBNUxMNUZnalh3RmtnVU9vQjdLODZFTzVwMHZSWmJyU0pZRkxIc1lYNkdaemRiTmZvOFFLZ0MwY19JUzloZkE4Q21jYXpGaEhqS3Q4Ui1zWDVxYUxZa2dTeFRKOFBrVHBQaXB2M3NlN2hBLUFzNU52LVM5TnBlcWhiNlFRMnJRTS1ETlFEb2JrSVF2b3J0SzI2QUhfaVlXeUNwZVdMMTZGdDVuM3JaVWZmMS16b0QxMk9PY2R4YlVrRllMZHExcDhJbml3ZnhGMVF5Szc1cmNZb2k1dExjZzJuN0NRMUNac1g0d1MtUjhROWtzWUZsSEd2T09BYlZ4d2t5TlFfV3J1NEVPdmRxYXRSd05KSlBiOTJILUVTTkdCam5kbG9vREFxUjlvenYtakstZmRDLUNSWVVUTlNYQUc3cFlSTEplQzBfWFVhSUp5LVZ2TlZZdTRVMWdIOHQ4M3BlWDBobS1uNmdRekZISThnbnZQbjI0dlM3ODdFNklkc3RHUFBLc3hOSTlPZEhDT09UM3BQajlUczhDbFk4WERMcmlKeTZkZW5vWGZvUEZTWU1uMUpUN0hyd1ZoMmNsYU5LUDFyQVFaS0tqMERjaUxHQmxLWmk3WEdfODZiRWs0R0c3cEVrQXU5bXNXZklqdHB1Y1hvLUpzak9CT0drQ3R3YlB1RjRj?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "380052db295f",
    "title_ar": "القسم الثاني ب، برئاسة شيكابالا.. طارق شعبان مدربا لنادي جي خلفا لطارق يحيى",
    "published_at": "2026-12-08T11:42:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMiwgRBVV95cUxOTHpsQ1F5WVo0anoxbjZWa3UtSWZiT0RUSDA5cXIyTkVsS05fbUY5UWlaUllHQmNyTXl5TmRxQzY3NDEteHBPTFBDMUtHUmtHcDk4WFN3SGFmZkhfVWVnZUwyNi1la01HRDQ0aUZaTFpUbnNRUkZYbm1aWkxxUmhEV3hXamlQaTlJOWN6aW9xeGNxQzB1Sm9KSjdkSDRYb2t0VXBwb2c4RUZMRk1SbzhRR3VQNENjdWtQc08xMjhla1dIMG9KMF9wS01JU0dtUm9Wbk9MOWxPYTVKWVVKWHR6d1lfc2xHeW9KT1JSZVAzYVh6bVN1SGkxRGg2dVJxaXNqTVo4NGZENk9yWkVsR0F3SWMyQW1JVjh4S1RsalZxenVDX1Z4QXc5UFVocnE2RVlkSmRoRlNTWnNfeWwtNkpsYnRLZV9Sdk5Pd2JEd2liSE9IRnVnaUZZVm02ajY5LUlOTTBfOEFhSm5wb1R5NS1MeVNJQ2NIWnF3UDQtRHNQVDRVbThuclNTNVI2dzFMRHVsV0E0cThtVkYzcVM4Wm9PdFJRNUthVUNxRzdTYVoyenpzV19HOGJMZXh0OU9CeGptcHcyeTJ4MFJ1MHNlR1UzQnFfeEFnbXBSVzV3ZHROLXhuWVJmbDFabm1IZFJ2d0RqWXQ3YWJxbVo0RkdJNmp1NHpZQWJTRkJoY3ItSm5meS1WS2lKN3M2aGtJRjFFNTVFR3ZfTURKc3k2UjZmTjFMVDNHTkNQTUZaTmo4N1hreHlZd9IBxwRBVV95cUxOZ0FlaFdUOURfNEpMbmNyYjd1cm9MVGFISW11WWY0ZHJTMENJQVlNZmU0ODhwdW8xUWV5TE9fWVFXT0pDQ1huSnVuZGtOX21LOXhoV2NKVFR5MFFtXzhwQUpuLTZzUWtIWHlWaEZsajRZRzVYWi1XNkxRcGpiNWh2QmtZMVJZUzlXWEVLenNLUVFJSjlFZjRGTlpGYXdYSkpJZ01FSENXMVBHUVU2SEtrdUtJZGlEVS1PcFgwek9IZi1SYlBtamlXVzJMa1Q0N00wdWYwNklwYnA0ajM5aVFzTlMwd2FqMEVYdmZyblZ5X1pXdkc1NzJHQWpSaFR5cHNBN1A3YjNXWk5vSU5rVXRwZHF6dGhBYVl0U0FoMmtBTjBNV1JvZVROQnhLUWpGWEQ4dTN4QTZWN1AxeVMtOXZEWGliYWZMenJGZVhGdGJpZlhjZU1mNlNMemtuRWM1NDlobjY1UkdIMzhsa01QMlc4bWZXWmNySHNBdC0xbWRQOGFQdzlHQU9HUC1xa3BwNlRhZUc1T0lqdnpVRUs2dlJFNUNwZDlBOE9QMTE2U28za1JTWG5KUnhsZFVmaG01NFRWMzUzWHRlZnZmZzNBUkMxX0R4ZGxNSVFqUmV5ZGFGX05KTlBfY0JVejdyNXFxNUY5YjJzRURBZ1lxRS1zUWtWM2dITG45Mml3SEM3WW1XZ2c2dHR3U3dyZ2t0UWRfLTZDZHBfaG1nR2hmSWo4S3dXYjltRGNrQjJhRDZZMnV5S0JUTjNOcVlZ?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMiwgRBVV95cUxOTHpsQ1F5WVo0anoxbjZWa3UtSWZiT0RUSDA5cXIyTkVsS05fbUY5UWlaUllHQmNyTXl5TmRxQzY3NDEteHBPTFBDMUtHUmtHcDk4WFN3SGFmZkhfVWVnZUwyNi1la01HRDQ0aUZaTFpUbnNRUkZYbm1aWkxxUmhEV3hXamlQaTlJOWN6aW9xeGNxQzB1Sm9KSjdkSDRYb2t0VXBwb2c4RUZMRk1SbzhRR3VQNENjdWtQc08xMjhla1dIMG9KMF9wS01JU0dtUm9Wbk9MOWxPYTVKWVVKWHR6d1lfc2xHeW9KT1JSZVAzYVh6bVN1SGkxRGg2dVJxaXNqTVo4NGZENk9yWkVsR0F3SWMyQW1JVjh4S1RsalZxenVDX1Z4QXc5UFVocnE2RVlkSmRoRlNTWnNfeWwtNkpsYnRLZV9Sdk5Pd2JEd2liSE9IRnVnaUZZVm02ajY5LUlOTTBfOEFhSm5wb1R5NS1MeVNJQ2NIWnF3UDQtRHNQVDRVbThuclNTNVI2dzFMRHVsV0E0cThtVkYzcVM4Wm9PdFJRNUthVUNxRzdTYVoyenpzV19HOGJMZXh0OU9CeGptcHcyeTJ4MFJ1MHNlR1UzQnFfeEFnbXBSVzV3ZHROLXhuWVJmbDFabm1IZFJ2d0RqWXQ3YWJxbVo0RkdJNmp1NHpZQWJTRkJoY3ItSm5meS1WS2lKN3M2aGtJRjFFNTVFR3ZfTURKc3k2UjZmTjFMVDNHTkNQTUZaTmo4N1hreHlZd9IBxwRBVV95cUxOZ0FlaFdUOURfNEpMbmNyYjd1cm9MVGFISW11WWY0ZHJTMENJQVlNZmU0ODhwdW8xUWV5TE9fWVFXT0pDQ1huSnVuZGtOX21LOXhoV2NKVFR5MFFtXzhwQUpuLTZzUWtIWHlWaEZsajRZRzVYWi1XNkxRcGpiNWh2QmtZMVJZUzlXWEVLenNLUVFJSjlFZjRGTlpGYXdYSkpJZ01FSENXMVBHUVU2SEtrdUtJZGlEVS1PcFgwek9IZi1SYlBtamlXVzJMa1Q0N00wdWYwNklwYnA0ajM5aVFzTlMwd2FqMEVYdmZyblZ5X1pXdkc1NzJHQWpSaFR5cHNBN1A3YjNXWk5vSU5rVXRwZHF6dGhBYVl0U0FoMmtBTjBNV1JvZVROQnhLUWpGWEQ4dTN4QTZWN1AxeVMtOXZEWGliYWZMenJGZVhGdGJpZlhjZU1mNlNMemtuRWM1NDlobjY1UkdIMzhsa01QMlc4bWZXWmNySHNBdC0xbWRQOGFQdzlHQU9HUC1xa3BwNlRhZUc1T0lqdnpVRUs2dlJFNUNwZDlBOE9QMTE2U28za1JTWG5KUnhsZFVmaG01NFRWMzUzWHRlZnZmZzNBUkMxX0R4ZGxNSVFqUmV5ZGFGX05KTlBfY0JVejdyNXFxNUY5YjJzRURBZ1lxRS1zUWtWM2dITG45Mml3SEM3WW1XZ2c2dHR3U3dyZ2t0UWRfLTZDZHBfaG1nR2hmSWo4S3dXYjltRGNrQjJhRDZZMnV5S0JUTjNOcVlZ?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "18cef81223ed",
@@ -965,7 +995,7 @@
    "published_at": "2026-12-08T11:40:42Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMingRBVV95cUxNMTZWM21mLXhIX04yeENkODZnMi1YTmJLQzZrSEtlTkhzRTZ0V0JZS1Zva3lxQ1ZaNmlfZTByUDg4b0dqOWd6TGxHOWNqYWx2WkRCQV9lNDJsY0RGZ1V1NEhGT1FfOGgtSjl4RnRsMTA2bWxIU2RIR3Y1TWpZWHh1bHhoeHJESFRKTjdqUm1GSzF1MlkyMjZOcnJ5am1GeHBMQ1AwMm1FVmxjQWppTno2MVUyTUFEcWJVYWJZRVhITEZPMTh1M1E3enF3M21kWGRtODVjb2tIekFkNWJBSHZ4YjVkaEp0TS1NM2dWeUtTbElLZDl5OW9jcnJNZnNaOWQ1VUxiNDJ0SjM3c2ZUczlQMWRxejl4ekRGZXhzR2NybThiZkxsaFR3QVlNWF9tOXRGNVFqX09tNGxWem1jRkloU1FwSHFLVkxWNlBZX1UwN3hmTlJHV012WHRJWll2U1F5bW5keEVzM1VOaVd4d0JMdGVTdUdIck5XdTNUVi1ZaEpWcDZjRU8yUENrTzlfOXZILXFBNlhaUHF5ejNEandkWXYzamdJLWtZZ3MtMFQ4Y2FNSWdaSGpKNFVraEtRelhpQjhISWJia3hQR1FWWDZzRnRnVWRoMWlPeXZBMEV6LU8tSGdKV21IcFEtV090N21Qb0R3YWYteGFJcUtTVlR6dXpZX19IbjNNQlMwS3FrUzJQekl6YVE5UkNjR1RGUQ?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "6c3a48ad2f8e",
@@ -1162,7 +1192,8 @@
    "title_ar": "مصدر من بيراميدز لـ في الجول: أجنبي لإدارة مباراة الزمالك؟ لم نطلب حكاما أجانب لمواجهات القطبين منذ عامين",
    "published_at": "2026-12-08T11:16:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMimAZBVV95cUxOVFFROVRJYzZkREtqakEyZHJKekMzcFlfWXZSdE1fYjd5RzhKY1dZTzhDOW5tT2dheU5PU2JTRVktUDlOTjR4RGtqTGtzV3lQalU1YlRPUkp2aDRFR2NacG0tUXpMeVp1U2V2a0I1d0RjOGgyeFllQmw3eW90RXpTQWgtdnY1LWNhZGF2MGUyNTRMeFZSQzVVSFVDTGk3WldaR3V4WTNzWjdVR3lucE9QdlVlMFF1czh3blZpZklpYnUxVS14QUNmalJ6bUVTY0phNUZqX281dTZKNjlveXVkbW5KQ2hZOE5SMVc0TXYxcVh2RXhYd0lhRDZxczhNdUdSQ2lkUGxDRXl0YUFHajlYY0ZRdWxrcGpmR1ZDYk52SWpWdUhkNFc3TzNCckV3SlRNbnRoVWJjUFVYeHhrUTRWQktCWm9mSzRJOFhMVFNSYTg2TWlyT0NXVEU1MUFWVkZuSHR5WTRDeXc0dWZaMFlrNlN2RmRJRThYR0ZPbmdJZ2Y4eS1lQUZoRGo1WHV5M3FEV1ZGX3BVSzFteUJoNnhPRU9qZ3h3RzNUaFVLVlQ1WGFFekNWU1hzeVFlRkxSQzVhSU44aDl5NFBRUG1odkZuWXQ0MmtQb3U5VnIzY0RJMmhucllaeUNKM3JXY1FQV0cyTXVnLU5iVWZUZjZCNDgtZFRLaGJ5Qkg1N3ZUdXJvWWYxaEg0Y1pVSEpTYzlEbnRPanFWRnA1Sk9RUUpUTXEyNFI3S1J6a0dNcGM0SDJLaTI2WElsclBoX01fanJwcUx3SFlhMHJyTDN3azcxMW5jNGZmNFduM1pSdmFIUnVZdnFQazF5WDJlQzZuaXREQzVxMkVxOTAzeGNGR0hBSjN5OEtoU3FwNTBQREtwXzR5NVNhcl9kTHdvRHlOeVpDdlBBUW1wMnJWdmFuQWpYZ2JDSEEtclZsQlNjRURtWFlIWFhrd0EzNU43Vm9SRW5RcnVSdTVDOUJKd0RfdllMUnBQR1BGZE8wT21Sb1F2OXFCZ3ktY3g2ZzBKdGZKMW5BTUV3a09vWmR3T2vSAZ4GQVVfeXFMUHFhQ0xkV3RtcVpodUl1ZGMxeXRnQzcyU1A0THR5a2FqZ3NQNEZqTnJhbFFNdjlrcVg1VE15ekUzWGxxZTNOUlpsTDhWYkJ5ODRUdVZyOFZLU1J0bnZ5UC1iNmZ1SkRLWHZESko3NTdVdlA5RFlYekk5dXZBSzJMMHNMVW1NN0pYa2U2VHU2bmdjWXlIYVNDX2syRnhwbndXcEdtcDNkeFYwWlUxY0xYSzFvOXNVaTdCS0c4ek85LXhFcHBtckpSeWNUck03UktaalNhSmZKdldQbnFZOUkwYXFiUXNmMFB3Um5wTy1ydlY5VzUwVFp1ZmpwM21maDRnWU5nTkRqUFdVVHltU0xCa180YnFua2JaSUhia1E0WkFPYXhJM1hKT2hwRnA0cUVweGtGczh0YlN2WDVZbC1hTFcwSjdaUnR5bDgydWE3ZHZlblFXcms5Smc4WFRjemJndE1DM0FPQUFEcE9VRlNkTjlxcGVXN1h5eDhNNUt4RDZwak1mUlpPakUtWE5RZk85NzNpNFp5MFFORUpJdldJOGlXRDY1RU03eGhEdFh5UTFJU0trXy1IWkllUklyZDJKTDFiUXA2T0dXbi1Md2twemdJTXd5c01ZbkNNRzVCa2taMVN2Mmp0SWtna1N4bTZhdGJ6ZlFqUzg5OGJsMGhIOHE1MjV4NU1NbTZTdlg2cmlZLVVucFQyOUF3VmRmWndFa05ibTkzNkIzVnZFRjRjUEROaFgzLTRNRmFmY1RXNWEwUWRHSmFLc0ZwZVdQWkVxNzlKUl8tVGR4azBqOWZoM21hUHlWMDRuOEFzaVliMEMyRVVzMzA1VFZvSjF5YnRmSXFva0VGTVk1M0tTRGN2djJNNmlCak9xcUtnUC00NTc2bzBGY0NCbTNRbnRnUHBRMHJlbkNxTjdqMU43a083UDVQM2trNi1ZZlQ0d1VvZy1QZ0piN01Nd1UxeXhRRGt3aXJCUW1tT2NBNk5RcHVIZUQ4enJ2YTNfcFpVbUl1TTFKVzI3dVllVDRSSXNRM0FaMFpqYmNRbl91bXQwQVNR?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMimAZBVV95cUxOVFFROVRJYzZkREtqakEyZHJKekMzcFlfWXZSdE1fYjd5RzhKY1dZTzhDOW5tT2dheU5PU2JTRVktUDlOTjR4RGtqTGtzV3lQalU1YlRPUkp2aDRFR2NacG0tUXpMeVp1U2V2a0I1d0RjOGgyeFllQmw3eW90RXpTQWgtdnY1LWNhZGF2MGUyNTRMeFZSQzVVSFVDTGk3WldaR3V4WTNzWjdVR3lucE9QdlVlMFF1czh3blZpZklpYnUxVS14QUNmalJ6bUVTY0phNUZqX281dTZKNjlveXVkbW5KQ2hZOE5SMVc0TXYxcVh2RXhYd0lhRDZxczhNdUdSQ2lkUGxDRXl0YUFHajlYY0ZRdWxrcGpmR1ZDYk52SWpWdUhkNFc3TzNCckV3SlRNbnRoVWJjUFVYeHhrUTRWQktCWm9mSzRJOFhMVFNSYTg2TWlyT0NXVEU1MUFWVkZuSHR5WTRDeXc0dWZaMFlrNlN2RmRJRThYR0ZPbmdJZ2Y4eS1lQUZoRGo1WHV5M3FEV1ZGX3BVSzFteUJoNnhPRU9qZ3h3RzNUaFVLVlQ1WGFFekNWU1hzeVFlRkxSQzVhSU44aDl5NFBRUG1odkZuWXQ0MmtQb3U5VnIzY0RJMmhucllaeUNKM3JXY1FQV0cyTXVnLU5iVWZUZjZCNDgtZFRLaGJ5Qkg1N3ZUdXJvWWYxaEg0Y1pVSEpTYzlEbnRPanFWRnA1Sk9RUUpUTXEyNFI3S1J6a0dNcGM0SDJLaTI2WElsclBoX01fanJwcUx3SFlhMHJyTDN3azcxMW5jNGZmNFduM1pSdmFIUnVZdnFQazF5WDJlQzZuaXREQzVxMkVxOTAzeGNGR0hBSjN5OEtoU3FwNTBQREtwXzR5NVNhcl9kTHdvRHlOeVpDdlBBUW1wMnJWdmFuQWpYZ2JDSEEtclZsQlNjRURtWFlIWFhrd0EzNU43Vm9SRW5RcnVSdTVDOUJKd0RfdllMUnBQR1BGZE8wT21Sb1F2OXFCZ3ktY3g2ZzBKdGZKMW5BTUV3a09vWmR3T2vSAZ4GQVVfeXFMUHFhQ0xkV3RtcVpodUl1ZGMxeXRnQzcyU1A0THR5a2FqZ3NQNEZqTnJhbFFNdjlrcVg1VE15ekUzWGxxZTNOUlpsTDhWYkJ5ODRUdVZyOFZLU1J0bnZ5UC1iNmZ1SkRLWHZESko3NTdVdlA5RFlYekk5dXZBSzJMMHNMVW1NN0pYa2U2VHU2bmdjWXlIYVNDX2syRnhwbndXcEdtcDNkeFYwWlUxY0xYSzFvOXNVaTdCS0c4ek85LXhFcHBtckpSeWNUck03UktaalNhSmZKdldQbnFZOUkwYXFiUXNmMFB3Um5wTy1ydlY5VzUwVFp1ZmpwM21maDRnWU5nTkRqUFdVVHltU0xCa180YnFua2JaSUhia1E0WkFPYXhJM1hKT2hwRnA0cUVweGtGczh0YlN2WDVZbC1hTFcwSjdaUnR5bDgydWE3ZHZlblFXcms5Smc4WFRjemJndE1DM0FPQUFEcE9VRlNkTjlxcGVXN1h5eDhNNUt4RDZwak1mUlpPakUtWE5RZk85NzNpNFp5MFFORUpJdldJOGlXRDY1RU03eGhEdFh5UTFJU0trXy1IWkllUklyZDJKTDFiUXA2T0dXbi1Md2twemdJTXd5c01ZbkNNRzVCa2taMVN2Mmp0SWtna1N4bTZhdGJ6ZlFqUzg5OGJsMGhIOHE1MjV4NU1NbTZTdlg2cmlZLVVucFQyOUF3VmRmWndFa05ibTkzNkIzVnZFRjRjUEROaFgzLTRNRmFmY1RXNWEwUWRHSmFLc0ZwZVdQWkVxNzlKUl8tVGR4azBqOWZoM21hUHlWMDRuOEFzaVliMEMyRVVzMzA1VFZvSjF5YnRmSXFva0VGTVk1M0tTRGN2djJNNmlCak9xcUtnUC00NTc2bzBGY0NCbTNRbnRnUHBRMHJlbkNxTjdqMU43a083UDVQM2trNi1ZZlQ0d1VvZy1QZ0piN01Nd1UxeXhRRGt3aXJCUW1tT2NBNk5RcHVIZUQ4enJ2YTNfcFpVbUl1TTFKVzI3dVllVDRSSXNRM0FaMFpqYmNRbl91bXQwQVNR?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "62e722722389",
@@ -1177,7 +1208,8 @@
    "title_ar": "ريال مدريد يعلن إصابة فلورينتينو بيريز في وتر أكيليس",
    "published_at": "2026-12-08T11:15:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMivANBVV95cUxPQzFUUjZBdS1MZTc2X1lvVFdqZlhNeklDNHg2cW9YSHIyeHpUcVBMZzBLWVJaNG1ZMXg2QWZ1ZDR2MTRxajdJVEtoUEVTenpCYmp0d2NuMk9DMTJHLUhBcm93eUJ5SDVGTzNYcWZxRHMyN1hWQkt3clYyQ3ZIRGRfMGc1ekl5UU5IVmpCeVhSQUxLLTJFN1dMOHpDZEdIZ1BRMFlIVzRNN0I1b2pVNEtiNFgwVlBkOWZrU2dybUJ4MTVYeG5RZFdBRmVVLXJlRWUzT1BmZVdPcTZnTWFMWFlubVY3dHBkMXhxV3BXNGs3NG80X2lLT0hWa3RVRk9vNHFjWU1jNy1LaHlpWXBqTXdjQ2QtY2dQZkFMNDZvNnl4MzNDLXJkX1lVbU5valMxVFJuWllzRS13Tm82dVBpRFlQRkViU2VoaFFhb2pFMGUyV3VWNnZ6b0NTY3hBQ0lOajBOOTdwVjVib0RMdk1SMDcyaEhKZ05QU1hYV28tN3VQMWU4WklYSVo4ZVRFTUR5ZGxUcUlxNTNMUXlhdUVVOTFjUFdlX0VNdW05cTRzYXBrN0ZWWlZMZkxxSWFkYkLSAcIDQVVfeXFMTzhNOS1GbkdOQVFkUWtaR2tGWlVySGRRTVNxNzFRbF9YWFpaN0RDVmtzd2U0S2hKOHRySWpCQVdwX1BtYUxBUDd2VnBXbU9jTEJoczVDZmZUaGVmVFVfaEg3TUNlZEdVQURiNDM0TVBFY19PN1kxQVhRU2stQ3J2WmtWQWQwcUFXVWxQeHZKZWVqQ25CN3VFQVRFWnN0blVnOTBZZDc4SDYwYldWQjNyaTBpbW5zUHY0dkgzV0d0N1MxYmdrTGljTndQY2hoVlhRbXN4S2JkakpOa1hqMFB1bHRNazZCUGo0THpaclI2U3NlbXN5Y2EwYXg3a3FqZVVtcnNMYkZXV2NqLTJoMVVOMTRpQ0xYNVFRd2liYVVBcUg4ZktpUnpZcHd3UFM0VVhUQXQ0QWRGVHZ1QVkzNVVHbGt0NkdMNXppYmttMWsyTDBydlhoWFJMNEY5X05TVWhTREtjc2hJbHFVeXhiZjEtMVNTa0FhYTI0N2JBeEstbzQwRDdMUFpTTDEtbnV3X0hBXzVSaV9qSWc0cjJvdkJCNVNXTEFmcjl1SDBUSjN4aTBBcjlWSF92TjdKdlJBWExzY0Rn?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMivANBVV95cUxPQzFUUjZBdS1MZTc2X1lvVFdqZlhNeklDNHg2cW9YSHIyeHpUcVBMZzBLWVJaNG1ZMXg2QWZ1ZDR2MTRxajdJVEtoUEVTenpCYmp0d2NuMk9DMTJHLUhBcm93eUJ5SDVGTzNYcWZxRHMyN1hWQkt3clYyQ3ZIRGRfMGc1ekl5UU5IVmpCeVhSQUxLLTJFN1dMOHpDZEdIZ1BRMFlIVzRNN0I1b2pVNEtiNFgwVlBkOWZrU2dybUJ4MTVYeG5RZFdBRmVVLXJlRWUzT1BmZVdPcTZnTWFMWFlubVY3dHBkMXhxV3BXNGs3NG80X2lLT0hWa3RVRk9vNHFjWU1jNy1LaHlpWXBqTXdjQ2QtY2dQZkFMNDZvNnl4MzNDLXJkX1lVbU5valMxVFJuWllzRS13Tm82dVBpRFlQRkViU2VoaFFhb2pFMGUyV3VWNnZ6b0NTY3hBQ0lOajBOOTdwVjVib0RMdk1SMDcyaEhKZ05QU1hYV28tN3VQMWU4WklYSVo4ZVRFTUR5ZGxUcUlxNTNMUXlhdUVVOTFjUFdlX0VNdW05cTRzYXBrN0ZWWlZMZkxxSWFkYkLSAcIDQVVfeXFMTzhNOS1GbkdOQVFkUWtaR2tGWlVySGRRTVNxNzFRbF9YWFpaN0RDVmtzd2U0S2hKOHRySWpCQVdwX1BtYUxBUDd2VnBXbU9jTEJoczVDZmZUaGVmVFVfaEg3TUNlZEdVQURiNDM0TVBFY19PN1kxQVhRU2stQ3J2WmtWQWQwcUFXVWxQeHZKZWVqQ25CN3VFQVRFWnN0blVnOTBZZDc4SDYwYldWQjNyaTBpbW5zUHY0dkgzV0d0N1MxYmdrTGljTndQY2hoVlhRbXN4S2JkakpOa1hqMFB1bHRNazZCUGo0THpaclI2U3NlbXN5Y2EwYXg3a3FqZVVtcnNMYkZXV2NqLTJoMVVOMTRpQ0xYNVFRd2liYVVBcUg4ZktpUnpZcHd3UFM0VVhUQXQ0QWRGVHZ1QVkzNVVHbGt0NkdMNXppYmttMWsyTDBydlhoWFJMNEY5X05TVWhTREtjc2hJbHFVeXhiZjEtMVNTa0FhYTI0N2JBeEstbzQwRDdMUFpTTDEtbnV3X0hBXzVSaV9qSWc0cjJvdkJCNVNXTEFmcjl1SDBUSjN4aTBBcjlWSF92TjdKdlJBWExzY0Rn?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "01db99708b17",
@@ -1221,7 +1253,7 @@
    "source": "Madrid50k",
    "url": "https://t.me/Madrid50k/352679",
    "body_ar": "بيان طبي من ريال مدريد: يُعلن نادي ريال مدريد لكرة القدم أن رئيسه، فلورنتينو بيريز، قد خضع لعملية جراحية ناجحة لعلاج تمزق في وتر أخيل في ساقه اليمنى. أُجريت العملية بنجاح يوم السبت الماضي، وقد غادر المستشفى بالفعل. سيبدأ الآن فترة نقاهة وتعافي في المنزل، يُتوقع أن تستمر من أسبوعين إلى ثلاثة أسابيع.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "5c0780b86b56",
@@ -1297,7 +1329,7 @@
    "published_at": "2026-12-08T10:54:18Z",
    "source": "elwatannews",
    "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE41Q3ZSZ2t4TnB5WG9OQTR5THN6YlY0eFY0YjBjVWxYdFZzZTBsM2NYNmFhTVpTM2xJRlc3VnAxcUl1RFZfOTZRdkZUWG9iVFdERElQZnBVbXFfQld5?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "09dc6a0f5234",
@@ -1325,14 +1357,16 @@
    "title_ar": "بيان، لجنة الحكام تتوعد: سنتخذ الإجراءات اللازمة تجاه المخالفين لميثاق الشرف الإعلامي",
    "published_at": "2026-12-08T10:58:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMioAVBVV95cUxNMXM0d2hyZUtvaFBKZDF6VkEyLUVjTHFNQzdyR1pFYjdIRWI5LU9KY1ZtS3lfV2VyNUtRZGNkYzJpS1JYRFZUOHVCSzdOdmk3VFNkaVRyOFZRZ2ZvamVxTFNBdUJkaTN0RldtNlNuemd6R1pZY2Y0UldKclBYUzlOOUF3RTR1ZlpKbWNvel9ldzZaZUtOY2p2WGI2Z3BvOFdNNDRCNnFuZTM1My1MZUsyZnRFOUhDX3pIN1FwMzRMUWpaMHN2YWxvdGlTVkFiUEsxSVNWQ1lIV3Q1SjZIU3cwSWQtNGtYc2s3NFRrN3RmQm1VX2tXdlp6NHo0NjRldmhwVUdfdG90MFlXWGNjX184X1JFOVpIN0VqeVoxT3hYU3VJS1BKLW1XLXFmRVBfVE1wcVpmbGVXLVIycEVpMlRhRy1idVdIZmpmOHdqY0ZUVVNQanhaX2VMQjlYeEtGcmZOMXlWcGJtTFJxcGk3VGFjVlAxbkY0VFJSSDY0RGJpQlhLMW94Qi1nSDlfUVoyRUs0UzF0Slh2SWdzU1ZXVDRmRTctQlVxZDIzdHFENjJzZTVpY3pfY2wyOUE5YWh3T1ZlQkR3aklVTGhCVHR2RGlydHUzYndheDhZejlrTjM4WVdHUGRpckg5ZXRPUkhDWWozM0lXZTlvS2xhN0VUeXAwMy1YWjZaWW5vcGFqZ0k1ZWpnVFlPc01rWFVLVnV0Y0hDSHFGY095Yk4zeHFhN2ladE1waVZwMjVEZW9yMlg2bnBJd2hBUXJ5c2ZoYTlVd0wtZENTdUFrNnRjRUwtY3I1QlZ6N1Z5QWJVZzhJaEtKeFNWODBvcUgtbHdoNnFIbzBYdHN5eE9NNHVLNjE4XzJfbmNaelNIYTAwWFJpN09iRFLSAaYFQVVfeXFMT2U2cV8wbTRXalVhbFVtNS04eVJmdWZDejBrQ0RLM2VtaXJuT1BQek1namJoYjV2cllzbmZaSHBmQS13bFJHUG5KR0JLMmpRQkVFeElIUnlxN3ZnU3VQanpyQ1A1MHhYS0NNWjRWOTZPRUpkXzZqTnd5QW03SHR1bGhIMDZ0bkVmajh0WFJQX3VDbzVuNVFvaXlKckRJNmdtdkFQTGlRTnplUnJKNlFSdmR6MUdFd01wdlZFa0xBTkh6cjNYd08tNEdXTUZVNU5LVkR4MjRDWnFsTTZtOGZzVF9NZGU2clo4enFUSVR0T0V4c2pBWG1xem8ycDdZbVY0dS1BTGNILXFoWExLRGZRSno3Rmg5aTRoUXdmZGRKck41al80WFREbHhHVGJJWkNzenQxcmZyOV9PLWpRcXVoQTFLTnpXUkJPZWhnTDV4bmFMTW5iUURGSUpTanJJbHdPTENIWlVYUXRaTFpxY2dvRzV4WDlYSDJNNjhZT1FzNVB4N0xnZHpEV1l0SzYycVM1cWZMTHhqS3M3aUttZ3ZWV3dFN3JFVnUtZDNjVzVsUjhUVko0clZjM0NnZG1BR1JkYi1aUW9nd1V6VWxVbWJWSGVzaVpQVWVPZFJnY0JIa2paRlpVOEdGOE5EVUtzbmxkVjRiLTNCQ1p0LTFfSGJ5TWgzZmp3M2xZOUltZWhqZVd2X2ctdWZ1Vlo2RTdjcFdUUUVhUjFnanBWSHhiVnROMVJHcGE1eTBQdGVUbWY4bWR3SVNhLWx2ZmN6Tk5tOEpsNnd6R1MtMGxPRWI2T3RvTmwweHdYMGU0WGsybXN2U21pY1VSNzYzbVpHZDlfRi1UNkhfSU9GaVd2U1BDdnREMXNSeEZ4TDVUNXlvcXk4bGJNUXRrdW1n?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMioAVBVV95cUxNMXM0d2hyZUtvaFBKZDF6VkEyLUVjTHFNQzdyR1pFYjdIRWI5LU9KY1ZtS3lfV2VyNUtRZGNkYzJpS1JYRFZUOHVCSzdOdmk3VFNkaVRyOFZRZ2ZvamVxTFNBdUJkaTN0RldtNlNuemd6R1pZY2Y0UldKclBYUzlOOUF3RTR1ZlpKbWNvel9ldzZaZUtOY2p2WGI2Z3BvOFdNNDRCNnFuZTM1My1MZUsyZnRFOUhDX3pIN1FwMzRMUWpaMHN2YWxvdGlTVkFiUEsxSVNWQ1lIV3Q1SjZIU3cwSWQtNGtYc2s3NFRrN3RmQm1VX2tXdlp6NHo0NjRldmhwVUdfdG90MFlXWGNjX184X1JFOVpIN0VqeVoxT3hYU3VJS1BKLW1XLXFmRVBfVE1wcVpmbGVXLVIycEVpMlRhRy1idVdIZmpmOHdqY0ZUVVNQanhaX2VMQjlYeEtGcmZOMXlWcGJtTFJxcGk3VGFjVlAxbkY0VFJSSDY0RGJpQlhLMW94Qi1nSDlfUVoyRUs0UzF0Slh2SWdzU1ZXVDRmRTctQlVxZDIzdHFENjJzZTVpY3pfY2wyOUE5YWh3T1ZlQkR3aklVTGhCVHR2RGlydHUzYndheDhZejlrTjM4WVdHUGRpckg5ZXRPUkhDWWozM0lXZTlvS2xhN0VUeXAwMy1YWjZaWW5vcGFqZ0k1ZWpnVFlPc01rWFVLVnV0Y0hDSHFGY095Yk4zeHFhN2ladE1waVZwMjVEZW9yMlg2bnBJd2hBUXJ5c2ZoYTlVd0wtZENTdUFrNnRjRUwtY3I1QlZ6N1Z5QWJVZzhJaEtKeFNWODBvcUgtbHdoNnFIbzBYdHN5eE9NNHVLNjE4XzJfbmNaelNIYTAwWFJpN09iRFLSAaYFQVVfeXFMT2U2cV8wbTRXalVhbFVtNS04eVJmdWZDejBrQ0RLM2VtaXJuT1BQek1namJoYjV2cllzbmZaSHBmQS13bFJHUG5KR0JLMmpRQkVFeElIUnlxN3ZnU3VQanpyQ1A1MHhYS0NNWjRWOTZPRUpkXzZqTnd5QW03SHR1bGhIMDZ0bkVmajh0WFJQX3VDbzVuNVFvaXlKckRJNmdtdkFQTGlRTnplUnJKNlFSdmR6MUdFd01wdlZFa0xBTkh6cjNYd08tNEdXTUZVNU5LVkR4MjRDWnFsTTZtOGZzVF9NZGU2clo4enFUSVR0T0V4c2pBWG1xem8ycDdZbVY0dS1BTGNILXFoWExLRGZRSno3Rmg5aTRoUXdmZGRKck41al80WFREbHhHVGJJWkNzenQxcmZyOV9PLWpRcXVoQTFLTnpXUkJPZWhnTDV4bmFMTW5iUURGSUpTanJJbHdPTENIWlVYUXRaTFpxY2dvRzV4WDlYSDJNNjhZT1FzNVB4N0xnZHpEV1l0SzYycVM1cWZMTHhqS3M3aUttZ3ZWV3dFN3JFVnUtZDNjVzVsUjhUVko0clZjM0NnZG1BR1JkYi1aUW9nd1V6VWxVbWJWSGVzaVpQVWVPZFJnY0JIa2paRlpVOEdGOE5EVUtzbmxkVjRiLTNCQ1p0LTFfSGJ5TWgzZmp3M2xZOUltZWhqZVd2X2ctdWZ1Vlo2RTdjcFdUUUVhUjFnanBWSHhiVnROMVJHcGE1eTBQdGVUbWY4bWR3SVNhLWx2ZmN6Tk5tOEpsNnd6R1MtMGxPRWI2T3RvTmwweHdYMGU0WGsybXN2U21pY1VSNzYzbVpHZDlfRi1UNkhfSU9GaVd2U1BDdnREMXNSeEZ4TDVUNXlvcXk4bGJNUXRrdW1n?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "5e6d6c95b9e8",
    "title_ar": "استعدادا لمواجهة أرسنال.. مبابي يعود لتدريبات ريال مدريد الجماعية",
    "published_at": "2026-12-08T10:56:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMilARBVV95cUxNVGplVkNhak5hbG16aVFRSGpGa3l6cDVMMXVFb0VabzBFM1g5VmRybWhJY0UxbkRmamxnZWhTRTBnQVdVenZOMjgycVZZZXRobzZEQV91cXJlT1FCYU5scE9TeV85MmdyTEhTM0V0T3ZkU3E1RFBEMlBYNndwQmxvbWRQRHhJbk1mVE5pZExSSEx3bFRNR041SFJLYUlDYkpPZU1IMHdKWW1jdTlyOENucTRNc01XZHFSQjRJeVFIQ1doWVBiMHRpM3Q1Z2hGLUVRRGVWMmphT0VkRGpXSDVuMFFCdUwycmV0X2VwQnI1azNfT2JsaGFPR2w0NEFlaU9BVDVST2o1b2F3TEJPdnFkRmIxRVlfTkZ3Sy1RUzdGamg3NFZ2c0JWbmdGSnNjZlM2cnR0ejBUWlZWUzNHellaMGFCOHRHUHFzbGVJSjk0VVNIVHpDLUxyWDJVRDY1Q1BJRUNjdy1FeFBRVGlONHBPck1fVmIwZkw5S3ZvTnVxazA2TGFZV2pDTzFzX21WbFR4aldfeTJGNjNmVnN3bUxYbVgtc25CNHNEYVlYTXUxTUtmNlBsVG1RX2JyNWczZ1dVM2NRTTNFUDdhZ2JhVmd2dWk5Y182cEJTR21LZEstWDJMaDJxaXVJX2lPMWlNeHlaeF9LMmJlZUdmVDJKSTRZR19wMmw4enROdWJsRERnNjRFT0Jq0gGaBEFVX3lxTE9aemRQU0JqTGk5LTE3WXZTT3JpMVo1QkJFR09YX0MtLWFwdGRFT2lZWnA4Rl9ia19ORXBsUkhoakl0bUZ2OHViNkN4TVZiay1JQVh4YUx2TEFFZ3BLWE52d2hMeWVSVUhtdjlKaTVlTzE4NFZVZXdmVFl6TzBjcXh3LU55eXRNanpsQ1hMYlhjZWlJeGFUWF9LbmVBbExKamhvR1NsczlEekxNdHVuNGRPeTVULUZkTlo0dEswY1ljM0hBaVUwS28xdjlTWWtGV0E1QzNrTkZKUnZydUhaTEZMUElfZ1pFR0UtVkFPUnE2R3dwckZqTnlWbXVjRmdzQ2RVWGIzWE5FdUNkZDhCdkQzVE4zeGQ5UzZHUGNGbFpqU2xtbE9id2RDVHVXUS1fUTQ2QkpXM1FrWm9ucUZ1Yk9YMXNGVS1jS2J4ZkVfLUNncHcyV3BqWGdrOUtXUHRFRFMtSVZibUQyM3JmbUtzdUtGZFVUUjFCejlLSFIzREFUY2xTelNtS19aSXpPZ2o1LU8xZTNOY0tCOHVramZLdGpVa1VBN3pmSV9XOGdOWFlRZ0VVU1Fqdzh4elBjU1pSOVZNbE5uLVA5d21mQWI3QWdTM19sVDNlam1ReGd6NVVsVElCZjZjclkydFJFS1lldXczbXB3OV8zTExtb0llV3pHUk5iTEZzdUdGZ3RFaEpRMUgzQTRWTzNUYmc?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMilARBVV95cUxNVGplVkNhak5hbG16aVFRSGpGa3l6cDVMMXVFb0VabzBFM1g5VmRybWhJY0UxbkRmamxnZWhTRTBnQVdVenZOMjgycVZZZXRobzZEQV91cXJlT1FCYU5scE9TeV85MmdyTEhTM0V0T3ZkU3E1RFBEMlBYNndwQmxvbWRQRHhJbk1mVE5pZExSSEx3bFRNR041SFJLYUlDYkpPZU1IMHdKWW1jdTlyOENucTRNc01XZHFSQjRJeVFIQ1doWVBiMHRpM3Q1Z2hGLUVRRGVWMmphT0VkRGpXSDVuMFFCdUwycmV0X2VwQnI1azNfT2JsaGFPR2w0NEFlaU9BVDVST2o1b2F3TEJPdnFkRmIxRVlfTkZ3Sy1RUzdGamg3NFZ2c0JWbmdGSnNjZlM2cnR0ejBUWlZWUzNHellaMGFCOHRHUHFzbGVJSjk0VVNIVHpDLUxyWDJVRDY1Q1BJRUNjdy1FeFBRVGlONHBPck1fVmIwZkw5S3ZvTnVxazA2TGFZV2pDTzFzX21WbFR4aldfeTJGNjNmVnN3bUxYbVgtc25CNHNEYVlYTXUxTUtmNlBsVG1RX2JyNWczZ1dVM2NRTTNFUDdhZ2JhVmd2dWk5Y182cEJTR21LZEstWDJMaDJxaXVJX2lPMWlNeHlaeF9LMmJlZUdmVDJKSTRZR19wMmw4enROdWJsRERnNjRFT0Jq0gGaBEFVX3lxTE9aemRQU0JqTGk5LTE3WXZTT3JpMVo1QkJFR09YX0MtLWFwdGRFT2lZWnA4Rl9ia19ORXBsUkhoakl0bUZ2OHViNkN4TVZiay1JQVh4YUx2TEFFZ3BLWE52d2hMeWVSVUhtdjlKaTVlTzE4NFZVZXdmVFl6TzBjcXh3LU55eXRNanpsQ1hMYlhjZWlJeGFUWF9LbmVBbExKamhvR1NsczlEekxNdHVuNGRPeTVULUZkTlo0dEswY1ljM0hBaVUwS28xdjlTWWtGV0E1QzNrTkZKUnZydUhaTEZMUElfZ1pFR0UtVkFPUnE2R3dwckZqTnlWbXVjRmdzQ2RVWGIzWE5FdUNkZDhCdkQzVE4zeGQ5UzZHUGNGbFpqU2xtbE9id2RDVHVXUS1fUTQ2QkpXM1FrWm9ucUZ1Yk9YMXNGVS1jS2J4ZkVfLUNncHcyV3BqWGdrOUtXUHRFRFMtSVZibUQyM3JmbUtzdUtGZFVUUjFCejlLSFIzREFUY2xTelNtS19aSXpPZ2o1LU8xZTNOY0tCOHVramZLdGpVa1VBN3pmSV9XOGdOWFlRZ0VVU1Fqdzh4elBjU1pSOVZNbE5uLVA5d21mQWI3QWdTM19sVDNlam1ReGd6NVVsVElCZjZjclkydFJFS1lldXczbXB3OV8zTExtb0llV3pHUk5iTEZzdUdGZ3RFaEpRMUgzQTRWTzNUYmc?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "f0b48d9fad4b",
@@ -1378,7 +1412,7 @@
    "published_at": "2026-12-08T10:50:09Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMingFBVV95cUxNSVBPd3VEaWxwZThRSFhjS2VzaDBtYnRwNWE3NEpacmZVcnozT0ZHRi1tcGVDM1RpZlNmMTZERDRiT0JXNlYtSEdrOVFob1J0Qm9PNEtta0tqNE1CYWl2MXU0aXJXUndxLTEzOGRjal8yTzNyTDlIdEpla2RCcm1GVmZ3RDlWbENQaGN3Z2hnUU1qMEVWZWlhRmJxT05zZw?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "34451e0a4e7b",
@@ -1414,7 +1448,7 @@
    "published_at": "2026-12-08T10:43:49Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMikAVBVV95cUxOSERrQmxkcGt4cFNINFB3MHNISmFfTHNQbkxUc1R2d3ItYWtKQ0JhNmJOVUVsNWl4NDkzMGpIWnpHTEQtTXc3elR3N3k2X1BxRHRHTWhEcXh2TGhDOTBhMkNCZ1p6Z2FGdG8wTEludGhCbWJ5dmVtTWkxR3FBekdDaTJrUDY1VTBXQzAwa2s2WmFaTVhTSFNFQ25lWGM2OUwzdjlSb09ZRm9yNm5LRU1Bel8xSjllZXMtT2h3S3dqcnVGbWN4RWc1OG44NFRhdzJ2LTNSZi1OV1VQOTZwdnNEaUYtUFRPRnBTMVhyS3BuQkhXWUNNeXJPdkRPX1ZiRkRrdU9LQTZJa1BMOE9VNzJjeXhpRW1QRWdEZ3ZBNG9EU09fRlprbnI0b09vZm05NHh1eFVZTXpEcW0wSDR0UlI4R3ZSY1NKUTNnUzBScDVMQ3JQay1aZ3JwUGo1a09CR1F6bjlsRjJGY1NiV3MwMWJGMzBoOW1wbEI0TTBYZ3VVN2ZwdVJzUDFfOXBqSC11MjQ0bmJmeXhvTzRTOHpQNVQ1akF3RW9kQl9lSEhEMFcxWGNPQXlrWlJ5M1RRVEFCYlRjam5qMFBLQkR4UUg3Vy1zdXFsbDR1bnlMT05ZZUNURy1oR2NCMjQ3V0dfSVAxYkgxRnRJbUFmWGR1ZVc2dzVVRlZXeDlqQUFDNkJRcXM4RmhaZEZERk0tVmZzdFpfRGdNbGxkSTIxTjRKZHlXZnppT0hETElJbVFpTkdSeE5JaHFSdmlFLXVqSGF2TXF5bWNGUDJUUkpWUTlmaHNNa0NRY0pJdnk4cjBOdW9Pd2diWkU1ejltS3Bsd3dVVUs1cTdXc1FCRVVVS3F2WHRkZVhmWg?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "160b67f9b990",
@@ -1437,7 +1471,7 @@
    "published_at": "2026-12-08T10:42:55Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOMmxLTVAyYWxoMDVOWXJibExJekhLSTFKd0V5N2ZBRm51aV9GVDhUUUpmNng4NmtyYkNubkxuNU5oeDNablh0N1puZHdfSXlBU1lIQkJFVG82OVhCTUxLYnplZm1zRHRlaHllNlNGR3g4T0pTLTJiRm95NWxmYkpuVFFhMVNHWnVpbWRQZWdHbXhVNk16QzNKMHg4WWRHQUdYWVd4aVA3dw?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "79de64770a1d",
@@ -1454,19 +1488,20 @@
    "url": "https://news.google.com/rss/articles/CBMigAVBVV95cUxQYlgwa3lHQzhUZl9FSmtzOFFlTS0teWR5VzI0eXBIdk10QzBGWTlQS2dzWDgta2V1eGYtNFJKUnJQbTUxb3NyTXg5OHZJWGRKWkx2MHpwYnhGUk4tdjF1Q1Zad05Kd2QwWGw1VlZpSmVONnZWdWZmOFc2emxTb3h6Z1VERmNwSXNZVktWRUZXVTJ2Z0FUT2k1aFVQTFpaWV9pZVRzcmJQWkZaLUUtdGF3ZElCM1ctbzB1UHNtX0l2VkVfbWxUcUNqQ2FMOTZaNnhsM0tXalJiVHI2MERzTUZzTy1DU0xqUVg3M0Ezak5ucVhYWGx0RGtKQnA1Mmw4WS1PdUNCRnpIeGhBTS1EX1dKbmFFZHY5TG1qWDI4by05RDRMZDVVaVJEeGQxUGZoUUpuVjN2bnNwaUFZZkxlbVVWR1VKVm9VY1JyQzlkOHlLT29rUUgzcHd5SVB1SXh5S1ZFbFktdlZYRWVXM2IyU1BJQ2MwRlI3MXdZX25SMmVKLXk4UmtGSHA5RGd4NGExLTlOQ1E1WTZ4Rm9tQ29LWHVoaDR3SkV3WXBxV2NUcWNKMFg0MG9DdUg0MkFfUE9CMjRBcV9QNkd6cURnQURXVDg2LXdjYk1ZN3dKT0hXU3lGUlpDZ21XUDdVOFlxc0l2UHk1R0UxN0VjTHdlY1RSa2J0OEF4V2dmSDFXNl81WnNPbmhxYU1DTlJNdnpjaGh1TGsyMXp5RTF4RUozUERsNG9SQmRFbkJnV0YydGlyaU81dkFVZThOd1NZcEs4bUlPc3ZiY29BMHRvWFkxdGVnVnlfVy13bWtxSG9mZGxMN3BoQk83S0ROVG9wcXN1VEJaeTlj0gGGBUFVX3lxTE04aGhfOG5wNUNPMVptR19jQmRhd3Q3Tnd0ZDhEZ1NjYVlMMmI0ejl2d25FS0hwUzVHLWQyRnVvV19WLURJR0liYzR0LXRxOE5KRUFuWUxyUS1CbW02M1Q2Rm02cDdLZzZTVXRSdDZkbkdiZDFOLVE3anR4TjFjQlp6U2NmZWZCRnZrV21lUE9SZnlmbzd0UkN2RmpjMVF5eTdyamI3eEhWVDd1ZTJtbFZMbFdlS1BycWhtSUM1TFJ3ajBuVkh4b2tUYjZxLTNoemVGbnVQWWtCd3BUaUYtRGt0STdZSUI2SWZnQlNtdGxIUFVlZmVzaW8ycTVlNTJqalJRWmRTRHJKNEtQQVBnMk5PWEw5eVd2Y0c0YmxwbVNWMDQwTElaa19OcU5iMU5KSlRQNFpkWnF5aEtseTZlTTcxN3VTQ1VFa2lFdFpYN1RnVjFLUmlLRm1GTzNSQjAxTmlVZkFBLTZaeDQwck1TWldRTHliM1RHaG1yZlJiNTcycWxsaXpkNWpOak04Yll2VGtlYTVBM1pVaVoyTE4zUVhjWmlicWxjVU8yLW8zTUpPN1NtbHBlcVVXb0tUSXdacWtTR05FckFMVG1malZmR1VyaFF6eG1kb242QWh5bzgxNHVIRzU4RUo1VVdzaDJRdTZNaWloMVdrVlZtNU9xM1REYWhUZmRQWDFBTE8wLXptcHZraTU1VHE1QWNuU19ISmlka0loUmJKMmRaLVJ2WkYzYzNfbmZvdFBBcFpLeloxb3MxdXZ2Tm1pUFc1NmcxVVFTWlpvT1dNZmVSLWxWSF9NWjBReGVhRVZiWEQ4Y3VSX204YUpqWEYwZ3dxRmtQdG1PS2FpOUE?oc=5"
   },
   {
-   "id": "73c120329727",
-   "title_ar": "أبرزهم اعتماد الميزانية وتعديل نسبة النادي في الشركة.. 9 نقاط في عمومية الزمالك",
-   "published_at": "2026-12-08T10:40:15Z",
-   "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMi4wRBVV95cUxQdUNCV1BkdTlDZDVRQUk2ajBYUUJ6eGZ6Y1ZseEZDNlZURkQyVkhRalBneGxlQVRpTXEtX0RmUW1rODJ6UURnem82YXQ1NnIyNi1QdGhTTXRRR2NRNG1TWWdUMWdLQ1ZpRkRVWEpqcGJCVV93dkFFZHRJVTg1T2hXeTRCMmhWWEZQa1J1YWYxY2tfUE5xV1RQS1VzSXF5TUItY1JTLTlpR3NCOHlhMVhWMkZqX01YRFdrcWc5dUJaQkdUMWZrdUZCZ2tnUHl2MDdBTEJVRTFlLUdWeUpUdW02b2xaTjE2YnBlcTZiWWh6aV9QZzlpTDBEZzVfYzlRcE11MGVOSHhycU1qcmRSZnYxTXhqUThrc2ZZSnZZSTUtUWVldzVOOF93emVCMmN4TWFPdWFGM3l5SW50MkhBY0NFVjctdDNfYkFFUjg5VVN2b0QwU0o3ZHVuXzNuNnY3V2RtMUNLVDNtbW1OZ2Rjemo0LUN2b1VtblQ2U1RBQ1l3YV9mb3ZQdGRXd1ZOV3ZLU3k4enZwN0RxZ1Q4Y0JNODJYUXJFNExNa3lFQXAtMzA5c3hZcHM2OWNYVHl2OWtfbk1PQXVyZEd0M0pHLUVJajBFWkdYdndyeDJrMk93YWJsQ0NBaWFPRlB6SF9TTklXTGt6YzRYckJiMEZuTDNDWHA4TnozVVVtZzB1SmxKLXp3ZHBNVnlxV0haemI0QUJGZWtLZHFMRmdCQ0tQR2ppSHF3UnZFVW9nbHdSc2pYUTJNdnZNRXA4QmdwSHpqREQ1NFA0UDloNkdDUXkxWnJURkF1X0JnY9IB6ARBVV95cUxPMXVINVNidDJYaXV3MkRsS3llNFBlY0ZjLWFLdEhkcXd6eFRsdW5GUFZUb0FCcWRDZWVpeF9qSVU3NnFiRi15ajNmWUdzc2pISjRiZmtWZE0xVlBEN3Y0VTdtR2ZvOGcyY0M4VGN5cHhMWXJtZFJnbXZELVEzazZQVFd6SmRlYmV1UFEwMHNPZktqN3h4QVZ4dzB5dmJPd2VqeHRybm44ZUs3LXQtX1dnTGRZdERqbG1qMzZpWURhd0NPel95UW5RSEFRUmJ0WEt4VTNMUU1PS3BrQVc2cWM0cmZDZzJEeURTZG9FTndNcV9KQllwdHZjaGpfS0lrbEZJbFI1UXpkUVhsU2ZNa3Z1N0FVczRYU1ZyaXB5SFhNM2IzM3hscUNlT0hrekF2d2x3cWpic1ZEMV9JcklKM1RfcE1FV0h0cXhHakVyS25WanA5LVR4OU5QcXNvbnlQUDBTLVJ1QVVLaXNSeE5RbXo2cWJTYk1rTE9XMFNkZXJ3RmVON29YWXllVXdOd0RJRnY5SmNyNkhuTnlnVkNLRWFqYzBMZm5LdFBmX09tWWx1Y0xzQ3kxRUJYaWlBN0IzNFZzdzBBZ3FfRTcwcWRXb3ptNWVZRU5QN0lyZUNNLS1fQ3p0Z0hXcVY3SS1mM1RRLTlNTVp5RVFvdlM1OW1KMHBlOEtEYzdzYV9MekJkSkdOb1RGMkRzRWItU1lUNDE2R1pQcnlMUm5CMW5HUzJwTHZrR3E4a2tQYmhRSjV5dGpSbFpqaUhXS01HMjlJNGFFNzJTSngxQlpFU3U0TS1QYlVQWVBxbFU2Nk02?oc=5"
-  },
-  {
    "id": "ca8430dd396a",
    "title_ar": "طلعت يوسف: أنا مع استمرار سامي قمصان لنهاية الموسم مليون في المية، سامي قمصان عارف قدرات الفرقة...",
    "published_at": "2026-12-08T10:40:15Z",
    "source": "Ahly_News72",
    "url": "https://t.me/Ahly_News72/174400",
    "body_ar": "طلعت يوسف: أنا مع استمرار سامي قمصان لنهاية الموسم مليون في المية، سامي قمصان عارف قدرات الفرقة، وده الفرق بينه وبين أي مدرب أجنبي ممكن ييجي، هيبقى زي اللي داخل أعمى وماشي بعصاية، إنما سامي الدنيا منورة قدامه وعارف كل لاعب وإمكانياته. تغيير زيزو بين الشوطين، وعدم مشاركة إمام عاشور في الماتش اللي فات، ادوني إحساس إن سامي في طريقه لإحكام السيطرة على الفرقة. سامي بدأ يبعت رسائل غير مباشرة للعيبة: خلي بالكم القرار عندي، ومحدش هيلعب إلا لو كان يستحق فعلاً، صغير أو كبير."
+  },
+  {
+   "id": "73c120329727",
+   "title_ar": "أبرزهم اعتماد الميزانية وتعديل نسبة النادي في الشركة.. 9 نقاط في عمومية الزمالك",
+   "published_at": "2026-12-08T10:40:15Z",
+   "source": "filgoal",
+   "url": "https://news.google.com/rss/articles/CBMi4wRBVV95cUxQdUNCV1BkdTlDZDVRQUk2ajBYUUJ6eGZ6Y1ZseEZDNlZURkQyVkhRalBneGxlQVRpTXEtX0RmUW1rODJ6UURnem82YXQ1NnIyNi1QdGhTTXRRR2NRNG1TWWdUMWdLQ1ZpRkRVWEpqcGJCVV93dkFFZHRJVTg1T2hXeTRCMmhWWEZQa1J1YWYxY2tfUE5xV1RQS1VzSXF5TUItY1JTLTlpR3NCOHlhMVhWMkZqX01YRFdrcWc5dUJaQkdUMWZrdUZCZ2tnUHl2MDdBTEJVRTFlLUdWeUpUdW02b2xaTjE2YnBlcTZiWWh6aV9QZzlpTDBEZzVfYzlRcE11MGVOSHhycU1qcmRSZnYxTXhqUThrc2ZZSnZZSTUtUWVldzVOOF93emVCMmN4TWFPdWFGM3l5SW50MkhBY0NFVjctdDNfYkFFUjg5VVN2b0QwU0o3ZHVuXzNuNnY3V2RtMUNLVDNtbW1OZ2Rjemo0LUN2b1VtblQ2U1RBQ1l3YV9mb3ZQdGRXd1ZOV3ZLU3k4enZwN0RxZ1Q4Y0JNODJYUXJFNExNa3lFQXAtMzA5c3hZcHM2OWNYVHl2OWtfbk1PQXVyZEd0M0pHLUVJajBFWkdYdndyeDJrMk93YWJsQ0NBaWFPRlB6SF9TTklXTGt6YzRYckJiMEZuTDNDWHA4TnozVVVtZzB1SmxKLXp3ZHBNVnlxV0haemI0QUJGZWtLZHFMRmdCQ0tQR2ppSHF3UnZFVW9nbHdSc2pYUTJNdnZNRXA4QmdwSHpqREQ1NFA0UDloNkdDUXkxWnJURkF1X0JnY9IB6ARBVV95cUxPMXVINVNidDJYaXV3MkRsS3llNFBlY0ZjLWFLdEhkcXd6eFRsdW5GUFZUb0FCcWRDZWVpeF9qSVU3NnFiRi15ajNmWUdzc2pISjRiZmtWZE0xVlBEN3Y0VTdtR2ZvOGcyY0M4VGN5cHhMWXJtZFJnbXZELVEzazZQVFd6SmRlYmV1UFEwMHNPZktqN3h4QVZ4dzB5dmJPd2VqeHRybm44ZUs3LXQtX1dnTGRZdERqbG1qMzZpWURhd0NPel95UW5RSEFRUmJ0WEt4VTNMUU1PS3BrQVc2cWM0cmZDZzJEeURTZG9FTndNcV9KQllwdHZjaGpfS0lrbEZJbFI1UXpkUVhsU2ZNa3Z1N0FVczRYU1ZyaXB5SFhNM2IzM3hscUNlT0hrekF2d2x3cWpic1ZEMV9JcklKM1RfcE1FV0h0cXhHakVyS25WanA5LVR4OU5QcXNvbnlQUDBTLVJ1QVVLaXNSeE5RbXo2cWJTYk1rTE9XMFNkZXJ3RmVON29YWXllVXdOd0RJRnY5SmNyNkhuTnlnVkNLRWFqYzBMZm5LdFBmX09tWWx1Y0xzQ3kxRUJYaWlBN0IzNFZzdzBBZ3FfRTcwcWRXb3ptNWVZRU5QN0lyZUNNLS1fQ3p0Z0hXcVY3SS1mM1RRLTlNTVp5RVFvdlM1OW1KMHBlOEtEYzdzYV9MekJkSkdOb1RGMkRzRWItU1lUNDE2R1pQcnlMUm5CMW5HUzJwTHZrR3E4a2tQYmhRSjV5dGpSbFpqaUhXS01HMjlJNGFFNzJTSngxQlpFU3U0TS1QYlVQWVBxbFU2Nk02?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "f9376ed4b220",
@@ -1482,7 +1517,7 @@
    "published_at": "2026-12-08T10:38:34Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPSnVRRWdQMWEtVEtOYWdGVGQtdVRHSjNubzhZRXJEQkRJaDVXdDVBVXdlclVaUnU1b29vRUZSXzBYWWpNY3FnTXYzTnMyT0stcXhfd3FELVMtVVltSkUyQVR3N19mZnF0Y1c4LWIyS3o2YnpyV1dyd2JRYldtdFlLT002VWpTd0ZxRzBRRGpHYWN1N2htby00RVJybXRiRzFGZEZrZmdRaw?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "1cc1df0666e6",
@@ -1524,7 +1559,8 @@
    "title_ar": "عودة بعد رحلة طويلة.. صنداونز يعلن ضم بيرسي تاو",
    "published_at": "2026-12-08T10:27:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMihANBVV95cUxQSEtjR0lac0pkT2tPdXh5Y0xVOUV3c0syM0N3VlJ2cV9LN1d3aEU0LVBvVHJqUE9JX3RVSENSSWtRaU1ndVZqYVY3WnRWN25BSWFWZmVfM3F4S0IzQ0dOdXRsQWNBb1ZYaXh4bkJhWE1objYtYzdJdmxpc1Q3bDJ5Mko1VXNrUDFQLU5ZNFFfb3lGTGVWdGRuUUJNWXlBMy1YRjlXTGpXeGE5UlBXWlVSOWprMnRFLWZGV1dtRE5sQ1p6OHBuYnBuam5RZUtKNDUwWEs5VGI4RmJDMldnek9rYkpNQ2JWNVdEblJUR2g3cVdIem55MTVqNXBjVG50YWRsNFRyVDdleVhaa3VyYkN4T0JtR3Y4cFNoT2NKZHFwWkRiSmpoUi1FMkRZTHBwYUN3NlRGcGlPX1daUi1XM052ZE1sZE9WdGQ3N2RPNGVnMFg2ekZfSDVOLXZsTmlVXzVLWTk1WjNhcW1yUUNtbHN3SDRQazFCTGpMZk8tLWM4RndxZGd60gGKA0FVX3lxTFB1MzhUSjhzUkxEQkZISzkzRDlwTWFXMFBnQ2RSclR2bDExanlod1RKOFptM0JPbjAxdWRHekl4enM0T0w1Mjh4QVVoRmU2d0NuYmJSbHNkX1ZNbDFFNk1tSFEyc1JEY2ZEZ2NuU2Z4RXZLbHRmWlN6Y3hpNWt5MFFzeDNJX2VNLWJSMWJHaU1yVU4wTk0xQzZHVWNjNFE3RTVIakt0R1ZSMktxMWFXaVhjN0p2RnZacXg4SkJ2VnQ5aWNXVzVQdlV2dWFlWE5sbVhfMnQ0NXNMQXFZMVZ1a05OVVBVdWVYT0FMWXZCYW5qRkhvV3BmZTBJX0YxcXFuYkgxQ3NjMWxCTjR3em4tbVRydkRKRF9VaktZMERhYnpzc3B6aFV0NXJ6aHE1U0MzbEFJemdnNTNNcUUwSmRRWWJnZTFqdHN6TFJHbUhzMmw5NDk5eDJsU1l4Z3gtRXdaazJGWEFiNnZxYWVIcEg5TGt5cHREa0ZiRVZkRXlkRVI3NEljcFZYeVR1UFE?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMihANBVV95cUxQSEtjR0lac0pkT2tPdXh5Y0xVOUV3c0syM0N3VlJ2cV9LN1d3aEU0LVBvVHJqUE9JX3RVSENSSWtRaU1ndVZqYVY3WnRWN25BSWFWZmVfM3F4S0IzQ0dOdXRsQWNBb1ZYaXh4bkJhWE1objYtYzdJdmxpc1Q3bDJ5Mko1VXNrUDFQLU5ZNFFfb3lGTGVWdGRuUUJNWXlBMy1YRjlXTGpXeGE5UlBXWlVSOWprMnRFLWZGV1dtRE5sQ1p6OHBuYnBuam5RZUtKNDUwWEs5VGI4RmJDMldnek9rYkpNQ2JWNVdEblJUR2g3cVdIem55MTVqNXBjVG50YWRsNFRyVDdleVhaa3VyYkN4T0JtR3Y4cFNoT2NKZHFwWkRiSmpoUi1FMkRZTHBwYUN3NlRGcGlPX1daUi1XM052ZE1sZE9WdGQ3N2RPNGVnMFg2ekZfSDVOLXZsTmlVXzVLWTk1WjNhcW1yUUNtbHN3SDRQazFCTGpMZk8tLWM4RndxZGd60gGKA0FVX3lxTFB1MzhUSjhzUkxEQkZISzkzRDlwTWFXMFBnQ2RSclR2bDExanlod1RKOFptM0JPbjAxdWRHekl4enM0T0w1Mjh4QVVoRmU2d0NuYmJSbHNkX1ZNbDFFNk1tSFEyc1JEY2ZEZ2NuU2Z4RXZLbHRmWlN6Y3hpNWt5MFFzeDNJX2VNLWJSMWJHaU1yVU4wTk0xQzZHVWNjNFE3RTVIakt0R1ZSMktxMWFXaVhjN0p2RnZacXg4SkJ2VnQ5aWNXVzVQdlV2dWFlWE5sbVhfMnQ0NXNMQXFZMVZ1a05OVVBVdWVYT0FMWXZCYW5qRkhvV3BmZTBJX0YxcXFuYkgxQ3NjMWxCTjR3em4tbVRydkRKRF9VaktZMERhYnpzc3B6aFV0NXJ6aHE1U0MzbEFJemdnNTNNcUUwSmRRWWJnZTFqdHN6TFJHbUhzMmw5NDk5eDJsU1l4Z3gtRXdaazJGWEFiNnZxYWVIcEg5TGt5cHREa0ZiRVZkRXlkRVI3NEljcFZYeVR1UFE?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "b339abe155b6",
@@ -1539,7 +1575,7 @@
    "published_at": "2026-12-08T10:23:03Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMiyARBVV95cUxPUGQyaWcteGFBWE9aUEs2aThEeGIyVlp1cnVCRXlEeEVrMUtqTnlPTmpyekxJQjlXUnZXemhoMVpZbXpqYUIzek9RX0dHeUQyS096OFdkTWF0a2ZRTWpfYXBKWDQzTVJYNFFEcENOUmRwbXhfVTEzYUJSZzljaXMwRjJ1R0xMQVhMMGtXSDBpcFluVGdkV256ZFo1Wkp2Tm9VMFg1djZWbmU2NGxSZzViemY1c2JjRWhXMjNJQ2N4QWZBclBrekxIaG1VZkVRX2xWTVBlVFJjQThHWUtTLXZiMHhiNGlqT2EyWWRWZzlhOG83NE9BbGRIbEplckRXWUFtbDlaUFpQMnoxWkd5aWRmSlMxMFlJSzZuYllfellUNGY5U1pKcV9HcU1mQXZmZ09fNy1kMVBfS2dKQmJocmZwNEF1M20wZVdFMjZsOFRHUmRhSWxHbGttUlZOR1BqT08yNV9JbnZnOVo3UnBGQzcxMUJUekpTbU1ld2Rtc2RlM3lJaFU1OW0xLWhXMzRFbEFmbjhlSk1RUEYtUXZsVHZTMnVKY18xS2JJUWZlWDN0a21fUGNueW00cWNwalp4X01NWFlSRFJDd3djMjlSY1JIMF8xRnhfWmczZUtKTC1kNjBlMWhvdUR3VWRhWl9vUnNlLVJ1Q1NvWWZsUWpkbTQ0cGM1enNYS1dIaVQ2eVhxc25RNm1kSWNteTl0Qlh0elpBNHVaUFlibUxkZTVncjZhS3psT3U3dE5lOUVaazN1NGIxOXBfaEhBTA?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "ce4735bc119a",
@@ -1597,7 +1633,7 @@
    "published_at": "2026-12-08T10:17:46Z",
    "source": "Arsenal_Arabic_Channel",
    "url": "https://t.me/Arsenal_Arabic_Channel/114533",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "caace2e3f705",
@@ -1663,7 +1699,7 @@
    "published_at": "2026-12-08T09:27:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/ياسر-إدريس-وآية-مدنى-يحضران-عمومية-انتخاب-رئيس-اتحاد-اللجان/7647385",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "037c35978f35",
@@ -1672,7 +1708,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164813",
    "body_ar": "برشلونة و السيتي تاريخ المواجهات المباشرة. 6 مباريات. 5 انتصارات لبرشلونة. انتصار واحد للسيتي. 12 هدفاً لبرشلونة. 5 أهداف لمانشستر سيتي. برشلونة فاز بجميع مواجهاته الثلاث على أرضه أمام السيتي. هذه هي المواجهة الأولى بين الفريقين منذ 10 سنوات.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "ead53a0e2cca",
@@ -1701,7 +1737,7 @@
    "published_at": "2026-12-08T09:58:12Z",
    "source": "GOOL53",
    "url": "https://t.me/GOOL53/5785",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "ad0edb651e11",
@@ -1723,14 +1759,16 @@
    "title_ar": "واتكينز: خصوم الهلال يحتفلون بالتعادل معه كأنهم أحرزوا بطولة",
    "published_at": "2026-12-08T09:54:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMi9ANBVV95cUxOSVAzQWZQVDNqSWk0eEx2UTJoeXRNT1Z1S1lUaVV0TDlSQkRYbmp6UWQtOF9JaXZqdWdHSnhJOVpjbnphSFNCQmMzT2Z5VmY1OV9fLWNzekV4anFPNndQNERJaFhQeTNfZUlxYVhySFBpODlHZTRDTWY2dXhRczBQSGQ2enM5QmlpQ0ZxU1Z5Sy1xa0RFSXNscllZdW00dFhTY2ltWHVadmd1ZjI5WHZzbWVFVDYwRmNMZ2VXUXBMUE1CeGNBM0RHUjdmdUxMLXZXTVlEQ3RjbVF4NUVDYkNlWEFtWW4zTjFhQjRBZU1keXlxVU1PMGdUZ1FCbzFkcXNCRkRMeVpEZDhWTUYtQUVNZGx5alpzNTJpX2o0LS1NNi1oN2k5bzZMaDRzSndUeVFTYTh0bXE4RWxqNHFBSGZyZi1EYV9xOFBDQkh1elczQ0xtQUgzTU9FRTM5bmlWY2w4Q0tlcGc2dkRTYkw0NFNuazQ2MlpkdUZTRHRURlpQdWlHekhsUHMwVngwM3NIQVJsaHhETDhwQTBjZnNMUnpmUmRGdkhvdHctSUlQRG90cHljRGJhMGRqSWhHYmk5d1pjcmJ3eXpUZjFzOUUxMEp2Z2RrbnhaUy1qLUVqaGFncmNSNEtaU1JVM2czZjdxNGhHTFV5NNIB-gNBVV95cUxPNGU4c1d6U2QzNXlkUkhBSzhIc2JrSE02SzhQcG5RY09rNDdJeVZ3cXl2a2JVLUtmNjFGbi1rMUxlLUJuck00V2pFQjUwQkNGUDFrM0dVb0JET3h2TjUweFV3Tlc3cU9ZWElTcDZzXzAyVFkyVEhic1NnbnpJU1dYU2tlTGVLU1JSM2dZUUsxM0x2WHhFM2VubnRWbks0eTBpd0wtXzEyQzdWb2hOZFpLUm9PNkRRMjZ5RXk5V3BQVHI2Q0dUYkl0YjJwQnUyRkx4OGhXb3ljUGVQU29JU1hpT2w3dXBzdGVpVllaMTVVYlJVbWNmRF9jTFFNVjR1M3ZGdTM4SGFnWUd1MFhFMDBTNlJ6ZFR0cmRWM0lZLXBObm0yRkNKdDlFMW1TZk1tem55NkJTd3Y1NDB1ZHU4NG5rb0tUSmZnTXpzX2tRSkd5UTVsNVpHTnZScnZ5bU9ULTBaZWl1VjY3NDV6ZVh5ZVRiREdUNVN1T1ZNcktkZllMNEY2S1l4ZmptSFZ0YzZ6dDNXZVdLVE5rVzBGLVg0RHVEaXVfbGRpV0Z3MDZLWlVuSW5vb3lvdDlFeW93d2RROXZiSkVobnBOZjF2dWZLMVg5T0Z0MGxEaUdYNUg3RWctQzlEYjA5SFM3VUpiX1F4X1o5QjJVTnhGNWZTdw?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMi9ANBVV95cUxOSVAzQWZQVDNqSWk0eEx2UTJoeXRNT1Z1S1lUaVV0TDlSQkRYbmp6UWQtOF9JaXZqdWdHSnhJOVpjbnphSFNCQmMzT2Z5VmY1OV9fLWNzekV4anFPNndQNERJaFhQeTNfZUlxYVhySFBpODlHZTRDTWY2dXhRczBQSGQ2enM5QmlpQ0ZxU1Z5Sy1xa0RFSXNscllZdW00dFhTY2ltWHVadmd1ZjI5WHZzbWVFVDYwRmNMZ2VXUXBMUE1CeGNBM0RHUjdmdUxMLXZXTVlEQ3RjbVF4NUVDYkNlWEFtWW4zTjFhQjRBZU1keXlxVU1PMGdUZ1FCbzFkcXNCRkRMeVpEZDhWTUYtQUVNZGx5alpzNTJpX2o0LS1NNi1oN2k5bzZMaDRzSndUeVFTYTh0bXE4RWxqNHFBSGZyZi1EYV9xOFBDQkh1elczQ0xtQUgzTU9FRTM5bmlWY2w4Q0tlcGc2dkRTYkw0NFNuazQ2MlpkdUZTRHRURlpQdWlHekhsUHMwVngwM3NIQVJsaHhETDhwQTBjZnNMUnpmUmRGdkhvdHctSUlQRG90cHljRGJhMGRqSWhHYmk5d1pjcmJ3eXpUZjFzOUUxMEp2Z2RrbnhaUy1qLUVqaGFncmNSNEtaU1JVM2czZjdxNGhHTFV5NNIB-gNBVV95cUxPNGU4c1d6U2QzNXlkUkhBSzhIc2JrSE02SzhQcG5RY09rNDdJeVZ3cXl2a2JVLUtmNjFGbi1rMUxlLUJuck00V2pFQjUwQkNGUDFrM0dVb0JET3h2TjUweFV3Tlc3cU9ZWElTcDZzXzAyVFkyVEhic1NnbnpJU1dYU2tlTGVLU1JSM2dZUUsxM0x2WHhFM2VubnRWbks0eTBpd0wtXzEyQzdWb2hOZFpLUm9PNkRRMjZ5RXk5V3BQVHI2Q0dUYkl0YjJwQnUyRkx4OGhXb3ljUGVQU29JU1hpT2w3dXBzdGVpVllaMTVVYlJVbWNmRF9jTFFNVjR1M3ZGdTM4SGFnWUd1MFhFMDBTNlJ6ZFR0cmRWM0lZLXBObm0yRkNKdDlFMW1TZk1tem55NkJTd3Y1NDB1ZHU4NG5rb0tUSmZnTXpzX2tRSkd5UTVsNVpHTnZScnZ5bU9ULTBaZWl1VjY3NDV6ZVh5ZVRiREdUNVN1T1ZNcktkZllMNEY2S1l4ZmptSFZ0YzZ6dDNXZVdLVE5rVzBGLVg0RHVEaXVfbGRpV0Z3MDZLWlVuSW5vb3lvdDlFeW93d2RROXZiSkVobnBOZjF2dWZLMVg5T0Z0MGxEaUdYNUg3RWctQzlEYjA5SFM3VUpiX1F4X1o5QjJVTnhGNWZTdw?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "2422f8fe46ef",
    "title_ar": "سكاي: سيرحل في يناير.. دي بروين يخوض آخر مباراة مع نابولي بدوري الأبطال",
    "published_at": "2026-12-08T09:54:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMiogRBVV95cUxPUmZxTTlxM3QxR3EteGpNWnFzeWlmdi01bjBGM2xUUVNGMGphVUlnaUhKTTRHUTZuZ3dJLS1QVlZOMHZjZDl5WGdad1R6TVZsYU9aaU5adElyXzJZWGxqV1JjM0YyOWdBR0MtMUlfM0kweTVBYXZyQ041NWtaeU9NcEp4MEs4dzQteVVKSU42cUdEMVRXVDRhVnlySi1JREpZeWJVMmE4ZDFNTkJIMS1QSkRBUkF1a3h0ejVJc0l5NXVsSTdTMnYwYl9FVEFkNkQ2NklYSThoVGF4MzRWUVpBSmdLYm9HTkRoQnRBUVg4WE1zWW16UlF5cTU3Sms4OEg3QjVsRkxwZllDaEpLMVpWNmhjdFF5em1KVHItTXdld3VnMGRyamZ3M2xJR1MtaVhXMDRiVVR2S1F0d1RTdG9FVWxSY1F0MUw2N09MdllqR0pfZWNxQTFnUmtibVBiLVZfQlAxSndTLXpxcWotMldMX1lmVGF6dkZJWmRRM1lkakE4RThObWZlUGhiZnlpRWM5Q1NCVmNEQW5JNkNneUpobVpmOV9WZlRJTXo0UlRlcU51VmFtek96d2lMZ0ZhNlM3TThTczNhNy15YjRmYzN6Y0d4dEc2VUNZaWctaW5UUjhJNnJ6cGFNQVJJcWpHZ1ZDT0NGbHZqeDdsMmNjVW1FUzRKRjUtMlZxSzFNNk82TzRaQlYtbGNJRkxsc2ZJQzFBeXfSAacEQVVfeXFMT1ZYUmNXOEladnJIY0RUOUpNUVNDVkphQmh3ODh5Z2J4dm1ZcGtjbkN1dXNBSW13Nl94M3BWYlFPdU54WFFIQlVLUGNuOTVkWDhPYktSV082RElHbXk4NXdVWFF1bTU5WFJvWnVrUXB2bHRxc0RIWGhsOU1TU1NBcE00ZjIxcWtJZmN0NXRGVllwdWNBWUxrWnV5a0JQSlBtQWhiU19obHBaRU8zVXh4bnhnVVZDTTVzV2tvYXpVNVB2dGJmS3pkRmpJQ01icHg5STBkUXN5LTNRbTJ0NV9lNm5FTjdvR0hBRG1LT1hzeFR2NTlDbmJlNjExRC1nbUFGVERmOXk1OW9rQVVueFVBT0VBUzhVV3VkN0hPTlB5YnVMVGJSa0VmM3lPRG44cTlqTkVRYkRZSWtDeDN3ZjI5dTB6NnYwcUt4Mnp6eVB0eXE1dnVXXzFQaUtWcTNMbVFOX0h4TlpDTzAzUDJ2dnBwRDNER2JpVDZZeTJtd0ZnYU9MdVJJYjExQngxUEVVRHd6Rm1rQldZT0NBQVQzU2Fna0JfQzFlTGdhN0lob1d0NzYzQ1d2RUJVMUwxSkRqSk5ZcDY1V21ESHVzeGdyX2Y4VVl5TU1aQkhiRmo4VElob2t0NWxBNEo2OWM5UEZRTWJ6djhZZk9Oc1VRcldfbmJMN190SkxoVjJEX0hJY05SWER2VlprR0UyYjZyNndNQ1ZMd2x4UGlIcFE?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMiogRBVV95cUxPUmZxTTlxM3QxR3EteGpNWnFzeWlmdi01bjBGM2xUUVNGMGphVUlnaUhKTTRHUTZuZ3dJLS1QVlZOMHZjZDl5WGdad1R6TVZsYU9aaU5adElyXzJZWGxqV1JjM0YyOWdBR0MtMUlfM0kweTVBYXZyQ041NWtaeU9NcEp4MEs4dzQteVVKSU42cUdEMVRXVDRhVnlySi1JREpZeWJVMmE4ZDFNTkJIMS1QSkRBUkF1a3h0ejVJc0l5NXVsSTdTMnYwYl9FVEFkNkQ2NklYSThoVGF4MzRWUVpBSmdLYm9HTkRoQnRBUVg4WE1zWW16UlF5cTU3Sms4OEg3QjVsRkxwZllDaEpLMVpWNmhjdFF5em1KVHItTXdld3VnMGRyamZ3M2xJR1MtaVhXMDRiVVR2S1F0d1RTdG9FVWxSY1F0MUw2N09MdllqR0pfZWNxQTFnUmtibVBiLVZfQlAxSndTLXpxcWotMldMX1lmVGF6dkZJWmRRM1lkakE4RThObWZlUGhiZnlpRWM5Q1NCVmNEQW5JNkNneUpobVpmOV9WZlRJTXo0UlRlcU51VmFtek96d2lMZ0ZhNlM3TThTczNhNy15YjRmYzN6Y0d4dEc2VUNZaWctaW5UUjhJNnJ6cGFNQVJJcWpHZ1ZDT0NGbHZqeDdsMmNjVW1FUzRKRjUtMlZxSzFNNk82TzRaQlYtbGNJRkxsc2ZJQzFBeXfSAacEQVVfeXFMT1ZYUmNXOEladnJIY0RUOUpNUVNDVkphQmh3ODh5Z2J4dm1ZcGtjbkN1dXNBSW13Nl94M3BWYlFPdU54WFFIQlVLUGNuOTVkWDhPYktSV082RElHbXk4NXdVWFF1bTU5WFJvWnVrUXB2bHRxc0RIWGhsOU1TU1NBcE00ZjIxcWtJZmN0NXRGVllwdWNBWUxrWnV5a0JQSlBtQWhiU19obHBaRU8zVXh4bnhnVVZDTTVzV2tvYXpVNVB2dGJmS3pkRmpJQ01icHg5STBkUXN5LTNRbTJ0NV9lNm5FTjdvR0hBRG1LT1hzeFR2NTlDbmJlNjExRC1nbUFGVERmOXk1OW9rQVVueFVBT0VBUzhVV3VkN0hPTlB5YnVMVGJSa0VmM3lPRG44cTlqTkVRYkRZSWtDeDN3ZjI5dTB6NnYwcUt4Mnp6eVB0eXE1dnVXXzFQaUtWcTNMbVFOX0h4TlpDTzAzUDJ2dnBwRDNER2JpVDZZeTJtd0ZnYU9MdVJJYjExQngxUEVVRHd6Rm1rQldZT0NBQVQzU2Fna0JfQzFlTGdhN0lob1d0NzYzQ1d2RUJVMUwxSkRqSk5ZcDY1V21ESHVzeGdyX2Y4VVl5TU1aQkhiRmo4VElob2t0NWxBNEo2OWM5UEZRTWJ6djhZZk9Oc1VRcldfbmJMN190SkxoVjJEX0hJY05SWER2VlprR0UyYjZyNndNQ1ZMd2x4UGlIcFE?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "387da788ca65",
@@ -1752,14 +1790,16 @@
    "title_ar": "ميسي: مررت بفترة صعبة في النصف الثاني من العام.. ونتائج إنتر ميامي السلبية سببها ليس المدربين",
    "published_at": "2026-12-08T09:52:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMivgVBVV95cUxOVEUtMTZLRkNXQndJWnBNektZdF9GakhiTFp0UFJsS2RwU2Vad1JQVWtsb2VBRkZIUGVqcVR1aWxvaC16aXUtMFNWclJhLTRZcFk1akp6SVE0UGI2ZGI1V0k1cEJQVW01eXd1WXZpY0oxQTJEbGFxU0NRZVNWU0NKbVo3bXFqeGVxZXNfNVp5Zm9TM2lRSmxtRU5GeFZvLW9hOFIyX3lwbUpwMnRCS1hRTlB1dmlYUVVDSE1rRmdNSDRCbXowcEszQlVXeW9WYzJEd1BBeGdCcmRLaFd3MWxKTGJZZUhjbm9UbDB0LUYtal9NOGlZY09GNGEyOHVfWllWMEZ6dHlKc1BXcDZ6aDgzeWJhbi00QXpCamlCOEoyUllKbl9BUjdFZnFIdFFPZWI3d192Wjk4NmlCVjJkX3Z4VEJjRHlFYmllNUllYlJScHlsVWpaUFUtbWxpYldpVDFxZG16TExsMnQwZVRsZ0ViRG9jc05KalFyUmQ5VTJaZDlkNU1hZjdRRjF3SEpVQzZXUVZkZTNHcnJuaS03d0tCM3ZtSDI5QXdMbThRNUo3dHVZNWREdkVpX2FkTF9BS2NfU2NiQmNsMC1wZUZ5WFZkWU1tYlpoaUw3WEtpaEZaaWp3OS13Y3hNZjVEOHZZRnROTDlhODhFYUJEZV9YaWhzSDJMOXJUSVc1N0NCd01DMjBkaXpqQWhjTnRVVjY0Zm9SWVVua3VobVJKY3Z2U2lKY3hid250TUR4UkVUM0o1ZHc5cEpRUmF1SzNJZlBXSmhRTmkyeHRQaDdiZmx4V0xSR0QxRlFMNVEwRlVXWUdZcURMemw4akM5QlBOOGJRQ3BLYWlIWUVvV0h4WDlQSmdFSS1BS2t5akhyN3d3alQ5Z1lYWENsT2JmVS1mUXA3Q0tvbGZIdmIxNEg2a2VEckHSAcMFQVVfeXFMUC12VVB4M3VxOXd1Z3lLQUFvWVVvanppanBSeFA4b2pyNGJxR3B3NmNyTnE3TmxEVTA1a3Y5TVVYZlJxMWhBWldFVnpPZnhab0UzdWtsMDVpRnpCZGdFemRweGRXdTJvWEVoOWxiT2p4Q0p4LUFjT2Y4WkppSGdzUmRuQThPaWxabHRoeFNYU2h1MlRTRUVLQUs4TUVrdGZzYUpPdzhDUTlFSERSUndyUnVEN0U4RmFYVjlfUUlCcDJOZFQtODYwcjhJUVQ2T0gzdkZQb2R3R2kwSjZsdXJha2owUjh6bmdJZHNrcFRENmktaW5GUThYSkEwem5wZzFhWE52Y3FEbWRWZEp3Qnp2SllFb0dWdlRDODRKNS1PME1qblpLLTNTcUVVSHBGdUN6V2xRWmJYVV9oVlM2cWltakFsLVRvdWloMjVXZWs1ZHdxUnI5RW1YUmNTaTBkbmFHSHo1LTM3NUZmZmw0enprWDdUdGh3QjhrSkE4ZjF2dmFTU2p2UlFsdjJ3RTVDMzVJcHFCclR0NjdoREhUeTM2NTluWFQzYjVOUTJFT1c0MVJmLXlwZkY0TDJKd2JDdkVqRi1pUzBIaVp6SEg3eW84NHF6NC1IUHUwRTNTSXZYOE5vSTlWMzF3eVJ6XzJwbkxkZ0oyOEN2RDhCQkFlZHRTdkdoNEl1UmMzQmozWmYtVWd6VkhYTHBDNGRzLURuMnlkVkxBRDI3WHlUcHI3Znd1SGxMWm96RnZaUExOU29yOEZhdmRJem5UcVBzYkJ4Zm5DT1V0LXE5Q1lIZm0zTUFsMmY1TUhvY28xaWNEWThPS3lLek94T0EyVG9QV1lBRVZHLWppUW5fa2FHWFdkUE9PWTNnNTFPSTBneU45T281YUFhZ3FrT3NDaVRZWEtCa25pd3dKbHlUQ2JmMXR1elBLSnI4Ulk?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMivgVBVV95cUxOVEUtMTZLRkNXQndJWnBNektZdF9GakhiTFp0UFJsS2RwU2Vad1JQVWtsb2VBRkZIUGVqcVR1aWxvaC16aXUtMFNWclJhLTRZcFk1akp6SVE0UGI2ZGI1V0k1cEJQVW01eXd1WXZpY0oxQTJEbGFxU0NRZVNWU0NKbVo3bXFqeGVxZXNfNVp5Zm9TM2lRSmxtRU5GeFZvLW9hOFIyX3lwbUpwMnRCS1hRTlB1dmlYUVVDSE1rRmdNSDRCbXowcEszQlVXeW9WYzJEd1BBeGdCcmRLaFd3MWxKTGJZZUhjbm9UbDB0LUYtal9NOGlZY09GNGEyOHVfWllWMEZ6dHlKc1BXcDZ6aDgzeWJhbi00QXpCamlCOEoyUllKbl9BUjdFZnFIdFFPZWI3d192Wjk4NmlCVjJkX3Z4VEJjRHlFYmllNUllYlJScHlsVWpaUFUtbWxpYldpVDFxZG16TExsMnQwZVRsZ0ViRG9jc05KalFyUmQ5VTJaZDlkNU1hZjdRRjF3SEpVQzZXUVZkZTNHcnJuaS03d0tCM3ZtSDI5QXdMbThRNUo3dHVZNWREdkVpX2FkTF9BS2NfU2NiQmNsMC1wZUZ5WFZkWU1tYlpoaUw3WEtpaEZaaWp3OS13Y3hNZjVEOHZZRnROTDlhODhFYUJEZV9YaWhzSDJMOXJUSVc1N0NCd01DMjBkaXpqQWhjTnRVVjY0Zm9SWVVua3VobVJKY3Z2U2lKY3hid250TUR4UkVUM0o1ZHc5cEpRUmF1SzNJZlBXSmhRTmkyeHRQaDdiZmx4V0xSR0QxRlFMNVEwRlVXWUdZcURMemw4akM5QlBOOGJRQ3BLYWlIWUVvV0h4WDlQSmdFSS1BS2t5akhyN3d3alQ5Z1lYWENsT2JmVS1mUXA3Q0tvbGZIdmIxNEg2a2VEckHSAcMFQVVfeXFMUC12VVB4M3VxOXd1Z3lLQUFvWVVvanppanBSeFA4b2pyNGJxR3B3NmNyTnE3TmxEVTA1a3Y5TVVYZlJxMWhBWldFVnpPZnhab0UzdWtsMDVpRnpCZGdFemRweGRXdTJvWEVoOWxiT2p4Q0p4LUFjT2Y4WkppSGdzUmRuQThPaWxabHRoeFNYU2h1MlRTRUVLQUs4TUVrdGZzYUpPdzhDUTlFSERSUndyUnVEN0U4RmFYVjlfUUlCcDJOZFQtODYwcjhJUVQ2T0gzdkZQb2R3R2kwSjZsdXJha2owUjh6bmdJZHNrcFRENmktaW5GUThYSkEwem5wZzFhWE52Y3FEbWRWZEp3Qnp2SllFb0dWdlRDODRKNS1PME1qblpLLTNTcUVVSHBGdUN6V2xRWmJYVV9oVlM2cWltakFsLVRvdWloMjVXZWs1ZHdxUnI5RW1YUmNTaTBkbmFHSHo1LTM3NUZmZmw0enprWDdUdGh3QjhrSkE4ZjF2dmFTU2p2UlFsdjJ3RTVDMzVJcHFCclR0NjdoREhUeTM2NTluWFQzYjVOUTJFT1c0MVJmLXlwZkY0TDJKd2JDdkVqRi1pUzBIaVp6SEg3eW84NHF6NC1IUHUwRTNTSXZYOE5vSTlWMzF3eVJ6XzJwbkxkZ0oyOEN2RDhCQkFlZHRTdkdoNEl1UmMzQmozWmYtVWd6VkhYTHBDNGRzLURuMnlkVkxBRDI3WHlUcHI3Znd1SGxMWm96RnZaUExOU29yOEZhdmRJem5UcVBzYkJ4Zm5DT1V0LXE5Q1lIZm0zTUFsMmY1TUhvY28xaWNEWThPS3lLek94T0EyVG9QV1lBRVZHLWppUW5fa2FHWFdkUE9PWTNnNTFPSTBneU45T281YUFhZ3FrT3NDaVRZWEtCa25pd3dKbHlUQ2JmMXR1elBLSnI4Ulk?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "7cf07ef9f751",
    "title_ar": "سبورت: بردجي يبدأ التأهيل على العشب.. و3 أشهر تفصله عن العودة",
    "published_at": "2026-12-08T09:50:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMi2ANBVV95cUxQV3NvYmxBOWZFb2U3X0NTLWZlRVRDdG1xNXBlVWl1ZnRaVEdmR3NCNEtwUEMweXR6SEdlMzJ3LVhsZWFiQVNQY0JvQnQ4cEFOSkhuTVQ3RGdaYnU3X3hzaTAzNEVJY1ZXQWRZZDBZNlh0a3laQjRvR3ZUbXFWRU5CYTJTS0tlODVNM21VU3VqMWhWZGNMMDJsa3RKak4xbHFBMFhhb0RhOVNaZWpZcUN2MkFqMkpWQUJSYW5HVUU3X091ZTBmT0pOT3VXZVVXclNZcUtSUkpPLXlSdlZpdmtnS3JNWUxyRTBsQ2pPTWxmeFUteHdka0lPZFA3TVJWbWtUSDNvSTU4c05fSWdQZ1AwNUJhTU1KOWlqaVd5TnVhbVNtYVdEengtaF9tOFZ3bTdWdkRhOFJERjlsYXEwd21MdVFQT2VCSWVnWGtYcmdJNnJFY2NZY0RtOTJxamlKU09BbzFHMmhPNmhRUnNZSldzUzVxTlBVS1RFX3R2bVA2b09QeDhoc2loNUVxbFM1ZnotLU5KbGdpdXhuaWdvbC1SR1cxaE03bGZNY1lIdGMxZ1FNOHJVYU5Eb1p2UTNHYU9nNzdpQnNiS25hNUFGdkNHRm5meWRpWjg30gHeA0FVX3lxTE9mc2gxMUF1cUk4cGR4WWNsck5OdnJ6aVE2dmtFT3c0SkFacXp6RzBhWGdOVDFkalp5Z2FxblRaWl9QUXBfTmxmWEtmUERENnY0ZnphbkVYWTBqaXVxZEtQTmJmcy1WYjdRR205bkRUVzBIa3cwcy12cFJ2YTlGZ2NScDVldHRwSGZhUHNZUnRfcjFSV0lzVEoycF96SXdpc2JKM3Z4UHRXMjdjMGo0T3VabXNVc1RFenVkX3RheHFwOEtLcndOZC1VaWtFb29KekFmNXdPX3lFczlKakRZU0U0RHV2YjdJS04xVlVhZzlHSVEwVzE2aTFDQm04TDlFemFYZkJFaHk2bzlrRlJHN3lhLXpiUnNpa1ZpMlhuYU1DcnViUjJhTm9sVzJpSDBwNzZxa29peXRBUVRlcjY3UHBhYkhFcnpzbW85WkJXd0Y0d3ZqckM4T0hycGFqTk9HYVZ3b0RQMDVuc21WdVVSUGVJYXJNUGxwNUZkVjhLWUJEUVMyMERKb3V4d2tpdUN0ZmVhc2szRWpDSWVpNWRvc2pzQzRFWFRPNTh3WDBaeW41MXhSanI4SVlldDdaSlZIM1JCN1QxVzE4YkpraDZHSGt3bUhaNTJRNGM5U3VXelE?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMi2ANBVV95cUxQV3NvYmxBOWZFb2U3X0NTLWZlRVRDdG1xNXBlVWl1ZnRaVEdmR3NCNEtwUEMweXR6SEdlMzJ3LVhsZWFiQVNQY0JvQnQ4cEFOSkhuTVQ3RGdaYnU3X3hzaTAzNEVJY1ZXQWRZZDBZNlh0a3laQjRvR3ZUbXFWRU5CYTJTS0tlODVNM21VU3VqMWhWZGNMMDJsa3RKak4xbHFBMFhhb0RhOVNaZWpZcUN2MkFqMkpWQUJSYW5HVUU3X091ZTBmT0pOT3VXZVVXclNZcUtSUkpPLXlSdlZpdmtnS3JNWUxyRTBsQ2pPTWxmeFUteHdka0lPZFA3TVJWbWtUSDNvSTU4c05fSWdQZ1AwNUJhTU1KOWlqaVd5TnVhbVNtYVdEengtaF9tOFZ3bTdWdkRhOFJERjlsYXEwd21MdVFQT2VCSWVnWGtYcmdJNnJFY2NZY0RtOTJxamlKU09BbzFHMmhPNmhRUnNZSldzUzVxTlBVS1RFX3R2bVA2b09QeDhoc2loNUVxbFM1ZnotLU5KbGdpdXhuaWdvbC1SR1cxaE03bGZNY1lIdGMxZ1FNOHJVYU5Eb1p2UTNHYU9nNzdpQnNiS25hNUFGdkNHRm5meWRpWjg30gHeA0FVX3lxTE9mc2gxMUF1cUk4cGR4WWNsck5OdnJ6aVE2dmtFT3c0SkFacXp6RzBhWGdOVDFkalp5Z2FxblRaWl9QUXBfTmxmWEtmUERENnY0ZnphbkVYWTBqaXVxZEtQTmJmcy1WYjdRR205bkRUVzBIa3cwcy12cFJ2YTlGZ2NScDVldHRwSGZhUHNZUnRfcjFSV0lzVEoycF96SXdpc2JKM3Z4UHRXMjdjMGo0T3VabXNVc1RFenVkX3RheHFwOEtLcndOZC1VaWtFb29KekFmNXdPX3lFczlKakRZU0U0RHV2YjdJS04xVlVhZzlHSVEwVzE2aTFDQm04TDlFemFYZkJFaHk2bzlrRlJHN3lhLXpiUnNpa1ZpMlhuYU1DcnViUjJhTm9sVzJpSDBwNzZxa29peXRBUVRlcjY3UHBhYkhFcnpzbW85WkJXd0Y0d3ZqckM4T0hycGFqTk9HYVZ3b0RQMDVuc21WdVVSUGVJYXJNUGxwNUZkVjhLWUJEUVMyMERKb3V4d2tpdUN0ZmVhc2szRWpDSWVpNWRvc2pzQzRFWFRPNTh3WDBaeW41MXhSanI4SVlldDdaSlZIM1JCN1QxVzE4YkpraDZHSGt3bUhaNTJRNGM5U3VXelE?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "b6cd7f02d8ad",
@@ -1804,7 +1844,7 @@
    "published_at": "2026-12-08T09:41:20Z",
    "source": "aawsat_sport",
    "url": "https://aawsat.com/node/5350401",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "2589a66b66af",
@@ -1836,7 +1876,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164818",
    "body_ar": "برشلونة ضد الأندية الإنجليزية في دوري أبطال أوروبا: 62 مباراة. 33 انتصار. 17 تعادل. 12 خسارة. 127 هدف سجل. 72 هدف استقبل.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "17a27b2547e2",
@@ -1853,7 +1893,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164817",
    "body_ar": "آخر 14 مباراة ل برشلونة على أرضه أمام الأندية الإنجليزية. 14 مباراة. 11 فوز. 3 تعادل. 0 خسر. آخر مواجهة كانت أمام أستون فيلا في الجولة الرابعة هذا الموسم وانتهت بفوز برشلونة 3-0.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "868723686d1c",
@@ -1868,7 +1908,7 @@
    "published_at": "2026-12-08T09:33:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/أخبار-الزمالك-إيقاف-القيد-الجديد-الخاص-بجروس-يُرفع-بمجرد-السداد/7647317",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "06c096d1c35b",
@@ -1876,7 +1916,7 @@
    "published_at": "2026-12-08T09:32:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/النادى-الإسماعيلى-من-زعامة-الكرة-المصرية-إلى-دورى-المحترفين/7647325",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "4a0aff673a5d",
@@ -1890,7 +1930,8 @@
    "title_ar": "إنزاجي يرد على تصريحات مدرب العين حول سرقة اللقاء",
    "published_at": "2026-12-08T09:29:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMipANBVV95cUxOMThiUHVtSHlVRDkyRnVKOGhEaU9nM196bnVFdEFfRXdxdWxWdDZIUUI4T3gyZ04wZTFaMW5idEdQVG9hLXNxQTNBUU9SQ1NTdXVES3NGdlRiUnVhQVlKQVNQSmg4cEplV1R5SXMxMXozakdQMk1TWGZRVmpxWHhPdi1tVmtyUndseHFmR2FyOUVKVXhCZkxpSTZFZ3BnaF9BV3ZWdGFOWXFmVmFybWpWZFhVNjc5OGpyX2pzVmRXN3B1RTFvZkdCd1lpYURvaU5BRnhpYWRvbFV1RmhfNHFPcl84b1hfeEh6dF9LcVdlek1PdnlYWDFuRTEyQ0gxeDc2dkNiRGltVURReWNzSkEzdFZDTnp6cTdwd3dsMGtmZXBITm5FUGRkd2dMY2NZXzdCSmxTSTN0SVFlcW5TYldIa1NvbmM0dEhxZEtkTUxyd0t1X0FZcUxFdlVfc3gtVXJrVDZPcjE2TVh1bV9LMnNWaHFwZTFMS2hmWFpfYTRVQXFEWlpWeDRxMGt5RkdEcWU4TlcxaldvS0pRcnBJRVdWTjdiaEHSAaoDQVVfeXFMTWc4UWp5eHA5RjdBRU5ja2hBdjUzZjZEenZhOFljV0NEUWVuMkk4bDJucUc0UGQwMXhsQ2p6MlZHLU5oX2lBdGVaVk5ETVdlLURlMGctdTJCRzFxWjMwMFF5UGplbjdGYXJYQ1ZZRmlOWWwtbHktUGJMU3J4WWRwRDBuNE1yMzY1OS1BLU90X29zSlMwWkpFWXVuME5BODV4eGJSYkYtbFN5dE9QUS1jYzV6Uk8tZWlHYy16M1ZtT3Fja2dyT2pfWFRwSjF6c2xCWS1rZEl2WWljNVpUeWtPSHR5emg2bmhyd3U3ZlBxWjdkb3JhcERTZ0pfT3N3LWFWTk14U2doSGdlSHVfWHdxeG96MmpSUlpKc1RobXdITG9pZzRmbm85anNtNkxwUjhlZlhpMzRQVkZJRDhPbl9IVmZOQUZnZ2IyWU5jamtGVTJNcGltclFfbEN1US1XTmRIaXZ3c0kzN0tubjV1WVdvcGxrVW5kREVhbTh0UVlQNEpGaENHUWgxdlA3cGkyenJ4Snp1ZmVhaUVNeEcydC1QNDBuZUtjUzljMENB?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMipANBVV95cUxOMThiUHVtSHlVRDkyRnVKOGhEaU9nM196bnVFdEFfRXdxdWxWdDZIUUI4T3gyZ04wZTFaMW5idEdQVG9hLXNxQTNBUU9SQ1NTdXVES3NGdlRiUnVhQVlKQVNQSmg4cEplV1R5SXMxMXozakdQMk1TWGZRVmpxWHhPdi1tVmtyUndseHFmR2FyOUVKVXhCZkxpSTZFZ3BnaF9BV3ZWdGFOWXFmVmFybWpWZFhVNjc5OGpyX2pzVmRXN3B1RTFvZkdCd1lpYURvaU5BRnhpYWRvbFV1RmhfNHFPcl84b1hfeEh6dF9LcVdlek1PdnlYWDFuRTEyQ0gxeDc2dkNiRGltVURReWNzSkEzdFZDTnp6cTdwd3dsMGtmZXBITm5FUGRkd2dMY2NZXzdCSmxTSTN0SVFlcW5TYldIa1NvbmM0dEhxZEtkTUxyd0t1X0FZcUxFdlVfc3gtVXJrVDZPcjE2TVh1bV9LMnNWaHFwZTFMS2hmWFpfYTRVQXFEWlpWeDRxMGt5RkdEcWU4TlcxaldvS0pRcnBJRVdWTjdiaEHSAaoDQVVfeXFMTWc4UWp5eHA5RjdBRU5ja2hBdjUzZjZEenZhOFljV0NEUWVuMkk4bDJucUc0UGQwMXhsQ2p6MlZHLU5oX2lBdGVaVk5ETVdlLURlMGctdTJCRzFxWjMwMFF5UGplbjdGYXJYQ1ZZRmlOWWwtbHktUGJMU3J4WWRwRDBuNE1yMzY1OS1BLU90X29zSlMwWkpFWXVuME5BODV4eGJSYkYtbFN5dE9QUS1jYzV6Uk8tZWlHYy16M1ZtT3Fja2dyT2pfWFRwSjF6c2xCWS1rZEl2WWljNVpUeWtPSHR5emg2bmhyd3U3ZlBxWjdkb3JhcERTZ0pfT3N3LWFWTk14U2doSGdlSHVfWHdxeG96MmpSUlpKc1RobXdITG9pZzRmbm85anNtNkxwUjhlZlhpMzRQVkZJRDhPbl9IVmZOQUZnZ2IyWU5jamtGVTJNcGltclFfbEN1US1XTmRIaXZ3c0kzN0tubjV1WVdvcGxrVW5kREVhbTh0UVlQNEpGaENHUWgxdlA3cGkyenJ4Snp1ZmVhaUVNeEcydC1QNDBuZUtjUzljMENB?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "3d1b3849e5b3",
@@ -1906,7 +1947,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164816",
    "body_ar": "أخر 5 مواجهات لنادي النصر و الغرافة هذا الموسم: أخر 5 مواجهات ل ⁧ ⁩: 4 فوز 1 خسارة سجل 10 أهداف و إستقبل 6 أهداف حقق 2 كلين شيت أخر 5 مواجهات ل ⁧ ⁩: 2 فوز 3 خسائر سجل 9 أهداف و إستقبل 9 أهداف حقق كلين شيت واحد فقط",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "a0e29e1ff9ef",
@@ -1943,7 +1984,7 @@
    "published_at": "2026-12-08T09:16:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/استثمارا-في-المواهب-القرآنية-مصرف-أبوظبي-الإسلامي–-مصرADIB-Egypt-راعيا/7647375",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "6203f53be907",
@@ -1952,7 +1993,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164814",
    "body_ar": "برشلونة-السيتي, نتائج المواجهات السابقة: ⤵ 0-2 (13/14) برشلونة. 2-1 (13/14) برشلونة. 1-2 (14/15) برشلونة. 1-0 (14/15) برشلونة. 4-0 (16/17) برشلونة. 3-1 (16/17) السيتي. أقصى برشلونة السيتي من دور ال16 في موسمين متتاليين 13/14 و14/15. سجل الأُسطورة ليو ميسي هاتريك في الفوز برباعية نظيفة على السيتي عام 2016.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "12c7087b2d3a",
@@ -1960,7 +2001,7 @@
    "published_at": "2026-12-08T09:15:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/الدورى-بلغة-الأرقام-202-هدف-و307-بطاقات-ملونة-خلال-90/7646251",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "64754a95a7fd",
@@ -1969,7 +2010,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164812",
    "body_ar": "شتان الفارق عند مشاركة أو غياب بيرناردو سيلفا في الليجا ريال مدريد يمتلك نسبة فوز 100% عند وجوده أساسيًا",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "6c17a0eb4ac7",
@@ -1984,7 +2025,7 @@
    "published_at": "2026-12-08T09:08:42Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMinARBVV95cUxOcl90UXFBTlZESVE3TXdjcEtPY1dpaVB1cExrWlNrMllBNGpUVDVmNWZaUktQS0JiVk1OcjZWVWFxOXhoVFBlZU50QVJnQzZMV2NyZTRWSEJqU2xyTk5CZUVRZWFfU0I5bElqYXA4RmRpMXI0VW5SVnI4VFVrTmhRdTdTNktLbno2YVhmQVdrOFJ5cFRueU9pUUxmRE9oN2dwNGJsMU13VXJQUFlydkV4Z3NfeXZMUkdOaUR4d2VLRjFGenBvaThyblVwc1N6dEl3SzlMelpYZkhoOTk3ZjhpNUxEQVlYVllaT3pUQm5KcDdQbW96ak9QcnBrMGpfZUVtVElzb3hsWlNObV9GcTBNNEhTNkxtMHAzNkNJTEpOUUR6bWdFYWVwWWpZQ0E5UEIxV1pIS2FqR0UwTC1XdXpkb3U1RDNlc0N4Si1FcGd4cndZT1hYTW9jeXlaWGZYYXg0dzJ6LU5YcWNGR2d3azNlWnJ4OGZZNkl5WGdXT051YXlMV2lzcEVxODktNFZEY3ktd3RveWx4UEtKQWNUUFcwdm93OW1vcEloY3hnMzFSdGZWaHNqWHF2REhkMHpTcVMwNEZrTU93UG9SeUdSWk1mOGk3UDlxUEc0Q3g5WXVqVFB3LWx0TnB2ZjVNc3hSa3BFWjRNX2hfWTdQb0NOQm1TUG0ycjlzcjdvczUxcjUwak9iUjJZUFA4dEJPWTg?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "6c816acc4652",
@@ -1992,7 +2033,7 @@
    "published_at": "2026-12-08T09:08:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/الأهلى-فى-مواجهة-بطل-البرازيل-ببطولة-العالم-لسيدات-الكرة-الطائرة/7646174",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "dae4591bce01",
@@ -2000,7 +2041,7 @@
    "published_at": "2026-12-08T09:01:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMijwVBVV95cUxOZ3JMWV9tUEstbXVqRFpxM2ZYaFZHQXZFclVTQWU1ZEJhM1lIcHBKVkhxdHducTJRR1pfQ2JyVkczNVBSa3dDbUpnNGp2blliMkVXV1kxSXJwRkdIUWZXNmV5VkNjOVVUNUJFSUw1OXpnQlVjUWVGSU5DWjVIUnJGYnRKZ1IwZmtfbERWOXRIWHlxXzBzSUhoczJaOTNVamYta056VTR5dUdmYW95UmFXRUswVXVYOEE3TVR2aVo3cUY5d2IwdVVybGFhbVBHTGdvNmgyV3R6V0dSOHZXLXZVMUxlUGMwQ3BSLThPNzhRaXIxd1VIdFliaHpXR29Ga3JOTWNlTWd3ZnRZY0xnLUJiSUUwUDVpNGVTWlJoZlRBYVJHaFBfeTFNR3NrZjBlYXdGNWdwdGEzdmUtenRaY3JKS2U2WHdRR3J6bnFuSU13anVtTERUdEE1d01ELVllTW1KUGhBbF8ydWVjaXF5ZnFUTzZRM0N6NW9xSU5fUlp0VDJYRjFnRkNQWjlBb3cxNFVJZ2s5NGNQV3R3LXN0QWZWUVNyT3VseXl5ekVoOTJsRFB2ZGNjcHJ4VVluTll3WDdxMUNUVUxZTTJwZWRrU2NzMjlFV01ua2U3SWFWRVpyWXMxY1ZaM3ZhREdqS3dubHNTNWVfaWNJM1N3TlpoMXhYaW5IVGJKOGxLZHZXMXJINVhPSmhBcF9kYm5NTFlhUmlZOTlvaF9pa0xrbU03YmxsWTBXUTg0YnQ4dXBvMlZaQm5icFhXR1ZZbWFmQlZjVlhhc1I5UElMam9KZ3lkZkRzZGg3VWM1VUd1SGhhbmVvZndnNndmRjRiM25vQUQ4aXV3alZkMDlOYmE3LUFuVU1R0gGUBUFVX3lxTE1hUVczekZpNFFfVmY4Q2d2QUJQcUt5bi1Ddlg0U1VCUEgtWXYtc3A2aS1WZmtkQ3pPUWRCZFh2Rm0ySm9kZUdCa0RpazdnNXlVUXl3MnBTOGQ2U0FPOHlsUF9ZOGJmTDJQaGc3S1UtUS1rdUEwNkdSUDNpWmozeVptWnBmcERCTXozM19INmktOUhPLWJqblZDRWNqT08yUWhrOEEyMklJUlpSVVJrcC1yNGlud0RWUUFEendqWHFzdU8xODQ4TEVnYmNYbWVBQjh0NUJlcXZBRG84VVVCenlic1NhMWN0VEU2YWx3RVowNk9TWFpRNjNSUm0xYlhkRUl3OWFOUS1oS29nbXhqWDYzY0VpNlk5V3hnY3YyODNWSDNmN3J3ajJsVHRZb3E2cDg5M3RRcV9YNHY5SkV2Rjh4NXFrMk5BS2hmT0hOdnY5NVA1OGhmVmNQdUdXU202SkNXMnZxWXdjZmtDZUZvZ0h4TEpnQ09ZNEhGcFFtQU9fM0dMR3hFQUFIYUlheG8tb0p6NWZyWmI4OVk0SHhZLTJ4SFk3Wm0weXlUdFRfdXhxMUp1Vm0tMTd4RUFna2NjVy1QRFV2V0dvUEdDbUsxZUs4Qzhtc2RRVXN3ZmdUTC1KX29qNWNEeks3WkF3RjFDRDNIQ25hcnBia3ZXSFB4allvaTFYSl9zX0tsSldoeWZwX0xXTGVWdW8xQl9Cb1VXM1UwQUV0TWp4Y3A3ZGd4Ui01X19Oa1lrc081MlJrNE5CbWxxanJTUUJmZHhlRms5clI5T1lzeUNJaWgxSmNoRHROOGoySDRuelFBMGxsMGhrampzY0FKT2VtVEROSkxnUl84ekpHMjdMX3M0WDFIYXY3YUw2Tw?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "14c76b90c971",
@@ -2018,20 +2059,12 @@
    "body_ar": "ال: برناردو سيلفا… تعويذة مورينيو المفقودة، بدأ 10 مباريات أساسياً وفاز الفريق فيها كلها، ولم يكن أساسياً في أيٍّ من تعثرات الفريق الأربعة هذا الموسم."
   },
   {
-   "id": "d13f0a574019",
-   "title_ar": "فابريزيو رومانو: كيفن دي بروين يخطط لمغادرة نابولي في فترة الانتقالات الشتوية في يناير إذا تم استيفاء الشروط.",
-   "published_at": "2026-12-08T08:36:53Z",
-   "source": "sport_news_6",
-   "url": "https://t.me/sport_news_6/551309",
-   "body_ar": "فابريزيو رومانو: كيفن دي بروين يخطط لمغادرة نابولي في فترة الانتقالات الشتوية في يناير إذا تم استيفاء الشروط. أكدت شبكة سكاي أن عقد دي بروين الحالي ينتهي في يونيو 2027 مع خيار التمديد الذي لن يتم تفعيله، بالإضافة إلى احتمال الخروج المبكر في يناير. لا يزال نادي آيندهوفن يضغط من أجل التعاقد معه."
-  },
-  {
    "id": "1816a84c9bf6",
    "title_ar": "البنك الأهلي يبحث عن استعادة الانتصارات أمام الجونة في الدوري",
    "published_at": "2026-12-08T08:14:22Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOS2pEQXJuWFRMZ0VzeWJzQzRiUE5tWDYxOXl6Mk1Rc0NfNmR5dEtWeU1ENDVXMU93SURsUGZ2VVFMeDZRZmdzdGRBS2FqMkNkTlV4U2hpMVdKRVlPdEw4ZWxGdklGM3o5OTEtMXI5R0lWSmRhQTRmU2stTHFXTE96NDUyTTIxSW15UnF5X21rZG9WM1BTS3JUa3ZrOW9GZ1psQXhRVmhNWQ?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "321651195eee",
@@ -2039,7 +2072,7 @@
    "published_at": "2026-12-08T08:59:44Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPV3d1NWs3OGVjMi04MHhhNjRRbnRZT1ZSOXZtcmlveTl2RkFTTWJNT3RPU3BJZnN4ZnJpaUpwVnc5NlFWTEhSVnV4SGpyTkVCaWhHQmRKWHM2dWRGN0gwbVVoQjJJU1JLUWpiMGNzVWhZTmk3UlVwYzcxeF9GeURJYUgtYWJkTXVaSmpMSmNVdVBtY0VTMVlTMHl3RThYVWpvZ3MtSDFvNA?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "ead0307d5865",
@@ -2061,7 +2094,7 @@
    "published_at": "2026-12-08T08:57:32Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxQYzZaWUlPTW92Q25tNjkxaXZxZC1uUGRNU3RvdG9yWWFRWjJCVDgtcDFoSDI4V0ZRU1Rhd2hSb2VMakhteWlYZ3FRbUFVT0h5VmEzZzZWUWZVNTJia3c3U1UyYWVMdmloUTFHZHBPa3MzS0JLdlNoOWxMeG5MTWxSR2FTUGhBemc4MGNES1JUSFc0YWxoRzdjUFV5VllKbHd5MlpjRHdpTQ?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "b738118e0752",
@@ -2070,7 +2103,7 @@
    "source": "RealMadridWorldHD",
    "url": "https://t.me/RealMadridWorldHD/73088",
    "body_ar": "الاس، برناردو سيلفا… تعويذة مورينيو المفقودة! ▫ بدأ 10 مباريات أساسياً وفاز الفريق فيها كلها، ولم يكن أساسياً في أيٍّ من تعثرات الفريق الأربعة هذا الموسم.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "ff16d99f9335",
@@ -2095,14 +2128,15 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164809",
    "body_ar": "السيتي. أعتقد أنهم يؤدون بشكل جيد حقاً، جيد حقاً. أعتقد أننا نعرف جميعاً كم هو شاق الدوري الإنجليزي. أعتقد أنه لا يوجد فريق قادر على الحفاظ على مستوى من الفوز، والفوز، والفوز. هذا يتحدث عن مدى تنافسية ذلك الدوري لكنهم ينجحون في المنافسة في كل مباراة. أعتقد بالطبع أن لديهم مجالاً للتحسن، لكنني أراهم يمتلكون الكثير من الإمكانات. فريق شاب جداً. بالطبع هناك وجوه جديدة في الفريق، ومدرب أعرفه جيداً جداً. لذلك أعتقد أنه مع إنزو سيحظون بالكثير من اللحظات الجيدة لأنه مدرب جيد ولديهم مجموعة جيدة.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "c08f74c91f81",
    "title_ar": "خبر في الجول، مصاريف قضية جروس تتسبب في إيقاف قيد جديد لـ الزمالك",
    "published_at": "2026-12-08T08:50:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMiggRBVV95cUxOZnNVekUtMW1mVk0zUGlXRnBzWkVoTTRTSGtSQXpfdGEzbTRJTldzTFhCUnhlS2tlNjdWSGlYNVl0VUJpNG5mWXZLOC1hWUlUbVNRdEZGY1ZEUlhtZ0VRaDg5TDZmLTR6ZXpnNEZGOWIyY2oydElBT3FjVFdfRHFPcjZ2ZGNhRHdocUlHakJmd1hRQW40ZndwN3BWNmxuTVlVOXY4UzZIRlB6MHZGNmt4Nl9ZN1pXNXhTb1hiT0h5TkJQcXpwUmR3TENlZTVCYjhhcmpleHdwcVl1UkJKQWpfVXE1QlJsUkZQTW4yMlhiR0FBMUlJZkpOb3FmaVluS0Y5ZFA4TFo1YndUYWROQ1ZIRHFqdkhENV9USVJiVUxzMXZEX3lRQVJOWjVncFNwNkR5VTBKRWN4dUZMU2JicEVzYWFzazFPZFF5bjdIaUx0Z2xpNkFXZFlVSmhiU2doRGVlQnR0bG5WN3NvTDhrSXI2NG9PNmIwNmdQR3Jyc3JWS1lPWUJmSjhycGQwNU1IUmNyZ2llRWZNcncta09DOW9NcXo2M242aVNkZ1lzTU94TUxneVRyWTFfaFVTYXJXa3JzTWxMMTlRX3liamZ1dnYtZzRGSTV2bXl5QTlCRzZRTmZyNVJCaVRrVUFycGtIRzd3UGhNVGpERjl2Z0JVbmRiZXBn0gGHBEFVX3lxTE5vSGM0UXhyUUpob0VmaVdDYkVtVzZhZ1dxMExHOWg5eEZfZURJbHV6cEFCd1g1WDNNRUsyY2NKMDVNVHBTU1pDVWE2c3MxanZvYTlSUUJScnBqMllZYmxZcWRSbW5OVHEybDVQVkhYaVJOT1Q5djVWTkhWUlduM0tlUVdzOWI3enl5amhPMzkzZlFpaTlIT3JBX3duV3ZyNTdjb2pnUVpWZnE2VW14V2ZxT09KZ1pMM1E2YU1LRXJ6NjFOSnNPOWI2MTZnRWxUWE1ZOU11clpTNHhWdnMza1JvRi15UUNMY0hJWkx5YzdBLXlQb1kzaTFMOXFpSk14Y210YndHenA4VEpaQ2s4M0xvNzl6ZDlYdmhoVXNRSk9HVUtwTXBQeDlyeHA2ZmZpVFY5MG1QaHJiSXBhWFR3TXpIWjdmXzJaZ1JNUWJLY2c5dFBlMHZpcUthSk83RGZGNnJSSk9YcHpYVklCN1oxaWtuSVBkOUV0cGZzNkhmNTMtcF9XNjZuZ05nS2VGdDBEV2lIZjIxVS01SEdHRjBFLTJiMzdyYlluRVBGcmhybWNoMXpSTFRZUEZzSURXX0VkVVE3V3R1OS1MTU5RQXNmcWljQ1NHbkVuTWZYdERGX2xFVWdMdWY4VjF6VklNTG9OekJ5MFBkYmxSbDRyelB5aXNXUTdzVl9sYw?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMiggRBVV95cUxOZnNVekUtMW1mVk0zUGlXRnBzWkVoTTRTSGtSQXpfdGEzbTRJTldzTFhCUnhlS2tlNjdWSGlYNVl0VUJpNG5mWXZLOC1hWUlUbVNRdEZGY1ZEUlhtZ0VRaDg5TDZmLTR6ZXpnNEZGOWIyY2oydElBT3FjVFdfRHFPcjZ2ZGNhRHdocUlHakJmd1hRQW40ZndwN3BWNmxuTVlVOXY4UzZIRlB6MHZGNmt4Nl9ZN1pXNXhTb1hiT0h5TkJQcXpwUmR3TENlZTVCYjhhcmpleHdwcVl1UkJKQWpfVXE1QlJsUkZQTW4yMlhiR0FBMUlJZkpOb3FmaVluS0Y5ZFA4TFo1YndUYWROQ1ZIRHFqdkhENV9USVJiVUxzMXZEX3lRQVJOWjVncFNwNkR5VTBKRWN4dUZMU2JicEVzYWFzazFPZFF5bjdIaUx0Z2xpNkFXZFlVSmhiU2doRGVlQnR0bG5WN3NvTDhrSXI2NG9PNmIwNmdQR3Jyc3JWS1lPWUJmSjhycGQwNU1IUmNyZ2llRWZNcncta09DOW9NcXo2M242aVNkZ1lzTU94TUxneVRyWTFfaFVTYXJXa3JzTWxMMTlRX3liamZ1dnYtZzRGSTV2bXl5QTlCRzZRTmZyNVJCaVRrVUFycGtIRzd3UGhNVGpERjl2Z0JVbmRiZXBn0gGHBEFVX3lxTE5vSGM0UXhyUUpob0VmaVdDYkVtVzZhZ1dxMExHOWg5eEZfZURJbHV6cEFCd1g1WDNNRUsyY2NKMDVNVHBTU1pDVWE2c3MxanZvYTlSUUJScnBqMllZYmxZcWRSbW5OVHEybDVQVkhYaVJOT1Q5djVWTkhWUlduM0tlUVdzOWI3enl5amhPMzkzZlFpaTlIT3JBX3duV3ZyNTdjb2pnUVpWZnE2VW14V2ZxT09KZ1pMM1E2YU1LRXJ6NjFOSnNPOWI2MTZnRWxUWE1ZOU11clpTNHhWdnMza1JvRi15UUNMY0hJWkx5YzdBLXlQb1kzaTFMOXFpSk14Y210YndHenA4VEpaQ2s4M0xvNzl6ZDlYdmhoVXNRSk9HVUtwTXBQeDlyeHA2ZmZpVFY5MG1QaHJiSXBhWFR3TXpIWjdmXzJaZ1JNUWJLY2c5dFBlMHZpcUthSk83RGZGNnJSSk9YcHpYVklCN1oxaWtuSVBkOUV0cGZzNkhmNTMtcF9XNjZuZ05nS2VGdDBEV2lIZjIxVS01SEdHRjBFLTJiMzdyYlluRVBGcmhybWNoMXpSTFRZUEZzSURXX0VkVVE3V3R1OS1MTU5RQXNmcWljQ1NHbkVuTWZYdERGX2xFVWdMdWY4VjF6VklNTG9OekJ5MFBkYmxSbDRyelB5aXNXUTdzVl9sYw?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "65a088868a67",
@@ -2110,7 +2144,7 @@
    "published_at": "2026-12-08T08:49:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNMHlzcklRbmFjcDBBZ05ZcEtuZzd5ZTRiVjdLLXJ6WHh3TFJrYl9xS1o1ekNxR2dySVYzWm1WVS1qTTBtWFFwa3NNZXdHZlFxUHZWUmE3TnRtT1pGU2tYWUhkOGdtSl85NURTUkJCdkF6cm9BenZUTHRBVGxPWmJFYWRsSzYweTZYc3NXZXVaTk5NLVhDbW10QWx2d0VqZzIzYVprOHl0aw?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "ddb1788f9b76",
@@ -2118,7 +2152,7 @@
    "published_at": "2026-12-08T08:48:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOQ0FWb0txS1RiQXp3RzVRM19Mc1hxVlpPbEhlRWRiSzVxSFRjSXBReHI0c1BOaldfOGtlSEdvb05NVDZvamNRTGVpR1h1cmJSX012V2c4cWU4VnVlSmtZSHpUQ2ZlakJPWDVJcDUtVXhnRFpTQ1hzdVFFc2ZGamhqVTJ3TUFKWWhWRklfR1FpT0MzX1FZZmxaVWlaYzdBb2sxSXZXV0xQVQ?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "70eea8006437",
@@ -2141,7 +2175,7 @@
    "published_at": "2026-12-08T08:38:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi0wRBVV95cUxOZlM0TDUwYkRkRmExZk9JVXNNeGozYjFWY0kzX1lhTEhMbW1KODBFbHlGemx6UzNQV2c5XzdxZlVQNlo0WUwzRXNRZFRURGRnNmlfUHROc2NfWkJEXzJ2MXU4N1A3eTliTTZHRnFGQWFtX3AxaTFrbVVfVks5amZ4LVVSd0FuM0JXQm9xSGtxbFc1emVHRDgtbmVfMHdObnJna1RZSklua1c1dE1ydFBhelM3ZzY5NlNCUV9yNnhZbWlCM180MzlCQzhuVGZZcXJJLTNrUkZ3SWtFQ3Bwd3JqQVZ1R1dIdW9VWnhjRS1LeWVHOGFuc2kyT3RyZEJIZUdQbzZRc01RelUtVHd6WElCaThkSklHelRvZ2lRcUVFSVlOZU5SZkkyV3NzSVp0d0FUNHBkNWJYaURaS1YzNWFTM0pCQTNGeFUtNDZsSlhpQXZPUVhMd2RSRS1GWDFBYWxuMGNYd1RzSEM3bEZZaFdKRmtiNUpKX01NTjVfcE4tSEQtQ3lIYkZJSXVWTkEwNV83VlluTXlQdUFmVkNERHk3UFBITl80dGwzRExVX3VkNldpdlJIU2QzVVNNZ0RFdkVhNWc2MlBHcDNNcXBwOGN6TU1DdnduYUk2Z0tVN3Nidm1DLXVZSmNBWWVKc3ZuaF82X2RsV1cwdkxZWGhFUFR5MWl5TGNuMjhkMjJGQWdOaGZxQlpwYXpOOTJYLXY0WW1OTlh3a0R6ZTdOWlZVZmszeEZzdEo1WlNmd3Q0WEc3UjYzbXJtUDdTWWFlTWZWVkFZQkZB0gHYBEFVX3lxTE9EY29VTnNMMk1mV3hVZHppbDdudVRoQV9HVUNxYWxNZ2wxeEc0T2x6ci1ta25TdzE1M01QZzFuUzRLMXVQcUxhZGtwNnV2bV9sZHBjSGoya1o5dVdHWnRmdzBjNW9RbUVjNFhJQnpCVmpBbHh3UmMwaGRnckRaYllFaFVNLVhFeDhsUWFUaTVMN0d2aFB1WkJ3Z29OSFFNNm1PTGRBY0l6Y3hZbE4xUmZaS0ZodmF6bUtNRDJHME1NcGN6eFhkSHBQZk5xQm5CM1c0VlBkUVpWMFhTa1R0WE1CWHp3bnVCSW1VdWNIdzBDNG9XX2lLd1lvYmZfXzNIRlhIN2NDTUsxVGtxZGFBc2htX3RNN2FIYWJKc19BV2duY29Ed293WkZiS1ZwXzhpTkh6UDFoZVhrVHhJY0NYeHl4M0t5dnFEQ2t1Njh0N0ZadGgtTldMbGM0aV8zcnNGNWZzMEtCRWk5eklMbEIzRGRpd0dMYno2SUQ5a0VrbUNNU2poc2c3N3RCQmxjSHNfU1VhdTRoVU1DZUhfZnpJMXc3SUlLY0pDX1hsX3docTQxaTJaQS1XZEhGWjZPNXFMRVpVRnFMNkpMdHR5aU5BdFVLNTNqdTZFTlRCSTZQM2xkbDFKd3ItTHl3bUV1dFE5VTJPcjVZenVkQmx5b2FydFFYTktJa2o4eWEwZzJndHAxcVBZU2RmNEJBek85Y05OX1dST3hENTBDS054N19nSVg0WHFhcC1Gc2dTWGNKbHFNTExndVNrY2FVVVk4TDVnR2RmX0twZVp4SQ?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "5154e6f60cfd",
@@ -2170,7 +2204,7 @@
    "published_at": "2026-12-08T08:35:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMigARBVV95cUxObmNmR0VIRi13M19WSThxOVBubmRjQ0IybV9Mb05Ec2h2aExQMjlSOE9VLS15Uy1PbkNUY2piRmZ3bGIyTlgzaUVrOTJHQUVsVVRuV1lQV0lKLTA3bl9UQjFRTUk4NGZZSzR5LVlQUjliOXJNajNJYlFDeHl1ZE9ITnZQRjNaVWI2TXozZ3I4bHVGR3BJcjQzWi0zaXdZdmJoaGQzWHJkWWktM3J4VUpIVUQ0SFFiNXNWaEpWTEp4TExHYlFELU90YUFYekhYUjY3eGhWUENvX1Z4bEV2VkM0Y3hpWGNHdU9KQWEzNlhsU2g1ZGNudm1jREJDRGVua1dtbHhyNzVxMG1Ga1VDM0tMdDVWTVFsNl8yb2RGM0pfTFp5SS0tUDR0bHFQSzVUdmRxb3N1bUJBWkI0dVJzY0JJOFQxd2MzR1JXV2QxcWMxN0hKcThKaXlHYzJpLXFtVXpsTzN5LW9FMWtQWW5SalZyUWpDdm9YSTlnNThPTWZCTjQzMmxXYU40OHB0cXpkRnZ6Z3F3Tm85TG1vRzFiYmF3TUFXNTQ5cXF1Q0VkUEFwT3ltOXRBcDV1eU50eFlvZUhpOHdXQ3h6TmM1Rm1wZlZ1THFKMmhhRjRSOTlrenJIS1hFWHFtUnQyanFTWjJSYVB1Q1JJZnNDeTNrOERZN2dTZtIBhgRBVV95cUxNSThPVDN6TU13RUJaNmJ6c3pJSGF3NUJBdG5aM2YtZ2M5QzNtcDV0a0gyUk1wdjREaHIwdXZoMDNjLW9zWlN6SHNQSjV6UDMwS2dkajJjRVoyd3dGczBIR050Nl83dmI5RVQwQVEtcUxjY1NvcHRiY1NDeFQ4b0dIajJpaDdWa3dDc2J5dWxDTkhnZldNNGdRenhQeGtBd0llakwtTjY5Qk5WYnR1aG9TMnR0ZFZWUmtDWnZScTlzbndzVzNfU0oyLVBuU0Y3Zlp6VnU4RUlpYjhlbFUtZjNKb0NpT29HcnV3RzRkdkh2dHdzRkpudXhib21mSThxdC0zUEMtMEl5c0Q2c3FJV2dldE4wSk9SdENncTFZSHZSbUJmNnV2VXNkaVZxdGFYaHJ3WkdSSmhpT1lEMmJzZjEtTWQ1a3FLY1Z3VUhaXzZOWTFRczlwRHJNUGtITHphV05zQU1GT2NJeXRuNmN6WF9VT3NNdUo5bVVJSzJ5a0V3cXc4V1kyLV9YenpjZWFyWG5yWk05WndlejhWZmN2NHdKckVkbDBlZG1tT0JFNERPSUM1RTZiTzhiZ094aEJienNRcUg1eER6RXg2LUxLd1VFVDZsLUt2R0djRGliMWNxczdtbGNqTVMtOUh1UEpEMUUtanN6cVQyWVJYMGFEZFhudUNnQ1NCUQ?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "86ff539bcc60",
@@ -2179,7 +2213,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164806",
    "body_ar": "قصة إدين دجيكو مع شالكه 04 هي من أكثر الأمور إيلاماً كروياً بحسب تقرير في بيلد. المخضرم البوسني نجح في الصعود مع شالكه 04، وجدّد عقده حتى عام 2027. كان يحلم باللعب في دوري الدرجة الأولى لكرة القدم الألمانية، لكنه لم يكن يعلم ما الذي ينتظره. حالياً، يقبع شالكه في منطقة الهبوط. لم يحققوا أي فوز منذ شهر سبتمبر، ووصلوا إلى 10 مباريات متتالية دون انتصار. دجيكو لم يسجل أي هدف طوال الموسم، وربما يكون هذا هو الموسم الأخير في مسيرته. ليست كل النهايات جميلة",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "22b6bc47c5d0",
@@ -2187,7 +2221,7 @@
    "published_at": "2026-12-08T08:34:22Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxORWpab0ZWdFdPXzdjci1Hckt5Wm81eTJJM0Vxd3RmT0t5U051WktSNjJWdWF3TGFDSjJsNEFQdzhGME1JTFkxdVNzY1pIMm0wc3ZfMFJRWkhDOExfM29rb0xJeHlaQ19ObWFOdldhajg0Z0dkcTViMEdOczg4VHgyNC00WTZKOU1uZXdOX2xURndVZEpLQVVCZVF6cGVNdWdKVGhPM1lTbw?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "903163cba239",
@@ -2203,7 +2237,7 @@
    "published_at": "2026-12-08T08:30:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/10-حكام-جدد-مفاجأة-الدور-الثانى-بالدورى-المصرى/7645016",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "c1923ec268ba",
@@ -2211,7 +2245,7 @@
    "published_at": "2026-12-08T08:27:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/الاتحاد-الدولى-للاسكواش-يعلن-مجموعتى-منتخب-مصر-فى-بطولة-العالم/7647276",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "03834e16291a",
@@ -2219,28 +2253,31 @@
    "published_at": "2026-12-08T08:24:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/متى-يكتمل-النصاب-القانونى-لعمومية-الزمالك/7647228",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "cda96fbe0df4",
    "title_ar": "كل ما تريد ان تعرف عن فولتيماده",
    "published_at": "2026-12-08T08:23:57Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxORkc0di02dmdrNVFjYmhPMXhTQ19ndTMxNDJncEhSU1FvQzVLZUtsdnhQUlh4OXJtYmhHaDN0YUlMQ1lQODlTN2JsNGV3UjZnVDB0RWVrSWdMc3FMbXQ4Qm1NZHQ0UHJQa3NmazNqVHdWOHFENFBrbXJEaGxfVk5sNnZGVERoNkNlUHNWSnVFb2w0OFE?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxORkc0di02dmdrNVFjYmhPMXhTQ19ndTMxNDJncEhSU1FvQzVLZUtsdnhQUlh4OXJtYmhHaDN0YUlMQ1lQODlTN2JsNGV3UjZnVDB0RWVrSWdMc3FMbXQ4Qm1NZHQ0UHJQa3NmazNqVHdWOHFENFBrbXJEaGxfVk5sNnZGVERoNkNlUHNWSnVFb2w0OFE?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "2ef686cc1dc6",
    "title_ar": "كل ما تريد ان تعرف عن ريكيلمي فيليبي",
    "published_at": "2026-12-08T08:23:56Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxQNjZFcFZUdno0UG5FLTUwaHlIZnF6YlAyS2xkZnVyT3ZpS1pLTWZIMEdFR0dTTXFyS29ITWZGZU1saDlGVzlQNS1tVm1ma0JYOHR6UlFBTm5hZTczOXpOMWNYWWluYjY3Q180dGUzeUNuUTFpdTg1bllPV1BKUFhMNWs1ZFZKVnJNR1pfaEF0MWJoYmR1T1RIek1LSS1FS1VmOXJmOFpGXzhTbFZlYXdLb3hOVGU?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxQNjZFcFZUdno0UG5FLTUwaHlIZnF6YlAyS2xkZnVyT3ZpS1pLTWZIMEdFR0dTTXFyS29ITWZGZU1saDlGVzlQNS1tVm1ma0JYOHR6UlFBTm5hZTczOXpOMWNYWWluYjY3Q180dGUzeUNuUTFpdTg1bllPV1BKUFhMNWs1ZFZKVnJNR1pfaEF0MWJoYmR1T1RIek1LSS1FS1VmOXJmOFpGXzhTbFZlYXdLb3hOVGU?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "c55369b98b58",
    "title_ar": "كل ما تريد ان تعرف عن ينس فيسينج",
    "published_at": "2026-12-08T08:23:56Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMilAFBVV95cUxQZnE4aG9ZUk1rLUNHblFBTVBjaDd6bHZpcHNrWlJhUE5QSmhQV1RkMGNHbnJrb0NFSVRBa1JUS0MzSzg1WXMtaUFYbFRocjR6OWpHOXlFQ1YxaXFRRldlMXlXbWNyVHA3NTd0SzhXMS1ITWxIU1ZTcUZSRWhVaWpJczFIclZESzNZdlZRcEFSenM2Rmwy?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMilAFBVV95cUxQZnE4aG9ZUk1rLUNHblFBTVBjaDd6bHZpcHNrWlJhUE5QSmhQV1RkMGNHbnJrb0NFSVRBa1JUS0MzSzg1WXMtaUFYbFRocjR6OWpHOXlFQ1YxaXFRRldlMXlXbWNyVHA3NTd0SzhXMS1ITWxIU1ZTcUZSRWhVaWpJczFIclZESzNZdlZRcEFSenM2Rmwy?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "72314626f5ea",
@@ -2248,14 +2285,15 @@
    "published_at": "2026-12-08T08:23:54Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOY1hCUDJYX1ZNNlZtS2I3bFg4RlpDeVNYRUdVZzdEWVozUEtZLS1HVlVMNjVpZUlIa0ZPY2V2RV9OSS1pM3hQVHYtRHhGZFJpb212azlFSC15OUdhLVlnV1ZfVUR3REN5R284WmpoMXhPZXRvZnVYbmlVeDNqQWVkLWQ1MkJpT0dVYkxQcHQyTFcwUWJhTWdSRjg0MW1RaG9FWERqOU5aWQ?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "d836f60012a4",
    "title_ar": "كل ما تريد ان تعرف عن منطقة الغربية",
    "published_at": "2026-12-08T08:22:02Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxPWWIyaE52aGlyNUtwTjFNazkxUWZQZ1ZoS3p0NnJQaGxpdThBbGxmc0NCdVJLNmFPYnltVFUwUkNUN2ZUdlZXSmZZU0VwVGVUNFRvTkppcU42LXh3NXdWVHhrVko0TXU4a0h6SVcwU2ZtcEt6Y1VTOEVfdGxsR0dZOWhDak1MNDJtaHEyT0F4eW9kY212WlVzNTJvNmFGZ2Q5TTVoNU9aMnFtTGJJ?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxPWWIyaE52aGlyNUtwTjFNazkxUWZQZ1ZoS3p0NnJQaGxpdThBbGxmc0NCdVJLNmFPYnltVFUwUkNUN2ZUdlZXSmZZU0VwVGVUNFRvTkppcU42LXh3NXdWVHhrVko0TXU4a0h6SVcwU2ZtcEt6Y1VTOEVfdGxsR0dZOWhDak1MNDJtaHEyT0F4eW9kY212WlVzNTJvNmFGZ2Q5TTVoNU9aMnFtTGJJ?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "ec2ae93c33d5",
@@ -2266,18 +2304,19 @@
    "body_ar": "SofaScore التشكيلة المثالية للجولة 15 في الليغا. دين هاوسن."
   },
   {
-   "id": "73949e463157",
-   "title_ar": "بسبب جروس.. إيقاف قيد جديد بنادي الزمالك",
-   "published_at": "2026-12-08T08:18:00Z",
-   "source": "almasryalyoum",
-   "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE1HbUtkUEY3bFBwazlOTFR2ZXR2SFVUNUVSazhXTjY5S3RMdXhjZXpQS2FTLTVzR0pFQXl0NWlHOHA5WExwOGFiQTYtc3RCdFFpRkJYdzFEVkZORTVLWHhn?oc=5"
-  },
-  {
    "id": "2bc0a28afa6e",
    "title_ar": "غرامة سويسرية.. يلا كورة يكشف سبب إيقاف قيد الزمالك من فيفا",
    "published_at": "2026-12-08T08:18:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi8ANBVV95cUxPTWVBRG5OMTVsY1VXNmtVTFZwa1VjQXBYM3ZCUjlVQkR5Y1Fsd3hsTlFNQjd3Mnh4YjFaM3ByRlZJZ3lReTBEeF8za2VXSU5ob2g3LWVUX3FfU0hQcTBBQ1hnOTVud0NBQS04NW1oc3ZkVVBiWWd0WUU2VlpyYlBKUlpDZEVSaVNmNFNXSFNlNGt6VmhHblhJLU9ySVRJU2hTSWlqRUt2OUgwaEV2elFQelFsMGNiMjdXaEhISDFNUmY0TWMwLWJZUmlGZUFSdUlqQ0ZVRnBNbXMtRHo0NUd2aEp6LXViQkhTOXExSl9LMUk0RjlidklOVmppX1Z3TEw5MVI4LVJDMEJJTGdabG85LU5NbFlwY0dFaVFsWW9tQVZpMmh4c0E3djRteEVYX3UzSW01bExJajd6Q0tXTEJoelZmMFN3WXU0b2hhbTFOWlFxRXUyTS1mcXN1eVh4RlBqUE5YQ3Q4VXoxcU5nWlVMX1hBd19wMnMtdGxsbFZhbmFQdmd4cGM1dDNWNUVrZkFoSFdhRW9OZGRQY1VsVlk4SGhyMElNZDZTMF9oejRuUjB5ck1qSXBjYTlwX0drU2NWNThYVVI4ZDBfY1BmVElLT3NOTXJ2OXROWG1pTUNQSUhSYTA0QVRRdkNiVnJsZXd00gH2A0FVX3lxTE9ETTRyTUxjZ0U1aWkxTXIxY0FwRTRmSFJtU2VPb3h4TEFiRXJTaktfa1Zxd2h1TU0zZkh5S3ZZd0FDSUNCLXZHTktqYXlkNmwtd1F6Rkw2STZHLXRpS1Z6Ri13d2FVVDdNSmNadUw0c0lDMlFpMUhEeXBsQ0JHUDRlbTlhWW50WE1RUktOamxpclZ4WnVqRnYyUXdlSTdPTzZiUEZNVU1TZTRPQ2dWXzFjSllhS19Kd1NXaXJRLTlkS1VxWmdYak5aLWlXUGtKV2pHX09KZXg4Wm9CM0JzUjVocDdvN0Q0QnoyYUtxclBkSloxSGQtak9jWkkxVG52LXNiMGFGc1U5dVZnT0pYNm5UMzJfT2JxOW50ZkpoR1lOOGVhTjJKOE1IZ3ZqNEtLczlrSnREaWJoeXFXMzhnTUJ3TGRVSURyQmNVM3h5eERhUmtxWHpJeG5kd0g5Y2Y1UXgyUVpvc1g3M2lOZ0R6OVU1Wk1QUE1MbUVSaExkY21TLVZUdHZHaG5xZzNsVVRFNnVCNDBQR1hBM3htT2xxUFN1a1pCdTQ1NDc3bEJ6a0d0ODhUNER0Q2lzQ0ZuQVdQQlU5OTRnTE0xcUkxRURJeE00MThPTjBpR2xNb2tEbTMyYlhuZF9wUGRxa0dNcEQyZm5yS3MzNUE?oc=5"
+  },
+  {
+   "id": "73949e463157",
+   "title_ar": "بسبب جروس.. إيقاف قيد جديد بنادي الزمالك",
+   "published_at": "2026-12-08T08:18:00Z",
+   "source": "almasryalyoum",
+   "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE1HbUtkUEY3bFBwazlOTFR2ZXR2SFVUNUVSazhXTjY5S3RMdXhjZXpQS2FTLTVzR0pFQXl0NWlHOHA5WExwOGFiQTYtc3RCdFFpRkJYdzFEVkZORTVLWHhn?oc=5",
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "7db71ef0a320",
@@ -2307,7 +2346,7 @@
    "published_at": "2026-12-08T08:06:02Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE1Wand4V05rd1R1VHMtX2laMDV3WHNySHB6bGdhWGlaNUZ3OEFjbE5jRC1aNWVUZm1NWm0tTVFVdkFTMlhQLV9rbkphQnBPNlV5MTBVcF90cXRQeVRHOXpWdFp1ME8wZw?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "3dfbe3bead4c",
@@ -2322,7 +2361,7 @@
    "published_at": "2026-12-08T08:00:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/الأهلي-يرفض-عروض-أندية-الخليج-لضم-سفيان-بنجديدة-فى-انتقالات/7644714",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "fac7cdd85033",
@@ -2331,7 +2370,7 @@
    "source": "RealMadridWorldHD",
    "url": "https://t.me/RealMadridWorldHD/73087",
    "body_ar": "ماركا، بعد التعثّر ضد ديبورتيفو ألافيس، ظلوا داخل النادي يؤمنون بإمكانية تدارك الموقف. ▫ وبعد الفوز على ريال سوسيداد، ساد اعتقاد داخل النادي بأن مباراة ألافيس لم تكن سوى \"كبوة عابرة\"، مما أعاد قدراً من التفاؤل، لكن الرحلة إلى ملعب سان ماميس وضعت الفريق في موقف بالغ الصعوبة.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "34a9349a5a94",
@@ -2346,7 +2385,7 @@
    "published_at": "2026-12-08T07:53:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/الأشعة-تحدد-حجم-إصابة-صلاح-محسن-واستبعاده-من-مواجهة-الزمالك/7647197",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "01e2f2c73432",
@@ -2369,7 +2408,7 @@
    "published_at": "2026-12-08T07:49:13Z",
    "source": "mercato077",
    "url": "https://t.me/mercato077/164800",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "5ebaa82059bb",
@@ -2407,7 +2446,7 @@
    "published_at": "2026-12-08T07:43:11Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209533",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "5d781650e62f",
@@ -2416,7 +2455,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164797",
    "body_ar": "هالاند حلم لابورتا وغفارديول مطروح بجدية.. سبعة لاعبين من مانشستر سيتي على رادار برشلونة ▪ إيرلينغ هالاند ▪ يوشكو غفارديول ▪ فيتور ريس ▪ إنزو فيرنانديز ▪ ماتيوس نونيس ▪ ريان شرقي ▪ فيل فودين كما سبق أن تواجد دوناروما على أجندة النادي قبل عدة سنوات، لكن الاتصالات غير الرسمية التي جرت حينها لم تسفر عن أي اتفاق.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "bf62debbaed1",
@@ -2425,7 +2464,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164796",
    "body_ar": "برشلونة ضد الاندية الإنجليزية داخل ارضه: 38 مباراة 23 فوز 13 تعادل 2 خسارة",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "bf83849428a2",
@@ -2440,7 +2479,7 @@
    "published_at": "2026-12-08T07:34:54Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMi0ARBVV95cUxPb2tYaGhXcUtKZkxodmJ2dEVxSC1NMVBHeU9kdjBuWlpZbl93MVNEd2tfQ1NqT3FjOEdHYUFnRENpbGFwblVXcWdZUkVxcmFQdzJjTG5uQ1haUVc4dk0xXzlJMlV3Tk5YWmZfSzEtbENZMnlWTUpEY1laTlplY3A4bjl6RllZdjVnQ3VXZGpSZ0lxTkFFZE1Udm1HUGpwZnpqRkIyc0FVNUhLeUIzUkZrSWZ2SERZS2xJU0M1RngxbzFfVzJEVFhXZl9OS1pzTEl6YnRQZl9IWmpTTGhWTW9fZ3lvQ25PWTZPaFhMclpKWE1jVU5HMnBXRGlhZThNT1NVMEtCdzhqbE82ZkNKRUN4cDlYbGlKcU1CaGJCVXJRa1RtLXpTMjJZZEJBXzA2UF82WFJlV1ppREt3cUptZGNuckZuaUxBNG9iNEhXX0dic1loYjI0ZnB4ZzJXSGxfTERsVkdNNnJRS3hrbUwtQ1BRQ25XcFVtZ2N0TXJMclhNT2hFRXJVa05wcjdqaTc3ZWs0aERpNXJJbTVpTUlXUDdjN0VhcldvcFo5Q1Jvd05tdjZlRDF6NWswNVBtYTBFOENrTEotNnI2MGFJMFIyZERZMVRHd1A0b3BYVU5QZk5WTjI4TTg0Yml1VUFNd2M2NjIwdWdtanN1Uk1DZ0ZrMHJtRTl6M3dFRFlUc1NXbGhoRzgxRm1hZ1Z2R0pVU1czS0FtVFFGb0dqOEZwSFFMNWdnemNHM28xOEdmMnJ5MkhLcDh1RlVhWjVnc19GbTA0ckVJ?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "ea882137b2d7",
@@ -2448,7 +2487,7 @@
    "published_at": "2026-12-08T07:33:05Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMi4wVBVV95cUxQbmd5QUtYaVV5TlQ5VG9nWEVmME1WVVFhb0F2TVdBX1IwVE1KdTJJTnVVai01VkdxVDdtOHVVSDIxdjlfZFJHUUcxQmRPWmpMSjRWVVZhRVF6SzZ1My1vTjBRZDU5eVEzRFBCczk2X0RDOURHTDZOLVZ5VWxBNDdDMWxYOG9oN016cTB2c0hoVTliZ1ZGdHdLRjR3c0I5M2xUVVBYd0trWmRWS0VPNldSQThoTUUzOGVDMEt4T0NjTFNRb0NuVFFNMDAzREhjaElxX1g0WndvMXotcGtCUk5QVGtwWGtmeGtoaG9pU0pxUDNfTDZWTGF1NkZIZXB3WGJJZDIyN0VTcXFJVS1RczQzVHFVMGV5YVdjVmRjNDRlLWx1alU5M3NPM3BuQkhjWjh5VHRjckw1UEo1ZER2Qy1jMlMzcTlKZmt5RkdxT3BQeEpoNFFaQ1JaSlYwTEFPRGJXSDFFU2IyZjhzcnRfV2wtTVlJUS1CbTctN2RNOTQ5dGxLUllPWllfdmd2a215dlAxSFU0NVlTLVJDT3RRVkxzZmgwcl9uSWtiWG90WVRDNXZfTEhrMnNES25LcW13WFB6UmxCWjYydGp2aXZrYlNwamZYRVBITkRmWFJGTFR2MGFwUzZPV2hNeXYxd21GOXZrNklveHBFcW91MlhKZGZqSi1GcHliTFcyM2JYWXNvZ2RBSDdvUl9Geld6dVNzQV90M21fQ3JIWjRTVGJtaUJoME80dG5OZjlGWUYxd2UyMmJnV2VORnctQmFxZm80ejItRFRYV01wTzZkT3lyNzAwdmN5RldzU1VjWDdMVWtqSHNubm1mUDNTY3ZaRC1tSkdxRnBtNlg0ZF9PTFhlY2lyanFRRFF0dURtVm1DMXN1c2RjOTc1UFhyUDlHdWpBVUJsaERyeHhtNEw1SFdLakMyNnRGcGl4UnQ0Q3k3QnBDMGpFSjJDbDRfRVdySWRnX3ByRy1Z?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "3f4d4aae2cb2",
@@ -2457,7 +2496,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164795",
    "body_ar": "BBC هالاند يضع برشلونة وجهته المفضّلة في صيف 2027! بحسب ما نقلته هيئة الإذاعة البريطانية BBC عن صحيفة «El Nacional» الكتالونية، فإن مهاجم مانشستر سيتي إيرلينغ هالاند أبلغ المقربين منه بأنه لا يرغب في الدخول بمفاوضات مع أندية أخرى، وأن أولويته هي الانتقال إلى برشلونة في عام 2027، من أجل اللعب إلى جانب لامين يامال ورودري. الخبر يندرج ضمن الشائعات الصحفية، ولم يصدر أي تأكيد رسمي من اللاعب أو نادييه.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "532eb4fe2b99",
@@ -2465,7 +2504,7 @@
    "published_at": "2026-12-08T07:32:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/10-أتوبيسات-لجماهير-المصرى-للسفر-إلى-برج-العرب-لمؤازرة-الفريق/7647191",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "262325fdf7c7",
@@ -2481,7 +2520,7 @@
    "published_at": "2026-12-08T07:31:48Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209531",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "80cef9599bb2",
@@ -2489,7 +2528,7 @@
    "published_at": "2026-12-08T07:28:02Z",
    "source": "mercato077",
    "url": "https://t.me/mercato077/164794",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "21462e7e2123",
@@ -2498,7 +2537,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164793",
    "body_ar": "يُعد السيتي أحد أكبر العقد التي يسعى أنتوني غوردون للتخلص منها، إذ تعرض أمامه ل11 هزيمة في 13 مباراة، ولم يحقق سوى انتصار واحد في كأس الرابطة الإنجليزية. يمتلك الآن فرصة لتغيير التاريخ بقميص برشلونة، مستفيدًا من مستواه المميز وثقة هانسي فليك به.",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "d6dbc38b7b3a",
@@ -2506,7 +2545,7 @@
    "published_at": "2026-12-08T07:24:02Z",
    "source": "mercato077",
    "url": "https://t.me/mercato077/164793",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "3728cf5dafbc",
@@ -2514,7 +2553,7 @@
    "published_at": "2026-12-08T07:22:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/فتح-باب-التسجيل-فى-الجمعية-العمومية-العادية-لنادى-الزمالك/7647185",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   },
   {
    "id": "3c6fc7524ae8",
@@ -2530,15 +2569,7 @@
    "published_at": "2026-12-08T07:21:22Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209529",
-   "carried_at": "2026-12-08T12:13:52Z"
-  },
-  {
-   "id": "9339f7a6a64e",
-   "title_ar": "كلمة واحدة تنهي الجدل.. ريال مدريد يحسم مستقبل مورينيو",
-   "published_at": "2026-12-08T07:20:01Z",
-   "source": "kooora",
-   "url": "https://news.google.com/rss/articles/CBMingRBVV95cUxNMWxJN0tQaG5Zc25mTzhNX1psQ0hIYl9fYmxuN0Q0Wk5YRzVNSmVEeFFEbmFKSVVHVFJPUmJUTzBHaHBpQzZkeXJXbjFSMGVQaUFqc213aXNIWEVyaGY4c3hXTmlOeVg1SzJDa0N1bnR0MmU1TmJwN2ctZjdjUWNwMExwMERzNVp0bHdZXzNkZW5lc2tqbXhNSERDZzJvTjB0RU1SOTQ2N082UG0tVmhPay1kY2haYVhTTUVyOVJ4SHJxUDEtVmo2WkdrRTdxZmUzeUw5dWIzY05HX0FvTlE5N0FrTEtIbHoyYzVkZzVZU3hMYWRYekJtckcxZV91QmI3Y3Y5eUZHaF81bzR1R015bmJvTjRHeU5OVFlhSUJCTjVqbm56eXBveEhnd2VpS2pGQ2wyWUh3SlNxdU1kSWVmajNhWHI4TWdPR19GV09GdFc4X0tjRWRwOHhaZUNhVXpQaWROOUlKNTNBSDNzUW02M1FyU0laZUJYWGZwSl8wOWtmNFNqQUtXUEdYaUdoVWJ5clhNZ2dFclEwVXdLMFZzU1BHWXFPRHJkWkt6Tk11UFhlZGlEcnk0NXRUSFF3bnozMFk5Um1LNnEtSWZweVBkU213TEFFcTVURWItRjI5TFA5X2ppNnVVbDVHNXNTd05xYXNsMEFzelVON2V4SGpPSXZxSmJQanZsVkJ1NzVfTUhFV1RXM2QtOVBDM0hSUQ?oc=5",
-   "carried_at": "2026-12-08T12:13:52Z"
+   "carried_at": "2026-12-08T12:16:45Z"
   }
  ]
 }

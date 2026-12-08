@@ -231,6 +231,54 @@ def load_commentator_notes():
 PENDING_STATES = ('not_published_yet', 'pending', 'pending_announcement', 'for_announcement')
 
 
+
+# Owner 2026-12-09: `pairs` and `broadcasts` are written by different lanes and nothing joined them, so a row could
+# say `channel_state: none` with `broadcasts: []` while its own `pairs` named a channel. The reader reads
+# `broadcasts` and `channel_state`, so the channel silently disappeared from the card - that is the row
+# 2026-12-09|13:00|ys:8153|ys:2015789, and it is what holds the centre build.
+#
+# One row says one thing. The row's own channel list is the truth, and every field a reader switches on is derived
+# from it - never the other way round.
+def one_truth_per_row(doc):
+    """Make each row's broadcasts, channel_state and channel_kind agree with its own pairs.
+
+    Returns the counts so the run says what it changed instead of changing it silently.
+    """
+    derived = stated = kinded = unresolved = 0
+    for m in doc.get('matches') or []:
+        pairs = [p for p in (m.get('pairs') or []) if str(p.get('channel') or '').strip()]
+        boots = [b for b in (m.get('broadcasts') or []) if str(b.get('channel') or '').strip()]
+        if pairs and not boots:
+            for p in pairs:
+                m.setdefault('broadcasts', []).append({
+                    'platform': p.get('platform') or None,
+                    'channel': p['channel'],
+                    'channel_id': p.get('channel_id') or None,
+                    'commentator_ar': p.get('commentator') or p.get('commentator_ar') or None,
+                    'channel_kind': p.get('channel_kind') or 'tv',
+                    'broadcast_scope': None, 'region': None, 'state': 'single',
+                    'origin': p.get('origin') or 'pair',
+                    'source': (p.get('sources') or [None])[0],
+                    'source_url': p.get('source_url'), 'checked_at': p.get('checked_at'),
+                    'commentator_state': p.get('commentator_state') or None})
+            derived += 1
+            boots = [b for b in m['broadcasts'] if str(b.get('channel') or '').strip()]
+        if not boots:
+            continue
+        if str(m.get('channel_state') or '').strip().lower() in ('', 'none'):
+            m['channel_state'] = 'announced'
+            stated += 1
+        if str(m.get('channel_kind') or '').strip().lower() in ('', 'none'):
+            kinds = sorted({str(b.get('channel_kind') or '').strip().lower() for b in boots
+                            if str(b.get('channel_kind') or '').strip()})
+            if len(kinds) == 1:
+                m['channel_kind'] = kinds[0]
+                kinded += 1
+            else:
+                unresolved += 1
+    return {'derived': derived, 'stated': stated, 'kinded': kinded, 'kind_unresolved': unresolved}
+
+
 def main():
     write = '--write' in sys.argv
     fill = json.load(open(FILL, encoding='utf-8'))
@@ -382,6 +430,10 @@ def main():
         # owner 2026-12-07: the fill adds pairs after refresh_channels.py has already reconciled kinds, so a row
         # that read 'none' when it had no channel line keeps that stale kind and a filter would hide it. The
         # reconcile runs here, in the writer, before the single save.
+        _one = one_truth_per_row(doc)
+        print('one truth per row: %d rows had a channel in pairs and no broadcast | %d states set from the channel '
+              'list | %d kinds derived | %d rows carry more than one kind'
+              % (_one['derived'], _one['stated'], _one['kinded'], _one['kind_unresolved']))
         try:
             import refresh_channels as _rc
             _k = _rc.reconcile_channel_kinds(doc)

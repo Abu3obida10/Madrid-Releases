@@ -1835,14 +1835,44 @@ def canonical_digest(doc):
     return hashlib.sha256(blob).hexdigest()
 
 
+# A line an hour, kept beside the runs: the runs are a window of minutes and cannot answer "what does this
+# hour usually look like", which is the question a check that compares a count needs. 48 lines is two days. The
+# fields are the ones a check compares, not a copy of the run.
+HOURLY_KEEP = 48
+HOURLY_FILES = ("news.json", "match_details/index.json", "match_stats.json")
+
+
+def _hour_of(stamp):
+    """The UTC hour a run belongs to, as YYYY-MM-DDTHH, or '' when the stamp cannot be read."""
+    return str(stamp or "")[:13]
+
+
+def _hour_line(run):
+    """One hour's line: what the checks compare, and nothing else."""
+    files = run.get("files") or {}
+    return {"hour": _hour_of(run.get("at")),
+            "at": run.get("at"),
+            "ok": run.get("ok"),
+            "errors": run.get("errors"),
+            "warnings": run.get("warnings"),
+            "records": {n: (files.get(n) or {}).get("records") for n in HOURLY_FILES if n in files}}
+
+
 def write_history(path, health, keep=50):
-    """Append this run to a bounded history file, so health is a series and not a snapshot."""
-    runs = []
+    """Append this run to a bounded history file, so health is a series and not a snapshot.
+
+    An hour's line is written once, when the hour is over, from the last run inside it - never rewritten as
+    runs land. A line that changed every three minutes would read as half an hour the moment someone opened it
+    in the middle of one, which is the same lie as a stamp that does not move with its content.
+    """
+    doc = {"schema": 2, "kept": 0, "runs": [], "hours": []}
     if os.path.exists(path):
         try:
-            runs = json.load(open(path)).get("runs") or []
+            doc = json.load(open(path)) or doc
         except Exception:                      # noqa: BLE001 - a damaged history must not stop the gate
-            runs = []
+            doc = {"schema": 2, "kept": 0, "runs": [], "hours": []}
+    runs = doc.get("runs") or []
+    hours = doc.get("hours") or []
     runs.append({
         "at": health["generated_at"],
         "commit": (health.get("commit") or "")[:12] or None,
@@ -1859,9 +1889,22 @@ def write_history(path, health, keep=50):
                   for n, r in health["files"].items() if r["status"] != "absent"},
     })
     runs = runs[-keep:]
+    # Close every hour the retained runs still cover and that has no line yet. Reading the hour from the runs
+    # rather than from a clock keeps this correct across a restart, a skipped run or a hand-run gate.
+    newest = _hour_of(runs[-1]["at"])
+    done = {h.get("hour") for h in hours if isinstance(h, dict)}
+    last_of_hour = {}
+    for run in runs:
+        hour = _hour_of(run.get("at"))
+        if hour:
+            last_of_hour[hour] = run
+    for hour, run in last_of_hour.items():
+        if hour != newest and hour not in done:
+            hours.append(_hour_line(run))
+    hours = sorted(hours, key=lambda h: str(h.get("hour") or ""))[-HOURLY_KEEP:]
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump({"schema": 1, "kept": len(runs), "runs": runs}, fh,
+        json.dump({"schema": 2, "kept": len(runs), "runs": runs, "hours": hours}, fh,
                   ensure_ascii=False, separators=(",", ":"))
         fh.write("\n")
     return len(runs)

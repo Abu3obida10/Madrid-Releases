@@ -319,15 +319,20 @@ def _deduction(r):
     gap = (3 * w + d) - p
     if not gap:
         return {}
-    out = {'points_deduction': gap, 'points_deduction_flag': bool(r.get('hasPointsDeduction'))}
     if r.get('hasPointsDeduction'):
-        out['points_deduction_source'] = ('365scores hasPointsDeduction on this row; the points column is '
-                                          '%d below 3W+D' % gap)
-    else:
-        out['points_deduction_source'] = ('the row\'s own W/D/L: %dW %dD gives %d, the points column says %d, '
-                                          'and 365 does not flag a deduction - the fixture list confirms the '
-                                          'W/D/L game by game' % (w, d, 3 * w + d, p))
-    return out
+        # the source names a deduction, so the number it is worth is the source's own
+        return {'points_deduction': gap, 'points_deduction_flag': True,
+                'points_deduction_source': ('365scores hasPointsDeduction on this row; the points column is '
+                                            '%d below 3W+D' % gap)}
+    # Owner 2026-12-09 (parent): a shortfall the source does not flag is not a deduction this build gets to name.
+    # «الوداد 5W 2D 1L = 14» was published as points_deduction 3 with points_deduction_flag false, which reads as a
+    # settled deduction and is not one: the points stay exactly as the source gave them, and the row says the number
+    # is unexplained by its own W/D/L. No points are recomputed and no deduction is invented.
+    return {'points_unexplained': True, 'points_unexplained_gap': gap,
+            'points_unexplained_note': ('the points column is %d below 3W+D (%dW %dD gives %d, the source says %d) '
+                                        'and 365 does not flag a deduction on this row; the number is published as '
+                                        'the source gave it and no deduction is claimed for it' % (gap, w, d,
+                                                                                                   3 * w + d, p))}
 
 
 def row_of(r, crests):
@@ -349,6 +354,39 @@ def row_of(r, crests):
         'source_competitor_id': str(c.get('id')) if c.get('id') else None,
         'status': 'single_source',
     }
+
+
+def _annotate_goals(tables):
+    """A table whose goals do not balance says so, with the numbers and the check that produced them.
+
+    Owner 2026-12-09 (parent): the US league's two conference tables were 2 goals apart each way - شرق 859/857 and
+    غرب 798/800 - with nothing in the file explaining it. Checked against the source: it answers one 30-row table
+    totalling 1657/1657, every row present and every value identical, so no row was missing. The two conferences play
+    matches across conferences, and a conference's goals cannot balance on its own. The note carries both numbers so a
+    reader sees the check rather than a silence.
+    """
+    def total(field):
+        return sum((r.get(field) or 0) for t in tables for r in (t.get('rows') or []))
+    all_for, all_against = total('goals_for'), total('goals_against')
+    for t in tables:
+        rows = t.get('rows') or []
+        if not rows:
+            continue
+        gf = sum((r.get('goals_for') or 0) for r in rows)
+        ga = sum((r.get('goals_against') or 0) for r in rows)
+        if gf == ga:
+            continue
+        t['goals_unbalanced'] = {
+            'goals_for': gf, 'goals_against': ga, 'difference': gf - ga,
+            'all_tables_goals_for': all_for, 'all_tables_goals_against': all_against,
+            'balances_across_tables': all_for == all_against,
+            'why': ('this is one group of a competition whose groups play each other, so its goals do not balance on '
+                    'their own; every table of this competition together is %d/%d'
+                    % (all_for, all_against)) if all_for == all_against else
+                   ('this table does not balance and neither do all the tables of this competition together '
+                    '(%d/%d), which is a source disagreement rather than a group boundary' % (all_for, all_against)),
+        }
+    return tables
 
 
 def tables_of(d, crests):
@@ -377,10 +415,10 @@ def tables_of(d, crests):
             t = tables[0]
             t['kind'] = 'league'
             t['phase_ar'] = t.pop('name_ar')
-        return tables, ('groups' if len(tables) > 1 else 'league'), None, len(rows) - len(ing)
+        return _annotate_goals(tables), ('groups' if len(tables) > 1 else 'league'), None, len(rows) - len(ing)
     out = sorted(rows, key=lambda r: (r.get('position') if isinstance(r.get('position'), int) else 999))
-    return ([{'kind': 'league', 'name_ar': None, 'group_num': None, 'row_count': len(out),
-              'status': 'single_source', 'rows': [row_of(r, crests) for r in out]}],
+    return (_annotate_goals([{'kind': 'league', 'name_ar': None, 'group_num': None, 'row_count': len(out),
+                              'status': 'single_source', 'rows': [row_of(r, crests) for r in out]}]),
             'league', None, 0)
 
 

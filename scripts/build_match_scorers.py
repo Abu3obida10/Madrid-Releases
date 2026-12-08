@@ -1583,6 +1583,81 @@ def compare_with_centre(doc, centre_path=None):
     return agree, disagree, diffs
 
 
+def rekey_non_id_keys(doc, channels=None):
+    """A row keyed by team names or a hash is moved onto the date|time|ys:<home>|ys:<away> shape the file uses.
+
+    Owner 2026-12-09 (parent): 6 of the 415 rows carried a slug key - `2027-01-08|17:00|raja-club-athletic|al-ahly-egypt`
+    - while the file's join key is the ys shape, so the row never met the centre's row for the same fixture even
+    though ys_match_id sat in its own field. The key is proved, not guessed: match_channels.json carries this fixture
+    and its own match_key holds the two ys team ids, and where its key has no time ('NA') the same record's
+    legacy_keys carry the same fixture under the date|time the row already uses with those exact two ids. A row whose
+    ids cannot be proved stays where it is and is counted, and a row whose new key is already taken by another row is
+    left alone rather than creating a second row for one fixture.
+    """
+    if channels is None:
+        try:
+            channels = json.load(open(os.path.join(ROOT, 'match_channels.json'), encoding='utf-8'))
+        except (IOError, OSError, ValueError):
+            return doc, {'rekeyed': 0, 'unresolved': 0, 'collision': 0}
+    index = {}
+    for m in channels.get('matches') or []:
+        for k in [m.get('match_key')] + list(m.get('legacy_keys') or []):
+            if k:
+                index.setdefault(str(k), []).append(m)
+    rows = doc.get('rows') or []
+    used = {str(r.get('match_key')) for r in rows}
+    rekeyed = unresolved = collision = 0
+    for row in rows:
+        key = str(row.get('match_key') or '')
+        parts = key.split('|')
+        if len(parts) < 4 or (parts[2].startswith('ys:') and parts[3].startswith('ys:')):
+            continue
+        records = index.get(key) or []
+        # the row keeps its own date and time - that is what the centre joins on - and only the two team parts are
+        # replaced, with the ids the record carries for this fixture. A record whose own key sits on another date is
+        # the same fixture at a rescheduled time, so its key is not used to overwrite the row's date.
+        target = None
+        cands = set()
+        for m in records:
+            own = str(m.get('match_key') or '').split('|')
+            ids = {p for p in own if p.startswith('ys:')}
+            for k in [m.get('match_key')] + list(m.get('legacy_keys') or []):
+                kp = str(k or '').split('|')
+                if (len(kp) == 4 and kp[0] == parts[0] and kp[1] == parts[1]
+                        and kp[2].startswith('ys:') and kp[3].startswith('ys:')
+                        and {kp[2], kp[3]} == ids and len(ids) == 2):
+                    cands.add(str(k))
+        if len(cands) == 1:
+            target = cands.pop()
+        if not target:
+            # Owner 2026-12-09 (parent): the two rows this cannot prove are recorded as a known limit instead of
+            # sitting in the file looking like every other row. The source carries the fixture but no pair of ys team
+            # ids for it, and guessing the pair is how a score lands on the wrong match.
+            row['match_key_unresolved'] = {
+                'key': key,
+                'why': ('match_channels carries this fixture without a pair of ys team ids, so the key cannot be moved '
+                        'onto the date|time|ys:<home>|ys:<away> shape without guessing which two teams played; the row '
+                        'is left as it is and recorded here'),
+                'checked': 'match_channels.json match_key and legacy_keys',
+            }
+            unresolved += 1
+            continue
+        if target in used and target != key:
+            collision += 1
+            continue
+        row.pop('match_key_unresolved', None)
+        row['match_key'] = target
+        row['match_key_rekeyed_from'] = key
+        row['match_key_source'] = 'match_channels: the record carries this fixture with both ys team ids'
+        legacy = list(row.get('legacy_keys') or [])
+        if key not in legacy:
+            legacy.append(key)
+        row['legacy_keys'] = legacy
+        used.add(target)
+        rekeyed += 1
+    return doc, {'rekeyed': rekeyed, 'unresolved': unresolved, 'collision': collision}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
@@ -1665,6 +1740,13 @@ def main():
     import centre_legacy_map as clm
     doc2['rows'], doc2['rekey'], doc2['key_map'] = clm.apply_to_doc(
         doc2['rows'], clm.load_centre_rows(CENTRE), id_fields=('filgoal_id', 'fg_match_id'))
+    # 2026-12-09 (parent): the rekey above can leave a row on the centre's team-name key while the file's join key is
+    # the ys shape; those rows are moved onto it where the ids are proved by match_channels.
+    doc2, idrep = rekey_non_id_keys(doc2)
+    if idrep['rekeyed'] or idrep['unresolved'] or idrep['collision']:
+        print('keys: %d row(s) moved onto the date|time|ys:<home>|ys:<away> shape, %d left on a name or hash key '
+              'with no ys pair proved, %d left because the proved key is already another row\'s'
+              % (idrep['rekeyed'], idrep['unresolved'], idrep['collision']))
     # the rekey can move a row onto the centre's key and leave the copy it did not merge beside it, so the same
     # merge runs again on what the file actually holds now. It is idempotent: a second pass over merged rows
     # finds nothing to merge and reports zero.

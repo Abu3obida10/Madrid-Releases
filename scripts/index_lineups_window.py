@@ -151,10 +151,40 @@ def tree_files(root):
         a = len(((doc.get('away') or {}).get('starters')) or [])
         if not (h and a):
             continue
-        out[key] = {'file': 'lineups/' + fn, 'lineup_type': doc.get('lineup_type') or 'standard',
-                    'source': doc.get('lineup_source'), 'checked_at': doc.get('read_at_utc'),
-                    'bytes': os.path.getsize(os.path.join(d, fn))}
+        row = {'file': 'lineups/' + fn, 'lineup_type': doc.get('lineup_type') or 'standard',
+               'source': doc.get('lineup_source'), 'checked_at': doc.get('read_at_utc'),
+               'bytes': os.path.getsize(os.path.join(d, fn))}
+        # Owner 2026-12-09 01:02 Cairo (parent): one fixture can have two files on disk under two naming
+        # conventions (2026_12_07_1815_ and 2026_12_07_18_15_). Sorted names made the older one win, so the index
+        # pointed at the file the lane no longer writes and the current one was a file nothing referenced. The
+        # document says when it was read, so the newer read wins and the name order only breaks a tie.
+        prev = out.get(key)
+        if prev is None or str(row.get('checked_at') or '') > str(prev.get('checked_at') or ''):
+            out[key] = row
     return out
+
+
+def upgrade_from_tree(entries, on_disk, now):
+    """Point the index at every file the tree carries, whatever day the match is on.
+
+    Owner 2026-12-09 01:02 Cairo (parent): the per-day upgrade inside main() only looks at the window's days, and
+    the window runs forward from today, so a sheet for a match that has since dropped out of it was never pointed
+    at: the index said "no file" for a fixture whose lineup is sitting in lineups/. Returns the rows it touched.
+    """
+    touched = 0
+    for key, disk in on_disk.items():
+        e = entries.get(key)
+        if e is None:
+            # A file with no row at all is NOT made into one: an entry for a fixture the centre does not carry is
+            # the defect counted as coverage, which is what test_a_file_no_row_points_at_is_not_counted pins.
+            continue
+        if disk['file'] != e.get('file') and rank(disk) > rank(e):
+            entries[key] = {'file': disk['file'], 'lineup_type': disk['lineup_type'], 'source': disk.get('source'),
+                            'checked_at': disk.get('checked_at'), 'bytes': disk.get('bytes'), 'error': None,
+                            'note': 'the tree carried a lineup file for this fixture that the index did not point '
+                                    'at; the row points at it from %s' % now}
+            touched += 1
+    return touched
 
 
 def main(argv):
@@ -254,6 +284,11 @@ def main(argv):
         print('%s fixtures %d | indexed %d | with a lineup %d | predicted %d | published but empty %d | not published yet %d'
               % (day, len(keys), per_day[day]['indexed'], with_lineup, predicted, empty, unavailable))
     print('added entries: %d predicted, %d unavailable' % (added['predicted'], added['unavailable']))
+    # Owner 2026-12-09 01:02 Cairo (parent): a file in the tree is a row in the index, whatever day it is on.
+    from_tree = upgrade_from_tree(entries, on_disk, now)
+    upgraded += from_tree
+    if from_tree:
+        print('index rows pointed at a file outside the window: %d' % from_tree)
     # Owner 2026-12-08 (parent): a counter that counts a loss as a success is the worst kind, because it reports
     # itself as working. This line says what the index knows after the merge, and every row that went down a rank
     # or lost a file to another row is in it.

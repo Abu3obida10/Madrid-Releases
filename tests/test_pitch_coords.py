@@ -12,7 +12,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import build_lineups_day as D  # noqa: E402
-import build_lineups_live as L  # noqa: E402
 import pitch_coords as P  # noqa: E402
 
 
@@ -51,18 +50,9 @@ class Writers(unittest.TestCase):
         out = D.slim_side(side, photos=False)
         self.assertNotIn('x', out['starters'][0])
 
-    def test_the_live_writer_keeps_the_365scores_pitch_it_used_to_null(self):
-        starters = [{'shirt_number': i, 'name_ar': 'لاعب', 'position': 'DF', 'x': 50, 'y': 25} for i in range(11)]
-        out = L.side_out({'formation': '4-4-2', 'starters': starters}, 'الأهلي', 'k', 'home')
-        self.assertTrue(out['has_field_positions'])
-        self.assertEqual((out['starters'][0]['x'], out['starters'][0]['y']), (50, 25))
-
-    def test_the_live_writer_places_a_unit_pitch_on_the_card(self):
-        starters = [{'shirt_number': i, 'name_ar': 'لاعب', 'position': 'DF', 'x': 0.25, 'y': 0.5}
-                    for i in range(11)]
-        out = L.side_out({'formation': '4-4-2', 'starters': starters}, 'الأهلي', 'k', 'home')
-        self.assertTrue(out['has_field_positions'])
-        self.assertEqual((out['starters'][0]['x'], out['starters'][0]['y']), (50, 25))
+    # Owner 2026-12-09 01:02 Cairo (parent): the two tests that used to sit here exercised build_lineups_live,
+    # a lane no workflow ran and no reader loaded (lineups_live.json was 404 and not in the tree). The
+    # conversion they pinned is pitch_coords.normalise, which the day writer uses and which is tested above.
 
 
 if __name__ == '__main__':

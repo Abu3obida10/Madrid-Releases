@@ -230,3 +230,58 @@ class TheTwoWritersCountTheSameRows(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class UpgradeFromTree(unittest.TestCase):
+    """A lineup file in the tree is a row in the index, whatever day the match is on.
+
+    Owner 2026-12-09 01:02 Cairo (parent): the per-day upgrade only walks the window, and the window runs forward
+    from today, so a sheet for a match that has dropped out of it was never pointed at. The index said "no file"
+    for a fixture whose lineup was sitting in lineups/.
+    """
+
+    def test_a_row_outside_the_window_takes_the_file_it_knows_nothing_about(self):
+        # the real case: 2026-12-07|17:30 had a row with file: null and a sheet in lineups/, and the window runs
+        # forward from today, so the row was never looked at again
+        import index_lineups_window as W
+        entries = {'2026-12-07|17:30|ys:7881|ys:7943': {'file': None, 'lineup_type': 'unavailable'}}
+        disk = {'2026-12-07|17:30|ys:7881|ys:7943': {'file': 'lineups/a.json', 'lineup_type': 'standard',
+                                                    'checked_at': '2026-12-07T18:00:00Z', 'bytes': 10}}
+        self.assertEqual(W.upgrade_from_tree(entries, disk, 'now'), 1)
+        self.assertEqual(entries['2026-12-07|17:30|ys:7881|ys:7943']['file'], 'lineups/a.json')
+
+    def test_a_file_with_no_row_is_not_made_into_one(self):
+        import index_lineups_window as W
+        entries = {'k': {'file': 'lineups/k.json', 'lineup_type': 'standard'}}
+        disk = {'orphan': {'file': 'lineups/orphan.json', 'lineup_type': 'standard'}}
+        self.assertEqual(W.upgrade_from_tree(entries, disk, 'now'), 0)
+        self.assertNotIn('orphan', entries)
+
+    def test_a_row_that_knows_nothing_takes_the_file(self):
+        import index_lineups_window as W
+        entries = {'k': {'file': None, 'lineup_type': 'unavailable'}}
+        disk = {'k': {'file': 'lineups/k.json', 'lineup_type': 'standard', 'checked_at': '2026-12-08T00:00:00Z'}}
+        self.assertEqual(W.upgrade_from_tree(entries, disk, 'now'), 1)
+        self.assertEqual(entries['k']['file'], 'lineups/k.json')
+
+    def test_a_row_that_already_points_at_the_file_is_untouched(self):
+        import index_lineups_window as W
+        entries = {'k': {'file': 'lineups/k.json', 'lineup_type': 'standard'}}
+        before = dict(entries['k'])
+        disk = {'k': {'file': 'lineups/k.json', 'lineup_type': 'standard'}}
+        self.assertEqual(W.upgrade_from_tree(entries, disk, 'now'), 0)
+        self.assertEqual(entries['k'], before)
+
+    def test_the_newer_read_wins_between_two_names_for_one_fixture(self):
+        import index_lineups_window as W
+        import os
+        import tempfile
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, 'lineups'))
+        side = {'starters': [{'player_id': 1}]}
+        for fn, stamp in (('2026_12_07_1815_ys_1_ys_2.json', '2026-12-07T18:00:00Z'),
+                          ('2026_12_07_18_15_ys_1_ys_2.json', '2026-12-07T19:00:00Z')):
+            json.dump({'match_key': 'k', 'read_at_utc': stamp, 'lineup_type': 'standard',
+                       'home': side, 'away': side}, open(os.path.join(root, 'lineups', fn), 'w'))
+        got = W.tree_files(root)
+        self.assertEqual(got['k']['file'], 'lineups/2026_12_07_18_15_ys_1_ys_2.json')

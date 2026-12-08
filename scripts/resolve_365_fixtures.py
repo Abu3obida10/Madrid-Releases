@@ -425,6 +425,17 @@ def main():
     rows = targets()
     if only:
         rows = [r for r in rows if r['match_key'] == only]
+    # Owner 2026-12-08 (parent 16:36): 389 followed fixtures had no address at all while the resolver's reads went
+    # to whatever came first in the centre. A followed fixture is one the user is shown, so it is resolved first,
+    # soonest kickoff first, and a fixture nobody follows is never spent on while a followed one is waiting.
+    if '--followed-only' in sys.argv:
+        rows = [r for r in rows if r.get('followed')]
+    if '--skip-attempted' in sys.argv:
+        rows = [r for r in rows if r['match_key'] not in prev]
+    if '--skip-resolved' in sys.argv:
+        rows = [r for r in rows if (prev.get(r['match_key']) or {}).get('state') != 'resolved']
+    if '--followed-first' in sys.argv:
+        rows.sort(key=lambda r: (0 if r.get('followed') else 1, r.get('kickoff_utc') or ''))
     if limit:
         rows = rows[:limit]
 

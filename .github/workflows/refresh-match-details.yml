@@ -84,7 +84,7 @@ jobs:
           # its output away) and before the build, so the build reads the ids this run just resolved. Its own
           # failure does not take the details build down with it - a source having a bad night is not a reason to
           # publish nothing - but the freshness guard at the end of this run is what makes a silent no-op fail.
-          python3 scripts/resolve_365_fixtures.py --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
+          python3 scripts/resolve_365_fixtures.py --followed-only --skip-attempted --followed-first --limit 400 --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
           python3 scripts/fetch_filgoal_pages.py
           python3 scripts/build_match_details_feed.py --write
           # Owner 2026-12-07: the seven day shards (lineups_YYYYMMDD.json, today + 6) are what the app asks for,

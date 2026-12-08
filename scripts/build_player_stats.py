@@ -30,17 +30,31 @@ team_blocks/. No key, no paid tier, no scraping of anything behind a login. The 
 (and the FotMob player ids) comes from the lineup shard the lineups lane publishes; this script
 never invents an XI and never fills one from a squad list.
 
+Two shapes, and they are not the same job
+-----------------------------------------
+  * player_stats/index.json - every fixture in one document. The audit and full-refresh path, and what a server
+    wants. At 243 fixtures it is 8.3 MB: fine on a server, wrong on the box.
+  * player_stats/<slug>.json - one fixture per file, the row plus its match_key. This is what the screen reads,
+    because the TV has 1 GB of RAM and parsing 8.3 MB into objects costs several times that in heap. The slug rule
+    is the one lineups/ uses (`re.sub(r'[^A-Za-z0-9]+', '_', key).strip('_')`), so one match key has one name in
+    both directories. `--shards-only` rebuilds them from a pushed index with no network.
+
 Budget
 ------
 One page read per player, cached in .stats_cache/player_<id>.json. A run reads at most
 N_PLAYERS uncached players, nearest fixture first (next 72 hours, then the recent past), so a
 fresh file grows into coverage instead of trying to read thousands of pages in one go.
+
+Reading 3,305 pages on 2026-12-08 took about 8 minutes at 7-8 pages a second with no blocks, by setting
+PLAYER_WORKERS=12 and PLAYER_SPACING=0.12 for that run only. The defaults below stay at 4 and 0.25: the env vars
+are the way to go faster, not the constants, and a 403/429 stops the run rather than pushing through it.
 """
 import concurrent.futures
 import datetime
 import gzip
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -265,8 +279,61 @@ def fixture_priority(row):
     return (2, abs(delta), date)
 
 
+# ------------------------------------------------------------------ shards
+# Owner 2026-12-08 (parent): one slug rule for the whole repo, imported rather than copied. A second
+# implementation of the same idea drifts, and a match file whose name the worker's route regex rejects is a 404 for
+# a file that is committed and correct. build_match_details.slug() is what already names every file under lineups/.
+sys.path.insert(0, HERE)
+from build_match_details import slug as match_slug  # noqa: E402  (needs HERE on sys.path first)
+
+
+# files that live in player_stats/ and are not match shards
+NOT_A_SHARD = ('index.json', 'team_crosswalk.json')
+
+
+def write_match_files(matches):
+    """One file per match under player_stats/, because the TV must never parse the whole document.
+
+    Owner 2026-12-08 (parent): 8.3 MB is fine on a server and wrong on a 1 GB box - parsing it into objects costs
+    several times that in heap, and fetching it per match is a stall and an OOM risk on a device where neither is
+    affordable. The single index stays as the audit and full-refresh path; the screen reads
+    player_stats/<slug>.json for the one match it is showing, the same shape lineups/ already uses. A match file is
+    the index row plus its own match_key, so the two can never describe a fixture differently.
+    """
+    os.makedirs(OUT_DIR, exist_ok=True)
+    keep = set()
+    written = total = 0
+    for key, row in matches.items():
+        name = match_slug(key) + '.json'
+        keep.add(name)
+        doc = {'schema': 'player-stats-match/1', 'match_key': key}
+        doc.update(row)
+        path = os.path.join(OUT_DIR, name)
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump(doc, fh, ensure_ascii=False, separators=(',', ':'))
+        written += 1
+        total += os.path.getsize(path)
+    # a match file for a fixture that is no longer in the index is a row this run decided it cannot stand behind
+    removed = 0
+    for name in os.listdir(OUT_DIR):
+        if (not name.endswith('.json') or name in keep or name in NOT_A_SHARD
+                or not re.match(r'^\d{4}_\d{2}_\d{2}_', name)):
+            continue
+        os.remove(os.path.join(OUT_DIR, name))
+        removed += 1
+    if removed:
+        print('removed %d match file(s) for fixtures no longer in the index' % removed)
+    return written, total
+
+
 # ------------------------------------------------------------------ build
 def main():
+    # the match files are derived from the index alone, so they can be rebuilt from a pushed index with no network
+    if '--shards-only' in sys.argv:
+        doc = load('player_stats/index.json')
+        n, size = write_match_files(doc.get('matches') or {})
+        print('wrote %d match file(s), %.1f MB total, under %s' % (n, size / 1e6, OUT_DIR))
+        return 0
     centre = load('match_center.json')['matches']
     by_key = {r['match_key']: r for r in centre}
     index = load('lineups_index.json')['matches']
@@ -383,14 +450,18 @@ def main():
                     if not p.get('player_id'):
                         continue
                     pid = str(p['player_id'])
-                    entry = {
+                    # Owner 2026-12-08: a key whose value is null is not an absent key - it is a dash on the
+                    # screen. The shard carries "position": null for the players a source could not place, and
+                    # copying that through put 314 null positions and 208 null photos in the file. Absent is
+                    # absent: the key is dropped, and the player keeps his place in the squad.
+                    entry = {k: v for k, v in {
                         'player_id': p['player_id'],
                         'role': role,
                         'shirt_number': p.get('shirt_number'),
                         'position': p.get('position'),
                         'name_latin': p.get('name_latin'),
                         'photo': p.get('photo'),
-                    }
+                    }.items() if v is not None}
                     ar = names_ar.get(p.get('name_latin') or '')
                     if ar and ar.get('ar'):
                         entry['name_ar'] = ar['ar']
@@ -478,10 +549,20 @@ def main():
         'counts': counts,
         'matches': matches,
     }
+    # Owner 2026-12-08: a fixture carried forward from the previous file keeps the keys it was built with, and an
+    # earlier build wrote "position": null / "photo": null where the shard held no value. A null is a dash on the
+    # screen, so every player entry is normalised here, whichever build produced it.
+    for _fx in matches.values():
+        for _side in (_fx.get('sides') or {}).values():
+            for _p in _side.get('players') or []:
+                for _k in [k for k, v in _p.items() if v is None]:
+                    del _p[_k]
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1, sort_keys=False)
     print('wrote %s  %.1f MB  %s' % (OUT, os.path.getsize(OUT) / 1e6, counts))
+    n, size = write_match_files(matches)
+    print('wrote %d match file(s) under %s, %.1f MB total' % (n, OUT_DIR, size / 1e6))
     return 0
 
 

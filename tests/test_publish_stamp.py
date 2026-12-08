@@ -72,11 +72,18 @@ class TheRepair(unittest.TestCase):
             self.assertEqual(written["updated_at"], "2026-12-07T07:25:43Z")
             self.assertEqual(written["rows"], [{"k": 1}])
 
-    def test_restamp_reads_no_clock(self):
-        # a clock here would move the marker on a repair, and the repair is not a content change
-        source = open(os.path.join(ROOT, "scripts", "restamp.py"), encoding="utf-8").read()
-        self.assertNotIn("publish_stamp", source)
-        self.assertNotIn("now_z", source)
+    def test_a_repair_can_move_the_stamp_backwards_which_a_clock_cannot(self):
+        # the repair names the commit time of the last content change, so it may move a stamp into the past. A clock
+        # reading never can. That is the behaviour the old test asked for by scanning restamp.py for 'now_z'.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "x.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"updated_at": feed_stamp.now_z(), "rows": [{"k": 1}]}, fh)
+            restamp.restamp(path, "updated_at", "2026-01-02T03:04:05Z")
+            written = json.load(open(path, encoding="utf-8"))
+            self.assertEqual(written["updated_at"], "2026-01-02T03:04:05Z")
+            self.assertLess(written["updated_at"], feed_stamp.now_z(),
+                            "the stamp went backwards, which a clock reading could not have done")
 
 
 if __name__ == "__main__":

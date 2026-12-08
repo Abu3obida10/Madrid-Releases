@@ -58,13 +58,13 @@ class RegistryIds(unittest.TestCase):
         it as a rebuild would drop 47 channels and their frequencies. This pins the count so that cannot land quietly."""
         self.assertGreaterEqual(len(self.ids), 70, 'the registry lost channels: %d now' % len(self.ids))
 
-    def test_the_23_row_builder_is_marked_as_not_the_registry_writer(self):
+    def test_the_23_row_builder_emits_fewer_rows_than_the_live_registry(self):
+        # the second half of this test used to assert a comment string ('NOT THE WRITER') in the file's first 2000
+        # characters: a comment cannot be broken by a behaviour change, so it could only ever fail on a reword
         import build_channels_frequencies as B
         self.assertLess(len(B.MAP), len(self.reg.get('channels') or []),
                         'build_channels_frequencies.py emits %d rows against a live file of %d: it must not be run as a '
                         'rebuild of channels_frequencies.json' % (len(B.MAP), len(self.reg.get('channels') or [])))
-        head = open(os.path.join(ROOT, 'scripts', 'build_channels_frequencies.py'), encoding='utf-8').read(2000)
-        self.assertIn('NOT THE WRITER', head)
 
 
 if __name__ == "__main__":

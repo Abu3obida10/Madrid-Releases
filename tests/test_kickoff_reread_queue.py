@@ -9,6 +9,8 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import workflow_steps as W  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import kickoff_reread_queue as Q  # noqa: E402
 
@@ -80,11 +82,21 @@ class TheLaneRunsIt(unittest.TestCase):
     """
 
     def test_the_channels_lane_rebuilds_and_stages_the_queue(self):
-        with open(os.path.join(ROOT, ".github", "workflows", "refresh-channels-live.yml"), encoding="utf-8") as fh:
-            wf = fh.read()
-        self.assertIn("kickoff_reread_queue.py --write", wf)
-        self.assertIn("data/kickoff_reread_queue.json", wf)
-        # the rebuild loop after a lost race must regenerate it too, not carry a stale copy across the checkout
-        loop = wf.split("for i in 1 2 3 4 5; do", 1)[1]
-        self.assertIn("kickoff_reread_queue.py --write", loop)
-        self.assertIn("data/kickoff_reread_queue.json", loop)
+        wf = os.path.join(ROOT, '.github', 'workflows', 'refresh-channels-live.yml')
+        bodies = [s['run'] or '' for s in W.steps(wf)]
+        commands = [ln for b in bodies for ln in W.command_lines(b)]
+        self.assertTrue([1 for ln in commands if 'kickoff_reread_queue.py --write' in ln],
+                        'no step runs the queue builder at all')
+        self.assertTrue([1 for ln in commands if 'data/kickoff_reread_queue.json' in ln],
+                        'the queue is rebuilt but never staged, so it never reaches the repo')
+        # the rebuild loop after a lost push race must regenerate it too, not carry a stale copy across the checkout.
+        # The old test split the whole file on the loop header, so any later line in the file satisfied it; this reads
+        # the one step that has the loop and looks only inside it.
+        body = next(b for b in bodies if 'for i in' in b and 'kickoff_reread_queue.py' in b)
+        lines = W.command_lines(body)
+        loop = next(i for i, ln in enumerate(lines) if ln.strip().startswith('for i in'))
+        inside = lines[loop:]
+        self.assertTrue(any('kickoff_reread_queue.py --write' in ln for ln in inside),
+                        'the retry loop never rebuilds the queue')
+        self.assertTrue(any('data/kickoff_reread_queue.json' in ln for ln in inside),
+                        'the retry loop never stages the queue')

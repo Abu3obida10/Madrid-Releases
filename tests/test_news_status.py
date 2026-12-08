@@ -8,12 +8,15 @@ make_state.py and refused by file_manifest_guard.py unless the worker serves it.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import workflow_steps as W  # noqa: E402
 SCRIPT = os.path.join(ROOT, "scripts", "write_news_status.py")
 
 
@@ -68,10 +71,17 @@ class NewsStatus(unittest.TestCase):
     def test_it_lives_under_health_not_at_the_repo_root(self):
         src = open(SCRIPT, encoding="utf-8").read()
         self.assertIn("os.path.join(ROOT, 'health', 'news_status.json')", src,
-                      "a root *.json is counted by make_state.py and refused by file_manifest_guard.py")
-        wf = open(os.path.join(ROOT, ".github", "workflows", "refresh-news-ticker.yml"), encoding="utf-8").read()
+                      "the writer has to write health/news_status.json, or make_state.py counts a root file")
+        wf_path = os.path.join(ROOT, ".github", "workflows", "refresh-news-ticker.yml")
+        with open(wf_path, encoding="utf-8") as fh:
+            wf = fh.read()
         self.assertIn("health/news_status.json", wf)
-        self.assertNotIn("      - 'news_status.json'\n", wf)
+        # 2026-12-08: this used to assert that a `- 'news_status.json'` line was absent from the workflow's paths
+        # block. The workflow has had no paths block at all since 2026-12-07 17:07Z, so the assertion could never
+        # fail and could never catch a root file coming back. This reads the commands that would name one.
+        root_mentions = [ln for step in W.steps(wf_path) for ln in W.command_lines(step['run'] or '')
+                         if re.search(r'(?<!health/)news_status\.json', ln)]
+        self.assertEqual(root_mentions, [], 'a command names a root news_status.json: %r' % (root_mentions,))
 
 
 if __name__ == "__main__":

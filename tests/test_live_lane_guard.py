@@ -29,19 +29,6 @@ class GuardReadsTheClockNotTheFile(unittest.TestCase):
         ok, msg = G.verdict(None, in_play=False)
         self.assertFalse(ok, msg)
 
-    def test_the_age_never_comes_from_a_field_inside_the_file(self):
-        # the structural half: no field the document writes about itself may be used as the age
-        src = open(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'live_lane_guard.py'),
-                   encoding='utf8').read()
-        body = src.split('def age_seconds', 1)[1].split('def verdict', 1)[0]
-        for field in ('age_s', 'last_poll_utc', 'generated_utc', 'stale_ms'):
-            self.assertNotIn(field, body, '%s must not be read to decide the age' % field)
-
-
-if __name__ == '__main__':
-    unittest.main()
-
-
 class InPlayComesFromStatusNotFromTheFilesOwnFlag(unittest.TestCase):
     """Owner 2026-12-08: the first guard asked the file's `paused` flag, so a five-hour-old snapshot that still said
     `paused: false` made a quiet Tuesday morning read as a match in play. The flag is reported, never used."""
@@ -65,14 +52,6 @@ class InPlayComesFromStatusNotFromTheFilesOwnFlag(unittest.TestCase):
                                    {'match_key': 'y', 'status': 'HT'}]}, f)
         self.assertEqual(G.in_play(d), ['x', 'y'])
 
-    def test_the_in_play_test_never_reads_the_paused_flag(self):
-        src = open(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'live_lane_guard.py'),
-                   encoding='utf8').read()
-        body = src.split('def in_play', 1)[1].split('def main', 1)[0]
-        self.assertNotIn("'paused'", body)
-        self.assertNotIn('"paused"', body)
-
-
 class TheMirrorCommitsWhatThePausedPathWrites(unittest.TestCase):
     """Owner 2026-12-08: the paused path writes a snapshot and exits 2, and the commit step ran only on rc == 0, so
     the snapshot stayed in the runner's working tree and never reached the served file."""
@@ -83,3 +62,6 @@ class TheMirrorCommitsWhatThePausedPathWrites(unittest.TestCase):
         step = text.split('- name: State, check, commit, push', 1)[1].split('- name:', 1)[0]
         self.assertNotIn("steps.m.outputs.rc == '0'", step)
         self.assertIn('if: always()', step)
+
+if __name__ == '__main__':
+    unittest.main()

@@ -14,6 +14,8 @@ import unittest
 from contextlib import redirect_stdout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import workflow_steps as W  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import merge_channel_fill as M  # noqa: E402
 
@@ -171,13 +173,19 @@ class Fill(unittest.TestCase):
 class WiredTest(unittest.TestCase):
     def test_the_channels_workflow_runs_the_fill_before_it_builds_broadcasts(self):
         # 2026-12-07: the lane moved out of refresh-live.yml into refresh-channels-live.yml, so it can hold the
-        # match-channels concurrency group; the assertion is unchanged, only the file that carries it
+        # match-channels concurrency group; the assertion is unchanged, only the file that carries it. The order is
+        # read off the commands, not off the text: a comment naming a script cannot run it.
         for name in ('refresh-channels-30.yml', 'refresh-channels-live.yml'):
-            src = open(os.path.join(ROOT, '.github', 'workflows', name)).read()
-            self.assertIn('merge_channel_fill.py --write', src, name)
-            self.assertLess(src.index('merge_channel_fill.py --write'),
-                            src.index('build_broadcasts.py --write') if 'build_broadcasts.py --write' in src
-                            else len(src), name)
+            wf = os.path.join(ROOT, '.github', 'workflows', name)
+
+            def where(needle, wf=wf):
+                return [(si, li) for si, step in enumerate(W.steps(wf))
+                        for li, ln in enumerate(W.command_lines(step['run'] or '')) if needle in ln]
+
+            fill, build = where('merge_channel_fill.py --write'), where('build_broadcasts.py --write')
+            self.assertTrue(fill, '%s never runs the fill' % name)
+            if build:
+                self.assertLess(fill[0], build[0], name)
 
 
 if __name__ == '__main__':

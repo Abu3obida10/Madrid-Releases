@@ -37,9 +37,13 @@ class Kind(unittest.TestCase):
         self.assertIn(R.channel_kind_of('شاهد'), ('app', 'web', 'tv', 'unknown'))
 
     def test_the_app_list_cannot_override_the_registry(self):
-        src = open(os.path.join(ROOT, 'scripts', 'refresh_channels.py')).read()
-        self.assertLess(src.index('from_registry = registry_kind(name)'),
-                        src.index('in n for a in _KIND_APP'))
+        # شاهد is in _KIND_APP, and the registry carries this channel with a satellite line. The old test read the
+        # order of two lines in refresh_channels.py; this asks the classifier the same question the badge did.
+        R._REGISTRY_CACHE['doc'] = {'channels': [
+            {'channel_id': 'shahid1', 'channel_ar': 'شاهد رياضة', 'kind': 'app',
+             'satellites': [{'satellite': 'Badr 8', 'position': '26.0E', 'frequency': 11919}]}]}
+        self.assertEqual(R.channel_kind_of('شاهد رياضة'), 'tv',
+                         'a name the app list knows, carried by the registry with a transponder, is tv')
 
 
 if __name__ == '__main__':

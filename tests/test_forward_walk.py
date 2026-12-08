@@ -6,6 +6,8 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import workflow_steps as W  # noqa: E402
 
 import forward_walk as fw
 
@@ -178,11 +180,6 @@ class TestGate(unittest.TestCase):
         self.assertEqual(len(appended), 0, 'a fixture already in the layer is not appended twice')
         self.assertEqual(len(rows_out), 1)
         self.assertEqual(refused, [])
-
-
-if __name__ == '__main__':
-    unittest.main(verbosity=2)
-
 class TheCycleRunsIt(unittest.TestCase):
     """The walk exists so the repo can regenerate its own fixture layer; a walk nobody calls regenerates nothing.
 
@@ -192,11 +189,14 @@ class TheCycleRunsIt(unittest.TestCase):
     """
 
     def test_the_channels_lane_runs_the_walk_before_the_rebuild(self):
-        here = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(os.path.dirname(here), '.github', 'workflows',
-                               'refresh-channels-live.yml'), encoding='utf-8') as fh:
-            wf = fh.read()
-        self.assertIn('scripts/forward_walk.py', wf)
-        self.assertLess(wf.index('scripts/forward_walk.py'), wf.index('scripts/refresh_channels.py'))
-        self.assertIn('--layer fixture_layer.json', wf)
+        wf = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          '.github', 'workflows', 'refresh-channels-live.yml')
+        body = next(s['run'] for s in W.steps(wf) if 'scripts/forward_walk.py' in (s['run'] or ''))
+        lines = W.command_lines(body)
+        walk = next(i for i, ln in enumerate(lines) if 'scripts/forward_walk.py' in ln)
+        rebuild = next(i for i, ln in enumerate(lines) if 'scripts/refresh_channels.py' in ln)
+        self.assertLess(walk, rebuild, 'the walk has to append to the layer before the rebuild reads it')
+        self.assertIn('--layer fixture_layer.json', lines[walk])
 
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

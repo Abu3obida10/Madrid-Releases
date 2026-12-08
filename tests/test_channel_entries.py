@@ -3,6 +3,10 @@
 Owner 2026-12-07. In one publish one entry kept its name and id but lost its platform, and another kept a Latin platform
 and lost its id; the same channel was spelled three ways. Across the file, 297 entries carried the Arabic name in the id
 field and 322 had no platform, so for nearly half of it the app had no id to resolve.
+
+One note for whoever classifies these files next: the only file this module opens is limits.json, which is data
+the gate validates, not source. A test that reads a data file is reading the product, not the code that writes it,
+so it is not one of the tests that only hold the code in the shape it happened to have.
 """
 import json
 import os

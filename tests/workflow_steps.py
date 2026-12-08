@@ -53,6 +53,16 @@ def step_script(path, name):
     return '\n'.join(body) + '\n'
 
 
+def command_lines(body):
+    """The lines of a step body that actually run something: comments and blank lines dropped.
+
+    Owner 2026-12-08: the order tests used `text.index('scripts/x.py')` on the raw workflow, which a comment naming
+    the script satisfies just as well as the line that runs it. A comment cannot run a script, so it is not evidence
+    of order, and the only lines that count are the ones bash would execute.
+    """
+    return [ln for ln in (body or '').splitlines() if ln.strip() and not ln.lstrip().startswith('#')]
+
+
 def steps(path):
     """Every step of every job in the workflow at `path`, with the keys that decide whether it runs.
 

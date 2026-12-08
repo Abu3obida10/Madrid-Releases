@@ -83,6 +83,10 @@ jobs:
           echo "CHANNELS LANE: running the stale-layer guard at $(date -u +%H:%M:%SZ)"
           # two stages: a warning from 4 h (the lane did not run - say so), a hard stop at 12 h (the layer no
           # longer describes today). A missed cron must not hold back correct match data.
+          # Owner 2026-12-08 (parent): a channels row published a kickoff time for fixtures the centre says are
+          # not announced, so a screen reading this file rendered it as confirmed. The centre carries the whole
+          # contract; this copies it by team ids, withholds the time and writes the reason on the row.
+          python3 scripts/apply_kickoff_contract.py --write
           python3 scripts/channel_layer_guard.py --warn-hours 4 --max-hours 12
           echo "CHANNELS LANE: guard passed at $(date -u +%H:%M:%SZ)"
           python3 scripts/make_state.py

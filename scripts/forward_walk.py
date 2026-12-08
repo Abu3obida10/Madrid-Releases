@@ -230,6 +230,56 @@ def competition_agrees(row_competition: str, site_competition: str) -> tuple[boo
     return False, 'no agreement between %s and %s' % (sorted(a), sorted(b))
 
 
+# ---------------------------------------------------------------- pinned pairs
+
+# A club name alone is not an identity: «النصر» is Al-Nassr in Saudi Arabia, Kuwait and Jordan, and «الأهلي» is Al
+# Ahly in Egypt, Saudi Arabia and the UAE. The site's own search therefore returns several candidates and the gate
+# refuses the fixture rather than pick one - which is right, and left five fixtures in his followed competitions with
+# no channel row on 2026-12-08.
+#
+# The pair is what decides, and the evidence is the centre's own row for the same fixture: same day, same
+# competition, both ys ids printed. That is a decision another lane already took on evidence, not a guess made here.
+# The key is the pair of names and nothing else, so the pin keeps working when the two clubs meet again; `seen_at`
+# and `centre_match_key` are kept as evidence of when it was taken, never as part of the key.
+#
+# Owner 2026-12-08 (parent 13:35Z): a pin never overrules a resolution the site produces. It is read only when the
+# gate finds no single verified pair, it is written with `evidence.source='pinned'` and `votes=0`, and a later
+# verified resolution replaces it and records the disagreement.
+PINNED_PAIRS = {
+    ('الغرافة', 'النصر'): dict(home='101897', away='101918', evidence=dict(
+        source='pinned', votes=0, seen_at='2026-12-08', competition='دوري أبطال آسيا للنخبة',
+        centre_match_key='2026-12-08T16:00:00|ys:101897|ys:101918',
+        note='the centre prints الغرافة v النصر السعودي on 2026-12-08 in this competition; 101918 is the Saudi '
+             'club, not 101710, 102123 or 316468')),
+    ('الأهلي', 'شباب الأهلي دبي'): dict(home='2530', away='102119', evidence=dict(
+        source='pinned', votes=0, seen_at='2026-12-08', competition='دوري أبطال آسيا للنخبة',
+        centre_match_key='2026-12-08T18:15:00|ys:2530|ys:102119',
+        note='the centre prints الأهلي السعودي v شباب الأهلي on 2026-12-08 in this competition')),
+    ('بلاكبرن', 'نورويتش سيتي'): dict(home='8655', away='9850', evidence=dict(
+        source='pinned', votes=0, seen_at='2026-12-08', competition='تشامبيون شيب',
+        centre_match_key='2026-12-08T19:45:00|ys:8655|ys:9850',
+        note='the centre prints بلاكبيرن روفرز v نوريتش سيتي on 2026-12-08; the map spells both clubs shorter, '
+             'which is why the search bound nothing. ys_365_crosswalk already carries ys:8655 with two votes')),
+    ('سلوفان براتيسلافا', 'شاختار دونتسك'): dict(home='6019', away='9728', evidence=dict(
+        source='pinned', votes=0, seen_at='2026-12-08', competition='دوري أبطال أوروبا',
+        centre_match_key='2026-12-09T17:45:00|ys:6019|ys:9728',
+        note='the centre prints براتيسلافا v شاختار دونيتسك on 2026-12-09 in this competition')),
+    ('لاسك لينز', 'فنربخشة'): dict(home='9977', away='8695', evidence=dict(
+        source='pinned', votes=0, seen_at='2026-12-08', competition='دوري أبطال أوروبا',
+        centre_match_key='2026-12-09T20:00:00|ys:9977|ys:8695',
+        note='the centre prints لاسك v فنربخشة on 2026-12-09 in this competition')),
+}
+
+
+# the keys are the normalised names, so the same pair matches whatever spelling the map uses for diacritics and hamza
+PINNED_PAIRS = {(norm(h), norm(a)): v for (h, a), v in PINNED_PAIRS.items()}
+
+
+def pinned_pair(cand) -> Optional[dict]:
+    """The pinned ids for this fixture, or None. Keyed on the pair of names, never on a date."""
+    return PINNED_PAIRS.get((norm(cand.home_ar), norm(cand.away_ar)))
+
+
 # ---------------------------------------------------------------- the walk
 
 
@@ -293,23 +343,40 @@ def resolve_fixture(site: Site, cand: Candidate) -> tuple[Optional[dict], Option
                              home_bound='search' if hid in home_bound else 'page',
                              away_bound='search' if aid in away_bound else 'page'))
     if len(verified) != 1:
-        if not verified:
-            return None, ('no match row on the site names both clubs (bound ids: home %d, away %d)'
-                          % (len(home_bound), len(away_bound)))
-        return None, 'two different verified pairs: %s' % [v['hid'] + '/' + v['aid'] for v in verified]
+        pin = pinned_pair(cand)
+        if pin is None:
+            if not verified:
+                return None, ('no match row on the site names both clubs (bound ids: home %d, away %d)'
+                              % (len(home_bound), len(away_bound)))
+            return None, 'two different verified pairs: %s' % [v['hid'] + '/' + v['aid'] for v in verified]
+        if not cand.kickoff_utc:
+            return None, ('the pair is pinned (%s/%s) but no kickoff time was read, and a row without a time '
+                          'cannot be keyed' % (pin['home'], pin['away']))
+        # Owner 2026-12-08 (parent 13:35Z): the site could not name one pair, so the pin decides - written as a pin,
+        # with zero votes, so the next verified resolution replaces it.
+        return dict(match_key=build_key(cand.date, cand.kickoff_utc, pin['home'], pin['away']),
+                    date=cand.date, kickoff_utc=cand.kickoff_utc, kickoff_state=cand.kickoff_state,
+                    competition_ar=cand.competition_ar, home_ar=cand.home_ar, away_ar=cand.away_ar,
+                    home_team_id=pin['home'], away_team_id=pin['away'], status=None, score=None,
+                    source=dict(cand.source, resolution=dict(home='pinned', away='pinned', **pin['evidence']))), None
     v = verified[0]
     if not cand.kickoff_utc:
         return None, ('the pair verified (%s/%s, match %s) but no kickoff time was read, and a row without a time '
                       'cannot be keyed' % (v['hid'], v['aid'], v['row']['match_id']))
+    _res = dict(home=v['home_bound'], away=v['away_bound'],
+                                                         site_match_id=v['row']['match_id'],
+                site_competition=v['comp'].get('title_ar'), home_page_title=v['home_title'],
+                away_page_title=v['away_title'])
+    _pin = pinned_pair(cand)
+    if _pin is not None and (_pin['home'], _pin['away']) != (v['hid'], v['aid']):
+        # the site resolved it, and the site wins: the pin is recorded beside the resolution instead of applied
+        _res['pinned_disagrees'] = dict(pinned=[_pin['home'], _pin['away']], resolved=[v['hid'], v['aid']],
+                                        evidence=_pin['evidence'])
     return dict(match_key=build_key(cand.date, cand.kickoff_utc, v['hid'], v['aid']),
                 date=cand.date, kickoff_utc=cand.kickoff_utc, kickoff_state=cand.kickoff_state,
                 competition_ar=cand.competition_ar, home_ar=cand.home_ar, away_ar=cand.away_ar,
                 home_team_id=v['hid'], away_team_id=v['aid'], status=None, score=None,
-                source=dict(cand.source, resolution=dict(home=v['home_bound'], away=v['away_bound'],
-                                                         site_match_id=v['row']['match_id'],
-                                                         site_competition=v['comp'].get('title_ar'),
-                                                         home_page_title=v['home_title'],
-                                                         away_page_title=v['away_title']))), None
+                source=dict(cand.source, resolution=_res)), None
 
 
 def walk(site: Site, candidates: Iterable[Candidate], existing: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:

@@ -1453,7 +1453,10 @@ _NEXT_MATCH_CARD = re.compile(r'^(?:#\s*)?(?:المباراة القادمة|ا�
 # strip at once, from four desks. They all say the same two things: they open with ترتيب, and they say بعد
 # الجولة or بعد نهاية - a table snapshot, with the table inside an image.
 _STANDINGS = re.compile(r'^(?:جدول\s+)?ترتيب\s')
-_STANDINGS_MARKS = ('بعد الجولة', 'بعد نهاية', 'بعد نهايه')
+# Owner 2026-12-08: the same card on the other side of the round. «ترتيب الدوري المصري قبل الجولة العاشرة» took
+# position 1 of the strip at 00:30 and the marks only knew «بعد». A standings card is a standings card whichever
+# way the round is named.
+_STANDINGS_MARKS = ('بعد الجولة', 'بعد نهاية', 'بعد نهايه', 'قبل الجولة', 'قبل نهاية', 'قبل نهايه')
 # the index a bulletin carries: «(3)», «07-12-2026», «7/12/2026»
 _BULLETIN_INDEX = re.compile(r'[\(\[]\s*\d{1,3}\s*[\)\]]|\d{1,2}\s*[-/]\s*\d{1,2}\s*[-/]\s*\d{2,4}')
 ROUND_FIXTURES = ('مباريات الجولة', 'مباريات الدور', 'مباريات الأسبوع')
@@ -1513,11 +1516,22 @@ PER_SOURCE_HEAD = 2
 QUOTE_FREE_HEAD = 5
 QUOTE_CAP = 0.15
 _QUOTE_LEAD = re.compile(r'^[\u0621-\u064A][\u0621-\u064A\s\.]{1,24}:')
+# Owner 2026-12-08 (parent): a name with a job behind it walks past a 24-character lead - «عصام عبد الفتاح، رئيس
+# لجنة الحكام: ...» sat at position 1 in three builds running. So a longer lead counts when it names a role, and
+# does not count when it already contains two headlines of its own («مدرب الأهلي السابق.. تقارير: ...» is news).
+_ROLE_WORDS = ('مدرب', 'رئيس', 'لاعب', 'نجم', 'حارس', 'وكيل', 'مدير', 'عضو', 'حكم', 'خبير', 'مصدر',
+               'معلق', 'محلل', 'صحفي', 'مهاجم', 'قائد', 'سفير')
 
 
 def is_quote_lead(title):
     """«بن جاكوبز: ...» - a person talking, which is what the owner called less news than the event itself."""
-    return bool(_QUOTE_LEAD.match(title or ''))
+    t = title or ''
+    if _QUOTE_LEAD.match(t):
+        return True
+    lead = t.split(':', 1)[0] if ':' in t else ''
+    if not (3 <= len(lead) <= 60) or '..' in lead:
+        return False
+    return any(w in lead for w in _ROLE_WORDS)
 
 
 def rank_items(items, stats=None):
@@ -1699,6 +1713,12 @@ def clip_reason(title):
     if 'غلاف صحيف' in t:
         return 'listing'
     if 'نشرة' in t and _BULLETIN_INDEX.search(t):
+        return 'listing'
+    # the queue's third entry: a fixture line that names no round («اليوم يلعب ... مرحلة الدوري 6»), and a desk's
+    # own index of several stories («ملف يلا كورة.. أ.. ب.. ج»). Both are cards in a costume the markers missed.
+    if 'اليوم يلعب' in t:
+        return 'listing'
+    if t.startswith('ملف') and t.count('..') >= 2:
         return 'listing'
     if (any(p in t for p in ROUND_FIXTURES)
             and not any(g in t for g in RESULT_WORDS)):

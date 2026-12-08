@@ -332,3 +332,31 @@ class CoverAndBulletinTest(unittest.TestCase):
 
     def test_a_bulletin_with_a_story_in_it_survives(self):
         self.assertIsNone(B.clip_reason('نشرة الرياضة: ريال مدريد يتعاقد مع ظهير جديد'))
+
+
+class QueueThreeTest(unittest.TestCase):
+    """The three entries the queue was holding: long quote leads, a nameless fixture line, a desk's own index."""
+
+    def test_a_long_lead_that_names_a_role_is_a_quote(self):
+        self.assertTrue(B.is_quote_lead('عصام عبد الفتاح، رئيس لجنة الحكام: محاول إعداد محمود وفا نفسيًا'))
+        self.assertTrue(B.is_quote_lead('مدرب العين قبل مواجهة الهلال: نفتقد سفيان رحيمي'))
+
+    def test_a_long_lead_that_is_already_two_headlines_is_news(self):
+        self.assertFalse(B.is_quote_lead('مدرب الأهلي السابق.. تقارير: سواريش مرشح لتدريب فيتوريا جيماريش'))
+
+    def test_a_fixture_line_that_names_no_round(self):
+        self.assertEqual(B.clip_reason('اليوم يلعب برشلونة دوري أبطال أوروبا، مرحلة الدوري 6، مانشستر سيتي'), 'listing')
+
+    def test_a_desks_own_index_is_a_listing(self):
+        self.assertEqual(B.clip_reason('ملف يلا كورة.. أزمات الزمالك المالية.. تحركات الأهلي الشتوية.. وعرض المريخ'), 'listing')
+
+    def test_a_single_story_called_a_file_survives(self):
+        self.assertIsNone(B.clip_reason('ملف الأهلي: كيف يستعد لمواجهة الزمالك'))
+
+
+class StandingsBeforeTheRoundTest(unittest.TestCase):
+    """A standings card is a card whichever way the round is named."""
+
+    def test_before_the_round_is_a_listing_too(self):
+        self.assertEqual(B.clip_reason('ترتيب الدوري المصري قبل الجولة العاشرة.. بيراميدز على القمة والزمالك'), 'listing')
+        self.assertEqual(B.clip_reason('جدول ترتيب الدوري الإسباني قبل نهاية الجولة'), 'listing')

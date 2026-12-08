@@ -451,21 +451,61 @@ def add_metric(res, check, count, total, detail, sample=None):
 
 # ---------------------------------------------------------------- generic checks
 
-# A field can leave a row and the row can say why: its `absent` entry names the reason, and a reason the row
-# records about itself is a statement, not a guess. Any recorded reason makes the absence explained, and an
-# explained absence is reported, never failed. What fails is a field that left a row with nothing recorded - a
-# value that disappeared and nobody said why. This does not loosen the coverage counters: they still count how
-# many rows carry each field, so a build that starts answering "probed_empty" more often still moves a count
-# against the baseline. It only stops one fact being reported twice, as an explained absence and as a loss.
+# A drop is explained only when the row says two things: a state that is not an unknown one, and a written reason.
+#
+# The state is read as a denylist, not an allowlist. An allowlist of one token ("not_played") meant a correction
+# the details lane had already written out in words - a venue taken from another match's page, removed on purpose,
+# with the citing page id - could never match, so the gate reported it as unexplained and would have gone on doing
+# so for every new kind of correction until someone edited the gate. A denylist recognises a new legitimate state
+# without a gate edit. What it does not do is let a row buy silence by inventing a token, because the second
+# condition still has to hold: the row must carry a written reason for that field.
+#
+# These three states are not corrections: each says the value may well exist and the build could not get it, so a
+# value that was published before and is gone now is a loss whatever the row calls it.
+UNKNOWN_STATES = ("probed_empty", "not_probed", "no_source")
+
+
+def _written_reason(row, field, state):
+    """The sentence a row writes about a field it no longer carries, or "" when it writes none.
+
+    The index states a reason in its own `stopped` block (`reasons[field]`, or one `reason` for the block); a row
+    may also carry it beside `absent`. A state that is a sentence rather than a token is itself the reason - the
+    goal list that contradicted the score is written that way. Nothing here is inferred from the field name.
+    """
+    stopped = row.get("stopped")
+    if isinstance(stopped, dict):
+        reasons = stopped.get("reasons")
+        if isinstance(reasons, dict):
+            why = reasons.get(field)
+            if isinstance(why, str) and why.strip():
+                return why.strip()
+        why = stopped.get("reason")
+        if isinstance(why, str) and why.strip():
+            return why.strip()
+    for holder in ("absent_reason", "dropped_reason"):
+        block = row.get(holder)
+        if isinstance(block, dict):
+            why = block.get(field)
+            if isinstance(why, str) and why.strip():
+                return why.strip()
+    dropped = row.get("dropped")
+    if isinstance(dropped, dict) and isinstance(dropped.get("reasons"), dict):
+        why = dropped["reasons"].get(field)
+        if isinstance(why, str) and why.strip():
+            return why.strip()
+    # A state written as a sentence is a reason in its own right; a bare token is not.
+    if state and (" " in state or len(state) > 40):
+        return state
+    return ""
 
 
 def check_dropped_fields(res, rows, spec):
     """A field the previous build published and this one no longer carries: read the row's own account.
 
-    The row carries `dropped` naming the fields it lost, and `absent` naming why each one is missing. A dropped
-    field with a reason beside it is an explained absence and prints as a report line. A dropped field with no
-    reason is a silent loss and fails, by name. The failure message says what is missing - a reason - and never
-    claims nothing explains the drop while printing the reason it is holding.
+    A drop is a loss unless the row says both what happened and why: a state that is not `probed_empty`,
+    `not_probed` or `no_source`, and a written reason for that field. A row that writes neither fails, by name.
+    A row that writes both is a correction and prints as a report line, grouped by the state it carries, so a
+    build that refused a value because its sources disagreed is counted apart from a value that simply went.
     """
     explained, unexplained = [], []
     for key, row in rows:
@@ -477,26 +517,49 @@ def check_dropped_fields(res, rows, spec):
             continue
         absent = row.get("absent") if isinstance(row.get("absent"), dict) else {}
         for f in fields:
-            reason = str(absent.get(f) or "").strip()
-            if reason:
-                explained.append((key, f, reason))
+            state = str(absent.get(f) or "").strip()
+            why = _written_reason(row, f, state)
+            if not state:
+                unexplained.append((key, f, "no state recorded"))
+            elif state in UNKNOWN_STATES:
+                unexplained.append((key, f, state))
+            elif not why:
+                unexplained.append((key, f, "%s, no written reason" % state))
             else:
-                unexplained.append((key, f, reason or "no reason recorded"))
+                explained.append((key, f, state, why))
     # The keys travel so a coverage metric moving for the same record is read as the same defect once.
     sets = res.setdefault("sets", {})
     sets["dropped"] = sorted({str(k) for k, _, _ in unexplained})
-    sets["dropped_explained"] = sorted({str(k) for k, _, _ in explained})
+    sets["dropped_explained"] = sorted({str(k) for k, _, _, _ in explained})
     if explained:
-        # Reported by name, not counted as a warning: a warning is only a number in the per-file line, and a
-        # correction a person should be able to read is worth the line it prints on.
+        # Grouped by state: a refusal because two sources disagreed and a value removed because it belonged to
+        # another match are different events, and adding them into one number would hide which is which.
+        by_state = {}
+        for key, f, state, why in explained:
+            by_state.setdefault(state, []).append((key, f, why))
+        parts = []
+        for state in sorted(by_state):
+            items = by_state[state]
+            parts.append("%s %d (%s)" % (state, len(items),
+                                          "; ".join("%s lost %s: %s" % (k, f, w) for k, f, w in items[:2])))
         res.setdefault("reports", []).append(
             {"check": "field_dropped_explained",
-             "detail": "%d field(s) left a row and the row records why: %s"
-                       % (len(explained), "; ".join("%s lost %s (%s)" % (k, f, r) for k, f, r in explained[:4]))})
+             "detail": "%d field(s) left a row and the row records both what happened and why: %s"
+                       % (len(explained), " | ".join(parts))})
     if unexplained:
+        # By field, not one number: a goal list that lost its score and a venue that never arrived have
+        # different causes and different owners, and adding them into a single count would report two
+        # defects as one.
+        by_field = {}
+        for key, f, why in unexplained:
+            by_field.setdefault(f, []).append((key, why))
+        parts = ["%s %d (%s)" % (f, len(by_field[f]),
+                                 "; ".join("%s: %s" % (k, w) for k, w in by_field[f][:2]))
+                 for f in sorted(by_field)]
         add_error(res, "field_dropped", len(unexplained),
-                  "a field the previous build published is absent from this row and the row records no reason: "
-                  + "; ".join("%s lost %s" % (k, f) for k, f, _ in unexplained[:4]),
+                  "a field the previous build published is gone and the row does not account for it "
+                  "(it needs a state that is not an unknown one, and a written reason), by field: "
+                  + " | ".join(parts),
                   [(k, f) for k, f, _ in unexplained])
 
 

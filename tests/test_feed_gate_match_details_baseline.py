@@ -411,5 +411,96 @@ class TheReportLinePrintsUtc(unittest.TestCase):
                 self.assertEqual(stamp, utc, line)
 
 
+class ADropNeedsAStateAndAReason(unittest.TestCase):
+    """A drop is explained by what happened AND why - not by matching one token in an allowlist.
+
+    The gate used to accept a single state, `not_played`, so a correction the details lane had already written
+    out in words could never pass: the row said the venue came from another match's page, cited the id, and the
+    gate still called it unexplained, and would have gone on doing so for every new kind of correction until
+    someone edited the gate. The state is now a denylist (probed_empty, not_probed, no_source are not
+    corrections) and the written reason is mandatory, so a new legitimate state needs no gate edit and an
+    invented one buys nothing.
+    """
+
+    WRONG_PAGE = ['2026-12-07|16:00|ys:101919|ys:101904', '2026-12-07|16:00|ys:102111|ys:8577',
+                  '2026-12-07|15:00|ys:101918|ys:101917', '2026-12-07|15:00|ys:102112|ys:8578',
+                  '2026-12-07|13:00|ys:101920|ys:101921']
+
+    def run_fields(self, rows):
+        res = {'errors': [], 'warnings': [], 'reports': [], 'metrics': {}, 'sets': {}}
+        V.check_dropped_fields(res, rows, {})
+        return res
+
+    def test_the_five_wrong_page_rows_pass_with_the_cited_id(self):
+        rows = [(key, {'dropped': ['venue'],
+                       'absent': {'venue': 'source_wrong_match'},
+                       'stopped': {'fields': ['venue'],
+                                   'reasons': {'venue': 'the venue on this page belongs to match ys:9000%d, '
+                                                        'not this fixture, so it is not published' % i}}})
+                for i, key in enumerate(self.WRONG_PAGE)]
+        res = self.run_fields(rows)
+        self.assertEqual(res['errors'], [], res['errors'])
+        detail = ' '.join(r['detail'] for r in res['reports'] if r['check'] == 'field_dropped_explained')
+        self.assertIn('source_wrong_match 5', detail)
+        self.assertIn('ys:9000', detail)
+        self.assertEqual(len(res['sets']['dropped_explained']), 5)
+        self.assertEqual(res['sets']['dropped'], [])
+
+    def test_probed_empty_still_fails(self):
+        res = self.run_fields([('k1', {'dropped': ['venue'],
+                                       'absent': {'venue': 'probed_empty'},
+                                       'stopped': {'fields': ['venue'],
+                                                   'reasons': {'venue': 'a page was read and did not carry it'}}})])
+        self.assertEqual([e['check'] for e in res['errors']], ['field_dropped'])
+        self.assertIn('probed_empty', res['errors'][0]['detail'])
+
+    def test_a_new_state_with_no_reason_still_fails(self):
+        res = self.run_fields([('k2', {'dropped': ['venue'], 'absent': {'venue': 'page_moved_somewhere'}})])
+        self.assertEqual([e['check'] for e in res['errors']], ['field_dropped'])
+        self.assertIn('no written reason', res['errors'][0]['detail'])
+
+    def test_not_played_with_no_reason_now_fails(self):
+        # The behaviour change: this is the one state the gate used to accept on its own.
+        res = self.run_fields([('k3', {'dropped': ['goals'], 'absent': {'goals': 'not_played'}})])
+        self.assertEqual([e['check'] for e in res['errors']], ['field_dropped'])
+        self.assertIn('not_played', res['errors'][0]['detail'])
+
+    def test_not_played_with_a_reason_passes(self):
+        res = self.run_fields([('k4', {'dropped': ['goals'], 'absent': {'goals': 'not_played'},
+                                       'stopped': {'fields': ['goals'],
+                                                   'reasons': {'goals': 'the fixture was abandoned before '
+                                                                        'a goal was scored'}}})])
+        self.assertEqual(res['errors'], [])
+        self.assertIn('not_played 1', res['reports'][0]['detail'])
+
+    def test_the_error_names_which_field_each_loss_was(self):
+        # Eight unexplained losses are not one number: a score that left a goal list and a venue that never
+        # arrived have different causes and different owners, so the line states each field's own share.
+        rows = [('a%d' % i, {'dropped': ['goal_list_score'], 'absent': {'goal_list_score': 'probed_empty'}})
+                for i in range(4)]
+        rows += [('b%d' % i, {'dropped': ['venue'], 'absent': {'venue': 'probed_empty'}}) for i in range(3)]
+        rows += [('c0', {'dropped': ['referee'], 'absent': {'referee': 'probed_empty'}})]
+        res = self.run_fields(rows)
+        self.assertEqual([e['check'] for e in res['errors']], ['field_dropped'])
+        err = res['errors'][0]
+        self.assertEqual(err['count'], 8)
+        self.assertIn('by field', err['detail'])
+        self.assertIn('goal_list_score 4', err['detail'])
+        self.assertIn('venue 3', err['detail'])
+        self.assertIn('referee 1', err['detail'])
+        self.assertLess(err['detail'].index('goal_list_score 4'), err['detail'].index('venue 3'))
+
+    def test_a_refusal_because_the_sources_disagree_is_counted_apart(self):
+        # The goal-list case: the row writes the reason as a sentence in absent, and it is not a lost value.
+        goal = 'the goal list read for this fixture says 1-0 and the score says 2-0, so the list is not published'
+        res = self.run_fields([('k5', {'dropped': ['goals'], 'absent': {'goals': goal}})])
+        self.assertEqual(res['errors'], [])
+        self.assertIn('field_dropped_explained', [r['check'] for r in res['reports']])
+        # and a row that lost the same field with no account at all is a loss, counted on its own
+        res2 = self.run_fields([('k6', {'dropped': ['goals'], 'absent': {}})])
+        self.assertEqual([e['check'] for e in res2['errors']], ['field_dropped'])
+        self.assertIn('no state recorded', res2['errors'][0]['detail'])
+
+
 if __name__ == '__main__':
     unittest.main()

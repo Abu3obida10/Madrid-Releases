@@ -1,0 +1,20 @@
+{
+ "schema": "side-corrections/1",
+ "note": "A listing row can print the two clubs in the opposite order to the match itself, and an inverted pair does not just mislabel the fixture: it attributes every goal to the wrong team, so a 2-1 is served as 1-2. This file is the correction, not a change to how the reader reads the source. Each entry names the two team ids in the order the listing prints them plus the kickoff's UTC day, and asks for `swap`. scripts/ys_day_fixtures.py applies it after parse_day(), so the row is keyed on the ids in their true order and carries the evidence it was swapped. An entry only matches the orientation it names: if the listing ever prints the pair the right way round the entry stops matching instead of swapping the row twice. Do not edit a row in pipeline/ys_day_layer.json instead - that file is regenerated every cycle.",
+ "corrections": [
+  {
+   "home_team_id": 10076,
+   "away_team_id": 10084,
+   "date": "2026-12-12",
+   "swap": true,
+   "note_ar": "الصف في قائمة اليوم بيحط ريفر بليت في البيت، وصفحة الماتش بتقول روزاريو سنترال هي اللي في البيت. الاتنين مش نفس الفريق، فالأهداف كلها كانت هتتحسب على الفريق الغلط",
+   "evidence": {
+    "source_url": "https://www.fotmob.com/match/1000025120",
+    "read_at_utc": "2026-12-08T04:29:00Z",
+    "read_by": "FotMob lane, second-route audit of 84 rows, relayed by the owner 2026-12-08 06:34 Cairo",
+    "says": "match 1000025120 puts Rosario Central at home and River Plate away",
+    "both_ids_agree": "the two team ids on our row are the right two clubs; only their order is wrong"
+   }
+  }
+ ]
+}

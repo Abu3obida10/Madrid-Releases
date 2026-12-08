@@ -55,12 +55,12 @@ COMPS = {"دوري أبطال أوروبا": {"kind": "continental"},
 EMPTY_FEED = {"matches": []}
 
 
-def build(page, feed=None, teams=None, comps=None, aliases=None):
+def build(page, feed=None, teams=None, comps=None, aliases=None, side_corrections=None):
     return Y.build([(DAY, page, "https://example.test/match_date_to")],
                    feed if feed is not None else EMPTY_FEED,
                    teams if teams is not None else TEAMS,
                    comps if comps is not None else COMPS,
-                   aliases)
+                   aliases, side_corrections=side_corrections)
 
 
 class Clock(unittest.TestCase):
@@ -341,3 +341,44 @@ class RateLimitTest(unittest.TestCase):
         src = inspect.getsource(ap)
         self.assertIn("'--pace'", src)
         self.assertIn('default=2.5', src)
+
+
+class SideCorrections(unittest.TestCase):
+    """A listing row can print the two clubs the wrong way round: the correction file swaps it, once.
+
+    Owner 2026-12-08 (parent 06:38Z): the River Plate v Rosario row printed River Plate at home while the match
+    page puts Rosario Central there. An inverted pair does not just mislabel the fixture, it attributes every
+    goal to the wrong team. The correction is declarative data, applied after parse_day(), and it only matches
+    the orientation it names - so a listing that prints the pair the right way round is left alone.
+    """
+
+    DOC = {"corrections": [{"home_team_id": 8634, "away_team_id": 8456, "date": "2026-12-08", "swap": True,
+                            "note_ar": "الاتنين اتقلبوا", "evidence": {"says": "the page names the other side home"}}]}
+
+    def test_a_listed_inversion_is_swapped_and_the_evidence_stays_on_the_row(self):
+        rows, skipped, problems, needs = build(html(row()), side_corrections=self.DOC)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(rows), 1, skipped)
+        r = rows[0]
+        self.assertEqual(r["match_key"], "2026-12-08|20:00|ys:8456|ys:8634")
+        self.assertEqual((r["home_team_id"], r["away_team_id"]), ("8456", "8634"))
+        self.assertEqual(r["side_correction"]["swapped_from"], [8634, 8456])
+        self.assertEqual(r["side_correction"]["evidence"]["says"], "the page names the other side home")
+
+    def test_a_correction_for_another_day_does_not_fire(self):
+        doc = {"corrections": [{"home_team_id": 8634, "away_team_id": 8456, "date": "2026-12-09", "swap": True}]}
+        rows, _, _, _ = build(html(row()), side_corrections=doc)
+        self.assertEqual(rows[0]["match_key"], "2026-12-08|20:00|ys:8634|ys:8456")
+        self.assertNotIn("side_correction", rows[0])
+
+    def test_an_entry_that_does_not_ask_for_a_swap_does_nothing(self):
+        doc = {"corrections": [{"home_team_id": 8634, "away_team_id": 8456, "date": "2026-12-08"}]}
+        rows, _, _, _ = build(html(row()), side_corrections=doc)
+        self.assertEqual(rows[0]["match_key"], "2026-12-08|20:00|ys:8634|ys:8456")
+
+    def test_the_committed_correction_file_names_the_river_plate_row(self):
+        with open(os.path.join(ROOT, "data", "side_corrections.json"), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        entries = {(str(c["home_team_id"]), str(c["away_team_id"]), c["date"]) for c in doc["corrections"]}
+        self.assertIn(("10076", "10084", "2026-12-12"), entries)
+        self.assertTrue(all(c.get("evidence") for c in doc["corrections"]), "a correction with no evidence is a guess")

@@ -58,6 +58,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'ys_day_layer.json')
+SIDE_CORRECTIONS = os.path.join(ROOT, 'data', 'side_corrections.json')
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 TEAM_COUNTRY = os.path.join(ROOT, 'team_country.json')
 COMP_COUNTRY = os.path.join(ROOT, 'competition_country.json')
@@ -179,13 +180,46 @@ def hours_apart(a, b):
     return delta / 3600.0
 
 
-def build(fetched, feed, teams, comps, aliases=None, exclusions=None):
+def apply_side_corrections(rows, doc, day):
+    """Swap the two sides of a listing row the match itself names the other way round.
+
+    Owner 2026-12-08 (parent 06:38Z): a listing row can print the two clubs in the opposite order to the match,
+    and an inverted pair does not just mislabel the fixture - it attributes every goal to the wrong team, so a
+    2-1 is served as 1-2. The correction lives in data/side_corrections.json and is applied here rather than in
+    parse_day(): this reader is regenerated every cycle, so a change there is a change to how the source is read,
+    while a correction of one row belongs in a declarative file that is auditable, reversible, and catches the
+    same inversion on another fixture without a second reader change.
+
+    An entry names the two ids in the order the listing prints them plus the kickoff's UTC day, and only matches
+    that orientation: if the listing ever prints the pair the right way round the entry stops matching rather
+    than swapping the row twice.
+    """
+    idx = {}
+    for c in (doc or {}).get('corrections') or []:
+        if not c.get('swap'):
+            continue
+        idx[(str(c.get('home_team_id')), str(c.get('away_team_id')), str(c.get('date'))[:10])] = c
+    if not idx:
+        return rows
+    for r in rows:
+        ko = kickoff_utc(day, r['clock'])
+        c = idx.get((str(r['ids'][0]), str(r['ids'][1]), ko.strftime('%Y-%m-%d')))
+        if not c:
+            continue
+        r['home'], r['away'] = r['away'], r['home']
+        r['ids'] = [r['ids'][1], r['ids'][0]]
+        r['side_correction'] = {'swapped_from': [c.get('home_team_id'), c.get('away_team_id')],
+                                'note_ar': c.get('note_ar'), 'evidence': c.get('evidence')}
+    return rows
+
+
+def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corrections=None):
     """The layer document, its rows and every row it refused, with the reason."""
     rows, skipped, problems, needs = [], [], [], []
     pairs = known_pairs(feed)
     seen = set()
     for day, html, url in fetched:
-        for r in parse_day(html):
+        for r in apply_side_corrections(parse_day(html), side_corrections, day):
             ko = kickoff_utc(day, r['clock'])
             key = key_of(ko, r['ids'])
             pair = tuple(r['ids'])
@@ -263,7 +297,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None):
                                 'match_id': r['match_id'], 'match_key': key, 'reason': why})
                 continue
             seen.add(key)
-            rows.append({
+            row = {
                 'match_key': key, 'date': ko.strftime('%Y-%m-%d'), 'kickoff_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'competition_ar': label, 'round_ar': r['round'],
                 'home_ar': r['home'], 'away_ar': r['away'],
@@ -273,7 +307,10 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None):
                 'source': {'feed': 'ys_day', 'url': url, 'read_at_utc': now_utc(), 'match_id': r['match_id'],
                            'champ_id': r['champ_id'], 'clock_zone': 'America/Los_Angeles',
                            'listing_label': r['comp']},
-            })
+            }
+            if r.get('side_correction'):
+                row['side_correction'] = r['side_correction']
+            rows.append(row)
     return rows, skipped, problems, needs
 
 
@@ -327,7 +364,9 @@ def main(argv=None):
                                  'sha256': hashlib.sha256(html.encode('utf-8')).hexdigest(),
                                  'fetched_at': now_utc()}
 
-    rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases, exclusions)
+    rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases, exclusions,
+                                          side_corrections=(json.load(open(SIDE_CORRECTIONS, encoding='utf-8'))
+                                                            if os.path.exists(SIDE_CORRECTIONS) else {}))
     doc = {
         'schema': 'fixture-layer/1',
         'generated_at': now_utc(),

@@ -631,8 +631,6 @@ def pick_game(row, games, crosswalk):
     t = kickoff(row)
     window = dt.timedelta(minutes=KICK_WINDOW_MIN)
     near = [g for g in games if game_utc(g) and abs((game_utc(g) - t).total_seconds()) <= window.total_seconds()]
-    if not near:
-        return None, 'no game in the day listing within %d minutes of the kickoff' % KICK_WINDOW_MIN, None
     h, a = canon_ids(row)
     ch, ca = crosswalk.get(h), crosswalk.get(a)
     if ch and ca:
@@ -650,7 +648,10 @@ def pick_game(row, games, crosswalk):
     # when the competition does not separate it. This lane scored names on its own with its own floor, and the same
     # fixture read comp=0.00 here and 1.00 in another lane (owner 2026-12-09). The competition disagreement gate
     # below stays: a game that plays in another competition is not this fixture, however well the names agree.
-    g, decision = fixture_match.pick(row, near)
+    # The whole day listing goes in, not the 45-minute slice: the shared matcher owns the windowing now, and it has
+    # a rule that matches one strong game on the same Cairo day at another hour. Handing it only the slice made
+    # that rule unreachable from this lane (owner 2026-12-09).
+    g, decision = fixture_match.pick(row, games)
     if not g:
         return None, decision.get('reason') or decision.get('state') or 'not this fixture', None
     ok_comp, comp_note = competition_agrees(row.get('competition_ar'), g.get('competitionDisplayName'))

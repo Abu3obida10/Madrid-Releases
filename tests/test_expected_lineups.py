@@ -168,7 +168,9 @@ class IdentityIsTheTeamsAndTheDay(unittest.TestCase):
     def test_another_minute_on_the_same_day_is_the_same_match(self):
         g, how = builder.resolve(self.row, [game(4750833, '2026-12-09T22:00:00+02:00',
                                                  'رايو فاييكانو', 'أتلتيك بلباو')], {})
-        self.assertEqual(how, builder.BY_NAMES_SAME_DAY)
+        # The rule lives in the shared matcher now (`widened_day`, same Cairo day); the lane's job is to record
+        # the difference the decision was made on.
+        self.assertEqual(how, builder.BY_NAMES_AT_KICKOFF)
         self.assertEqual(g['id'], 4750833)
         self.assertEqual(g['_kickoff_differs'][0], '2026-12-09T19:00:00Z')
         self.assertEqual(g['_kickoff_differs'][1], '2026-12-09T20:00:00Z')

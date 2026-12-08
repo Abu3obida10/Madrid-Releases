@@ -111,11 +111,19 @@ class PickGame(unittest.TestCase):
         self.assertIs(got, g)
         self.assertEqual(ev['orientation'], 'crossed')
 
-    def test_a_game_at_another_kickoff_is_not_a_candidate(self):
-        g = game('الأهلي', 'الزمالك', 2, 1, kick='2026-12-06T21:00:00+02:00')
+    def test_a_game_on_another_day_is_not_this_fixture(self):
+        g = game('الأهلي', 'الزمالك', 2, 1, kick='2026-12-07T22:00:00+02:00')
         got, why, _ = BF.pick_game(row(), [g], {})
         self.assertIsNone(got)
-        self.assertIn('within', why)
+
+    def test_a_game_an_hour_earlier_on_the_same_day_is_the_fixture_and_records_the_difference(self):
+        """The kickoff is an attribute, the day is identity (owner 2026-12-08/09). The lane hands the shared
+        matcher the whole day listing, so the same-day rule can fire here at all."""
+        g = game('الأهلي', 'الزمالك', 2, 1, kick='2026-12-06T21:00:00+02:00')
+        got, why, ev = BF.pick_game(row(), [g], {})
+        self.assertIs(got, g)
+        self.assertEqual(ev['how'], 'widened_day')
+        self.assertTrue(ev.get('kickoff_delta_minutes'))
 
     def test_two_games_that_match_equally_well_are_not_a_choice(self):
         g1 = game('الأهلي', 'الزمالك', 2, 1, gid=1)

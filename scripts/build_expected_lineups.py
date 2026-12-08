@@ -82,79 +82,23 @@ def resolve(row, games, cross):
             return g, (BY_PAIR_AT_KICKOFF if agree else BY_PAIR_ANY_TIME)
     g, why, ev = b365.pick_game(row, games, cross)
     if g:
+        delta = ev.get('kickoff_delta_minutes') if isinstance(ev, dict) else None
+        if delta:
+            # The shared matcher decided on a kickoff difference, so the row carries the difference it was decided
+            # on. Recording it is the point: the correction chain works on the row instead of the match quietly
+            # pretending the two sources agreed on the time.
+            gu = b365.game_utc(g)
+            g = dict(g)
+            g['_kickoff_differs'] = (row.get('kickoff_utc'),
+                                     gu.isoformat().replace('+00:00', 'Z') if gu else None,
+                                     ev.get('score'))
         return g, BY_NAMES_AT_KICKOFF
-    if not t:
-        return None, why
-    near = []
-    for g in games:
-        gu = b365.game_utc(g)
-        if not gu or abs((gu - t).total_seconds()) > b365.KICK_WINDOW_MIN * 60:
-            continue
-        hn = (g.get('homeCompetitor') or {}).get('name')
-        an = (g.get('awayCompetitor') or {}).get('name')
-        straight = min(sim(row.get('home_ar'), hn), sim(row.get('away_ar'), an))
-        crossed = min(sim(row.get('home_ar'), an), sim(row.get('away_ar'), hn))
-        raw = max(min(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an)),
-                  min(b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn)))
-        near.append((max(straight, crossed), raw, g))
-    # An alias lifts a pair to 1.0, which can make two games at the same minute look equally good (a club's senior
-    # side and its youth side both print the senior name). The raw spelling similarity breaks that tie, so an alias
-    # can rescue a fixture but never steal it from a game whose own names agree better.
-    near.sort(key=lambda x: (-x[0], -x[1]))
-    if near and near[0][0] >= 0.90 and (
-            len(near) == 1 or near[0][0] - near[1][0] >= b365.NAME_MARGIN
-            or near[0][1] - near[1][1] >= b365.NAME_MARGIN):
-        g = dict(near[0][2])
-        g['_competition_differs'] = (row.get('competition_ar'), g.get('competitionDisplayName'))
-        return g, BY_NAMES_COMP_OFF
-    # One side spelled the way the source spells it, the other spelled differently (مالقا against مالاجا,
-    # تراکتورسازي against تراكتور), and exactly one game at that minute plays in a competition that agrees.
-    # A single name is not evidence on its own; a single name plus the minute plus the league, with no second
-    # candidate, is. Two games at that minute in that league stay unresolved, because then it is a guess.
-    same_comp = []
-    for score, raw, g in near:
-        ok, _ = b365.competition_agrees(row.get('competition_ar'), g.get('competitionDisplayName'))
-        if not ok:
-            continue
-        hn = (g.get('homeCompetitor') or {}).get('name')
-        an = (g.get('awayCompetitor') or {}).get('name')
-        side = max(sim(row.get('home_ar'), hn), sim(row.get('away_ar'), an),
-                   sim(row.get('home_ar'), an), sim(row.get('away_ar'), hn))
-        raw_side = max(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an),
-                       b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn))
-        same_comp.append((side, raw_side, g))
-    same_comp.sort(key=lambda x: (-x[0], -x[1]))
-    if len(same_comp) == 1 and same_comp[0][0] >= 0.85:
-        return same_comp[0][2], BY_ONE_SIDE_AT_KICKOFF
-    # Owner 2026-12-08 (parent 12:13): identity is the two teams and the day; the kickoff is an attribute of the
-    # fixture, not part of its identity. Every rule above asks for the minute, so a source that lists the same two
-    # clubs on the same day at another hour resolved to nothing at all - Rayo Vallecano v Athletic Club read 19:00Z
-    # on ys and 20:00Z on 365, one dissenting source, and the fixture lost its XI over a 60-minute gap while both
-    # names agreed perfectly. A time disagreement is something to record on the row, not a reason to drop a match
-    # that the teams and the day both identify. It runs last, so every rule that has a minute to agree on still wins,
-    # and it demands both names at 0.95 with one clear candidate so it cannot pair two different fixtures.
-    same_day = []
-    for g in games:
-        gu = b365.game_utc(g)
-        if not gu:
-            continue
-        if cairo_day(gu.isoformat()) != cairo_day(str(row.get('kickoff_utc') or '')):
-            continue
-        hn = (g.get('homeCompetitor') or {}).get('name')
-        an = (g.get('awayCompetitor') or {}).get('name')
-        lifted = max(min(sim(row.get('home_ar'), hn), sim(row.get('away_ar'), an)),
-                     min(sim(row.get('home_ar'), an), sim(row.get('away_ar'), hn)))
-        raw = max(min(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an)),
-                  min(b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn)))
-        if lifted >= 0.95:
-            same_day.append((lifted, raw, gu, g))
-    same_day.sort(key=lambda x: (-x[0], -x[1]))
-    if same_day and (len(same_day) == 1 or same_day[0][0] - same_day[1][0] >= b365.NAME_MARGIN
-                     or same_day[0][1] - same_day[1][1] >= b365.NAME_MARGIN):
-        g = dict(same_day[0][3])
-        g['_kickoff_differs'] = (row.get('kickoff_utc'), same_day[0][2].isoformat().replace('+00:00', 'Z'),
-                                 same_day[0][0])
-        return g, BY_NAMES_SAME_DAY
+    # The lane's own three rules lived here - names at the minute with the league label ignored, one side at the
+    # minute in an agreeing league, both names on the day at another hour. They are the shared matcher's rules now
+    # (scripts/fixture_match.py), in the owner's order and with the competition decided by the registry, so a lane
+    # that kept scoring here would answer the same question a second way. Measured on the 36 fixtures of
+    # 2026-12-08 before the removal: these blocks decided none of them, and the lane and the shared matcher agreed
+    # on all 27 games both resolved.
     return None, why
 
 

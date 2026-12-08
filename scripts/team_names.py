@@ -27,7 +27,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PATH = os.path.join(ROOT, 'data', 'team_names.json')
 
-METHODS = ('majority', 'orthography', 'longer')
+# `source` is the strongest one: the upstream source prints one name and the centre printed another, so the centre
+# is the one that moves. Owner 2026-12-08, measured on 16 ids: the lineups shard (built straight from 365scores) and
+# the centre disagreed, and the shard was the one that matched the source every time it was checked.
+# `category` exists because a name can lose a real fact: the source printed `اليابان تحت 17` and the centre printed
+# `اليابان` for the same id, so unifying on the centre would claim the senior side played a youth fixture. Owner
+# 2026-12-08: the name that keeps the category is the right one and the evidence says the centre dropped it.
+METHODS = ('majority', 'orthography', 'longer', 'category', 'source')
 
 
 def fold(s):

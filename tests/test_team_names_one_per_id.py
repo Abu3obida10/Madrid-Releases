@@ -134,6 +134,15 @@ class TheShippedTable(unittest.TestCase):
         self.assertEqual(T.apply(centre, centre=True), 0)
         self.assertEqual(T.apply(channels, centre=False), 0)
 
+    def test_a_source_row_says_the_source_is_what_the_centre_had_to_follow(self):
+        table = T.load()
+        source = {t: r for t, r in table.items() if r.get('method') == 'source'}
+        self.assertTrue(source, 'the source-decided rows are in the table')
+        for tid, row in source.items():
+            self.assertIn('source', row['evidence'], 'ys:%s does not say where the name came from' % tid)
+            self.assertTrue(row.get('replaced'), 'ys:%s does not keep the name it replaced' % tid)
+            self.assertNotIn(row['name'], row['replaced'], 'ys:%s kept the name it says it corrected' % tid)
+
 
 if __name__ == '__main__':
     unittest.main()

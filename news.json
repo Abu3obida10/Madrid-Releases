@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-08T07:33:25Z",
- "refreshed_at": "2026-12-08T07:33:25Z",
+ "updated_at": "2026-12-08T07:35:33Z",
+ "refreshed_at": "2026-12-08T07:35:33Z",
  "newest_item_at": "2026-12-08T07:32:02Z",
  "max_age_minutes": 360,
  "desks_removed": [
@@ -15,9 +15,16 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-08T07:33:25Z",
-  "ok": true,
-  "failed": [],
+  "checked_at": "2026-12-08T07:35:33Z",
+  "ok": false,
+  "failed": [
+   {
+    "name": "alaraby_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 301: The HTTP server returned a redirect error that would lead to an "
+   }
+  ],
   "stale": [
    {
     "name": "aawsat_sport",
@@ -38,16 +45,6 @@
     "items_kept": 26,
     "items_display": 0,
     "error": "answered with 30 rows, kept 26 in 24h, none inside the 360-minute display window"
-   },
-   {
-    "name": "alaraby_sport",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-07T21:46:23Z",
-    "newest_on_screen": null,
-    "items_kept": 27,
-    "items_display": 0,
-    "error": "answered with 27 rows, kept 27 in 24h, none inside the 360-minute display window"
    },
    {
     "name": "aljazeera_sport",
@@ -85,16 +82,16 @@
    "total": 26
   },
   "feeds": {
-   "read": 15,
+   "read": 14,
    "total": 15,
    "publishing": 12,
    "off_by_design": 3,
-   "stale": 6
+   "stale": 5
   },
   "throttled": [],
   "throttle_alert": false,
   "carried": 2,
-  "clips_dropped": 61,
+  "clips_dropped": 62,
   "videos_dropped": 26,
   "story_dupes": 3,
   "dropped_by_reason": {
@@ -102,7 +99,7 @@
    "phase": 4,
    "score": 5,
    "archive": 2,
-   "watch": 4
+   "watch": 5
   }
  },
  "sources": [
@@ -430,11 +427,13 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 20,
-   "items_display": 7,
+   "items": 16,
+   "items_display": 6,
    "videos_dropped": 0,
-   "clips_dropped": 0,
-   "dropped_by_reason": {},
+   "clips_dropped": 1,
+   "dropped_by_reason": {
+    "watch": 1
+   },
    "newest": "2026-12-08T06:44:22Z",
    "newest_on_wire": "2026-12-08T06:44:22Z",
    "error": null
@@ -538,16 +537,17 @@
    "url": "https://www.alaraby.co.uk/rss/sport",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "stale",
-   "items": 27,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-07T21:46:23Z",
-   "error": "answered with 27 rows, kept 27 in 24h, none inside the 360-minute display window"
+   "newest_on_wire": null,
+   "error": "failed twice: HTTPError: HTTP Error 301: The HTTP server returned a redirect error that would lead to an ",
+   "retried": true
   },
   {
    "name": "aawsat_sport",
@@ -1048,7 +1048,7 @@
    "published_at": "2026-12-08T01:42:19Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPUHpTN2FDSmFkVEtFUjV6VU5HcE5HcXlMeUVnSUtjWTFqd2ZMV1hUSnUzTVV0YTBrNXBCLUFHTDJybnNpbl9JZGxEbFlsYkdwMVU5WFdCb0xFMU5BUGVtaHAzRzRCWVphMHRldVpOeHZuY2wxQ3c4a0s1emg2c1FkODl5Q0hmMlk5VXJyN3ZkVmh3MFZGQUIwZEZGVjNPYzF5cjRVcWQ2UQ?oc=5",
-   "carried_at": "2026-12-08T07:33:25Z"
+   "carried_at": "2026-12-08T07:35:33Z"
   },
   {
    "id": "34fd246b0e0d",
@@ -1063,14 +1063,7 @@
    "published_at": "2026-12-08T01:47:19Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOXzJfbTZzRlFFcjNBRlgyNWlSZkl1eFdVNklWemd2UXNxSkZXTHZzZDBHaWtXdDJWcDNyUkREMHdwUVJjX25XdHpkeTl2MzhXb25CTFVVUHBDSi1RNW04Nnd2ZjluWm1UVjlsQnZEUDN6Y1RrQkp5ZzhIQVdGbng0TXdjemtZZS12R05HVG1BbFJqQTJrakpsMGdXTm5mVk9tZm8zWXNnQQ?oc=5",
-   "carried_at": "2026-12-08T07:33:25Z"
-  },
-  {
-   "id": "919f51da33bf",
-   "title_ar": "سر رهان قمصان على أقطاي عبدالله.. فرصة جديدة تنتظر مهاجم الأهلي",
-   "published_at": "2026-12-08T01:33:10Z",
-   "source": "elwatannews",
-   "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE5oMHRUU2Q5TGFsT0pUVHpER3BHd2h0ZUwtR3NyVFd6dVRwcVV6am1pOWp6RVd0YmRaNHNwUUpMZkl2a2E4RUMxWU1nODdqYmxYTVdyR0h2Yw?oc=5"
+   "carried_at": "2026-12-08T07:35:33Z"
   }
  ]
 }

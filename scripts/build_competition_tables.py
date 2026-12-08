@@ -1137,6 +1137,32 @@ def load_scope():
     return his, alias_to_his, cid_of, canon_name
 
 
+def one_published(cid, keys, comps, canon_name):
+    """Which spelling of a competition is the one that is published and carries the shown name.
+
+    Owner 2026-12-08 (main): c365:1 was served under three keys and two of them carried the same 24 rows with
+    published true, so a screen that draws every entry drew the Championship table twice, and the third key kept the
+    old name. One published entry per competition is the rule, and the spelling that is published is chosen from the
+    data rather than from a hand list: a spelling that already holds the published table wins, the canonical spelling
+    from data/competition_canonical.json wins among those, and a spelling with a pipe in it never wins, because that
+    string is a merge of two names and the point of the rule is one name a screen can show.
+    """
+    def holds(k):
+        pt = (comps.get(k) or {}).get('published_table')
+        return bool(isinstance(pt, dict) and pt.get('published'))
+
+    canon = canon_name.get(cid)
+    with_table = [k for k in keys if holds(k)]
+    clean = [k for k in with_table if '|' not in k] or with_table
+    if canon in clean:
+        return canon
+    if clean:
+        return sorted(clean)[0]
+    if canon in keys:
+        return canon
+    return sorted(keys)[0]
+
+
 def annotate(docs, fill_missing=False):
     """Put in_his_list, his_list_name, canonical_id, aliases and duplicate_of on every entry of both files."""
     his, alias_to_his, cid_of, canon_name = load_scope()
@@ -1165,6 +1191,12 @@ def annotate(docs, fill_missing=False):
             cid = cid_of.get(key)
             if cid:
                 by_cid.setdefault(cid, []).append(key)
+        survivors = {}
+        for cid, keys in by_cid.items():
+            if len(keys) < 2:
+                survivors[cid] = keys[0]
+                continue
+            survivors[cid] = one_published(cid, keys, comps, canon_name)
         for key, rec in comps.items():
             cid = cid_of.get(key)
             hn = his_name_for(key)
@@ -1182,14 +1214,42 @@ def annotate(docs, fill_missing=False):
             if hn and hn != key and hn not in al:
                 al.append(hn)
             rec['aliases'] = al
-            survivor = canon_name.get(cid) if cid else None
-            if cid and len(by_cid.get(cid, [])) > 1:
-                if survivor not in comps:
-                    survivor = sorted(by_cid[cid])[0]
+            survivor = survivors.get(cid) if cid else None
+            in_group = bool(cid and len(by_cid.get(cid, [])) > 1)
+            if in_group:
                 rec['duplicate_of'] = None if key == survivor else survivor
                 rec['duplicate_note'] = ('this key and %s are the same competition (%s); both stay because a screen '
                                          'may look either spelling up, and the surviving key is %s'
                                          % (', '.join(sorted(k for k in by_cid[cid] if k != key)), cid, survivor))
+            if doc.get('block') == 'competition_standings':
+                duplicate = in_group and key != survivor
+                if in_group and key == survivor:
+                    rec['duplicate_keys'] = sorted(k for k in by_cid[cid] if k != key)
+                    rec['duplicate_note'] = ('%s is the same competition (%s) under another spelling; every spelling '
+                                             'stays in the file so a search still finds it, and this is the one '
+                                             'spelling that is published, so a screen that draws every entry draws '
+                                             'the table once'
+                                             % (', '.join(rec['duplicate_keys']), cid))
+                if duplicate:
+                    pt = rec.get('published_table')
+                    if isinstance(pt, dict) and pt.get('published'):
+                        pt['published'] = False
+                        pt['note'] = ('the same competition (%s) is published under %s; this spelling carries the same '
+                                      'rows but is not the published entry' % (cid, survivor))
+                    rec['display_ar'] = None
+                    rec['display_note'] = ('the same competition is published under %s; this spelling carries no name '
+                                           'of its own, so a screen that draws every entry draws the table once'
+                                           % survivor)
+                else:
+                    shown = competition_display.display_ar(key)
+                    if shown and '|' in shown:
+                        rec['display_ar'] = None
+                        rec['display_ar_missing'] = True
+                        rec['display_note'] = ('the feed carries this as one string with a pipe in it and no '
+                                               'readable name is mapped for it; nothing is shown rather than the '
+                                               'joined string')
+                    else:
+                        rec['display_ar'] = shown or None
             if '|' in key:
                 rows_here = bool(rec.get('scorers')) or any((t.get('row_count') or 0) for t in (rec.get('tables') or []))
                 if rows_here:

@@ -134,14 +134,20 @@ jobs:
           for i in 1 2 3 4 5; do
             if [ ! -f health/health.json ]; then echo "no health.json to publish"; exit 0; fi
             git add health/
-            # The gate writes a details baseline only on a run in which every check passed, and the job
-            # that validated it commits it: the file and the verdict travel in one commit, so a baseline
-            # nobody vouched for cannot be published by a second job.
-            if compgen -G "data/match_details_baseline_*.json" > /dev/null; then
-              git add -A data/
-            fi
+            # Owner 2026-12-08 (parent): nothing under data/ is committed here any more. The details baseline
+            # is pinned and immutable - the gate reads it and never writes it - and moving it is a deliberate
+            # act (validate_feeds.py --pin-baseline --pin-reason "..."), which lands as its own commit with the
+            # rows it changed written down. This job used to `git add -A data/`, which is how a baseline a run
+            # wrote on its way to green got published and became the new reference without anyone deciding it.
             if git diff --cached --quiet; then echo "health unchanged"; exit 0; fi
-            git commit -qm "feed-gate: health ${GITHUB_SHA:0:7} $([ "$RC" = "0" ] && echo ok || echo not-ok)"
+            # Owner 2026-12-08 (parent): the message carries the verdict and the first reason as three parts a
+            # script can split - file, check, count - and it carries the blocking count even when that count is
+            # zero, because a message that only names reasons when they exist cannot tell "no reasons" from "the
+            # writer broke". `first=none` is the third state, and it is written rather than left empty.
+            # One line, on purpose: a multi-line python program here would have to be re-indented to sit inside
+            # this YAML block scalar, and python will not take a leading indent on its first statement.
+            msg=$(python3 -c 'import json;h=json.load(open("health/health.json"));rf=h.get("reason_fields") or [];f=([r for r in rf if r.get("blocking")] or rf or [{}])[0];s=h.get("summary") or {};print("feed-gate: health %s %s blocking=%d reasons=%d first=%s" % ((h.get("commit") or "unknown")[:7], "ok" if h.get("ok") else "not-ok", s.get("blocking", 0), len(rf), ("%s|%s|%s" % (f.get("file"), f.get("check"), f.get("count"))) if f else "none"))')
+            git commit -qm "$msg"
             if git push origin HEAD:main; then exit 0; fi
             echo "push raced, retrying in $((i*4))s"
             # 2026-12-07 06:54Z: this used to rebase with -X theirs. A generated file has no merge. health.json is

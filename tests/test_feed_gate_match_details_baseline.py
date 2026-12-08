@@ -72,12 +72,12 @@ def build(tmp, matches, baseline_rows=None, baseline_name='match_details_baselin
     return index
 
 
-def gate(tmp):
+def gate(tmp, *extra):
     """Run the gate the way CI does, limited to the details index, and return the exit code and health."""
     health = os.path.join(tmp, 'health', 'health.json')
     rc = V.main(['--dir', tmp, '--health', health, '--baseline', os.path.join(tmp, 'health', 'baseline.json'),
                  '--history', os.path.join(tmp, 'health', 'history.json'), '--only', 'match_details/index.json',
-                 '--quiet'])
+                 '--quiet'] + list(extra))
     with open(health, encoding='utf-8') as fh:
         return rc, json.load(fh)
 
@@ -102,9 +102,18 @@ class ALiveFixtureLosingAFieldFails(unittest.TestCase):
             # A null reason is not an explanation, and the line says so rather than letting it read as one.
             self.assertTrue(any('no reason recorded' in x for x in lines), lines)
             self.assertFalse(V.md_should_write(True, block))
+            # Owner 2026-12-08 (parent): a field leaving a fixture in the live window reports; it does not stop the
+            # publish, because the row still renders either way. It carries its own check name so a wake can watch
+            # for exactly it. If a live drop should halt a publish after all, this assertion and the blocking set
+            # in validate_feeds.py are the two places to change.
             rc, health = gate(tmp)
-            self.assertEqual(rc, 1)
-            self.assertFalse(health['ok'])
+            self.assertEqual(rc, 0)
+            self.assertTrue(health['ok'])
+            live = [r for r in health['reason_fields'] if r['check'] == 'live_fixture_field_dropped']
+            self.assertEqual(len(live), 1)
+            self.assertEqual(live[0]['count'], 1)
+            self.assertFalse(live[0]['blocking'])
+            self.assertIn('الأهلي x الزمالك', live[0]['detail'])
             self.assertEqual(health['match_details_baseline']['result'], 'fail')
             self.assertEqual(baselines(tmp), ['match_details_baseline_2026-12-07.json'])
 
@@ -125,8 +134,9 @@ class TheSameDropOnAFinishedFixtureOnlyWarns(unittest.TestCase):
             rc, health = gate(tmp)
             self.assertEqual(rc, 0)
             self.assertTrue(health['ok'])
-            # This run used --only, so it checked part of the tree and may not become the reference.
-            self.assertTrue(any('not written' in x for x in
+            # Owner 2026-12-08 (parent): the gate no longer writes the reference at all, on any run. The line
+            # says which pinned file this run read, so a run that did not compare cannot read like one that did.
+            self.assertTrue(any('pinned at' in x and 'never writes it' in x for x in
                                 [r['detail'] for r in health['reports']]), health['reports'])
             self.assertEqual(baselines(tmp), [old])
 
@@ -153,7 +163,7 @@ class AVanishedEntryIsADropAndBlocksTheWrite(unittest.TestCase):
             self.assertEqual(baselines(tmp), ['match_details_baseline_2026-12-07.json'])
 
 
-class APassingRunWritesTheBytesThatPassedAndPrunes(unittest.TestCase):
+class APinnedMoveWritesTheBytesThatPassedAndPrunes(unittest.TestCase):
     def test_the_new_file_carries_the_served_sha_and_the_old_one_is_deleted(self):
         with tempfile.TemporaryDirectory() as tmp:
             key = '2026-12-08|20:00|ys:8654|ys:8549'
@@ -171,8 +181,14 @@ class APassingRunWritesTheBytesThatPassedAndPrunes(unittest.TestCase):
             block, _lines = V.compare_match_details(tmp, NOW)
             self.assertEqual(block['result'], 'pass')
             self.assertTrue(V.md_should_write(True, block))
-            line = V.write_match_details_baseline(tmp, NOW, block)
-            self.assertIn('written', line)
+            # Owner 2026-12-08 (parent): this is now the deliberate act, not something a green run does on its
+            # way to being green. It refuses without a written reason, and the reason lands inside the file.
+            self.assertIn('NOT written', V.write_match_details_baseline(tmp, NOW, block))
+            self.assertFalse(os.path.exists(os.path.join(tmp, 'data', 'match_details_baseline_%s.json'
+                                                         % TODAY.isoformat())))
+            line = V.write_match_details_baseline(tmp, NOW, block, 'the details lane re-read the venue block')
+            self.assertIn('pinned', line)
+            self.assertIn('reason: the details lane re-read the venue block', line)
             names = baselines(tmp)
             self.assertIn('match_details_baseline_%s.json' % TODAY.isoformat(), names)
             self.assertIn('match_details_baseline_%s.json' % (TODAY - dt.timedelta(days=3)).isoformat(), names)
@@ -184,6 +200,7 @@ class APassingRunWritesTheBytesThatPassedAndPrunes(unittest.TestCase):
             self.assertEqual(written['index_sha256'], served_sha)
             self.assertEqual(written['entries'], 1)
             self.assertEqual(written['schema'], V.MD_BASELINE_SCHEMA)
+            self.assertEqual(written['reason'], 'the details lane re-read the venue block')
             self.assertEqual(written['rows'][key]['probed'], True)
             self.assertEqual(written['rows'][key]['conflicts'], 0)
             # copied verbatim, not flattened, and a row that records nothing says null rather than false
@@ -208,8 +225,13 @@ class AFixtureThatStopsBeingReadIsADrop(unittest.TestCase):
             self.assertEqual(block['not_probed'], {'count': 1, 'keys': [key]})
             self.assertTrue(any('lost probed' in x for x in lines), lines)
             self.assertFalse(V.md_should_write(True, block))
-            rc, _health = gate(tmp)
-            self.assertEqual(rc, 1)
+            # Owner 2026-12-08 (parent): a field leaving a fixture in the live window reports; it does not stop the
+            # publish, because the row still renders either way. It carries its own check name so a wake can watch
+            # for exactly it. If a live drop should halt a publish after all, this assertion and the blocking set
+            # in validate_feeds.py are the two places to change.
+            rc, health = gate(tmp)
+            self.assertEqual(rc, 0)
+            self.assertTrue(any(r['check'] == 'live_fixture_field_dropped' for r in health['reason_fields']))
 
 
 class AConflictIncreaseDoesNotFail(unittest.TestCase):
@@ -226,7 +248,8 @@ class AConflictIncreaseDoesNotFail(unittest.TestCase):
                              [{'key': key, 'fixture': 'الأهلي x الزمالك', 'from': 0, 'to': 2}])
             self.assertTrue(any('conflicts up on 1 row' in x for x in lines), lines)
             self.assertTrue(V.md_should_write(True, block))
-            self.assertIn('written', V.write_match_details_baseline(tmp, NOW, block))
+            # a conflict count going up is reported, not a drop, so it does not stop a deliberate pin
+            self.assertIn('pinned', V.write_match_details_baseline(tmp, NOW, block, 'conflicts counted for the first time'))
             self.assertIn('match_details_baseline_%s.json' % TODAY.isoformat(), baselines(tmp))
             with open(os.path.join(tmp, 'data', 'match_details_baseline_%s.json' % TODAY.isoformat()),
                       encoding='utf-8') as fh:
@@ -242,7 +265,10 @@ class NoBaselineMeansNoComparisonAndNoWrite(unittest.TestCase):
             self.assertEqual(block['result'], 'skip')
             self.assertEqual(lines, ['match_details baseline: none found, comparison skipped'])
             self.assertFalse(V.md_should_write(True, block))
-            self.assertEqual(V.write_match_details_baseline(tmp, NOW, block), '')
+            # the reason is asked for first: an operator who tries to pin without saying why should hear about
+            # that, not about the absence of a file to replace
+            self.assertIn('NOT written', V.write_match_details_baseline(tmp, NOW, block))
+            self.assertEqual(V.write_match_details_baseline(tmp, NOW, block, 'first pin'), '')
             rc, health = gate(tmp)
             self.assertEqual(rc, 0)
             self.assertEqual(health['match_details_baseline']['result'], 'skip')
@@ -288,8 +314,13 @@ class AForeignKeyOnALiveRowFails(unittest.TestCase):
             self.assertEqual(block['key_mismatch'][0]['keys'], [foreign])
             self.assertTrue(any("another fixture's page" in x for x in lines), lines)
             self.assertFalse(V.md_should_write(True, block))
-            rc, _health = gate(tmp)
-            self.assertEqual(rc, 1)
+            # Owner 2026-12-08 (parent): a field leaving a fixture in the live window reports; it does not stop the
+            # publish, because the row still renders either way. It carries its own check name so a wake can watch
+            # for exactly it. If a live drop should halt a publish after all, this assertion and the blocking set
+            # in validate_feeds.py are the two places to change.
+            rc, health = gate(tmp)
+            self.assertEqual(rc, 0)
+            self.assertTrue(any(r['check'] == 'live_fixture_field_dropped' for r in health['reason_fields']))
 
 
 class ANullKeyMismatchIsNotAPass(unittest.TestCase):
@@ -331,7 +362,7 @@ class AnUnchangedIndexIsNotRewritten(unittest.TestCase):
                 before = hashlib.sha256(fh.read()).hexdigest()
             block, _lines = V.compare_match_details(tmp, NOW)
             self.assertTrue(V.md_should_write(True, block))
-            line = V.write_match_details_baseline(tmp, NOW, block)
+            line = V.write_match_details_baseline(tmp, NOW, block, 'pinning the same bytes again')
             self.assertIn('unchanged, not rewritten', line)
             self.assertIn(served_sha[:12], line)
             with open(path, 'rb') as fh:
@@ -350,7 +381,7 @@ class AMissingShaIsWrittenRatherThanAssumed(unittest.TestCase):
             write_baseline(tmp, {key: baseline_row(kickoff)}, 'match_details_baseline_2026-12-07.json',
                            index_sha=None)
             block, _lines = V.compare_match_details(tmp, NOW)
-            self.assertIn('written', V.write_match_details_baseline(tmp, NOW, block))
+            self.assertIn('pinned', V.write_match_details_baseline(tmp, NOW, block, 'a sha-less baseline cannot be trusted'))
             with open(os.path.join(tmp, 'data', 'match_details_baseline_%s.json' % TODAY.isoformat()),
                       encoding='utf-8') as fh:
                 self.assertEqual(json.load(fh)['index_sha256'], served_sha)
@@ -365,7 +396,7 @@ class AMissingShaIsWrittenRatherThanAssumed(unittest.TestCase):
             with open(os.path.join(tmp, 'data', 'match_details_baseline_2026-12-07.json'), 'w',
                       encoding='utf-8') as fh:
                 fh.write('{not json')
-            self.assertIn('written', V.write_match_details_baseline(tmp, NOW, block))
+            self.assertIn('pinned', V.write_match_details_baseline(tmp, NOW, block, 'the pinned file does not parse'))
 
 
 class TheReportLinePrintsUtc(unittest.TestCase):
@@ -500,6 +531,124 @@ class ADropNeedsAStateAndAReason(unittest.TestCase):
         res2 = self.run_fields([('k6', {'dropped': ['goals'], 'absent': {}})])
         self.assertEqual([e['check'] for e in res2['errors']], ['field_dropped'])
         self.assertIn('no state recorded', res2['errors'][0]['detail'])
+
+
+class TheBaselineIsPinned(unittest.TestCase):
+    """A baseline the measured thing can rewrite is not a baseline.
+
+    Owner 2026-12-08 (parent): the gate used to write a fresh reference on its way to green and the workflow
+    committed it, so every green run ratified whatever state it found and the trend line reset each time. The
+    reference is committed and immutable now. The gate reads it and never writes it; moving it is a deliberate act
+    that carries a written reason and names the rows it covers, and it lands as its own commit.
+    """
+
+    def test_the_ordinary_run_writes_nothing_and_says_which_file_it_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = '2026-12-08|20:00|ys:8654|ys:8549'
+            kickoff = NOW + dt.timedelta(hours=2)
+            build(tmp, {key: served_row(kickoff)}, {key: baseline_row(kickoff)})
+            before = baselines(tmp)
+            rc, health = gate(tmp)
+            self.assertEqual(rc, 0)
+            self.assertEqual(baselines(tmp), before)
+            self.assertTrue(any('pinned at' in r['detail'] and 'never writes it' in r['detail']
+                                for r in health['reports']), health['reports'])
+
+    def test_pinning_without_a_reason_is_refused_before_anything_is_written(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = '2026-12-08|20:00|ys:8654|ys:8549'
+            kickoff = NOW + dt.timedelta(hours=2)
+            build(tmp, {key: served_row(kickoff)}, {key: baseline_row(kickoff)})
+            before = baselines(tmp)
+            # called directly: the refusal happens before the run, so there is no health.json to read afterwards,
+            # which is the point - nothing is written and no verdict is published
+            rc = V.main(['--dir', tmp, '--health', os.path.join(tmp, 'health', 'health.json'),
+                         '--baseline', os.path.join(tmp, 'health', 'baseline.json'),
+                         '--history', os.path.join(tmp, 'health', 'history.json'),
+                         '--only', 'match_details/index.json', '--quiet', '--pin-baseline'])
+            self.assertEqual(rc, 2)
+            self.assertEqual(baselines(tmp), before)
+            self.assertFalse(os.path.exists(os.path.join(tmp, 'health', 'health.json')))
+
+    def test_a_pinned_file_with_no_written_reason_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = '2026-12-08|20:00|ys:8654|ys:8549'
+            kickoff = NOW + dt.timedelta(hours=2)
+            build(tmp, {key: served_row(kickoff)}, {key: baseline_row(kickoff)})
+            _rc, health = gate(tmp)
+            checks = [w['check'] for w in health['files']['match_details/index.json']['warnings']]
+            self.assertIn('baseline_without_reason', checks)
+
+    def test_a_pinned_file_edited_in_the_working_tree_says_so(self):
+        block = {'baseline': 'data/match_details_baseline_2026-12-07.json'}
+        self.assertEqual(V.baseline_dirty_warning(block, None), None)          # not a repo: cannot tell
+        self.assertEqual(V.baseline_dirty_warning(block, []), None)            # clean tree
+        self.assertEqual(V.baseline_dirty_warning({}, ['data/x.json']), None)  # nothing pinned
+        hit = V.baseline_dirty_warning(block, ['data/match_details_baseline_2026-12-07.json'])
+        self.assertEqual(hit[0], 'baseline_not_committed')
+        self.assertIn('nobody committed', hit[1])
+
+
+class TheIndexMustNotBeOlderThanTheCentre(unittest.TestCase):
+    """A health check on an artefact nothing is producing is a check that stays green about the wrong thing.
+
+    Owner 2026-12-08 (parent): the details build stopped at 03:40Z because a guard ahead of it failed on two files
+    the worker does not serve, and the gate went on reporting about the index for hours - 58 minutes behind the
+    centre it is built from, and growing. So the index's own stamp is compared with the centre's.
+    """
+
+    def _tree(self, tmp, index_stamp, centre_stamp=None):
+        os.makedirs(os.path.join(tmp, 'match_details'), exist_ok=True)
+        # one row, not an empty index: an empty records collection is itself blocking (empty_records), and this
+        # test is about the stamp, so the tree has to be one that would otherwise pass
+        doc = {'schema': 'match_details/1', 'counts': {},
+               'matches': {'2026-12-08|20:00|ys:8654|ys:8549': {
+                   'kickoff_utc': '2026-12-08T18:00:00Z', 'home_ar': 'الأهلي', 'away_ar': 'الزمالك',
+                   'has': {}, 'absent': {}, 'probed': True}}}
+        if index_stamp:
+            doc['updated_at'] = index_stamp
+        with open(os.path.join(tmp, 'match_details', 'index.json'), 'w', encoding='utf-8') as fh:
+            json.dump(doc, fh)
+        if centre_stamp is not None:
+            with open(os.path.join(tmp, 'match_center.json'), 'w', encoding='utf-8') as fh:
+                json.dump({'updated_at': centre_stamp, 'matches': []}, fh)
+
+    def _checks(self, health):
+        return {e['check']: e['count'] for e in health['files']['match_details/index.json']['errors']}
+
+    def test_an_index_behind_the_centre_is_named_with_both_stamps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._tree(tmp, '2026-12-08T03:40:24Z', '2026-12-08T04:38:23Z')
+            rc, health = gate(tmp)
+            self.assertEqual(self._checks(health).get('details_index_behind_centre'), 1)
+            detail = [e['detail'] for e in health['files']['match_details/index.json']['errors']
+                      if e['check'] == 'details_index_behind_centre'][0]
+            self.assertIn('58 minutes behind', detail)
+            self.assertIn('2026-12-08T03:40:24Z', detail)
+            # reporting, not blocking: the file parses and the app can draw it, it is just out of date
+            self.assertNotIn('details_index_behind_centre', V.BLOCKING_CHECKS)
+            self.assertEqual(rc, 0)
+            self.assertTrue(health['ok'])
+
+    def test_an_index_inside_the_allowance_is_quiet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._tree(tmp, '2026-12-08T04:00:00Z', '2026-12-08T04:10:00Z')
+            _rc, health = gate(tmp)
+            self.assertNotIn('details_index_behind_centre', self._checks(health))
+
+    def test_a_stamp_that_cannot_be_read_is_not_read_as_fresh_or_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._tree(tmp, None, '2026-12-08T04:38:23Z')
+            _rc, health = gate(tmp)
+            self.assertNotIn('details_index_behind_centre', self._checks(health))
+
+    def test_the_gap_is_measured_against_the_centre_in_the_same_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._tree(tmp, '2026-12-08T03:40:24Z', '2026-12-08T04:38:23Z')
+            minutes, centre, index = V.index_lag(tmp)
+            self.assertEqual(round(minutes), 58)
+            self.assertEqual(centre, '2026-12-08T04:38:23Z')
+            self.assertEqual(index, '2026-12-08T03:40:24Z')
 
 
 if __name__ == '__main__':

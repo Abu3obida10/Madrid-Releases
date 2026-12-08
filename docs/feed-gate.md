@@ -329,6 +329,16 @@ convenience line beside the names.
   passes `--update-baseline`. The written file records when it was accepted, against which commit,
   and the counts of the run that was accepted (files, errors, warnings, regressions), so a jump in
   coverage can be read back to the run that caused it without asking anyone.
+* The match-details reference (`data/match_details_baseline_<date>.json`) is **pinned**. A run reads
+  the committed file and never writes it. A baseline the measured thing can rewrite is not a baseline:
+  while the gate wrote one on its way to green, every green run quietly ratified whatever state it
+  found and the trend reset each time. Moving it is a deliberate act -
+  `validate_feeds.py --pin-baseline --pin-reason "..."` - and it refuses without a reason. The
+  command prints which fixtures and fields the move covers, records the reason inside the file, and
+  lands as its own commit. A run that finds the pinned file modified in the working tree says so
+  (`baseline_not_committed`), and a pinned file with no written reason says so too
+  (`baseline_without_reason`). The trend lives in the sequence of `health.json` commits, which is why
+  the commit message carries `blocking=`, `reasons=` and the first reason as `file|check|count`.
 * `health/history.json` keeps the last 50 runs (commit, verdict, per-file records, complete ratio and
   metric ratios). It is appended on every run and committed with `health/health.json`, so a slow
   drift is visible without reading git history.

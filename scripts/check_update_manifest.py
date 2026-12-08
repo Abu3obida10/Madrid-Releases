@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""The launcher reads one file to decide whether to update, and it must describe the build that is actually there.
+
+Owner 2026-12-08 (parent): `update.json` on the `apk` branch of Madrid-Releases is what the app fetches; the
+launcher's own source reads that URL. Nothing compared it with the APK on the branch, so a build could land and the
+pointer stay behind, or the pointer could name bytes nobody published, and both read as a healthy update channel.
+This is the check for the release path: it compares the manifest with the branch it points at, and exits non-zero.
+
+What it compares, and what it does not:
+  - `apkUrl`'s basename must be a file on the branch. A pointer to a file that is not there is a download that 404s.
+  - `sizeBytes` and `sha256` must be the bytes at `apkUrl`. This is the pair the app uses to decide the download is
+    complete and untampered, so it is read from the file itself, not from the manifest.
+  - `versionName` must equal the version in the newest `arda-v<version>-<hash>.apk` on the branch.
+  - `versionCode` must equal the number in the APK's own manifest (`apk_version_code_disagrees`), which is what the
+    launcher compares with the build it has installed - a wrong one is an update that will not install.
+  - `versionCode` must also equal the code its `versionName` implies (0.1.45 -> 145). That is a convention, kept as
+    a second assertion beside the real number so a disagreement between the two is itself a finding.
+  - `versionName` must equal the name in the APK's own manifest (`apk_version_name_disagrees`).
+  - If the APK's manifest cannot be parsed the command exits 2: the one number the updater turns on would be
+    unknown, and an unknown is not agreement.
+
+usage:
+  check_update_manifest.py                                  # live, against the branch
+  check_update_manifest.py --local DIR                      # offline: DIR holds update.json and files.json
+  check_update_manifest.py --local DIR --apk DIR/arda.apk   # offline: also hash that file
+Exit 0 when every check passes, 1 when one fails, 2 on a usage or fetch error (which is not a pass either).
+"""
+import argparse
+import hashlib
+import json
+import re
+import sys
+import urllib.request
+
+import apk_version_code
+
+REPO = 'Abu3obida10/Madrid-Releases'
+BRANCH = 'apk'
+VERSIONED = re.compile(r'^arda-v(\d+)\.(\d+)\.(\d+)[-.][0-9a-f]+\.apk$')
+
+
+def fetch(url, timeout=90):
+    req = urllib.request.Request(url, headers={'User-Agent': 'MadridTV-personal-app', 'Cache-Control': 'no-cache'})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def listing(api, branch):
+    """{name: size} for every file on the branch."""
+    doc = json.loads(fetch('%s/repos/%s/contents/?ref=%s' % (api, REPO, branch)))
+    if not isinstance(doc, list):
+        raise ValueError('the branch listing is not a list: %r' % (doc,))
+    return {e['name']: e.get('size') for e in doc if e.get('type') == 'file'}
+
+
+def code_for(version):
+    """The versionCode a 0.x.y name implies under the convention every build on this branch has followed."""
+    m = re.match(r'^(\d+)\.(\d+)\.(\d+)$', str(version or ''))
+    if not m:
+        return None
+    major, minor, patch = (int(x) for x in m.groups())
+    return major * 10000 + minor * 100 + patch
+
+
+def newest_apk(names):
+    best = None
+    for name in names:
+        m = VERSIONED.match(name)
+        if m:
+            key = tuple(int(x) for x in m.groups())
+            if best is None or key > best[0]:
+                best = (key, name, '%d.%d.%d' % key)
+    return (best[1], best[2]) if best else (None, None)
+
+
+def check(manifest, files, apk_bytes=None, apk_version=None):
+    """Every disagreement, as (check, detail). Empty means the manifest describes what is on the branch."""
+    bad = []
+    for field in ('versionCode', 'versionName', 'apkUrl', 'sizeBytes', 'sha256'):
+        if manifest.get(field) in (None, ''):
+            bad.append(('manifest_field_missing', 'update.json carries no %s' % field))
+    if bad:
+        return bad
+    base = str(manifest['apkUrl']).rsplit('/', 1)[-1]
+    if base not in files:
+        bad.append(('apk_not_on_branch', 'apkUrl points at %s, which is not on the %s branch' % (base, BRANCH)))
+    elif isinstance(manifest.get('sizeBytes'), int) and files.get(base) is not None \
+            and manifest['sizeBytes'] != files[base]:
+        bad.append(('size_disagrees', 'update.json says %s bytes and %s on the branch is %s bytes'
+                    % (manifest['sizeBytes'], base, files[base])))
+    newest, newest_version = newest_apk(files)
+    if newest is None:
+        bad.append(('no_versioned_apk', 'the branch carries no arda-v<version>-<hash>.apk, so there is no build to '
+                                        'compare the manifest with'))
+    elif str(manifest['versionName']) != newest_version:
+        bad.append(('version_disagrees', 'update.json says %s and the newest APK on the branch is %s (%s)'
+                    % (manifest['versionName'], newest_version, newest)))
+    implied = code_for(manifest['versionName'])
+    if implied is not None and manifest['versionCode'] != implied:
+        bad.append(('version_code_disagrees', 'versionName %s implies versionCode %d and update.json says %s'
+                    % (manifest['versionName'], implied, manifest['versionCode'])))
+    if apk_version is not None:
+        # Owner 2026-12-08 (parent): the number that decides whether the update installs comes from the APK's own
+        # manifest, and the arithmetic of the file name stays beside it as a second assertion, so a disagreement
+        # between the two is itself a finding.
+        code, name = apk_version
+        if manifest['versionCode'] != code:
+            bad.append(('apk_version_code_disagrees', 'update.json says versionCode %s and the APK manifest says %d'
+                        % (manifest['versionCode'], code)))
+        if name and str(manifest['versionName']) != name:
+            bad.append(('apk_version_name_disagrees', 'update.json says %s and the APK manifest says %s'
+                        % (manifest['versionName'], name)))
+    if apk_bytes is not None:
+        got = hashlib.sha256(apk_bytes).hexdigest()
+        if got != str(manifest['sha256']).strip().lower():
+            bad.append(('sha256_disagrees', 'update.json says %s and %s hashes to %s'
+                        % (manifest['sha256'], base, got)))
+        if isinstance(manifest.get('sizeBytes'), int) and manifest['sizeBytes'] != len(apk_bytes):
+            bad.append(('size_disagrees', 'update.json says %s bytes and %s is %d bytes'
+                        % (manifest['sizeBytes'], base, len(apk_bytes))))
+    return bad
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--api', default='https://api.github.com')
+    ap.add_argument('--raw', default='https://raw.githubusercontent.com')
+    ap.add_argument('--branch', default=BRANCH)
+    ap.add_argument('--local', default='', help='offline: a directory holding update.json and files.json')
+    ap.add_argument('--apk', default='', help='offline: the APK file to hash instead of downloading it')
+    a = ap.parse_args(argv)
+    try:
+        if a.local:
+            with open('%s/update.json' % a.local, encoding='utf-8') as fh:
+                manifest = json.load(fh)
+            with open('%s/files.json' % a.local, encoding='utf-8') as fh:
+                files = json.load(fh)
+            apk_bytes = open(a.apk, 'rb').read() if a.apk else None
+        else:
+            manifest = json.loads(fetch('%s/%s/%s/%s/update.json' % (a.raw, REPO, a.branch, '')))
+            files = listing(a.api, a.branch)
+            apk_bytes = fetch('%s/%s/%s/%s/%s' % (a.raw, REPO, a.branch, '',
+                                                  str(manifest.get('apkUrl')).rsplit('/', 1)[-1]))
+    except Exception as exc:                      # noqa: BLE001 - a fetch that fails is not a pass
+        print('update manifest: could not read the channel: %s' % str(exc)[:160])
+        return 2
+    apk_version = None
+    if apk_bytes is not None:
+        try:
+            apk_version = apk_version_code.read_manifest_bytes(apk_bytes)
+        except apk_version_code.ApkError as exc:
+            # An APK whose manifest cannot be read is a fact to report, not a pass: the one number the updater
+            # turns on would be unknown, and an unknown is not agreement.
+            print('update manifest: cannot read the APK\'s own manifest: %s' % exc)
+            return 2
+    bad = check(manifest, files, apk_bytes, apk_version)
+    for name, detail in bad:
+        print('  FAIL  %-28s %s' % (name, detail))
+    if bad:
+        print('update manifest: NOT OK - %d disagreement(s) between update.json and the %s branch'
+              % (len(bad), a.branch))
+        return 1
+    print('update manifest: OK - %s (versionCode %s) matches the newest APK on the %s branch, %s bytes, sha %s'
+          % (manifest['versionName'], manifest['versionCode'], a.branch, manifest['sizeBytes'],
+             str(manifest['sha256'])[:12]))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

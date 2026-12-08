@@ -76,6 +76,9 @@ SPECS = {
         "required": ["match_key", "date", "kickoff_utc", "competition_ar", "home_ar", "away_ar", "status"],
         "key": "match_key",
         "key_pattern": True,
+        # the one file whose status the app switches on to place a fixture in a list, so a word outside
+        # APP_STATUSES is blocking here and only here
+        "app_status": True,
         "key_fields": ["channel_ar", "score_home", "scorers"],
         "free_text": ["note", "fix", "status_note", "competition_note", "team_id_note", "opponent_conflict"],
         "enum": {"status", "state", "broadcast_scope", "channel_disputed"},
@@ -297,6 +300,35 @@ def parse_iso(value):
 
 STAMP_AHEAD_MINUTES = 10
 
+# Every key name that means "when these bytes were written". The gate reads the first one it can parse as the
+# file's headline stamp, but a served file can carry more than one, and a rebuild that bumps one and forgets
+# another lies about the file just as surely as one that bumps none. live_ticks.json carries generated_utc,
+# last_poll_utc and updated_at; only the headline was ever recorded, so the other two could freeze unnoticed.
+# Owner 2026-12-08 (parent): "extend it to every served file that carries a stamp ... that is the check that
+# would have caught all eleven."
+#
+# These are WRITE stamps only. A date that describes the content rather than the write - published_at on a news
+# item, newest_item_at, commentators_checked_at on the centre - is allowed to stand still while other bytes
+# move, and watching it would fail every honest file. The set stays narrow on purpose.
+STAMP_KEYS = ("updated_at", "generated_utc", "generated_at", "refreshed_at", "built_at",
+              "checked_at", "cycle_at")
+
+
+def stamp_values(doc):
+    """{field: value} for every write stamp the document carries, in STAMP_KEYS order.
+
+    Only strings with something in them count. A stamp key holding null, a number or an empty string is not a
+    stamp this gate can compare, and the caller reports that rather than reading it as "no stamp here".
+    """
+    if not isinstance(doc, dict):
+        return {}
+    out = {}
+    for f in STAMP_KEYS:
+        v = doc.get(f)
+        if isinstance(v, str) and v.strip():
+            out[f] = v
+    return out
+
 
 def git_dirty_paths(directory):
     """Paths with uncommitted changes, or None when the directory is not a git checkout.
@@ -423,6 +455,90 @@ def rows_of(doc, spec):
     return None
 
 
+# Owner 2026-12-08 (parent): the gate splits in two, and this set is the whole of the difference.
+#
+# BLOCKING means the app would break or lie if it received this file: bytes that do not parse, a file that is not
+# there, no records collection at all, a records collection with nothing in it, a match key the app cannot split into
+# date|time|home|away, two rows claiming one key, a status word the app was never taught. The pipeline must not
+# publish that.
+#
+# REPORTING is everything else, and it is most of what this file checks: a metric that moved, a field that left a row,
+# an optional field missing, a count that dropped, a stamp that froze. Those publish and say so - in health.json, in
+# the reasons list, and in the commit message. A gate that halts the product over venue_missing moving 5.1% to 5.3% is
+# a gate that costs a live window, which is what happened on 2026-12-08; a gate that blocks nothing is decoration.
+# The test is not "is this worse than before" but "would the app break or lie".
+#
+# match_key_shape is blocking, and it still accepts the shapes check_key_pattern documents as honest - the
+# `date|NA|home|away` key a row carries for a fixture whose kickoff the organiser has not announced, with the reason
+# written beside it. A recut that loses that allowance turns a row telling the truth into a halted publish, so
+# tests/test_feed_gate_blocking_split.py pins the allowance with a test of its own.
+BLOCKING_CHECKS = frozenset({
+    "parse",                         # the bytes are not JSON
+    "shape",                         # no records collection: the app has nothing to read
+    "empty_records",                 # the collection is there and empty: the app draws an empty screen
+    "file_missing",                  # a file the app asks for is not in the served set
+    "match_key_shape",               # the app splits the key; a key it cannot split is a row it cannot place
+    "duplicate_key",                 # two rows, one key: one of them is lost on the device and nobody can tell which
+    "status_not_in_app_vocabulary",  # a status the app reads as not_started, which hides the fixture
+})
+
+# Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
+# named in health.json (summary.unclassified) instead of passing as a silent default: a check that appeared without
+# anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
+# direction of the default does not change - it just says out loud that nobody has classified it yet.
+REPORTING_CHECKS = frozenset({
+    "baseline_not_committed", "baseline_without_reason", "details_index_behind_centre",
+    "app_channel_with_frequency", "channel_entry_no_id", "channel_entry_no_platform",
+    "channel_entry_no_platform_tv", "channel_id_drift", "channel_no_sourced_transponder",
+    "channel_not_in_frequency_file", "coaches_missing", "competition_without_table",
+    "counts_disagree", "crest_missing_for_team_id", "crest_unreachable", "crest_url", "dash",
+    "dash_in_prose", "date_disagrees_with_kickoff", "detail_state_contradiction",
+    "duplicate_title", "empty_stats_section", "empty_string", "field_dropped",
+    "field_dropped_explained", "file_absent", "final_score_missing", "final_score_shape",
+    "form_missing", "frequency_channel_unknown", "frequency_missing", "frequency_not_in_file",
+    "frequency_on_other_channel", "frequency_precision_drift", "frequency_range",
+    "frequency_withheld_on_publishable_channel", "frequency_wrong_satellite", "frequency_zero",
+    "goals_missing", "h2h_missing", "in_play_no_clock", "integer_range", "item_outside_window",
+    "kickoff_date_outside_window", "kickoff_date_window_missing", "legacy_key_crosslink",
+    "legacy_key_other_date", "legacy_key_time_differs", "lineup_side_missing",
+    "live_fixture_field_dropped", "match_details_baseline", "metric_worse", "name_missing",
+    "name_source_url", "not_probed", "past_match_without_channel", "past_match_without_score",
+    "photo", "placeholder", "played_arithmetic", "points_arithmetic", "rank_sequence",
+    "referee_missing", "round_missing", "satellite_norad", "satellite_position",
+    "satellite_position_deg", "satellite_position_drift", "score_source_url_mismatch",
+    "scorer_name", "scorer_name_ar_missing", "scorer_name_unknown", "scorer_photo_missing",
+    "scorer_rank_sequence", "scorer_side", "scorer_type", "scorer_value",
+    "scorers_awaiting_parse", "scorers_empty", "scorers_not_list", "scorers_state",
+    "shard_behind_index", "shard_counts", "shard_date", "shard_dead_key", "shard_state",
+    "shard_window_missing", "stale", "stamp_ahead", "stamp_frozen", "stamp_no_digest",
+    "stat_type_mixed", "stats_key_not_in_centre", "stats_kickoff_not_the_centre_kickoff",
+    "stats_missing", "status_null", "status_stale", "template_junk", "timestamp_out_of_window",
+    "timestamp_unparseable", "title_truncated", "transponder_unsourced", "venue_missing",
+    "version_marker_frozen", "version_marker_missing", "window_collapsed", "window_too_thin",
+})
+
+
+def is_blocking(check):
+    return check in BLOCKING_CHECKS
+
+
+def gate_verdict(results, regressions):
+    """(ok, blocking, reporting) for a whole run: only the blocking half can stop a publish."""
+    blocking = sum(e.get("count") or 0 for r in results.values() for e in r["errors"] if is_blocking(e["check"]))
+    reporting = sum(e.get("count") or 0 for r in results.values() for e in r["errors"] if not is_blocking(e["check"]))
+    return {"ok": blocking == 0, "blocking": blocking, "reporting": reporting + len(regressions)}
+
+
+def unclassified_of(results, regressions):
+    """Checks that ran and are in neither set, so a new check cannot pass as a silent default."""
+    names = set()
+    for r in results.values():
+        names.update(e.get("check") for e in r.get("errors") or [])
+        names.update(w.get("check") for w in r.get("warnings") or [])
+    names.update(x.get("check") for x in regressions or [])
+    return sorted(n for n in names if n and not is_blocking(n) and n not in REPORTING_CHECKS)
+
+
 def add_error(res, check, count, detail, sample=None):
     if count:
         res["errors"].append({"check": check, "count": count, "detail": detail,
@@ -471,6 +587,16 @@ def add_metric(res, check, count, total, detail, sample=None):
 # value that was published before and is gone now is a loss whatever the row calls it.
 UNKNOWN_STATES = ("probed_empty", "not_probed", "no_source")
 
+# A state that is itself the explanation: `source_wrong_match` says the value was read from a page filed under
+# another fixture and removed on purpose, so a row carrying it is accounted for even with no sentence beside it
+# (owner 2026-12-08, parent).
+SELF_EXPLAINED_STATES = ("source_wrong_match",)
+
+# Where a written reason can live on a row. It travels into the failure text, so a reader of a red run can tell an
+# absent reason from a key this file does not know - which is the difference between a real loss and a blind spot.
+REASON_KEYS = ("dropped.reason", "dropped.<field>.reason", "dropped.reasons.<field>", "stopped.reasons.<field>",
+               "stopped.reason", "absent_reason.<field>", "dropped_reason.<field>", "absent.<field> as a sentence")
+
 
 def _written_reason(row, field, state):
     """The sentence a row writes about a field it no longer carries, or "" when it writes none.
@@ -496,10 +622,23 @@ def _written_reason(row, field, state):
             if isinstance(why, str) and why.strip():
                 return why.strip()
     dropped = row.get("dropped")
-    if isinstance(dropped, dict) and isinstance(dropped.get("reasons"), dict):
-        why = dropped["reasons"].get(field)
+    if isinstance(dropped, dict):
+        # Owner 2026-12-08 (parent): the per-match file writes its reason as `dropped.reason` - one sentence for the
+        # whole block - and as `dropped.<field>.reason` where a field carries its own. This reader knew only
+        # `reasons[field]`, so it said "no written reason" on a row that explains itself in a sentence, and a green
+        # run would then have pinned a baseline over a real explanation.
+        why = dropped.get("reason")
         if isinstance(why, str) and why.strip():
             return why.strip()
+        per_field = dropped.get(field)
+        if isinstance(per_field, dict):
+            why = per_field.get("reason")
+            if isinstance(why, str) and why.strip():
+                return why.strip()
+        if isinstance(dropped.get("reasons"), dict):
+            why = dropped["reasons"].get(field)
+            if isinstance(why, str) and why.strip():
+                return why.strip()
     # A state written as a sentence is a reason in its own right; a bare token is not.
     if state and (" " in state or len(state) > 40):
         return state
@@ -530,8 +669,11 @@ def check_dropped_fields(res, rows, spec):
                 unexplained.append((key, f, "no state recorded"))
             elif state in UNKNOWN_STATES:
                 unexplained.append((key, f, state))
+            elif not why and state in SELF_EXPLAINED_STATES:
+                explained.append((key, f, state, "the value was read from a page filed under another fixture, "
+                                                 "so it was removed rather than shown"))
             elif not why:
-                unexplained.append((key, f, "%s, no written reason" % state))
+                unexplained.append((key, f, "%s, no written reason (looked in %s)" % (state, ", ".join(REASON_KEYS))))
             else:
                 explained.append((key, f, state, why))
     # The keys travel so a coverage metric moving for the same record is read as the same defect once.
@@ -714,6 +856,36 @@ def check_kickoff_windows(res, rows):
                 "row says its date is unknown but publishes no window", missing)
     add_warning(res, "kickoff_date_outside_window", len(outside),
                 "row date sits outside its own published window", outside)
+
+
+# The app's own vocabulary for a match's state, read from its code, and nothing else: it lowercases status and
+# treats any value it does not recognise as not_started, so a stray word does not fail loudly - it hides the fixture
+# from every list that switches on status. scripts/build_match_center.py carries the same four values for the
+# builder (APP_STATUSES there), so the gate and the builder cannot drift apart.
+APP_STATUSES = ("live", "finished", "not_started", "postponed")
+
+
+def check_status_vocabulary(res, rows):
+    """A status the app was never taught is a row it cannot place. BLOCKING.
+
+    A blank status is not this check. The builder's own resolve_status() publishes a row with no status and its
+    reason in status_unresolved when the sources cannot settle the state, because a guessed not_started on a match
+    that has ended draws a kickoff time for a game that is over. That shape stays legal, and `status_null` already
+    measures it as a coverage count. What is refused here is a *word* outside the four: the app reads it as
+    not_started without saying so, and the fixture disappears from the lists the user is looking at.
+    """
+    outside = []
+    for key, row in rows:
+        raw = row.get("status")
+        if raw is None or (isinstance(raw, str) and not raw.strip()):
+            continue
+        if isinstance(raw, str) and raw.strip().lower() in APP_STATUSES:
+            continue
+        outside.append((key, raw))
+    add_error(res, "status_not_in_app_vocabulary", len(outside),
+              "status is a word the app was never taught, and it reads any unknown value as not_started, so the "
+              "fixture disappears from every list that switches on status; the app knows exactly %s"
+              % ", ".join(APP_STATUSES), outside)
 
 
 def check_kickoffs(res, rows, spec, stamp):
@@ -1384,6 +1556,8 @@ def check_match_details(res, rows, ctx):
     add_metric(res, "status_null", len(no_status), n,
                "row carries no status at all, so the details screen cannot say what state the match is in",
                no_status)
+    # The details screen reads the same status field the centre does, so it is held to the same vocabulary.
+    check_status_vocabulary(res, rows)
     add_error(res, "detail_state_contradiction", len(contradiction),
               "has.X is true while absent still explains X as missing", contradiction)
 
@@ -1723,6 +1897,49 @@ CUSTOM = {
 
 # ---------------------------------------------------------------- file driver
 
+def stale_evidence(doc, rows, spec, now, allowance):
+    """Why the producer should have written and did not, or None when nothing says it should have.
+
+    Owner 2026-12-08 (parent): "it should only speak when there is positive evidence the producer should have
+    written and did not - a run that happened and produced nothing, a row that says live, a lane that fired and
+    failed. A file that is simply old, with no evidence anything should have changed it, says nothing."
+
+    A content stamp is not a heartbeat. A byte-identical rebuild writes nothing, so a quiet night leaves a correct
+    file that looks hours old; a warning that says "N minutes old" on that night trains everyone to ignore it, and a
+    warning nobody reads is worse than no warning because it looks like coverage. Two kinds of evidence are read
+    here, both from the file itself, and both are named in the message so the next reader can judge the evidence
+    instead of the warning:
+
+      a row that says a fixture is in play now - the file claims live activity and has not been rewritten
+      its own poll clock, when it declares one and does not declare itself paused
+
+    A lane that fired and failed is the third kind, and this gate cannot see it: it reads files, not runs. That gap
+    is named in the message rather than guessed at.
+    """
+    bits = []
+    playing = tuple(str(x).upper() for x in (spec.get("in_play") or ()))
+    if playing and rows:
+        # Name the fixture, not the row's index: live_ticks keys its rows by position, and "#0" in a warning tells a
+        # reader nothing about which match is claiming to be live.
+        live = [str(r.get("match_key") or r.get("id") or k) for k, r in rows
+                if str(r.get("status") or "").upper() in playing]
+        if live:
+            shown = ", ".join(live[:3]) + (" and %d more" % (len(live) - 3) if len(live) > 3 else "")
+            bits.append("%d row(s) say a fixture is in play (%s)" % (len(live), shown))
+    if isinstance(doc, dict) and doc.get("paused") is not True:
+        for field in ("last_poll_utc", "polled_at", "last_run_at"):
+            if field not in doc:
+                continue
+            poll = parse_iso(doc.get(field))
+            if poll is not None:
+                idle = (now - poll).total_seconds() / 60.0
+                if idle > allowance:
+                    bits.append("its own %s reads %s, %.0f minutes before this run, and it does not say it is "
+                                "paused" % (field, doc.get(field), idle))
+            break
+    return "; ".join(bits) or None
+
+
 def check_in_play_clock(res, rows, spec):
     """Every row in play carries its clock. A row that is over does not, and that is not a loss.
 
@@ -1784,6 +2001,16 @@ def validate_file(name, path, spec, ctx):
         add_error(res, "shape", 1, "no '%s' collection in the file" % spec["records"], [])
         res["status"] = "fail"
         return res
+    if not rows:
+        # BLOCKING. A file that parses and carries no rows is not a thin file: it is a file the app renders as an
+        # empty screen while the file before it had content, and nothing else in this gate looks at it. `shape`
+        # above catches a collection that is not there; this catches the one that is there and empty, which reads
+        # the same on a device. (A legitimately empty sub-block - `conflicts: []` - is not this check: it is the
+        # rows collection the app draws.)
+        add_error(res, "empty_records", 1,
+                  "'%s' is present and empty: the app would draw this file as an empty screen" % spec["records"], [])
+        res["status"] = "fail"
+        return res
 
     # the population a coverage ratio is measured over: a record whose kickoff has not passed cannot be missing a
     # score, so it is not in the denominator at all rather than special-cased inside the ratio
@@ -1803,20 +2030,39 @@ def validate_file(name, path, spec, ctx):
 
     ctx = dict(ctx)
     ctx["doc"] = doc
+    res["stamps"] = stamp_values(doc)
+    res["content"] = content_digest(doc)
     stamp = None
     if isinstance(doc, dict):
-        for f in ("updated_at", "generated_utc", "generated_at", "checked_at", "cycle_at"):
+        for f in STAMP_KEYS:
             stamp = parse_iso(doc.get(f))
             if stamp:
                 res["stamp"] = doc.get(f)
                 res["stamp_field"] = f
                 break
+        if stamp is None and (res["stamps"] or any(f in doc for f in STAMP_KEYS)):
+            # A stamp that is there and cannot be read is not a stamp the gate is watching, and silence about it
+            # reads exactly like a file with no stamp at all. Name the field so the next reader knows the file is
+            # unwatched rather than clean.
+            carried = sorted(set(res["stamps"]) | {f for f in STAMP_KEYS if f in doc})
+            add_warning(res, "stamp_unread", 1,
+                        "carries %s and none of them parses as a time, so this file's age is not watched"
+                        % ", ".join(carried), carried)
     if stamp:
         age = (ctx["now"] - stamp).total_seconds() / 60.0
         res["age_minutes"] = round(age, 1)
-        if age > spec.get("max_age_min", 10 ** 9):
-            add_warning(res, "stale", 1, "stamp is %.0f minutes old (allowance %d min)"
-                        % (age, spec["max_age_min"]), [res.get("stamp")])
+        allowance = spec.get("max_age_min", 10 ** 9)
+        if age > allowance:
+            why = stale_evidence(doc, rows, spec, ctx["now"], allowance)
+            if why:
+                add_warning(res, "stale", 1,
+                            "stamp is %.0f minutes old (allowance %d min) and there is evidence it should have "
+                            "been rewritten: %s" % (age, allowance, why),
+                            [res.get("stamp"), why])
+            else:
+                # Old, with nothing in the file saying it should have changed. The age is on the record; the
+                # warning is not, because on a quiet night it would be wrong and every quiet night it is ignored.
+                res["age_unproven"] = round(age)
 
     # The opposite lie from a frozen stamp, and nobody looks for it: a stamp later than the content it
     # describes says the file was written after itself, so its age cannot be read at all.
@@ -1883,6 +2129,8 @@ def validate_file(name, path, spec, ctx):
     if name == "match_stats.json":
         if stats_centre:
             check_stats_follows_centre(res, rows, stats_centre)
+    if spec.get("app_status"):
+        check_status_vocabulary(res, rows)
     check_kickoffs(res, rows, spec, stamp)
     check_date_matches_kickoff(res, rows)
     if spec.get("key_has_kickoff"):
@@ -2021,6 +2269,40 @@ def canonical_digest(doc):
     return hashlib.sha256(blob).hexdigest()
 
 
+# How many content digests of one file history.json remembers. A revert can come back long after the run it came
+# from has aged out of the 50-run window, but the list is cheap and 24 covers a night of churn.
+DIGEST_HISTORY = 24
+
+
+def content_digest(doc):
+    """sha256 of the document with its write stamps removed: the data, without the claim about when it was written.
+
+    The revert on 2026-12-08 is why this exists and not canonical_digest: the centre went A -> B -> A, and the
+    revert put A's data back under B's stamp. A digest that includes the stamp says "never seen before" every time
+    the clock moves, so the same data coming back looks like new bytes arriving under an old stamp - the exact
+    thing the check exists to catch.
+    """
+    if not isinstance(doc, dict):
+        return canonical_digest(doc)
+    return canonical_digest({k: v for k, v in doc.items() if k not in STAMP_KEYS})
+
+
+def digest_history(prev_entry, value, field="contents", limit=DIGEST_HISTORY):
+    """The content digests this file has been seen with, oldest first, capped.
+
+    Owner 2026-12-08 (parent): the centre went A -> B -> A tonight, a commit reverted by another commit. Against a
+    single previous digest a revert is indistinguishable from a frozen stamp, and a check that cries wolf on every
+    revert is ignored on the day it is right. Keeping the digests is what lets the gate tell "bytes nobody has seen
+    arrive under an old stamp" from "an hour ago's data coming back".
+    """
+    seen = list(prev_entry.get(field) or [])
+    if not seen and prev_entry.get("content"):
+        seen = [prev_entry["content"]]
+    if value and value not in seen:
+        seen.append(value)
+    return seen[-limit:]
+
+
 # A line an hour, kept beside the runs: the runs are a window of minutes and cannot answer "what does this
 # hour usually look like", which is the question a check that compares a count needs. 48 lines is two days. The
 # fields are the ones a check compares, not a copy of the run.
@@ -2059,6 +2341,7 @@ def write_history(path, health, keep=50):
             doc = {"schema": 2, "kept": 0, "runs": [], "hours": []}
     runs = doc.get("runs") or []
     hours = doc.get("hours") or []
+    prev_run_files = (runs[-1].get("files") or {}) if runs else {}
     runs.append({
         "at": health["generated_at"],
         "commit": (health.get("commit") or "")[:12] or None,
@@ -2071,6 +2354,9 @@ def write_history(path, health, keep=50):
                       "sha": r.get("sha256"),
                       "canon": r.get("canon"),
                       "stamp": r.get("stamp"),
+                      "stamps": r.get("stamps"),
+                      "content": r.get("content"),
+                      "contents": digest_history(prev_run_files.get(n) or {}, r.get("content")),
                       "metrics": {k: v.get("ratio", 0.0) for k, v in (r.get("metrics") or {}).items()}}
                   for n, r in health["files"].items() if r["status"] != "absent"},
     })
@@ -2622,6 +2908,9 @@ def compare_match_details(directory, now):
         lines.append("match_details baseline: %s carries schema %r and this gate reads %s - comparison "
                      "skipped, not assumed" % (rel, base.get("schema"), MD_BASELINE_SCHEMA))
         return block, lines
+    # Why the reference was taken belongs inside the reference, so a reader of the file can see it without
+    # opening the commit that added it.
+    block["baseline_reason"] = str(base.get("reason") or base.get("note") or "").strip()
 
     base_rows = base.get("rows") if isinstance(base.get("rows"), dict) else {}
     down, up, missing, conflicts_up, key_mismatch = {}, {}, [], [], []
@@ -2804,8 +3093,139 @@ def md_baseline_index_sha(directory, block):
     return value if isinstance(value, str) and value.strip() else None
 
 
-def write_match_details_baseline(directory, now, block):
+# How far behind the centre the details index may be. Both are rebuilt on the same cycle, so a healthy index is at
+# most a cycle behind - minutes, not tens of minutes. 30 minutes is five missed cycles, and the measured case that
+# produced this check (2026-12-08) was 58 minutes and growing while nothing rebuilt the file at all.
+MD_INDEX_MAX_LAG_MIN = 30
+
+
+def index_lag(directory):
+    """(lag_minutes, centre_stamp, index_stamp) for the details index against the centre it is built from.
+
+    Owner 2026-12-08 (parent): the details build stopped at 03:40Z because a guard ahead of it failed on two files
+    the worker does not serve, and the gate went on reporting about that file for hours. A health check on an
+    artefact nothing is producing is a check that stays green about the wrong thing, so the artefact's own
+    timestamp is compared with the file it is built from. None when either stamp cannot be read: an unreadable
+    stamp is not evidence of freshness, and it is not evidence of staleness either.
+    """
+    def _stamp(path):
+        try:
+            with open(path, encoding='utf-8') as fh:
+                return str((json.load(fh) or {}).get('updated_at') or '')
+        except (OSError, ValueError):
+            return ''
+    index = _stamp(os.path.join(directory, 'match_details', 'index.json'))
+    centre = _stamp(os.path.join(directory, 'match_center.json'))
+    if not index or not centre:
+        return None
+    try:
+        a = dt.datetime.strptime(centre[:19], '%Y-%m-%dT%H:%M:%S')
+        b = dt.datetime.strptime(index[:19], '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+    return ((a - b).total_seconds() / 60.0, centre, index)
+
+
+def check_index_follows_centre(res, directory):
+    """An index older than the centre it describes is a file the app draws with yesterday's details."""
+    lag = index_lag(directory)
+    if lag is None:
+        return
+    minutes, centre, index = lag
+    if minutes > MD_INDEX_MAX_LAG_MIN:
+        add_error(res, "details_index_behind_centre", 1,
+                  "the details index says %s and match_center.json says %s, so the index is %d minutes behind "
+                  "the file it is built from (allowance %d): nothing is rebuilding it, and the app draws its "
+                  "details from it" % (index, centre, round(minutes), MD_INDEX_MAX_LAG_MIN),
+                  [index, centre])
+
+
+def stamp_frozen_findings(res, before):
+    """[(field, previous stamp, current stamp)] for every stamp that stood still while the bytes moved.
+
+    The previous run in history.json is the witness. `None` means this run cannot decide: the previous record
+    carries no canonical digest, so a byte change is all it knows and identical data would look like a content
+    change. The caller says so instead of passing quietly.
+
+    An empty list is a real pass: the bytes moved and every stamp the file still carries moved with them. A stamp
+    the previous run did not record cannot be frozen - there is nothing to compare it with - so a file that starts
+    carrying a new stamp is watched from the run after it appears.
+    """
+    now_stamps = res.get("stamps") or {}
+    prev_stamps = before.get("stamps")
+    if not isinstance(prev_stamps, dict):
+        # A history written before every stamp was recorded carries one stamp and no field name for it. Read it as
+        # the file's headline stamp so the older runs keep their witness instead of going blind.
+        prev_stamps = {}
+        if before.get("stamp"):
+            prev_stamps[res.get("stamp_field") or "the stamp"] = before["stamp"]
+    if not now_stamps and not prev_stamps:
+        return []                          # the file carries no stamp: nothing here can freeze
+    if before.get("canon") and before["canon"] == res.get("canon"):
+        return []                          # identical data is not a content change at all
+    content = res.get("content")
+    if content and before.get("content") and before["content"] == content:
+        return []                          # same data, only the stamp or the formatting moved
+    if not before.get("canon"):
+        return None
+    seen = before.get("contents")
+    if not isinstance(seen, list) or not seen:
+        seen = [before.get("content") or before["canon"]]
+    if content and content in seen:
+        # A revert. These exact bytes have been served before, so an old stamp on them is the truth about when
+        # they were written, not a lie. Only bytes nobody has seen arriving under a stamp that did not move is the
+        # defect this check exists for.
+        return []
+    out = []
+    for field in sorted(now_stamps):
+        if field in prev_stamps and prev_stamps[field] == now_stamps[field]:
+            out.append((field, prev_stamps[field], now_stamps[field]))
+    return out
+
+
+def md_change_summary(block):
+    """What pinning this baseline changes, in the terms a reader needs: which fixtures and which fields moved."""
+    bits = []
+    for field in sorted(block.get("down") or {}):
+        items = block["down"][field]
+        bits.append("lost %s on %d fixture(s) (%s)" % (
+            field, len(items), ", ".join(str(i.get("fixture") or i.get("key")) for i in items[:3])))
+    for field in sorted(block.get("up") or {}):
+        items = block["up"][field]
+        bits.append("gained %s on %d fixture(s) (%s)" % (
+            field, len(items), ", ".join(str(i.get("fixture") or i.get("key")) for i in items[:3])))
+    if block.get("missing_entries"):
+        bits.append("%d fixture(s) are no longer in the index (%s)" % (
+            len(block["missing_entries"]),
+            ", ".join(str(m.get("key")) for m in block["missing_entries"][:3])))
+    if block.get("new_entries"):
+        bits.append("%d new fixture(s)" % len(block["new_entries"]))
+    return "; ".join(bits) if bits else "nothing: the served index matches the reference as it stands"
+
+
+def baseline_dirty_warning(block, dirty):
+    """A reference that is edited in the working tree is not pinned. Returns a (check, detail) pair or None.
+
+    Owner 2026-12-08 (parent): the baseline is committed and immutable, and the gate never writes it. This is the
+    half of that rule a file cannot state for itself - if the pinned file has uncommitted changes, the run is
+    comparing against bytes nobody agreed to, and it says so instead of reporting a trend.
+    """
+    rel = block.get("baseline")
+    if not rel or dirty is None:
+        return None
+    if rel in dirty:
+        return ("baseline_not_committed",
+                "%s is modified in the working tree, so this run compares against bytes nobody committed" % rel)
+    return None
+
+
+def write_match_details_baseline(directory, now, block, reason=""):
     """Write data/match_details_baseline_<UTC date>.json from the bytes that just passed, then prune.
+
+    Owner 2026-12-08 (parent): this is no longer something a run does on its way to green. A baseline that the
+    measured thing can rewrite is not a baseline - every green run quietly ratified whatever state it found, and
+    the trend line reset each time. So the gate reads the pinned file and never writes it, and moving it is a
+    deliberate act (--pin-baseline) that has to carry a written reason and names the rows it changes.
 
     Returns the human line for the report, or "" when nothing was written. The first baseline belongs to
     the match-details lane, so this only ever replaces one it finds: no baseline, nothing written.
@@ -2817,6 +3237,10 @@ def write_match_details_baseline(directory, now, block):
     snapshot was taken, not when it was last verified: last-verified belongs in health.json, which is written
     every run.
     """
+    reason = str(reason or "").strip()
+    if not reason:
+        return ("match_details baseline: NOT written - pinning the reference needs a written reason "
+                "(--pin-reason): which rows changed, and why this is now the correct state")
     if not block.get("baseline"):
         return ""
     data_dir = os.path.join(directory, "data")
@@ -2849,6 +3273,7 @@ def write_match_details_baseline(directory, now, block):
     name = "match_details_baseline_%04d-%02d-%02d.json" % (day.year, day.month, day.day)
     path = os.path.join(data_dir, name)
     doc = {"schema": MD_BASELINE_SCHEMA,
+           "reason": reason,
            "taken_at_utc": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "source_url": MD_SOURCE_URL,
            "index_sha256": sha,
@@ -2861,8 +3286,9 @@ def write_match_details_baseline(directory, now, block):
         json.dump(doc, fh, ensure_ascii=False, indent=1, sort_keys=True)
         fh.write("\n")
     pruned = prune_match_details_baselines(data_dir, day)
-    line = ("match_details baseline: written %s (%d rows, sha %s)"
-            % (os.path.relpath(path, directory).replace(os.sep, "/"), len(doc["rows"]), sha[:12]))
+    line = ("match_details baseline: pinned %s (%d rows, sha %s) - it moves: %s; reason: %s"
+            % (os.path.relpath(path, directory).replace(os.sep, "/"), len(doc["rows"]), sha[:12],
+               md_change_summary(block), reason))
     if pruned:
         line += ", pruned %d older than %d days" % (len(pruned), MD_BASELINE_KEEP_DAYS)
     return line
@@ -2897,6 +3323,10 @@ def main(argv=None):
                     help="coverage baseline to compare against (written with --update-baseline)")
     ap.add_argument("--history", default="",
                     help="history file to append to (default: history.json beside --health)")
+    ap.add_argument("--pin-baseline", action="store_true",
+                    help="deliberately move the match_details reference to this run's bytes (needs --pin-reason)")
+    ap.add_argument("--pin-reason", default="",
+                    help="why the reference is moving, and which rows changed - recorded inside the baseline file")
     ap.add_argument("--update-baseline", action="store_true",
                     help="accept this run's coverage as the new baseline")
     ap.add_argument("--force-baseline", action="store_true",
@@ -3020,36 +3450,51 @@ def main(argv=None):
     # a run in which every check passed may become the next reference, and that is not known until here.
     md_block, md_lines = compare_match_details(a.dir, ctx["now"])
 
+    # These three statements are about the details index and they are added to its result here, before the verdict
+    # and the reason list are built from `results`. Adding them later would leave them out of summary.blocking,
+    # summary.reporting and reason_fields - a check that runs and does not count is the defect this file is about.
+    md_res = results.get("match_details/index.json")
+    if md_res is not None:
+        check_index_follows_centre(md_res, a.dir)
+        if md_block.get("baseline") and not md_block.get("baseline_reason"):
+            add_warning(md_res, "baseline_without_reason", 1,
+                        "the pinned reference carries no written reason for why it was taken, so a reader cannot "
+                        "tell a deliberate move from a green run that ratified itself", [md_block.get("baseline")])
+        _dirty = baseline_dirty_warning(md_block, ctx.get("dirty"))
+        if _dirty:
+            add_warning(md_res, _dirty[0], 1, _dirty[1], [md_block.get("baseline")])
+
     # A file whose bytes moved while its stamp stood still lies about its age, and every freshness
     # check downstream inherits that lie: a frozen updated_at made a rebuilt file look untouched on
     # 2026-12-07 and cost two wrong conclusions. The previous run is the witness: history.json keeps
     # each file's sha256 and stamp, so a rebuild that forgot to bump the stamp shows up here. prev_files was
     # read before the per-file checks.
+    # Owner 2026-12-08 (parent): "Extend it to every served file that carries a stamp ... the rule each one gets:
+    # bytes changed since the previous run in history.json while the stamp did not, that is a failure, and it
+    # names the file and both stamps." This loop is that rule and it is deliberately not a list of file names: it
+    # runs over every result, so a served file that starts carrying a stamp is watched the day it appears.
     for name, res in results.items():
         before = prev_files.get(name) or {}
         if res["status"] == "absent" or not before.get("sha") or not res.get("sha256"):
             continue                       # nothing to compare: first run for this file
         if before["sha"] == res["sha256"]:
             continue                       # same bytes, nothing to say
-        if not res.get("stamp") or before.get("stamp") != res.get("stamp"):
-            continue                       # the bytes moved and the stamp moved with them
-        # The bytes moved and the stamp did not. Whether that is a finding depends on the data, so
-        # compare canonical digests: identical data is not a content change at all, and saying so
-        # would train everyone to ignore this check.
-        if before.get("canon") and before["canon"] == res.get("canon"):
-            continue
-        if not before.get("canon"):
-            # A silent pass is indistinguishable from a real pass, and this is the one run where a
-            # genuinely frozen stamp would go unreported. Say that the check is half-blind.
+        finding = stamp_frozen_findings(res, before)
+        if finding is None:
+            # A silent pass is indistinguishable from a real pass, and this is the one run where a genuinely
+            # frozen stamp would go unreported. Say that the check is half-blind.
             add_warning(res, "stamp_no_digest", 1,
                         "no canonical digest in history, byte comparison only for this run: a frozen "
-                        "stamp would not be caught until the next run", [res.get("stamp")])
+                        "stamp would not be caught until the next run",
+                        sorted(res.get("stamps") or {}) or [before.get("stamp")])
             continue
-        add_error(res, "stamp_frozen", 1,
-                  "content changed since the previous run but %s still reads %s"
-                  % (res.get("stamp_field") or "the stamp", res.get("stamp")),
-                  [res.get("stamp"), (before["sha"] or "")[:12], res["sha256"][:12]])
-        res["status"] = "fail"
+        for field, prev_value, now_value in finding:
+            add_error(res, "stamp_frozen", 1,
+                      "content changed since the previous run (%s -> %s) but %s still reads %s"
+                      % ((before["sha"] or "")[:12], res["sha256"][:12], field, now_value),
+                      [field, prev_value, now_value,
+                       (before["sha"] or "")[:12], res["sha256"][:12]])
+            res["status"] = "fail"
 
     reasons = []
     for name, res in results.items():
@@ -3058,28 +3503,79 @@ def main(argv=None):
     for r in regressions:
         reasons.append("%s: REGRESSION %s - %s" % (r["file"], r["check"], r["detail"]))
 
-    ok = not any(r["errors"] for r in results.values()) and not regressions
-    # A field that left a fixture which is on a screen tonight is a bug that reaches the screen, so it fails
-    # the run. The same drop on a finished fixture only warns: the line names the fixture, the run stays green.
+    verdict = gate_verdict(results, regressions)
+    ok = verdict["ok"]
+    # The same reasons as data, so a script can read the last twenty gate commits and answer "how often did
+    # venue_missing move" without a human opening health.json (owner 2026-12-08, parent). Blocking reasons come
+    # first, so the commit message names the one that stopped the publish when there is one.
+    reason_fields = sorted(
+        [{"file": name, "check": e["check"], "count": e["count"], "blocking": is_blocking(e["check"]),
+          "detail": e["detail"]}
+         for name, res in results.items() for e in res["errors"]],
+        key=lambda r: not r["blocking"])
+    for r in regressions:
+        reason_fields.append({"file": r["file"], "check": "REGRESSION " + r["check"],
+                              "count": r.get("count") or len(r.get("records") or []) or 0,
+                              "blocking": False, "detail": r["detail"]})
+    # A field that left a fixture which is on a screen tonight is a bug that reaches the screen, and it is still
+    # not a reason to stop the publish: the row renders either way. It reports, under its own check name, so a
+    # wake can watch for exactly that event (owner 2026-12-08, parent: "make it visible rather than merely
+    # reported"). Blocking is the wrong instrument for it; silence is also wrong.
     md_failed = md_block.get("result") == "fail"
-    if md_failed:
-        ok = False
+    md_live_drops = [item for field in sorted(md_block.get("down") or {})
+                     for item in md_block["down"][field] if item.get("window") == "live"]
+    if md_live_drops:
+        _live = "; ".join("%s lost %s (kickoff %s)" % ((i.get("fixture") or i.get("key")), f,
+                                                       i.get("kickoff_utc") or "unknown")
+                          for f in sorted(md_block.get("down") or {})
+                          for i in md_block["down"][f] if i.get("window") == "live")[:MD_MAX_NAMED * 40]
+        reason_fields.append({"file": "match_details/index.json", "check": "live_fixture_field_dropped",
+                              "count": len(md_live_drops), "blocking": False,
+                              "detail": "a field left a fixture inside the live window: " + _live})
+        reasons.append("match_details/index.json: live_fixture_field_dropped - %d (%s)"
+                       % (len(md_live_drops), _live))
     # A run that checked part of the tree, or skipped the network checks, has not passed every check, so it
     # cannot become the reference: a baseline is the state a full run vouched for.
     md_write_blocked = ("the run checked only part of the tree (--only)" if a.only else
                         "the run skipped the network checks (--no-http)" if a.no_http else "")
-    if md_should_write(ok, md_block, md_write_blocked):
-        wrote = write_match_details_baseline(a.dir, ctx["now"], md_block)
-        if wrote:
-            md_lines.append(wrote)
-    elif md_write_blocked and md_block.get("result") in ("pass", "warn"):
-        md_lines.append("match_details baseline: not written - %s" % md_write_blocked)
+    # The split changed what `ok` means, and this guard must not inherit that change: a baseline is the state a
+    # run vouched for, so a run that has any reason against the details index does not become the reference for
+    # it, even when that reason only reports. Otherwise an unexplained drop on a finished fixture is absorbed
+    # into the next baseline and the gate stops being able to see it.
+    if not md_write_blocked and (results.get("match_details/index.json") or {}).get("errors"):
+        md_write_blocked = "the details index has %d reason(s) this run, so it is not a state to vouch for" % len(
+            (results.get("match_details/index.json") or {}).get("errors") or [])
+    if a.pin_baseline:
+        # The deliberate act. It is the only path in this file that writes the reference, and it refuses to run
+        # without a written reason.
+        if not str(a.pin_reason or "").strip():
+            print("feed gate: --pin-baseline needs --pin-reason - the reference moves by a deliberate act that "
+                  "says which rows changed and why that is now the correct state")
+            return 2
+        if md_should_write(ok, md_block, md_write_blocked):
+            wrote = write_match_details_baseline(a.dir, ctx["now"], md_block, a.pin_reason)
+            if wrote:
+                md_lines.append(wrote)
+        elif md_write_blocked:
+            md_lines.append("match_details baseline: NOT pinned - %s" % md_write_blocked)
+        else:
+            md_lines.append("match_details baseline: NOT pinned - this run is not green, or a drop reached a "
+                            "fixture in the live window")
+    else:
+        # The ordinary run: it reads the pinned reference and never writes it. Said out loud, because a run that
+        # silently did not compare looks exactly like a run that compared and found nothing.
+        md_lines.append("match_details baseline: pinned at %s (sha %s) - this run reads it and never writes it"
+                        % (md_block.get("baseline") or "none found",
+                           (md_block.get("baseline_sha256") or "")[:12] or "unknown"))
     for line in md_lines:
         reports.append({"file": "match_details/index.json", "check": "match_details_baseline",
                         "detail": line})
     if md_failed:
-        reasons.append("match_details/index.json: match_details_baseline - %s"
-                       % (md_lines[0] if md_lines else "a field dropped on a live fixture"))
+        _line = md_lines[0] if md_lines else "a field dropped on a live fixture"
+        reasons.append("match_details/index.json: match_details_baseline - %s" % _line)
+        # reporting: the details baseline is about fields leaving rows, and the app renders those rows either way
+        reason_fields.append({"file": "match_details/index.json", "check": "match_details_baseline",
+                              "count": 1, "blocking": False, "detail": _line})
     health = {
         "schema": 1,
         "generated_at": now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -3095,8 +3591,16 @@ def main(argv=None):
             "warnings": sum(len(r["warnings"]) for r in results.values()),
             "regressions": len(regressions),
             "reports": len(reports),
+            "blocking": verdict["blocking"],
+            "reporting": verdict["reporting"],
+            # A check that ran and is in neither set: it reported (that is the default) and this says out loud
+            # that nobody has decided its severity yet. An empty list is the honest answer most runs.
+            "unclassified": unclassified_of(results, regressions),
         },
         "reasons": reasons[:40],
+        # The same reasons as data: file, check, count, whether it blocks. A script can read the last twenty gate
+        # commits without a human opening this file.
+        "reason_fields": reason_fields[:40],
         "regressions": regressions,
         "reports": reports,
         "match_details_baseline": md_block,
@@ -3161,11 +3665,11 @@ def main(argv=None):
             print("  ! %s" % line)
         for r in reports:
             print("  ~ %s: %s - %s" % (r["file"], r["check"], r["detail"]))
-    if ok:
-        return 0
-    if md_failed or any(r["errors"] for r in results.values()):
-        return 1
-    return 2
+    # The exit code is the split's verdict: only a blocking reason fails the run. A reporting reason - a metric
+    # that moved, a field that left a row, a live-fixture drop - publishes and says so in health.json and in the
+    # commit message, and does not cost a live window. (Before the split this returned 2 for a warnings-only run;
+    # nothing reads that distinction now, and a code nobody can act on differently is not information.)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

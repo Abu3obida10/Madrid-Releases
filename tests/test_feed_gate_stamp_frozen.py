@@ -1,0 +1,285 @@
+"""A file whose bytes moved while its stamp stood still lies about its age.
+
+Owner 2026-12-08 (parent): the check that caught the centre's frozen `updated_at` guarded one file, and the same
+defect had already cost the gate eleven wrong conclusions tonight. The rule is now general:
+
+    bytes changed since the previous run in history.json, and a write stamp the file still carries reads exactly
+    what it read last run, is a failure. It names the file and both stamps.
+
+Two things this file holds in place beyond that sentence:
+
+    every served file is watched, not a list of names - the loop runs over the gate's results, so a file that
+    starts carrying a stamp is watched the day it appears, and a stamp name the gate does not know is reported
+    (stamp_unread) instead of being silently unwatched.
+
+    a content date is not a write stamp. published_at on a news item and commentators_checked_at on the centre are
+    allowed to stand still while other bytes move; watching them would fail every honest file.
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+from feed_gate import validate_feeds as V  # noqa: E402
+
+
+def gate(tmp):
+    health = os.path.join(tmp, 'health', 'health.json')
+    rc = V.main(['--dir', tmp, '--health', health,
+                 '--baseline', os.path.join(tmp, 'health', 'baseline.json'),
+                 '--history', os.path.join(tmp, 'health', 'history.json'),
+                 '--no-http', '--quiet'])
+    with open(health, encoding='utf-8') as fh:
+        return rc, json.load(fh)
+
+
+def centre_row(**over):
+    row = {'match_key': '2026-12-08|20:00|ys:8654|ys:8549', 'date': '2026-12-08',
+           'kickoff_utc': '2026-12-07T18:00:00Z', 'competition_ar': 'الدوري المصري',
+           'home_ar': 'الأهلي', 'away_ar': 'الزمالك', 'status': 'not_started'}
+    row.update(over)
+    return row
+
+
+def centre(tmp, rows, stamp='2026-12-08T04:38:23Z'):
+    with open(os.path.join(tmp, 'match_center.json'), 'w', encoding='utf-8') as fh:
+        json.dump({'schema': 'match_center/1', 'updated_at': stamp, 'matches': rows}, fh, ensure_ascii=False)
+
+
+def checks(health, name='match_center.json'):
+    return {e['check']: e['count'] for e in health['files'][name]['errors']}
+
+
+def result(name, stamps, canon='canon-b', sha='bbbbbbbbbbbb'):
+    """The shape of one entry in the gate's results, for the rule itself."""
+    return {'status': 'ok', 'sha256': sha, 'canon': canon, 'stamps': stamps,
+            'stamp': next(iter(stamps.values())) if stamps else None,
+            'stamp_field': next(iter(stamps)) if stamps else None, 'errors': [], 'warnings': []}
+
+
+def previous(stamps=None, canon='canon-a', sha='aaaaaaaaaaaa', headline=None):
+    out = {'sha': sha, 'canon': canon}
+    if stamps is not None:
+        out['stamps'] = stamps
+    if headline is not None:
+        out['stamp'] = headline
+    return out
+
+
+class AStampThatStoodStillWhileTheBytesMoved(unittest.TestCase):
+    def test_a_frozen_stamp_is_named_with_both_values(self):
+        found = V.stamp_frozen_findings(result('x.json', {'updated_at': '2026-12-08T04:38:23Z'}),
+                                        previous({'updated_at': '2026-12-08T04:38:23Z'}))
+        self.assertEqual(found, [('updated_at', '2026-12-08T04:38:23Z', '2026-12-08T04:38:23Z')])
+
+    def test_a_stamp_that_moved_with_the_bytes_is_not_a_finding(self):
+        self.assertEqual(V.stamp_frozen_findings(result('x.json', {'updated_at': '2026-12-08T04:49:29Z'}),
+                                                 previous({'updated_at': '2026-12-08T04:38:23Z'})), [])
+
+    def test_identical_bytes_are_not_a_content_change(self):
+        # the loop skips on sha before it asks; the rule itself must agree, so that a future caller that forgets
+        # the sha guard does not get a false failure out of it
+        self.assertEqual(V.stamp_frozen_findings(result('x.json', {'updated_at': 'a'}, canon='same'),
+                                                 previous({'updated_at': 'a'}, canon='same')), [])
+
+    def test_whitespace_only_changes_are_not_a_content_change(self):
+        self.assertEqual(V.stamp_frozen_findings(result('x.json', {'updated_at': 'a'}, canon='same'),
+                                                 previous({'updated_at': 'a'}, canon='same', sha='ffff')), [])
+
+    def test_a_stamp_the_previous_run_never_saw_cannot_be_frozen(self):
+        # a file that starts carrying generated_utc today is watched from tomorrow, not failed today
+        self.assertEqual(V.stamp_frozen_findings(result('x.json', {'generated_utc': 'now'}),
+                                                 previous({}, headline=None)), [])
+
+    def test_one_of_two_stamps_frozen_names_only_the_frozen_one(self):
+        found = V.stamp_frozen_findings(
+            result('live_ticks.json', {'updated_at': 'same', 'generated_utc': 'later'}),
+            previous({'updated_at': 'same', 'generated_utc': 'earlier'}))
+        self.assertEqual([f[0] for f in found], ['updated_at'])
+
+    def test_a_history_written_before_every_stamp_was_recorded_still_witnesses_the_headline(self):
+        found = V.stamp_frozen_findings(result('x.json', {'updated_at': 'same'}),
+                                        previous(None, headline='same'))
+        self.assertEqual([f[0] for f in found], ['updated_at'])
+
+    def test_no_previous_digest_says_so_rather_than_passing(self):
+        self.assertIsNone(V.stamp_frozen_findings(result('x.json', {'updated_at': 'same'}),
+                                                  previous({'updated_at': 'same'}, canon=None)))
+
+    def test_a_file_with_no_stamp_at_all_has_nothing_that_can_freeze(self):
+        self.assertEqual(V.stamp_frozen_findings(result('x.json', {}), previous({})), [])
+
+
+class EveryServedFileCarryingAStampIsWatched(unittest.TestCase):
+    """The stamp names the served files carried at 06:54 EET on 2026-12-08, measured from the worker."""
+
+    SERVED = {
+        'match_center.json': {'updated_at': '2026-12-08T04:38:23Z'},
+        'match_details/index.json': {'updated_at': '2026-12-08T04:49:29Z'},
+        'competition_standings.json': {'updated_at': '2026-12-08T03:58:52Z'},
+        'competition_scorers.json': {'updated_at': '2026-12-07T19:40:54Z'},
+        'expected_lineups.json': {'generated_at': '2026-12-07T07:53:25.176593+00:00',
+                                  'updated_at': '2026-12-07T20:41:12Z'},
+        'live_ticks.json': {'generated_utc': '2026-12-07T23:13:46.630Z',
+                            'last_poll_utc': '2026-12-07T23:13:45.528Z',
+                            'updated_at': '2026-12-07T23:13:54Z'},
+        'news.json': {'updated_at': '2026-12-08T04:54:16Z', 'refreshed_at': '2026-12-08T04:54:16Z'},
+    }
+
+    # Dates that describe the content, not the write. They are allowed to stand still while other bytes move.
+    CONTENT_DATES = {'last_poll_utc', 'published_at', 'newest_item_at', 'commentators_checked_at',
+                     'source_publication', 'centre_updated_at'}
+
+    def test_every_stamp_a_served_file_carries_is_either_watched_or_named_as_a_content_date(self):
+        for name, doc in self.SERVED.items():
+            for field in doc:
+                with self.subTest(file=name, field=field):
+                    self.assertTrue(field in V.STAMP_KEYS or field in self.CONTENT_DATES,
+                                    '%s carries %s and nothing decides whether it is a write stamp' % (name, field))
+
+    def test_the_write_stamps_are_read(self):
+        for name, doc in self.SERVED.items():
+            with self.subTest(file=name):
+                self.assertTrue(V.stamp_values(doc), name)
+
+    def test_a_content_date_is_never_read_as_the_files_write_stamp(self):
+        self.assertEqual(V.stamp_values({'commentators_checked_at': '2026-12-05T23:01:56Z'}), {})
+
+    def test_each_of_the_named_files_fails_when_its_own_stamp_freezes(self):
+        for name, doc in self.SERVED.items():
+            with self.subTest(file=name):
+                self.assertTrue(V.stamp_frozen_findings(result(name, doc), previous(doc)), name)
+
+
+class ARevertIsNotAFreeze(unittest.TestCase):
+    """A -> B -> A is a revert, not a frozen stamp.
+
+    Owner 2026-12-08 (parent): the centre went 04:37 sha 185e5d32 (stamp 04:33:08Z), 04:40 sha c73d0fb7 (stamp
+    04:38:23Z), 04:43 the same c73d0fb7, then 04:46 sha 294968ba with the stamp still 04:38:23Z - a commit reverted
+    by another commit. Against one previous digest that reads exactly like a frozen stamp, and a check that cries
+    wolf on every revert gets ignored on the day it is right.
+    """
+
+    def test_a_digest_that_has_been_seen_before_is_a_revert(self):
+        before = {'sha': 's2', 'canon': 'cb', 'content': 'cB', 'contents': ['cA', 'cB'],
+                  'stamps': {'updated_at': 'S'}}
+        res = result('match_center.json', {'updated_at': 'S'}, canon='ca2', sha='s3')
+        res['content'] = 'cA'
+        self.assertEqual(V.stamp_frozen_findings(res, before), [])
+
+    def test_bytes_nobody_has_seen_under_an_old_stamp_is_still_a_freeze(self):
+        before = {'sha': 's2', 'canon': 'cb', 'content': 'cB', 'contents': ['cA', 'cB'],
+                  'stamps': {'updated_at': 'S'}}
+        res = result('match_center.json', {'updated_at': 'S'}, canon='cc', sha='s3')
+        res['content'] = 'cC'
+        self.assertEqual(V.stamp_frozen_findings(res, before), [('updated_at', 'S', 'S')])
+
+    def test_the_digest_history_keeps_every_digest_once_and_caps_itself(self):
+        self.assertEqual(V.digest_history({'contents': ['A', 'B']}, 'A'), ['A', 'B'])
+        self.assertEqual(V.digest_history({'contents': ['A', 'B']}, 'C'), ['A', 'B', 'C'])
+        long = ['d%d' % i for i in range(40)]
+        self.assertEqual(len(V.digest_history({'contents': long}, 'new')), V.DIGEST_HISTORY)
+        self.assertEqual(V.digest_history({'contents': long}, 'new')[-1], 'new')
+
+    def test_the_content_digest_ignores_the_stamp(self):
+        a = V.content_digest({'updated_at': '2026-12-08T04:33:08Z', 'matches': [1]})
+        b = V.content_digest({'updated_at': '2026-12-08T04:38:23Z', 'matches': [1]})
+        c = V.content_digest({'updated_at': '2026-12-08T04:38:23Z', 'matches': [2]})
+        self.assertEqual(a, b)
+        self.assertNotEqual(b, c)
+
+    def test_a_history_without_digests_falls_back_to_the_previous_digest(self):
+        # the older runs keep their witness: no digest list, but the previous canon is one
+        self.assertEqual(V.digest_history({'content': 'A'}, 'B'), ['A', 'B'])
+        before = {'sha': 's1', 'canon': 'ca', 'stamps': {'updated_at': 'S'}}
+        res = result('x.json', {'updated_at': 'S'}, canon='ca', sha='s2')
+        res['content'] = 'ca'
+        self.assertEqual(V.stamp_frozen_findings(res, before), [])
+
+
+class TheRevertThroughTheGate(unittest.TestCase):
+    def test_a_to_b_to_a_does_not_report_a_frozen_stamp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            centre(tmp, [centre_row()], stamp='2026-12-08T04:33:08Z')
+            gate(tmp)                                        # A
+            centre(tmp, [centre_row(home_ar='الزمالك ب')], stamp='2026-12-08T04:38:23Z')
+            _, second = gate(tmp)                            # B, stamp moved with the bytes
+            self.assertNotIn('stamp_frozen', checks(second))
+            centre(tmp, [centre_row()], stamp='2026-12-08T04:38:23Z')
+            _, third = gate(tmp)                             # A again, stamp standing still: a revert
+            self.assertNotIn('stamp_frozen', checks(third))
+
+    def test_a_revert_then_genuinely_new_bytes_still_reports_the_freeze(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            centre(tmp, [centre_row()], stamp='2026-12-08T04:33:08Z')
+            gate(tmp)
+            centre(tmp, [centre_row(home_ar='الزمالك ب')], stamp='2026-12-08T04:38:23Z')
+            gate(tmp)
+            centre(tmp, [centre_row()], stamp='2026-12-08T04:38:23Z')
+            gate(tmp)                                        # revert, silent
+            centre(tmp, [centre_row(home_ar='الأهلي ج')], stamp='2026-12-08T04:38:23Z')
+            _, fourth = gate(tmp)                            # never seen before, stamp did not move
+            self.assertEqual(checks(fourth).get('stamp_frozen'), 1)
+            reason = [r for r in fourth['reasons'] if 'stamp_frozen' in r][0]
+            self.assertIn('match_center.json', reason)
+            self.assertIn('updated_at', reason)
+            self.assertIn('2026-12-08T04:38:23Z', reason)
+
+    def test_the_digest_history_lands_in_history_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            centre(tmp, [centre_row()])
+            gate(tmp)
+            centre(tmp, [centre_row(home_ar='الزمالك ب')], stamp='2026-12-08T05:10:00Z')
+            gate(tmp)
+            with open(os.path.join(tmp, 'health', 'history.json'), encoding='utf-8') as fh:
+                hist = json.load(fh)
+            digests = hist['runs'][-1]['files']['match_center.json']['contents']
+            self.assertEqual(len(digests), 2)
+            self.assertNotEqual(digests[0], digests[1])
+
+
+class ThroughTheGate(unittest.TestCase):
+    def test_a_centre_whose_bytes_moved_under_a_frozen_stamp_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            centre(tmp, [centre_row()])
+            _, first = gate(tmp)
+            self.assertNotIn('stamp_frozen', checks(first))
+            # new content, same stamp: the rebuild forgot to say when it wrote
+            centre(tmp, [centre_row(home_ar='الزمالك ب')])
+            _, second = gate(tmp)
+            self.assertEqual(checks(second).get('stamp_frozen'), 1)
+            reason = [r for r in second['reasons'] if 'stamp_frozen' in r][0]
+            self.assertIn('match_center.json', reason)
+            self.assertIn('updated_at', reason)
+            self.assertIn('2026-12-08T04:38:23Z', reason)
+
+    def test_a_centre_whose_stamp_moved_with_its_bytes_is_not_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            centre(tmp, [centre_row()])
+            gate(tmp)
+            centre(tmp, [centre_row(home_ar='الزمالك ب')], stamp='2026-12-08T05:10:00Z')
+            _, second = gate(tmp)
+            self.assertNotIn('stamp_frozen', checks(second))
+
+    def test_an_unreadable_stamp_says_the_file_is_unwatched_rather_than_clean(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            with open(os.path.join(tmp, 'match_center.json'), 'w', encoding='utf-8') as fh:
+                json.dump({'schema': 'match_center/1', 'updated_at': None, 'matches': [centre_row()]},
+                          fh, ensure_ascii=False)
+            _, health = gate(tmp)
+            warnings = {w['check'] for w in health['files']['match_center.json']['warnings']}
+            self.assertIn('stamp_unread', warnings)
+
+
+if __name__ == '__main__':
+    unittest.main()

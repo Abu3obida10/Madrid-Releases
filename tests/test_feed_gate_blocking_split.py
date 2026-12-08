@@ -1,0 +1,215 @@
+"""Unreadable blocks the publish; imperfect reports.
+
+Owner 2026-12-08 (parent): the gate had one verdict for everything it could find, so a coverage percentage moving
+by two tenths stopped the pipeline while a file the app cannot read at all was reported the same way. The split is
+one line of policy and this file holds it in place:
+
+    BLOCKING - the file is unusable: bytes that do not parse, a file that is not there, no records collection, an
+    empty records collection, a match key the app cannot split, two rows on one key, a status word the app was
+    never taught. The pipeline must not publish that.
+
+    REPORTING - the file is imperfect: a metric that moved, a field that left a row, a stamp that froze. Publish,
+    and say so in health.json, in the reasons list and in the commit message.
+
+A check nobody classified reports, and the summary names it, because a check that appeared without anyone deciding
+its severity is a fact the next reader needs. The last test in this file is the instrument for that: it runs the
+gate over the whole repository and fails when any check it emitted is in neither set.
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+from feed_gate import validate_feeds as V  # noqa: E402
+
+
+def gate(tmp, only=None, extra=(), out=None):
+    # `out` exists because one test runs the gate over the repository itself: its health.json must land in a temp
+    # directory, not in the repository's own health/ directory, or running the tests edits the tree they read.
+    out = out or tmp
+    health = os.path.join(out, 'health', 'health.json')
+    args = ['--dir', tmp, '--health', health,
+            '--baseline', os.path.join(out, 'health', 'baseline.json'),
+            '--history', os.path.join(out, 'health', 'history.json'), '--no-http', '--quiet']
+    if only:
+        args += ['--only', only]
+    args += list(extra)
+    rc = V.main(args)
+    with open(health, encoding='utf-8') as fh:
+        return rc, json.load(fh)
+
+
+def centre(tmp, rows):
+    with open(os.path.join(tmp, 'match_center.json'), 'w', encoding='utf-8') as fh:
+        json.dump({'schema': 'match_center/1', 'updated_at': V.now_utc().strftime('%Y-%m-%dT%H:%M:%SZ'),
+                   'matches': rows}, fh, ensure_ascii=False)
+
+
+def centre_row(**over):
+    row = {'match_key': '2026-12-08|20:00|ys:8654|ys:8549', 'date': '2026-12-08',
+           # a kickoff that has passed: match_center's coverage population is kickoff_passed, so a future
+           # fixture is filtered out of every row check and a test built on one would pass vacuously
+           'kickoff_utc': '2026-12-07T18:00:00Z', 'competition_ar': 'الدوري المصري',
+           'home_ar': 'الأهلي', 'away_ar': 'الزمالك', 'status': 'not_started'}
+    row.update(over)
+    return row
+
+
+def checks(health, name='match_center.json'):
+    return {e['check']: e['count'] for e in health['files'][name]['errors']}
+
+
+class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
+    def test_the_seven_checks_that_make_a_file_unusable(self):
+        self.assertEqual(set(V.BLOCKING_CHECKS), {
+            'parse', 'shape', 'empty_records', 'file_missing', 'match_key_shape', 'duplicate_key',
+            'status_not_in_app_vocabulary'})
+
+    def test_a_reporting_check_is_not_in_the_blocking_set(self):
+        for check in ('field_dropped', 'stale', 'metric_worse', 'stamp_frozen', 'records_dropped',
+                      'live_fixture_field_dropped'):
+            self.assertFalse(V.is_blocking(check), check)
+
+    def test_the_two_sets_do_not_overlap(self):
+        self.assertEqual(set(V.BLOCKING_CHECKS) & set(V.REPORTING_CHECKS), set())
+
+    def test_only_a_blocking_reason_makes_the_run_not_ok(self):
+        reporting = {'match_center.json': {'errors': [{'check': 'field_dropped', 'count': 3, 'detail': ''}]}}
+        self.assertEqual(V.gate_verdict(reporting, []), {'ok': True, 'blocking': 0, 'reporting': 3})
+        blocking = {'match_center.json': {'errors': [{'check': 'parse', 'count': 1, 'detail': ''}]}}
+        self.assertEqual(V.gate_verdict(blocking, []), {'ok': False, 'blocking': 1, 'reporting': 0})
+
+    def test_a_check_nobody_classified_is_named_rather_than_silently_reported(self):
+        results = {'x.json': {'errors': [{'check': 'a_check_from_a_later_lane', 'count': 1, 'detail': ''}],
+                              'warnings': [{'check': 'stale', 'count': 1, 'detail': ''}]}}
+        self.assertEqual(V.unclassified_of(results, []), ['a_check_from_a_later_lane'])
+
+
+class AnEmptyFileBlocks(unittest.TestCase):
+    def test_a_records_collection_with_nothing_in_it_stops_the_publish(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            centre(tmp, [])
+            rc, health = gate(tmp, only='match_center.json')
+            self.assertEqual(checks(health).get('empty_records'), 1)
+            self.assertEqual(health['summary']['blocking'], 1)
+            self.assertFalse(health['ok'])
+            self.assertEqual(rc, 1)
+            self.assertTrue(any(r['check'] == 'empty_records' and r['blocking']
+                                for r in health['reason_fields']))
+
+
+class AStatusTheAppWasNeverTaughtBlocks(unittest.TestCase):
+    def test_a_word_outside_the_four_stops_the_publish(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            centre(tmp, [centre_row(status='FT', kickoff_utc='2026-12-07T18:00:00Z')])
+            rc, health = gate(tmp, only='match_center.json')
+            self.assertEqual(checks(health).get('status_not_in_app_vocabulary'), 1)
+            self.assertEqual(rc, 1)
+            self.assertFalse(health['ok'])
+
+    def test_the_four_the_app_knows_pass(self):
+        for status in V.APP_STATUSES:
+            with tempfile.TemporaryDirectory() as tmp:
+                centre(tmp, [centre_row(status=status)])
+                rc, health = gate(tmp, only='match_center.json')
+                self.assertNotIn('status_not_in_app_vocabulary', checks(health), status)
+                self.assertEqual(rc, 0, status)
+
+    def test_a_blank_status_with_its_reason_is_the_builder_s_own_shape(self):
+        """resolve_status() publishes no status and a status_unresolved reason when the sources cannot settle it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            centre(tmp, [centre_row(status=None, status_unresolved='المصدر ما كتبش النتيجة')])
+            rc, health = gate(tmp, only='match_center.json')
+            self.assertNotIn('status_not_in_app_vocabulary', checks(health))
+            self.assertEqual(rc, 0)
+
+
+class TheNaKeyAllowanceIsPinned(unittest.TestCase):
+    """`date|NA|home|away` for a fixture whose kickoff nobody announced is the honest key, not a defect.
+
+    The owner's rule is that match_key_shape blocks, and the shape check documents this one exception: a row with
+    no kickoff, the not_announced state and the reason written beside it. A recut of the gate that loses the
+    allowance turns a row telling the truth into a halted publish, so the allowance is a test and not a comment.
+    """
+
+    def _row(self, **over):
+        row = dict(match_key='2027-01-08|NA|ys:102049|ys:101745', date='2027-01-08',
+                   kickoff_utc=None, kickoff_time_unknown=True, kickoff_state='not_announced',
+                   kickoff_reason_ar='كاف نزّل نافذة 8 إلى 10 يناير من غير يوم')
+        row.update(over)
+        return centre_row(**row)
+
+    def test_the_honest_na_key_is_not_a_blocking_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            centre(tmp, [self._row()])
+            rc, health = gate(tmp, only='match_center.json')
+            self.assertNotIn('match_key_shape', checks(health))
+            self.assertEqual(rc, 0)
+
+    def test_an_na_key_with_no_reason_written_beside_it_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            centre(tmp, [self._row(kickoff_reason_ar='')])
+            rc, health = gate(tmp, only='match_center.json')
+            self.assertEqual(checks(health).get('match_key_shape'), 1)
+            self.assertEqual(rc, 1)
+
+
+class EveryCheckIsClassified(unittest.TestCase):
+    """Run the gate over the repository and name any check that is in neither set.
+
+    This is the instrument, not a formality: it is what fails when a later lane adds a check and nobody decides
+    whether it blocks. It runs on the committed tree with the network checks off, so it costs a second and cannot
+    be skipped by the state of the data.
+    """
+
+    def test_no_check_runs_without_a_classification(self):
+        with tempfile.TemporaryDirectory() as out:
+            rc, health = gate(ROOT, out=out, extra=('--commit', 'unittest'))
+            self.assertEqual(health['summary']['unclassified'], [])
+            self.assertEqual(health['summary']['blocking'] + 0, health['summary']['blocking'])
+            self.assertIn(health['ok'], (True, False))
+            self.assertEqual(rc, 0 if health['ok'] else 1)
+
+
+class TheReasonReaderKnowsWhereAReasonCanBeWritten(unittest.TestCase):
+    """A row that explains itself must not be reported as silent.
+
+    Owner 2026-12-08 (parent), measured on `2026-12-02|20:15|ys:10261|ys:10260`: the per-match file carries
+    `dropped.reason` - "read from a page filed under another fixture id (5795612), so the value was removed rather
+    than shown; a correction, not a loss" - and the reader knew only `reasons[field]`, so the gate called a fully
+    explained row unexplained. A green run would then have pinned a baseline over a real explanation. The general
+    rule: a check that measures the shape of an explanation will pass and fail on vocabulary.
+    """
+
+    def test_the_block_reason_is_a_written_reason(self):
+        row = {'dropped': {'fields': ['venue'],
+                           'reason': 'read from a page filed under another fixture id (5795612), so the value was '
+                                     'removed rather than shown; a correction, not a loss'}}
+        self.assertIn('correction, not a loss', V._written_reason(row, 'venue', 'source_wrong_match'))
+
+    def test_a_per_field_reason_is_a_written_reason(self):
+        row = {'dropped': {'fields': ['venue'], 'venue': {'reason': 'the page was another match'}}}
+        self.assertEqual(V._written_reason(row, 'venue', 'source_wrong_match'), 'the page was another match')
+
+    def test_the_wrong_page_state_is_explained_even_with_no_sentence(self):
+        res = {'errors': [], 'warnings': [], 'reports': [], 'sets': {}}
+        V.check_dropped_fields(res, [('2026-12-02|20:15|ys:10261|ys:10260',
+                                      {'dropped': ['venue'], 'absent': {'venue': 'source_wrong_match'}})], {})
+        self.assertEqual([e['check'] for e in res['errors']], [])
+        self.assertTrue(any('filed under another fixture' in str(r) for r in res['reports']))
+
+    def test_a_bare_token_with_no_reason_still_fails_and_says_where_it_looked(self):
+        res = {'errors': [], 'warnings': [], 'reports': [], 'sets': {}}
+        V.check_dropped_fields(res, [('k', {'dropped': ['venue'], 'absent': {'venue': 'removed'}})], {})
+        detail = res['errors'][0]['detail']
+        self.assertIn('no written reason', detail)
+        self.assertIn('dropped.reason', detail)
+        self.assertIn('stopped.reasons', detail)
+
+
+if __name__ == '__main__':
+    unittest.main()

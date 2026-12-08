@@ -11,9 +11,19 @@ So this runs on its own schedule and compares the two sides. The list of paths i
 read out of the deployed payload (worker/madrid-live.deployed, committed byte-exact), not a list kept by hand: a
 hand-kept list is the same disease it is meant to catch.
 
-Report only mismatches, with the path, both byte counts, both timestamps where the file carries one, and how long
-the served copy has been behind. Exit 1 when anything differs, so a scheduled run turns red rather than printing a
-paragraph nobody reads.
+Owner 2026-12-08 (parent, second pass): bytes alone cry wolf. live_ticks.json is served compact and committed
+pretty-printed, so a byte comparison fails on 541 KB of indentation on every run, forever, and a check that always
+fails teaches everyone to ignore the one that matters. So the verdict is about content:
+
+  match             the two sides carry the same document
+  formatting only   the same document, different whitespace (not a failure)
+  stamp only        the same document apart from its own updated_at (not a failure)
+  content differs   same volume of values, different values - a live snapshot, a newer build (warning)
+  content lost      the served body carries fewer values than the committed one (failure)
+  unparseable       one side is not JSON, so nothing can be compared (failure)
+
+Byte counts are printed as context, never as the verdict. Exit 1 only on a failure, so the run turns red for a
+served file that lost content, and stays quiet about a file that is merely newer.
 """
 import hashlib
 import json
@@ -26,8 +36,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.environ.get('MADRID_WORKER', 'https://madrid-live.mostafahassan1582000.workers.dev').rstrip('/')
-RAW = 'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/'
 UA = {'User-Agent': 'madrid-served-check'}
+STAMPS = ('updated_at', 'generated_at', 'generated_utc', 'refreshed_at', 'updated')
+FAILING = ('content lost', 'unparseable')
 
 
 def get(url, timeout=60):
@@ -62,57 +73,85 @@ def served_paths():
 
 
 def stamp(doc):
-    for k in ('updated_at', 'generated_at', 'generated_utc', 'refreshed_at'):
+    if not isinstance(doc, dict):
+        return None
+    for k in STAMPS:
         if isinstance(doc.get(k), str):
             return doc[k]
     return None
 
 
+def canon(doc, drop_stamps=False):
+    if drop_stamps and isinstance(doc, dict):
+        doc = {k: v for k, v in doc.items() if k not in STAMPS}
+    return json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+
+
+def values(doc):
+    """How many values the document carries. A served body that carries fewer has lost content, whatever it says."""
+    if isinstance(doc, dict):
+        return sum(values(v) for v in doc.values())
+    if isinstance(doc, list):
+        return sum(values(v) for v in doc)
+    return 1
+
+
 def compare(pair):
-    """None when the two sides are byte-identical, else the mismatch row."""
+    """None when the two sides agree, else (path, verdict, detail)."""
     path, rel = pair
     local = open(os.path.join(ROOT, rel), 'rb').read()
     try:
         served = get('%s/v1/file/%s' % (WORKER, path))
     except urllib.error.HTTPError as e:
-        return (path, 'served %d, committed %d bytes' % (e.code, len(local)),
-                'the worker does not answer this path', len(local))
+        return (path, 'content lost', 'served %d, committed %d bytes; the worker does not answer this path'
+                % (e.code, len(local)))
     except Exception as e:  # noqa: BLE001
-        return (path, 'served: %s' % e, 'committed %d bytes' % len(local), len(local))
+        return (path, 'unparseable', 'served: %s; committed %d bytes' % (e, len(local)))
+    sizes = 'served %d, committed %d bytes' % (len(served), len(local))
     if hashlib.sha256(served).hexdigest() == hashlib.sha256(local).hexdigest():
         return None
-    why = 'served %d bytes, committed %d' % (len(served), len(local))
     try:
-        s, c = json.loads(served), json.loads(local)
-        ss, cs = stamp(s), stamp(c)
-        if ss or cs:
-            why += '; served updated %s, committed updated %s' % (ss, cs)
-    except Exception:  # noqa: BLE001 - not json, the byte counts are the evidence
-        pass
-    return (path, why, '', len(local))
+        s = json.loads(served)
+    except Exception as e:  # noqa: BLE001
+        return (path, 'unparseable', '%s; the served body is not JSON (%s)' % (sizes, e))
+    try:
+        c = json.loads(local)
+    except Exception as e:  # noqa: BLE001
+        return (path, 'unparseable', '%s; the committed file is not JSON (%s)' % (sizes, e))
+    if canon(s) == canon(c):
+        return (path, 'formatting only', sizes)
+    if canon(s, True) == canon(c, True):
+        return (path, 'stamp only', '%s; served updated %s, committed updated %s'
+                % (sizes, stamp(s), stamp(c)))
+    vs, vc = values(s), values(c)
+    detail = '%s; served updated %s, committed updated %s; values served %d, committed %d' % (
+        sizes, stamp(s), stamp(c), vs, vc)
+    if vs < vc:
+        return (path, 'content lost', detail)
+    return (path, 'content differs', detail)
 
 
 def main():
     pairs, dirs = served_paths()
     print('route table: %d directory route(s) %s, %d root json files in the repo, %d paths to compare'
           % (len(dirs), dirs, len([p for p in pairs if '/' not in p[0]]), len(pairs)), flush=True)
-    bad = []
+    rows = []
     done = 0
     with ThreadPoolExecutor(max_workers=8) as pool:
         for row in pool.map(compare, pairs):
             done += 1
-            if done % 100 == 0:
-                print('  ... %d/%d compared, %d differ' % (done, len(pairs), len(bad)), flush=True)
+            if done % 200 == 0:
+                print('  ... %d/%d compared, %d differ' % (done, len(pairs), len(rows)), flush=True)
             if row is not None:
-                bad.append(row)
-
-    if not bad:
+                rows.append(row)
+    if not rows:
         print('every served path matches the committed file (%d compared)' % len(pairs))
         return 0
-    print('\n%d of %d paths differ:\n' % (len(bad), len(pairs)))
-    for path, why, extra, _ in sorted(bad):
-        print('  %-46s %s%s' % (path, why, (' (%s)' % extra) if extra else ''))
-    return 1
+    failing = [r for r in rows if r[1] in FAILING]
+    for path, verdict, detail in sorted(rows):
+        print('  %-46s %-16s %s' % (path, verdict, detail))
+    print('\n%d of %d paths differ, %d of them a failure' % (len(rows), len(pairs), len(failing)))
+    return 1 if failing else 0
 
 
 if __name__ == '__main__':

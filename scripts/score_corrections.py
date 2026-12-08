@@ -41,3 +41,30 @@ def load(path=None):
             continue
         out[key] = rec
     return out
+
+
+def load_verified(path=None):
+    """({match_key: record}) for published scores that carried no source and were checked afterwards.
+
+    Owner 2026-12-08 (parent 08:51): six finished rows published a score with no page behind them. Every one of them
+    was checked against 365scores and every one agreed, so the useful record is not a correction - the value did not
+    move - it is the page that lets the row say where the value can be checked. A record whose page disagrees is
+    reported and leaves the row unverified; nothing here rewrites a score.
+    """
+    out = {}
+    try:
+        with open(path or DEFAULT_PATH, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except Exception:  # noqa: BLE001
+        return out
+    if doc.get('schema') != SCHEMA:
+        return out
+    for rec in doc.get('verified') or []:
+        if not isinstance(rec, dict):
+            continue
+        if not rec.get('match_key') or not rec.get('source_url') or not rec.get('read_at_utc'):
+            continue
+        if not (isinstance(rec.get('home'), int) and isinstance(rec.get('away'), int)):
+            continue
+        out[rec['match_key']] = rec
+    return out

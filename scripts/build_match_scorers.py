@@ -1239,6 +1239,35 @@ def apply_score_corrections(doc):
     return doc, {'applied': applied, 'held': held}
 
 
+def annotate_score_verification(doc):
+    """score_verification on the rows a later read proved, the same records the centre reads.
+
+    Owner 2026-12-08 (parent 08:51): a score with no source behind it is the same gap in this file as in the centre,
+    and the page that closes it is the same page. A record whose page disagrees with this file's final_score is
+    printed with both numbers instead of being written as if it agreed.
+    """
+    records = score_corrections.load_verified(SCORE_CORRECTIONS)
+    counts = {'agrees': 0, 'disagrees': 0, 'no_row': 0}
+    for row in doc.get('rows') or []:
+        ver = records.get(row.get('match_key'))
+        if not ver:
+            continue
+        fs = row.get('final_score') or []
+        if len(fs) != 2 or not all(isinstance(x, int) for x in fs):
+            counts['no_row'] += 1
+            continue
+        agrees = list(fs) == [ver['home'], ver['away']]
+        row['score_verification'] = {'source': ver.get('source'), 'source_url': ver['source_url'],
+                                     'read_at_utc': ver['read_at_utc'], 'agrees': agrees}
+        counts['agrees' if agrees else 'disagrees'] += 1
+        if not agrees:
+            print('SCORE VERIFICATION DISAGREES %s: scorers say %s, %s says %d-%d'
+                  % (row.get('match_key'), fs, ver.get('source'), ver['home'], ver['away']))
+    print('score verification: %d agree, %d disagree, %d record(s) with no row'
+          % (counts['agrees'], counts['disagrees'], counts['no_row']))
+    return counts
+
+
 def compare_with_centre(doc, centre_path=None):
     """(agree, disagree, diffs) between this file's final_score and the centre's score for the same key.
 
@@ -1308,6 +1337,7 @@ def main():
     if corr_stats['applied']:
         print('scores corrected from data/score_corrections.json: %d row(s) (superseded values kept on the row), '
               '%d held for review because the list no longer adds up' % (corr_stats['applied'], corr_stats['held']))
+    annotate_score_verification(doc)
     doc, seeded = seed_from_centre(doc)
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)

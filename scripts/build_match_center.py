@@ -1643,6 +1643,36 @@ def annotate_score_read(rows):
     return counts
 
 
+def annotate_score_verification(rows):
+    """score_verification on the rows a later read proved: the page, when it was read, and whether it agreed.
+
+    Owner 2026-12-08 (parent 08:51): 22 finished rows carried a score whose source was 'none' or 'unstated'. Sixteen had
+    a match page in the details file and were checked against it; the other six had none and were checked against
+    365scores. All 22 agreed. The record is not a correction - no value moved - it is the page that lets the row say
+    where the value can be checked, and a record that disagrees is written with agrees false and printed, never dropped.
+    """
+    records = score_corrections.load_verified(SCORE_CORRECTIONS)
+    counts = {'agrees': 0, 'disagrees': 0, 'no_row': 0}
+    for rec in rows:
+        ver = records.get(rec.get('match_key'))
+        if not ver:
+            continue
+        if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
+            counts['no_row'] += 1
+            continue
+        agrees = (rec['score_home'], rec['score_away']) == (ver['home'], ver['away'])
+        rec['score_verification'] = {'source': ver.get('source'), 'source_url': ver['source_url'],
+                                     'read_at_utc': ver['read_at_utc'], 'agrees': agrees}
+        counts['agrees' if agrees else 'disagrees'] += 1
+        if not agrees:
+            print('SCORE VERIFICATION DISAGREES %s: row says %d-%d, %s says %d-%d'
+                  % (rec.get('match_key'), rec['score_home'], rec['score_away'], ver.get('source'),
+                     ver['home'], ver['away']))
+    print('score verification: %d agree, %d disagree, %d record(s) with no row'
+          % (counts['agrees'], counts['disagrees'], counts['no_row']))
+    return counts
+
+
 def annotate_score_source_state(rows):
     """score_source_state on every row: sourced | unverified | none.
 
@@ -1658,7 +1688,8 @@ def annotate_score_source_state(rows):
         sc = rec.get('score') if isinstance(rec.get('score'), dict) else {}
         if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
             rec['score_source_state'] = 'none'
-        elif sc.get('verified_url') or rec.get('source_url'):
+        elif sc.get('verified_url') or rec.get('source_url') \
+                or (rec.get('score_verification') or {}).get('agrees'):
             rec['score_source_state'] = 'sourced'
         else:
             rec['score_source_state'] = 'unverified'
@@ -2426,6 +2457,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
               % _score_corrected)
     annotate_score_read(out)
     annotate_goals_state(out)
+    annotate_score_verification(out)
     annotate_score_source_state(out)
 
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of

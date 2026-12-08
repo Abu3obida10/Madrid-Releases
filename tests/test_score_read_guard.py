@@ -320,3 +320,56 @@ class TheScoreSaysWhetherItCanBeChecked(unittest.TestCase):
         rec = {'match_key': 'k', 'status': 'not_started'}
         C.annotate_score_source_state([rec])
         self.assertEqual(rec['score_source_state'], 'none')
+
+
+class AScoreWithNoSourceGetsThePageThatProvesIt(unittest.TestCase):
+    """Owner 2026-12-08 (parent 08:51): 22 finished rows carried a score whose source was none or unstated. Sixteen had
+    a match page in the details file, six had none and were checked against 365scores, and all 22 agreed. The record is
+    the page, not a correction: no value moved, and a page that disagrees must leave the row unverified."""
+
+    def setUp(self):
+        import score_corrections as SC
+        self.SC = SC
+
+    def _write(self, verified):
+        import tempfile
+        p = os.path.join(tempfile.mkdtemp(), 'score_corrections.json')
+        with open(p, 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 'score-corrections/1', 'corrections': [], 'verified': verified}, fh)
+        return p
+
+    def test_a_record_with_no_page_is_refused(self):
+        p = self._write([{'match_key': 'k', 'home': 1, 'away': 1, 'read_at_utc': '2026-12-08T06:51:00Z'}])
+        self.assertEqual(self.SC.load_verified(p), {})
+
+    def test_the_served_file_carries_six_verified_records(self):
+        recs = self.SC.load_verified()
+        self.assertEqual(len(recs), 6)
+        for rec in recs.values():
+            self.assertTrue(rec['source_url'].startswith('https://'))
+            self.assertTrue(rec['read_at_utc'])
+
+    def test_a_record_that_agrees_turns_the_row_sourced(self):
+        rec = row(home=1, away=1)
+        rec['match_key'] = '2026-12-06|13:00|ys:316413|ys:102107'
+        C.annotate_score_verification([rec])
+        C.annotate_score_source_state([rec])
+        self.assertTrue(rec['score_verification']['agrees'])
+        self.assertEqual(rec['score_source_state'], 'sourced')
+
+    def test_a_record_that_disagrees_leaves_the_row_unverified(self):
+        rec = row(home=3, away=3)
+        rec['match_key'] = '2026-12-06|13:00|ys:316413|ys:102107'
+        C.annotate_score_verification([rec])
+        C.annotate_score_source_state([rec])
+        self.assertFalse(rec['score_verification']['agrees'])
+        self.assertEqual(rec['score_source_state'], 'unverified')
+
+    def test_the_scorers_builder_reads_the_same_records(self):
+        import build_match_scorers as S
+        doc = {'rows': [{'match_key': '2026-12-07|20:00|ys:10251|ys:8548', 'final_score': [1, 2]},
+                        {'match_key': '2026-12-06|13:00|ys:316413|ys:102107', 'final_score': [0, 0]}]}
+        counts = S.annotate_score_verification(doc)
+        self.assertEqual(counts, {'agrees': 1, 'disagrees': 1, 'no_row': 0})
+        self.assertTrue(doc['rows'][0]['score_verification']['agrees'])
+        self.assertFalse(doc['rows'][1]['score_verification']['agrees'])

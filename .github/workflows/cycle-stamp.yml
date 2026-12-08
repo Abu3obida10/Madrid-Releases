@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write   # the dispatch step at the bottom calls workflow_dispatch; write implies read
 concurrency:
   group: cycle-stamp
   cancel-in-progress: false
@@ -103,3 +104,29 @@ jobs:
           if [ "$(git rev-parse origin/main)" != "$SHA" ]; then
             echo "note: origin/main has moved past it since the push ($(git rev-parse --short origin/main)); that tree is that commit's business, not this run's"
           fi
+      - name: Dispatch refresh-stats when its own schedule has gone quiet
+        # 2026-12-08 (parent 07:55). Two measured facts make this step necessary: GitHub delivered 9 of the
+        # 24 scheduled refresh-stats fires in the last 12 hours and delayed the ones it did deliver by 20-30
+        # minutes, and a push authenticated with GITHUB_TOKEN does not start a workflow at all - so the push
+        # trigger on cycle_stamp.json/match_channels.json, which every lane feeds with GITHUB_TOKEN, has never
+        # fired once. GITHUB_TOKEN cannot start a workflow from a push, but it can call workflow_dispatch.
+        # This lane runs on every push to main and has the best record in the repo (40 runs, 40 green, 12h),
+        # so it is the one that hands the stats lane a trigger it can hear. Trial: refresh-stats only, until
+        # it is measured; nothing else is dispatched from here.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh-stats.yml/runs?per_page=1" \
+                 --jq '.workflow_runs[0].created_at // empty' || true)
+          if [ -n "$last" ]; then
+            age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+            echo "last refresh-stats run $last, ${age}s ago"
+            if [ "$age" -lt 900 ]; then
+              echo "a stats run is younger than 15 minutes - not dispatching"
+              exit 0
+            fi
+          fi
+          gh workflow run refresh-stats.yml --ref main
+          echo "dispatched refresh-stats (last run: ${last:-none})"

@@ -124,6 +124,66 @@ def _key_ids(row):
     return {'home': ids[0], 'away': ids[1]}
 
 
+def shared_from_centre(centre_rows):
+    """{team id: the one name the centre prints}, and the ids the centre itself prints two ways.
+
+    Owner 2026-12-08 (parent 13:29): the channels file applied only the stored table, and the table holds the ids
+    that disagreed when it was written. An id it had never seen kept the channels lane's spelling while the centre
+    printed another, so one club appeared twice on one screen - 95 ids on the 08 December tree. The centre is the
+    lane that took the decision, so its name is the shared set. An id the centre prints two ways is not decided
+    here: it comes back in `split` and the caller reports it rather than picking a spelling.
+    """
+    seen = {}
+    for r in centre_rows or []:
+        for idf, nmf in (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar')):
+            tid, name = r.get(idf), r.get(nmf)
+            if tid and name:
+                seen.setdefault(str(tid), set()).add(name)
+    shared, split = {}, {}
+    for tid, names in seen.items():
+        if len(names) == 1:
+            shared[tid] = next(iter(names))
+        else:
+            split[tid] = sorted(names)
+    return shared, split
+
+
+def apply_shared(rows, shared, split=None, skip=None):
+    """Write the centre's name onto rows that carry their team ids inside match_key.
+
+    Returns (changed, unknown): how many values moved, and how many ids the centre does not know at all - an id the
+    centre has no name for is left exactly as the row had it, because a name this lane invents is the defect.
+    `skip` holds the ids the decided table already owns, so a decided name is never overwritten by a lane.
+    """
+    shared = shared or {}
+    split = split or {}
+    skip = {str(x) for x in (skip or ())}
+    changed, unknown = 0, set()
+    for r in rows or []:
+        ids = _key_ids(r)
+        if not ids:
+            continue
+        for side in ('home', 'away'):
+            tid = str(ids.get(side) or '')
+            tid = tid[3:] if tid.startswith('ys:') else tid
+            if not tid:
+                continue
+            nmf = side + '_name_ar'
+            cur = r.get(nmf)
+            if tid in skip or tid in split:
+                continue
+            name = shared.get(tid)
+            if not name:
+                unknown.add(tid)
+                continue
+            if not cur or cur == name:
+                continue
+            r[nmf + '_renamed_from'] = cur
+            r[nmf] = name
+            changed += 1
+    return changed, len(unknown)
+
+
 def apply(rows, table=None, centre=True, missing=None):
     """Write each row's team names from the table. Returns how many values changed.
 

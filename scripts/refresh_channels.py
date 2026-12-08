@@ -552,6 +552,21 @@ def main(argv):
     _team_names = team_names.apply(feed.get('matches') or [], centre=False)
     if _team_names:
         print('team names unified in match_channels.json: %d value(s)' % _team_names)
+    # Owner 2026-12-08 (parent 13:29): the decided table only covers the ids that disagreed when it was written,
+    # so an id it has never seen kept this lane's spelling while the centre printed another - 95 ids on one tree,
+    # the same club named twice on one screen. The centre is the lane that decided, so its name is the shared set,
+    # and the decided table still wins over it. An id the centre prints two ways, or does not know, is left alone
+    # and counted: this lane never picks a spelling to make a number go to zero.
+    try:
+        with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as f:
+            _centre_rows = json.load(f).get('matches') or []
+    except (OSError, ValueError):
+        _centre_rows = []
+    _shared, _split = team_names.shared_from_centre(_centre_rows)
+    _from_centre, _unknown = team_names.apply_shared(feed.get('matches') or [], _shared,
+                                                    split=_split, skip=set(team_names.load()))
+    print('team names taken from the centre: %d value(s) | ids the centre prints two ways: %d | ids the centre '
+          'does not know: %d' % (_from_centre, len(_split), _unknown))
     # Owner 2026-12-08 (parent): the row carries the name twice - `home_name_ar` and a plain `home` - and both
     # tables rewrite only the `*_name_ar` field, so a renamed team printed the new name beside the old one in the
     # same row. Half a row renamed is worse than a wrong row: it reads right on one screen and wrong on the next.

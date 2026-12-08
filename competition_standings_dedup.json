@@ -1,18 +1,20 @@
 {
  "schema": "competition-standings-dedup/1",
- "generated_at": "2026-12-08T21:42:56Z",
+ "generated_at": "2026-12-08T22:27:49Z",
  "source": {
   "served_url": "https://madrid-live.mostafahassan1582000.workers.dev/competition_standings.json",
-  "served_updated_at": "2026-12-08T21:41:12Z",
+  "served_updated_at": "2026-12-08T22:26:01Z",
   "built_from": "competition_standings.json as served at that updated_at"
  },
- "rule": "One key per 365 competition id, under the spelling that entry already carried as canonical; every other spelling of the same id is recorded in duplicate_keys and in aliases instead of being drawn as its own table. The Argentine entry is corrected: 5078 answers federal-a (third tier) and is recorded under dropped, and 72 (liga-profesional, 30 rows) carries the top division under the name 365 answers for it. group_name_ar is filled from the source name when that name is Arabic, and left empty with a note when it is not Arabic and has no faithful translation - no name is invented.",
+ "rule": "One key per 365 competition id, under the spelling that entry already carried as canonical; every other spelling of the same id is recorded in duplicate_keys and in aliases instead of being drawn as its own table. The Argentine entry is corrected: 5078 answers federal-a (third tier) and is recorded under dropped, and 72 (liga-profesional, 30 rows) carries the top division under the name 365 answers for it. group_name_ar is filled from the source name when that name is Arabic, and left empty with a note when it is not Arabic and has no faithful translation - no name is invented. PERMANENT EXCEPTION, 2026-12-09: a name on his followed list that is not the surviving spelling is kept as its own key with status alias, an alias_of pointing at the entry that carries the table, and a copy of that table. This is the contract the screen understands, not a stopgap: TablesSection.kt matches on CompetitionKey.of(nameAr, hisListName) and has no alias_of support at all, so a key with no tables reads as \"no table available\". The copy is counted in counts.alias_rows and marked rows_copied_from on the entry. The only removal condition is that the screen learns to follow alias_of, which is not planned; until then this exception is permanent and one table may appear under more than one key.",
  "counts": {
-  "competitions": 69,
-  "distinct_competition_ids": 69,
+  "competitions": 75,
+  "distinct_competition_ids": 75,
   "rows": 1139,
-  "keys_merged": 30,
-  "dropped": 1
+  "keys_merged": 31,
+  "dropped": 1,
+  "alias_keys": 6,
+  "alias_rows": 102
  },
  "merged_ids": {
   "627": {
@@ -34,6 +36,12 @@
    "canonical": "الدوري السعودي",
    "merged": [
     "دوري روشن السعودي"
+   ]
+  },
+  "552": {
+   "canonical": "الدوري المصري",
+   "merged": [
+    "دوري ORA"
    ]
   },
   "None": {
@@ -118,7 +126,7 @@
    "link_note": "the canonical spelling; 4 groups x 4, the same table the alternates carry",
    "display_ar": "كأس الكونفدرالية الإفريقية",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=627",
-   "fetched_at": "2026-12-08T21:41:29Z",
+   "fetched_at": "2026-12-08T22:26:18Z",
    "tables": [
     {
      "kind": "group",
@@ -481,8 +489,8 @@
      "الرجاء البيضاوي: goals_against published 0, 365 now 2",
      "كارا: not in the published table"
     ],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -509,7 +517,7 @@
    "link_note": "verified: 18 rows",
    "display_ar": "الدوري الألماني",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=25",
-   "fetched_at": "2026-12-08T21:41:16Z",
+   "fetched_at": "2026-12-08T22:26:05Z",
    "tables": [
     {
      "kind": "league",
@@ -819,8 +827,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -838,7 +846,7 @@
    "link_note": "verified: 36 rows, league phase",
    "display_ar": "الدوري الأوروبي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=573",
-   "fetched_at": "2026-12-08T21:41:23Z",
+   "fetched_at": "2026-12-08T22:26:13Z",
    "tables": [
     {
      "kind": "league",
@@ -1412,7 +1420,7 @@
    "link_note": "verified: 20 rows, برشلونة first",
    "display_ar": "الدوري الإسباني",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=11",
-   "fetched_at": "2026-12-08T21:41:14Z",
+   "fetched_at": "2026-12-08T22:26:02Z",
    "tables": [
     {
      "kind": "league",
@@ -1752,8 +1760,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -1771,7 +1779,7 @@
    "link_note": "verified 2026-12-06: 20 rows, أرسنال first",
    "display_ar": "الدوري الإنجليزي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=7",
-   "fetched_at": "2026-12-08T21:41:12Z",
+   "fetched_at": "2026-12-08T22:26:01Z",
    "tables": [
     {
      "kind": "league",
@@ -2111,8 +2119,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -2130,7 +2138,7 @@
    "link_note": "verified: 24 rows",
    "display_ar": "دوري الدرجة الأولى الإنجليزي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=1",
-   "fetched_at": "2026-12-08T21:42:02Z",
+   "fetched_at": "2026-12-08T22:26:52Z",
    "tables": [
     {
      "kind": "league",
@@ -2542,8 +2550,8 @@
      "ميدلزبره: drawn published 5, 365 now 6",
      "ميدلزبره: goals_for published 34, 365 now 37"
     ],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -2568,7 +2576,7 @@
    "link_note": "verified: 20 rows",
    "display_ar": "الدوري الإيطالي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=17",
-   "fetched_at": "2026-12-08T21:41:15Z",
+   "fetched_at": "2026-12-08T22:26:04Z",
    "tables": [
     {
      "kind": "league",
@@ -2908,8 +2916,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -2927,7 +2935,7 @@
    "link_note": "verified 2026-12-06: 18 rows, الهلال 36 - NOT 5502, which is the First Division",
    "display_ar": "الدوري السعودي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=649",
-   "fetched_at": "2026-12-08T21:41:20Z",
+   "fetched_at": "2026-12-08T22:26:09Z",
    "tables": [
     {
      "kind": "league",
@@ -3246,8 +3254,8 @@
      "أبها: played published 13, 365 now 14",
      "أبها: drawn published 3, 365 now 4"
     ],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -3271,7 +3279,7 @@
    "link_note": "verified: 18 rows",
    "display_ar": "الدوري الفرنسي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=35",
-   "fetched_at": "2026-12-08T21:41:17Z",
+   "fetched_at": "2026-12-08T22:26:06Z",
    "tables": [
     {
      "kind": "league",
@@ -3581,8 +3589,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -3600,7 +3608,7 @@
    "link_note": "verified: 20 rows, بيراميدز first",
    "display_ar": "الدوري المصري",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=552",
-   "fetched_at": "2026-12-08T21:41:19Z",
+   "fetched_at": "2026-12-08T22:26:08Z",
    "tables": [
     {
      "kind": "league",
@@ -3934,14 +3942,14 @@
     "published": true,
     "published_rows": 20,
     "compared_by": {
-     "id": 18,
-     "name": 2,
+     "id": 19,
+     "name": 1,
      "unmatched": 0
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -3953,7 +3961,9 @@
     "دوري ORA"
    ],
    "duplicate_of": null,
-   "duplicate_keys": []
+   "duplicate_keys": [
+    "دوري ORA"
+   ]
   },
   "المباريات الودية للأندية": {
    "status": "no_table",
@@ -4012,7 +4022,7 @@
    "link_note": "verified 2026-12-07: 54 rows, 12 groups; 365 spells it إفريقيا (hamza below) where his list has أفريقيا, which normalises to the same name, so the check passes on the normalised form only",
    "display_ar": "تصفيات كأس أمم أفريقيا",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=588",
-   "fetched_at": "2026-12-08T21:42:46Z",
+   "fetched_at": "2026-12-08T22:27:38Z",
    "tables": [
     {
      "kind": "group",
@@ -4880,7 +4890,7 @@
    "link_note": "verified: 8 groups x 4",
    "display_ar": "دوري أبطال آسيا 2",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=568",
-   "fetched_at": "2026-12-08T21:41:35Z",
+   "fetched_at": "2026-12-08T22:26:24Z",
    "tables": [
     {
      "kind": "group",
@@ -5570,8 +5580,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -5589,7 +5599,7 @@
    "link_note": "verified: 2 zones x 16",
    "display_ar": "دوري أبطال آسيا للنخبة",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=623",
-   "fetched_at": "2026-12-08T21:41:33Z",
+   "fetched_at": "2026-12-08T22:26:23Z",
    "tables": [
     {
      "kind": "group",
@@ -6133,8 +6143,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -6152,7 +6162,7 @@
    "link_note": "verified: 4 groups x 4",
    "display_ar": "دوري أبطال أفريقيا",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=624",
-   "fetched_at": "2026-12-08T21:41:26Z",
+   "fetched_at": "2026-12-08T22:26:16Z",
    "tables": [
     {
      "kind": "group",
@@ -6554,8 +6564,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -6578,7 +6588,7 @@
    "link_note": "verified: 36 rows, league phase",
    "display_ar": "دوري أبطال أوروبا",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=572",
-   "fetched_at": "2026-12-08T21:41:22Z",
+   "fetched_at": "2026-12-08T22:26:11Z",
    "tables": [
     {
      "kind": "league",
@@ -6600,19 +6610,7 @@
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/132",
        "crest_source": "365scores",
        "source_competitor_id": "132",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "goals_for",
-         "goals_against"
-        ],
-        "ys": {
-         "goals_for": 19,
-         "goals_against": 7
-        }
-       }
+       "status": "verified"
       },
       {
        "rank": 2,
@@ -6634,11 +6632,11 @@
        "name_ar": "باريس سان جيرمان",
        "played": 6,
        "won": 4,
-       "drawn": 1,
-       "lost": 1,
-       "goals_for": 22,
+       "drawn": 2,
+       "lost": 0,
+       "goals_for": 23,
        "goals_against": 8,
-       "points": 13,
+       "points": 14,
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/480",
        "crest_source": "365scores",
        "source_competitor_id": "480",
@@ -6676,21 +6674,6 @@
       },
       {
        "rank": 6,
-       "name_ar": "أستون فيلا",
-       "played": 6,
-       "won": 4,
-       "drawn": 0,
-       "lost": 2,
-       "goals_for": 13,
-       "goals_against": 7,
-       "points": 12,
-       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/109",
-       "crest_source": "365scores",
-       "source_competitor_id": "109",
-       "status": "verified"
-      },
-      {
-       "rank": 7,
        "name_ar": "ريال بيتيس",
        "played": 5,
        "won": 4,
@@ -6705,34 +6688,7 @@
        "status": "verified"
       },
       {
-       "rank": 8,
-       "name_ar": "جلطة سراي",
-       "played": 6,
-       "won": 4,
-       "drawn": 0,
-       "lost": 2,
-       "goals_for": 12,
-       "goals_against": 11,
-       "points": 12,
-       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/945",
-       "crest_source": "365scores",
-       "source_competitor_id": "945",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "goals_for",
-         "goals_against"
-        ],
-        "ys": {
-         "goals_for": 11,
-         "goals_against": 10
-        }
-       }
-      },
-      {
-       "rank": 9,
+       "rank": 7,
        "name_ar": "أرسنال",
        "played": 5,
        "won": 3,
@@ -6747,7 +6703,7 @@
        "status": "verified"
       },
       {
-       "rank": 10,
+       "rank": 8,
        "name_ar": "سبورتنج لشبونة",
        "played": 6,
        "won": 3,
@@ -6762,7 +6718,22 @@
        "status": "verified"
       },
       {
-       "rank": 11,
+       "rank": 9,
+       "name_ar": "أستون فيلا",
+       "played": 6,
+       "won": 3,
+       "drawn": 1,
+       "lost": 2,
+       "goals_for": 13,
+       "goals_against": 8,
+       "points": 10,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/109",
+       "crest_source": "365scores",
+       "source_competitor_id": "109",
+       "status": "verified"
+      },
+      {
+       "rank": 10,
        "name_ar": "مانشستر سيتي",
        "played": 6,
        "won": 3,
@@ -6774,22 +6745,10 @@
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/110",
        "crest_source": "365scores",
        "source_competitor_id": "110",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "goals_for",
-         "goals_against"
-        ],
-        "ys": {
-         "goals_for": 14,
-         "goals_against": 10
-        }
-       }
+       "status": "verified"
       },
       {
-       "rank": 12,
+       "rank": 11,
        "name_ar": "بوروسيا دورتموند",
        "played": 5,
        "won": 3,
@@ -6801,6 +6760,21 @@
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/341",
        "crest_source": "365scores",
        "source_competitor_id": "341",
+       "status": "verified"
+      },
+      {
+       "rank": 12,
+       "name_ar": "جلطة سراي",
+       "played": 6,
+       "won": 3,
+       "drawn": 1,
+       "lost": 2,
+       "goals_for": 12,
+       "goals_against": 12,
+       "points": 10,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/945",
+       "crest_source": "365scores",
+       "source_competitor_id": "945",
        "status": "verified"
       },
       {
@@ -6831,23 +6805,7 @@
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/1169",
        "crest_source": "365scores",
        "source_competitor_id": "1169",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "drawn",
-         "lost",
-         "goals_against",
-         "points"
-        ],
-        "ys": {
-         "drawn": 1,
-         "lost": 2,
-         "goals_against": 11,
-         "points": 10
-        }
-       }
+       "status": "verified"
       },
       {
        "rank": 15,
@@ -6877,19 +6835,7 @@
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/331",
        "crest_source": "365scores",
        "source_competitor_id": "331",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "goals_for",
-         "goals_against"
-        ],
-        "ys": {
-         "goals_for": 15,
-         "goals_against": 10
-        }
-       }
+       "status": "verified"
       },
       {
        "rank": 17,
@@ -6904,23 +6850,7 @@
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/105",
        "crest_source": "365scores",
        "source_competitor_id": "105",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "won",
-         "drawn",
-         "goals_against",
-         "points"
-        ],
-        "ys": {
-         "won": 3,
-         "drawn": 1,
-         "goals_against": 10,
-         "points": 10
-        }
-       }
+       "status": "verified"
       },
       {
        "rank": 18,
@@ -6995,23 +6925,7 @@
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/234",
        "crest_source": "365scores",
        "source_competitor_id": "234",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "won",
-         "drawn",
-         "goals_for",
-         "points"
-        ],
-        "ys": {
-         "won": 1,
-         "drawn": 2,
-         "goals_for": 9,
-         "points": 5
-        }
-       }
+       "status": "verified"
       },
       {
        "rank": 23,
@@ -7026,23 +6940,7 @@
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/7171",
        "crest_source": "365scores",
        "source_competitor_id": "7171",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "drawn",
-         "lost",
-         "goals_for",
-         "points"
-        ],
-        "ys": {
-         "drawn": 0,
-         "lost": 4,
-         "goals_for": 8,
-         "points": 6
-        }
-       }
+       "status": "verified"
       },
       {
        "rank": 24,
@@ -7132,19 +7030,7 @@
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/1789",
        "crest_source": "365scores",
        "source_competitor_id": "1789",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "goals_for",
-         "goals_against"
-        ],
-        "ys": {
-         "goals_for": 8,
-         "goals_against": 12
-        }
-       }
+       "status": "verified"
       },
       {
        "rank": 30,
@@ -7181,27 +7067,15 @@
        "name_ar": "أيك أثينا",
        "played": 6,
        "won": 1,
-       "drawn": 0,
-       "lost": 5,
-       "goals_for": 7,
+       "drawn": 1,
+       "lost": 4,
+       "goals_for": 8,
        "goals_against": 15,
-       "points": 3,
+       "points": 4,
        "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/1024",
        "crest_source": "365scores",
        "source_competitor_id": "1024",
-       "status": "conflict",
-       "conflict": {
-        "against": "ysscores",
-        "ys_table": "Champions League",
-        "columns": [
-         "goals_for",
-         "goals_against"
-        ],
-        "ys": {
-         "goals_for": 6,
-         "goals_against": 14
-        }
-       }
+       "status": "verified"
       },
       {
        "rank": 33,
@@ -7271,11 +7145,11 @@
        "ys_league_id": "943230",
        "ys_table_name": "Champions League",
        "compared": 36,
-       "verified": 26,
+       "verified": 36,
        "stale": 0,
-       "conflict": 10,
+       "conflict": 0,
        "unmatched": 0,
-       "note": "ysscores table 943230 (Champions League): 36 rows compared, 26 agree on every column, 0 are a round apart (matches played differ, 365 kept), 10 disagree"
+       "note": "ysscores table 943230 (Champions League): 36 rows compared, 36 agree on every column, 0 are a round apart (matches played differ, 365 kept), 0 disagree"
       }
      ],
      "group_name_ar": null
@@ -7292,19 +7166,10 @@
      "name": 5,
      "unmatched": 0
     },
-    "diff_n": 28,
-    "diff": [
-     "برشلونة: goals_for published 19, 365 now 20",
-     "برشلونة: goals_against published 7, 365 now 8",
-     "جلطة سراي: goals_for published 11, 365 now 12",
-     "جلطة سراي: goals_against published 10, 365 now 11",
-     "مانشستر سيتي: goals_for published 14, 365 now 15",
-     "مانشستر سيتي: goals_against published 10, 365 now 11",
-     "كلوب بروج: points published 10, 365 now 9",
-     "كلوب بروج: drawn published 1, 365 now 0"
-    ],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "diff_n": 0,
+    "diff": [],
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -7322,7 +7187,7 @@
    "link_note": "verified 2026-12-07: 54 rows in one stage, 14 groups (365 prints the groups as دوري ا - بيت 1 and so on); his list names it and the scorers file carried four name-only level keys (المستوى A-D) that were never linked to this id",
    "display_ar": "دوري الأمم الأوروبية",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=7016",
-   "fetched_at": "2026-12-08T21:42:45Z",
+   "fetched_at": "2026-12-08T22:27:37Z",
    "tables": [
     {
      "kind": "group",
@@ -8301,7 +8166,7 @@
    "link_note": "verified: 36 rows, one league-phase table",
    "display_ar": "دوري المؤتمر الأوروبي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=7685",
-   "fetched_at": "2026-12-08T21:41:25Z",
+   "fetched_at": "2026-12-08T22:26:14Z",
    "tables": [
     {
      "kind": "league",
@@ -8875,7 +8740,7 @@
    "link_note": "verified: 6 groups x 4",
    "display_ar": "كأس آسيا",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=6196",
-   "fetched_at": "2026-12-08T21:41:38Z",
+   "fetched_at": "2026-12-08T22:26:28Z",
    "tables": [
     {
      "kind": "group",
@@ -9393,7 +9258,7 @@
    "link_note": "verified: 4 groups x 5",
    "display_ar": "كأس الرابطة المصرية",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=7808",
-   "fetched_at": "2026-12-08T21:41:36Z",
+   "fetched_at": "2026-12-08T22:26:26Z",
    "tables": [
     {
      "kind": "group",
@@ -9867,7 +9732,7 @@
    "link_note": "verified: 12 groups x 4",
    "display_ar": "كأس العالم",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=5930",
-   "fetched_at": "2026-12-08T21:41:37Z",
+   "fetched_at": "2026-12-08T22:26:27Z",
    "tables": [
     {
      "kind": "group",
@@ -10731,7 +10596,7 @@
    "link_note": "same competition, the other spelling the feed uses",
    "display_ar": "كأس العالم تحت 17",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=5582",
-   "fetched_at": "2026-12-08T21:41:41Z",
+   "fetched_at": "2026-12-08T22:26:31Z",
    "tables": [
     {
      "kind": "group",
@@ -11654,7 +11519,7 @@
    "link_note": "verified: 16 rows",
    "display_ar": "البطولة المغربية الاحترافية إنوي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=557",
-   "fetched_at": "2026-12-08T21:41:56Z",
+   "fetched_at": "2026-12-08T22:26:46Z",
    "tables": [
     {
      "kind": "league",
@@ -11939,7 +11804,7 @@
    "link_note": "verified: شرق/غرب 15+15",
    "display_ar": "الدوري الأمريكي لكرة القدم",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=104",
-   "fetched_at": "2026-12-08T21:41:54Z",
+   "fetched_at": "2026-12-08T22:26:44Z",
    "tables": [
     {
      "kind": "group",
@@ -12435,7 +12300,7 @@
    "link_note": "verified: 12 rows",
    "display_ar": "الدوري الإسكتلندي الممتاز",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=61",
-   "fetched_at": "2026-12-08T21:41:47Z",
+   "fetched_at": "2026-12-08T22:26:37Z",
    "tables": [
     {
      "kind": "league",
@@ -12655,8 +12520,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -12674,7 +12539,7 @@
    "link_note": "verified 2026-12-07: 14 rows on 2026-12-07; the name 365 prints is the league's sponsor name, which is why a name search for الدوري الإماراتي found nothing",
    "display_ar": "الدوري الإماراتي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=549",
-   "fetched_at": "2026-12-08T21:42:26Z",
+   "fetched_at": "2026-12-08T22:27:17Z",
    "tables": [
     {
      "kind": "league",
@@ -12918,7 +12783,7 @@
    "link_note": "verified 2026-12-07: 12 rows; country 116 is Bahrain",
    "display_ar": "الدوري البحريني",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=5479",
-   "fetched_at": "2026-12-08T21:42:41Z",
+   "fetched_at": "2026-12-08T22:27:32Z",
    "tables": [
     {
      "kind": "league",
@@ -13132,7 +12997,7 @@
    "link_note": "verified 2026-12-06 via search",
    "display_ar": "الدوري البرازيلي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=113",
-   "fetched_at": "2026-12-08T21:42:01Z",
+   "fetched_at": "2026-12-08T22:26:51Z",
    "tables": [
     {
      "kind": "league",
@@ -13480,7 +13345,7 @@
    "link_note": "verified: 18 rows",
    "display_ar": "الدوري البرتغالي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=73",
-   "fetched_at": "2026-12-08T21:41:44Z",
+   "fetched_at": "2026-12-08T22:26:34Z",
    "tables": [
     {
      "kind": "league",
@@ -13790,8 +13655,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -13809,7 +13674,7 @@
    "link_note": "verified 2026-12-07: 18 rows in one table; 365 answers the same name, country 37 (Poland)",
    "display_ar": "الدوري البولندي الممتاز",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=153",
-   "fetched_at": "2026-12-08T21:42:48Z",
+   "fetched_at": "2026-12-08T22:27:40Z",
    "tables": [
     {
      "kind": "league",
@@ -14113,7 +13978,7 @@
    "link_note": "verified: 18 rows",
    "display_ar": "الدوري التركي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=78",
-   "fetched_at": "2026-12-08T21:41:45Z",
+   "fetched_at": "2026-12-08T22:26:35Z",
    "tables": [
     {
      "kind": "league",
@@ -14423,8 +14288,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -14447,7 +14312,7 @@
    "link_note": "verified 2026-12-07: 33 rows in one table; 365 answers الدوري السوداني (his list writes الممتاز), country 130 (Sudan)",
    "display_ar": "الدوري السوداني الممتاز",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=5481",
-   "fetched_at": "2026-12-08T21:42:49Z",
+   "fetched_at": "2026-12-08T22:27:41Z",
    "tables": [
     {
      "kind": "group",
@@ -15006,7 +14871,7 @@
    "link_note": "verified 2026-12-06 via search",
    "display_ar": "الدوري السويسري",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=95",
-   "fetched_at": "2026-12-08T21:41:51Z",
+   "fetched_at": "2026-12-08T22:26:41Z",
    "tables": [
     {
      "kind": "league",
@@ -15220,7 +15085,7 @@
    "link_note": "verified: 20 rows",
    "display_ar": "الدوري العراقي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=6822",
-   "fetched_at": "2026-12-08T21:41:58Z",
+   "fetched_at": "2026-12-08T22:26:49Z",
    "tables": [
     {
      "kind": "league",
@@ -15554,7 +15419,7 @@
    "link_note": "verified 2026-12-07: id 8435 is sportId 8 (not football); 408 is the football league",
    "display_ar": "الدوري القطري",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=408",
-   "fetched_at": "2026-12-08T21:42:00Z",
+   "fetched_at": "2026-12-08T22:26:50Z",
    "tables": [
     {
      "kind": "league",
@@ -15768,7 +15633,7 @@
    "link_note": "verified 2026-12-07: 10 rows in one table; 365 answers الدوري الكرواتي - الدرجة الأولى, country 38 (Croatia)",
    "display_ar": "الدوري الكرواتي الممتاز",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=158",
-   "fetched_at": "2026-12-08T21:42:50Z",
+   "fetched_at": "2026-12-08T22:27:42Z",
    "tables": [
     {
      "kind": "league",
@@ -15954,7 +15819,7 @@
    "link_note": "verified: 12 rows",
    "display_ar": "الدوري الكويتي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=5473",
-   "fetched_at": "2026-12-08T21:41:57Z",
+   "fetched_at": "2026-12-08T22:26:47Z",
    "tables": [
     {
      "kind": "league",
@@ -16168,7 +16033,7 @@
    "link_note": "verified: 16 rows",
    "display_ar": "الدوري النرويجي الممتاز",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=131",
-   "fetched_at": "2026-12-08T21:41:50Z",
+   "fetched_at": "2026-12-08T22:26:40Z",
    "tables": [
     {
      "kind": "league",
@@ -16448,8 +16313,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -16467,7 +16332,7 @@
    "link_note": "verified: 12 rows",
    "display_ar": "الدوري النمساوي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=111",
-   "fetched_at": "2026-12-08T21:41:49Z",
+   "fetched_at": "2026-12-08T22:26:39Z",
    "tables": [
     {
      "kind": "league",
@@ -16687,8 +16552,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -16706,7 +16571,7 @@
    "link_note": "verified: 18 rows",
    "display_ar": "الدوري الهولندي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=57",
-   "fetched_at": "2026-12-08T21:41:43Z",
+   "fetched_at": "2026-12-08T22:26:33Z",
    "tables": [
     {
      "kind": "league",
@@ -17016,8 +16881,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -17035,7 +16900,7 @@
    "link_note": "verified: 14 rows",
    "display_ar": "الدوري اليوناني",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=84",
-   "fetched_at": "2026-12-08T21:41:46Z",
+   "fetched_at": "2026-12-08T22:26:36Z",
    "tables": [
     {
      "kind": "league",
@@ -17288,8 +17153,8 @@
     },
     "diff_n": 0,
     "diff": [],
-    "compared_reference_updated_at": "2026-12-08T21:15:50Z",
-    "compared_ours_updated_at": "2026-12-08T21:41:12Z",
+    "compared_reference_updated_at": "2026-12-08T22:25:00Z",
+    "compared_ours_updated_at": "2026-12-08T22:26:01Z",
     "agrees": null,
     "compared_against": "stale"
    },
@@ -17307,7 +17172,7 @@
    "link_note": "verified: 16 rows",
    "display_ar": "الرابطة التونسية المحترفة",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=554",
-   "fetched_at": "2026-12-08T21:41:55Z",
+   "fetched_at": "2026-12-08T22:26:45Z",
    "tables": [
     {
      "kind": "league",
@@ -17581,7 +17446,7 @@
    "link_note": "verified 2026-12-07: 16 rows; country 139 is Algeria, slug ligue-1, and 365's Arabic name is the short form of the same competition",
    "display_ar": "الرابطة الجزائرية المحترفة لكرة القدم",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=560",
-   "fetched_at": "2026-12-08T21:42:42Z",
+   "fetched_at": "2026-12-08T22:27:33Z",
    "tables": [
     {
      "kind": "league",
@@ -17860,7 +17725,7 @@
    "link_note": "verified 2026-12-06 via search",
    "display_ar": "تصفيات أمم أوروبا",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=6071",
-   "fetched_at": "2026-12-08T21:42:07Z",
+   "fetched_at": "2026-12-08T22:26:57Z",
    "tables": [
     {
      "kind": "group",
@@ -18816,7 +18681,7 @@
    "link_note": "verified 2026-12-07: 12 rows in 3 groups; 365 answers دوري أبطال الخليج للأندية, country 171 (the Gulf), and his list uses the shorter name",
    "display_ar": "دوري أبطال الخليج",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=8400",
-   "fetched_at": "2026-12-08T21:42:53Z",
+   "fetched_at": "2026-12-08T22:27:44Z",
    "tables": [
     {
      "kind": "group",
@@ -19055,7 +18920,7 @@
    "link_note": "verified: 18 rows, the second tier",
    "display_ar": "دوري الدرجة الأولى السعودي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=5502",
-   "fetched_at": "2026-12-08T21:42:06Z",
+   "fetched_at": "2026-12-08T22:26:56Z",
    "tables": [
     {
      "kind": "league",
@@ -19359,7 +19224,7 @@
    "link_note": "verified 2026-12-07: 20 rows; country 131 is Egypt and 365's slug is second-division, which is the second tier the feed names",
    "display_ar": "دوري الدرجة الثانية المصري",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=6994",
-   "fetched_at": "2026-12-08T21:42:39Z",
+   "fetched_at": "2026-12-08T22:27:31Z",
    "tables": [
     {
      "kind": "league",
@@ -19696,7 +19561,7 @@
    "link_note": "verified 2026-12-07: 12 rows in one table; 365 answers الدوري الدنماركي الممتاز, country 23 (Denmark)",
    "display_ar": "دوري السوبر الدنماركي",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=119",
-   "fetched_at": "2026-12-08T21:42:51Z",
+   "fetched_at": "2026-12-08T22:27:43Z",
    "tables": [
     {
      "kind": "league",
@@ -19912,7 +19777,7 @@
    "link_note": "verified 2026-12-07: 16 rows; country 134 is South Africa, which is what separates it from the other competitions 365 calls Premier League",
    "display_ar": "دوري جنوب إفريقيا الممتاز",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=414",
-   "fetched_at": "2026-12-08T21:42:38Z",
+   "fetched_at": "2026-12-08T22:27:30Z",
    "tables": [
     {
      "kind": "league",
@@ -20204,7 +20069,7 @@
    "link_note": "verified 2026-12-07: 24 rows (the finals groups); the search needs the short form أمم أوروبا, not كأس الأمم الأوروبية",
    "display_ar": "كأس الأمم الأوروبية",
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&competitions=6316",
-   "fetched_at": "2026-12-08T21:42:28Z",
+   "fetched_at": "2026-12-08T22:27:19Z",
    "tables": [
     {
      "kind": "group",
@@ -20776,7 +20641,7 @@
    "source_url": "https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&competitions=72",
    "source_name": "الدوري الأرجنتيني الممتاز",
    "source_stage_name": "الدوري الأرجنتيني الممتاز - Clausura",
-   "fetched_at": "2026-12-08T21:42:56Z",
+   "fetched_at": "2026-12-08T22:27:49Z",
    "tables": [
     {
      "kind": "group",
@@ -21258,6 +21123,1878 @@
    "duplicate_of": null,
    "duplicate_keys": [],
    "aliases": []
+  },
+  "دوري ORA": {
+   "status": "alias",
+   "alias_of": "الدوري المصري",
+   "competition_id": "552",
+   "canonical_id": "c365:552",
+   "display_ar": "الدوري المصري",
+   "row_count": 20,
+   "tables": [
+    {
+     "kind": "league",
+     "name_ar": null,
+     "group_num": null,
+     "row_count": 20,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "بيراميدز",
+       "played": 9,
+       "won": 9,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 21,
+       "goals_against": 4,
+       "points": 27,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/22143",
+       "crest_source": "365scores",
+       "source_competitor_id": "22143",
+       "status": "verified"
+      },
+      {
+       "rank": 2,
+       "name_ar": "الزمالك",
+       "played": 9,
+       "won": 7,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 13,
+       "goals_against": 5,
+       "points": 22,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8201",
+       "crest_source": "365scores",
+       "source_competitor_id": "8201",
+       "status": "verified"
+      },
+      {
+       "rank": 3,
+       "name_ar": "الأهلي",
+       "played": 9,
+       "won": 6,
+       "drawn": 2,
+       "lost": 1,
+       "goals_for": 15,
+       "goals_against": 8,
+       "points": 20,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8200",
+       "crest_source": "365scores",
+       "source_competitor_id": "8200",
+       "status": "verified"
+      },
+      {
+       "rank": 4,
+       "name_ar": "سيراميكا كليوباترا",
+       "played": 10,
+       "won": 6,
+       "drawn": 1,
+       "lost": 3,
+       "goals_for": 15,
+       "goals_against": 9,
+       "points": 19,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/50882",
+       "crest_source": "365scores",
+       "source_competitor_id": "50882",
+       "status": "verified"
+      },
+      {
+       "rank": 5,
+       "name_ar": "الاتحاد السكندري",
+       "played": 10,
+       "won": 4,
+       "drawn": 4,
+       "lost": 2,
+       "goals_for": 12,
+       "goals_against": 9,
+       "points": 16,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8312",
+       "crest_source": "365scores",
+       "source_competitor_id": "8312",
+       "status": "verified"
+      },
+      {
+       "rank": 6,
+       "name_ar": "المقاولون العرب",
+       "played": 10,
+       "won": 4,
+       "drawn": 3,
+       "lost": 3,
+       "goals_for": 13,
+       "goals_against": 9,
+       "points": 15,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8310",
+       "crest_source": "365scores",
+       "source_competitor_id": "8310",
+       "status": "verified"
+      },
+      {
+       "rank": 7,
+       "name_ar": "البنك الاهلي",
+       "played": 10,
+       "won": 4,
+       "drawn": 3,
+       "lost": 3,
+       "goals_for": 13,
+       "goals_against": 10,
+       "points": 15,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/50527",
+       "crest_source": "365scores",
+       "source_competitor_id": "50527",
+       "status": "verified"
+      },
+      {
+       "rank": 8,
+       "name_ar": "مودرن سبورت",
+       "played": 9,
+       "won": 4,
+       "drawn": 2,
+       "lost": 3,
+       "goals_for": 12,
+       "goals_against": 10,
+       "points": 14,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/50877",
+       "crest_source": "365scores",
+       "source_competitor_id": "50877",
+       "status": "verified"
+      },
+      {
+       "rank": 9,
+       "name_ar": "المصري",
+       "played": 9,
+       "won": 3,
+       "drawn": 3,
+       "lost": 3,
+       "goals_for": 10,
+       "goals_against": 10,
+       "points": 12,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8303",
+       "crest_source": "365scores",
+       "source_competitor_id": "8303",
+       "status": "verified"
+      },
+      {
+       "rank": 10,
+       "name_ar": "سموحة",
+       "played": 9,
+       "won": 3,
+       "drawn": 3,
+       "lost": 3,
+       "goals_for": 6,
+       "goals_against": 6,
+       "points": 12,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8309",
+       "crest_source": "365scores",
+       "source_competitor_id": "8309",
+       "status": "verified"
+      },
+      {
+       "rank": 11,
+       "name_ar": "زد",
+       "played": 9,
+       "won": 3,
+       "drawn": 3,
+       "lost": 3,
+       "goals_for": 9,
+       "goals_against": 10,
+       "points": 12,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/29732",
+       "crest_source": "365scores",
+       "source_competitor_id": "29732",
+       "status": "verified"
+      },
+      {
+       "rank": 12,
+       "name_ar": "الشرقية إنبي",
+       "played": 10,
+       "won": 3,
+       "drawn": 2,
+       "lost": 5,
+       "goals_for": 14,
+       "goals_against": 18,
+       "points": 11,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8300",
+       "crest_source": "365scores",
+       "source_competitor_id": "8300",
+       "status": "verified"
+      },
+      {
+       "rank": 13,
+       "name_ar": "غزل المحلة",
+       "played": 9,
+       "won": 3,
+       "drawn": 1,
+       "lost": 5,
+       "goals_for": 6,
+       "goals_against": 11,
+       "points": 10,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8610",
+       "crest_source": "365scores",
+       "source_competitor_id": "8610",
+       "status": "verified"
+      },
+      {
+       "rank": 14,
+       "name_ar": "طلائع الجيش",
+       "played": 10,
+       "won": 2,
+       "drawn": 4,
+       "lost": 4,
+       "goals_for": 7,
+       "goals_against": 13,
+       "points": 10,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8306",
+       "crest_source": "365scores",
+       "source_competitor_id": "8306",
+       "status": "verified"
+      },
+      {
+       "rank": 15,
+       "name_ar": "وادي دجلة",
+       "played": 10,
+       "won": 1,
+       "drawn": 6,
+       "lost": 3,
+       "goals_for": 10,
+       "goals_against": 12,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8311",
+       "crest_source": "365scores",
+       "source_competitor_id": "8311",
+       "status": "verified"
+      },
+      {
+       "rank": 16,
+       "name_ar": "منتخب السويس بتروجت",
+       "played": 9,
+       "won": 2,
+       "drawn": 3,
+       "lost": 4,
+       "goals_for": 11,
+       "goals_against": 15,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8302",
+       "crest_source": "365scores",
+       "source_competitor_id": "8302",
+       "status": "verified"
+      },
+      {
+       "rank": 17,
+       "name_ar": "القناة",
+       "played": 9,
+       "won": 1,
+       "drawn": 5,
+       "lost": 3,
+       "goals_for": 11,
+       "goals_against": 14,
+       "points": 8,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/12252",
+       "crest_source": "365scores",
+       "source_competitor_id": "12252",
+       "status": "verified"
+      },
+      {
+       "rank": 18,
+       "name_ar": "بترول اسيوط",
+       "played": 9,
+       "won": 1,
+       "drawn": 3,
+       "lost": 5,
+       "goals_for": 4,
+       "goals_against": 10,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/12254",
+       "crest_source": "365scores",
+       "source_competitor_id": "12254",
+       "status": "verified"
+      },
+      {
+       "rank": 19,
+       "name_ar": "ابو قير للاسمدة",
+       "played": 9,
+       "won": 1,
+       "drawn": 2,
+       "lost": 6,
+       "goals_for": 3,
+       "goals_against": 12,
+       "points": 5,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/19480",
+       "crest_source": "365scores",
+       "source_competitor_id": "19480",
+       "status": "verified"
+      },
+      {
+       "rank": 20,
+       "name_ar": "الجونة",
+       "played": 10,
+       "won": 0,
+       "drawn": 3,
+       "lost": 7,
+       "goals_for": 6,
+       "goals_against": 16,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8308",
+       "crest_source": "365scores",
+       "source_competitor_id": "8308",
+       "status": "verified"
+      }
+     ],
+     "cross_check": [
+      {
+       "source": "ysscores",
+       "table": "match_table.json",
+       "ys_league_id": "519",
+       "ys_table_name": "Premier League",
+       "compared": 20,
+       "verified": 20,
+       "stale": 0,
+       "conflict": 0,
+       "unmatched": 0,
+       "note": "ysscores table 519 (Premier League): 20 rows compared, 20 agree on every column, 0 are a round apart (matches played differ, 365 kept), 0 disagree"
+      }
+     ],
+     "group_name_ar": null
+    }
+   ],
+   "in_his_list": true,
+   "his_list_name": "الدوري المصري",
+   "his_list_name_source": "feed+centre",
+   "rows_copied_from": "الدوري المصري",
+   "note": "دوري ORA is his list's own spelling for this competition, which this file keeps under الدوري المصري. The rows are that entry's own rows, carried here as well because the screen matches on the name and a key with no tables reads as \"no table available\" - it has no alias_of support (permanent exception, 2026-12-09)."
+  },
+  "كأس عاصمة مصر": {
+   "status": "no_competition",
+   "reason": "no competition by this name in the feed and none on 365, so there is nothing to point at",
+   "tables": [],
+   "row_count": 0,
+   "in_his_list": true,
+   "his_list_name": "كأس عاصمة مصر",
+   "canonical_id": null
+  },
+  "دوري روشن السعودي": {
+   "status": "alias",
+   "alias_of": "الدوري السعودي",
+   "competition_id": "649",
+   "canonical_id": "c365:649",
+   "display_ar": "الدوري السعودي",
+   "row_count": 18,
+   "tables": [
+    {
+     "kind": "league",
+     "name_ar": null,
+     "group_num": null,
+     "row_count": 18,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "الهلال",
+       "played": 13,
+       "won": 12,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 38,
+       "goals_against": 10,
+       "points": 36,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5457",
+       "crest_source": "365scores",
+       "source_competitor_id": "5457",
+       "status": "verified"
+      },
+      {
+       "rank": 2,
+       "name_ar": "النصر",
+       "played": 14,
+       "won": 11,
+       "drawn": 1,
+       "lost": 2,
+       "goals_for": 31,
+       "goals_against": 14,
+       "points": 34,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/7549",
+       "crest_source": "365scores",
+       "source_competitor_id": "7549",
+       "status": "verified"
+      },
+      {
+       "rank": 3,
+       "name_ar": "القادسية",
+       "played": 14,
+       "won": 10,
+       "drawn": 1,
+       "lost": 3,
+       "goals_for": 34,
+       "goals_against": 13,
+       "points": 31,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8947",
+       "crest_source": "365scores",
+       "source_competitor_id": "8947",
+       "status": "verified"
+      },
+      {
+       "rank": 4,
+       "name_ar": "الأهلي",
+       "played": 14,
+       "won": 10,
+       "drawn": 0,
+       "lost": 4,
+       "goals_for": 36,
+       "goals_against": 22,
+       "points": 30,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8946",
+       "crest_source": "365scores",
+       "source_competitor_id": "8946",
+       "status": "verified"
+      },
+      {
+       "rank": 5,
+       "name_ar": "الاتحاد",
+       "played": 13,
+       "won": 8,
+       "drawn": 4,
+       "lost": 1,
+       "goals_for": 24,
+       "goals_against": 13,
+       "points": 28,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8593",
+       "crest_source": "365scores",
+       "source_competitor_id": "8593",
+       "status": "verified"
+      },
+      {
+       "rank": 6,
+       "name_ar": "نيوم",
+       "played": 14,
+       "won": 7,
+       "drawn": 1,
+       "lost": 6,
+       "goals_for": 19,
+       "goals_against": 14,
+       "points": 22,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/55793",
+       "crest_source": "365scores",
+       "source_competitor_id": "55793",
+       "status": "verified"
+      },
+      {
+       "rank": 7,
+       "name_ar": "الشباب",
+       "played": 13,
+       "won": 5,
+       "drawn": 5,
+       "lost": 3,
+       "goals_for": 22,
+       "goals_against": 15,
+       "points": 20,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8945",
+       "crest_source": "365scores",
+       "source_competitor_id": "8945",
+       "status": "verified"
+      },
+      {
+       "rank": 8,
+       "name_ar": "الاتفاق",
+       "played": 14,
+       "won": 5,
+       "drawn": 4,
+       "lost": 5,
+       "goals_for": 19,
+       "goals_against": 21,
+       "points": 19,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8943",
+       "crest_source": "365scores",
+       "source_competitor_id": "8943",
+       "status": "verified"
+      },
+      {
+       "rank": 9,
+       "name_ar": "الخلود",
+       "played": 14,
+       "won": 5,
+       "drawn": 4,
+       "lost": 5,
+       "goals_for": 23,
+       "goals_against": 29,
+       "points": 19,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/55800",
+       "crest_source": "365scores",
+       "source_competitor_id": "55800",
+       "status": "single_source"
+      },
+      {
+       "rank": 10,
+       "name_ar": "الخليج",
+       "played": 14,
+       "won": 3,
+       "drawn": 7,
+       "lost": 4,
+       "goals_for": 17,
+       "goals_against": 23,
+       "points": 16,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/12138",
+       "crest_source": "365scores",
+       "source_competitor_id": "12138",
+       "status": "verified"
+      },
+      {
+       "rank": 11,
+       "name_ar": "الدرعية",
+       "played": 14,
+       "won": 4,
+       "drawn": 4,
+       "lost": 6,
+       "goals_for": 12,
+       "goals_against": 18,
+       "points": 16,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/13801",
+       "crest_source": "365scores",
+       "source_competitor_id": "13801",
+       "status": "verified"
+      },
+      {
+       "rank": 12,
+       "name_ar": "الفيحاء",
+       "played": 14,
+       "won": 3,
+       "drawn": 5,
+       "lost": 6,
+       "goals_for": 19,
+       "goals_against": 23,
+       "points": 14,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/20733",
+       "crest_source": "365scores",
+       "source_competitor_id": "20733",
+       "status": "verified"
+      },
+      {
+       "rank": 13,
+       "name_ar": "الحزم",
+       "played": 14,
+       "won": 3,
+       "drawn": 4,
+       "lost": 7,
+       "goals_for": 20,
+       "goals_against": 23,
+       "points": 13,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/14895",
+       "crest_source": "365scores",
+       "source_competitor_id": "14895",
+       "status": "verified"
+      },
+      {
+       "rank": 14,
+       "name_ar": "الرياض",
+       "played": 13,
+       "won": 3,
+       "drawn": 3,
+       "lost": 7,
+       "goals_for": 13,
+       "goals_against": 32,
+       "points": 12,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/12135",
+       "crest_source": "365scores",
+       "source_competitor_id": "12135",
+       "status": "verified"
+      },
+      {
+       "rank": 15,
+       "name_ar": "الفيصلي",
+       "played": 14,
+       "won": 2,
+       "drawn": 5,
+       "lost": 7,
+       "goals_for": 16,
+       "goals_against": 28,
+       "points": 11,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8949",
+       "crest_source": "365scores",
+       "source_competitor_id": "8949",
+       "status": "verified"
+      },
+      {
+       "rank": 16,
+       "name_ar": "الفتح",
+       "played": 14,
+       "won": 2,
+       "drawn": 3,
+       "lost": 9,
+       "goals_for": 12,
+       "goals_against": 28,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8942",
+       "crest_source": "365scores",
+       "source_competitor_id": "8942",
+       "status": "verified"
+      },
+      {
+       "rank": 17,
+       "name_ar": "التعاون",
+       "played": 14,
+       "won": 1,
+       "drawn": 5,
+       "lost": 8,
+       "goals_for": 9,
+       "goals_against": 24,
+       "points": 8,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8941",
+       "crest_source": "365scores",
+       "source_competitor_id": "8941",
+       "status": "verified"
+      },
+      {
+       "rank": 18,
+       "name_ar": "أبها",
+       "played": 14,
+       "won": 0,
+       "drawn": 4,
+       "lost": 10,
+       "goals_for": 9,
+       "goals_against": 23,
+       "points": 4,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/14898",
+       "crest_source": "365scores",
+       "source_competitor_id": "14898",
+       "status": "single_source"
+      }
+     ],
+     "cross_check": [
+      {
+       "source": "ysscores",
+       "table": "match_table.json",
+       "ys_league_id": "536",
+       "ys_table_name": "Saudi Pro League",
+       "compared": 18,
+       "verified": 16,
+       "stale": 2,
+       "conflict": 0,
+       "unmatched": 0,
+       "note": "ysscores table 536 (Saudi Pro League): 18 rows compared, 16 agree on every column, 2 are a round apart (matches played differ, 365 kept), 0 disagree"
+      }
+     ],
+     "group_name_ar": null
+    }
+   ],
+   "in_his_list": true,
+   "his_list_name": "دوري روشن السعودي",
+   "his_list_name_source": "his_list_kept",
+   "rows_copied_from": "الدوري السعودي",
+   "note": "دوري روشن السعودي is his list's own spelling for this competition, which this file keeps under الدوري السعودي. The rows are that entry's own rows, carried here as well because the screen matches on the name and a key with no tables reads as \"no table available\" - it has no alias_of support (permanent exception, 2026-12-09)."
+  },
+  "كأس الكونفيدرالية": {
+   "status": "alias",
+   "alias_of": "كأس الكونفدرالية الإفريقية",
+   "competition_id": "627",
+   "canonical_id": "c365:627",
+   "display_ar": "كأس الكونفدرالية الإفريقية",
+   "row_count": 16,
+   "tables": [
+    {
+     "kind": "group",
+     "name_ar": "المجموعة أ",
+     "group_num": 1,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "الأهلي",
+       "played": 2,
+       "won": 2,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 6,
+       "goals_against": 0,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8200",
+       "crest_source": "365scores",
+       "source_competitor_id": "8200",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "بريميرو دي اوجوستو",
+       "played": 2,
+       "won": 1,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 2,
+       "goals_against": 5,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/18408",
+       "crest_source": "365scores",
+       "source_competitor_id": "18408",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "الرجاء البيضاوي",
+       "played": 2,
+       "won": 0,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 1,
+       "goals_against": 2,
+       "points": 1,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8204",
+       "crest_source": "365scores",
+       "source_competitor_id": "8204",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "كارا",
+       "played": 2,
+       "won": 0,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 0,
+       "goals_against": 2,
+       "points": 1,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/10778",
+       "crest_source": "365scores",
+       "source_competitor_id": "10778",
+       "status": "single_source"
+      }
+     ],
+     "cross_check": [
+      {
+       "source": "ysscores",
+       "table": "match_table.json",
+       "ys_league_id": "9468",
+       "ys_table_name": "CAF Confed Cup",
+       "compared": 8,
+       "verified": 2,
+       "stale": 6,
+       "conflict": 0,
+       "unmatched": 4,
+       "note": "ysscores table 9468 (CAF Confed Cup): 8 rows compared, 2 agree on every column, 6 are a round apart (matches played differ, 365 kept), 0 disagree"
+      }
+     ],
+     "group_name_ar": "المجموعة أ"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ب",
+     "group_num": 2,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "الأهلي طرابلس",
+       "played": 2,
+       "won": 2,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 4,
+       "goals_against": 1,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8259",
+       "crest_source": "365scores",
+       "source_competitor_id": "8259",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "الجيش الملكي",
+       "played": 2,
+       "won": 1,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 3,
+       "goals_against": 3,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5455",
+       "crest_source": "365scores",
+       "source_competitor_id": "5455",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "عزام يونايتد",
+       "played": 2,
+       "won": 1,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 2,
+       "goals_against": 2,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/10537",
+       "crest_source": "365scores",
+       "source_competitor_id": "10537",
+       "status": "verified"
+      },
+      {
+       "rank": 4,
+       "name_ar": "ديربان سيتي",
+       "played": 2,
+       "won": 0,
+       "drawn": 0,
+       "lost": 2,
+       "goals_for": 1,
+       "goals_against": 4,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/82528",
+       "crest_source": "365scores",
+       "source_competitor_id": "82528",
+       "status": "verified"
+      }
+     ],
+     "cross_check": [
+      {
+       "source": "ysscores",
+       "table": "match_table.json",
+       "ys_league_id": "9468",
+       "ys_table_name": "CAF Confed Cup",
+       "compared": 8,
+       "verified": 2,
+       "stale": 6,
+       "conflict": 0,
+       "unmatched": 4,
+       "note": "ysscores table 9468 (CAF Confed Cup): 8 rows compared, 2 agree on every column, 6 are a round apart (matches played differ, 365 kept), 0 disagree"
+      }
+     ],
+     "group_name_ar": "المجموعة ب"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ج",
+     "group_num": 3,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "سينجيدا بلاك ستارز",
+       "played": 2,
+       "won": 1,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 4,
+       "goals_against": 2,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/82536",
+       "crest_source": "365scores",
+       "source_competitor_id": "82536",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "مانييما يونيون",
+       "played": 2,
+       "won": 1,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 2,
+       "goals_against": 1,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/50818",
+       "crest_source": "365scores",
+       "source_competitor_id": "50818",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "ريد أروس",
+       "played": 1,
+       "won": 1,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 1,
+       "goals_against": 0,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/24604",
+       "crest_source": "365scores",
+       "source_competitor_id": "24604",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "شباب بلوزداد",
+       "played": 1,
+       "won": 0,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 0,
+       "goals_against": 4,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8225",
+       "crest_source": "365scores",
+       "source_competitor_id": "8225",
+       "status": "single_source"
+      }
+     ],
+     "cross_check": [
+      {
+       "source": "ysscores",
+       "table": "match_table.json",
+       "ys_league_id": "9468",
+       "ys_table_name": "CAF Confed Cup",
+       "compared": 8,
+       "verified": 2,
+       "stale": 6,
+       "conflict": 0,
+       "unmatched": 4,
+       "note": "ysscores table 9468 (CAF Confed Cup): 8 rows compared, 2 agree on every column, 6 are a round apart (matches played differ, 365 kept), 0 disagree"
+      }
+     ],
+     "group_name_ar": "المجموعة ج"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة د",
+     "group_num": 4,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "الصفاقسي",
+       "played": 2,
+       "won": 2,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 5,
+       "goals_against": 1,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8232",
+       "crest_source": "365scores",
+       "source_competitor_id": "8232",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "اتحاد العاصمة",
+       "played": 2,
+       "won": 2,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 4,
+       "goals_against": 2,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/8220",
+       "crest_source": "365scores",
+       "source_competitor_id": "8220",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "بلاك بولز مابوتو",
+       "played": 2,
+       "won": 0,
+       "drawn": 0,
+       "lost": 2,
+       "goals_for": 2,
+       "goals_against": 4,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/71330",
+       "crest_source": "365scores",
+       "source_competitor_id": "71330",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "ريال باماكو",
+       "played": 2,
+       "won": 0,
+       "drawn": 0,
+       "lost": 2,
+       "goals_for": 1,
+       "goals_against": 5,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/18960",
+       "crest_source": "365scores",
+       "source_competitor_id": "18960",
+       "status": "single_source"
+      }
+     ],
+     "cross_check": [
+      {
+       "source": "ysscores",
+       "table": "match_table.json",
+       "ys_league_id": "9468",
+       "ys_table_name": "CAF Confed Cup",
+       "compared": 8,
+       "verified": 2,
+       "stale": 6,
+       "conflict": 0,
+       "unmatched": 4,
+       "note": "ysscores table 9468 (CAF Confed Cup): 8 rows compared, 2 agree on every column, 6 are a round apart (matches played differ, 365 kept), 0 disagree"
+      }
+     ],
+     "group_name_ar": "المجموعة د"
+    }
+   ],
+   "in_his_list": true,
+   "his_list_name": "كأس الكونفيدرالية",
+   "his_list_name_source": "his_list",
+   "rows_copied_from": "كأس الكونفدرالية الإفريقية",
+   "note": "كأس الكونفيدرالية is his list's own spelling for this competition, which this file keeps under كأس الكونفدرالية الإفريقية. The rows are that entry's own rows, carried here as well because the screen matches on the name and a key with no tables reads as \"no table available\" - it has no alias_of support (permanent exception, 2026-12-09)."
+  },
+  "مباراة ودية": {
+   "status": "no_table",
+   "reason": "this file has no table for this competition",
+   "tables": [],
+   "row_count": 0,
+   "in_his_list": true,
+   "his_list_name": "مباراة ودية",
+   "canonical_id": "name:مباراة ودية"
+  },
+  "كأس العالم تحت 17 سنة": {
+   "status": "alias",
+   "alias_of": "كأس العالم تحت 17",
+   "competition_id": "5582",
+   "canonical_id": "c365:5582",
+   "display_ar": "كأس العالم تحت 17",
+   "row_count": 48,
+   "tables": [
+    {
+     "kind": "group",
+     "name_ar": "المجموعة أ",
+     "group_num": 1,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "اليونان تحت 17",
+       "played": 3,
+       "won": 3,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 8,
+       "goals_against": 3,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5221",
+       "crest_source": "365scores",
+       "source_competitor_id": "5221",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "مصر تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 7,
+       "goals_against": 3,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/2330",
+       "crest_source": "365scores",
+       "source_competitor_id": "2330",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "قطر تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 0,
+       "lost": 2,
+       "goals_for": 3,
+       "goals_against": 6,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/23459",
+       "crest_source": "365scores",
+       "source_competitor_id": "23459",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "بنما تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 0,
+       "lost": 3,
+       "goals_for": 2,
+       "goals_against": 8,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/11236",
+       "crest_source": "365scores",
+       "source_competitor_id": "11236",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة أ"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ب",
+     "group_num": 2,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "كوريا الجنوبية تحت 17",
+       "played": 3,
+       "won": 3,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 12,
+       "goals_against": 2,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5287",
+       "crest_source": "365scores",
+       "source_competitor_id": "5287",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "أوغندا تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 6,
+       "goals_against": 3,
+       "points": 4,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/2337",
+       "crest_source": "365scores",
+       "source_competitor_id": "2337",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "الإكوادور تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 3,
+       "goals_against": 3,
+       "points": 4,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5276",
+       "crest_source": "365scores",
+       "source_competitor_id": "5276",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "كاليدونيا الجديدة تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 0,
+       "lost": 3,
+       "goals_for": 0,
+       "goals_against": 13,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/48897",
+       "crest_source": "365scores",
+       "source_competitor_id": "48897",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة ب"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ج",
+     "group_num": 3,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "أستراليا تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 2,
+       "lost": 0,
+       "goals_for": 4,
+       "goals_against": 2,
+       "points": 5,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5279",
+       "crest_source": "365scores",
+       "source_competitor_id": "5279",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "موزمبيق تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 7,
+       "goals_against": 4,
+       "points": 4,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/94966",
+       "crest_source": "365scores",
+       "source_competitor_id": "94966",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "الأرجنتين تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 5,
+       "goals_against": 6,
+       "points": 4,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5270",
+       "crest_source": "365scores",
+       "source_competitor_id": "5270",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "الدنمارك تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 2,
+       "lost": 1,
+       "goals_for": 3,
+       "goals_against": 7,
+       "points": 2,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5217",
+       "crest_source": "365scores",
+       "source_competitor_id": "5217",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة ج"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة د",
+     "group_num": 4,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "فرنسا تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 6,
+       "goals_against": 2,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5256",
+       "crest_source": "365scores",
+       "source_competitor_id": "5256",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "أوروغواي تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 7,
+       "goals_against": 6,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5274",
+       "crest_source": "365scores",
+       "source_competitor_id": "5274",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "السعودية تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 5,
+       "goals_against": 4,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5293",
+       "crest_source": "365scores",
+       "source_competitor_id": "5293",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "هايتي تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 0,
+       "lost": 3,
+       "goals_for": 3,
+       "goals_against": 9,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/48112",
+       "crest_source": "365scores",
+       "source_competitor_id": "48112",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة د"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ه",
+     "group_num": 5,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "إيطاليا تحت 17",
+       "played": 3,
+       "won": 3,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 11,
+       "goals_against": 2,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5259",
+       "crest_source": "365scores",
+       "source_competitor_id": "5259",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "كوت ديفوار تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 6,
+       "goals_against": 4,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/2324",
+       "crest_source": "365scores",
+       "source_competitor_id": "2324",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "أوزبكستان تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 0,
+       "lost": 2,
+       "goals_for": 8,
+       "goals_against": 7,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5291",
+       "crest_source": "365scores",
+       "source_competitor_id": "5291",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "جامايكا تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 0,
+       "lost": 3,
+       "goals_for": 3,
+       "goals_against": 15,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/11240",
+       "crest_source": "365scores",
+       "source_competitor_id": "11240",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة ه"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة و",
+     "group_num": 6,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "كرواتيا تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 1,
+       "lost": 0,
+       "goals_for": 12,
+       "goals_against": 1,
+       "points": 7,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5249",
+       "crest_source": "365scores",
+       "source_competitor_id": "5249",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "السنغال تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 2,
+       "lost": 0,
+       "goals_for": 11,
+       "goals_against": 2,
+       "points": 5,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/2332",
+       "crest_source": "365scores",
+       "source_competitor_id": "2332",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "طاجيكستان تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 6,
+       "goals_against": 8,
+       "points": 4,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/20553",
+       "crest_source": "365scores",
+       "source_competitor_id": "20553",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "كوبا تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 0,
+       "lost": 3,
+       "goals_for": 3,
+       "goals_against": 21,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/47539",
+       "crest_source": "365scores",
+       "source_competitor_id": "47539",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة و"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ز",
+     "group_num": 7,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "مالي تحت 17",
+       "played": 3,
+       "won": 3,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 7,
+       "goals_against": 1,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/2325",
+       "crest_source": "365scores",
+       "source_competitor_id": "2325",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "بلجيكا تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 10,
+       "goals_against": 4,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5243",
+       "crest_source": "365scores",
+       "source_competitor_id": "5243",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "فيتنام تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 1,
+       "lost": 2,
+       "goals_for": 5,
+       "goals_against": 8,
+       "points": 1,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/87205",
+       "crest_source": "365scores",
+       "source_competitor_id": "87205",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "نيوزيلندا تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 1,
+       "lost": 2,
+       "goals_for": 3,
+       "goals_against": 12,
+       "points": 1,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/11238",
+       "crest_source": "365scores",
+       "source_competitor_id": "11238",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة ز"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ح",
+     "group_num": 8,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "إسبانيا تحت 17",
+       "played": 3,
+       "won": 3,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 22,
+       "goals_against": 0,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5244",
+       "crest_source": "365scores",
+       "source_competitor_id": "5244",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "المغرب تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 8,
+       "goals_against": 4,
+       "points": 4,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/2320",
+       "crest_source": "365scores",
+       "source_competitor_id": "2320",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "الصين تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 10,
+       "goals_against": 7,
+       "points": 4,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5280",
+       "crest_source": "365scores",
+       "source_competitor_id": "5280",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "فيجي تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 0,
+       "lost": 3,
+       "goals_for": 0,
+       "goals_against": 29,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/88860",
+       "crest_source": "365scores",
+       "source_competitor_id": "88860",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة ح"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ط",
+     "group_num": 9,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "البرازيل تحت 17",
+       "played": 3,
+       "won": 3,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 6,
+       "goals_against": 1,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5271",
+       "crest_source": "365scores",
+       "source_competitor_id": "5271",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "أيرلندا تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 6,
+       "goals_against": 3,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5261",
+       "crest_source": "365scores",
+       "source_competitor_id": "5261",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "تنزانيا تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 1,
+       "lost": 2,
+       "goals_for": 3,
+       "goals_against": 6,
+       "points": 1,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/87547",
+       "crest_source": "365scores",
+       "source_competitor_id": "87547",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "كوستاريكا تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 1,
+       "lost": 2,
+       "goals_for": 2,
+       "goals_against": 7,
+       "points": 1,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/6146",
+       "crest_source": "365scores",
+       "source_competitor_id": "6146",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة ط"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ي",
+     "group_num": 10,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "تشيلي تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 6,
+       "goals_against": 4,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5275",
+       "crest_source": "365scores",
+       "source_competitor_id": "5275",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "الجزائر تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 5,
+       "goals_against": 5,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/2340",
+       "crest_source": "365scores",
+       "source_competitor_id": "2340",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "جمهورية الدومينيكان تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 1,
+       "lost": 1,
+       "goals_for": 3,
+       "goals_against": 3,
+       "points": 4,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/56580",
+       "crest_source": "365scores",
+       "source_competitor_id": "56580",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "مونتينيغرو تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 1,
+       "lost": 2,
+       "goals_for": 2,
+       "goals_against": 4,
+       "points": 1,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5260",
+       "crest_source": "365scores",
+       "source_competitor_id": "5260",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة ي"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ك",
+     "group_num": 11,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "المكسيك تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 1,
+       "lost": 0,
+       "goals_for": 5,
+       "goals_against": 0,
+       "points": 7,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/2336",
+       "crest_source": "365scores",
+       "source_competitor_id": "2336",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "فنزويلا تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 1,
+       "lost": 0,
+       "goals_for": 3,
+       "goals_against": 1,
+       "points": 7,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5273",
+       "crest_source": "365scores",
+       "source_competitor_id": "5273",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "رومانيا تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 0,
+       "lost": 2,
+       "goals_for": 3,
+       "goals_against": 3,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5255",
+       "crest_source": "365scores",
+       "source_competitor_id": "5255",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "الكاميرون تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 0,
+       "lost": 3,
+       "goals_for": 2,
+       "goals_against": 9,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/2328",
+       "crest_source": "365scores",
+       "source_competitor_id": "2328",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة ك"
+    },
+    {
+     "kind": "group",
+     "name_ar": "المجموعة ل",
+     "group_num": 12,
+     "row_count": 4,
+     "status": "single_source",
+     "rows": [
+      {
+       "rank": 1,
+       "name_ar": "صربيا تحت 17",
+       "played": 3,
+       "won": 3,
+       "drawn": 0,
+       "lost": 0,
+       "goals_for": 4,
+       "goals_against": 0,
+       "points": 9,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5254",
+       "crest_source": "365scores",
+       "source_competitor_id": "5254",
+       "status": "single_source"
+      },
+      {
+       "rank": 2,
+       "name_ar": "كولومبيا تحت 17",
+       "played": 3,
+       "won": 2,
+       "drawn": 0,
+       "lost": 1,
+       "goals_for": 4,
+       "goals_against": 2,
+       "points": 6,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5272",
+       "crest_source": "365scores",
+       "source_competitor_id": "5272",
+       "status": "single_source"
+      },
+      {
+       "rank": 3,
+       "name_ar": "اليابان تحت 17",
+       "played": 3,
+       "won": 1,
+       "drawn": 0,
+       "lost": 2,
+       "goals_for": 8,
+       "goals_against": 3,
+       "points": 3,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/5284",
+       "crest_source": "365scores",
+       "source_competitor_id": "5284",
+       "status": "single_source"
+      },
+      {
+       "rank": 4,
+       "name_ar": "هندوراس تحت 17",
+       "played": 3,
+       "won": 0,
+       "drawn": 0,
+       "lost": 3,
+       "goals_for": 0,
+       "goals_against": 11,
+       "points": 0,
+       "crest": "https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/15464",
+       "crest_source": "365scores",
+       "source_competitor_id": "15464",
+       "status": "single_source"
+      }
+     ],
+     "group_name_ar": "المجموعة ل"
+    }
+   ],
+   "in_his_list": true,
+   "his_list_name": "كأس العالم تحت 17 سنة",
+   "his_list_name_source": "his_list",
+   "rows_copied_from": "كأس العالم تحت 17",
+   "note": "كأس العالم تحت 17 سنة is his list's own spelling for this competition, which this file keeps under كأس العالم تحت 17. The rows are that entry's own rows, carried here as well because the screen matches on the name and a key with no tables reads as \"no table available\" - it has no alias_of support (permanent exception, 2026-12-09)."
   }
  }
 }

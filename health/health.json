@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-08T23:01:36Z",
- "commit": "2c57055a6944bfd3beec0414ca26784d3f0dd69e",
+ "generated_at": "2026-12-08T23:04:33Z",
+ "commit": "60c73ec8b4b1e4f8150b749aa30dd1c37e9e1839",
  "ref": "main",
  "ok": true,
  "summary": {
@@ -9,7 +9,7 @@
   "files_ok": 14,
   "files_failed": 6,
   "files_absent": 0,
-  "errors": 11,
+  "errors": 12,
   "warnings": 25,
   "regressions": 8,
   "reports": 31,
@@ -18,16 +18,17 @@
   "unclassified": []
  },
  "reasons": [
-  "match_center.json: score_source_url_mismatch - 31 (a row names one site and points at another)",
-  "match_center.json: photo - 4 (player photo is not a real http(s) URL or null)",
-  "match_center.json: goals_missing_ceiling_stale - 2 (the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit)",
+  "match_center.json: score_unlabelled - 29 (a row names no site for its value while its page belongs to one: the label is 'unstated' or generic, so a reader cannot tell which site the number came from)",
+  "match_center.json: photo_placeholder - 4 (a player photo points at the source's own stand-in image, so the screen draws a silhouette)",
+  "match_center.json: goals_missing_ceiling_stale - 2 (rows at fault: 0; recorded ceiling: 2; gap: 2 - lower GOALS_MISSING_CEILING to 0 in this commit)",
+  "match_center.json: score_source_url_wrong - 2 (a row names one site and points at another)",
   "match_stats.json: stats_kickoff_not_the_centre_kickoff - 2 (match_stats kickoff differs from match_center for the same key)",
   "expected_lineups.json: integer_range - 117 (score/minute/shirt is not an integer in range)",
   "expected_lineups.json: lineup_side_missing - 86 (lineup side is empty)",
   "match_details/index.json: placeholder - 220 (placeholder string where a value belongs)",
   "match_details/index.json: key_matches_content - 1 (per-match file(s) whose key claims one kickoff and whose kickoff_utc claims another: the file contradicts itself (1 file(s) across 1 key(s)))",
   "match_scorers.json: scorers_empty_no_reason - 28 (a published empty scorer list carries no reason for being empty: the row has to say what the source said (a note, or not_parsed), so an empty list is never read as 'nobody looked')",
-  "match_scorers.json: photo - 4 (player photo is not a real http(s) URL or null)",
+  "match_scorers.json: photo_placeholder - 4 (a player photo points at the source's own stand-in image, so the screen draws a silhouette)",
   "match_channels_names: channel_name_not_centre_name - 14 (a channel row prints a team name the centre does not print for that fixture, so the team name has two writers and the app shows whichever file it read last)",
   "match_stats.json: REGRESSION metric_worse - empty_stats_section 18.6% -> 26.6% with records 381 -> 444: 1 record(s) that were present and fine are defective now: 2027-01-07|20:00|ys:10260|ys:10261",
   "match_stats.json: REGRESSION metric_worse - stats_conflict_fields 1.3% -> 1.3% with records 381 -> 444: 3 record(s) that were present and fine are defective now: 2026-12-06|13:00|ys:7800|ys:4681, 2026-12-07|17:00|ys:4685|ys:1925, 2026-12-07|20:00|ys:10251|ys:8548",
@@ -37,32 +38,40 @@
   "match_scorers.json: REGRESSION metric_worse - scorer_name_unknown 0.0% -> 0.0% with records 394 -> 415: 18 record(s) that were present and fine are defective now: 2026-12-05|15:00|ys:8493|ys:10262, 2026-12-05|15:00|ys:9799|ys:8351, 2026-12-05|15:00|ys:9833|ys:10253, 2026-12-06|13:00|ys:1585|ys:4493, 2026-12-06|13:00|ys:316413|ys:102107, 2026-12-06|13:00|ys:9931|ys:9777 (+12 more)",
   "match_scorers.json: REGRESSION metric_worse - scorers_awaiting_parse 2.0% -> 9.4% with records 394 -> 415: 13 record(s) that were present and fine are defective now: 2026-12-01|18:30|ys:96925|ys:7732, 2026-12-01|19:45|ys:9823|ys:8177, 2026-12-01|20:00|ys:8554|ys:10268, 2026-12-02|15:00|ys:608449|ys:101752, 2026-12-02|19:00|ys:4032|ys:7854, 2026-12-02|19:00|ys:4033|ys:9869 (+7 more)",
   "match_scorers.json: REGRESSION metric_worse - scorer_name_ar_missing 0.0% -> 4.9% with records 394 -> 415: 18 record(s) that were present and fine are defective now: 2026-12-05|15:00|ys:8493|ys:10262, 2026-12-05|15:00|ys:9799|ys:8351, 2026-12-05|15:00|ys:9833|ys:10253, 2026-12-06|13:00|ys:1585|ys:4493, 2026-12-06|13:00|ys:316413|ys:102107, 2026-12-06|13:00|ys:9931|ys:9777 (+12 more)",
-  "match_details/index.json: field_rewrite_skipped - 32 (رايو فاييكانو x أتلتيك بلباو kept coaches (kickoff 2026-12-09T19:00Z); نابولي x كلوب بروج kept coaches.away.name_latin (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.away.source_kind (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.home.name_latin (kickoff 2026-12-08T20:00Z); فياريال x صباح باكو kept goals_witness.rule (kickoff 2026-12-08T17:45Z); فايكينج x فاينورد kept g)"
+  "match_details/index.json: field_rewrite_skipped - 34 (رايو فاييكانو x أتلتيك بلباو kept coaches (kickoff 2026-12-09T19:00Z); نابولي x كلوب بروج kept coaches.away.name_latin (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.away.source_kind (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.home.name_latin (kickoff 2026-12-08T20:00Z); فياريال x صباح باكو kept goals_witness.rule (kickoff 2026-12-08T17:45Z); فايكينج x فاينورد kept g)"
  ],
  "reason_fields": [
   {
    "file": "match_center.json",
-   "check": "score_source_url_mismatch",
-   "count": 31,
+   "check": "score_unlabelled",
+   "count": 29,
    "blocking": false,
-   "detail": "a row names one site and points at another",
-   "text": "match_center.json: score_source_url_mismatch - 31 (a row names one site and points at another)"
+   "detail": "a row names no site for its value while its page belongs to one: the label is 'unstated' or generic, so a reader cannot tell which site the number came from",
+   "text": "match_center.json: score_unlabelled - 29 (a row names no site for its value while its page belongs to one: the label is 'unstated' or generic, so a reader cannot tell which site the number came from)"
   },
   {
    "file": "match_center.json",
-   "check": "photo",
+   "check": "photo_placeholder",
    "count": 4,
    "blocking": false,
-   "detail": "player photo is not a real http(s) URL or null",
-   "text": "match_center.json: photo - 4 (player photo is not a real http(s) URL or null)"
+   "detail": "a player photo points at the source's own stand-in image, so the screen draws a silhouette",
+   "text": "match_center.json: photo_placeholder - 4 (a player photo points at the source's own stand-in image, so the screen draws a silhouette)"
   },
   {
    "file": "match_center.json",
    "check": "goals_missing_ceiling_stale",
    "count": 2,
    "blocking": false,
-   "detail": "the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit",
-   "text": "match_center.json: goals_missing_ceiling_stale - 2 (the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit)"
+   "detail": "rows at fault: 0; recorded ceiling: 2; gap: 2 - lower GOALS_MISSING_CEILING to 0 in this commit",
+   "text": "match_center.json: goals_missing_ceiling_stale - 2 (rows at fault: 0; recorded ceiling: 2; gap: 2 - lower GOALS_MISSING_CEILING to 0 in this commit)"
+  },
+  {
+   "file": "match_center.json",
+   "check": "score_source_url_wrong",
+   "count": 2,
+   "blocking": false,
+   "detail": "a row names one site and points at another",
+   "text": "match_center.json: score_source_url_wrong - 2 (a row names one site and points at another)"
   },
   {
    "file": "match_stats.json",
@@ -114,11 +123,11 @@
   },
   {
    "file": "match_scorers.json",
-   "check": "photo",
+   "check": "photo_placeholder",
    "count": 4,
    "blocking": false,
-   "detail": "player photo is not a real http(s) URL or null",
-   "text": "match_scorers.json: photo - 4 (player photo is not a real http(s) URL or null)"
+   "detail": "a player photo points at the source's own stand-in image, so the screen draws a silhouette",
+   "text": "match_scorers.json: photo_placeholder - 4 (a player photo points at the source's own stand-in image, so the screen draws a silhouette)"
   },
   {
    "file": "match_channels_names",
@@ -195,10 +204,10 @@
   {
    "file": "match_details/index.json",
    "check": "field_rewrite_skipped",
-   "count": 32,
+   "count": 34,
    "blocking": false,
    "detail": "the build declined to restate a field this cycle and the published value stands: رايو فاييكانو x أتلتيك بلباو kept coaches (kickoff 2026-12-09T19:00Z); نابولي x كلوب بروج kept coaches.away.name_latin (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.away.source_kind (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.home.name_latin (kickoff 2026-12-08T20:00Z); فياريال x صباح باكو kept goals_witness.rule (kickoff 2026-12-08T17:45Z); فايكينج x فاينورد kept g",
-   "text": "match_details/index.json: field_rewrite_skipped - 32 (رايو فاييكانو x أتلتيك بلباو kept coaches (kickoff 2026-12-09T19:00Z); نابولي x كلوب بروج kept coaches.away.name_latin (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.away.source_kind (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.home.name_latin (kickoff 2026-12-08T20:00Z); فياريال x صباح باكو kept goals_witness.rule (kickoff 2026-12-08T17:45Z); فايكينج x فاينورد kept g)"
+   "text": "match_details/index.json: field_rewrite_skipped - 34 (رايو فاييكانو x أتلتيك بلباو kept coaches (kickoff 2026-12-09T19:00Z); نابولي x كلوب بروج kept coaches.away.name_latin (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.away.source_kind (kickoff 2026-12-08T20:00Z); نابولي x كلوب بروج kept coaches.home.name_latin (kickoff 2026-12-08T20:00Z); فياريال x صباح باكو kept goals_witness.rule (kickoff 2026-12-08T17:45Z); فايكينج x فاينورد kept g)"
   }
  ],
  "regressions": [
@@ -301,7 +310,7 @@
   },
   {
    "check": "field_dropped_explained",
-   "detail": "644 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | removed_unwitnessed 244 (2026-12-01|12:15|ys:165228|ys:133900 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-08|20:00|ys:10260|ys:178475 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | stopped_unproven 341 (2026-12-01|12:15|ys:165228|ys:133900 lost goals_witness.rule: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-01|12:15|ys:165228|ys:133900 lost goals_witness.state: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the previous build published this field and this cycle read no source that states it 8 (2026-12-06|15:30|ys:7730|ys:10179 lost goals_witness.rule: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-06|15:30|ys:7730|ys:10179 lost goals_witness.state: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (lineup file) do not state first_read at all 11 (2026-12-08|18:00|ys:101766|ys:101754 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-08|19:45|ys:10003|ys:8559 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (no source at all) do not state first_read at all 37 (2026-12-27|18:00|ys:101754|ys:687954 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-27|18:00|ys:797212|ys:101762 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it)",
+   "detail": "648 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | removed_unwitnessed 246 (2026-12-01|12:15|ys:165228|ys:133900 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-08|20:00|ys:10260|ys:178475 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | stopped_unproven 343 (2026-12-01|12:15|ys:165228|ys:133900 lost goals_witness.rule: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-01|12:15|ys:165228|ys:133900 lost goals_witness.state: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the previous build published this field and this cycle read no source that states it 8 (2026-12-06|15:30|ys:7730|ys:10179 lost goals_witness.rule: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-06|15:30|ys:7730|ys:10179 lost goals_witness.state: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (lineup file) do not state first_read at all 11 (2026-12-08|18:00|ys:101766|ys:101754 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-08|19:45|ys:10003|ys:8559 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (no source at all) do not state first_read at all 37 (2026-12-27|18:00|ys:101754|ys:687954 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-27|18:00|ys:797212|ys:101762 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it)",
    "file": "match_details/index.json"
   },
   {
@@ -404,8 +413,8 @@
   "check": "match_details_baseline",
   "baseline": "data/match_details_baseline_2026-12-07.json",
   "baseline_sha256": "f7e28b4f49d4af4f7afd1040f0ce5f51adab733bea2418d5b49d04c777aa1686",
-  "served_sha256": "1ca34ab4f9c044907465c758dce94b30ccb267905d448401f55df02fd860d535",
-  "served_updated_at": "2026-12-08T22:32:06Z",
+  "served_sha256": "b3e74f6c9b01730e4a9ef145202c7bb38d22f92e70cba38d4c52431837eac5d8",
+  "served_updated_at": "2026-12-08T23:01:26Z",
   "down": {
    "goals": [
     {
@@ -4897,6 +4906,13 @@
      "window": "live"
     },
     {
+     "key": "2026-12-08|20:00|ys:8634|ys:8456",
+     "fixture": "برشلونة x مانشستر سيتي",
+     "kickoff_utc": "2026-12-08T20:00Z",
+     "kickoff_cairo": "2026-12-08T22:00",
+     "window": "live"
+    },
+    {
      "key": "2027-01-05|15:00|ys:178268|ys:101745",
      "fixture": "الجونة x الأهلي المصري",
      "kickoff_utc": "2027-01-05T15:00Z",
@@ -6341,6 +6357,13 @@
      "window": "live"
     },
     {
+     "key": "2026-12-08|20:00|ys:8634|ys:8456",
+     "fixture": "برشلونة x مانشستر سيتي",
+     "kickoff_utc": "2026-12-08T20:00Z",
+     "kickoff_cairo": "2026-12-08T22:00",
+     "window": "live"
+    },
+    {
      "key": "2027-01-05|15:00|ys:178268|ys:101745",
      "fixture": "الجونة x الأهلي المصري",
      "kickoff_utc": "2027-01-05T15:00Z",
@@ -6767,20 +6790,6 @@
      "kickoff_utc": "2026-12-07T16:00Z",
      "kickoff_cairo": "2026-12-07T18:00",
      "window": "finished"
-    },
-    {
-     "key": "2026-12-07|19:45|ys:8535|ys:8529",
-     "fixture": "فيورنتينا x كالياري",
-     "kickoff_utc": "2026-12-07T19:45Z",
-     "kickoff_cairo": "2026-12-07T21:45",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-07|20:00|ys:8302|ys:9864",
-     "fixture": "إشبيلية x مالقا",
-     "kickoff_utc": "2026-12-07T20:00Z",
-     "kickoff_cairo": "2026-12-07T22:00",
-     "window": "finished"
     }
    ],
    "venue.name_latin": [
@@ -6836,19 +6845,14 @@
    ],
    "coaches.away.name_latin": [
     {
-     "key": "2026-12-07|19:45|ys:8535|ys:8529",
-     "fixture": "فيورنتينا x كالياري",
-     "kickoff_utc": "2026-12-07T19:45Z",
-     "kickoff_cairo": "2026-12-07T21:45",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-07|20:00|ys:8302|ys:9864",
-     "fixture": "إشبيلية x مالقا",
-     "kickoff_utc": "2026-12-07T20:00Z",
-     "kickoff_cairo": "2026-12-07T22:00",
-     "window": "finished"
-    },
+     "key": "2026-12-08|20:00|ys:9875|ys:8342",
+     "fixture": "نابولي x كلوب بروج",
+     "kickoff_utc": "2026-12-08T20:00Z",
+     "kickoff_cairo": "2026-12-08T22:00",
+     "window": "live"
+    }
+   ],
+   "coaches.away.source_kind": [
     {
      "key": "2026-12-08|20:00|ys:9875|ys:8342",
      "fixture": "نابولي x كلوب بروج",
@@ -6858,29 +6862,6 @@
     }
    ],
    "coaches.home.name_latin": [
-    {
-     "key": "2026-12-07|19:45|ys:8535|ys:8529",
-     "fixture": "فيورنتينا x كالياري",
-     "kickoff_utc": "2026-12-07T19:45Z",
-     "kickoff_cairo": "2026-12-07T21:45",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-07|20:00|ys:8302|ys:9864",
-     "fixture": "إشبيلية x مالقا",
-     "kickoff_utc": "2026-12-07T20:00Z",
-     "kickoff_cairo": "2026-12-07T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-08|20:00|ys:9875|ys:8342",
-     "fixture": "نابولي x كلوب بروج",
-     "kickoff_utc": "2026-12-08T20:00Z",
-     "kickoff_cairo": "2026-12-08T22:00",
-     "window": "live"
-    }
-   ],
-   "coaches.away.source_kind": [
     {
      "key": "2026-12-08|20:00|ys:9875|ys:8342",
      "fixture": "نابولي x كلوب بروج",
@@ -6985,9 +6966,9 @@
    },
    "errors": [
     {
-     "check": "photo",
+     "check": "photo_placeholder",
      "count": 4,
-     "detail": "player photo is not a real http(s) URL or null",
+     "detail": "a player photo points at the source's own stand-in image, so the screen draws a silhouette",
      "sample": [
       [
        "2026-12-04|12:30|ys:1413128|ys:1229450",
@@ -7014,19 +6995,28 @@
     {
      "check": "goals_missing_ceiling_stale",
      "count": 2,
-     "detail": "the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit",
+     "detail": "rows at fault: 0; recorded ceiling: 2; gap: 2 - lower GOALS_MISSING_CEILING to 0 in this commit",
      "sample": []
     },
     {
-     "check": "score_source_url_mismatch",
-     "count": 31,
-     "detail": "a row names one site and points at another",
+     "check": "score_unlabelled",
+     "count": 29,
+     "detail": "a row names no site for its value while its page belongs to one: the label is 'unstated' or generic, so a reader cannot tell which site the number came from",
      "sample": [
       "2026-12-08|20:00|ys:10260|ys:178475 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
       "2026-12-08|15:00|ys:101747|ys:205190 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
       "2026-12-08|15:00|ys:687954|ys:178268 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
       "2026-12-08|18:00|ys:608449|ys:101757 says live-lane/unstated, source_url is ysscores and no source_url_source says so",
       "2026-12-08|17:45|ys:8478|ys:10235 says live-lane/unstated, source_url is ysscores and no source_url_source says so"
+     ]
+    },
+    {
+     "check": "score_source_url_wrong",
+     "count": 2,
+     "detail": "a row names one site and points at another",
+     "sample": [
+      "2026-12-08|12:15|ys:150413|ys:1017726 says source_url_source 365scores, source_url is ysscores",
+      "2026-12-08|12:20|ys:1115133|ys:1652183 says source_url_source 365scores, source_url is ysscores"
      ]
     }
    ],
@@ -7180,7 +7170,7 @@
    "content": "e8e9b7dac820fd05206e5781b5ca425ea30a2f093290333f8b1241e61f4fdac6",
    "stamp": "2026-12-08T21:40:15Z",
    "stamp_field": "updated_at",
-   "age_minutes": 81.3,
+   "age_minutes": 84.3,
    "coverage_records": 425,
    "content_records": 424,
    "content_fields": {
@@ -7191,7 +7181,8 @@
    "complete_ratio": 0.9412,
    "photos": {
     "checked": 1062,
-    "bad": 4
+    "invalid": 0,
+    "placeholder": 4
    },
    "crest_sample": {
     "checked": 0,
@@ -7342,7 +7333,7 @@
    "content": "f7f8e40255fe4c5014261ffffffa41d042ee19ec593310c1e13d8e9b64d8d5bd",
    "stamp": "2026-12-08T22:11:59Z",
    "stamp_field": "updated_at",
-   "age_minutes": 49.6,
+   "age_minutes": 52.5,
    "coverage_records": 444,
    "content_records": 444,
    "content_fields": {
@@ -7355,7 +7346,8 @@
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -7465,7 +7457,7 @@
    "content": "86a9a24d5a1bd7583edb83de81812b496bde68f2363d3c4d54baa1e8b1818fdc",
    "stamp": "2026-12-08T22:44:30+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 17.0,
+   "age_minutes": 20.0,
    "coverage_records": 328,
    "content_records": 328,
    "content_fields": {
@@ -7475,7 +7467,8 @@
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -7521,8 +7514,8 @@
    "content": "a9219b2f3733244ce23f7d2c6d44cee38f8778861ea30dd67a66f18b21026c70",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 2258.0,
-   "age_unproven": 2258,
+   "age_minutes": 2260.9,
+   "age_unproven": 2261,
    "coverage_records": 495,
    "content_records": 495,
    "content_fields": {
@@ -7532,7 +7525,8 @@
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 10,
@@ -7575,7 +7569,7 @@
    "content": "6bf1460f5be1b622e18b7882824521ce9a31e6b15e87472cafa8d3aefd1c3e09",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 3106.7,
+   "age_minutes": 3109.6,
    "coverage_records": 742,
    "content_records": 742,
    "content_fields": {
@@ -7586,7 +7580,8 @@
    "complete_ratio": 0.942,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 10,
@@ -7631,18 +7626,18 @@
    "errors": [],
    "warnings": [],
    "bytes": 2499008,
-   "sha256": "05c6760507c3accda7417a2d2773cb1ffeb0af67ee2fd0f942bf5103f4003dc8",
-   "canon": "4c8452ecc8d504603d60c33b8153823f20741ac47a354d7543065282be19f3a4",
-   "source_stamp": "2026-12-08T22:58:05Z",
+   "sha256": "8b13cd04e1b93f6009709eaea950f55481ade5e678448914a83474173f868674",
+   "canon": "fe51f06aecbecd09acd8908b29d8005ae5524b0a4917c5a0dd0d41b609f49994",
+   "source_stamp": "2026-12-08T23:01:05Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T22:58:05Z",
-    "generated_utc": "2026-12-08T22:58:05.279Z"
+    "updated_at": "2026-12-08T23:01:05Z",
+    "generated_utc": "2026-12-08T23:01:05.166Z"
    },
-   "content": "5bc912a1fc3af1726527eaa4c1deba15a31326e37a2f87ef3a6c1d733d2508d3",
-   "stamp": "2026-12-08T22:58:05Z",
+   "content": "3d42beba498ea4bb73301f6c0b894211c65c3fe87e3f71fdbc92ef15288c6ddd",
+   "stamp": "2026-12-08T23:01:05Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3.5,
+   "age_minutes": 3.4,
    "coverage_records": 380,
    "content_records": 203,
    "content_fields": {
@@ -7654,7 +7649,8 @@
    "clock_field": "minute",
    "photos": {
     "checked": 5615,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -7681,15 +7677,15 @@
    },
    "metrics": {
     "title_truncated": {
-     "count": 14,
-     "ratio": 0.0583,
+     "count": 17,
+     "ratio": 0.0708,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "rows": [
+      "10f107ac544d",
+      "3dcf1a2e545d",
+      "1519d03768d2",
       "5101aebc11ef",
-      "b3b0cf102a74",
-      "51518880e7a3",
-      "84ba0b345e4a",
-      "2a597bb99aca"
+      "b3b0cf102a74"
      ]
     }
    },
@@ -7697,9 +7693,21 @@
    "warnings": [
     {
      "check": "title_truncated",
-     "count": 14,
+     "count": 17,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "sample": [
+      [
+       "10f107ac544d",
+       "ل40 مع مانشستر سيتي في دوري أبطال اوروبا أوروبا..."
+      ],
+      [
+       "3dcf1a2e545d",
+       "س سان جيرمان يسجّل في 2026/27 في جميع المسابقات..."
+      ],
+      [
+       "1519d03768d2",
+       " أول 20 مباراة لبرشلونة في موسم منذ ليونيل ميسي..."
+      ],
       [
        "5101aebc11ef",
        "سان جيرمان الرقم القياسي المسجل باسم ريال مدريد..."
@@ -7707,36 +7715,24 @@
       [
        "b3b0cf102a74",
        "قبل أهدافًا في آخر 17 مباراة له بجميع المسابقات..."
-      ],
-      [
-       "51518880e7a3",
-       "يزية في المسابقات الأوروبية، وتعرض لهزيمتين فقط..."
-      ],
-      [
-       "84ba0b345e4a",
-       "ون بشكل رائع ويعملون على مشروعهم منذ فترة طويلة..."
-      ],
-      [
-       "2a597bb99aca",
-       "لمسافة؟ لا أعلم، ربما أملك ثلاث أو أربع بطاريات..."
       ]
      ]
     }
    ],
-   "bytes": 190178,
-   "sha256": "3d9e40882a0f7d37ca74f8ad1df6505f2a956bc79e568ef77db13ef7594f8ff8",
-   "canon": "81038f3673e5ad0a53e58341e08522103013ba5ba966c41f954694317f6a1af2",
-   "source_stamp": "2026-12-08T22:57:31Z",
+   "bytes": 192622,
+   "sha256": "83ee87a4d95dfb0f8f2285a5e6e3a96436922225550d64c2b53bb0e7cb032b8d",
+   "canon": "2e0349310f11387083db0de14846dac2791ffccc2083ee99d8f9b01eb5ebcbe8",
+   "source_stamp": "2026-12-08T23:03:07Z",
    "merged_keys": 0,
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-08T22:57:31Z",
-    "refreshed_at": "2026-12-08T22:57:31Z"
+    "updated_at": "2026-12-08T23:03:07Z",
+    "refreshed_at": "2026-12-08T23:03:07Z"
    },
-   "content": "a6b8b6e1cb00876f1b2611418e09f55a579fa5c15587e7cd8af1c56a9f412331",
-   "stamp": "2026-12-08T22:57:31Z",
+   "content": "204afd4c4fb0ca43fdd14942d41511e2323337a3ac06227c80df212a5a9c039f",
+   "stamp": "2026-12-08T23:03:07Z",
    "stamp_field": "updated_at",
-   "age_minutes": 4.0,
+   "age_minutes": 1.4,
    "coverage_records": 240,
    "content_records": 240,
    "content_fields": {
@@ -7746,7 +7742,8 @@
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -7789,7 +7786,7 @@
    "content": "26922f472e321ddd925ebdb8f240ed5af73d349af37dbd6d86a37b3640898ff1",
    "stamp": "2026-12-08T22:26:01Z",
    "stamp_field": "updated_at",
-   "age_minutes": 35.5,
+   "age_minutes": 38.5,
    "coverage_records": 3921,
    "content_records": 3921,
    "content_fields": {
@@ -7800,7 +7797,8 @@
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -7844,7 +7842,7 @@
    "content": "de658236d76f921c5abf4cac2032e67e86644b61e2a1371a0c165f0dd1c24302",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1558.8,
+   "age_minutes": 1561.8,
    "coverage_records": 70,
    "content_records": 66,
    "content_fields": {
@@ -7855,7 +7853,8 @@
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -7955,7 +7954,7 @@
    "content": "4a7e0f10049754cfc9782248b13424f0b68b673c6186d69de9d0f50195719238",
    "stamp": "2026-12-08T21:44:01Z",
    "stamp_field": "updated_at",
-   "age_minutes": 77.5,
+   "age_minutes": 80.5,
    "coverage_records": 108,
    "content_records": 65,
    "content_fields": {
@@ -7965,7 +7964,8 @@
    "complete_ratio": 0.6019,
    "photos": {
     "checked": 2743,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -8233,18 +8233,18 @@
      ]
     }
    ],
-   "bytes": 1725143,
-   "sha256": "1ca34ab4f9c044907465c758dce94b30ccb267905d448401f55df02fd860d535",
-   "canon": "e48ef203e2d1b1c4e6b9117f056609df11ac04c0ef2a8e73f409af501f31ead2",
-   "source_stamp": "2026-12-08T22:32:06Z",
+   "bytes": 1725189,
+   "sha256": "b3e74f6c9b01730e4a9ef145202c7bb38d22f92e70cba38d4c52431837eac5d8",
+   "canon": "60616ac40c820653c06b621cda4d48eb1046e37dc66d96b8f6cad71f5caad51b",
+   "source_stamp": "2026-12-08T23:01:26Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T22:32:06Z"
+    "updated_at": "2026-12-08T23:01:26Z"
    },
-   "content": "274af1978b58c0298c58fc7471b2bf927b9777528a4e8966490be0eab5cd32b3",
-   "stamp": "2026-12-08T22:32:06Z",
+   "content": "b4b2fd3aface68b97bf49fb3c8ba8cca48cd5cb658aa9978affb6381e0f43cf9",
+   "stamp": "2026-12-08T23:01:26Z",
    "stamp_field": "updated_at",
-   "age_minutes": 29.4,
+   "age_minutes": 3.1,
    "coverage_records": 916,
    "content_records": 916,
    "content_fields": {
@@ -8255,7 +8255,8 @@
    "complete_ratio": 0.9967,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -8265,7 +8266,7 @@
    "reports": [
     {
      "check": "field_dropped_explained",
-     "detail": "644 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | removed_unwitnessed 244 (2026-12-01|12:15|ys:165228|ys:133900 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-08|20:00|ys:10260|ys:178475 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | stopped_unproven 341 (2026-12-01|12:15|ys:165228|ys:133900 lost goals_witness.rule: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-01|12:15|ys:165228|ys:133900 lost goals_witness.state: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the previous build published this field and this cycle read no source that states it 8 (2026-12-06|15:30|ys:7730|ys:10179 lost goals_witness.rule: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-06|15:30|ys:7730|ys:10179 lost goals_witness.state: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (lineup file) do not state first_read at all 11 (2026-12-08|18:00|ys:101766|ys:101754 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-08|19:45|ys:10003|ys:8559 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (no source at all) do not state first_read at all 37 (2026-12-27|18:00|ys:101754|ys:687954 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-27|18:00|ys:797212|ys:101762 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it)",
+     "detail": "648 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | removed_unwitnessed 246 (2026-12-01|12:15|ys:165228|ys:133900 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-08|20:00|ys:10260|ys:178475 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | stopped_unproven 343 (2026-12-01|12:15|ys:165228|ys:133900 lost goals_witness.rule: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-01|12:15|ys:165228|ys:133900 lost goals_witness.state: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the previous build published this field and this cycle read no source that states it 8 (2026-12-06|15:30|ys:7730|ys:10179 lost goals_witness.rule: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-06|15:30|ys:7730|ys:10179 lost goals_witness.state: this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (lineup file) do not state first_read at all 11 (2026-12-08|18:00|ys:101766|ys:101754 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-08|19:45|ys:10003|ys:8559 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (no source at all) do not state first_read at all 37 (2026-12-27|18:00|ys:101754|ys:687954 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it; 2026-12-27|18:00|ys:797212|ys:101762 lost first_read.why: this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it)",
      "file": "match_details/index.json"
     }
    ]
@@ -8346,7 +8347,7 @@
    "content": "094268ea9993f0efb680f010f302ca6adedeadaf7fc6af802e10bb73cef439f1",
    "stamp": "2026-12-08T22:26:01Z",
    "stamp_field": "updated_at",
-   "age_minutes": 35.5,
+   "age_minutes": 38.5,
    "coverage_records": 95,
    "content_records": 60,
    "content_fields": {
@@ -8357,7 +8358,8 @@
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 10,
@@ -8414,7 +8416,7 @@
    "content": "99e60d16f93f92b358391be59ab41692f6569b6fc5f353c4d9bb8fd76127f94b",
    "stamp": "2026-12-08T22:27:45Z",
    "stamp_field": "updated_at",
-   "age_minutes": 33.8,
+   "age_minutes": 36.8,
    "coverage_records": 45,
    "content_records": 42,
    "content_fields": {
@@ -8425,7 +8427,8 @@
    "complete_ratio": 0.9111,
    "photos": {
     "checked": 1347,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -8469,8 +8472,8 @@
    "content": "818ce2224b123a5e4a80838eaef632ad2470ed483c0df9f17c5b0608e1fda08f",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 3106.7,
-   "age_unproven": 3107,
+   "age_minutes": 3109.6,
+   "age_unproven": 3110,
    "coverage_records": 35,
    "content_records": 35,
    "content_fields": {
@@ -8481,7 +8484,8 @@
    "complete_ratio": 1.0,
    "photos": {
     "checked": 0,
-    "bad": 0
+    "invalid": 0,
+    "placeholder": 0
    },
    "crest_sample": {
     "checked": 0,
@@ -8558,9 +8562,9 @@
    },
    "errors": [
     {
-     "check": "photo",
+     "check": "photo_placeholder",
      "count": 4,
-     "detail": "player photo is not a real http(s) URL or null",
+     "detail": "a player photo points at the source's own stand-in image, so the screen draws a silhouette",
      "sample": [
       [
        "2026-12-04|12:30|ys:1413128|ys:1229450",
@@ -8708,7 +8712,7 @@
    "content": "9d026aa257d7d1032cb6134e6048eb8f25894785517616b3ec68737af06cf0c1",
    "stamp": "2026-12-08T21:33:31Z",
    "stamp_field": "updated_at",
-   "age_minutes": 88.0,
+   "age_minutes": 91.0,
    "coverage_records": 415,
    "content_records": 387,
    "content_fields": {
@@ -8718,7 +8722,8 @@
    "complete_ratio": 0.9976,
    "photos": {
     "checked": 1030,
-    "bad": 4
+    "invalid": 0,
+    "placeholder": 4
    },
    "crest_sample": {
     "checked": 0,
@@ -8841,16 +8846,5 @@
    "match_channels_entries"
   ]
  },
- "history_kept": 50,
- "commentator_reads": {
-  "generated_at": "2026-12-08T22:57:50Z",
-  "reason_rows_without_in_window_read": 71,
-  "reference": 71,
-  "in_window_share": null,
-  "reads": 0,
-  "reads_in_window": 0,
-  "unsupported_by_reason": {
-   "not_read_in_window": 71
-  }
- }
+ "history_kept": 50
 }

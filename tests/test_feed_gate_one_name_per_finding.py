@@ -66,5 +66,30 @@ class ScoreProvenanceIsTwoFindings(unittest.TestCase):
         self.assertNotIn('score_source_url_mismatch', checks_of(res))
 
 
+class AnEnumStateIsNotAPlaceholder(unittest.TestCase):
+    """Owner 2026-12-09 (parent): "الحقل الواحد بيتعدّ في ملف ومش بيتعدّ في التاني" - `score` and `goals_witness`
+    were counted as stand-in text in the details index and excluded in the centre. A value that says "there is no
+    source" is a state the file chose to write, not a placeholder somebody forgot to fill."""
+
+    def _hygiene(self, row, file='match_details/index.json'):
+        res = empty_res()
+        V.check_text_hygiene(res, [('k', row)], V.SPECS[file])
+        return checks_of(res)
+
+    def test_the_no_source_state_is_a_state_in_the_details_index(self):
+        row = {'status': 'finished', 'score': {'home': 1, 'away': 0, 'source': 'none'},
+               'goals_witness': 'none'}
+        self.assertEqual({}, self._hygiene(row))
+
+    def test_a_real_placeholder_in_a_value_field_is_still_counted(self):
+        row = {'status': 'finished', 'venue': {'name_ar': '\u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641'}}
+        self.assertEqual({'placeholder': 1}, self._hygiene(row))
+
+    def test_the_two_files_hold_the_field_to_the_same_rule(self):
+        row = {'status': 'finished', 'score': {'home': 1, 'away': 0, 'source': 'none'}}
+        self.assertEqual({}, self._hygiene(row, 'match_center.json'))
+        self.assertEqual({}, self._hygiene(row, 'match_details/index.json'))
+
+
 if __name__ == '__main__':
     unittest.main()

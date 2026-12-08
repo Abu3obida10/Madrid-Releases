@@ -224,7 +224,10 @@ SPECS = {
         "key_fields": ["competition_ar", "has", "absent"],
         "free_text": ["note", "absent"],   # absent holds reason codes, not values
         "enum": {"status"},
-        "enum_paths": ["has", "counts", "source_publication"],
+        # Owner 2026-12-09 (parent): `score` and `goals_witness` are the same vocabularies the centre excludes, and
+        # they were counted as placeholders here and not there - one field under two rule-sets. A state that says
+        # "there is no source" is a state, not stand-in text.
+        "enum_paths": ["has", "counts", "source_publication", "score", "goals_witness"],
         "kickoff_fields": ["kickoff_utc"],
         "max_age_min": 240,
     },
@@ -535,7 +538,7 @@ REPORTING_CHECKS = frozenset({
     "kickoff_date_outside_window", "kickoff_date_window_missing", "legacy_key_crosslink",
     "legacy_key_other_date", "legacy_key_time_differs", "lineup_side_missing",
     "live_fixture_field_dropped", "match_details_baseline", "metric_worse", "name_missing",
-    "name_source_url", "not_probed", "past_match_without_channel", "past_match_without_score",
+    "name_source_url", "not_probed_this_cycle", "past_match_without_channel", "past_match_without_score",
     "photo_url_invalid", "photo_placeholder", "placeholder", "played_arithmetic", "points_arithmetic",
     "rank_sequence",
     "referee_missing", "round_missing", "satellite_norad", "satellite_position",
@@ -1839,14 +1842,12 @@ def check_match_details(res, rows, ctx):
     for key, r in rows:
         has = r.get("has") or {}
         absent = r.get("absent") or {}
-        # 2026-12-08 (parent): `probed` changed meaning to "a page was read for this row in this cycle", so a row
-        # carried forward from the last build reports False and would be accused of never having been read. The
-        # question this metric asks is "was a page ever read", and the index states that as `probed_ever`; `probed`
-        # stays the fallback for a file that does not carry it yet, so this reads the same on old files.
-        ever = r.get("probed_ever")
-        if ever is None:
-            ever = r.get("probed")
-        if not ever:
+        # Owner 2026-12-09 (parent): the name said "ever" and the number counted "this cycle", which is the defect
+        # this audit is about - a name that lies about its own subject. The metric is now named for what it measures.
+        # `probed_ever` is not written by build_match_details_feed.py at all (0 of 916 index rows carry it), so
+        # reading it as a preference would make this number change meaning the day the builder starts writing it.
+        # `probed_ever` is a separate item at that builder's owner; this metric's subject is this cycle.
+        if not r.get("probed"):
             not_probed.append((key, r.get("status")))
         for f in missing:
             if not has.get(f):
@@ -1855,8 +1856,8 @@ def check_match_details(res, rows, ctx):
             if v is True and f in absent:
                 contradiction.append((key, f, absent.get(f)))
     n = len(rows)
-    add_metric(res, "not_probed", len(not_probed), n,
-               "no source page was ever read for this match", not_probed)
+    add_metric(res, "not_probed_this_cycle", len(not_probed), n,
+               "no source page was read in this cycle", not_probed)
     for f, lst in missing.items():
         add_metric(res, f + "_missing", len(lst), n, "details screen has no " + f, lst)
     # The same counter as the centre's: the details index nulled the status of live matches on 2026-12-07
@@ -3807,7 +3808,7 @@ def compare_match_details(directory, now):
     base_probed = base_counts.get("probed")
     base_not_probed = ((base.get("entries") or len(base_rows)) - base_probed
                        if isinstance(base_probed, int) else None)
-    lines.append("match_details baseline: not_probed %d of %d rows now (baseline %s)"
+    lines.append("match_details baseline: not_probed_this_cycle %d of %d rows now (baseline %s)"
                  % (block["not_probed"]["count"], len(matches),
                     base_not_probed if base_not_probed is not None else "not recorded"))
     if conflicts_up:

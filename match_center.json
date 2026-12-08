@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T10:52:10Z",
+ "updated_at": "2026-12-08T10:55:15Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -141,9 +141,9 @@
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "الأهلي",
-   "home_ar_qualified_reason": "generated from the country the club page states (مصر)"
+   "home_ar_qualified_reason": "generated from the country the club page states (مصر)",
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-01|10:00|ys:8699|ys:614354",
@@ -2093,8 +2093,8 @@
    "channel_ar_previous": "On Sport Max",
    "channel_as_listed": "On Sport Max",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -2794,8 +2794,8 @@
    "channel_ar_previous": "أبوظبي HD2",
    "channel_as_listed": "أبوظبي HD2",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -2964,8 +2964,8 @@
    "channel_ar_previous": "أبوظبي HD1",
    "channel_as_listed": "أبوظبي HD1",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -3127,8 +3127,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -3482,8 +3482,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -3680,6 +3680,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6757994/SD-Huesca-vs-Girona-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -3831,6 +3835,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6757981/Albacete-Balompié-vs-UD-Las-Palmas",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -4163,6 +4171,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6757998/SD-Ponferradina-vs-FC-Andorra",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -4327,8 +4339,8 @@
    "channel_ar_previous": "أبوظبي HD1",
    "channel_as_listed": "أبوظبي HD1",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -4496,8 +4508,8 @@
    "channel_ar_previous": "أبوظبي HD2",
    "channel_as_listed": "أبوظبي HD2",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -4814,8 +4826,8 @@
    "channel_ar_previous": "MBC Action",
    "channel_as_listed": "MBC Action",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -4977,8 +4989,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -5176,8 +5188,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -5384,8 +5396,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -5546,8 +5558,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -5721,8 +5733,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -6516,8 +6528,8 @@
    "channel_ar_previous": "On Sport Max",
    "channel_as_listed": "On Sport Max",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -6678,8 +6690,8 @@
    "channel_ar_previous": "On Sport Plus",
    "channel_as_listed": "On Sport Plus",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -7244,6 +7256,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6757990/AD-Ceuta-FC-vs-Cádiz-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -7533,8 +7549,8 @@
    "channel_ar_previous": "On Sport Max",
    "channel_as_listed": "On Sport Max",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -7746,8 +7762,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -7904,8 +7920,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -8199,8 +8215,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -8395,6 +8411,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6757992/CD-Eldense-vs-CD-Tenerife",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -8592,6 +8612,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6757996/CD-Mirandés-vs-CD-Leganés",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -8742,6 +8766,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6758003/CE-Sabadell-FC-vs-Sporting-Gijón",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -8898,6 +8926,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6757991/Cultural-Leonesa-vs-CD-Castellón",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -9036,6 +9068,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6758007/Zamora-CF-vs-Real-Valladolid-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -10021,8 +10057,8 @@
    "channel_ar_previous": "أبوظبي HD1",
    "channel_as_listed": "أبوظبي HD1",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -10222,6 +10258,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5793992/Rangers-FC-vs-Dundee-United-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -10534,6 +10574,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6758000/CF-Rayo-Majadahonda-vs-RCD-Mallorca",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -10666,8 +10710,8 @@
    "channel_ar_previous": "MBC Action",
    "channel_as_listed": "MBC Action",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -10835,8 +10879,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -10996,8 +11040,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -12039,6 +12083,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6667260/CA-Boca-Juniors-vs-Club-Atlético-Platense",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -12191,6 +12239,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5103737/Sociedade-Esportiva-Palmeiras-vs-Coritiba-Foot-Ball-Club",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -13286,7 +13338,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5963610/Kahraba-Ismailia-vs-Harras-El-Hodoud",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "الكهرباء",
    "home_ar_qualified_reason": "the club page prints this qualified name (مصر)",
    "name_correction_notes": [
@@ -13297,7 +13348,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (مصر); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-03|12:30|ys:178269|ys:316469",
@@ -13412,8 +13464,8 @@
    "channel_ar_previous": "On Sport Plus",
    "channel_as_listed": "On Sport Plus",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -13682,7 +13734,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5963613/Team-Football-Club-vs-El-Nasr",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
-   "goals_state": "recorded",
    "away_ar_qualified_from": "النصر",
    "away_ar_qualified_reason": "the club page prints this qualified name (مصر)",
    "name_correction_notes": [
@@ -13693,7 +13744,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (مصر); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-03|13:00|ys:5936|ys:6589",
@@ -14212,7 +14264,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5970212/Al-Shabab-FC-vs-Al-Ettifaq-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "الشباب",
    "home_ar_qualified_reason": "generated from the country the club page states (السعودية)",
    "name_correction_notes": [
@@ -14223,7 +14274,8 @@
      "method": "country_qualifier",
      "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-03|14:45|ys:205686|ys:150414",
@@ -14674,8 +14726,8 @@
    "channel_ar_previous": "On Sport Max",
    "channel_as_listed": "On Sport Max",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -15023,7 +15075,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5970208/Al-Hilal-SFC-vs-Al-Diriyah-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "الهلال",
    "home_ar_qualified_reason": "generated from the country the club page states (السعودية)",
    "name_correction_notes": [
@@ -15034,7 +15085,8 @@
      "method": "country_qualifier",
      "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-03|18:00|ys:1394299|ys:8302",
@@ -15209,8 +15261,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -15365,8 +15417,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -15680,8 +15732,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -15859,8 +15911,8 @@
    "channel_ar_previous": "MBC Action",
    "channel_as_listed": "MBC Action",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -16021,8 +16073,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -16191,8 +16243,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -16359,8 +16411,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -16888,8 +16940,8 @@
    "channel_ar_previous": "On Sport Max",
    "channel_as_listed": "On Sport Max",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -17992,7 +18044,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5970206/Al-Ahli-SFC-vs-Al-Faisaly-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "الأهلي",
    "home_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
    "name_correction_notes": [
@@ -18012,7 +18063,8 @@
     }
    ],
    "away_ar_qualified_from": "الفيصلي",
-   "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)"
+   "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-04|16:00|ys:149599|ys:165091",
@@ -18686,7 +18738,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5970210/Al-Nassr-FC-vs-Al-Qadsiah-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "النصر",
    "home_ar_qualified_reason": "generated from the country the club page states (السعودية)",
    "name_correction_notes": [
@@ -18706,7 +18757,8 @@
     }
    ],
    "away_ar_qualified_from": "القادسية",
-   "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)"
+   "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-04|18:30|ys:10008|ys:10013",
@@ -19322,8 +19374,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -19506,6 +19558,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615132/Wimborne-Town-FC-vs-Bradford-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -19632,8 +19688,8 @@
    "channel_ar_previous": "StarzPlay",
    "channel_as_listed": "StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -19995,6 +20051,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615135/Wycombe-Wanderers-vs-Milton-Keynes-Dons",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -20751,7 +20811,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/38158427/ASKO-Kara-vs-Al-Ahly-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded",
    "away_ar_qualified_from": "الأهلي",
    "away_ar_qualified_reason": "generated from the country the club page states (مصر)",
    "name_correction_notes": [
@@ -20762,7 +20821,8 @@
      "method": "country_qualifier",
      "note": "generated from the country the club page states (مصر); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-08|20:00|ys:10260|ys:178475",
@@ -22374,7 +22434,11 @@
      "method": "country_qualifier",
      "note": "generated from the country the club page states (مصر); more than one team id prints this name"
     }
-   ]
+   ],
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   }
   },
   {
    "match_key": "2027-01-10|NA|ys:8633|ys:8581",
@@ -22463,7 +22527,11 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source_kind": "pinned"
+   "kickoff_source_kind": "pinned",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   }
   },
   {
    "match_key": "2027-01-13|18:00|ys:101754|ys:101745",
@@ -22672,7 +22740,11 @@
    "kickoff_slot_state": "not_checked_decided",
    "kickoff_source_kind": "pinned",
    "away_ar_qualified_from": "الأهلي",
-   "away_ar_qualified_reason": "generated from the country the club page states (مصر)"
+   "away_ar_qualified_reason": "generated from the country the club page states (مصر)",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   }
   },
   {
    "match_key": "2027-01-16|17:30|ys:10252|ys:10260",
@@ -22854,7 +22926,11 @@
    ],
    "score_source_state": "none",
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source_kind": "pinned"
+   "kickoff_source_kind": "pinned",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   }
   },
   {
    "match_key": "2027-01-19|20:00|ys:8633|ys:9977",
@@ -23098,7 +23174,11 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source_kind": "pinned"
+   "kickoff_source_kind": "pinned",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   }
   },
   {
    "match_key": "2027-01-27|20:00|ys:9728|ys:8633",
@@ -24041,8 +24121,8 @@
    "channel_ar_previous": "BEIN SPORTS XTRA 1",
    "channel_as_listed": "BEIN SPORTS XTRA 1",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -24379,8 +24459,8 @@
    "channel_ar_previous": "stc tv / StarzPlay",
    "channel_as_listed": "stc tv / StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -24516,8 +24596,8 @@
    "channel_ar_previous": "stc tv / StarzPlay",
    "channel_as_listed": "stc tv / StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -24610,8 +24690,8 @@
    "channel_ar_previous": "stc tv / StarzPlay",
    "channel_as_listed": "stc tv / StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -24710,8 +24790,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -24823,8 +24903,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -24924,8 +25004,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -25037,8 +25117,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -25144,8 +25224,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -25251,8 +25331,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -26380,7 +26460,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/39939701/MAS-Fès-vs-Al-Hilal-Club-(Omdurman)",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded",
    "away_ar_qualified_from": "الهلال",
    "away_ar_qualified_reason": "generated from the country the club page states (السودان)",
    "name_correction_notes": [
@@ -26391,7 +26470,8 @@
      "method": "country_qualifier",
      "note": "generated from the country the club page states (السودان); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-05|13:00|ys:102134|ys:164856",
@@ -26455,8 +26535,8 @@
    "channel_ar_previous": "BEIN SPORTS XTRA 1",
    "channel_as_listed": "BEIN SPORTS XTRA 1",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -26794,6 +26874,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615116/Chesterfield-FC-vs-Cheltenham-Town",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -26893,6 +26977,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615118/Wigan-Athletic-vs-Barnsley-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -26998,6 +27086,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615119/Exeter-City-vs-Stevenage-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -27127,6 +27219,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615121/York-City-vs-Carlisle-United",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -27209,6 +27305,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615125/Colchester-United-vs-Mansfield-Town",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -27320,6 +27420,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615126/Rochdale-AFC-vs-Newport-County",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -27425,6 +27529,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615128/Port-Vale-FC-vs-Leyton-Orient",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -27536,6 +27644,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615129/Grimsby-Town-vs-Oldham-Athletic",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -27647,6 +27759,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615130/Shrewsbury-Town-vs-Burton-Albion",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -27745,6 +27861,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615133/Rotherham-United-vs-Bristol-Rovers",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -27845,6 +27965,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615134/Reading-FC-vs-Stockport-County",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -27955,6 +28079,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615127/Dover-Athletic-vs-Leicester-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -28069,6 +28197,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615124/Barrow-AFC-vs-Kidderminster-Harriers",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -28966,6 +29098,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5836971/Bristol-City-vs-Swansea-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -29121,6 +29257,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5836975/Middlesbrough-FC-vs-Derby-County",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -29282,6 +29422,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5836980/Watford-FC-vs-Millwall-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -29403,6 +29547,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5836973/Cardiff-City-vs-Lincoln-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -29520,6 +29668,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5836974/Charlton-Athletic-vs-Birmingham-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -29613,6 +29765,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5836976/Norwich-City-vs-Wrexham-AFC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -29715,6 +29871,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5836977/Portsmouth-FC-vs-West-Bromwich-Albion",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -29779,8 +29939,8 @@
    "channel_ar_previous": "BEIN SPORTS XTRA 2",
    "channel_as_listed": "BEIN SPORTS XTRA 2",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "referee_ar_provenance": {
     "source": "live_lane",
@@ -29815,6 +29975,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5836979/Stoke-City-vs-Queens-Park-Rangers",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -29926,6 +30090,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5836981/Wolverhampton-Wanderers-vs-Southampton-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -30030,6 +30198,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5781823/Willem-II-Tilburg-vs-Feyenoord-Rotterdam",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -30493,6 +30665,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5793995/Celtic-FC-vs-St.-Johnstone-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -30956,8 +31132,8 @@
     "channel_others": []
    },
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -31052,8 +31228,8 @@
     "channel_others": []
    },
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -31154,8 +31330,8 @@
     "channel_others": []
    },
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "stadium_ar_provenance": {
     "source": "venue_ref",
@@ -31180,6 +31356,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5795554/Tottenham-Hotspur-vs-Arsenal-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -31463,8 +31643,8 @@
    "channel_ar_previous": "stc tv / StarzPlay",
    "channel_as_listed": "stc tv / StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "referee_ar_provenance": {
     "source": "venue_ref",
@@ -31489,6 +31669,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5749774/Genoa-CFC-vs-Torino-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -31571,8 +31755,8 @@
    "channel_ar_previous": "stc tv / StarzPlay",
    "channel_as_listed": "stc tv / StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "stadium_ar_provenance": {
     "source": "venue_ref",
@@ -31593,6 +31777,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5749776/SS-Lazio-vs-Atalanta-BC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -31674,8 +31862,8 @@
    "channel_ar_previous": "stc tv / StarzPlay",
    "channel_as_listed": "stc tv / StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "stadium_ar_provenance": {
     "source": "venue_ref",
@@ -31700,6 +31888,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5749775/Juventus-FC-vs-Udinese-Calcio",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -31768,8 +31960,8 @@
    "commentator_state": "announced",
    "commentator_ar_previous": "StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -31870,8 +32062,8 @@
    "channel_ar_previous": "MBC شاهد رياضة",
    "channel_as_listed": "MBC شاهد رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -32010,8 +32202,8 @@
    "channel_ar_previous": "MBC شاهد رياضة",
    "channel_as_listed": "MBC شاهد رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "stadium_ar_provenance": {
     "source": "venue_ref",
@@ -32036,6 +32228,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5881246/SV-07-Elversberg-vs-VfB-Stuttgart",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -32115,8 +32311,8 @@
    "channel_as_listed": "beIN Xtra 1",
    "commentator_state": "announced",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -32345,8 +32541,8 @@
    },
    "commentator_state": "announced",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -32443,8 +32639,8 @@
    "channel_as_listed": "beIN Xtra 3",
    "commentator_state": "announced",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -32556,8 +32752,8 @@
    "channel_as_listed": "beIN Xtra 2",
    "commentator_state": "announced",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -32660,8 +32856,8 @@
    "channel_ar_previous": "BEIN SPORTS 7",
    "channel_as_listed": "BEIN SPORTS 7",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -33128,6 +33324,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615131/Salisbury-FC-vs-Blackpool-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -33243,6 +33443,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615123/AFC-Fylde-vs-Luton-Town",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -33352,6 +33556,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615122/Crewe-Alexandra-vs-Plymouth-Argyle",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -33436,6 +33644,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6615120/Plymouth-Parkway-FC-vs-Barnet-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -33567,6 +33779,10 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5904828/Beşiktaş-JK-vs-Samsunspor",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "recorded"
   },
   {
@@ -34605,8 +34821,8 @@
    "channel_ar_previous": "On Sport Plus",
    "channel_as_listed": "On Sport Plus",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "live_lane_commentator",
@@ -34999,8 +35215,8 @@
    "channel_ar_previous": "beIN Sports HD 2 TR",
    "channel_as_listed": "beIN Sports HD 2 TR",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "stadium_ar_provenance": {
     "source": "venue_ref",
@@ -35087,8 +35303,8 @@
    "channel_ar_previous": "beIN Sports HD 2 TR",
    "channel_as_listed": "beIN Sports HD 2 TR",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -36277,8 +36493,8 @@
    "channel_ar_previous": "Apple TV",
    "channel_as_listed": "Apple TV",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -37366,8 +37582,8 @@
    "channel_ar_previous": "Apple TV",
    "channel_as_listed": "Apple TV",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "stadium_ar_provenance": {
     "source": "venue_ref",
@@ -37483,8 +37699,8 @@
    "channel_ar_previous": "Apple TV",
    "channel_as_listed": "Apple TV",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "stadium_ar_provenance": {
     "source": "venue_ref",
@@ -37730,8 +37946,8 @@
    "channel_ar_previous": "StarzPlay",
    "channel_as_listed": "StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -38231,8 +38447,8 @@
    "channel_ar_previous": "beIN SPORTS XTRA 3",
    "channel_as_listed": "beIN SPORTS XTRA 3",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -38330,8 +38546,8 @@
    "channel_ar_previous": "beIN SPORTS XTRA 1",
    "channel_as_listed": "beIN SPORTS XTRA 1",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -38679,8 +38895,8 @@
     }
    ],
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -39269,7 +39485,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6141489/x",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
-   "goals_state": "recorded",
    "away_ar_qualified_from": "الشباب",
    "away_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
    "name_correction_notes": [
@@ -39280,7 +39495,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-11-29|14:30|ys:8358|ys:178475",
@@ -39335,8 +39551,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -40099,8 +40315,8 @@
    "channel_ar_previous": "beIN SPORTS XTRA 3",
    "channel_as_listed": "beIN SPORTS XTRA 3",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -40187,8 +40403,8 @@
     }
    ],
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -40298,8 +40514,8 @@
     }
    ],
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -40701,8 +40917,8 @@
    "channel_ar_previous": "MBC شاهد | رياضة",
    "channel_as_listed": "MBC شاهد | رياضة",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -40975,7 +41191,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6018589/x",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "النصر",
    "home_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
    "name_correction_notes": [
@@ -40986,7 +41201,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-11-29|17:00|ys:8686|ys:6504",
@@ -41049,8 +41265,8 @@
     }
    ],
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -41285,8 +41501,8 @@
    ],
    "channel_family_rule": "the source names the broadcaster family, not a channel: recorded as a lead, never rendered",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -41527,7 +41743,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4886686",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
-   "goals_state": "zero_zero",
    "home_ar_qualified_from": "الهلال",
    "home_ar_qualified_reason": "generated from the country the club page states (السودان)",
    "name_correction_notes": [
@@ -41538,7 +41753,8 @@
      "method": "country_qualifier",
      "note": "generated from the country the club page states (السودان); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "zero_zero"
   },
   {
    "match_key": "2026-11-29|19:00|ys:101628|ys:1426272",
@@ -41698,8 +41914,8 @@
    "channel_as_listed": "StarzPlay",
    "commentator_state": "announced",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -42852,7 +43068,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6141490/x",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded",
    "away_ar_qualified_from": "القادسية",
    "away_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
    "name_correction_notes": [
@@ -42863,7 +43078,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-11-30|14:30|ys:120233|ys:6709",
@@ -43176,7 +43392,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/45683522/x",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "الوحدة",
    "home_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
    "name_correction_notes": [
@@ -43187,7 +43402,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-11-30|15:30|ys:6585|ys:8700",
@@ -43702,8 +43918,8 @@
    "channel_ar_previous": "StarzPlay",
    "channel_as_listed": "StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -43910,8 +44126,8 @@
    "channel_ar_previous": "StarzPlay",
    "channel_as_listed": "StarzPlay",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -45010,9 +45226,9 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.filgoal.com/matches/378485",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "النصر",
-   "home_ar_qualified_reason": "the club page prints this qualified name (الإمارات)"
+   "home_ar_qualified_reason": "the club page prints this qualified name (الإمارات)",
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-04|15:30|ys:101905|ys:203826",
@@ -45300,7 +45516,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6018594/x",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "القادسية",
    "home_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
    "name_correction_notes": [
@@ -45311,7 +45526,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-05|14:15|ys:101662|ys:191820",
@@ -45399,7 +45615,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.filgoal.com/matches/380146",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "الكهرباء",
    "home_ar_qualified_reason": "generated from the country the club page states (العراق)",
    "name_correction_notes": [
@@ -45410,7 +45625,8 @@
      "method": "country_qualifier",
      "note": "generated from the country the club page states (العراق); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-05|14:20|ys:150412|ys:101713",
@@ -45501,7 +45717,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4884296",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "الشباب",
    "home_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
    "name_correction_notes": [
@@ -45512,7 +45727,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8485|ys:9938",
@@ -45930,7 +46146,6 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.filgoal.com/matches/380148",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "zero_zero",
    "home_ar_qualified_from": "النفط",
    "home_ar_qualified_reason": "generated from the country the club page states (العراق)",
    "name_correction_notes": [
@@ -45941,7 +46156,8 @@
      "method": "country_qualifier",
      "note": "generated from the country the club page states (العراق); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "zero_zero"
   },
   {
    "match_key": "2026-12-05|16:35|ys:101711|ys:479157",
@@ -46480,8 +46696,8 @@
    "channel_as_listed": "قنوات ثمانية",
    "commentator_state": "not_announced_yet",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "score_home": 1,
    "score_away": 1,
@@ -46530,6 +46746,10 @@
     "source_url": "https://www.ysscores.com/ar/match/5970162/Abha-Club-vs-Al-Kholood-Club",
     "read_at_utc": "2026-12-08T04:46:41Z",
     "referee_id_ys": "1752897"
+   },
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
    },
    "goals_state": "recorded"
   },
@@ -46783,7 +47003,6 @@
    "score_source_state": "unverified",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
-   "goals_state": "recorded",
    "home_ar_qualified_from": "القادسية",
    "home_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
    "name_correction_notes": [
@@ -46794,7 +47013,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-07|16:00|ys:102111|ys:8577",
@@ -47107,8 +47327,8 @@
    "channel_as_listed": "StarzPlay",
    "commentator_state": "announced",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -47399,7 +47619,6 @@
    "score_source_state": "unverified",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
-   "goals_state": "not_recorded",
    "home_ar_qualified_from": "الهلال",
    "home_ar_qualified_reason": "generated from the country the club page states (السعودية)",
    "name_correction_notes": [
@@ -47410,7 +47629,8 @@
      "method": "country_qualifier",
      "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "not_recorded"
   },
   {
    "match_key": "2026-12-07|19:45|ys:8535|ys:8529",
@@ -47459,8 +47679,8 @@
    "channel_as_listed": "StarzPlay",
    "commentator_state": "announced",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
    "commentator_provenance": {
     "source": "match_channels",
@@ -47751,7 +47971,11 @@
    ],
    "score_source_state": "none",
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null
+   "kickoff_source_kind": null,
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   }
   },
   {
    "match_key": "2026-12-08|15:00|ys:101747|ys:205190",
@@ -47787,12 +48011,16 @@
    "channel_ar_previous": "On Sport Max",
    "channel_as_listed": "On Sport Max",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996772",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996772",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -47852,12 +48080,16 @@
    "channel_ar_previous": "On Sport Plus",
    "channel_as_listed": "On Sport Plus",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996773",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996773",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -47927,12 +48159,16 @@
    "channel_ar_previous": "On Sport Max",
    "channel_as_listed": "On Sport Max",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996775",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996775",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -47994,12 +48230,16 @@
    "channel_ar_previous": "On Sport Max",
    "channel_as_listed": "On Sport Max",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996776",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996776",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -48078,12 +48318,16 @@
    "channel_ar_previous": "On Sport Max",
    "channel_as_listed": "On Sport Max",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996777",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996777",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -48136,12 +48380,16 @@
    "channel_ar_previous": "ON Sport",
    "channel_as_listed": "ON Sport",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996778",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://api.madplay.app/scores/_ys/ar/match/5996778",
+    "read_at_utc": "2026-12-07T01:22:00Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -49369,7 +49617,6 @@
    "kickoff_source_note": "ysscores match page 54946226 JSON-LD startDate 2026-12-07T14:30:00+00:00 (read 2026-12-07 06:32Z)",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
-   "goals_state": "recorded",
    "away_ar_qualified_from": "الوحدة",
    "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
    "name_correction_notes": [
@@ -49380,7 +49627,8 @@
      "method": "country_qualifier",
      "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
     }
-   ]
+   ],
+   "goals_state": "recorded"
   },
   {
    "alias_patch": null,
@@ -49447,11 +49695,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106419",
+    "read_at_utc": "2026-12-07T09:03:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106419",
+    "read_at_utc": "2026-12-07T09:03:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -49552,11 +49804,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106329",
+    "read_at_utc": "2026-12-07T09:03:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106329",
+    "read_at_utc": "2026-12-07T09:03:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -49648,12 +49904,16 @@
    "channel_ar_previous": "ON Sport",
    "channel_as_listed": "ON Sport",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5996774",
+    "read_at_utc": "2026-12-07T09:03:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5996774",
+    "read_at_utc": "2026-12-07T09:03:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -50303,11 +50563,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5836988",
+    "read_at_utc": "2026-12-07T09:03:56Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5836988",
+    "read_at_utc": "2026-12-07T09:03:56Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -50408,11 +50672,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106282",
+    "read_at_utc": "2026-12-07T09:04:00Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106282",
+    "read_at_utc": "2026-12-07T09:04:00Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -50499,11 +50767,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106275",
+    "read_at_utc": "2026-12-07T09:04:03Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106275",
+    "read_at_utc": "2026-12-07T09:04:03Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -50600,11 +50872,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106241",
+    "read_at_utc": "2026-12-07T09:04:07Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106241",
+    "read_at_utc": "2026-12-07T09:04:07Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -50708,11 +50984,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106403",
+    "read_at_utc": "2026-12-07T09:04:10Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106403",
+    "read_at_utc": "2026-12-07T09:04:10Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -50816,11 +51096,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106262",
+    "read_at_utc": "2026-12-07T09:04:13Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106262",
+    "read_at_utc": "2026-12-07T09:04:13Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -50907,11 +51191,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106319",
+    "read_at_utc": "2026-12-07T09:04:17Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106319",
+    "read_at_utc": "2026-12-07T09:04:17Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -50998,11 +51286,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106301",
+    "read_at_utc": "2026-12-07T09:04:20Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106301",
+    "read_at_utc": "2026-12-07T09:04:20Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -51451,12 +51743,16 @@
    "channel_ar_previous": "beIN Xtra 1",
    "channel_as_listed": "beIN Xtra 1",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5836993",
+    "read_at_utc": "2026-12-07T09:04:37Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5836993",
+    "read_at_utc": "2026-12-07T09:04:37Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -51557,11 +51853,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106247",
+    "read_at_utc": "2026-12-07T09:04:40Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106247",
+    "read_at_utc": "2026-12-07T09:04:40Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -51648,11 +51948,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106270",
+    "read_at_utc": "2026-12-07T09:04:43Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106270",
+    "read_at_utc": "2026-12-07T09:04:43Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -51749,11 +52053,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106399",
+    "read_at_utc": "2026-12-07T09:04:47Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106399",
+    "read_at_utc": "2026-12-07T09:04:47Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -51844,11 +52152,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106302",
+    "read_at_utc": "2026-12-07T09:04:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106302",
+    "read_at_utc": "2026-12-07T09:04:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -51945,11 +52257,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106415",
+    "read_at_utc": "2026-12-07T09:04:53Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106415",
+    "read_at_utc": "2026-12-07T09:04:53Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -52106,6 +52422,10 @@
    "score_source_state": "unverified",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
+   "commentator_absent_reason": "not_read_in_window",
+   "commentator_absent_provenance": {
+    "source": "commentator_lane_coverage"
+   },
    "goals_state": "not_recorded"
   },
   {
@@ -52194,8 +52514,10 @@
    "channel_ar_previous": "beIN Sports HD 1 TR",
    "channel_as_listed": "beIN Sports HD 1 TR",
    "channel_provenance": {
-    "source": "carried_forward",
-    "source_label": null
+    "source": "match_channels",
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5904822",
+    "read_at_utc": "2026-12-07T09:05:01Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -52999,11 +53321,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6844531",
+    "read_at_utc": "2026-12-07T09:05:30Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6844531",
+    "read_at_utc": "2026-12-07T09:05:30Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -53123,11 +53449,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6842910",
+    "read_at_utc": "2026-12-07T09:05:33Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6842910",
+    "read_at_utc": "2026-12-07T09:05:33Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -53273,11 +53603,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6844532",
+    "read_at_utc": "2026-12-07T09:05:39Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6844532",
+    "read_at_utc": "2026-12-07T09:05:39Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -53430,11 +53764,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6842911",
+    "read_at_utc": "2026-12-07T09:05:42Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6842911",
+    "read_at_utc": "2026-12-07T09:05:42Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -53695,11 +54033,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5793997",
+    "read_at_utc": "2026-12-07T09:05:49Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5793997",
+    "read_at_utc": "2026-12-07T09:05:49Z"
    },
    "followed": true,
    "follow_reason": "followed_club",
@@ -54509,11 +54851,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6050110/x",
+    "read_at_utc": "2026-12-07T11:27:00Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6050110/x",
+    "read_at_utc": "2026-12-07T11:27:00Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -54637,11 +54983,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6050111/x",
+    "read_at_utc": "2026-12-07T11:27:00Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6050111/x",
+    "read_at_utc": "2026-12-07T11:27:00Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -54757,11 +55107,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054518",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054518",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -54881,11 +55235,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054519",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054519",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -54994,11 +55352,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/77093782",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/77093782",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -55096,11 +55458,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/73972291",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/73972291",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -55198,11 +55564,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/23626948",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/23626948",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -55311,11 +55681,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/78072723",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/78072723",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -55413,11 +55787,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/21325663",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/21325663",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -55515,11 +55893,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/21671197",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/21671197",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -56212,11 +56594,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106395",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106395",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -56321,11 +56707,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106407",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6106407",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -56434,7 +56824,9 @@
    "commentator_state": "not_listed",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/5868088",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -56549,11 +56941,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/38266322",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/38266322",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "followed_club",
@@ -56663,11 +57059,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054600",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054600",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -56773,11 +57173,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054601",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054601",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -56889,11 +57293,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054503",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054503",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -57013,11 +57421,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054504",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054504",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -57123,11 +57535,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054382",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054382",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -57236,11 +57652,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054383",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/6054383",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": true,
    "follow_reason": "competition",
@@ -57360,11 +57780,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/68668766",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/68668766",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -57473,11 +57897,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/49135965",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/49135965",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -57575,11 +58003,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/65470576",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/65470576",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -57774,11 +58206,15 @@
    "commentator_state": "announced",
    "channel_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/31942815",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "commentator_provenance": {
     "source": "match_channels",
-    "source_label": "match_channels.json"
+    "source_label": "match_channels.json",
+    "source_url": "https://www.ysscores.com/ar/match/31942815",
+    "read_at_utc": "2026-12-07T12:01:50Z"
    },
    "followed": false,
    "follow_reason": "competition_not_followed",
@@ -58626,10 +59062,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T10:52:10Z",
+ "updated": "2026-12-08T10:55:15Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T10:52:10Z",
+  "decided_at": "2026-12-08T10:55:15Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "629a8c8ab884bb7537c1f2eac70eaa281587bc6e8026aafe786a51c49be1d123",
   "alias_table_competitions_followed": 34,
@@ -58681,9 +59117,9 @@
   "first": []
  },
  "team_names_qualified": {
-  "shared_ids": 23,
-  "qualified": 23,
-  "changed": 42,
+  "shared_ids": 0,
+  "qualified": 0,
+  "changed": 0,
   "unresolved": [],
   "conflicts": []
  }

@@ -61,17 +61,20 @@ class ArabicGraphicTest(unittest.TestCase):
         # no test reaches the network: the embed page and the picture are handed in
         self._players = B.graphic_players
         self._players_ar = B.graphic_players_ar
+        self._by_name = B.graphic_players_by_name
         self._langs = B._tess_langs
         self._get = B.get
         self._get_bytes = B.get_bytes
         B._tess_langs = lambda: {'eng', 'ara'}
         B.graphic_players = lambda path, names, workdir=None: []
+        B.graphic_players_by_name = lambda path, names, workdir=None: []
         B.get = lambda url: "<i style=\"background-image:url('https://cdn.example/post.jpg')\"></i>"
         B.get_bytes = lambda url: b'\xff\xd8\xff'   # never opened: both readers are stubbed
 
     def tearDown(self):
         B.graphic_players = self._players
         B.graphic_players_ar = self._players_ar
+        B.graphic_players_by_name = self._by_name
         B._tess_langs = self._langs
         B.get = self._get
         B.get_bytes = self._get_bytes
@@ -176,6 +179,88 @@ class OrderTest(unittest.TestCase):
         finally:
             B.graphic_lineup = real
         self.assertEqual(len(seen), B.GRAPHIC_MAX_PER_BUILD)
+
+
+class NumberlessGraphicTest(unittest.TestCase):
+    """A graphic that prints Latin names and no shirt numbers: the map is the test, at fifteen names."""
+
+    def setUp(self):
+        self._lines = B._latin_lines
+        self._players = B.graphic_players
+        self._by_name = B.graphic_players_by_name
+        self._langs = B._tess_langs
+        self._get = B.get
+        self._get_bytes = B.get_bytes
+        B._tess_langs = lambda: {'eng'}
+        B.get = lambda url: "<i style=\"background-image:url('https://cdn.example/x.jpg')\"></i>"
+        B.get_bytes = lambda url: b'x'
+        B.graphic_players = lambda path, names, workdir=None: []
+
+    def tearDown(self):
+        B._latin_lines = self._lines
+        B.graphic_players = self._players
+        B.graphic_players_by_name = self._by_name
+        B._tess_langs = self._langs
+        B.get = self._get
+        B.get_bytes = self._get_bytes
+
+    def test_a_word_the_map_knows_becomes_a_player(self):
+        B._latin_lines = lambda path, workdir=None: (
+            [{'text': 'Semenyo', 'box': {}}, {'text': 'BARCELONA', 'box': {}},
+             {'text': 'Eric Garcia', 'box': {}}, {'text': 'ab', 'box': {}}], None, None, 0, 0)
+        names = {'Semenyo': {'ar': 'أنطوان سيمنيو'}, 'Eric Garcia': {'ar': 'إريك جارسيا'}}
+        out = B.graphic_players_by_name('/nonexistent.jpg', names)
+        self.assertEqual([p['ar'] for p in out], ['أنطوان سيمنيو', 'إريك جارسيا'])
+        self.assertTrue(all(p['num'] == '' for p in out))
+
+    def test_fourteen_names_are_not_a_lineup_and_fifteen_are(self):
+        fourteen = [{'num': '', 'latin': 'P%d' % i, 'ar': 'لاعب %d' % i} for i in range(14)]
+        B.graphic_players_by_name = lambda path, names, workdir=None: fourteen
+        self.assertEqual(B.graphic_lineup('x/1', {}, {}, caption='تشكيلة اليوم'), [])
+        B.graphic_players_by_name = lambda path, names, workdir=None: fourteen + [
+            {'num': '', 'latin': 'P14', 'ar': 'لاعب ١٤'}]
+        self.assertEqual(len(B.graphic_lineup('x/1', {}, {}, caption='تشكيلة اليوم')), 15)
+
+    def test_the_numbered_reader_still_comes_first(self):
+        def boom(path, names, workdir=None):
+            raise AssertionError('a graphic the numbered reader read is not read again by name')
+        B.graphic_players = lambda path, names, workdir=None: [
+            {'num': 9, 'latin': 'Haaland', 'ar': 'إيرلينج هالاند'}] * 8
+        B.graphic_players_by_name = boom
+        out = B.graphic_lineup('x/1', {}, {}, caption='تشكيلة اليوم')
+        self.assertEqual(len(out), 8)
+
+    def test_a_caption_without_the_lineup_word_is_not_read_by_name(self):
+        def boom(path, names, workdir=None):
+            raise AssertionError('no lineup word, no name matching')
+        B.graphic_players_by_name = boom
+        self.assertEqual(B.graphic_lineup('x/1', {}, {}, caption='بوستر مانشستر سيتي'), [])
+
+
+class PredictedLabelTest(unittest.TestCase):
+    """A predicted XI is published and named as predicted - the parent's own words."""
+
+    NOW = B.dt.datetime(2026, 12, 8, 11, 0, tzinfo=B.dt.timezone.utc)
+
+    def setUp(self):
+        self._lineup = B.graphic_lineup
+        B.graphic_lineup = lambda post, names, counter=None, caption=None: ['رافينيا', 'رودري']
+
+    def tearDown(self):
+        B.graphic_lineup = self._lineup
+
+    def _body(self, caption):
+        posts = {'mercato077': [('2026-12-08T10:30:00Z', caption, 'mercato077/1')]}
+        items, _ = B.build(posts, self.NOW, graphic={}, stats={})
+        return items[0]['body_ar']
+
+    def test_a_predicted_eleven_says_so(self):
+        self.assertIn('التشكيلة المتوقعة من الرسم:', self._body('صحيفة الماركا، تشكيلة برشلونة المتوقعة اليوم.'))
+
+    def test_a_confirmed_eleven_does_not(self):
+        body = self._body('تشكيلة برشلونة الرسمية امام مانشستر سيتي')
+        self.assertIn('التشكيلة من الرسم:', body)
+        self.assertNotIn('المتوقعة', body)
 
 
 class WorkflowHasTheLanguageTest(unittest.TestCase):

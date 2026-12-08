@@ -1025,17 +1025,19 @@ def graphic_priority(title, text):
     return score
 
 
-def graphic_players(image_path, names_ar, workdir=None):
-    """[(number, latin, arabic)] off a lineup graphic, by coordinates - never by reading a line.
+GRAPHIC_MIN_NAMED = 15       # a numberless Latin graphic: this many names the app's map carries, parent-set
+PREDICTED_WORD = re.compile(r'متوقع')   # «المتوقعة» - a predicted XI is published, named as predicted
 
-    Owner 2026-12-08 (parent): two page-segmentation passes, because they miss different words (psm 11 reads
-    "Gerard Martin" and misses "O'Reilly", psm 6 the other way round), and the boxes are what pair a number to
-    the name under it. A name with no circle above it is not a player on the pitch - that is what keeps the
-    coaches and the bench list out.
+
+def _latin_lines(image_path, workdir=None):
+    """The Latin lines on a graphic, by coordinates: (lines, image, pixels, width, height).
+
+    Shared by the two Latin readers - the one that pairs a shirt number to a name and the one that matches the
+    name against the app's map - so the same graphic is never OCRd twice for the same two passes.
     """
     Image, ImageOps = _graphic_tools()
     if not TESS or Image is None:
-        return []
+        return [], None, None, 0, 0
     workdir = workdir or tempfile.mkdtemp(prefix='news-graphic-')
     toks = _ocr_tsv(image_path, 11, workdir) + _ocr_tsv(image_path, 6, workdir)
     im = Image.open(image_path).convert('RGB')
@@ -1064,9 +1066,8 @@ def graphic_players(image_path, names_ar, workdir=None):
                 break
         if not clash:
             kept.append(t)
-    words = kept
     rows = {}
-    for t in words:
+    for t in kept:
         rows.setdefault(round(t['t'] / 9), []).append(t)
     groups = []
     for k in sorted(rows):
@@ -1079,19 +1080,67 @@ def graphic_players(image_path, names_ar, workdir=None):
                 groups.append(cur)
                 cur = [t]
         groups.append(cur)
-    out, taken = [], set()
+    lines = []
     for grp in groups:
         text = ' '.join(t['text'] for t in grp).strip()
-        if not re.search(r'[a-z]', text) or not re.search(r'[A-Z]', text) or text.lower() in taken:
+        if not re.search(r'[a-z]', text) or not re.search(r'[A-Z]', text):
             continue
         box = {'l': min(t['l'] for t in grp), 't': min(t['t'] for t in grp)}
         box['w'] = max(t['l'] + t['w'] for t in grp) - box['l']
-        score, pos = _find_disc(px, W, H, box)
+        lines.append({'text': text, 'box': box})
+    return lines, im, px, W, H
+
+
+def graphic_players(image_path, names_ar, workdir=None):
+    """[(number, latin, arabic)] off a lineup graphic, by coordinates - never by reading a line.
+
+    Owner 2026-12-08 (parent): two page-segmentation passes, because they miss different words (psm 11 reads
+    "Gerard Martin" and misses "O'Reilly", psm 6 the other way round), and the boxes are what pair a number to
+    the name under it. A name with no circle above it is not a player on the pitch - that is what keeps the
+    coaches and the bench list out.
+    """
+    Image, ImageOps = _graphic_tools()
+    if not TESS or Image is None:
+        return []
+    workdir = workdir or tempfile.mkdtemp(prefix='news-graphic-')
+    lines, im, px, W, H = _latin_lines(image_path, workdir)
+    out, taken = [], set()
+    for line in lines:
+        text = line['text']
+        if text.lower() in taken:
+            continue
+        score, pos = _find_disc(px, W, H, line['box'])
         if not pos or score < GRAPHIC_RING_MIN:
             continue
         taken.add(text.lower())
         out.append({'num': _read_digit(im, pos[0], pos[1], workdir),
                     'latin': text, 'ar': player_ar(text, names_ar)})
+    return out
+
+
+def graphic_players_by_name(image_path, names_ar, workdir=None):
+    """The lineup on a graphic that prints Latin names and no shirt numbers at all.
+
+    Owner 2026-12-08 (parent): «مطابقة الأسماء بالخريطة بدل الأرقام». Measured on the Marca predicted XI the
+    same day: 82 Latin words read, 28 of them names the app's own map carries, and the numbered reader found
+    none of them because it wants a shirt-number circle above every name and that graphic has no numbers.
+    Measured on the two dense cards of the same hour: 2 and 7 Latin words, 0 names. The map is the test, and
+    the bar is fifteen names.
+    """
+    lines, _im, _px, _W, _H = _latin_lines(image_path, workdir)
+    out, taken = [], set()
+    for line in lines:
+        for word in re.split(r'\s+', line['text']):
+            word = word.strip('.,:;()[]\'"|')
+            # a name on these graphics is printed on its own; a word of two letters is an initial, a number or
+            # a piece of punctuation that survived the read
+            if len(word) < 4 or word.lower() in taken:
+                continue
+            ar = player_ar(word, names_ar)
+            if not ar or ar == word:
+                continue
+            taken.add(word.lower())
+            out.append({'num': '', 'latin': word, 'ar': ar})
     return out
 
 
@@ -1116,18 +1165,25 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
         with open(path, 'wb') as f:
             f.write(get_bytes(url))
         players = graphic_players(path, names_ar, workdir)
-        # Owner 2026-12-08 (parent): the Arabic graphics print the name in Arabic and no number at all, so the
-        # Latin reader returns nothing on them however good it is. That path is tried only where the caption says
-        # the picture is a lineup - it is the only guard the Arabic pass has, since it cannot read a number.
-        arabic = []
+        # Owner 2026-12-08 (parent): two more readers for the graphics the numbered one cannot read, and both
+        # only where the caption says the picture is a lineup. The Latin-by-name reader runs first because it
+        # costs the same two English passes already paid for; the Arabic one is four more passes, so it is asked
+        # for only when the names did not settle it.
+        named, arabic = [], []
         if len(players) < GRAPHIC_MIN_PLAYERS and LINEUP_WORD.search(caption or ''):
-            arabic = graphic_players_ar(path, workdir)
+            named = graphic_players_by_name(path, names_ar, workdir)
+            if len(named) < GRAPHIC_MIN_NAMED:
+                arabic = graphic_players_ar(path, workdir)
     except Exception:
         c['errors'] = c.get('errors', 0) + 1
         return []
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     if len(players) < GRAPHIC_MIN_PLAYERS:
+        if len(named) >= GRAPHIC_MIN_NAMED:
+            c['named_lineups'] = c.get('named_lineups', 0) + 1
+            c['named_players'] = c.get('named_players', 0) + len(named)
+            return [p['ar'] for p in named]
         mapped = _arabic_known(arabic, names_ar)
         if len(arabic) >= GRAPHIC_ARABIC_MIN and mapped >= GRAPHIC_ARABIC_MAPPED:
             c['arabic_lineups'] = c.get('arabic_lineups', 0) + 1
@@ -1911,8 +1967,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             item = cand['item']
             item['lineup_ar'] = lineup
             # the app draws body_ar: a lineup that lived only in a list nobody reads is not served
-            item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + \
-                              'التشكيلة من الرسم: ' + '، '.join(lineup)
+            # Owner 2026-12-08 (parent): a predicted XI is published and named as predicted - «المتوقعة» in
+            # the line itself, so nobody takes it for the confirmed eleven and calls the app a liar.
+            label = 'التشكيلة المتوقعة من الرسم: ' if PREDICTED_WORD.search(cand['text'] or '') \
+                else 'التشكيلة من الرسم: '
+            item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + label + '، '.join(lineup)
             item['body_ar'] = item['body_ar'][:900]
     # the second layer: a feed's title is already a headline, so it skips the Telegram-only filters (a Youm7
     # headline such as "الأهلى يفتقد جهود توفيق محمد" names no sport word and would be dropped by is_sport)

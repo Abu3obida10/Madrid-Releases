@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "block": "match_stats",
- "updated_at": "2026-12-08T10:59:54Z",
+ "updated_at": "2026-12-08T14:12:12Z",
  "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept. id_check says what is known about a row's fotmob_match_id, from the page's own schema.org SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers are this fixture's, the note names the side); unchecked = no FotMob page at that number, so nothing could be compared; no_fixture_ids = the key carries no team ids. A row whose page is another match is not in matches at all: it is listed in id_unverified with the page it landed on, its team ids and its date, and counted in counts.id_unverified. counts carries the whole accounting for the file.",
  "sources": {
   "FotMob": "https://www.fotmob.com/match/{fotmob_match_id} (page data stats.Periods.All)",
@@ -8837,9 +8837,9 @@
    "kickoff_utc": "2026-11-29T16:00:00Z",
    "home_name_ar": "الأهلي",
    "away_name_ar": "بريميرو دي أغوستو",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "1000022864",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id"
   },
   {
@@ -47955,7 +47955,6 @@
      }
     }
    },
-   "date": "2026-12-03",
    "id_check": "verified"
   },
   {
@@ -56674,7 +56673,6 @@
      }
     }
    },
-   "date": "2026-12-04",
    "id_check": "verified"
   },
   {
@@ -57841,12 +57839,12 @@
    "kickoff_utc": "2026-12-04T13:15:00Z",
    "home_name_ar": "اربيل",
    "away_name_ar": "الزوراء",
-   "fotmob_match_id": null,
-   "coverage_window": "next3",
-   "state": "no_fotmob_id",
-   "stats": [],
-   "rekeyed_from": "2026-12-04|13:15|x7529b4|x1bb897",
-   "date": "2026-12-04"
+   "fotmob_match_id": "6028646",
+   "coverage_window": "past",
+   "fotmob_id_source": "resolver_verified",
+   "state": "fotmob_unreadable",
+   "backfill_reason": "finished 2026-12-04 13:15Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028646 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
+   "reason": "page read, fotmob stats null, ysscores carried none"
   },
   {
    "match_key": "2026-12-04|14:00|ys:201142|ys:1068865",
@@ -60234,11 +60232,314 @@
    "kickoff_utc": "2026-12-04T15:30:00Z",
    "home_name_ar": "السيلية",
    "away_name_ar": "الدحيل",
-   "fotmob_match_id": null,
-   "coverage_window": "next3",
-   "state": "no_fotmob_id",
-   "stats": [],
-   "rekeyed_from": "2026-12-04|15:30|x835ae9|x0c94d2",
+   "fotmob_match_id": "1000024122",
+   "coverage_window": "past",
+   "fotmob_id_source": "resolver_verified",
+   "state": "finished",
+   "backfill_reason": "finished 2026-12-04 15:30Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 1000024122 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 28,
+     "away": 72,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 28,
+       "away": 72
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 25,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 25
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 3,
+     "away": 12,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 3,
+       "away": 12
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 8,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 8
+      }
+     ]
+    },
+    {
+     "key": "blocked_shots",
+     "label_ar": "التسديدات المعترضة",
+     "core": false,
+     "status": "single-source",
+     "home": 1,
+     "away": 5,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 0,
+     "away": 17,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 17
+      }
+     ]
+    },
+    {
+     "key": "fouls",
+     "label_ar": "الأخطاء",
+     "core": true,
+     "status": "single-source",
+     "home": 22,
+     "away": 13,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 22,
+       "away": 13
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 1,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "single-source",
+     "home": 3,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 3,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "passes",
+     "label_ar": "التمريرات",
+     "core": true,
+     "status": "single-source",
+     "home": 233,
+     "away": 602,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 233,
+       "away": 602
+      }
+     ]
+    },
+    {
+     "key": "accurate_passes",
+     "label_ar": "التمريرات الدقيقة",
+     "core": false,
+     "status": "single-source",
+     "home": 148,
+     "away": 512,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "148 (64%)",
+       "away": "512 (85%)"
+      }
+     ],
+     "home_pct": 64,
+     "away_pct": 85
+    },
+    {
+     "key": "pass_accuracy",
+     "label_ar": "دقة التمرير",
+     "core": true,
+     "status": "single-source",
+     "home": 64,
+     "away": 85,
+     "pass_accuracy_int": {
+      "home": 64,
+      "away": 85
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "64%",
+       "away": "85%"
+      }
+     ]
+    },
+    {
+     "key": "tackles",
+     "label_ar": "التدخلات",
+     "core": true,
+     "status": "single-source",
+     "home": 12,
+     "away": 10,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 12,
+       "away": 10
+      }
+     ]
+    },
+    {
+     "key": "interceptions",
+     "label_ar": "قطع الكرات",
+     "core": true,
+     "status": "single-source",
+     "home": 12,
+     "away": 12,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 12,
+       "away": 12
+      }
+     ]
+    },
+    {
+     "key": "clearances",
+     "label_ar": "الإبعادات",
+     "core": true,
+     "status": "single-source",
+     "home": 34,
+     "away": 13,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 34,
+       "away": 13
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "single-source",
+     "home": 9,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024122",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 9,
+       "away": 2
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-08T14:10:56Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "http 404",
+    "fotmob_block": true
+   },
    "date": "2026-12-04"
   },
   {
@@ -60246,11 +60547,14 @@
    "kickoff_utc": "2026-12-04T15:30:00Z",
    "home_name_ar": "الكرمة",
    "away_name_ar": "الجولان",
-   "fotmob_match_id": null,
-   "coverage_window": "next3",
-   "state": "no_fotmob_id",
-   "stats": [],
-   "rekeyed_from": "2026-12-04|15:30|x761d65|x855d7b",
+   "fotmob_match_id": "6028639",
+   "coverage_window": "past",
+   "fotmob_id_source": "resolver_verified",
+   "state": "fotmob_unreadable",
+   "backfill_reason": "finished 2026-12-04 15:30Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028639 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
+   "id_check": "partial",
+   "id_check_note": "one side of the key is a stale id: the page at fotmob.com/match/6028639 is Al-Karma v Al-Jolan SC on 2026-12-04 (team ids 1680577/2135449); the fixture الكرمة v الجولان is keyed by 1680577/79312219",
+   "reason": "page read, fotmob stats null, ysscores carried none",
    "date": "2026-12-04"
   },
   {
@@ -94387,7 +94691,6 @@
      }
     }
    },
-   "date": "2026-12-05",
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 24861765, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
   },
@@ -110654,9 +110957,9 @@
    "kickoff_utc": "2026-12-06T13:00:00Z",
    "home_name_ar": "الأولمبي الباجي",
    "away_name_ar": "نجم المتلوي",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6050571",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id",
    "date": "2026-12-06"
   },
@@ -110665,10 +110968,11 @@
    "kickoff_utc": "2026-12-06T13:00:00Z",
    "home_name_ar": "الاتحاد المنستيري",
    "away_name_ar": "مستقبل المرسى",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6050570",
    "coverage_window": "past",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_id_source": "resolver_verified",
+   "state": "fotmob_unreadable",
+   "reason": "page read, fotmob stats null, ysscores carried none",
    "date": "2026-12-06"
   },
   {
@@ -110810,10 +111114,11 @@
    "kickoff_utc": "2026-12-06T13:00:00Z",
    "home_name_ar": "اتحاد بن قردان",
    "away_name_ar": "البنزرتي",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6050566",
    "coverage_window": "past",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_id_source": "resolver_verified",
+   "state": "fotmob_unreadable",
+   "reason": "page read, fotmob stats null, ysscores carried none",
    "date": "2026-12-06"
   },
   {
@@ -110821,10 +111126,384 @@
    "kickoff_utc": "2026-12-06T13:00:00Z",
    "home_name_ar": "جينتشلاربيرليجي",
    "away_name_ar": "أيوبسبور",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5904825",
    "coverage_window": "past",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_id_source": "resolver_verified",
+   "state": "finished",
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "verified",
+     "home": 64,
+     "away": 36,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 64,
+       "away": 36
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5904825/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "64%",
+       "away": "36%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "verified",
+     "home": 17,
+     "away": 9,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 17,
+       "away": 9
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5904825/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 17,
+       "away": 9
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "verified",
+     "home": 3,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 3,
+       "away": 2
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5904825/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 3,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "verified",
+     "home": 10,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 10,
+       "away": 3
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5904825/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 10,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "blocked_shots",
+     "label_ar": "التسديدات المعترضة",
+     "core": false,
+     "status": "single-source",
+     "home": 4,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "xg",
+     "label_ar": "الأهداف المتوقعة (xG)",
+     "core": true,
+     "status": "single-source",
+     "home": 1.51,
+     "away": 0.62,
+     "xg_num": {
+      "home": 1.51,
+      "away": 0.62
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "1.51",
+       "away": "0.62"
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 10,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 10,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "fouls",
+     "label_ar": "الأخطاء",
+     "core": true,
+     "status": "single-source",
+     "home": 14,
+     "away": 8,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 14,
+       "away": 8
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 3,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 3,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 4,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 2
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5904825/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "verified",
+     "home": 0,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5904825/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "passes",
+     "label_ar": "التمريرات",
+     "core": true,
+     "status": "single-source",
+     "home": 502,
+     "away": 291,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 502,
+       "away": 291
+      }
+     ]
+    },
+    {
+     "key": "accurate_passes",
+     "label_ar": "التمريرات الدقيقة",
+     "core": false,
+     "status": "single-source",
+     "home": 427,
+     "away": 198,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "427 (85%)",
+       "away": "198 (68%)"
+      }
+     ],
+     "home_pct": 85,
+     "away_pct": 68
+    },
+    {
+     "key": "pass_accuracy",
+     "label_ar": "دقة التمرير",
+     "core": true,
+     "status": "single-source",
+     "home": 85,
+     "away": 68,
+     "pass_accuracy_int": {
+      "home": 85,
+      "away": 68
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "85%",
+       "away": "68%"
+      }
+     ]
+    },
+    {
+     "key": "tackles",
+     "label_ar": "التدخلات",
+     "core": true,
+     "status": "single-source",
+     "home": 23,
+     "away": 16,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 23,
+       "away": 16
+      }
+     ]
+    },
+    {
+     "key": "interceptions",
+     "label_ar": "قطع الكرات",
+     "core": true,
+     "status": "single-source",
+     "home": 9,
+     "away": 10,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 9,
+       "away": 10
+      }
+     ]
+    },
+    {
+     "key": "clearances",
+     "label_ar": "الإبعادات",
+     "core": true,
+     "status": "single-source",
+     "home": 15,
+     "away": 50,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 15,
+       "away": 50
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "verified",
+     "home": 2,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 2,
+       "away": 3
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5904825/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 2,
+       "away": 3
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-08T14:11:05Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "fetch",
+    "fotmob_block": true
+   },
    "date": "2026-12-06"
   },
   {
@@ -111209,10 +111888,376 @@
    "kickoff_utc": "2026-12-06T13:00:00Z",
    "home_name_ar": "بازل",
    "away_name_ar": "سيرفيت",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5804310",
    "coverage_window": "past",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_id_source": "resolver_verified",
+   "state": "finished",
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "verified",
+     "home": 61,
+     "away": 39,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 61,
+       "away": 39
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5804310/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "61%",
+       "away": "39%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "verified",
+     "home": 12,
+     "away": 11,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 12,
+       "away": 11
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5804310/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 12,
+       "away": 11
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "verified",
+     "home": 2,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 2,
+       "away": 3
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5804310/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 2,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "verified",
+     "home": 6,
+     "away": 6,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 6,
+       "away": 6
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5804310/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 6,
+       "away": 6
+      }
+     ]
+    },
+    {
+     "key": "blocked_shots",
+     "label_ar": "التسديدات المعترضة",
+     "core": false,
+     "status": "single-source",
+     "home": 4,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "xg",
+     "label_ar": "الأهداف المتوقعة (xG)",
+     "core": true,
+     "status": "single-source",
+     "home": 1.72,
+     "away": 0.54,
+     "xg_num": {
+      "home": 1.72,
+      "away": 0.54
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "1.72",
+       "away": "0.54"
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 1,
+     "away": 5,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "fouls",
+     "label_ar": "الأخطاء",
+     "core": true,
+     "status": "single-source",
+     "home": 17,
+     "away": 13,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 17,
+       "away": 13
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 3,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 3,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "verified",
+     "home": 1,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 2
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5804310/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "passes",
+     "label_ar": "التمريرات",
+     "core": true,
+     "status": "single-source",
+     "home": 593,
+     "away": 366,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 593,
+       "away": 366
+      }
+     ]
+    },
+    {
+     "key": "accurate_passes",
+     "label_ar": "التمريرات الدقيقة",
+     "core": false,
+     "status": "single-source",
+     "home": 515,
+     "away": 302,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "515 (87%)",
+       "away": "302 (83%)"
+      }
+     ],
+     "home_pct": 87,
+     "away_pct": 83
+    },
+    {
+     "key": "pass_accuracy",
+     "label_ar": "دقة التمرير",
+     "core": true,
+     "status": "single-source",
+     "home": 87,
+     "away": 83,
+     "pass_accuracy_int": {
+      "home": 87,
+      "away": 83
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "87%",
+       "away": "83%"
+      }
+     ]
+    },
+    {
+     "key": "tackles",
+     "label_ar": "التدخلات",
+     "core": true,
+     "status": "single-source",
+     "home": 16,
+     "away": 26,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 16,
+       "away": 26
+      }
+     ]
+    },
+    {
+     "key": "interceptions",
+     "label_ar": "قطع الكرات",
+     "core": true,
+     "status": "single-source",
+     "home": 9,
+     "away": 11,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 9,
+       "away": 11
+      }
+     ]
+    },
+    {
+     "key": "clearances",
+     "label_ar": "الإبعادات",
+     "core": true,
+     "status": "single-source",
+     "home": 15,
+     "away": 17,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 15,
+       "away": 17
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "verified",
+     "home": 2,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5804310",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 2,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5804310/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 2,
+       "away": 1
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-08T14:11:14Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "fetch",
+    "fotmob_block": true
+   },
    "date": "2026-12-06"
   },
   {
@@ -116215,9 +117260,9 @@
    "kickoff_utc": "2026-12-06T15:30:00Z",
    "home_name_ar": "إشتريلا أمادورا",
    "away_name_ar": "جل فيسنتي",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5887691",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id",
    "date": "2026-12-06"
   },
@@ -116237,9 +117282,9 @@
    "kickoff_utc": "2026-12-06T15:30:00Z",
    "home_name_ar": "لوزان",
    "away_name_ar": "سيون",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5804311",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id",
    "date": "2026-12-06"
   },
@@ -117864,10 +118909,86 @@
    "kickoff_utc": "2026-12-06T16:00:00Z",
    "home_name_ar": "نهضة الزمامرة",
    "away_name_ar": "الوداد الرياضي",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6813260",
    "coverage_window": "past",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_id_source": "resolver_verified",
+   "state": "finished",
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 48,
+     "away": 52,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813260",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 48,
+       "away": 52
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 6,
+     "away": 5,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813260",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 6,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 1,
+     "away": 5,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813260",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 5,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813260",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 5,
+       "away": 2
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-08T14:11:23Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "http 404",
+    "fotmob_block": true
+   },
    "date": "2026-12-06"
   },
   {
@@ -119382,9 +120503,9 @@
    "kickoff_utc": "2026-12-06T17:00:00Z",
    "home_name_ar": "شارلوت",
    "away_name_ar": "سينسناتي",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6833961",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id",
    "date": "2026-12-06"
   },
@@ -120531,10 +121652,154 @@
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "home_name_ar": "شبيبة القبائل",
    "away_name_ar": "نجم بن عكنون",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5989896",
    "coverage_window": "past",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_id_source": "resolver_verified",
+   "state": "ys_only",
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 45,
+     "away": 55,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5989896/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "45%",
+       "away": "55%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 8,
+     "away": 5,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5989896/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 8,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 3,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5989896/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "single-source",
+     "home": 4,
+     "away": 2,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5989896/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 5,
+     "away": 3,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5989896/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 5,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 0,
+     "away": 1,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5989896/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 4,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5989896/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "single-source",
+     "home": 1,
+     "away": 0,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5989896/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 0
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-08T14:11:32Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "fetch",
+    "fotmob_block": false
+   },
    "date": "2026-12-06"
   },
   {
@@ -120542,10 +121807,86 @@
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "home_name_ar": "المغرب التطواني",
    "away_name_ar": "اتحاد تواركة",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6813261",
    "coverage_window": "past",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_id_source": "resolver_verified",
+   "state": "finished",
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 31,
+     "away": 69,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813261",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 31,
+       "away": 69
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 1,
+     "away": 7,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813261",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 7
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 1,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813261",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 1,
+     "away": 11,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813261",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 1,
+       "away": 11
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-08T14:11:37Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "http 404",
+    "fotmob_block": true
+   },
    "date": "2026-12-06"
   },
   {
@@ -120553,9 +121894,9 @@
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "home_name_ar": "إشتوريل برايا",
    "away_name_ar": "فيتورياجيماريش",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5887693",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id"
   },
   {
@@ -121573,10 +122914,86 @@
    "kickoff_utc": "2026-12-06T20:00:00Z",
    "home_name_ar": "الفتح الرباطي",
    "away_name_ar": "اتحاد طنجة",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6813262",
    "coverage_window": "past",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_id_source": "resolver_verified",
+   "state": "finished",
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 61,
+     "away": 39,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813262",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 61,
+       "away": 39
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 8,
+     "away": 7,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813262",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 8,
+       "away": 7
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 6,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813262",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 6,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6813262",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 1
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-08T14:11:41Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "http 404",
+    "fotmob_block": true
+   },
    "date": "2026-12-06"
   },
   {
@@ -122665,9 +124082,9 @@
    "kickoff_utc": "2026-12-07T13:00:00Z",
    "home_name_ar": "اليابان",
    "away_name_ar": "فرنسا",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "1000024848",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id"
   },
   {
@@ -122675,9 +124092,9 @@
    "kickoff_utc": "2026-12-07T13:45:00Z",
    "home_name_ar": "باختاكور",
    "away_name_ar": "تراكتور",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6050104",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id"
   },
   {
@@ -122685,10 +124102,313 @@
    "kickoff_utc": "2026-12-07T14:00:00Z",
    "home_name_ar": "إيطاليا",
    "away_name_ar": "البرازيل",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "1000024849",
    "coverage_window": "past",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id"
+   "fotmob_id_source": "resolver_verified",
+   "state": "finished",
+   "stats": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 37,
+     "away": 63,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 37,
+       "away": 63
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 26,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 26
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 0,
+     "away": 7,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 7
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "single-source",
+     "home": 2,
+     "away": 11,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 2,
+       "away": 11
+      }
+     ]
+    },
+    {
+     "key": "blocked_shots",
+     "label_ar": "التسديدات المعترضة",
+     "core": false,
+     "status": "single-source",
+     "home": 2,
+     "away": 8,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 2,
+       "away": 8
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 0,
+     "away": 6,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 6
+      }
+     ]
+    },
+    {
+     "key": "fouls",
+     "label_ar": "الأخطاء",
+     "core": true,
+     "status": "single-source",
+     "home": 15,
+     "away": 14,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 15,
+       "away": 14
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 0,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "single-source",
+     "home": 2,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 2,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 0,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "passes",
+     "label_ar": "التمريرات",
+     "core": true,
+     "status": "single-source",
+     "home": 288,
+     "away": 467,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 288,
+       "away": 467
+      }
+     ]
+    },
+    {
+     "key": "accurate_passes",
+     "label_ar": "التمريرات الدقيقة",
+     "core": false,
+     "status": "single-source",
+     "home": 189,
+     "away": 393,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "189 (66%)",
+       "away": "393 (84%)"
+      }
+     ],
+     "home_pct": 66,
+     "away_pct": 84
+    },
+    {
+     "key": "pass_accuracy",
+     "label_ar": "دقة التمرير",
+     "core": true,
+     "status": "single-source",
+     "home": 66,
+     "away": 84,
+     "pass_accuracy_int": {
+      "home": 66,
+      "away": 84
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": "66%",
+       "away": "84%"
+      }
+     ]
+    },
+    {
+     "key": "tackles",
+     "label_ar": "التدخلات",
+     "core": true,
+     "status": "single-source",
+     "home": 20,
+     "away": 12,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 20,
+       "away": 12
+      }
+     ]
+    },
+    {
+     "key": "interceptions",
+     "label_ar": "قطع الكرات",
+     "core": true,
+     "status": "single-source",
+     "home": 16,
+     "away": 22,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 16,
+       "away": 22
+      }
+     ]
+    },
+    {
+     "key": "clearances",
+     "label_ar": "الإبعادات",
+     "core": true,
+     "status": "single-source",
+     "home": 32,
+     "away": 9,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 32,
+       "away": 9
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "single-source",
+     "home": 7,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024849",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 7,
+       "away": 0
+      }
+     ]
+    }
+   ],
+   "read_at_utc": "2026-12-08T14:11:56Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "http 404",
+    "fotmob_block": true
+   }
   },
   {
    "match_key": "2026-12-07|14:30|ys:272869|ys:6354",
@@ -122712,7 +124432,6 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "fotmob_unreadable",
-   "reason": "http 404",
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4905517, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
   },
@@ -122725,7 +124444,6 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "fotmob_unreadable",
-   "reason": "http 404",
    "date": "2026-12-07",
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4731408, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
@@ -122735,9 +124453,9 @@
    "kickoff_utc": "2026-12-07T17:00:00Z",
    "home_name_ar": "بانيوليكوس",
    "away_name_ar": "أتروميتوس",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5943314",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id",
    "date": "2026-12-07"
   },
@@ -122746,9 +124464,9 @@
    "kickoff_utc": "2026-12-07T17:00:00Z",
    "home_name_ar": "قاسم باشا",
    "away_name_ar": "جوزتيبي",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5904822",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id",
    "date": "2026-12-07"
   },
@@ -123412,9 +125130,9 @@
    "kickoff_utc": "2026-12-07T18:00:00Z",
    "home_name_ar": "فيسلا بلوك",
    "away_name_ar": "شلوسك فروتسلاو",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5804065",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id"
   },
   {
@@ -123422,9 +125140,9 @@
    "kickoff_utc": "2026-12-07T18:00:00Z",
    "home_name_ar": "فيبورج",
    "away_name_ar": "سونديريوسك",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5739562",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id"
   },
   {
@@ -123432,9 +125150,9 @@
    "kickoff_utc": "2026-12-07T18:15:00Z",
    "home_name_ar": "استقلال طهران",
    "away_name_ar": "نيفتشي فرغانة",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6050107",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id"
   },
   {
@@ -124100,9 +125818,9 @@
    "kickoff_utc": "2026-12-07T19:30:00Z",
    "home_name_ar": "غيسلي",
    "away_name_ar": "نوتس كاونتي",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "6615117",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id"
   },
   {
@@ -124798,9 +126516,9 @@
    "kickoff_utc": "2026-12-07T20:00:00Z",
    "home_name_ar": "هيبرنيان",
    "away_name_ar": "رينجرز",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5793997",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id",
    "date": "2026-12-07"
   },
@@ -125488,9 +127206,9 @@
    "kickoff_utc": "2026-12-07T20:15:00Z",
    "home_name_ar": "ألفيركا",
    "away_name_ar": "موريرنسي",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "5887690",
    "coverage_window": "past",
-   "fotmob_id_source": null,
+   "fotmob_id_source": "resolver_verified",
    "state": "no_fotmob_id",
    "date": "2026-12-07"
   },
@@ -125499,32 +127217,34 @@
    "kickoff_utc": "2026-12-08T11:00:00Z",
    "home_name_ar": "نفط البصرة",
    "away_name_ar": "الناصرية",
-   "fotmob_match_id": null,
-   "coverage_window": "future",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_match_id": "101646",
+   "coverage_window": "past",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
   {
    "match_key": "2026-12-08|11:00|ys:1087313|ys:41311812",
    "kickoff_utc": "2026-12-08T11:00:00Z",
    "home_name_ar": "القاسم",
-   "away_name_ar": "الجيش",
-   "fotmob_match_id": null,
-   "coverage_window": "future",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
-   "date": "2026-12-08"
+   "away_name_ar": "الجيش العراقي العراقي",
+   "fotmob_match_id": "1087313",
+   "coverage_window": "past",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "state_corrected_from": "not_started"
   },
   {
    "match_key": "2026-12-08|11:00|ys:165215|ys:4654618",
    "kickoff_utc": "2026-12-08T11:00:00Z",
    "home_name_ar": "أمانة بغداد",
    "away_name_ar": "الرمادي",
-   "fotmob_match_id": null,
-   "coverage_window": "future",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_match_id": "165215",
+   "coverage_window": "past",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
   {
@@ -125532,10 +127252,11 @@
    "kickoff_utc": "2026-12-08T11:00:00Z",
    "home_name_ar": "الكاظمية",
    "away_name_ar": "بيشمركة",
-   "fotmob_match_id": null,
-   "coverage_window": "future",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_match_id": "3694617",
+   "coverage_window": "past",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
   {
@@ -125543,17 +127264,264 @@
    "kickoff_utc": "2026-12-08T11:00:00Z",
    "home_name_ar": "الحشد",
    "away_name_ar": "النجف",
-   "fotmob_match_id": null,
+   "fotmob_match_id": "63827033",
+   "coverage_window": "past",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "state_corrected_from": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|12:15|ys:150413|ys:1017726",
+   "kickoff_utc": "2026-12-08T12:15:00Z",
+   "home_name_ar": "الرائد",
+   "away_name_ar": "البكيرية",
+   "fotmob_match_id": "150413",
+   "coverage_window": "past",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|12:20|ys:1115133|ys:1652183",
+   "kickoff_utc": "2026-12-08T12:20:00Z",
+   "home_name_ar": "الجبلين",
+   "away_name_ar": "الجندل",
+   "fotmob_match_id": "1115133",
+   "coverage_window": "past",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|14:00|ys:101718|ys:101915",
+   "kickoff_utc": "2026-12-08T14:00:00Z",
+   "home_name_ar": "كاظمة",
+   "away_name_ar": "الاتفاق",
+   "fotmob_match_id": "101718",
+   "coverage_window": "past",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read"
+  },
+  {
+   "match_key": "2026-12-08|14:50|ys:1523707|ys:582816",
+   "kickoff_utc": "2026-12-08T14:50:00Z",
+   "home_name_ar": "النجمة السعودي السعودي",
+   "away_name_ar": "العدالة",
+   "fotmob_match_id": "1523707",
    "coverage_window": "future",
-   "fotmob_id_source": null,
-   "state": "no_fotmob_id",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started"
+  },
+  {
+   "match_key": "2026-12-08|15:00|ys:101747|ys:205190",
+   "kickoff_utc": "2026-12-08T15:00:00Z",
+   "home_name_ar": "طلائع الجيش",
+   "away_name_ar": "وادي دجلة",
+   "fotmob_match_id": "101747",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|15:00|ys:687954|ys:178268",
+   "kickoff_utc": "2026-12-08T15:00:00Z",
+   "home_name_ar": "البنك الأهلي",
+   "away_name_ar": "الجونة",
+   "fotmob_match_id": "687954",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|15:30|ys:101649|ys:149994",
+   "kickoff_utc": "2026-12-08T15:30:00Z",
+   "home_name_ar": "أربيل",
+   "away_name_ar": "عجمان",
+   "fotmob_match_id": "101649",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|15:30|ys:156000|ys:203826",
+   "kickoff_utc": "2026-12-08T15:30:00Z",
+   "home_name_ar": "الشباب العُماني العُماني",
+   "away_name_ar": "الدحيل",
+   "fotmob_match_id": "156000",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started"
+  },
+  {
+   "match_key": "2026-12-08|16:00|ys:101655|ys:165184",
+   "kickoff_utc": "2026-12-08T16:00:00Z",
+   "home_name_ar": "الشرطة",
+   "away_name_ar": "ايست بنغال",
+   "fotmob_match_id": "101655",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started"
+  },
+  {
+   "match_key": "2026-12-08|16:00|ys:101688|ys:101759",
+   "kickoff_utc": "2026-12-08T16:00:00Z",
+   "home_name_ar": "الحسين",
+   "away_name_ar": "السيب",
+   "fotmob_match_id": "101688",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started"
+  },
+  {
+   "match_key": "2026-12-08|16:00|ys:101897|ys:101918",
+   "kickoff_utc": "2026-12-08T16:00:00Z",
+   "home_name_ar": "الغرافة",
+   "away_name_ar": "النصر",
+   "fotmob_match_id": "101897",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started"
+  },
+  {
+   "match_key": "2026-12-08|17:45|ys:10205|ys:951893",
+   "kickoff_utc": "2026-12-08T17:45:00Z",
+   "home_name_ar": "فياريال",
+   "away_name_ar": "صباح باكو",
+   "fotmob_match_id": "10205",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|17:45|ys:8478|ys:10235",
+   "kickoff_utc": "2026-12-08T17:45:00Z",
+   "home_name_ar": "فايكينج",
+   "away_name_ar": "فاينورد",
+   "fotmob_match_id": "8478",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|18:00|ys:101766|ys:101754",
+   "kickoff_utc": "2026-12-08T18:00:00Z",
+   "home_name_ar": "الاتحاد السكندري",
+   "away_name_ar": "الشرقية إنبي",
+   "fotmob_match_id": "101766",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|18:00|ys:608449|ys:101757",
+   "kickoff_utc": "2026-12-08T18:00:00Z",
+   "home_name_ar": "سيراميكا كليوباترا",
+   "away_name_ar": "المقاولون العرب",
+   "fotmob_match_id": "608449",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|18:15|ys:2530|ys:102119",
+   "kickoff_utc": "2026-12-08T18:15:00Z",
+   "home_name_ar": "الأهلي السعودي السعودي",
+   "away_name_ar": "شباب الأهلي",
+   "fotmob_match_id": "2530",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started"
+  },
+  {
+   "match_key": "2026-12-08|19:45|ys:10003|ys:8559",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "home_name_ar": "سوانزي سيتي",
+   "away_name_ar": "بولتون واندررز",
+   "fotmob_match_id": "10003",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|19:45|ys:10004|ys:8657",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "home_name_ar": "ميلوول",
+   "away_name_ar": "شيفيلد يونايتد",
+   "fotmob_match_id": "10004",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|19:45|ys:10172|ys:8602",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "home_name_ar": "كوينز بارك رينجرز",
+   "away_name_ar": "وولفرهامبتون",
+   "fotmob_match_id": "10172",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|19:45|ys:8655|ys:9850",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "home_name_ar": "بلاكبيرن روفرز",
+   "away_name_ar": "نوريتش سيتي",
+   "fotmob_match_id": "8655",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|19:45|ys:8659|ys:8344",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "home_name_ar": "وست بروميتش ألبيون",
+   "away_name_ar": "كارديف سيتي",
+   "fotmob_match_id": "8659",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|19:45|ys:9841|ys:8451",
+   "kickoff_utc": "2026-12-08T19:45:00Z",
+   "home_name_ar": "ريكسهام",
+   "away_name_ar": "تشارلتون أتليتك",
+   "fotmob_match_id": "9841",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|20:00|ys:10252|ys:9847",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "home_name_ar": "أستون فيلا",
+   "away_name_ar": "باريس سان جيرمان",
+   "fotmob_match_id": "10252",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
    "date": "2026-12-08"
   },
   {
    "match_key": "2026-12-08|20:00|ys:10260|ys:178475",
    "kickoff_utc": "2026-12-08T20:00:00Z",
    "home_name_ar": "مانشستر يونايتد",
-   "away_name_ar": "لايبزج",
+   "away_name_ar": "لايبزيج",
    "fotmob_match_id": "6106292",
    "coverage_window": "future",
    "fotmob_id_source": "channels_row",
@@ -125830,7 +127798,182 @@
      }
     }
    },
+   "date": "2026-12-08",
    "id_check": "verified"
+  },
+  {
+   "match_key": "2026-12-08|20:00|ys:8563|ys:8637",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "home_name_ar": "آيك أثينا",
+   "away_name_ar": "غلطة سراي",
+   "fotmob_match_id": "8563",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|20:00|ys:8634|ys:8456",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "home_name_ar": "برشلونة",
+   "away_name_ar": "مانشستر سيتي",
+   "fotmob_match_id": "8634",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|20:00|ys:8654|ys:8549",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "home_name_ar": "وست هام يونايتد",
+   "away_name_ar": "ميدلزبره",
+   "fotmob_match_id": "8654",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|20:00|ys:8658|ys:9817",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "home_name_ar": "برمنجام سيتي",
+   "away_name_ar": "واتفورد",
+   "fotmob_match_id": "8658",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|20:00|ys:8686|ys:9768",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "home_name_ar": "روما",
+   "away_name_ar": "سبورتينغ لشبونة",
+   "fotmob_match_id": "8686",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|20:00|ys:9823|ys:7787",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "home_name_ar": "بايرن ميونخ",
+   "away_name_ar": "سلافيا براج",
+   "fotmob_match_id": "9823",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-08|20:00|ys:9875|ys:8342",
+   "kickoff_utc": "2026-12-08T20:00:00Z",
+   "home_name_ar": "نابولي",
+   "away_name_ar": "كلوب بروج",
+   "fotmob_match_id": "9875",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_started",
+   "date": "2026-12-08"
+  },
+  {
+   "match_key": "2026-12-09|11:00|ys:165213|ys:1788842",
+   "kickoff_utc": "2026-12-09T11:00:00Z",
+   "home_name_ar": "الحدود",
+   "away_name_ar": "مصافي الجنوب",
+   "fotmob_match_id": "165213",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|11:00|ys:580993|ys:2694636",
+   "kickoff_utc": "2026-12-09T11:00:00Z",
+   "home_name_ar": "نفط الوسط",
+   "away_name_ar": "ميسان",
+   "fotmob_match_id": "580993",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|11:00|ys:6642709|ys:7024620",
+   "kickoff_utc": "2026-12-09T11:00:00Z",
+   "home_name_ar": "الفهد",
+   "away_name_ar": "الاتصالات",
+   "fotmob_match_id": "6642709",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|11:00|ys:86530865|ys:30630659",
+   "kickoff_utc": "2026-12-09T11:00:00Z",
+   "home_name_ar": "الشطرة",
+   "away_name_ar": "مصافي الشمال",
+   "fotmob_match_id": "86530865",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|11:00|ys:9664637|ys:2004619",
+   "kickoff_utc": "2026-12-09T11:00:00Z",
+   "home_name_ar": "الحسين العراقي العراقي",
+   "away_name_ar": "المصافي",
+   "fotmob_match_id": "9664637",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read"
+  },
+  {
+   "match_key": "2026-12-09|13:00|ys:6366|ys:102102",
+   "kickoff_utc": "2026-12-09T13:00:00Z",
+   "home_name_ar": "النجم الساحلي",
+   "away_name_ar": "النادي الإفريقي",
+   "fotmob_match_id": "6366",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|13:00|ys:8153|ys:2015789",
+   "kickoff_utc": "2026-12-09T13:00:00Z",
+   "home_name_ar": "الترجي",
+   "away_name_ar": "أمل حمام سوسة",
+   "fotmob_match_id": "8153",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|13:45|ys:1689659|ys:102101",
+   "kickoff_utc": "2026-12-09T13:45:00Z",
+   "home_name_ar": "أركاداغ",
+   "away_name_ar": "الجزيرة",
+   "fotmob_match_id": "1689659",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read"
+  },
+  {
+   "match_key": "2026-12-09|13:45|ys:389880|ys:101598",
+   "kickoff_utc": "2026-12-09T13:45:00Z",
+   "home_name_ar": "كل كوهار رجان",
+   "away_name_ar": "المحرق",
+   "fotmob_match_id": "389880",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -127357,6 +129500,7 @@
    "rekeyed_from": [
     "2026-12-15|17:00|ys:189689|ys:8633"
    ],
+   "kickoff_corrected_from": "2026-12-15T17:00:00Z",
    "date": "2026-12-17"
   },
   {
@@ -130208,6 +132352,7 @@
      }
     }
    },
+   "kickoff_corrected_from": "2027-01-03T14:00:00Z",
    "date": "2027-01-03"
   },
   {
@@ -130533,340 +132678,11 @@
    "fotmob_match_id": "5795612",
    "coverage_window": "future",
    "fotmob_id_source": "ys_id_same_numbering",
-   "state": "finished",
+   "state": "not_played",
    "rekeyed_from": [
     "2026-12-02|20:15|newcastle|manchester-united",
     "2027-01-07|20:00|manchester-united|newcastle-united",
     "2027-01-07|20:00|ys:10260|ys:10261"
-   ],
-   "stats": [
-    {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "verified",
-     "home": 40,
-     "away": 60,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 40,
-       "away": 60
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5795543/Newcastle-United-vs-Manchester-United",
-       "read_at_utc": "2026-12-04T07:07:44Z",
-       "home": "40%",
-       "away": "60%"
-      }
-     ]
-    },
-    {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "verified",
-     "home": 12,
-     "away": 13,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 12,
-       "away": 13
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5795543/Newcastle-United-vs-Manchester-United",
-       "read_at_utc": "2026-12-04T07:07:44Z",
-       "home": "12",
-       "away": "13"
-      }
-     ]
-    },
-    {
-     "key": "shots_on_target",
-     "label_ar": "التسديد على المرمى",
-     "core": true,
-     "status": "single-source",
-     "home": 5,
-     "away": 3,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 5,
-       "away": 3
-      }
-     ]
-    },
-    {
-     "key": "corners",
-     "label_ar": "الركنيات",
-     "core": true,
-     "status": "single-source",
-     "home": 4,
-     "away": 3,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 4,
-       "away": 3
-      }
-     ]
-    },
-    {
-     "key": "fouls",
-     "label_ar": "الأخطاء",
-     "core": true,
-     "status": "verified",
-     "home": 15,
-     "away": 11,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 15,
-       "away": 11
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5795543/Newcastle-United-vs-Manchester-United",
-       "read_at_utc": "2026-12-04T07:07:44Z",
-       "home": "15",
-       "away": "11"
-      }
-     ]
-    },
-    {
-     "key": "offsides",
-     "label_ar": "التسللات",
-     "core": true,
-     "status": "single-source",
-     "home": 3,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 3,
-       "away": 0
-      }
-     ]
-    },
-    {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "single-source",
-     "home": 3,
-     "away": 3,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 3,
-       "away": 3
-      }
-     ]
-    },
-    {
-     "key": "passes",
-     "label_ar": "التمريرات",
-     "core": true,
-     "status": "single-source",
-     "home": 336,
-     "away": 516,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 336,
-       "away": 516
-      }
-     ]
-    },
-    {
-     "key": "pass_accuracy",
-     "label_ar": "دقة التمرير",
-     "core": true,
-     "status": "single-source",
-     "home": 70,
-     "away": 77,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": "70%",
-       "away": "77%"
-      }
-     ]
-    },
-    {
-     "key": "tackles",
-     "label_ar": "التدخلات",
-     "core": true,
-     "status": "single-source",
-     "home": 19,
-     "away": 24,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 19,
-       "away": 24
-      }
-     ]
-    },
-    {
-     "key": "interceptions",
-     "label_ar": "قطع الكرات",
-     "core": true,
-     "status": "single-source",
-     "home": 10,
-     "away": 6,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 10,
-       "away": 6
-      }
-     ]
-    },
-    {
-     "key": "clearances",
-     "label_ar": "الإبعادات",
-     "core": true,
-     "status": "single-source",
-     "home": 24,
-     "away": 22,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 24,
-       "away": 22
-      }
-     ]
-    },
-    {
-     "key": "xg",
-     "label_ar": "الأهداف المتوقعة (xG)",
-     "core": true,
-     "status": "single-source",
-     "home": 1.97,
-     "away": 1.4,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": "1.97",
-       "away": "1.40"
-      }
-     ]
-    },
-    {
-     "key": "red_cards",
-     "label_ar": "البطاقات الحمراء",
-     "core": false,
-     "status": "single-source",
-     "home": 0,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 0,
-       "away": 0
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "single-source",
-     "home": 5,
-     "away": 6,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 5,
-       "away": 6
-      }
-     ]
-    },
-    {
-     "key": "blocked_shots",
-     "label_ar": "التسديدات المعترضة",
-     "core": false,
-     "status": "single-source",
-     "home": 2,
-     "away": 4,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 2,
-       "away": 4
-      }
-     ]
-    },
-    {
-     "key": "keeper_saves",
-     "label_ar": "تصديات الحارس",
-     "core": false,
-     "status": "single-source",
-     "home": 2,
-     "away": 2,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": 2,
-       "away": 2
-      }
-     ]
-    },
-    {
-     "key": "accurate_passes",
-     "label_ar": "التمريرات الدقيقة",
-     "core": false,
-     "status": "single-source",
-     "home": 235,
-     "away": 396,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795543",
-       "read_at_utc": "2026-12-04T07:07:38Z",
-       "home": "235 (70%)",
-       "away": "396 (77%)"
-      }
-     ]
-    }
    ],
    "h2h": {
     "meetings": [
@@ -130920,7 +132736,16 @@
      }
     ]
    },
-   "id_check": "verified"
+   "id_check": "verified",
+   "stats_dropped_unplayed": {
+    "kickoff_utc": "2027-01-07T20:00:00Z",
+    "reason": "the fixture has not been played, so a stats block on this row cannot be a statement about it; the numbers it carried were read for another meeting of the same two teams",
+    "cited_urls": [
+     "https://www.fotmob.com/match/5795543",
+     "https://www.ysscores.com/ar/match/5795543/Newcastle-United-vs-Manchester-United"
+    ],
+    "dropped_at": "2026-12-08T14:10:49Z"
+   }
   },
   {
    "match_key": "2027-01-13|18:00|ys:101754|ys:101745",
@@ -131250,297 +133075,14 @@
    "rekeyed_from": [
     "2027-01-15|17:00|ys:101667|ys:101745"
    ],
-   "stats": [
-    {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "single-source",
-     "home": 57,
-     "away": 43,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 57,
-       "away": 43
-      }
-     ]
-    },
-    {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "single-source",
-     "home": 17,
-     "away": 8,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 17,
-       "away": 8
-      }
-     ]
-    },
-    {
-     "key": "shots_on_target",
-     "label_ar": "التسديد على المرمى",
-     "core": true,
-     "status": "single-source",
-     "home": 7,
-     "away": 1,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 7,
-       "away": 1
-      }
-     ]
-    },
-    {
-     "key": "corners",
-     "label_ar": "الركنيات",
-     "core": true,
-     "status": "single-source",
-     "home": 4,
-     "away": 3,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 4,
-       "away": 3
-      }
-     ]
-    },
-    {
-     "key": "fouls",
-     "label_ar": "الأخطاء",
-     "core": true,
-     "status": "single-source",
-     "home": 16,
-     "away": 7,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 16,
-       "away": 7
-      }
-     ]
-    },
-    {
-     "key": "offsides",
-     "label_ar": "التسللات",
-     "core": true,
-     "status": "single-source",
-     "home": 2,
-     "away": 2,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 2,
-       "away": 2
-      }
-     ]
-    },
-    {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "single-source",
-     "home": 1,
-     "away": 1,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 1,
-       "away": 1
-      }
-     ]
-    },
-    {
-     "key": "passes",
-     "label_ar": "التمريرات",
-     "core": true,
-     "status": "single-source",
-     "home": 588,
-     "away": 431,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 588,
-       "away": 431
-      }
-     ]
-    },
-    {
-     "key": "pass_accuracy",
-     "label_ar": "دقة التمرير",
-     "core": true,
-     "status": "single-source",
-     "home": 85,
-     "away": 82,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": "85%",
-       "away": "82%"
-      }
-     ]
-    },
-    {
-     "key": "tackles",
-     "label_ar": "التدخلات",
-     "core": true,
-     "status": "single-source",
-     "home": 13,
-     "away": 12,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 13,
-       "away": 12
-      }
-     ]
-    },
-    {
-     "key": "interceptions",
-     "label_ar": "قطع الكرات",
-     "core": true,
-     "status": "single-source",
-     "home": 13,
-     "away": 24,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 13,
-       "away": 24
-      }
-     ]
-    },
-    {
-     "key": "clearances",
-     "label_ar": "الإبعادات",
-     "core": true,
-     "status": "single-source",
-     "home": 17,
-     "away": 22,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 17,
-       "away": 22
-      }
-     ]
-    },
-    {
-     "key": "red_cards",
-     "label_ar": "البطاقات الحمراء",
-     "core": false,
-     "status": "single-source",
-     "home": 0,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 0,
-       "away": 0
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "single-source",
-     "home": 6,
-     "away": 6,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 6,
-       "away": 6
-      }
-     ]
-    },
-    {
-     "key": "blocked_shots",
-     "label_ar": "التسديدات المعترضة",
-     "core": false,
-     "status": "single-source",
-     "home": 4,
-     "away": 1,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 4,
-       "away": 1
-      }
-     ]
-    },
-    {
-     "key": "keeper_saves",
-     "label_ar": "تصديات الحارس",
-     "core": false,
-     "status": "single-source",
-     "home": 1,
-     "away": 3,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": 1,
-       "away": 3
-      }
-     ]
-    },
-    {
-     "key": "accurate_passes",
-     "label_ar": "التمريرات الدقيقة",
-     "core": false,
-     "status": "single-source",
-     "home": 502,
-     "away": 353,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000022864",
-       "read_at_utc": "2026-12-04T07:08:11Z",
-       "home": "502 (85%)",
-       "away": "353 (82%)"
-      }
-     ]
-    }
-   ]
+   "stats_dropped_unplayed": {
+    "kickoff_utc": "2027-01-15T17:00:00Z",
+    "reason": "the fixture has not been played, so a stats block on this row cannot be a statement about it; the numbers it carried were read for another meeting of the same two teams",
+    "cited_urls": [
+     "https://www.fotmob.com/match/1000022864"
+    ],
+    "dropped_at": "2026-12-08T14:10:49Z"
+   }
   },
   {
    "match_key": "2027-01-16|17:30|ys:10252|ys:10260",
@@ -132738,13 +134280,13 @@
   }
  ],
  "counts": {
-  "rows": 381,
+  "rows": 420,
   "id_verified": 247,
   "id_stale_team_id": 7,
   "id_unverified": 5,
   "id_unchecked": 82,
   "id_no_fixture_ids": 1,
-  "id_not_checked": 44,
+  "id_not_checked": 83,
   "dropped_no_time": 5,
   "dropped_dups": 0
  },
@@ -132787,7 +134329,7 @@
    "home_name_ar": "القادسية",
    "away_name_ar": "الشمال",
    "kickoff_utc": "2026-12-07T16:00:00Z",
-   "reason": "the page at fotmob.com/match/4818347 is Sporting Charleroi v Royal Antwerp on 2025-08-17 (team ids 9986/9988); the fixture القادسية v الشمال is keyed by 101904/101919"
+   "reason": "the page at fotmob.com/match/4818347 is Sporting Charleroi v Royal Antwerp (team ids 9986/9988); the fixture القادسية v الشمال is keyed by 101904/101919, and no team on the page is on this fixture"
   },
   {
    "match_key": "2026-12-07|16:00|ys:102111|ys:8577",
@@ -132803,7 +134345,7 @@
    "home_name_ar": "السد",
    "away_name_ar": "القوة الجوية",
    "kickoff_utc": "2026-12-07T18:15:00Z",
-   "reason": "the page at fotmob.com/match/4818353 is Royal Antwerp v KV Mechelen on 2025-08-24 (team ids 8203/9988); the fixture السد v القوة الجوية is keyed by 101656/101895"
+   "reason": "the page at fotmob.com/match/4818353 is Royal Antwerp v KV Mechelen (team ids 8203/9988); the fixture السد v القوة الجوية is keyed by 101656/101895, and no team on the page is on this fixture"
   }
  ],
  "orphans": [
@@ -133289,5 +134831,5 @@
   "2026-12-07|17:00|xc7ac5d|xcdc176 (no_candidate)",
   "2026-12-07|18:15|xf02653|x802c5a (no_candidate)"
  ],
- "updated": "2026-12-08T10:59:54Z"
+ "updated": "2026-12-08T14:12:12Z"
 }

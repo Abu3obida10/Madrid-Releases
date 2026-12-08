@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T09:34:24Z",
+ "updated_at": "2026-12-08T09:43:12Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -30328,12 +30328,6 @@
    "channel_state": "no_broadcaster_named",
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": null,
-   "absent": {
-    "goals_incomplete.home": {
-     "expected": 2,
-     "found": 1
-    }
-   },
    "score_read_minutes": 3972,
    "score_read_before_end": false,
    "away_ar_renamed_from": "بودو/غليمت",
@@ -30358,7 +30352,7 @@
     "as_of": "2026-12-05T16:59:22.931Z"
    },
    "score_correction_note_ar": "الصح 1-4 لأوليسوند، مش 2-4. الهدف البيتي التاني (54'، ماركوس ريد) معلَّم على الصفحة «هدف ملغي»، والـ2-4 المنشور كان قراية حية في الدقيقة ~85 قبل إلغاء الهدف. قايمة الأهداف المنشورة (1-4) هي الصح أصلًا.",
-   "goals_state": "not_recorded"
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-12-05|16:00|ys:10056|ys:10012",
@@ -57436,10 +57430,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T09:34:24Z",
+ "updated": "2026-12-08T09:43:12Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T09:34:24Z",
+  "decided_at": "2026-12-08T09:43:12Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "629a8c8ab884bb7537c1f2eac70eaa281587bc6e8026aafe786a51c49be1d123",
   "alias_table_competitions_followed": 34,

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "block": "match_stats",
- "updated_at": "2026-12-08T16:51:47Z",
+ "updated_at": "2026-12-08T18:07:51Z",
  "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept. id_check says what is known about a row's fotmob_match_id, from the page's own schema.org SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers are this fixture's, the note names the side); unchecked = no FotMob page at that number, so nothing could be compared; no_fixture_ids = the key carries no team ids. A row whose page is another match is not in matches at all: it is listed in id_unverified with the page it landed on, its team ids and its date, and counted in counts.id_unverified. counts carries the whole accounting for the file.",
  "sources": {
   "FotMob": "https://www.fotmob.com/match/{fotmob_match_id} (page data stats.Periods.All)",
@@ -110959,7 +110959,6 @@
    "coverage_window": "past",
    "fotmob_id_source": "resolver_verified",
    "state": "fotmob_unreadable",
-   "reason": "page read, fotmob stats null, ysscores carried none",
    "date": "2026-12-06"
   },
   {
@@ -130937,7 +130936,8 @@
    "fotmob_match_id": "1523707",
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
-   "state": "not_started"
+   "state": "fotmob_unreadable",
+   "reason": "http 404"
   },
   {
    "match_key": "2026-12-08|15:00|ys:101747|ys:205190",
@@ -130947,7 +130947,8 @@
    "fotmob_match_id": "101747",
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
-   "state": "not_started",
+   "state": "not_read",
+   "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
   {
@@ -130958,7 +130959,8 @@
    "fotmob_match_id": "687954",
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
-   "state": "not_started",
+   "state": "not_read",
+   "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
   {
@@ -131018,7 +131020,7 @@
    "home_name_ar": "فياريال",
    "away_name_ar": "صباح باكو",
    "fotmob_match_id": "10205",
-   "coverage_window": "future",
+   "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_started",
    "date": "2026-12-08"
@@ -131029,7 +131031,7 @@
    "home_name_ar": "فايكينج",
    "away_name_ar": "فاينورد",
    "fotmob_match_id": "8478",
-   "coverage_window": "future",
+   "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_started",
    "date": "2026-12-08"
@@ -131040,7 +131042,7 @@
    "home_name_ar": "الاتحاد السكندري",
    "away_name_ar": "الشرقية إنبي",
    "fotmob_match_id": "101766",
-   "coverage_window": "future",
+   "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_started",
    "date": "2026-12-08"
@@ -131051,7 +131053,7 @@
    "home_name_ar": "سيراميكا كليوباترا",
    "away_name_ar": "المقاولون العرب",
    "fotmob_match_id": "608449",
-   "coverage_window": "future",
+   "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_started",
    "date": "2026-12-08"
@@ -131669,6 +131671,72 @@
    "home_name_ar": "الخالدية",
    "away_name_ar": "الكويت",
    "fotmob_match_id": "1288463",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|17:00|ys:10283|ys:6618",
+   "kickoff_utc": "2026-12-09T17:00:00Z",
+   "home_name_ar": "بالميراس",
+   "away_name_ar": "تولكا",
+   "fotmob_match_id": "10283",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|17:30|ys:101659|ys:101900",
+   "kickoff_utc": "2026-12-09T17:30:00Z",
+   "home_name_ar": "الزوراء",
+   "away_name_ar": "قطر",
+   "fotmob_match_id": "101659",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|17:45|ys:6019|ys:9728",
+   "kickoff_utc": "2026-12-09T17:45:00Z",
+   "home_name_ar": "براتيسلافا",
+   "away_name_ar": "شاختار دونيتسك",
+   "fotmob_match_id": "6019",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|17:45|ys:8603|ys:10171",
+   "kickoff_utc": "2026-12-09T17:45:00Z",
+   "home_name_ar": "ريال بيتيس",
+   "away_name_ar": "كومو",
+   "fotmob_match_id": "8603",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|18:00|ys:797212|ys:316488",
+   "kickoff_utc": "2026-12-09T18:00:00Z",
+   "home_name_ar": "مودرن سبورت",
+   "away_name_ar": "القناة",
+   "fotmob_match_id": "797212",
+   "coverage_window": "future",
+   "fotmob_id_source": "ys_id_same_numbering",
+   "state": "not_read",
+   "date": "2026-12-09"
+  },
+  {
+   "match_key": "2026-12-09|18:00|ys:80591|ys:101762",
+   "kickoff_utc": "2026-12-09T18:00:00Z",
+   "home_name_ar": "الزمالك",
+   "away_name_ar": "المصري",
+   "fotmob_match_id": "80591",
    "coverage_window": "future",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_read",
@@ -137949,13 +138017,13 @@
   }
  ],
  "counts": {
-  "rows": 426,
+  "rows": 432,
   "id_verified": 247,
   "id_stale_team_id": 7,
   "id_unverified": 5,
   "id_unchecked": 82,
   "id_no_fixture_ids": 1,
-  "id_not_checked": 89,
+  "id_not_checked": 95,
   "dropped_no_time": 6,
   "dropped_dups": 0
  },
@@ -138498,5 +138566,5 @@
   "2026-12-07|17:00|xc7ac5d|xcdc176 (no_candidate)",
   "2026-12-07|18:15|xf02653|x802c5a (no_candidate)"
  ],
- "updated": "2026-12-08T16:51:47Z"
+ "updated": "2026-12-08T18:07:51Z"
 }

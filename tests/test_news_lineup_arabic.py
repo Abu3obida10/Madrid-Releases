@@ -193,6 +193,31 @@ class CarryRetryTest(unittest.TestCase):
         self._run(self._carried(5), seen)
         self.assertEqual(len(seen), B.GRAPHIC_CARRY_MAX)
 
+    def test_a_picture_that_will_be_trimmed_is_not_read(self):
+        # Owner 2026-12-08 (parent): the reader spent twelve passes on GOOL53/5791 and read an eleven-name lineup,
+        # and the story never reached the file because the dedupe keeps the older copy and the 240 cap had already
+        # trimmed it. The read runs on the file that ships, so a picture that will be trimmed costs nothing.
+        base = B.dt.datetime(2026, 12, 8, 6, 0, tzinfo=B.dt.timezone.utc)
+        rows = [((base + B.dt.timedelta(seconds=60 * i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'مباراة رقم %d في الدوري' % i, 'GOOL53/%d' % (5000 + i)) for i in range(250)]
+        rows.append(('2026-12-08T05:30:00Z', 'تشكيلة برشلونة', 'GOOL53/4999'))
+        seen = []
+
+        def fake_lineup(post, names, counter=None, caption=None):
+            seen.append(post)
+            counter['attempted'] = counter.get('attempted', 0) + 1
+            return []
+
+        real = B.graphic_lineup
+        B.graphic_lineup = fake_lineup
+        try:
+            items, _log = B.build({'GOOL53': rows}, B.dt.datetime(2026, 12, 8, 11, 0, tzinfo=B.dt.timezone.utc),
+                                  graphic={}, stats={})
+        finally:
+            B.graphic_lineup = real
+        self.assertEqual(len(items), B.MAX_ITEMS)
+        self.assertNotIn('GOOL53/4999', seen)
+
     def test_a_retried_post_is_not_retried_again(self):
         items = self._run(self._carried(1), [])
         self.assertTrue(items[0].get('graphic_retry_at'), items[0])
@@ -232,6 +257,32 @@ class DedupeInheritsLineup(unittest.TestCase):
                  'url': 'https://t.me/GOOL53/5791', 'lineup_ar': ['رافينيا']}
         kept, _removed = B.dedupe_stories([loser, keeper])
         self.assertEqual(kept[0]['lineup_ar'], ['جوان'])
+
+
+class CapKeepsTheStoryTest(unittest.TestCase):
+    """A story does not leave the file because the copy the dedupe picked fell under the cap.
+
+    Owner 2026-12-08 (parent): «الزوج المكرر يتختار منه النسخة اللي هتفضل فوق السقف، مش الأقدم بشكل أعمى».
+    Measured 2026-12-08 14:11Z: the older copy of a story was kept, the 240 cap trimmed it, and the newer copy
+    had already been merged away - so the story was gone from the file while a copy of it was inside the cap.
+    """
+
+    def test_the_copy_inside_the_cap_ships_when_the_keeper_is_trimmed(self):
+        base = B.dt.datetime(2026, 12, 8, 6, 0, tzinfo=B.dt.timezone.utc)
+        rows = [((base + B.dt.timedelta(seconds=60 * i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'مباراة رقم %d في الدوري' % i, 'GOOL53/%d' % (6000 + i)) for i in range(245)]
+        rows.append(('2026-12-08T05:10:00Z', 'تشكيلة برشلونة اليوم امام مانشستر سيتي من الموثوق خافي ميغيل',
+                     'Akhbar_Alkora/111'))
+        rows.append(('2026-12-08T09:50:00Z', 'تشكيلة برشلونة بحسب الموثوق خافي ميغيل', 'GOOL53/222'))
+        items, _log = B.build({'GOOL53': rows, 'Akhbar_Alkora': []}, B.dt.datetime(2026, 12, 8, 11, 0,
+                                                                                    tzinfo=B.dt.timezone.utc),
+                              graphic=None, stats={})
+        ids = {it['id'] for it in items}
+        self.assertEqual(len(items), B.MAX_ITEMS)
+        self.assertNotIn('Akhbar_Alkora/111', ids)
+        kept = [it for it in items if it.get('url') == 'https://t.me/GOOL53/222']
+        self.assertTrue(kept, 'the copy inside the cap must ship when the keeper is trimmed')
+        self.assertEqual(kept[0]['published_at'], '2026-12-08T09:50:00Z')
 
 
 class UnionTest(unittest.TestCase):

@@ -2223,11 +2223,59 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     if carried:
         items = items + carried
         items.sort(key=lambda it: it['published_at'], reverse=True)
-    # Owner 2026-12-08 (parent): the queue is built here, after the carry, and a carried post joins it once -
-    # only when its own text says it is a lineup, at most GRAPHIC_CARRY_MAX a build, and marked so a post cannot
-    # be retried twice. The cap above is unchanged: the retries are counted inside it, not on top of it.
+    # Owner 2026-12-07 (parent): one story is one line. This runs after the carry so a story already on the
+    # file cannot come back as a second line from another desk, and before the cap so the cap is filled with
+    # distinct stories instead of the same one five times.
+    merged = []
+    items, story_dupes = dedupe_stories(items, {src['name'] for src in (feeds or [])}, merged)
+    if stats is not None:
+        stats['story_dupes'] = story_dupes
+        stats['video_tags_stripped'] = VIDEO_TAGS_STRIPPED[0]
+    # the dedupe orders by trust to decide which line ships; the file is still newest first
+    items.sort(key=lambda it: it['published_at'], reverse=True)
+    items, _quotes_dropped = rank_items(items, stats)
+    items = items[:MAX_ITEMS]
+    # Owner 2026-12-08 (parent): «الزوج المكرر يتختار منه النسخة اللي هتفضل فوق السقف، مش الأقدم بشكل أعمى».
+    # Measured 2026-12-08 14:11Z: the dedupe kept the older copy of a story, the 240 cap trimmed it, and the
+    # newer copy had already been merged away - the story left the file while a copy of it was inside the cap.
+    # The rule that picks the line is not touched: if the keeper is under the cap and a copy of it is not, the
+    # copy ships, carrying whatever the keeper had inherited. Two copies under the cap: the older one, as before.
+    if merged:
+        live = {it['id'] for it in items}
+        floor = min((it['published_at'] for it in items), default='')
+        rescued = False
+        for cluster in merged:
+            keeper = cluster['keeper']
+            if keeper['id'] in live:
+                continue
+            for loser in cluster['losers']:
+                if loser['published_at'] <= floor:
+                    continue
+                if keeper.get('lineup_ar') and not loser.get('lineup_ar'):
+                    loser['lineup_ar'] = keeper['lineup_ar']
+                if len(keeper.get('body_ar') or '') > len(loser.get('body_ar') or ''):
+                    loser['body_ar'] = keeper['body_ar']
+                if keeper.get('corroborated_by'):
+                    loser['corroborated_by'] = keeper['corroborated_by']
+                items.append(loser)
+                live.add(loser['id'])
+                rescued = True
+                break
+        if rescued:
+            items.sort(key=lambda it: it['published_at'], reverse=True)
+            items = items[:MAX_ITEMS]
+    # Owner 2026-12-08 (parent): the pictures are read last, on the file that ships, not on the list before the
+    # dedupe and the cap. Measured 2026-12-08 14:11Z: twelve passes were spent and an eleven-name lineup was read
+    # off GOOL53/5791, and the story it was attached to never reached the file - the dedupe keeps the older copy
+    # and the 240 cap had already trimmed it. A read that cannot reach the screen is a read not worth spending.
+    live_ids = {it.get('id') for it in items}
+    graphic_candidates = [c for c in graphic_candidates if c['item'].get('id') in live_ids]
+    # A carried post joins the queue once - only when its own text says it is a lineup, at most GRAPHIC_CARRY_MAX
+    # a build, and marked so a post cannot be retried twice. The cap is unchanged: the retries count inside it.
     if graphic is not None and carried:
         for it in carried:
+            if it.get('id') not in live_ids:
+                continue
             title = it.get('title_ar') or ''
             if not title or len(title) >= GRAPHIC_TITLE_MAX:
                 continue
@@ -2271,17 +2319,6 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 label = label[:-2] + ' (ناقصة: %d من %d): ' % (len(lineup), GRAPHIC_XI)
             item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + label + '، '.join(lineup)
             item['body_ar'] = item['body_ar'][:900]
-    # Owner 2026-12-07 (parent): one story is one line. This runs after the carry so a story already on the
-    # file cannot come back as a second line from another desk, and before the cap so the cap is filled with
-    # distinct stories instead of the same one five times.
-    items, story_dupes = dedupe_stories(items, {src['name'] for src in (feeds or [])})
-    if stats is not None:
-        stats['story_dupes'] = story_dupes
-        stats['video_tags_stripped'] = VIDEO_TAGS_STRIPPED[0]
-    # the dedupe orders by trust to decide which line ships; the file is still newest first
-    items.sort(key=lambda it: it['published_at'], reverse=True)
-    items, _quotes_dropped = rank_items(items, stats)
-    items = items[:MAX_ITEMS]
     deep_ids = {it['id'] for it in deep}
     log_items = [l for l in log_items if l['id'] in deep_ids]
     del order
@@ -3014,7 +3051,7 @@ def rank_items(items, stats=None):
     return kept, dropped
 
 
-def dedupe_stories(items, feed_names=()):
+def dedupe_stories(items, feed_names=(), merged=None):
     """(kept, removed): one line per story, the more trusted source first and the earliest line at a tie.
 
     The order is the rule: sort by tier, then by the post's own time, and let the first line of a cluster be
@@ -3045,6 +3082,8 @@ def dedupe_stories(items, feed_names=()):
                 hit = c
                 break
         if hit:
+            if merged is not None:
+                merged.append({'keeper': hit['item'], 'losers': [it]})
             # Owner 2026-12-08 (parent): a lineup the picture reader pulled off the copy that loses the dupe is
             # still that story's lineup. Measured the same day: GOOL53/5791 (a Barcelona XI read as 9 names, 7 of
             # them in the app's map) lost to Akhbar_Alkora/239383 and the lineup died with it - the reader worked

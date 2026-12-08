@@ -649,6 +649,13 @@ GRAPHIC_CARRY_MAX = 3
 GRAPHIC_RETRY_WORD = re.compile(r'تشكيل|formation|\bXI\b', re.IGNORECASE)
 GRAPHIC_RING_MIN = 0.75       # how much of a circle must be team colour before it counts as a shirt number
 GRAPHIC_MIN_PLAYERS = 6       # fewer names than this is not a lineup, it is noise
+# Owner 2026-12-08 (parent): «لو العدد النهائي مش ١١، اعتبرها فاشلة». A pitch has eleven; nine names under a
+# line that says تشكيلة is a lineup with a hole in it. Published anyway, and named as short, so the screen never
+# claims a full eleven it does not have.
+GRAPHIC_XI = 11
+# Owner 2026-12-08 (parent): «قارن بالحروف العربية المتشابهة (أ/إ/آ، ه/ة، ى/ي)» - two readers spell the same
+# name differently and the difference is the letter, not the player.
+_AR_LETTERS = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ة': 'ه', 'ى': 'ي'})
 # Owner 2026-12-08 (parent): a table graphic carries names too, and the reader found 24 of them with no shirt
 # number and one Arabic name between them. Measured on the real lineup the same day: 19 names, 9 numbers, 14
 # mapped. A lineup is published only when it carries numbers OR names the app's own map knows.
@@ -945,6 +952,54 @@ def _arabic_name(raw):
     return name if len(name) >= 4 else None
 
 
+def _ar_lines_from_tsv(tsv, scale):
+    """The name lines of one OCR pass, split where the gap between words is a column gap, not a space.
+
+    Owner 2026-12-08 (parent): «رودري دانييل أولمو» came back as one name - two players read off one line - and
+    a three-token line passes the one-to-three-word rule, so the text alone cannot tell them apart. The pixels
+    can: on GOOL53/5791 the words of one name sit 3-14px apart and two names sit 56px or more. The line is split
+    at the wide gaps and each part is read right to left, because tesseract hands the words back in visual order.
+    """
+    rows = {}
+    for line in (tsv or '').splitlines()[1:]:
+        f = line.split('\t')
+        if len(f) < 12 or f[0] != '5':
+            continue
+        text = f[11].strip()
+        if not text:
+            continue
+        try:
+            left, top, width, height = (int(f[6]) // scale, int(f[7]) // scale,
+                                        int(f[8]) // scale, int(f[9]) // scale)
+        except ValueError:
+            continue
+        rows.setdefault((f[2], f[3], f[4]), []).append((left, top, width, height, text))
+    out = []
+    for words in rows.values():
+        words.sort()
+        heights = sorted(w[3] for w in words)
+        gap_min = max(2.2 * (heights[len(heights) // 2] or 1), 18)
+        run = [words[0]]
+        for prev, cur in zip(words, words[1:]):
+            if cur[0] - (prev[0] + prev[2]) > gap_min:
+                out.append(_run_box(run))
+                run = [cur]
+            else:
+                run.append(cur)
+        out.append(_run_box(run))
+    return out
+
+
+def _run_box(words):
+    """One name line: its text right to left, and the middle of the box it was read from."""
+    left = min(w[0] for w in words)
+    right = max(w[0] + w[2] for w in words)
+    top = min(w[1] for w in words)
+    bottom = max(w[1] + w[3] for w in words)
+    return {'text': ' '.join(w[4] for w in reversed(words)),
+            'cx': (left + right) / 2.0, 'cy': (top + bottom) / 2.0}
+
+
 def graphic_players_ar(image_path, workdir=None):
     """The Arabic names printed on a lineup graphic, from three passes at two sizes.
 
@@ -953,30 +1008,40 @@ def graphic_players_ar(image_path, workdir=None):
     spells them at 2x with psm 11, and ten of the eleven across 2x/psm 11, 2x/psm 6 and 3x/psm 11. One pass is
     not a read, which is the same lesson the shirt numbers taught.
     """
+    return [p['ar'] for p in graphic_players_ar_pos(image_path, workdir)]
+
+
+def graphic_players_ar_pos(image_path, workdir=None):
+    """The same reads, each with the middle of the box it came from, so two readers can be joined by place.
+
+    Owner 2026-12-08 (parent): «اتنين بيقروا نفس الصورة، والنتيجة اتحاد الاتنين» - and the join has to be by
+    position, because the same name is spelled differently by each pass.
+    """
     Image, _unused = _graphic_tools()
     if not TESS or Image is None or 'ara' not in _tess_langs():
         return []
     workdir = workdir or tempfile.mkdtemp(prefix='news-graphic-ar-')
     im = Image.open(image_path).convert('RGB')
-    seen, out = set(), []
+    seen, out, pos = set(), [], {}
     for scale, psm in ((2, 11), (2, 6), (3, 11), (3, 6)):
         page = os.path.join(workdir, 'ar-%d-%d.png' % (scale, psm))
         try:
             im.resize((im.width * scale, im.height * scale), Image.LANCZOS).save(page)
-            text = subprocess.run([TESS, page, '-', '-l', 'ara', '--psm', str(psm)],
-                                  capture_output=True, text=True, timeout=120).stdout
+            tsv = subprocess.run([TESS, page, '-', '-l', 'ara', '--psm', str(psm), 'tsv'],
+                                 capture_output=True, text=True, timeout=120).stdout
         except Exception:
             continue
-        for raw in text.splitlines():
-            name = _arabic_name(raw)
+        for run in _ar_lines_from_tsv(tsv, scale):
+            name = _arabic_name(run['text'])
             if not name:
                 continue
             key = norm(name)
             if key in seen:
                 continue
             seen.add(key)
+            pos[name] = (run['cx'], run['cy'])
             out.append(name)
-    return _drop_fragments(out)
+    return [{'ar': n, 'cx': pos[n][0], 'cy': pos[n][1]} for n in _drop_fragments(out)]
 
 
 def _drop_fragments(names):
@@ -1145,7 +1210,16 @@ def graphic_players_by_name(image_path, names_ar, workdir=None):
     lines, _im, _px, _W, _H = _latin_lines(image_path, workdir)
     out, taken = [], set()
     for line in lines:
-        for word in re.split(r'\s+', line['text']):
+        # the line box is split between its words by how much of the text each one is: two readers are joined by
+        # where a name sits, so the Latin side needs a place too, and the line box is the only one it has
+        words = re.split(r'\s+', line['text'])
+        box = line.get('box') or {}
+        left, width = box.get('l', 0), box.get('w', 1) or 1
+        total = max(1, sum(len(w) + 1 for w in words))
+        run = 0
+        for word in words:
+            start = run
+            run += len(word) + 1
             word = word.strip('.,:;()[]\'"|')
             # a name on these graphics is printed on its own; a word of two letters is an initial, a number or
             # a piece of punctuation that survived the read
@@ -1155,8 +1229,40 @@ def graphic_players_by_name(image_path, names_ar, workdir=None):
             if not ar or ar == word:
                 continue
             taken.add(word.lower())
-            out.append({'num': '', 'latin': word, 'ar': ar})
+            out.append({'num': '', 'latin': word, 'ar': ar,
+                        'cx': left + width * ((start + len(word) / 2.0) / total),
+                        'cy': box.get('t', 0) + 10})
     return out
+
+
+def _name_key(name):
+    """A name with its spaces and its interchangeable letters levelled, so two spellings can be compared.
+
+    Owner 2026-12-08 (parent): «وحّد المسافات قبل المقارنة، وقارن بالحروف العربية المتشابهة».
+    """
+    s = re.sub(r'\s+', ' ', (name or '').strip())
+    return s.translate(_AR_LETTERS)
+
+
+def _merge_lineup(primary, secondary, tol_y=24, tol_x=90):
+    """Two readers of one picture, joined by place: the union, and never a name neither of them read.
+
+    Owner 2026-12-08 (parent): «لو اسمين قريبين جدًا في الموضع ومختلفين في الحروف، اختار اللي طلع من الاتنين مع
+    بعض، ومتخمّنش». Same place and the same letters is one player with the fuller spelling; same place and
+    different letters keeps the primary's read, because choosing between two reads would be a guess.
+    """
+    out = [dict(p) for p in primary]
+    for cand in secondary:
+        hit = None
+        for cur in out:
+            if abs(cur['cy'] - cand['cy']) <= tol_y and abs(cur['cx'] - cand['cx']) <= tol_x:
+                hit = cur
+                break
+        if hit is None:
+            out.append(dict(cand))
+        elif _name_key(hit['ar']) == _name_key(cand['ar']) and len(cand['ar']) > len(hit['ar']):
+            hit['ar'] = cand['ar']
+    return [p['ar'] for p in out]
 
 
 def graphic_lineup(post, names_ar, counter=None, caption=None):
@@ -1187,8 +1293,10 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
         named, arabic = [], []
         if len(players) < GRAPHIC_MIN_PLAYERS and LINEUP_WORD.search(caption or ''):
             named = graphic_players_by_name(path, names_ar, workdir)
-            if len(named) < GRAPHIC_MIN_NAMED:
-                arabic = graphic_players_ar(path, workdir)
+            # Owner 2026-12-08 (parent): «اتنين بيقروا نفس الصورة، والنتيجة اتحاد الاتنين». Each reader misses a
+            # different name off the same pitch - measured on GOOL53/5791, the runner read the one the local pass
+            # did not and the other way round - so both run on every lineup caption and the union is published.
+            arabic = graphic_players_ar_pos(path, workdir)
         # Owner 2026-12-08 (parent): «لكل صورة - الـURL اللي اتسحب وعدد الكلمات». Measured locally the numbered
         # reader took 19 players off the Marca graphic while the runner took under six, and there are two
         # suspects: the embed page hands over the post's FIRST picture, and the runner's tesseract may read less.
@@ -1202,7 +1310,8 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
         c.setdefault('tried', []).append({'post': post, 'image': url, 'words': words,
                                           'players': len(players), 'named': len(named),
                                           'arabic': len(arabic),
-                                          'arabic_mapped': _arabic_known(arabic, names_ar) if arabic else 0})
+                                          'arabic_mapped': _arabic_known([p['ar'] for p in arabic], names_ar)
+                                          if arabic else 0})
     except Exception:
         c['errors'] = c.get('errors', 0) + 1
         return []
@@ -1213,12 +1322,15 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
             c['named_lineups'] = c.get('named_lineups', 0) + 1
             c['named_players'] = c.get('named_players', 0) + len(named)
             return [p['ar'] for p in named]
-        mapped = _arabic_known(arabic, names_ar)
+        mapped = _arabic_known([p['ar'] for p in arabic], names_ar)
         if len(arabic) >= GRAPHIC_ARABIC_MIN and mapped >= GRAPHIC_ARABIC_MAPPED:
+            lineup = _merge_lineup(arabic, named)
             c['arabic_lineups'] = c.get('arabic_lineups', 0) + 1
             c['arabic_names'] = c.get('arabic_names', 0) + len(arabic)
             c['arabic_mapped'] = c.get('arabic_mapped', 0) + mapped
-            return arabic
+            if len(lineup) > len(arabic):
+                c['unioned'] = c.get('unioned', 0) + len(lineup) - len(arabic)
+            return lineup
         if arabic:
             c['arabic_weak'] = c.get('arabic_weak', 0) + 1
         c['too_few'] = c.get('too_few', 0) + 1
@@ -2154,6 +2266,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             # the line itself, so nobody takes it for the confirmed eleven and calls the app a liar.
             label = 'التشكيلة المتوقعة من الرسم: ' if PREDICTED_WORD.search(cand['text'] or '') \
                 else 'التشكيلة من الرسم: '
+            if len(lineup) != GRAPHIC_XI:
+                # named as short, in the line itself: the reader counts what it read, and eleven is the bar
+                label = label[:-2] + ' (ناقصة: %d من %d): ' % (len(lineup), GRAPHIC_XI)
             item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + label + '، '.join(lineup)
             item['body_ar'] = item['body_ar'][:900]
     # Owner 2026-12-07 (parent): one story is one line. This runs after the carry so a story already on the

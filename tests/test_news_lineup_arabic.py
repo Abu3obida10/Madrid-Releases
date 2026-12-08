@@ -22,6 +22,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import build_news_ticker as B  # noqa: E402
 
 
+def _positions(names):
+    """What the Arabic reader returns now: each name with the middle of the box it was read from."""
+    return lambda path, workdir=None: [{'ar': n, 'cx': 100.0 + 100 * i, 'cy': 500.0}
+                                       for i, n in enumerate(names)]
+
+
 class ArabicNameTest(unittest.TestCase):
     """Every string here is what tesseract actually returned on GOOL53/5791, furniture included."""
 
@@ -61,6 +67,8 @@ class ArabicGraphicTest(unittest.TestCase):
         # no test reaches the network: the embed page and the picture are handed in
         self._players = B.graphic_players
         self._players_ar = B.graphic_players_ar
+        self._players_ar_pos = B.graphic_players_ar_pos
+        B.graphic_players_ar_pos = lambda path, workdir=None: []
         self._by_name = B.graphic_players_by_name
         self._langs = B._tess_langs
         self._get = B.get
@@ -74,6 +82,7 @@ class ArabicGraphicTest(unittest.TestCase):
     def tearDown(self):
         B.graphic_players = self._players
         B.graphic_players_ar = self._players_ar
+        B.graphic_players_ar_pos = self._players_ar_pos
         B.graphic_players_by_name = self._by_name
         B._tess_langs = self._langs
         B.get = self._get
@@ -81,7 +90,7 @@ class ArabicGraphicTest(unittest.TestCase):
 
     def test_an_arabic_pitch_is_read_as_a_lineup(self):
         names = ['رافينيا', 'باو كوبارسي', 'جوان جارسيا', 'فيرمين لوبيز', 'إريك جارسيا', 'جيرارد مارتن']
-        B.graphic_players_ar = lambda path, workdir=None: names
+        B.graphic_players_ar_pos = _positions(names)
         c = {}
         out = B.graphic_lineup('GOOL53/5791', B.load_names_ar(), c,
                                caption='تشكيلة برشلونة بحسب الموثوق خافي ميغيل')
@@ -90,8 +99,8 @@ class ArabicGraphicTest(unittest.TestCase):
         self.assertEqual(c.get('arabic_names'), 6)
 
     def test_five_names_are_not_a_lineup(self):
-        B.graphic_players_ar = lambda path, workdir=None: ['رافينيا', 'رودري', 'جوان جارسيا',
-                                                          'جوليز كاوندي', 'إريك جارسيا']
+        B.graphic_players_ar_pos = _positions(['رافينيا', 'رودري', 'جوان جارسيا',
+                                                          'جوليز كاوندي', 'إريك جارسيا'])
         c = {}
         self.assertEqual(B.graphic_lineup('GOOL53/5791', B.load_names_ar(), c, caption='تشكيلة'), [])
         self.assertEqual(c.get('too_few'), 1)
@@ -99,13 +108,13 @@ class ArabicGraphicTest(unittest.TestCase):
     def test_a_caption_that_is_not_a_lineup_is_not_ocrd_for_arabic(self):
         def boom(path, workdir=None):
             raise AssertionError('the Arabic pass must not run without the lineup word')
-        B.graphic_players_ar = boom
+        B.graphic_players_ar_pos = boom
         self.assertEqual(B.graphic_lineup('mercato077/164820', {}, {}, caption='بوستر مانشستر سيتي'), [])
 
     def test_a_dense_card_is_not_published_as_a_lineup(self):
         # what GOOL53/5788 actually read: eight lines, one of them a name the app's map carries
-        B.graphic_players_ar = lambda path, workdir=None: [
-            'غيرا', 'دجوي', 'لابورت هويسين', 'دالجة', 'التيميرا', 'نوما', 'فاوغاس ناليس الزلزولي', 'العا']
+        B.graphic_players_ar_pos = _positions([
+            'غيرا', 'دجوي', 'لابورت هويسين', 'دالجة', 'التيميرا', 'نوما', 'فاوغاس ناليس الزلزولي', 'العا'])
         c = {}
         self.assertEqual(B.graphic_lineup('GOOL53/5788', B.load_names_ar(), c,
                                           caption='تشكيلة الجولة 15 من الدوري الاسباني حسب'), [])
@@ -115,7 +124,7 @@ class ArabicGraphicTest(unittest.TestCase):
         # what GOOL53/5791 actually read, all ten lines
         names = ['كريم أدييمي', 'دانييل أولمو', 'جوليز كاوندي', 'إريك جارسيا', 'جيرارد مارتن',
                  'جوان جارسيا', 'رافينيا', 'رودري', 'باو كوبارسي', 'فيرمين لوبيز']
-        B.graphic_players_ar = lambda path, workdir=None: names
+        B.graphic_players_ar_pos = _positions(names)
         c = {}
         self.assertEqual(B.graphic_lineup('GOOL53/5791', B.load_names_ar(), c, caption='تشكيلة'), names)
         self.assertEqual(c.get('arabic_mapped'), 7)
@@ -223,6 +232,36 @@ class DedupeInheritsLineup(unittest.TestCase):
                  'url': 'https://t.me/GOOL53/5791', 'lineup_ar': ['رافينيا']}
         kept, _removed = B.dedupe_stories([loser, keeper])
         self.assertEqual(kept[0]['lineup_ar'], ['جوان'])
+
+
+class UnionTest(unittest.TestCase):
+    """Two readers of one picture, joined by place: the eleven that neither read alone.
+
+    Owner 2026-12-08 (parent): «اتنين بيقروا نفس الصورة، والنتيجة اتحاد الاتنين». Measured the same day: the
+    runner's Arabic pass read «أنتوني جوردون» and the local pass did not, and the local pass read «فيرمين لوبيز»
+    and «رودري» and «دانييل أولمو» where the runner merged two of them into one line.
+    """
+
+    def test_a_name_one_reader_missed_fills_its_place(self):
+        arabic = [{'ar': 'رافينيا', 'cx': 100.0, 'cy': 100.0},
+                  {'ar': 'رودري', 'cx': 300.0, 'cy': 100.0}]
+        latin = [{'ar': 'أنتوني جوردون', 'cx': 500.0, 'cy': 100.0}]
+        self.assertEqual(B._merge_lineup(arabic, latin), ['رافينيا', 'رودري', 'أنتوني جوردون'])
+
+    def test_the_same_place_is_one_player_and_the_first_spelling_stands(self):
+        arabic = [{'ar': 'محمد  صلاح', 'cx': 100.0, 'cy': 100.0}]
+        latin = [{'ar': 'محمد صلاح', 'cx': 105.0, 'cy': 102.0}]
+        self.assertEqual(B._merge_lineup(arabic, latin), ['محمد  صلاح'])
+
+    def test_the_letter_variants_are_the_same_player(self):
+        self.assertEqual(B._name_key('أحمد  مسعود'), B._name_key('احمد مسعود'))
+        self.assertEqual(B._name_key('صلاة'), B._name_key('صلاه'))
+        self.assertEqual(B._name_key('مصطفى'), B._name_key('مصطفي'))
+
+    def test_two_reads_at_one_place_that_disagree_are_not_guessed_between(self):
+        arabic = [{'ar': 'كريم أدييمي', 'cx': 100.0, 'cy': 100.0}]
+        latin = [{'ar': 'كريم أديمي', 'cx': 104.0, 'cy': 101.0}]
+        self.assertEqual(B._merge_lineup(arabic, latin), ['كريم أدييمي'])
 
 
 class OrderTest(unittest.TestCase):
@@ -351,7 +390,7 @@ class TriedLineTest(unittest.TestCase):
         B._tess_langs = lambda: {'eng'}
         B.graphic_players = lambda path, names, workdir=None: []
         B.graphic_players_by_name = lambda path, names, workdir=None: []
-        B.graphic_players_ar = lambda path, workdir=None: []
+        B.graphic_players_ar_pos = _positions([])
         B._latin_lines = lambda path, workdir=None: ([{'text': 'a'}, {'text': 'b'}, {'text': 'c'}], None, None, 0, 0)
         B.get = lambda url: "<i style=\"background-image:url('https://cdn.example/the-first-picture.jpg')\"></i>"
         B.get_bytes = lambda url: b'x'
@@ -388,9 +427,12 @@ class PredictedLabelTest(unittest.TestCase):
 
     NOW = B.dt.datetime(2026, 12, 8, 11, 0, tzinfo=B.dt.timezone.utc)
 
+    ELEVEN = ['رافينيا', 'رودري', 'باو كوبارسي', 'إريك جارسيا', 'جوان جارسيا', 'جيرارد مارتن',
+              'فيرمين لوبيز', 'دانييل أولمو', 'كريم أدييمي', 'جوليز كاوندي', 'أنتوني جوردون']
+
     def setUp(self):
         self._lineup = B.graphic_lineup
-        B.graphic_lineup = lambda post, names, counter=None, caption=None: ['رافينيا', 'رودري']
+        B.graphic_lineup = lambda post, names, counter=None, caption=None: list(self.ELEVEN)
 
     def tearDown(self):
         B.graphic_lineup = self._lineup
@@ -407,6 +449,14 @@ class PredictedLabelTest(unittest.TestCase):
         body = self._body('تشكيلة برشلونة الرسمية امام مانشستر سيتي')
         self.assertIn('التشكيلة من الرسم:', body)
         self.assertNotIn('المتوقعة', body)
+
+    def test_a_short_lineup_says_how_short(self):
+        # Owner 2026-12-08 (parent): «لو العدد النهائي مش ١١، اعتبرها فاشلة». Nine names under a line that says
+        # تشكيلة is a lineup with a hole in it, so the line says how many of the eleven it carries.
+        B.graphic_lineup = lambda post, names, counter=None, caption=None: self.ELEVEN[:9]
+        body = self._body('تشكيلة برشلونة الرسمية امام مانشستر سيتي')
+        self.assertIn('(ناقصة: 9 من 11)', body)
+        self.assertIn('رافينيا', body)
 
 
 class WorkflowHasTheLanguageTest(unittest.TestCase):

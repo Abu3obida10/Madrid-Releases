@@ -81,7 +81,13 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # Owner 2026-12-08 (parent 07:58): "والزيادة تفشّل، مش تحذّر" - an increase has to stop the run, and a
         # disagreement is not an unreadable file. The two checks that carry a debt with a recorded ceiling live in
         # their own set, which is_blocking reads, so the seven above keep meaning "the app cannot use these bytes".
-        self.assertEqual(set(V.FAILING_CHECKS), {'stats_conflict_up', 'stats_conflict_ceiling_stale'})
+        # Owner 2026-12-08 (parent 08:43): the set grew by two debts with a recorded size - a finished row whose
+        # score was read before the final whistle, and a finished score with no goal list and no reason on it - each
+        # with an up direction and a stale direction, plus the row that does not say which absence it carries.
+        self.assertEqual(set(V.FAILING_CHECKS), {'stats_conflict_up', 'stats_conflict_ceiling_stale',
+                                                'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
+                                                'goals_missing_up', 'goals_missing_ceiling_stale',
+                                                'goals_state_absent'})
         for check in sorted(V.FAILING_CHECKS):
             self.assertTrue(V.is_blocking(check), check)
         self.assertEqual(set(V.BLOCKING_CHECKS) & set(V.FAILING_CHECKS), set())

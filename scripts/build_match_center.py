@@ -56,6 +56,13 @@ VENUE_FILL = os.path.join(ROOT, 'pipeline', 'venue_fill.json')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 SCORE_BACKFILL = os.path.join(ROOT, 'data', 'score_backfill.json')
+SCORE_CORRECTIONS = os.path.join(ROOT, 'data', 'score_corrections.json')
+# Owner 2026-12-08 (parent 08:43): two finished rows published a score read while the match was still being played -
+# 0-1 at minute 75 (the result was 2-1) and 1-1 at minute 84 (the result was 3-2). The row was moved to finished
+# after the final whistle without the score being read again, so the mid-match value stayed published. A finished
+# row's score has to be a read taken at or after this minute; anything earlier is written on the row as a fact and
+# counted, and the gate refuses a rise above the recorded number.
+SCORE_READ_FLOOR_MIN = 95
 CORRECTIONS = os.path.join(ROOT, 'data', 'channel_corrections.json')
 SAT_LAYER = os.path.join(ROOT, 'match_satellite_verified.json')
 FREQ = os.path.join(ROOT, 'channels_frequencies.json')
@@ -1537,6 +1544,156 @@ def load_ys_ref():
     return out
 
 
+def load_score_corrections():
+    """({match_key: record}) from data/score_corrections.json - a published score a source page contradicts.
+
+    Same rule as the kickoff pins: the record carries the page, the read time, the values it replaces and what the
+    page says. A record missing any of those is refused rather than applied, because a corrected score with no page
+    behind it is the same thing as a guess. This is the only path that changes a score a row already carries.
+    """
+    out = {}
+    try:
+        doc = load(SCORE_CORRECTIONS)
+    except Exception:  # noqa: BLE001 - no corrections file is not an error, it corrects nothing
+        return {}
+    for rec in doc.get('corrections') or []:
+        if not isinstance(rec, dict):
+            continue
+        key = rec.get('match_key')
+        if not key:
+            continue
+        if not (isinstance(rec.get('home'), int) and isinstance(rec.get('away'), int)):
+            continue
+        if not rec.get('source_url') or not rec.get('read_at_utc'):
+            continue                      # a correction with no page behind it is not evidence and is not applied
+        if not isinstance(rec.get('superseded'), dict):
+            continue                      # the value it replaces is kept, or the change cannot be read afterwards
+        out[key] = rec
+    return out
+
+
+def apply_score_corrections(rec, corr):
+    """Write a proved correction over a published score, keeping the superseded values on the row.
+
+    The row keeps the page and the read time the corrected score came from, in the same fields a live read uses, so a
+    reader cannot tell a corrected score from any other proved one - and `score_superseded` says what it used to say,
+    which is what makes the change auditable instead of silent.
+    """
+    if not corr:
+        return 0
+    old = rec.get('score') if isinstance(rec.get('score'), dict) else {}
+    rec['score_home'] = corr['home']
+    rec['score_away'] = corr['away']
+    score = dict(old)
+    score['home'] = corr['home']
+    score['away'] = corr['away']
+    # The source stays the site the value was read from, not the file that carried the decision: a block whose
+    # source and source_url name different sites is a block a reader cannot check. The correction says so itself.
+    score['source'] = corr.get('source') or old.get('source') or 'unstated'
+    score['corrected_by'] = 'data/score_corrections.json'
+    score['superseded'] = corr['superseded']
+    score['as_of'] = corr['read_at_utc']
+    score['verified_url'] = corr['source_url']
+    score['verified_at'] = corr['read_at_utc']
+    score.setdefault('side_basis', old.get('side_basis') or 'page_side_order')
+    rec['score'] = score
+    rec['source_url'] = corr['source_url']
+    rec['read_at_utc'] = corr['read_at_utc']
+    # A corrected score makes the published goal list a list for the old score. Saying nothing would publish 3-2
+    # with two goalscorers under it, which is the short list this lane already treats as a defect - so the row says
+    # out loud which score its list belongs to, and goals_state reads not_recorded instead of recorded.
+    sc = rec.get('scorers') if isinstance(rec.get('scorers'), dict) else {}
+    if (len(sc.get('home') or []), len(sc.get('away') or [])) != (corr['home'], corr['away']):
+        absent = rec.get('absent') if isinstance(rec.get('absent'), dict) else {}
+        absent['goals'] = ('the published score was corrected to %d-%d from %d-%d: the goal list on this row belongs '
+                           'to the superseded score and does not add up to the corrected one'
+                           % (corr['home'], corr['away'],
+                              corr['superseded'].get('home'), corr['superseded'].get('away')))
+        rec['absent'] = absent
+    rec['score_superseded'] = corr['superseded']
+    rec['score_correction_note_ar'] = corr.get('note_ar')
+    if corr.get('corroborated_by'):
+        rec['score_correction_corroborated_by'] = list(corr['corroborated_by'])
+    return 1
+
+
+def score_read_instant(rec):
+    s = rec.get('score') if isinstance(rec.get('score'), dict) else {}
+    raw = str(s.get('as_of') or '')
+    try:
+        return dt.datetime.strptime(raw[:19], '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+
+
+def annotate_score_read(rows):
+    """score_read_minutes and score_read_before_end on every row that carries a result.
+
+    Measured from kickoff to the score's own read time. A row with no read time gets null in both fields and is not
+    guessed at. On a finished row a read before SCORE_READ_FLOOR_MIN is the defect: the state moved to finished after
+    the whistle, the score did not move with it. The flag is the fact on the row; the gate is what stops the next one.
+    """
+    counts = {'finished': 0, 'before_end': 0, 'no_read_time': 0}
+    for rec in rows:
+        rec['score_read_minutes'] = None
+        rec['score_read_before_end'] = None
+        if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
+            continue
+        finished = str(rec.get('status') or '').strip().lower() == 'finished'
+        if finished:
+            counts['finished'] += 1
+        ko = kickoff_instant(rec)
+        read = score_read_instant(rec)
+        if ko is None or read is None:
+            if finished:
+                counts['no_read_time'] += 1
+            continue
+        minutes = int(round((read - ko).total_seconds() / 60.0))
+        rec['score_read_minutes'] = minutes
+        if finished:
+            rec['score_read_before_end'] = minutes < SCORE_READ_FLOOR_MIN
+            if rec['score_read_before_end']:
+                counts['before_end'] += 1
+    print('score read: %d finished rows, %d read before the final whistle (floor %d min), %d finished rows with no '
+          'read time' % (counts['finished'], counts['before_end'], SCORE_READ_FLOOR_MIN, counts['no_read_time']))
+    return counts
+
+
+GOALS_STATES = ('recorded', 'not_recorded', 'zero_zero', 'missing')
+
+
+def annotate_goals_state(rows):
+    """goals_state on every finished row that carries a result: the difference between "no goals" and "not known".
+
+    A published score with an empty goal list said nothing at all, and a reader could not tell a 0-0 from a list
+    nobody read: 36 finished rows on 2026-12-08 carried a score, no goals and no reason. Four values, never absent -
+    recorded (the list is there), not_recorded (the row carries a reason the goals are not all there), zero_zero (a
+    0-0 needs no list), missing (no list and no reason, which is the debt this field exists to name).
+    """
+    counts = {v: 0 for v in GOALS_STATES}
+    for rec in rows:
+        rec.pop('goals_state', None)
+        if str(rec.get('status') or '').strip().lower() != 'finished':
+            continue
+        if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
+            continue
+        sc = rec.get('scorers') if isinstance(rec.get('scorers'), dict) else {}
+        has_list = bool(sc.get('home') or sc.get('away'))
+        marked = any(str(k).startswith('goals') for k in (rec.get('absent') or {}))
+        if marked:
+            state = 'not_recorded'
+        elif has_list:
+            state = 'recorded'
+        elif rec.get('score_home') == 0 and rec.get('score_away') == 0:
+            state = 'zero_zero'
+        else:
+            state = 'missing'
+        rec['goals_state'] = state
+        counts[state] += 1
+    print('goals_state: %s' % ' '.join('%s=%d' % (v, counts[v]) for v in GOALS_STATES))
+    return counts
+
+
 def load_score_backfill():
     """Scores read off a source page for fixtures the live window left behind, from scripts/backfill_scores.py.
 
@@ -2251,6 +2408,15 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     _seeded = relabel_seeded_states(out)
     if _seeded:
         print('rows relabelled from a stub state to what they are: %d' % _seeded)
+
+    # A proved correction lands before the read-time annotation, so the row is measured on the read that now backs it.
+    _score_corr = load_score_corrections()
+    _score_corrected = sum(apply_score_corrections(rec, _score_corr.get(rec.get('match_key'))) for rec in out)
+    if _score_corrected:
+        print('scores corrected from data/score_corrections.json: %d (superseded values kept on the row)'
+              % _score_corrected)
+    annotate_score_read(out)
+    annotate_goals_state(out)
 
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
     # serving a row the app cannot place. A row comes back on its own once its key carries a time.

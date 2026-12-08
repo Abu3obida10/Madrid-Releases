@@ -490,6 +490,11 @@ BLOCKING_CHECKS = frozenset({
 FAILING_CHECKS = frozenset({
     "stats_conflict_up",              # more disagreeing stat fields than the recorded ceiling: a decision nobody made
     "stats_conflict_ceiling_stale",   # fewer than the ceiling: the constant has to come down in this commit
+    "score_read_before_end_up",       # a finished row whose score was read before the final whistle: a new one
+    "score_read_before_end_ceiling_stale",  # fewer than the recorded number: the ceiling has to come down
+    "goals_missing_up",               # a finished score with no goal list and no reason rose above the ceiling
+    "goals_missing_ceiling_stale",    # fewer than the ceiling: lower it in this commit
+    "goals_state_absent",             # a finished row that does not say which kind of absence it carries
 })
 
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
@@ -519,7 +524,7 @@ REPORTING_CHECKS = frozenset({
     "scorer_name", "scorer_name_ar_missing", "scorer_name_unknown", "scorer_photo_missing",
     "scorer_rank_sequence", "scorer_side", "scorer_type", "scorer_value",
     "scorers_awaiting_parse", "scorers_empty", "scorers_not_list", "scorers_state",
-    "stats_conflict_fields",
+    "stats_conflict_fields", "score_read_before_end", "goals_state",
     "shard_behind_index", "shard_counts", "shard_date", "shard_dead_key", "shard_state",
     "shard_window_missing", "stale", "stamp_ahead", "stamp_frozen", "stamp_no_digest",
     "stat_type_mixed", "stats_key_not_in_centre", "stats_kickoff_not_the_centre_kickoff",
@@ -554,6 +559,22 @@ def unclassified_of(results, regressions):
 # 4,455 stat entries (verified 823, single-source 3,576). The number moves only in a commit that moves it: an
 # increase fails as a decision nobody made, and a decrease fails until the constant comes down with it.
 STATS_CONFLICT_CEILING = 56
+
+# Owner 2026-12-08 (parent 08:43): two finished rows published a score read while the match was still being played,
+# because the state moved to finished after the whistle and the score did not move with it. The centre now writes
+# score_read_before_end on the row; these two ceilings are the number of such rows the file may carry, and both
+# directions fail - one more is a decision nobody made, one fewer means the ceiling has to come down in the same
+# commit. The same shape for a finished score with no goal list and no reason on it.
+SCORE_READ_BEFORE_END_CEILING = 4
+GOALS_MISSING_CEILING = 19
+# A ceiling is a statement about the full feed, so the "it came down" direction only applies to a file that carries
+# at least the number of finished rows it was measured on: a three-row fixture in a test cannot prove the ceiling
+# should fall, and failing it there would teach the next reader to ignore the check. A rise still fails on any size.
+FINISHED_ROWS_BASELINE = 364
+
+# The same floor the centre build writes with, restated here on purpose: the gate must be able to say what the rule
+# is without importing the builder. A test pins the two equal.
+SCORE_READ_FLOOR_MIN_GATE = 95
 
 
 def add_error(res, check, count, detail, sample=None):
@@ -1236,6 +1257,55 @@ def check_match_stats(res, rows, ctx):
                    "and both values kept in sources[]; unchanged against the recorded ceiling", conflicts)
 
 
+def check_score_read(res, rows, ctx):
+    """A finished row's score has to be a read taken after the final whistle, and its goals have to say what they are.
+
+    Two counters with a recorded size, both directions failing. A score read at minute 75 and published as the result
+    is the defect this measures: the row was internally consistent, so no other check could see it, and only a
+    comparison against another source found it.
+    """
+    finished = [(k, r) for k, r in rows
+                if str(r.get("status") or "").strip().lower() == "finished"
+                and isinstance(r.get("score_home"), int) and isinstance(r.get("score_away"), int)]
+    early = [(k, r.get("score_read_minutes"), r.get("score_home"), r.get("score_away")) for k, r in finished
+             if r.get("score_read_before_end")]
+    if len(early) > SCORE_READ_BEFORE_END_CEILING:
+        add_error(res, "score_read_before_end_up", len(early) - SCORE_READ_BEFORE_END_CEILING,
+                  "finished rows whose score was read before minute %d rose above the recorded ceiling of %d (%d "
+                  "now): the score is a mid-match read, re-read the page or correct it in "
+                  "data/score_corrections.json" % (SCORE_READ_FLOOR_MIN_GATE, SCORE_READ_BEFORE_END_CEILING,
+                                                   len(early)), early)
+    elif len(finished) >= FINISHED_ROWS_BASELINE and len(early) < SCORE_READ_BEFORE_END_CEILING:
+        add_error(res, "score_read_before_end_ceiling_stale",
+                  SCORE_READ_BEFORE_END_CEILING - len(early),
+                  "the recorded number of finished rows read before the final whistle is %d and the file carries "
+                  "%d: lower SCORE_READ_BEFORE_END_CEILING in this commit, or it stops measuring anything"
+                  % (SCORE_READ_BEFORE_END_CEILING, len(early)))
+    else:
+        add_metric(res, "score_read_before_end", len(early), len(finished),
+                   "finished rows whose score was read before minute %d: the read is kept and flagged, unchanged "
+                   "against the recorded ceiling" % SCORE_READ_FLOOR_MIN_GATE, early)
+    no_state = [(k, r.get("status")) for k, r in finished if not r.get("goals_state")]
+    add_error(res, "goals_state_absent", len(no_state),
+              "finished row carries a result and does not say which kind of goal-list absence it has "
+              "(recorded / not_recorded / zero_zero / missing)", no_state)
+    missing = [(k, r.get("score_home"), r.get("score_away")) for k, r in finished
+               if r.get("goals_state") == "missing"]
+    if len(missing) > GOALS_MISSING_CEILING:
+        add_error(res, "goals_missing_up", len(missing) - GOALS_MISSING_CEILING,
+                  "finished rows with a result, no goal list and no reason rose above the recorded ceiling of %d "
+                  "(%d now): an absence nobody wrote reads as 'there were no goals'" % (GOALS_MISSING_CEILING,
+                                                                                       len(missing)), missing)
+    elif len(finished) >= FINISHED_ROWS_BASELINE and len(missing) < GOALS_MISSING_CEILING:
+        add_error(res, "goals_missing_ceiling_stale", GOALS_MISSING_CEILING - len(missing),
+                  "the recorded number of finished rows with no goal list and no reason is %d and the file carries "
+                  "%d: lower GOALS_MISSING_CEILING in this commit" % (GOALS_MISSING_CEILING, len(missing)))
+    else:
+        add_metric(res, "goals_state", len(finished), len(rows),
+                   "finished rows carrying a result and a goals_state, with the missing count unchanged against the "
+                   "recorded ceiling", missing)
+
+
 def check_frequencies(res, rows, ctx):
     """Every served frequency must exist in channels_frequencies.json for that channel.
 
@@ -1916,7 +1986,7 @@ def check_score_provenance(res, rows, ctx):
 
 
 CUSTOM = {
-    "match_center.json": [check_match_center, check_crest_coverage, check_legacy_keys,
+    "match_center.json": [check_match_center, check_score_read, check_crest_coverage, check_legacy_keys,
                           check_score_provenance],
     "match_stats.json": [check_match_stats],
     "match_satellite_verified.json": [check_frequencies],

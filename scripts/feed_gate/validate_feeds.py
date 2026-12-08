@@ -721,6 +721,15 @@ SELF_EXPLAINED_STATES = ("source_wrong_match",)
 # recorded". A stopped field is a written state; this is the token it reads as.
 STOPPED_STATE = "stopped_unproven"
 
+# Owner 2026-12-08 (parent 17:02): "written_at — أيوه، اعتبره حالة مكتوبة. dropped.reason موجود على الصف، فالبوابة
+# مش عارفة تشوفه بس. استثنيه من الفشل زي ما الباني بيعمل، وخلي الـ8 دول ok. مش عايز ضوضاء على ختم بناء."
+# These are stamps the build writes about its own work, not values a page states. The details builder already keeps
+# them out of `stopped.fields` (scripts/build_match_details_feed.py BUILD_METADATA); this reader counted a build
+# stamp leaving as a lost field - 8 rows for `written_at` alone on the index of 14:49Z. The list is written out so a
+# new stamp has to be named here rather than guessed.
+BUILD_METADATA_FIELDS = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built_at_utc',
+                         'stats_corrected_on_stopped_row', 'stats_flagged_fields_dropped')
+
 # Where a written reason can live on a row. It travels into the failure text, so a reader of a red run can tell an
 # absent reason from a key this file does not know - which is the difference between a real loss and a blind spot.
 REASON_KEYS = ("dropped.reason", "dropped.<field>.reason", "dropped.reasons.<field>", "stopped.reasons.<field>",
@@ -797,6 +806,10 @@ def check_dropped_fields(res, rows, spec):
         stopped = row.get("stopped") if isinstance(row.get("stopped"), dict) else {}
         stopped_fields = set(stopped.get("fields") or []) if isinstance(stopped.get("fields"), list) else set()
         for f in fields:
+            # A build stamp is not a value: the row's own account of it is "this build wrote itself at", and a
+            # stamp that moves is the build running, not a fact leaving the row.
+            if str(f).split('.')[0] in BUILD_METADATA_FIELDS:
+                continue
             state = str(absent.get(f) or "").strip()
             why = _written_reason(row, f, state)
             if not state and f in stopped_fields:

@@ -13,8 +13,10 @@ Exit 0: commit the build. Exit 1: keep the published file, and say which fixture
 Usage: guard_expected_lineups.py --built expected_lineups.json --published /tmp/published.json [--now ISO]
 """
 import argparse
+import re
 import json
 import sys
+from difflib import SequenceMatcher
 from datetime import datetime, timedelta, timezone
 
 GRACE = timedelta(hours=3)
@@ -31,25 +33,92 @@ def parse(ts):
         return None
 
 
+def xi_sources(fx):
+    return {str((fx.get(side) or {}).get('source')) for side in ('home', 'away')
+            if len((fx.get(side) or {}).get('starters') or []) and (fx.get(side) or {}).get('source')}
+
+
+def _page(side):
+    """The source's own id for the game (gameId=...), so a changed locale or country in the URL is the same page."""
+    u = str((side or {}).get('source_url') or '')
+    m = re.search(r'[?&]gameId=(\d+)', u)
+    return ('game:' + m.group(1)) if m else (u or None)
+
+
+def same_match(a, b):
+    """The same match under another key: same kickoff and either the same source page or both team names alike."""
+    ka, kb = parse(a.get('kickoff_utc')), parse(b.get('kickoff_utc'))
+    if ka is None or kb is None or ka != kb:
+        return False
+    ua = {_page(a.get(side)) for side in ('home', 'away')} - {None, ''}
+    ub = {_page(b.get(side)) for side in ('home', 'away')} - {None, ''}
+    if ua & ub:
+        return True  # the very same page of the source: the same match, whatever the name or the key
+    ha, hb, aa, ab = a.get('home_name_ar'), b.get('home_name_ar'), a.get('away_name_ar'), b.get('away_name_ar')
+    return bool(ha and aa and hb and ab) and _near(ha, hb) and _near(aa, ab)
+
+
+def _near(x, y):
+    """The same club spelled the way the two writers spell it (لايبزج / لايبزيج): at least 0.85 alike, as the matcher requires."""
+    return x == y or SequenceMatcher(None, str(x), str(y)).ratio() >= 0.85
+
+
+def classify(x, built_by_key, built_xi_rows, built_sources):
+    """Why a published in-window XI is, or is not, still carried by the build.
+
+    kept                 the build has this key and it has an XI
+    legacy_duplicate_key the key is gone from the build, but the same match (same kickoff, same two names) is
+                         in the build under another key and has an XI: an old copy of a row that exists
+    source_kind_differs  the XI came from a source that gave no XI in this build at all (a source this build did
+                         not read), so "none" says nothing about it
+    lost_from_source     everything else, a missing key included: the XI is gone and nothing explains it
+    """
+    k = x.get('match_key')
+    row = built_by_key.get(k)
+    if row is not None and has_xi(row):
+        return 'kept'
+    if row is None and any(same_match(x, y) for y in built_xi_rows):
+        return 'legacy_duplicate_key'
+    pub_src = xi_sources(x)
+    if pub_src and not (pub_src & built_sources):
+        return 'source_kind_differs'
+    return 'lost_from_source'
+
+
 def judge(built, published, now):
-    """(ok, reasons). Both arguments are the parsed documents."""
+    """(ok, reasons). Both arguments are the parsed documents.
+
+    Published in-window XIs are sorted into classes; legacy_duplicate_key and source_kind_differs leave the
+    comparison and are reported, everything else must still have its XI. The count and the per-fixture rule are
+    both taken over that one comparable set, so removing a row from one cannot leave it in the other.
+    """
     b = {x.get('match_key'): x for x in (built or {}).get('fixtures') or [] if isinstance(x, dict)}
-    live = []
+    built_xi_rows = [x for x in b.values() if has_xi(x)]
+    built_sources = set()
+    for x in built_xi_rows:
+        built_sources |= xi_sources(x)
+    comparable, excluded = [], []
     for x in (published or {}).get('fixtures') or []:
         if not isinstance(x, dict) or not has_xi(x):
             continue
         k = parse(x.get('kickoff_utc'))
         if k is not None and k < now - GRACE:
             continue
-        live.append(x)
+        cls = classify(x, b, built_xi_rows, built_sources)
+        if cls in ('legacy_duplicate_key', 'source_kind_differs'):
+            excluded.append((x.get('match_key'), cls))
+        else:
+            comparable.append(x)
     reasons = []
-    built_xi = sum(1 for x in b.values() if has_xi(x))
-    if built_xi < len(live):
-        reasons.append('built has %d fixtures with an XI, published has %d still in the window' % (built_xi, len(live)))
-    for x in live:
+    kept = sum(1 for x in comparable if x.get('match_key') in b and has_xi(b[x.get('match_key')]))
+    if kept < len(comparable):
+        reasons.append('built keeps %d of %d published fixtures with an XI still in the window' % (kept, len(comparable)))
+    for x in comparable:
         k = x.get('match_key')
-        if k in b and not has_xi(b[k]):
-            reasons.append('%s had an XI and the build has none' % k)
+        if not (k in b and has_xi(b[k])):
+            reasons.append('lost_from_source: %s had an XI and the build has none' % k)
+    for k, cls in excluded:
+        print('guard: not compared, %s: %s' % (cls, k))
     return (not reasons), reasons
 
 

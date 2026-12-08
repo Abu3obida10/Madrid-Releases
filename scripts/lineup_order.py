@@ -38,7 +38,8 @@ def mark_photos(side):
             missing = not bool(p.get('photo'))
             p['photo_missing'] = missing
             if missing:
-                p['photo_fallback'] = 'shirt_number' if p.get('shirt_number') is not None else 'initials'
+                # truthy, not `is not None`: a stray 0 means "not known" and must draw the initials
+                p['photo_fallback'] = 'shirt_number' if p.get('shirt_number') else 'initials'
                 n += 1
             else:
                 p['photo_fallback'] = None

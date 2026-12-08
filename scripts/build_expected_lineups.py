@@ -31,6 +31,8 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import backfill_scores as b365  # noqa: E402  (get_json, pick_game, ALLSCORES, C365, parse helpers)
 import formation_pitch  # noqa: E402
+import lineup_carry  # noqa: E402  a resolved match keeps its game id
+import listing_ttl  # noqa: E402  how long a day's listing may be reused
 
 GAME = 'https://webws.365scores.com/web/game/?' + b365.C365 + '&gameId=%s'
 SCHEMA = 'expected-lineups/1'
@@ -301,7 +303,11 @@ def player(m, photo_by_id):
         'name_ar_source': '365scores',
         'position': pos[0],
         'position_ar': pos[1],
-        'shirt_number': a.get('jerseyNumber'),
+        # Owner 2026-12-09 00:54 Cairo (parent): 365 answers jerseyNumber 0 when it does not know the number,
+        # and 0 is not a shirt number - it is a "not known" written as if it were a fact. The published file
+        # carried 117 such rows on 2026-12-09 (107 of them bench players), and the fill count below read them
+        # as known. null is the only "not known" this document carries.
+        'shirt_number': a.get('jerseyNumber') or None,
         'photo': (PHOTO % (a.get('imageVersion'), a.get('athleteId'))) if a.get('athleteId') else None,
         'x': x,
         'y': y,
@@ -381,6 +387,17 @@ def main():
     fixtures, unmapped = [], []
     days = {}
     fetched = 0
+    # Owner 2026-12-09 00:59 Cairo (parent): a day whose fixture has just started or is about to start is read every
+    # cycle; any other day keeps the six hours. The listing is where a fixture is found at all, so a listing older
+    # than the last cycle is how a match that is still in the window comes out unmapped.
+    near_days = set()
+    for _r in centre.get('matches') or []:
+        _t = b365.parse_iso(_r.get('kickoff_utc'))
+        if not _t:
+            continue
+        _d = (_t - now).total_seconds()
+        if -listing_ttl.BACK_HOURS * 3600 <= _d <= listing_ttl.AHEAD_HOURS * 3600:
+            near_days.add(cairo_day(_r.get('kickoff_utc')))
     for row in centre.get('matches') or []:
         t = b365.parse_iso(row.get('kickoff_utc'))
         if not t or not (lo <= t <= hi):
@@ -390,7 +407,8 @@ def main():
         if day not in days:
             ds = '%s/%s/%s' % (day[8:10], day[5:7], day[0:4])
             try:
-                days[day] = b365.get_json(b365.ALLSCORES % (ds, ds), 'day_%s.json' % day, a.refresh).get('games') or []
+                days[day] = b365.get_json(b365.ALLSCORES % (ds, ds), 'day_%s.json' % day,
+                                        a.refresh or day in near_days).get('games') or []
             except Exception as e:  # a source that will not answer is a state, not a crash
                 days[day] = []
                 print('listing %s failed: %s' % (day, e), file=sys.stderr)
@@ -398,7 +416,15 @@ def main():
         base = {'match_key': key, 'kickoff_utc': row.get('kickoff_utc'),
                 'competition_ar': row.get('competition_ar'),
                 'home_name_ar': row.get('home_ar'), 'away_name_ar': row.get('away_ar')}
-        resolved, how = resolve(row, days.get(day) or [], cross)
+        # Owner 2026-12-09 00:59 Cairo (parent): the day listing drops a game once the match is over, so a builder
+        # that re-resolves every cycle loses the fixture - and its XI - the moment the listing moves on. A match the
+        # published document already carries with a lineup keeps the game id that produced it and is not resolved
+        # again. Only the published document is evidence: a row that is not there goes back through resolve.
+        _prev = prev.get(key) or {}
+        if lineup_carry.carried(_prev):
+            resolved, how = {'id': _prev['game_365_id']}, lineup_carry.REASON
+        else:
+            resolved, how = resolve(row, days.get(day) or [], cross)
         if not resolved:
             unmapped.append(dict(base, home_ar=row.get('home_ar'), away_ar=row.get('away_ar'),
                                  reason=_reason_class(how), detail=how))

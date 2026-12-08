@@ -1141,6 +1141,17 @@ def mark_unwitnessed_goals(doc):
 
 
 
+def index_goals_witness():
+    """The mark an index row carries when its goals block names no page.
+
+    Owner 2026-12-09 (parent): the row carried the string 'none', which is a placeholder in a rendered field - the
+    gate reads it as "a value where a value belongs" (220 rows on the 00:52 index), and a reader cannot tell "no
+    witness" from "a witness called none". The key stays so the field is visibly considered; its value is null.
+    `doc['goals_witness']['state']` keeps the words, because that object is the record and not a rendered field.
+    """
+    return None
+
+
 def same_fixture_key(rec, key):
     """Whether a value's own key names this row's fixture: its own key, or a legacy key of the same kickoff.
 
@@ -3518,7 +3529,7 @@ def main():
         # noise and not safety. What it buys is that nobody deletes a goal by comparison while it was never
         # witnessed, which is the failure it exists for.
         if mark_unwitnessed_goals(_doc) and isinstance(index_rows.get(_mk), dict):
-            index_rows[_mk]['goals_witness'] = 'none'
+            index_rows[_mk]['goals_witness'] = index_goals_witness()
         # Owner 2026-12-08 (this lane): `_w` was read here and assigned nowhere, so the build died with
         # NameError on the first document and every cycle since the 13:44 edit was red. The pass writes the
         # record onto the document (`stats_withheld`) and returns a count, so the record is read from the

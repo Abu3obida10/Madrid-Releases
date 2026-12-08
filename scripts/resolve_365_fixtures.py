@@ -77,6 +77,55 @@ def sim(a, b):
     return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio()
 
 
+STOPWORDS = ('ال', 'نادي', 'فريق', 'كلوب', 'اف', 'سي', 'fc', 'club', 'sc')
+
+
+def name_tokens(s):
+    t = unicodedata.normalize('NFKC', str(s or '')).lower()
+    t = re.sub(r'[\u064b-\u0652\u0640]', '', t)
+    t = re.sub(r'[أإآ]', 'ا', t).replace('ى', 'ي').replace('ة', 'ه')
+    out = []
+    for w in re.split(r'[^\w]+', t):
+        if len(w) > 1 and w not in STOPWORDS:
+            out.append(w)
+    return out
+
+
+def token_sim(a, b):
+    """The share of the shorter name's words the other name carries, either way round."""
+    ta, tb = name_tokens(a), name_tokens(b)
+    if not ta or not tb:
+        return 0.0
+    short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    hit = sum(1 for t in short
+              if any(t in x or x in t or difflib.SequenceMatcher(None, t, x).ratio() >= 0.75 for x in long_))
+    return hit / float(len(short))
+
+
+def team_name_sim(a, b):
+    """A club-name score that reads the words, not only the characters.
+
+    `sim()` compares characters: «كيرات» against «كايرات ألماتي» scores 0.53 and «هارتس» against «هارت اوف
+    ميدلوثيان» 0.35, both under NAME_FLOOR, so the fixture stays unresolved while the game sits in the listing.
+    The words are what agree, so a club name is scored on its words and the character ratio is the floor.
+    """
+    return max(sim(a, b), 0.92 * token_sim(a, b))
+
+
+def competition_fields(rec, g):
+    """The competition agreement recorded beside a decision, and whether it could be compared at all.
+
+    `comp: 0.0` means "no agreement" only when both names were there to compare. When one side carries no name
+    the number is zero because there was nothing to compare, so `comp_unknown` says which zero it is - a reader
+    must not turn a missing name into a judgement a month later.
+    """
+    ours = rec.get('competition_ar') or ''
+    theirs = g.get('competitionDisplayName') or ''
+    if not ours or not theirs:
+        return {'comp': 0.0, 'comp_unknown': True}
+    return {'comp': round(sim(ours, theirs), 3), 'comp_unknown': False}
+
+
 def to_utc(s):
     if not s:
         return None
@@ -227,6 +276,41 @@ def resolve_all(rows, refresh=False, workers=6):
                 if second.get('candidates'):
                     first['club_route_candidates'] = second['candidates'][:3]
                 out[mk] = first
+
+    # Third pass: a fixture the club search could not name at all gets the day's own listing before it is
+    # written `not_found`. The proof is the one every route uses - both names and the kickoff - and a game
+    # whose time is not the fixture's is never accepted here. The competition is recorded beside the decision.
+    third_pass = [r for r in rows if needs_day_listing(out.get(r['match_key']))]
+    if third_pass:
+        by_day = {}
+        for r in third_pass:
+            d = cairo_day(r)
+            if d:
+                by_day.setdefault(d, []).append(r)
+        listings = {}
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for d, got in zip(by_day, ex.map(lambda x: day_games(x, refresh), list(by_day))):
+                listings[d] = got
+        for d, recs in by_day.items():
+            games, derr = listings.get(d, ([], None))
+            for rec in recs:
+                mk = rec['match_key']
+                found = match_one(rec, None, None, None, games, derr, names_read_words=True)
+                prev = out.get(mk) or {}
+                if found.get('state') == 'resolved':
+                    found['resolved_by'] = 'day_listing'
+                    found['via'] = 'the day listing at the fixture kickoff'
+                    found['listing_games'] = len(games)
+                    found['club_route'] = 'no_club_named'
+                    if prev.get('club_route_sides'):
+                        found['club_route_sides'] = prev['club_route_sides']
+                    out[mk] = found
+                else:
+                    prev['listing_games'] = len(games)
+                    prev['listing_note'] = found.get('note') or found.get('state')
+                    if found.get('candidates'):
+                        prev['listing_candidates'] = found['candidates'][:3]
+                    out[mk] = prev
     return out
 
 
@@ -236,6 +320,36 @@ CLUB_GAMES = BASE + '/web/games/results/?' + Q + '&competitors=%s&sportTypeId=1'
 # the same fact this file's header already records for the competition route. A club's upcoming fixture was
 # therefore invisible on the fallback route: 12 of the 24 `no_competition_named` fixtures are that shape.
 CLUB_FIXTURES = BASE + '/web/games/fixtures/?' + Q + '&competitors=%s&sportTypeId=1'
+
+# The club search answers with nothing for a short transliteration: «كيرات» for «كايرات ألماتي», «هارتس» for
+# «هارت اوف ميدلوثيان». The fixture was then written `not_found` while the game sat in the day's own listing,
+# one request away. The listing is read per Cairo day, the way the scores lane already reads it.
+ALLSCORES = BASE + '/web/games/allscores/?' + Q + '&sports=1&startDate=%s&endDate=%s'
+
+
+def day_games(day, refresh=False):
+    """Every game 365 lists for one Cairo date. ([], reason) when the listing could not be read."""
+    y, m, d = (day or '').split('-')
+    ds = '%s/%s/%s' % (d, m, y)
+    try:
+        doc = get(ALLSCORES % (ds, ds), refresh)
+    except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+        return [], 'day listing unreadable: %s' % getattr(e, 'code', type(e).__name__)
+    return doc.get('games') or [], None
+
+
+def cairo_day(rec):
+    """The Cairo date a fixture's kickoff falls on - the listing is read by that day, not by the UTC one."""
+    kick, _ = kickoff_of(rec)
+    if not kick:
+        return None
+    return (kick + dt.timedelta(hours=2)).strftime('%Y-%m-%d')
+
+
+def needs_day_listing(prev):
+    """Still unresolved, and the club search named no club for either side."""
+    return ((prev or {}).get('state') != 'resolved'
+            and (prev or {}).get('club_route') == 'no_club_named')
 
 
 def club_games(name, refresh=False):
@@ -379,7 +493,7 @@ def crosswalk_competitors(rec):
     return cw.get('ys:%s' % home), cw.get('ys:%s' % away)
 
 
-def match_one(rec, cid, via, cerr, games, gerr):
+def match_one(rec, cid, via, cerr, games, gerr, names_read_words=False):
     mk = rec['match_key']
     out = {'match_key': mk, 'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
     if not cid and not games:
@@ -393,6 +507,10 @@ def match_one(rec, cid, via, cerr, games, gerr):
         return out
     if kick_from != 'kickoff_utc':
         out['kickoff_from'] = kick_from
+    # The club-name comparison is the character ratio on every route that already existed, byte for byte.
+    # The day-listing route asks for the word-aware one, because a short transliteration («كيرات») can only
+    # clear the floor on its words; widening the other routes is not part of that fix.
+    name_score = team_name_sim if names_read_words else sim
     cw_home, cw_away = crosswalk_competitors(rec)
     if cw_home and cw_away:
         hits = []
@@ -413,6 +531,8 @@ def match_one(rec, cid, via, cerr, games, gerr):
                                          'ys_away': rec.get('away_team_id'),
                                          'competitor_365_home': cw_home,
                                          'competitor_365_away': cw_away},
+                        'resolved_by': 'crosswalk_pair', 'score': 1.0,
+                        **competition_fields(rec, g),
                         'evidence': {'home_365': (g.get('homeCompetitor') or {}).get('name'),
                                      'away_365': (g.get('awayCompetitor') or {}).get('name'),
                                      'kickoff_delta_s': delta}})
@@ -435,11 +555,12 @@ def match_one(rec, cid, via, cerr, games, gerr):
             continue
         gh = ((g.get('homeCompetitor') or {}).get('name') or '')
         ga = ((g.get('awayCompetitor') or {}).get('name') or '')
-        sh, sa = sim(rec.get('home_ar') or '', gh), sim(rec.get('away_ar') or '', ga)
+        sh, sa = name_score(rec.get('home_ar') or '', gh), name_score(rec.get('away_ar') or '', ga)
         if sh >= NAME_FLOOR and sa >= NAME_FLOOR:
             cands.append({'game_365_id': g.get('id'), 'kickoff_delta_s': int(delta),
                           'home_365': gh, 'away_365': ga,
-                          'home_sim': round(sh, 3), 'away_sim': round(sa, 3)})
+                          'home_sim': round(sh, 3), 'away_sim': round(sa, 3),
+                          **competition_fields(rec, g)})
     if not cands:
         # Owner 2026-12-08 (parent 16:36): the competition page carries the game and the name floor still refused
         # it, because 365 writes "أولمبيك مارسيليا" where the centre writes "مارسيليا" - 140 of the followed
@@ -456,15 +577,19 @@ def match_one(rec, cid, via, cerr, games, gerr):
                 continue
             gh = ((g.get('homeCompetitor') or {}).get('name') or '')
             ga = ((g.get('awayCompetitor') or {}).get('name') or '')
-            sh, sa = sim(rec.get('home_ar') or '', gh), sim(rec.get('away_ar') or '', ga)
+            sh, sa = name_score(rec.get('home_ar') or '', gh), name_score(rec.get('away_ar') or '', ga)
             if max(sh, sa) >= 0.999 and min(sh, sa) >= 0.45:
                 loose.append({'game_365_id': g.get('id'), 'kickoff_delta_s': int(delta),
                               'home_365': gh, 'away_365': ga,
-                              'home_sim': round(sh, 3), 'away_sim': round(sa, 3)})
+                              'home_sim': round(sh, 3), 'away_sim': round(sa, 3),
+                              **competition_fields(rec, g)})
         if len(loose) == 1:
             c = loose[0]
             out.update({'state': 'resolved', 'game_365_id': c['game_365_id'],
                         'via': '%s + one side named exactly at the fixture kickoff' % (via or 'competition search'),
+                        'resolved_by': 'one_side_exact',
+                        'score': round(min(c['home_sim'], c['away_sim']), 3), 'comp': c['comp'],
+                        'comp_unknown': c.get('comp_unknown', False),
                         'evidence': {k: c[k] for k in ('home_365', 'away_365', 'home_sim',
                                                        'away_sim', 'kickoff_delta_s')},
                         'identity': 'the same kickoff and one competitor named exactly name the same game, '
@@ -480,6 +605,9 @@ def match_one(rec, cid, via, cerr, games, gerr):
             c = cands[0]
             out.update({'state': 'resolved', 'game_365_id': c['game_365_id'],
                         'via': via or 'competition search',
+                        'resolved_by': 'names_at_kickoff',
+                        'score': round(min(c['home_sim'], c['away_sim']), 3), 'comp': c['comp'],
+                        'comp_unknown': c.get('comp_unknown', False),
                         'evidence': {k: c[k] for k in ('home_365', 'away_365', 'home_sim',
                                                        'away_sim', 'kickoff_delta_s')}})
     elif not cands:

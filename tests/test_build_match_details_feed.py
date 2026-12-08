@@ -148,6 +148,28 @@ class GoalsAndStats(unittest.TestCase):
         self.assertIsNone(b.goals_block(None, {'home': [], 'away': []}))
 
 
+class TheGoalsWitnessIndexMark(unittest.TestCase):
+    """The index row's mark is null, never the string 'none' (parent 2026-12-09)."""
+
+    def test_the_mark_is_null_not_the_word_none(self):
+        self.assertIsNone(b.index_goals_witness())
+        self.assertNotEqual(b.index_goals_witness(), 'none')
+
+    def test_the_gate_reads_the_word_none_as_a_placeholder_and_null_as_a_value(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                        'scripts', 'feed_gate'))
+        import validate_feeds as V
+
+        def placeholder_for(value):
+            row = {'home_ar': 'أ', 'away_ar': 'ب', 'goals_witness': value}
+            res = {'errors': [], 'warnings': [], 'fields': {}, 'status': 'ok'}
+            V.check_text_hygiene(res, [('k', row)], {'name': 'match_details/index.json'})
+            return [e for e in res['errors'] if e['check'] == 'placeholder']
+
+        self.assertTrue(placeholder_for('none'), 'the word none is a placeholder in a rendered field')
+        self.assertFalse(placeholder_for(None), 'null is a value the reader can tell apart')
+
+
 if __name__ == '__main__':
     unittest.main()
 

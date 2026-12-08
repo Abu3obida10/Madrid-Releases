@@ -106,9 +106,11 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # Owner 2026-12-09 (parent, after 20:00): the 16:57 return is reversed - goals_missing_up reports, the
         # ceiling stays 2, and the block for a real outage is goals_missing_broken (patch 0017). A late source must
         # not stop the feed publish.
+        # Owner 2026-12-09: goals_missing_broken is the block the reversal above points at - missing goal lists
+        # above the larger of 20 rows and 10% of the finished rows is the goal lane being out, and it stops the run.
         self.assertEqual(set(V.FAILING_CHECKS), {'verified_without_page',
                                                 'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
-                                                'goals_state_absent', 'ok_but_empty'})
+                                                'goals_state_absent', 'ok_but_empty', 'goals_missing_broken'})
         for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
                       'stats_conflict_ceiling_stale', 'scorers_empty_no_reason'):
             self.assertIn(check, V.REPORTING_CHECKS)

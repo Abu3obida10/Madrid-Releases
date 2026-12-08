@@ -511,6 +511,26 @@ def pick_platform(cid, channel, plats):
     return (same or sorted(names, key=lambda n: (len(n), n)))[0]
 
 
+
+# The fields a rewrite carries forward from the previous published row when this build has none of its own. The
+# id's provenance belongs here with the id: the key is the row's channel_id, so a row whose id did not change
+# finds its own previous values and keeps them, and a row whose id did change finds nothing under the new key -
+# the merge's own fresh source wins. Without these two, five «تطبيق ثمانية» rows lost the record of how their id
+# was decided while the id itself stayed thmanyahapp (owner 2026-12-09).
+CARRY_FIELDS = ('platform', 'channel_kind', 'broadcast_scope', 'region',
+                'channel_id_source', 'channel_id_previous')
+
+
+def row_key(match_key, row):
+    """The identity a carried field is filed under: the match and the row's channel id, never its display name."""
+    return (match_key, norm(row.get('channel_id') or row.get('channel')))
+
+
+def carried_fields(row):
+    """The previous row's fields worth carrying forward, and nothing empty."""
+    return {k: row.get(k) for k in CARRY_FIELDS if row.get(k) not in (None, '')}
+
+
 def merge_match(recs_by_source, ids):
     """(platform, channel_id) -> one row. Presence beats absence; two real values are both kept."""
     keyed = {}
@@ -721,16 +741,14 @@ def main():
                 (b.get('channel'), b.get('commentator_ar'))
             # owner 2026-12-07: the card reads these, so a rewrite carries them forward instead of dropping
             # them. A field the previous published row had and this build does not is a regression.
-            prev_fields[(m['match_key'], norm(b.get('channel_id') or b.get('channel')))] = {
-                k: b.get(k) for k in ('platform', 'channel_kind', 'broadcast_scope', 'region')
-                if b.get(k) not in (None, '')}
+            prev_fields[row_key(m['match_key'], b)] = carried_fields(b)
 
     changes, merged_rows, disputed = [], 0, []
     for r in rows:
         per_source = {s: (sources.get(s) or {}).get(r['match_key'], []) for s in SOURCES}
         merged = merge_match(per_source, ids)
         for b in merged:
-            carry = prev_fields.get((r['match_key'], norm(b.get('channel_id') or b.get('channel')))) or {}
+            carry = prev_fields.get(row_key(r['match_key'], b)) or {}
             for k2, v2 in carry.items():
                 if b.get(k2) in (None, ''):
                     b[k2] = v2

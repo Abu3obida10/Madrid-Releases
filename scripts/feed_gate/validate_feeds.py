@@ -492,6 +492,10 @@ BLOCKING_CHECKS = frozenset({
 # row is right - but one more of them is a decision nobody made, and a check that only warns prints an OK that gets
 # quoted. These stop the run (ok false, exit 1) without claiming the file cannot be read.
 FAILING_CHECKS = frozenset({
+    # Owner 2026-12-09: the block for a real outage, and the only one on this pair. A source half an hour late is
+    # not a defect and the two halves below report; missing goal lists above max(20 rows, 10% of the finished rows)
+    # is the goal lane being out, and every score showing with no goals is the failure that blocks.
+    "goals_missing_broken",
     # Owner 2026-12-08 (parent): a record that says ok and publishes no row. The file is readable - so this is not
     # the blocking set - but the run must not publish a record that claims a table and shows nothing, and a reader
     # cannot tell it from a competition whose source returned nothing.
@@ -674,6 +678,33 @@ SCORE_READ_BEFORE_END_CEILING = 4
 # would show no scores at all. The block for a real outage is `goals_missing_broken` (missing greater than max(20
 # rows, 10% of finished rows)), added by patch 0017 - not this pair. Measured 0 at 2026-12-08T22:20Z.
 GOALS_MISSING_CEILING = 2
+# Where the tolerance above stops being a late source and becomes an outage. A share alone is wrong in both
+# directions - 10% of a quiet three-row day is nothing, and 20 rows on a 900-row Saturday is noise - so the floor is
+# the larger of the two, and both numbers are named here so the next reader moves one on purpose.
+GOALS_MISSING_BROKEN_ROWS = 20
+GOALS_MISSING_BROKEN_SHARE = 0.10
+# The count alone misses the other shape of the same outage: a small day where most of the goal lists are gone.
+# Ten finished rows and eleven missing never reach twenty, and it is the same defect - the goal lane is out. So the
+# line is two conditions, and the second one only speaks about a day that lost half of itself and at least five
+# rows, which keeps three missing rows on a quiet day a report.
+GOALS_MISSING_BROKEN_MIN_ROWS = 5
+GOALS_MISSING_BROKEN_DAY_SHARE = 0.5
+
+
+def goals_missing_broken_at(finished_count):
+    """The number of missing goal lists that is an outage for a feed this size."""
+    return max(GOALS_MISSING_BROKEN_ROWS, int(round((finished_count or 0) * GOALS_MISSING_BROKEN_SHARE)))
+
+
+def goals_missing_is_broken(missing_count, finished_count):
+    """True when the missing goal lists are an outage: a big count, or a small day that lost half of itself."""
+    missing_count = missing_count or 0
+    if missing_count <= 0:
+        return False
+    if missing_count >= goals_missing_broken_at(finished_count):
+        return True
+    return (missing_count >= GOALS_MISSING_BROKEN_MIN_ROWS
+            and missing_count / float(max(finished_count or 0, 1)) >= GOALS_MISSING_BROKEN_DAY_SHARE)
 # A ceiling is a statement about the full feed, so the "it came down" direction only applies to a file that carries
 # at least the number of finished rows it was measured on: a three-row fixture in a test cannot prove the ceiling
 # should fall, and failing it there would teach the next reader to ignore the check. A rise still fails on any size.
@@ -1441,7 +1472,15 @@ def check_score_read(res, rows, ctx):
               "(recorded / not_recorded / zero_zero / missing)", no_state)
     missing = [(k, r.get("score_home"), r.get("score_away")) for k, r in finished
                if r.get("goals_state") == "missing"]
-    if len(missing) > GOALS_MISSING_CEILING:
+    broken_at = goals_missing_broken_at(len(finished))
+    if goals_missing_is_broken(len(missing), len(finished)):
+        add_error(res, "goals_missing_broken", max(1, len(missing) - broken_at),
+                  "finished rows with a result, no goal list and no reason reached %d of %d finished rows: past %d "
+                  "(the larger of %d rows and %.0f%% of the feed), or at least %d rows and half the finished rows "
+                  "on a small day. The goal lane is out, not late"
+                  % (len(missing), len(finished), broken_at, GOALS_MISSING_BROKEN_ROWS,
+                     GOALS_MISSING_BROKEN_SHARE * 100, GOALS_MISSING_BROKEN_MIN_ROWS), missing)
+    elif len(missing) > GOALS_MISSING_CEILING:
         add_error(res, "goals_missing_up", len(missing) - GOALS_MISSING_CEILING,
                   "finished rows with a result, no goal list and no reason rose above the recorded ceiling of %d "
                   "(%d now): an absence nobody wrote reads as 'there were no goals'" % (GOALS_MISSING_CEILING,

@@ -1,6 +1,6 @@
 {
  "schema": 3,
- "updated": "2026-12-08T08:01:24Z",
+ "updated": "2026-12-08T09:44:53Z",
  "note": "SHAPE: scorers is a FLAT LIST on every row and is never null (match_center.json uses an object {home:[],away:[]} instead). The list does not say why it is empty, scorers_state does: scorers_state=parsed with scorers [] means the match was parsed and has no goals; scorers_state=not_parsed with scorers [] means no source has parsed this match yet and final_score may still show goals, so a match nobody has parsed is not a match that lost its scorers. Goal scorers per finished match for the selected clubs (the favourites are always included). Merged from ysscores + FilGoal events, assists via kooora pass. Nothing is guessed: an unnamed scorer is null, an unparsed match is scorers_state not_parsed. photo is a source-hosted URL. state per scorer: two_source_agree | single_source_ysscores | single_source_filgoal_only. Join by match_key or ys_match_id/filgoal_id. | 2026-12-06: empty scorer lists backfilled from the live feed (live_ticks.json?detail=1, 365 game detail); entries added this way carry state=live_ticks_365. | 2026-12-07: 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed, and the field is a list on every row. | 2026-12-07 (schema 3): scorers_state takes a third value, needs_review - the source disagrees with itself (the centre's goal list does not add up to its own score), so the row is held for a person instead of published. The three values are parsed | not_parsed | needs_review, and no other value is written.",
  "rows": [
   {
@@ -6368,7 +6368,7 @@
    "scorers_complete": true,
    "audit_source": "filgoal.com/matches/380194 event log: 2 home (الداخلية) + 2 away (طنطا); ys lists four away goals in a 2-2 and is wrong on this match (read 2026-12-05 13:18 EET)",
    "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T07:48:24Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published",
+   "note": "held for review at 2026-12-08T09:38:17Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published",
    "goals_never_read": false,
    "goals_incomplete": {
     "expected": 4,
@@ -8760,12 +8760,12 @@
    "filgoal_id": null,
    "ys_match_id": "5105066",
    "final_score": [
-    2,
+    1,
     4
    ],
    "scorers": [],
    "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T07:48:36Z: the page lists 1 home and 4 away goals against a 2-4 score, so its list does not add up (fewer goals than the score) and none of it is published",
+   "note": "the score was corrected to 1-4 from [1, 4] and the list on this row does not add up to it",
    "goals_never_read": false,
    "goals_incomplete": {
     "expected": 6,
@@ -8784,7 +8784,12 @@
     "2026-12-05|15:00|ys:8404|ys:8402",
     "2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt"
    ],
-   "legacy_key": "2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt"
+   "legacy_key": "2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt",
+   "final_score_superseded": [
+    2,
+    4
+   ],
+   "score_correction_note_ar": "الصح 1-4 لأوليسوند، مش 2-4. الهدف البيتي التاني (54'، ماركوس ريد) معلَّم على الصفحة «هدف ملغي»، والـ2-4 المنشور كان قراية حية في الدقيقة ~85 قبل إلغاء الهدف. قايمة الأهداف المنشورة (1-4) هي الصح أصلًا."
   },
   {
    "match_key": "2026-12-05|15:00|ys:8678|ys:8667",
@@ -13402,7 +13407,7 @@
    "match_key": "2026-12-06|15:45|ys:10217|ys:10218",
    "match_key_source": "match_live not_started",
    "date": "2026-12-06",
-   "kickoff_utc": "2026-12-06T15:45:00Z",
+   "kickoff_utc": null,
    "competition": "الدوري الهولندي",
    "home_name_ar": "أدو دن هاغ",
    "away_name_ar": "إكسلسيور",
@@ -13416,7 +13421,11 @@
    "legacy_key": "2026-12-06|15:45|ado-den-haag|excelsior-rotterdam",
    "legacy_keys": [
     "2026-12-06|15:45|ado-den-haag|excelsior-rotterdam"
-   ]
+   ],
+   "date_from_centre": {
+    "was": "2026-12-06",
+    "at_utc": "2026-12-08T09:38:17Z"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:1426272|ys:102106",
@@ -14882,8 +14891,8 @@
   {
    "match_key": "2026-12-17|20:00|ys:189689|ys:8633",
    "match_key_source": "match_live not_started",
-   "date": "2026-12-15",
-   "kickoff_utc": "2026-12-15T17:00:00Z",
+   "date": "2026-12-17",
+   "kickoff_utc": "2026-12-17T20:00:00Z",
    "competition": "كأس ملك إسبانيا - دور الـ 32",
    "home_name_ar": "ريال أفيلا",
    "away_name_ar": "ريال مدريد",
@@ -14897,7 +14906,11 @@
    "legacy_key": "2026-12-15|17:00|real-ávila-cf|real-madrid",
    "legacy_keys": [
     "2026-12-15|17:00|real-ávila-cf|real-madrid"
-   ]
+   ],
+   "date_from_centre": {
+    "was": "2026-12-15",
+    "at_utc": "2026-12-08T09:38:17Z"
+   }
   },
   {
    "match_key": "2026-12-20|16:00|ys:101745|ys:102049",
@@ -15079,7 +15092,7 @@
    "match_key": "2027-01-03|15:15|ys:8633|ys:8305",
    "match_key_source": "match_live not_started",
    "date": "2027-01-03",
-   "kickoff_utc": "2027-01-03T14:00:00Z",
+   "kickoff_utc": "2027-01-03T15:15:00Z",
    "competition": "الدوري الإسباني",
    "home_name_ar": "ريال مدريد",
    "away_name_ar": "خيتافي",
@@ -15093,7 +15106,11 @@
    "legacy_key": "2027-01-03|14:00|real-madrid|getafe-cf",
    "legacy_keys": [
     "2027-01-03|14:00|real-madrid|getafe-cf"
-   ]
+   ],
+   "date_from_centre": {
+    "was": "2027-01-03",
+    "at_utc": "2026-12-08T09:38:17Z"
+   }
   },
   {
    "match_key": "2027-01-05|15:00|ys:178268|ys:101745",
@@ -15635,7 +15652,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 2 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -15771,7 +15787,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 4 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -15910,7 +15925,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 1 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -17278,7 +17292,7 @@
     3
    ],
    "scorers": [],
-   "note": "held for review at 2026-12-08T07:55:48Z: the page lists 1 home and 3 away goals against a 2-3 score, so its list does not add up (fewer goals than the score) and none of it is published",
+   "note": "held for review at 2026-12-08T09:44:41Z: the page lists 1 home and 3 away goals against a 2-3 score, so its list does not add up (fewer goals than the score) and none of it is published",
    "scorers_state": "needs_review",
    "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
    "ys_match_id_source": "match_channels.json",
@@ -17897,7 +17911,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 1 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -18650,7 +18663,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 1 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -19738,7 +19750,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 1 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -20211,7 +20222,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 5 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -20294,7 +20304,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 4 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -20344,7 +20353,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 1 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -20405,7 +20413,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 2 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -20466,7 +20473,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 2 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -20549,7 +20555,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 4 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -20599,7 +20604,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 1 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -20671,7 +20675,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 3 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -20765,7 +20768,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 5 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -21419,7 +21421,6 @@
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 1 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -21825,7 +21826,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 2 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22019,7 +22019,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 4 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22101,7 +22100,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 4 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22172,7 +22170,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 3 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22298,7 +22295,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 8 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22347,7 +22343,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 1 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22407,7 +22402,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 2 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22478,7 +22472,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 3 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22527,7 +22520,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 1 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22609,7 +22601,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 4 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22724,7 +22715,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 7 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22828,7 +22818,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 6 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -22932,7 +22921,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 6 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -23003,7 +22991,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-08T07:48:24Z; 3 added, 0 named",
-   "goals_never_read": true,
    "ys_id_source": "verified_team_pages",
    "ys_id_evidence": {
     "teams_and_order": "ok",
@@ -23028,21 +23015,21 @@
    }
   }
  ],
- "updated_at": "2026-12-08T08:01:24Z",
+ "updated_at": "2026-12-08T09:44:53Z",
  "refresh_note": "2026-12-07 (gate): 19 goal entries dropped because no source named the player; a minute with nothing after it is not printed.\n2026-12-07 (shape): 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed. The field is a list on every row and the gate refuses a null.",
  "build": {
   "rows": 394,
-  "reached": 66,
-  "added": 92,
+  "reached": 34,
+  "added": 6,
   "named": 0,
   "deduped": 0,
   "no_page": 4,
   "no_events": 31,
-  "refused": 3,
-  "refused_total": 3,
+  "refused": 2,
+  "refused_total": 2,
   "refused_rows": [
    {
-    "match_key": "2026-12-04|12:30|el-dakhlia-sc|tanta-sc",
+    "match_key": "2026-12-04|12:30|ys:289696|ys:316494",
     "before": {
      "home": 0,
      "away": 0
@@ -23054,21 +23041,6 @@
     "final_score": [
      2,
      2
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt",
-    "before": {
-     "home": 0,
-     "away": 0
-    },
-    "after": {
-     "home": 1,
-     "away": 4
-    },
-    "final_score": [
-     2,
-     4
     ]
    },
    {
@@ -23087,13 +23059,12 @@
     ]
    }
   ],
-  "duplicates_merged": 229,
+  "duplicates_merged": 0,
   "duplicates_report": {
-   "exact": 227,
-   "withheld": 2,
+   "exact": 0,
+   "withheld": 0,
    "score_conflict": 0,
-   "no_score": 0,
-   "keys_kept_in_legacy": 229
+   "no_score": 0
   },
   "stop": 404,
   "coverage": {
@@ -23103,7 +23074,7 @@
    "needs_review": 6,
    "absent_at_source": 0,
    "no_page": 4,
-   "ids_attached": 30,
+   "ids_attached": 0,
    "ids_refused": 0
   },
   "id_refused_rows": []
@@ -23111,9 +23082,9 @@
  "rekey": {
   "rows_in": 394,
   "rows_out": 394,
-  "already_canonical": 358,
+  "already_canonical": 386,
   "duplicate_canonical": 0,
-  "rekeyed_by_legacy": 28,
+  "rekeyed_by_legacy": 0,
   "rekeyed_by_id": 0,
   "merged": 0,
   "unkeyed_name_key": 8,
@@ -23125,34 +23096,5 @@
   },
   "centre_legacy_keys": 558
  },
- "key_map": {
-  "2026-12-04|12:30|el-dakhlia-sc|tanta-sc": "2026-12-04|12:30|ys:289696|ys:316494",
-  "2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt": "2026-12-05|15:00|ys:8404|ys:8402",
-  "2026-12-06|11:15|sc-heerenveen|sc-cambuur-leeuwarden": "2026-12-06|11:15|ys:10228|ys:7788",
-  "2026-12-06|13:30|go-ahead-eagles|fc-twente-enschede": "2026-12-06|13:30|ys:6433|ys:8611",
-  "2026-12-06|15:45|ado-den-haag|excelsior-rotterdam": "2026-12-06|15:45|ys:10217|ys:10218",
-  "2026-12-08|20:00|manchester-united|rb-leipzig": "2026-12-08|20:00|ys:10260|ys:178475",
-  "2026-12-09|20:00|arsenal|real-madrid": "2026-12-09|20:00|ys:9825|ys:8633",
-  "2026-12-10|18:00|ghazl-el-mahalla|al-ahly-egypt": "2026-12-10|18:00|ys:101752|ys:101745",
-  "2026-12-13|19:00|crystal-palace|manchester-united": "2026-12-13|19:00|ys:9826|ys:10260",
-  "2026-12-13|20:00|real-madrid|ca-osasuna": "2026-12-13|20:00|ys:8633|ys:8371",
-  "2026-12-14|18:00|al-ahly-egypt|petrol-asyut": "2026-12-14|18:00|ys:101745|ys:139526",
-  "2026-12-15|17:00|real-ávila-cf|real-madrid": "2026-12-17|20:00|ys:189689|ys:8633",
-  "2026-12-20|16:00|al-ahly-egypt|raja-club-athletic": "2026-12-20|16:00|ys:101745|ys:102049",
-  "2026-12-20|16:30|arsenal-fc|manchester-united": "2026-12-20|16:30|ys:9825|ys:10260",
-  "2026-12-20|20:00|deportivo-a-coruña|real-madrid": "2026-12-20|20:00|ys:9783|ys:8633",
-  "2026-12-24|18:00|cleopatra-fc|al-ahly-egypt": "2026-12-24|18:00|ys:608449|ys:101745",
-  "2026-12-27|16:30|manchester-united|nottingham-forest": "2026-12-27|16:30|ys:10260|ys:10203",
-  "2026-12-29|18:00|al-ahly-egypt|ittihad-alexandria-sc": "2026-12-29|18:00|ys:101745|ys:101766",
-  "2026-12-30|19:30|manchester-united|sunderland-afc": "2026-12-30|19:30|ys:10260|ys:8472",
-  "2027-01-02|12:30|brighton-hove-albion|manchester-united": "2027-01-02|12:30|ys:10204|ys:10260",
-  "2027-01-03|14:00|real-madrid|getafe-cf": "2027-01-03|15:15|ys:8633|ys:8305",
-  "2027-01-05|15:00|el-gouna-fc|al-ahly-egypt": "2027-01-05|15:00|ys:178268|ys:101745",
-  "2027-01-07|20:00|manchester-united|newcastle-united": "2027-01-07|20:00|ys:10260|ys:10261",
-  "2027-01-13|18:00|el-sharkia-enppi-fc|al-ahly-egypt": "2027-01-13|18:00|ys:101754|ys:101745",
-  "2027-01-16|17:30|aston-villa|manchester-united": "2027-01-16|17:30|ys:10252|ys:10260",
-  "2027-01-19|20:00|real-madrid|lask": "2027-01-19|20:00|ys:8633|ys:9977",
-  "2027-01-20|20:00|manchester-united|fc-bayern-munich": "2027-01-20|20:00|ys:10260|ys:9823",
-  "2027-01-27|20:00|shakhtar-donetsk|real-madrid": "2027-01-27|20:00|ys:9728|ys:8633"
- }
+ "key_map": {}
 }

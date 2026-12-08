@@ -528,8 +528,15 @@ CARRY_FIELDS = ('platform', 'channel_kind', 'broadcast_scope', 'region',
 
 
 def row_key(match_key, row):
-    """The identity a carried field is filed under: the match and the row's channel id, never its display name."""
-    return (match_key, norm(row.get('channel_id') or row.get('channel')))
+    """The identity a carried field is filed under: the match and the row's channel id, never its display name.
+
+    The id is compared as the string it is. norm() folds punctuation away, so norm('thmanyah-app') and
+    norm('thmanyahapp') are one key - the tv channel and the app channel of one network - and one row's carried
+    fields would be filed under the other's key. Only the name fallback is normalised, because two spellings of
+    one channel must still be one row (owner 2026-12-09).
+    """
+    cid = (row.get('channel_id') or '').strip()
+    return (match_key, ('id', cid)) if cid else (match_key, ('name', norm(row.get('channel'))))
 
 
 def carried_fields(row):
@@ -659,7 +666,7 @@ def platform_losses(prev_platform, rows):
     recorded, blocking = [], []
     for r in rows:
         for b in r.get('broadcasts') or []:
-            k = (r.get('match_key'), norm(b.get('channel_id') or b.get('channel')))
+            k = row_key(r.get('match_key'), b)
             was = prev_platform.get(k)
             if not was or b.get('platform'):
                 continue
@@ -742,8 +749,8 @@ def main():
     prev_fields = {}
     for m in rows:
         for b in m.get('broadcasts') or []:
-            prev_platform[(m['match_key'], norm(b.get('channel_id') or b.get('channel')))] = b.get('platform')
-            prev_merged[(m['match_key'], norm(b.get('channel_id') or b.get('channel')), norm(b.get('platform')))] = \
+            prev_platform[row_key(m['match_key'], b)] = b.get('platform')
+            prev_merged[(row_key(m['match_key'], b), norm(b.get('platform')))] = \
                 (b.get('channel'), b.get('commentator_ar'))
             # owner 2026-12-07: the card reads these, so a rewrite carries them forward instead of dropping
             # them. A field the previous published row had and this build does not is a regression.
@@ -758,8 +765,7 @@ def main():
             for k2, v2 in carry.items():
                 if b.get(k2) in (None, ''):
                     b[k2] = v2
-            old = prev_merged.get((r['match_key'], norm(b.get('channel_id') or b.get('channel')),
-                                   norm(b.get('platform'))))
+            old = prev_merged.get((row_key(r['match_key'], b), norm(b.get('platform'))))
             if old and (old[0] != b['channel'] or old[1] != b['commentator_ar']):
                 changes.append({'match_key': r['match_key'], 'platform': b['platform'],
                                 'from': {'channel': old[0], 'commentator_ar': old[1]},

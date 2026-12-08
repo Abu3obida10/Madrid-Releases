@@ -21,7 +21,8 @@ def row(kind, channel='ثمانية 3', cid='thmanyah3', platform=None, match_ke
 
 class PlatformLosses(unittest.TestCase):
     def _prev(self, row_, platform='Thmanyah'):
-        return {(row_['match_key'], M.norm(row_['broadcasts'][0]['channel_id'])): platform}
+        b = row_['broadcasts'][0]
+        return {M.row_key(row_['match_key'], b): platform}
 
     def test_a_tv_row_that_loses_its_platform_is_recorded_and_publishes(self):
         r = row('tv')

@@ -200,6 +200,21 @@ FEEDS = [
     {'name': 'football_italia', 'name_ar': 'فوتبول إيطاليا',
      'url': 'https://www.football-italia.net/feed', 'lang': 'en', 'publish': False},
 ]
+# Owner 2026-12-08 (parent): the sources we decided not to use, written here by hand, each with its reason. A
+# source never enters this list because it failed. It stays declared and it stays failed, because a denominator that
+# shrinks with the failures is a report that always agrees with itself: measured 11:45Z, alaraby_sport moved
+# failed -> redirect -> refused in two hours and took `feeds.read` from 14 to 11 of 15 with `failed: 0` and
+# `ok: true` in the same block. Only a line here takes a source out of the denominator.
+OFF_BY_DESIGN = (
+    ('sky_sports', 'English desk: read for corroboration, never published in an Arabic ticker'),
+    ('kicker', 'German desk: read for corroboration, never published in an Arabic ticker'),
+    ('football_italia', 'Italian desk: read for corroboration, never published in an Arabic ticker'),
+)
+OFF_BY_DESIGN_NAMES = tuple(n for n, _ in OFF_BY_DESIGN)
+# The sources we say we use. Fixed by this list, not by whether a source answered: a desk that refuses access is
+# still one of ours, so `read` can fall below `declared` and the gate goes red instead of getting shorter.
+DECLARED_FEEDS = tuple(f['name'] for f in FEEDS if f['name'] not in OFF_BY_DESIGN_NAMES)
+
 # a feed is read for at most this many rows a run: the desks above are mirrors of busy sites, and one of them
 # must not fill the ticker while another sits at zero.
 FEED_CAP = 30
@@ -1860,7 +1875,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
     # ok:true and feeds.failed:0. So the verdict is now stated positively - every PUBLISHED feed kept at least
     # one item this build - and a published feed that kept none is named in `failed` with its reason, whatever
     # bucket it came from. A desk that is off by design is named in `off`, never in `failed`.
-    published = [f['name'] for f in FEEDS if f.get('publish', True)]
+    # The denominator is the hand-written list, not the feeds that happen to be publishing this run.
+    published = list(DECLARED_FEEDS)
     failed_rows = []
     for name, row in sorted(per.items()):
         if not row.get('ok'):
@@ -1878,6 +1894,19 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
         elif not row.get('items_kept'):
             failed_rows.append({'name': name, 'kind': 'feed', 'state': 'empty',
                                 'error': row.get('error') or 'answered but kept 0 items this build'})
+    # A declared source that is not publishing this run is not off by design - it is a source we said we use and
+    # cannot read, so it is named in `failed` with the reason, and its row stays on the sources screen.
+    _publishing_now = {f['name'] for f in FEEDS if f.get('publish', True)}
+    for _name in DECLARED_FEEDS:
+        if _name in _publishing_now or (feed_health.get(_name) or {}).get('items_kept'):
+            continue
+        # one row per desk, and the state that matters for a declared desk that did not publish is why it did not:
+        # a refusal, not whatever the health row happened to be carrying
+        failed_rows[:] = [r for r in failed_rows if r['name'] != _name]
+        _f = next((f for f in FEEDS if f['name'] == _name), {}) or {}
+        failed_rows.append({'name': _name, 'kind': 'feed', 'state': 'refused',
+                            'error': _f.get('off_reason') or _f.get('reason')
+                                     or 'the source refuses access; it stays declared, so the gate stays red'})
     channels_failed = [r['name'] for r in failed_rows if r['kind'] == 'channel']
     feeds_failed = [r['name'] for r in failed_rows if r['kind'] == 'feed']
     throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
@@ -1902,8 +1931,12 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
                  'reason': f.get('off_reason') or 'not published by design',
                  'url': f.get('url'), 'detail': f.get('reason')}
                 for f in FEEDS if not f.get('publish', True)]
+    # Owner 2026-12-08 (parent): ok is stated against the declared list. `read` below `declared` is red whatever
+    # the failed list says, so a source that moved between buckets cannot turn the gate green by leaving it.
+    _declared = len(DECLARED_FEEDS)
+    _read = len(feeds_with_items)
     return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
-            'ok': not failed_rows and len(feeds_with_items) == len(published),
+            'ok': not failed_rows and _read >= _declared,
             'failed': failed_rows,
             'stale': stale_rows,
             'redirected': redirect_rows,
@@ -1914,8 +1947,11 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
             # say both. "Could not reach it" and "reached it and there was nothing new" used to share one block
             # with only the second one counted, so a reader looking at the counters could not tell a dead desk
             # from a quiet one - and the zero, which is the number that means all is well, was not printed.
-            'feeds': {'read': len(feeds_with_items), 'total': len(FEEDS),
-                      'publishing': publishing, 'off_by_design': len(FEEDS) - publishing,
+            # The three numbers that have to be read together: what we said we would read, what we read, and what
+            # failed. 11 of 15 with failed 0 and ok true was the block that justified itself; declared 12 beside
+            # read 11 is the same hour stated honestly.
+            'feeds': {'declared': _declared, 'read': _read, 'total': len(FEEDS),
+                      'publishing': publishing, 'off_by_design': len(OFF_BY_DESIGN_NAMES),
                       'failed': len(feeds_failed),
                       'stale': len(stale_rows), 'redirected': len(redirect_rows)},
             'off': off_rows,

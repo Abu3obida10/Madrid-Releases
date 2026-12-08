@@ -422,25 +422,30 @@ class HealthOneVerdict(unittest.TestCase):
         the block one feed row describes a build where the other desks were never read - which is itself a
         failure. The map has to be the whole published list.
         """
+        # Owner 2026-12-08 (parent): the map is the DECLARED list, not the feeds that happen to be publishing. A
+        # source that refuses access is still one of ours, so a fixture that leaves it out describes a shorter
+        # denominator - the exact shape that let 11 of 15 read as a green block.
         rows = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
-                for f in B.FEEDS if f.get('publish', True)}
+                for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
         rows.update(over)
         return rows
 
     def test_one_feed_down_makes_ok_false_and_names_it(self):
         h = self.block({'a': {'ok': True}},
-                       {'elwatannews': {'ok': False, 'empty': True,
-                                        'error': 'answered with 30 rows and no item survived the filters'}})
+                       self.feeds(elwatannews={'ok': False, 'empty': True,
+                                               'error': 'answered with 30 rows and no item survived the filters'}))
         self.assertFalse(h['ok'])
         self.assertEqual([(r['name'], r['kind'], r['state']) for r in h['failed']],
                          [('elwatannews', 'feed', 'empty')])
         # Owner 2026-12-08 (parent): the denominator states how many of the list can publish at all, so a
         # clean total never hides a desk that is off by design.
-        self.assertEqual(h['feeds']['read'], 0)
+        self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 1)
         self.assertEqual(h['feeds']['total'], len(B.FEEDS))
-        self.assertEqual(h['feeds']['publishing'] + h['feeds']['off_by_design'], len(B.FEEDS))
-        self.assertEqual(h['feeds']['off_by_design'],
-                         sum(1 for f in B.FEEDS if not f.get('publish', True)))
+        # Owner 2026-12-08 (parent): off_by_design is the hand-written list, and `declared` is everything else. A
+        # feed whose publish flag is flipped off is still declared, so it lands in `failed`, not in this count.
+        self.assertEqual(h['feeds']['off_by_design'], len(B.OFF_BY_DESIGN_NAMES))
+        self.assertEqual(h['feeds']['declared'], len(B.DECLARED_FEEDS))
+        self.assertEqual(h['feeds']['declared'] + h['feeds']['off_by_design'], len(B.FEEDS))
 
     def test_the_only_true_ok_is_everything_reading(self):
         h = self.block({'a': {'ok': True}}, self.feeds())
@@ -510,12 +515,10 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertEqual(h['feeds']['stale'], 1)
         self.assertEqual(h['feeds']['failed'], 1)
         # the desk that redirected is not counted as read
-        self.assertEqual(h['feeds']['read'],
-                         len([f for f in B.FEEDS if f.get('publish', True)]) - 1)
+        self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 1)
         # a redirect is counted in `failed` and again in `redirected` on purpose: one says the gate is red,
         # the other says why. `read` stays the number of desks that actually put an item on the file.
-        self.assertEqual(h['feeds']['read'] + h['feeds']['failed'], len([f for f in B.FEEDS
-                                                                        if f.get('publish', True)]))
+        self.assertEqual(h['feeds']['read'] + h['feeds']['failed'], len(B.DECLARED_FEEDS))
 
     def test_feed_state_says_one_of_three_words(self):
         self.assertEqual(B.feed_state({'ok': True, 'items_display': 4}), 'ok')
@@ -1127,8 +1130,11 @@ class HealthCannotLie(unittest.TestCase):
         return B.source_health_block(self.NOW, per or {}, rows, [], {}, {}, {})
 
     def rows(self, **over):
+        # Owner 2026-12-08 (parent): the declared list, not the publishing list. A source that refuses access is
+        # still one of ours, so a fixture built from `publish` describes a denominator that shrinks with the
+        # failures - the shape that made 11 of 15 read as green.
         rows = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
-                for f in B.FEEDS if f.get('publish', True)}
+                for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
         rows.update(over)
         return rows
 
@@ -1139,17 +1145,23 @@ class HealthCannotLie(unittest.TestCase):
         self.assertFalse(entry.get('publish', True))
         self.assertIs(entry.get('fetch'), False)
         self.assertEqual(entry.get('off_reason'), 'source_refuses_access')
-        block = self.health(self.rows())
+        block = self.health(self.rows(**{'alaraby_sport': {'ok': False, 'items_kept': 0,
+                                                          'error': entry.get('reason')}}))
         row = [r for r in block['off'] if r['name'] == 'alaraby_sport'][0]
         self.assertEqual(row['reason'], 'source_refuses_access')
         self.assertEqual(row['url'], 'https://www.alaraby.co.uk/rss/sport')
         self.assertIn('403', row['detail'])
         self.assertIn('301', row['detail'])
-        # and it is not on the published list, so it cannot be counted as read or as failed
-        self.assertNotIn('alaraby_sport', [f['name'] for f in B.FEEDS if f.get('publish', True)])
-        self.assertEqual(block['failed'], [])
-        self.assertTrue(block['ok'])
-        self.assertEqual(block['feeds']['read'], block['feeds']['publishing'])
+        # Owner 2026-12-08 (parent): the row keeps the refusal in `off`, and the source stays DECLARED - so it is
+        # also named in `failed`, and the block cannot be green while one of ours cannot be read. The old assertion
+        # here said the opposite ("it cannot be counted as read or as failed"), which is the rule that let the
+        # denominator shrink.
+        self.assertIn('alaraby_sport', B.DECLARED_FEEDS)
+        refused = [r for r in block['failed'] if r['name'] == 'alaraby_sport']
+        self.assertEqual([r['state'] for r in refused], ['refused'])
+        self.assertFalse(block['ok'])
+        self.assertEqual(block['feeds']['read'], block['feeds']['declared'] - 1)
+        self.assertLess(block['feeds']['read'], block['feeds']['declared'])
 
     def test_its_sources_row_says_refused_in_words(self):
         entry = [f for f in B.FEEDS if f['name'] == 'alaraby_sport'][0]
@@ -1169,7 +1181,7 @@ class HealthCannotLie(unittest.TestCase):
         block = self.health(self.rows())
         self.assertTrue(block['ok'])
         self.assertEqual(block['failed'], [])
-        self.assertEqual(block['feeds']['read'], len([f for f in B.FEEDS if f.get('publish', True)]))
+        self.assertEqual(block['feeds']['read'], len(B.DECLARED_FEEDS))
 
     def test_a_published_feed_that_kept_nothing_is_a_failure(self):
         name = self.published[0]
@@ -1202,7 +1214,9 @@ class HealthCannotLie(unittest.TestCase):
     def test_a_feed_that_is_off_by_design_is_named_in_off_not_failed(self):
         if not self.off:
             self.skipTest('no desk is off by design today')
-        name = self.off[0]
+        # Owner 2026-12-08 (parent): "publish False" is not the same as off by design. alaraby_sport is publish
+        # False and still DECLARED, so this test has to name a desk from the hand-written list.
+        name = B.OFF_BY_DESIGN_NAMES[0]
         rows = self.rows()
         rows[name] = {'ok': True, 'items_kept': 0}
         block = self.health(rows)

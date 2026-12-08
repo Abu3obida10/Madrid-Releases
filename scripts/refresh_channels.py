@@ -9,6 +9,7 @@ Rows in the table's day with no listed broadcaster get a channel_note saying so 
 import datetime as dt, difflib, html, json, os, re, sys, unicodedata, urllib.parse, urllib.request
 import feed_stamp
 import name_corrections  # the Arabic name table, one owner for every lane that prints a name
+import team_names  # one name per team id, decided once
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
@@ -480,6 +481,11 @@ def main(argv):
                                                  'competition': 'competition_ar'})
     if _names:
         print('name corrections applied to match_channels.json: %d value(s)' % _names)
+    # Owner 2026-12-08 (parent): the same one-name-per-team-id table, applied here because this file has one writer
+    # and a name that is unified in the centre only is a name the other file contradicts.
+    _team_names = team_names.apply(feed.get('matches') or [], centre=False)
+    if _team_names:
+        print('team names unified in match_channels.json: %d value(s)' % _team_names)
     _changed, _stamp = feed_stamp.save_feed(path, feed)
     print('match_channels.json written, version marker %s (%s)' % (_stamp, 'moved' if _changed else 'unchanged'))
     # ORDER IS LOAD-BEARING (owner's contract): write -> apply the ys channel layer -> fill channel_kind on the    # pairs the layer just added -> rebuild the alias/satellite layer -> publish. All in this one process, so the

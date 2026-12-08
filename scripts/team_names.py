@@ -1,0 +1,195 @@
+"""One Arabic name per team id, decided once and written down with the rule that decided it.
+
+Owner 2026-12-08 (parent): 61 team ids printed more than one Arabic name across the two files, 51 of them split
+inside the centre alone, so the card could say `مان يونايتد` on one fixture and `مانشستر يونايتد` on the next. The
+fixture-level guard could not see any of it, because each fixture only ever shows one of the two.
+
+The decision is taken ONCE per id and stored in `data/team_names.json`; it is never recomputed from the counts on
+a later build. Owner 2026-12-08: "لو الاسم بيتحسب كل دورة من العدّادات، اسم ممكن يقلب بكرة لمجرد إن ماتشين
+زادوا" - a name that flips because two fixtures were added is the moving-window defect again. A new id gets the
+rule applied once and its decision written down the same way.
+
+The rules, in order (owner 2026-12-08):
+  1. majority    the spelling the centre prints most often, when it prints one strictly more often than another.
+  2. orthography the same name written two ways - hamza (أ/ا), ta marbuta (ة/ه), alef maqsura (ى/ي), spaces.
+                 One deterministic rule, not a row per name. The marked form wins: أ over ا, ة over ه, ى over ي.
+  3. longer      genuinely different names: the longer one, because a short name can be ambiguous (باريس is
+                 Paris FC as easily as Paris Saint-Germain). The data carries the full name; the app shortens
+                 for display.
+Every row records `method` and `evidence`, so the reason survives the people who took it.
+"""
+import json
+import os
+import re
+import unicodedata
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+PATH = os.path.join(ROOT, 'data', 'team_names.json')
+
+METHODS = ('majority', 'orthography', 'longer')
+
+
+def fold(s):
+    """The comparison form: the same folds the channel lane merges on, plus the spaces inside the name."""
+    s = unicodedata.normalize('NFKC', s or '').strip().lower()
+    s = re.sub(r'[\u0640\u064b-\u065f]', '', s)
+    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+    return re.sub(r'\s+', '', s)
+
+
+def _marked(s):
+    """How many of the marked forms the spelling carries: أ/إ/آ, ة, ى. A higher count is the fuller spelling."""
+    return sum(1 for ch in s if ch in 'أإآةى')
+
+
+# The three ids the owner named on 2026-12-08 after seeing the centre print each of them two ways. They are
+# decided by the longer name as the owner said, even where the counts would have called it a majority: a short
+# name is the ambiguous one (باريس is Paris FC as easily as Paris Saint-Germain).
+OWNER_PINNED = {'9847', '8611', '9789'}
+# Owner 2026-12-08: بايرتس / بيراتس is how the name is transliterated, not how it is spelled - the rule must not
+# claim it settled that. It is decided here so the row is one name, and the row says it needs the owner's word.
+OWNER_UNDECIDED = {'7866'}
+
+
+def decide(spellings, tid=None):
+    """(name, method, evidence) for one team id, from {spelling: count}. None when there is nothing to decide."""
+    counts = {k: v for k, v in (spellings or {}).items() if k}
+    if len(counts) < 2:
+        return None
+    if tid and str(tid) in OWNER_UNDECIDED:
+        winner = sorted(counts, key=lambda n: (-len(n), -_marked(n), n))[0]
+        return winner, 'longer', 'needs an owner decision - transliteration, not orthography'
+    if tid and str(tid) in OWNER_PINNED:
+        winner = sorted(counts, key=lambda n: (-len(n), -_marked(n), n))[0]
+        return winner, 'longer', 'owner 2026-12-08: the centre prints it two ways'
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    top, second = ranked[0], ranked[1]
+    if top[1] > second[1]:
+        return top[0], 'majority', '%d vs %d' % (top[1], second[1])
+    if len({fold(n) for n in counts}) == 1:
+        winner = sorted(counts, key=lambda n: (-_marked(n), -len(n), n))[0]
+        return winner, 'orthography', 'orthography'
+    winner = sorted(counts, key=lambda n: (-len(n), -_marked(n), n))[0]
+    return winner, 'longer', '%d vs %d characters' % (len(winner), len(min(counts, key=len)))
+
+
+def load(path=None):
+    """{team id: row} as stored."""
+    path = path or PATH
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {str(r['id']): r for r in doc.get('teams') or [] if r.get('id') and r.get('name')}
+
+
+def spellings(centre_rows, channel_rows):
+    """{team id: {spelling: count}} over both lanes, keyed on the id and never on the name."""
+    seen = {}
+    for r in centre_rows or []:
+        for idf, nmf in (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar')):
+            tid, name = r.get(idf), r.get(nmf)
+            if tid and name:
+                seen.setdefault(str(tid), {})
+                seen[str(tid)][name] = seen[str(tid)].get(name, 0) + 1
+    for r in channel_rows or []:
+        parts = str(r.get('match_key') or '').split('|')
+        if len(parts) != 4:
+            continue
+        for tid, name in ((parts[2], r.get('home_name_ar')), (parts[3], r.get('away_name_ar'))):
+            if tid.startswith('ys:') and name:
+                key = tid[3:]
+                seen.setdefault(key, {})
+                seen[key][name] = seen[key].get(name, 0) + 1
+    return seen
+
+
+def _key_ids(row):
+    """The two team ids a row's match_key carries, whatever shape the key is in.
+
+    A dated key is `date|time|home|away`; a postponed one is `postponed|home|away`, so the ids are read by their
+    own shape rather than by position, and a key with fewer than two of them decides nothing.
+    """
+    ids = [p for p in str(row.get('match_key') or '').split('|') if re.match(r'^(ys|fm):\d+$', p)]
+    if len(ids) < 2:
+        return {}
+    return {'home': ids[0], 'away': ids[1]}
+
+
+def apply(rows, table=None, centre=True):
+    """Write each row's team names from the table. Returns how many values changed.
+
+    The centre rows carry `home_team_id`/`away_team_id`; the channels rows carry the same ids inside `match_key`.
+    A row whose id has no decided name is left alone and counted in the return value's partner print, never
+    renamed from a name that merely looks close.
+    """
+    table = load() if table is None else table
+    fixed = 0
+    for r in rows or []:
+        if centre:
+            pairs = (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar'))
+        else:
+            parts = str(r.get('match_key') or '').split('|')
+            if len(parts) != 4:
+                continue
+            pairs = ((parts[2], 'home_name_ar'), (parts[3], 'away_name_ar'))
+        key_ids = _key_ids(r)
+        for idf, nmf in pairs:
+            # the centre keeps the id in a field, the channels row keeps it inside match_key, so this pair holds a
+            # field name in one case and the id itself in the other. A row whose id field is empty can still carry
+            # the id inside its match_key (the postponed|ys:X|ys:Y shape), so the key is the fallback - without it
+            # those rows keep the old spelling and leave one pair that looks like a fixture missing from the centre.
+            # str(None) is 'None', which is truthy and would look like an id the table does not know
+            tid = str((r.get(idf) if centre else idf) or '')
+            if not tid:
+                tid = key_ids.get('home' if nmf.startswith('home') else 'away') or ''
+            if not tid:
+                continue
+            if tid.startswith('ys:'):
+                tid = tid[3:]
+            row = table.get(tid)
+            cur = r.get(nmf)
+            if not row or not cur or cur == row['name']:
+                continue
+            r[nmf + '_renamed_from'] = cur
+            r[nmf] = row['name']
+            notes = r.get('name_correction_notes')
+            if not isinstance(notes, list):
+                notes = []
+                r['name_correction_notes'] = notes
+            notes.append({'field': nmf, 'from': cur, 'to': row['name'],
+                          'method': row.get('method'), 'note': 'one name per team id, data/team_names.json'})
+            fixed += 1
+    return fixed
+
+
+def seed(centre_rows, channel_rows, path=None):
+    """Fill the table for every id that still prints more than one name, and say what it decided.
+
+    Ids already in the table keep their decision: a name is decided once. Returns (added, kept).
+    """
+    path = path or PATH
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        doc = {'schema': 'team-names/1', 'rule': __doc__.strip().splitlines()[0], 'teams': []}
+    have = {str(r['id']) for r in doc.get('teams') or []}
+    added = 0
+    for tid, counts in sorted(spellings(centre_rows, channel_rows).items()):
+        if tid in have:
+            continue
+        verdict = decide(counts, tid)
+        if not verdict:
+            continue
+        name, method, evidence = verdict
+        doc['teams'].append({'id': tid, 'name': name, 'method': method, 'evidence': evidence,
+                             'replaced': {k: v for k, v in counts.items() if k != name}})
+        added += 1
+    doc['teams'].sort(key=lambda r: str(r['id']))
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+        f.write('\n')
+    return added, len(have)

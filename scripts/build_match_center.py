@@ -33,6 +33,7 @@ import apply_follow_flags  # the follow flag and its stamp, one owner for the ru
 import competition_display  # one name per competition, one owner for the rule
 import kickoff_policy  # which kickoff times a row may publish, one owner for the rule
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for both lanes
+import team_names  # one name per team id, decided once
 import datetime as dt
 import hashlib
 import json
@@ -2424,6 +2425,11 @@ def main(argv=None):
     _renamed = apply_name_corrections(doc['matches'])
     if _renamed:
         print('names corrected from data/name_corrections.json: %d' % _renamed)
+    # Owner 2026-12-08 (parent): one name per team id. The table is decided once in data/team_names.json and never
+    # recomputed from the counts here, so a name cannot flip because two fixtures were added.
+    _one_name = team_names.apply(doc['matches'], centre=True)
+    if _one_name:
+        print('team names unified from data/team_names.json: %d' % _one_name)
 
     # Owner 2026-12-08 (parent, 06:05): a source that fills an unannounced time with a slot the competition never
     # plays must not reach the file. This runs after every lane has had its say, so it is the last word on a

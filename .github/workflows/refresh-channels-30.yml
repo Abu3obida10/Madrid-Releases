@@ -6,8 +6,11 @@ name: refresh-channels-30
 # pages through pipeline/ys_fetch_state.json, so a 15-minute cadence spreads over fixtures instead of
 # re-reading the same ones. If a source starts refusing, slow this schedule down rather than let it drift.
 on:
-  schedule:
-    - cron: '*/30 * * * *'
+  # 2026-12-08 (parent 04:15Z): one clock. GitHub's own */30 on this repo fired about hourly and jittered across the
+  # hour - 26 scheduled runs in 29.5 h, median gap 64 min, only 13 of 26 succeeded - and each one that landed inside
+  # the dispatcher's 13-minute run cancelled it mid-work (`cancel-in-progress: true`), which is 8 cancelled runs in
+  # 29.5 h and the work paid for twice. madrid-centre-dispatch fires this lane at :00 and :30 every hour (20 dispatch
+  # runs in the same window, 18 success), so the timer below is a request that was already being ignored.
   workflow_dispatch:
 concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file

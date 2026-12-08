@@ -1997,11 +1997,19 @@ def apply_team_ids(rows):
         c = by.get(r.get('match_key'))
         if not c:
             continue
+        # Owner 2026-12-08 (parent): the id is written into the field its own id space owns. A 365 competitor
+        # record used to land in home_team_id, and the canon rewrite below then built a key reading
+        # `ys:90073|ys:149599` out of two 365 ids - a key that claims a space the ids never came from, and that
+        # nothing at the source answers to. The label decides the field: 365 goes to home_365_id, ys stays here.
+        src_label = str(c.get('source') or '')
+        space = '365' if '365' in src_label else 'ys'
         for side in ('home', 'away'):
             tid = c.get(side + '_id')
-            if tid and r.get(side + '_team_id') in (None, ''):
-                r[side + '_team_id'] = tid
-                r.setdefault('team_id_sources', {})[side] = {'id': tid, 'name': (c.get('names') or {}).get(side),
+            field = '%s_365_id' % side if space == '365' else '%s_team_id' % side
+            if tid and r.get(field) in (None, ''):
+                r[field] = tid
+                r.setdefault('team_id_sources', {})[side] = {'id': tid, 'id_space': space,
+                                                             'name': (c.get('names') or {}).get(side),
                                                              'source': c.get('source'), 'url': c.get('url'),
                                                              'checked_at': c.get('checked_at'),
                                                              'method': c.get('method')}

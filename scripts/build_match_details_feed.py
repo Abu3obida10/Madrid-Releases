@@ -1955,6 +1955,9 @@ def absent_reason(read_now, can_state=True, probed=False):
 # checked_absent is a coverage statement: the row says a source-grounded reason the field cannot be shown.
 # held_by_stop is not one of these: this build proved the field and did not publish it, so it counts as missing.
 CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'not_played',
+                          # Owner 2026-12-09 (parent 01:42): a goalless draw has no goal list because there were no
+                          # goals, not because a published field was removed.
+                          'no_goals_in_a_0_0',
                           'cited_page_is_another_match', 'not_read_this_cycle',
                           # Owner 2026-12-08 (parent 11:53): form's three states, split out of `no_source`.
                           'no_team_id', 'no_team_page', 'team_page_without_form')
@@ -3392,6 +3395,12 @@ def main():
                                   if st == 'probed_empty' and not _kept.get(str(f).split('.')[0])
                                   and not doc.get(str(f).split('.')[0]))
             for _f in _unwitnessed:
+                # Owner 2026-12-09 (parent 01:42): a 0-0 fixture has no goal list to publish - there were no goals.
+                # Calling that `removed_unwitnessed` says a field left the file, on a match where the field could
+                # never have had anything in it. The reason names the score instead.
+                if str(_f).split('.')[0] == 'goals' and goals_wanted(_kept.get('score') or doc.get('score')) == (0, 0):
+                    _absent_eff[_f] = 'no_goals_in_a_0_0'
+                    continue
                 _absent_eff[_f] = 'removed_unwitnessed'
             # Owner 2026-12-08 (parent): a stop holds back the field it cannot prove, not the fields this build
             # proved. The published row stood in for the whole record, so a venue this build read from its match

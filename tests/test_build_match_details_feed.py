@@ -1598,3 +1598,29 @@ class AnIdentityThatRestsOnTheKickoff(unittest.TestCase):
         b.fill_from_365(doc, self._game('2026-12-11T17:00:00+02:00'), 4804770)
         self.assertNotIn('round', doc)
         self.assertIn('not this fixture', doc['absent']['venue_365'])
+
+
+class AGoallessDrawHasNoGoalList(unittest.TestCase):
+    """Owner 2026-12-09 (parent 01:42): a 0-0 match was publishing `removed_unwitnessed` for goals - a marker that
+    says a published field left the file, on a match where the field could never have carried anything."""
+
+    def setUp(self):
+        import build_match_details_feed as b
+        self.b = b
+
+    def test_the_token_is_a_checked_absent_reason(self):
+        self.assertIn('no_goals_in_a_0_0', self.b.CHECKED_ABSENT_REASONS)
+
+    def test_a_goalless_score_is_recognised(self):
+        self.assertEqual(self.b.goals_wanted({'home': 0, 'away': 0}), (0, 0))
+        self.assertNotEqual(self.b.goals_wanted({'home': 1, 'away': 0}), (0, 0))
+        self.assertIsNone(self.b.goals_wanted(None))
+
+    def test_the_reason_names_the_score_before_the_removal(self):
+        import inspect
+        src = inspect.getsource(self.b)
+        guard = src.index("goals_wanted(_kept.get('score') or doc.get('score')) == (0, 0)")
+        token = src.index("_absent_eff[_f] = 'no_goals_in_a_0_0'")
+        removal = src.index("_absent_eff[_f] = 'removed_unwitnessed'", token)
+        self.assertLess(guard, token, 'the score is checked before the reason is written')
+        self.assertLess(token, removal, 'the removal marker stays the fallback')

@@ -232,6 +232,18 @@ class TheGateFailsBothWays(unittest.TestCase):
         self.assertIn('rows at fault: 1', stale[0]['detail'])
         self.assertIn('recorded ceiling: 2', stale[0]['detail'])
 
+    def test_the_stale_score_read_line_names_the_rows_and_the_ceiling_apart(self):
+        # Owner 2026-12-09 (parent): the same rule as the goals ceiling. The count is the gap, and the line names the
+        # rows at fault and the ceiling apart from it, so "3" cannot read as a ceiling or "4" as broken rows.
+        rows = self._full_feed(V.SCORE_READ_BEFORE_END_CEILING - 1, V.GOALS_MISSING_CEILING)
+        res = self._run(rows)
+        stale = [e for e in res['errors'] if e['check'] == 'score_read_before_end_ceiling_stale']
+        self.assertEqual(len(stale), 1)
+        self.assertEqual(stale[0]['count'], 1)
+        self.assertIn('rows at fault: %d' % (V.SCORE_READ_BEFORE_END_CEILING - 1), stale[0]['detail'])
+        self.assertIn('recorded ceiling: %d' % V.SCORE_READ_BEFORE_END_CEILING, stale[0]['detail'])
+        self.assertIn('gap: 1', stale[0]['detail'])
+
     def test_a_finished_row_without_goals_state_is_an_error(self):
         res = self._run([row()])
         self.assertIn('goals_state_absent', {e['check'] for e in res['errors']})

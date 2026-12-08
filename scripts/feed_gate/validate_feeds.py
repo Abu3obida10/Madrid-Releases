@@ -1457,11 +1457,14 @@ def check_score_read(res, rows, ctx):
                   "data/score_corrections.json" % (SCORE_READ_FLOOR_MIN_GATE, SCORE_READ_BEFORE_END_CEILING,
                                                    len(early)), early)
     elif len(finished) >= FINISHED_ROWS_BASELINE and len(early) < SCORE_READ_BEFORE_END_CEILING:
+        # Owner 2026-12-09 (parent), the same rule as the goals ceiling: the number printed next to a check must be
+        # the rows at fault, and the ceiling is named as a ceiling.
         add_error(res, "score_read_before_end_ceiling_stale",
                   SCORE_READ_BEFORE_END_CEILING - len(early),
-                  "the recorded number of finished rows read before the final whistle is %d and the file carries "
-                  "%d: lower SCORE_READ_BEFORE_END_CEILING in this commit, or it stops measuring anything"
-                  % (SCORE_READ_BEFORE_END_CEILING, len(early)))
+                  "rows at fault: %d; recorded ceiling: %d; gap: %d - lower SCORE_READ_BEFORE_END_CEILING to %d in "
+                  "this commit, or it stops measuring anything"
+                  % (len(early), SCORE_READ_BEFORE_END_CEILING, SCORE_READ_BEFORE_END_CEILING - len(early),
+                     len(early)))
     else:
         add_metric(res, "score_read_before_end", len(early), len(finished),
                    "finished rows whose score was read before minute %d: the read is kept and flagged, unchanged "

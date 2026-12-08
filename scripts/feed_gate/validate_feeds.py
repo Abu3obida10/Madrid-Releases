@@ -2324,7 +2324,11 @@ def validate_file(name, path, spec, ctx):
     for fn in CUSTOM.get(name, []):
         fn(res, rows, ctx)
 
-    res["complete"] = res["records"]
+    # Owner 2026-12-08 (parent): `complete` used to be overwritten with `records` here, so every file reported a
+    # complete count that was its record count twice and a complete_ratio taken over a different numerator. A field
+    # that says 48 when the ratio was taken over 36 of 39 is worse than a field that is absent: it lets a reader of
+    # the line feel safe. `complete` is now the count the ratio was computed from, and `carrying` on the printed
+    # line is the same number, so health.json and the line agree.
     if res["errors"]:
         res["status"] = "fail"
     return res

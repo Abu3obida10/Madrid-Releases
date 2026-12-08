@@ -96,3 +96,89 @@ class Seed(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RepoIds(unittest.TestCase):
+    """A row the repo already knows the match id for is mechanical work, not a scrape - and only a ysscores id counts.
+
+    Owner 2026-12-07: after the centre repair, 86 rows were still not_parsed and 72 of them had their ysscores match id
+    written in another file of the same repo. The one way to get this wrong is to read an id from a URL that is not
+    ysscores: fotmob.com/match/<id> and a 365 gameId have a similar shape and answer 404 on the match page.
+    """
+
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.mkdtemp()
+        self.key = '2026-12-07|18:00|ys:101745|ys:101667'
+
+    def write(self, name, obj):
+        with open(os.path.join(self.dir, name), 'w', encoding='utf-8') as fh:
+            json.dump(obj, fh)
+
+    def row(self):
+        return {'match_key': self.key, 'scorers': [], 'scorers_state': 'not_parsed', 'ys_match_id': None,
+                'home_slug': 'ys:101745', 'away_slug': 'ys:101667', 'final_score': [1, 0]}
+
+    def test_the_id_another_file_already_carries_is_attached_and_the_row_still_waits_to_be_fetched(self):
+        self.write('match_channels.json', {'matches': [{'match_key': self.key, 'ys_match_id': '6050016'}]})
+        doc, n = B.attach_repo_ids({'rows': [self.row()]}, root=self.dir)
+        row = doc['rows'][0]
+        self.assertEqual(n['filled'], 1)
+        self.assertEqual(row['ys_match_id'], '6050016')
+        self.assertEqual(row['ys_match_id_source'], 'match_channels.json')
+        # the id is not evidence that the page has events: the state and the note both say so
+        self.assertEqual(row['scorers_state'], 'not_parsed')
+        self.assertIn('not opened', row['ys_match_id_note'])
+
+    def test_two_files_naming_two_ids_hold_the_row_for_review_instead_of_picking_one(self):
+        self.write('match_channels.json', {'matches': [{'match_key': self.key, 'ys_match_id': '6050016'}]})
+        self.write('match_center.json', {'matches': [{'match_key': self.key, 'source_url':
+                                                      'https://www.ysscores.com/ar/match/6050017/x'}]})
+        doc, n = B.attach_repo_ids({'rows': [self.row()]}, root=self.dir)
+        row = doc['rows'][0]
+        self.assertEqual(n['needs_review'], 1)
+        self.assertEqual(row['scorers_state'], 'needs_review')
+        self.assertIn('match_channels.json', row['note'])
+        self.assertIn('match_center.json', row['note'])
+        self.assertIsNone(row['ys_match_id'])
+
+    def test_a_fotmob_url_is_not_a_match_id(self):
+        os.makedirs(os.path.join(self.dir, 'match_details'), exist_ok=True)
+        self.write(os.path.join('match_details', self.key.replace('|', '_').replace(':', '_') + '.json'),
+                   {'match_key': self.key, 'venue': {'provenance': {'url': 'https://www.fotmob.com/match/6580844'}}})
+        doc, n = B.attach_repo_ids({'rows': [self.row()]}, root=self.dir)
+        row = doc['rows'][0]
+        self.assertEqual(n['unresolved'], 1)
+        self.assertIsNone(row['ys_match_id'])
+
+
+class Marker(unittest.TestCase):
+    """A feed whose content moved and whose marker did not is a file that lies to a caching reader.
+
+    Owner 2026-12-07: the served match_scorers.json was migrated 2 -> 3 at 19:16Z and updated_at stayed at 19:02Z.
+    """
+
+    def test_a_write_that_changes_the_content_moves_the_marker(self):
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), 'match_scorers.json')
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 2, 'updated_at': '2026-12-07T19:02:21Z', 'rows': []}, fh)
+        changed, was, marker = B.write_feed({'schema': 3, 'rows': []}, path=path)
+        self.assertTrue(changed)
+        self.assertEqual(was, '2026-12-07T19:02:21Z')
+        self.assertNotEqual(marker, was)
+        self.assertEqual(json.load(open(path, encoding='utf-8'))['updated_at'], marker)
+
+    def test_a_writer_that_freezes_the_marker_is_refused(self):
+        import tempfile
+        import feed_stamp
+        path = os.path.join(tempfile.mkdtemp(), 'match_scorers.json')
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 2, 'updated_at': '2026-12-07T19:02:21Z', 'rows': []}, fh)
+        real = feed_stamp.save_feed
+        try:
+            feed_stamp.save_feed = lambda p, d, now=None: (True, '2026-12-07T19:02:21Z')
+            with self.assertRaises(SystemExit):
+                B.write_feed({'schema': 3, 'rows': []}, path=path)
+        finally:
+            feed_stamp.save_feed = real

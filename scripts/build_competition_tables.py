@@ -65,6 +65,10 @@ LINK = [
     ('دوري المؤتمر الأوروبي', '7685', 'دوري المؤتمر الأوروبي', 'verified: 36 rows, one league-phase table'),
     ('دوري أبطال أفريقيا', '624', 'دوري أبطال أفريقيا', 'verified: 4 groups x 4'),
     ('دوري أبطال إفريقيا', '624', 'دوري أبطال أفريقيا', 'same competition, the other spelling the feed uses'),
+    # Owner 2026-12-08: the canonical spelling was the one spelling not linked, so it was published unreachable
+    # with no rows while three alternates of the same competition each carried 16. A screen keyed on the canonical
+    # name - the name the feed's own canonical map uses - opened the standings screen to nothing.
+    ('كأس الكونفدرالية الإفريقية', '627', 'الكونفدرالية الافريقية', 'the canonical spelling; 4 groups x 4, the same table the alternates carry'),
     ('كأس الكونفدرالية', '627', 'الكونفدرالية الافريقية', 'verified: 4 groups x 4 (365 spells it without كأس)'),
     ('كأس الكونفيدرالية', '627', 'الكونفدرالية الافريقية', 'same competition, the other spelling the feed uses'),
     ('CAF Confederation Cup', '627', 'الكونفدرالية الافريقية', 'same competition, the Latin spelling the feed uses'),

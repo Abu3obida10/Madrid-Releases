@@ -116,8 +116,25 @@ class Merge(unittest.TestCase):
         dup = [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'},
                {'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'}]
         out, st = M.build({'rows': [row(dup, (2, 0))]}, fetch=lambda url: page)
-        self.assertEqual(len(st['refused']), 1)           # 2 -> 1 is below the score, so it is refused
-        self.assertEqual(out['rows'][0]['scorers'], dup)
+        self.assertEqual(len(st['refused']), 1)           # 2 -> 1 is below the score, so it is held
+        # Owner 2026-12-07: held means held. A list that does not add up to the score is not published at all - the
+        # gate's own rule is that a wrong number on the card is worse than an empty row - and the note says why.
+        self.assertEqual(out['rows'][0]['scorers'], [])
+        self.assertEqual(out['rows'][0]['scorers_state'], 'needs_review')
+        self.assertIn('fewer goals than the score', out['rows'][0]['note'])
+
+    def test_a_page_that_lists_more_goals_than_the_score_is_held_too(self):
+        # the hole on the other side: a surplus goal was published because the guard only read the lower bound. The
+        # served file carried cleopatra-ghazl el mahalla with four home goals against a 3-0.
+        sc = [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'},
+              {'player_name_ar': 'ب', 'side': 'home', 'minute': 20, 'type': 'normal'}]
+        page = ('<div class="match-event-item goal for-team-a"><a event_name="هدف" event_id="9" '
+                'player_a="ج" min="30"></div>')
+        out, st = M.build({'rows': [row(sc, (2, 0))]}, fetch=lambda url: page)
+        self.assertEqual(len(st['refused']), 1)
+        self.assertEqual(out['rows'][0]['scorers'], [])
+        self.assertEqual(out['rows'][0]['scorers_state'], 'needs_review')
+        self.assertIn('more goals than the score', out['rows'][0]['note'])
 
 
 class CentreSeed(unittest.TestCase):

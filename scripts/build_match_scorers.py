@@ -37,6 +37,7 @@ import argparse
 import datetime as dt
 import html
 import json
+import io
 import os
 import re
 import sys
@@ -67,6 +68,17 @@ GOAL_ENTRY_TYPES = ('normal', 'penalty', 'own')   # disallowed goals do not coun
 REASON_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo'
               '&userCountryId=21&sports=1&gameId=%s')
 DISALLOWED_EVENT_ID = 11
+# Where the repo already keeps a ysscores match id, in the order this job trusts it: match_channels.json is written
+# from the match page itself, match_details is the page a fixture was read from, the centre's source_url is the page
+# that row came from, the layer file is a per-page read, and match_live is last because it carries the id only for the
+# fixtures it happened to watch.
+ID_SOURCES = ('match_channels.json', 'match_details', 'match_center.json', 'channel_ys_layer.json', 'match_live.json')
+# Only a ysscores match page URL names a ysscores match id. The same files also carry fotmob.com/match/<id> and
+# 365scores gameId values, which are different id spaces with a similar digit shape: an id taken from one of those
+# answers 404 on ysscores and reads as a dead page. ys_365_crosswalk.json is deliberately NOT read here for that
+# reason - it holds 365 gameIds, and turning one into a ysscores id needs the crosswalk itself, never a guess.
+YS_MATCH_URL = re.compile(r'ysscores\.com/[a-z]{2}/match/(\d+)')
+
 CENTRE = os.path.join(ROOT, 'match_center.json')
 
 # The contract the file publishes about itself lives here, not in the file, so the note and the code cannot drift
@@ -636,6 +648,149 @@ def repair_from_centre(doc, centre=None, live=None):
     return doc, counts
 
 
+
+def _ys_urls(obj, out):
+    if isinstance(obj, dict):
+        for v in obj.values():
+            _ys_urls(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _ys_urls(v, out)
+    elif isinstance(obj, str):
+        out.update(YS_MATCH_URL.findall(obj))
+    return out
+
+
+def repo_match_ids(keys, root=None):
+    """The ysscores match id another file in this repo already records for each match key.
+
+    Owner 2026-12-07: after the centre repair, 86 rows were still not_parsed and only 14 of them are actually missing
+    an id - the rest sit in the same repo as the fixture, with the match page URL or ys_match_id written by the lane
+    that read them. Reading it here is mechanical, not a scrape: nothing is fetched and nothing is guessed.
+
+    Returns (ids, conflicts): ids maps match key to (id, source file), conflicts maps match key to the pairs that
+    disagree, and a key in conflicts is never also in ids. Two files naming two ids for one fixture is not something
+    this job settles on its own; the caller holds those rows for review.
+    """
+    root = root or ROOT
+    keys = set(k for k in keys if k)
+    per = dict((src, {}) for src in ID_SOURCES)
+
+    def add(src, key, vals):
+        vals = [str(v) for v in vals if v]
+        if key in keys and vals:
+            per[src].setdefault(key, set()).update(vals)
+
+    def walk(obj, src):
+        if isinstance(obj, dict):
+            mk = obj.get('match_key')
+            if mk in keys:
+                if obj.get('ys_match_id'):
+                    add(src, mk, [obj['ys_match_id']])
+                for field in ('source_url', 'url', 'verified_url'):
+                    if isinstance(obj.get(field), str):
+                        add(src, mk, YS_MATCH_URL.findall(obj[field]))
+                score = obj.get('score')
+                if isinstance(score, dict) and isinstance(score.get('verified_url'), str):
+                    add(src, mk, YS_MATCH_URL.findall(score['verified_url']))
+            for v in obj.values():
+                walk(v, src)
+        elif isinstance(obj, list):
+            for v in obj:
+                walk(v, src)
+
+    for src in ('match_channels.json', 'match_center.json', 'channel_ys_layer.json', 'match_live.json'):
+        try:
+            walk(json.load(open(os.path.join(root, src), encoding='utf-8')), src)
+        except Exception:                  # noqa: BLE001 - a file this repo does not carry is not an error here
+            continue
+    # match_details holds one file per fixture, named straight from its match key: open the ones this build needs
+    # instead of the whole directory.
+    ddir = os.path.join(root, 'match_details')
+    for key in keys:
+        try:
+            page = json.load(open(os.path.join(ddir, key.replace('|', '_').replace(':', '_') + '.json'),
+                                  encoding='utf-8'))
+        except Exception:                  # noqa: BLE001 - no detail page for this fixture
+            continue
+        add('match_details', key, _ys_urls(page, set()))
+
+    ids, conflicts = {}, {}
+    for key in keys:
+        chosen = None
+        for src in ID_SOURCES:
+            vals = per[src].get(key) or set()
+            if not vals:
+                continue
+            if len(vals) > 1:
+                conflicts[key] = sorted((src, v) for v in vals)
+                chosen = None
+                break
+            v = sorted(vals)[0]
+            if chosen is None:
+                chosen = (v, src)
+            elif chosen[0] != v:
+                conflicts[key] = [(chosen[1], chosen[0]), (src, v)]
+                chosen = None
+                break
+        if key in conflicts:
+            continue
+        if chosen:
+            ids[key] = chosen
+    return ids, conflicts
+
+
+def attach_repo_ids(doc, root=None):
+    """Give the not_parsed rows the match id another file in the repo already carries.
+
+    The id is evidence that this fixture is <id> on ysscores; it is not evidence that the page returns events. This
+    job fetches nothing here, so the row keeps its not_parsed state and says in the file where the id came from and
+    that the page itself was not opened. A row the next run can now reach is the point: with an id, the ordinary
+    fetch fills it.
+    """
+    want = []
+    for row in doc.get('rows') or []:
+        if row.get('scorers_state') != 'not_parsed' or not row.get('match_key'):
+            continue
+        team_ids = set()
+        for side in ('home_slug', 'away_slug'):
+            v = row.get(side) or ''
+            if v.startswith('ys:'):
+                team_ids.add(v[3:])
+        if row.get('ys_match_id') and str(row['ys_match_id']) not in team_ids:
+            continue
+        want.append(row['match_key'])
+    counts = {'filled': 0, 'needs_review': 0, 'unresolved': 0}
+    if not want:
+        return doc, counts
+    ids, conflicts = repo_match_ids(want, root=root)
+    for row in doc.get('rows') or []:
+        key = row.get('match_key')
+        if key not in want:
+            continue
+        if key in conflicts:
+            pairs = conflicts[key]
+            row['scorers'] = []
+            row['scorers_state'] = 'needs_review'
+            row['note'] = ('held for review at %s: the repo carries two different match ids for this fixture - %s - '
+                           'and this job does not choose between them'
+                           % (now_utc(), ', '.join('%s says %s' % (src, mid) for src, mid in pairs)))
+            counts['needs_review'] += 1
+            continue
+        got = ids.get(key)
+        if not got:
+            counts['unresolved'] += 1
+            continue
+        mid, src = got
+        row['ys_match_id'] = mid
+        row['ys_match_id_source'] = src
+        row['ys_match_id_note'] = ('2026-12-07: id confirmed from %s in this repo, which records it for this fixture; '
+                                   'the page itself was not opened here (ysscores answers 403 from the build sandbox), '
+                                   'so whether it returns events is unknown until the next fetch' % src)
+        counts['filled'] += 1
+    return doc, counts
+
+
 def normalize_scorers_lists(doc):
     """scorers is a list on every row; the unresolved state lives in scorers_state, never in the field's type.
 
@@ -740,11 +895,29 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
             out.append(row)
             continue
         new, rep = merge_row(row, gs)
-        finished = isinstance(row.get('final_score'), list) and len(row['final_score']) == 2
-        if finished and (rep['after']['home'] < row['final_score'][0] or rep['after']['away'] < row['final_score'][1]):
+        fs = row.get('final_score')
+        finished = isinstance(fs, list) and len(fs) == 2
+        if finished and (rep['after']['home'] != fs[0] or rep['after']['away'] != fs[1]):
+            # Owner 2026-12-07: this guard read one side only - a list with FEWER goals than the score was refused, a
+            # list with MORE was published, so a surplus goal reached the screen (cleopatra-ghazl el mahalla carried
+            # four home goals against a 3-0 on the served file). A sum that differs in either direction is a list that
+            # does not add up, so the row is held and the list is not published: the gate's own rule is that a wrong
+            # number on the card is worse than an empty row.
             stats['refused'].append({'match_key': key, 'before': rep['before'], 'after': rep['after'],
-                                     'final_score': row.get('final_score')})
-            out.append(row)
+                                     'final_score': fs})
+            if new.get('scorers'):
+                held = dict(new)
+                held['scorers'] = []
+                held['scorers_state'] = 'needs_review'
+                held['note'] = ('held for review at %s: the page lists %d home and %d away goals against a %d-%d '
+                                'score, so its list does not add up (%s) and none of it is published'
+                                % (now_utc(), rep['after']['home'], rep['after']['away'], fs[0], fs[1],
+                                   'more goals than the score' if (rep['after']['home'] > fs[0]
+                                                                   or rep['after']['away'] > fs[1])
+                                   else 'fewer goals than the score'))
+                out.append(held)
+            else:
+                out.append(row)
             continue
         # the reason a disallowed goal was disallowed: asked of the source that states it, only for rows that have
         # one, and only when that row resolves to a 365 game id. A row that does not resolve keeps no reason rather
@@ -770,6 +943,26 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
     # owner 2026-12-07: this line was the clock, not the content. It is now set at the write (feed_stamp.save_feed),
     # which moves the marker only when a row actually changed. 21 of the 111 stamp lies in the history are this file.
     return doc, stats
+
+
+
+def write_feed(doc, path=None):
+    """Write this feed through save_feed, and refuse to publish a body whose marker did not move with it.
+
+    Owner 2026-12-07: the served match_scorers.json was migrated from schema 2 to 3 at 19:16Z while updated_at stayed
+    at 19:02Z, so every reader that caches by the marker was told the file had not changed when its shape had. A
+    marker that can lie is worse than no marker: save_feed moves it with the body, and this fails loudly if a write
+    ever comes back changed with the old marker, so the fault stops here instead of reaching the app.
+    """
+    path = path or OUT
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import feed_stamp
+    with io.open(path, encoding='utf-8') as fh:
+        was = feed_stamp.marker(json.load(fh))
+    changed, marker = feed_stamp.save_feed(path, doc)
+    if changed and marker == was:
+        raise SystemExit('refusing to publish: the content changed but the marker did not move (%s)' % marker)
+    return changed, was, marker
 
 
 def main():
@@ -803,6 +996,11 @@ def main():
               '(%d replaced with the match id match_live carries), %d left alone'
               % (rep['parsed'], rep['needs_review'], rep['team_id_cleared'], rep['match_id_recovered'],
                  rep['untouched']))
+    doc, idrep = attach_repo_ids(doc)
+    if any(idrep.values()):
+        print('repo ids: %d not_parsed row(s) given the match id another file in the repo already carries, '
+              '%d held for review (two ids disagree), %d left without any id for the resolver'
+              % (idrep['filled'], idrep['needs_review'], idrep['unresolved']))
     doc, seeded = seed_from_centre(doc)
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)
@@ -818,10 +1016,8 @@ def main():
     for r in st['refused']:
         print('REFUSED', r['match_key'], 'score', r['final_score'], 'before', r['before'], 'after', r['after'])
     if a.write:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import feed_stamp
-        changed, marker = feed_stamp.save_feed(OUT, doc2)
-        print('written', OUT, '| changed %s | marker %s' % (changed, marker))
+        changed, was, marker = write_feed(doc2)
+        print('written', OUT, '| changed %s | marker %s -> %s' % (changed, was, marker))
 
 
 if __name__ == '__main__':

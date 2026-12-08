@@ -6,19 +6,38 @@ invisible to the app - /v1/file answered 404 and /v1/files reported it as repo_m
 as nobody looked. The worker keeps its own list of servable files, so a new file is served only when
 that list is updated; nothing failed when it was not.
 
-This asks the worker what it can serve and compares it with the repo. Exit 1 with the names, so the
-cycle fails loudly instead of publishing silently.
+Owner 2026-12-08 (parent 16:07 EET): "البوابة اللي بتوقف شغل سليم أخطر من العيب اللي بتمسكه." From
+11:34Z this guard failed every refresh-stats and refresh-team-numbers run because the worker answered
+429 with "error code: 1027" (Cloudflare's daily quota), and the build, the commit and every step after
+it were skipped. Two verdicts, and they are not the same verdict:
 
-usage: file_manifest_guard.py [--base URL] [--repo OWNER/NAME] [--ref main]
+  manifest_mismatch   a repo data file the worker does not serve. This fails the step. It is the thing
+                      this guard exists to catch.
+  worker_unreachable  the worker would not answer at all (429 / 1027 / 5xx / no answer / a body that is
+                      not its list). Nothing was compared, so nothing is claimed: this records the
+                      response and lets the lane run. A worker that is down cannot publish the file
+                      this guard is protecting, so failing here protects nothing and costs a build.
+
+The repo side is read from the checkout this guard runs in, which is the tree about to be committed and
+is exactly what manifest.json is written from at commit time. No call, no rate limit, and no lag. The
+committed manifest.json is the fallback for a caller outside a checkout, and the API the last resort.
+
+usage: file_manifest_guard.py [--base URL] [--repo OWNER/NAME] [--ref main] [--repo-dir DIR]
 """
 import argparse
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 DEFAULT_REPO = 'Abu3obida10/Madrid-Releases'
+
+VERDICT_MISMATCH = 'manifest_mismatch'
+VERDICT_UNREACHABLE = 'worker_unreachable'
+VERDICT_MANIFEST = 'manifest_incomplete'
+VERDICT_OK = 'ok'
 
 
 def get(url):
@@ -35,47 +54,85 @@ def get(url):
         return json.loads(r.read())
 
 
+def read_served(base):
+    """(the worker's list, None) or (None, why it could not be read).
+
+    Every way of not getting the list is one answer: no list, no verdict. The response is carried into the
+    message so the next reader sees 429 and "error code: 1027" instead of a build that failed for no visible
+    reason. Nothing here decides that a file is missing - only a list the worker actually returned can.
+    """
+    try:
+        return get(base + '/v1/files'), None
+    except urllib.error.HTTPError as e:
+        body = ''
+        try:
+            body = e.read().decode('utf-8', 'replace').strip()[:300]
+        except Exception:                  # noqa: BLE001 - the code is the fact; the body is a bonus
+            body = ''
+        return None, 'the worker answered HTTP %d%s' % (e.code, (': ' + body) if body else '')
+    except Exception as e:                 # noqa: BLE001 - a timeout, a refused connection, a body that is not JSON
+        return None, 'the worker did not answer: %s' % e
+
+
+def repo_file_list(repo, ref, repo_dir):
+    """(the repo's root *.json names, where they came from) or (None, why they could not be read).
+
+    The checkout first: this guard runs inside the tree that is about to be committed, and manifest.json is
+    written from `ls -1 *.json` in that same tree at commit time, so the checkout is the same list one step
+    earlier and costs no call. A directory without .git is not a checkout, and then the committed manifest is
+    the repo side - and a manifest that answers 200 with something that is not a list of names is a failure,
+    not an empty repo: comparing against zero files passes everything.
+    """
+    if os.path.isdir(os.path.join(repo_dir, '.git')):
+        try:
+            names = sorted(n for n in os.listdir(repo_dir)
+                           if n.endswith('.json') and n != 'manifest.json'
+                           and os.path.isfile(os.path.join(repo_dir, n)))
+        except OSError as e:
+            return None, 'cannot read the checkout at %s: %s' % (repo_dir, e)
+        return names, 'the checkout at %s (%d files)' % (repo_dir, len(names))
+    try:
+        arr = get('https://raw.githubusercontent.com/%s/%s/manifest.json' % (repo, ref))
+    except Exception as e:                 # noqa: BLE001 - no manifest yet: the API is the last resort
+        print('file_manifest_guard: no manifest.json (%s), asking the API' % e)
+        try:
+            arr = get('https://api.github.com/repos/%s/contents/?ref=%s' % (repo, ref))
+            names = [x['name'] for x in arr
+                     if isinstance(x, dict) and x.get('type') == 'file'
+                     and str(x.get('name', '')).endswith('.json') and x['name'] != 'manifest.json']
+        except Exception as e2:            # noqa: BLE001
+            return None, 'cannot list the repo: %s' % e2
+        return names, 'the API (%d files)' % len(names)
+    if not (isinstance(arr, list) and arr and all(isinstance(n, str) for n in arr)):
+        return None, ('manifest.json answered 200 with %s, which is not a list of file names'
+                      % ('an empty list' if isinstance(arr, list) else 'a ' + type(arr).__name__))
+    names = [n for n in arr if n.endswith('.json') and n != 'manifest.json']
+    return names, 'manifest.json (%d files)' % len(names)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', default=DEFAULT_BASE)
     ap.add_argument('--repo', default=DEFAULT_REPO)
     ap.add_argument('--ref', default='main')
+    ap.add_argument('--repo-dir', default='.', help='the checkout to read the repo files from (default: .)')
     a = ap.parse_args()
-    try:
-        served = get(a.base + '/v1/files')
-    except Exception as e:
-        print('file_manifest_guard: cannot read %s/v1/files: %s' % (a.base, e))
-        return 2
-    repo_files = None
-    # Owner 2026-12-08 (parent): this guard asked api.github.com/contents for the repo's own file list, and that
-    # call answers 403 on this runner's egress. The guard then reported the lane as failing while the build had
-    # committed successfully - the instrument was the thing that was broken. refresh-stats writes manifest.json
-    # into the repo on every run; raw.githubusercontent answers it as a plain read, no API, no rate limit. The API
-    # stays as the fallback for the window before the first manifest lands.
-    try:
-        arr = get('https://raw.githubusercontent.com/%s/%s/manifest.json' % (a.repo, a.ref))
-        # A manifest is a list of names. Anything else on that URL (a proxy error page, an API-shaped list) is
-        # not a manifest, and treating it as one made the guard compare against zero files.
-        if isinstance(arr, list) and arr and all(isinstance(n, str) for n in arr):
-            repo_files = [n for n in arr if n.endswith('.json') and n != 'manifest.json']
-            print('file_manifest_guard: repo list from manifest.json (%d files)' % len(repo_files))
-    except Exception as e:
-        print('file_manifest_guard: no manifest.json yet (%s), asking the API' % e)
-    try:
-        if repo_files is not None:
-            raise StopIteration
-        arr = get('https://api.github.com/repos/%s/contents/?ref=%s' % (a.repo, a.ref))
-        # 2026-12-08 (parent): manifest.json is an index of the root files, not a data file the app reads.
-        # The worker answers it from raw and does not list it in /v1/files, so demanding it here would
-        # fail this step on every run.
-        repo_files = [x['name'] for x in arr
-                      if x.get('type') == 'file' and x['name'].endswith('.json') and x['name'] != 'manifest.json']
-        print('file_manifest_guard: repo list from the API (%d files)' % len(repo_files))
-    except StopIteration:
-        pass
-    except Exception as e:
-        print('file_manifest_guard: cannot list the repo: %s' % e)
-        return 2
+
+    served, why = read_served(a.base)
+    if served is None:
+        print('file_manifest_guard: %s' % why)
+        print('  verdict: %s - no repo file was compared with the worker\'s list. A worker that will not answer'
+              ' is not a data defect, so this step passes and the lane keeps building.' % VERDICT_UNREACHABLE)
+        return 0
+
+    repo_files, source = repo_file_list(a.repo, a.ref, a.repo_dir)
+    if repo_files is None:
+        print('file_manifest_guard: %s' % source)
+        print('  verdict: %s - the repo side of the comparison could not be built, so no file was checked'
+              % VERDICT_MANIFEST)
+        return 1
+    print('file_manifest_guard: repo list from %s' % source)
+
     registered = set(f['file'] for f in served.get('files') or [])
     missing = sorted(f for f in repo_files if f not in registered)
     # 2026-12-08 (parent): the list this guard reads is the worker's own view of the repo, and it can be older
@@ -100,8 +157,10 @@ def main():
         for f in missing:
             print('  %s: %s' % (f, 'the worker already lists it as repo_missing'
                                 if f in rm else 'the worker does not name it at all'))
+        print('  verdict: %s - a repo data file the worker does not serve' % VERDICT_MISMATCH)
         return 1
     print('  OK: every repo data file is served (%d repo files, the worker sees %s)' % (len(repo_files), seen_txt))
+    print('  verdict: %s' % VERDICT_OK)
     return 0
 
 

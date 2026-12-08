@@ -81,18 +81,22 @@ jobs:
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # 2026-12-07: this loop merged on a lost race after the ticker had already been built, so a mangled merge
-          # was amended into the commit and published. A generated file has no merge: a lost race throws the build
-          # away and rebuilds the ticker on the new base.
-          for i in 1 2 3 4; do
+          # was amended into the commit and published. A generated file has no merge: a lost race never merges.
+          # 2026-12-08 (parent): runs 08:22 and 08:27 lost all four attempts. main takes a push about every 25 s from
+          # the other lanes and the old retry re-ran the 31 s ticker build between the reset and the push, so every
+          # attempt lost the race it was built to win. The build is now run once. On a lost race the lane's own
+          # outputs are saved, the tree is reset to origin/main (no merge), the outputs are put back byte for byte,
+          # and only the cheap derived files (state.json, match_satellite_verified.json) are regenerated on the new
+          # base. The window between the reset and the push is seconds, not 30+, and there are 5 attempts.
+          OWN="news.json pipeline/news_ticker_log.json pipeline/news_video_cache.json health/news_status.json pipeline/news_queue_en.json"
+          mkdir -p /tmp/news_own
+          for i in 1 2 3 4 5; do
             if [ "$i" -gt 1 ]; then
-              sleep $((i*5))
+              sleep $((i + RANDOM % 4))
+              rm -rf /tmp/news_own/* ; for f in $OWN; do if [ -e "$f" ]; then mkdir -p "/tmp/news_own/$(dirname "$f")"; cp -p "$f" "/tmp/news_own/$f"; fi; done
               git fetch -q origin main && git reset -q --hard origin/main
-              python3 scripts/build_news_ticker.py --write
-              python3 scripts/write_news_status.py --write
-              # 2026-12-07: reset --hard deletes a generated file that only existed in the discarded commit, and
-              # this loop rebuilt two of the three generated files, so pipeline/news_queue_en.json vanished on a
-              # retried attempt while every step reported success. Rebuild all three here.
-              if python3 scripts/build_news_queue_en.py --write; then queue_ok=1; else queue_ok=0; echo "::warning::the English queue rebuild failed on attempt $i; pipeline/news_queue_en.json will not be published"; fi
+              for f in $OWN; do if [ -e "/tmp/news_own/$f" ]; then mkdir -p "$(dirname "$f")"; cp -p "/tmp/news_own/$f" "$f"; fi; done
+              echo "news push attempt $i: lane outputs re-applied on $(git rev-parse --short HEAD), no rebuild"
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
@@ -119,7 +123,7 @@ jobs:
               exit 0
             fi
           done
-          echo "::error::news ticker lane could not push after 4 attempts"
+          echo "::error::news ticker lane could not push after 5 attempts"
           exit 1
       - name: Push the status on its own when the ticker could not be published
         # A failed build, or a state check that refuses to publish, must not hide the reason: this commits the status

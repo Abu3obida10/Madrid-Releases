@@ -1110,8 +1110,13 @@ class AStampIsNotInTheMatchDocumentEither(unittest.TestCase):
             built = time.mktime(time.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S')) - time.timezone
         except ValueError:
             self.skipTest('index carries no readable updated_at')
-        if time.time() - built > 300:
-            self.skipTest('no build in this tree in the last half hour (index says %s)' % stamp)
+        # Owner 2026-12-08 (parent): the window was 300 seconds while the line said half an hour, so a five-minute
+        # old index was skipped under a message that read as if the check had run. A skip that says nothing about how
+        # old the index is cannot be told from a pass, so the threshold is the half hour the message names and the
+        # age is printed in seconds.
+        age = time.time() - built
+        if age > 1800:
+            self.skipTest('no build in this tree in the last half hour (index says %s, %ds old)' % (stamp, int(age)))
         files = [p for p in glob.glob('match_details/*.json') if not p.endswith('index.json')]
         bad = [p for p in files
                if 'written_at' in (((json.load(open(p, encoding='utf-8')).get('stopped') or {}).get('fields')) or [])]

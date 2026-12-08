@@ -801,7 +801,7 @@ def sort_scorers(sc):
     return sc
 
 
-def finalise_scorers(sc, score, label=''):
+def finalise_scorers(sc, label=''):
     """What the card is allowed to print: no goal row without a name, no goal listed twice, and never more rows
     for a side than its goals.
 
@@ -829,16 +829,31 @@ def finalise_scorers(sc, score, label=''):
                 seen.add(key)
             kept.append(e)
         dropped = len(rows) - len(kept)
-        rows = kept
+        if dropped:
+            print('scorers %s %s: dropped %d duplicate row(s)' % (label or '?', side, dropped))
+        sc[side] = kept
+    return sc
+
+
+def cap_scorers_to_score(sc, score, label=''):
+    """Never more goal rows for a side than that side's goals - measured on the final score.
+
+    Owner 2026-12-08 (parent): this cap used to run inside finalise_scorers(), which runs before
+    apply_score_corrections() - about a hundred lines earlier - so it cut real goals down to a live read taken at
+    minute 84 and the corrected score arrived afterwards. Two finished matches lost five goals that way: 3-2 printed
+    1-1 and 2-1 printed 0-1, both rows carrying a superseded live read in data/score_corrections.json. The cap
+    belongs after the score is final, so it is called from the end of the build instead.
+
+    A side with fewer rows than its goals is a missing name: it is said out loud and never filled.
+    """
+    for side in ('home', 'away'):
+        rows = list((sc or {}).get(side) or [])
         n = (score or {}).get(side)
         if isinstance(n, int) and len(rows) > n:
+            print('scorers %s %s: %d rows for %d goals, extras dropped' % (label or '?', side, len(rows), n))
             rows = rows[:n]
-        if isinstance(n, int) and (len(rows) != n or dropped):
-            # The count and the score disagreeing is a fact about the source, so it is said out loud every time
-            # rather than absorbed: a side with fewer names than goals is a missing name, more is a contradiction.
-            print('scorers %s %s: %d rows for %d goals (dropped %d duplicate) %s'
-                  % (label or '?', side, len(rows), n, dropped,
-                     'missing name' if len(rows) < n else 'more rows than goals'))
+        elif isinstance(n, int) and len(rows) < n:
+            print('scorers %s %s: %d rows for %d goals (missing name)' % (label or '?', side, len(rows), n))
         sc[side] = rows
     return sc
 
@@ -956,7 +971,7 @@ def apply_scorers(rec, sc_row, tick):
         chosen = from_tick or from_file
     if chosen:
         score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
-        rec['scorers'] = finalise_scorers(sort_scorers(chosen), score, label=rec.get('match_key') or '')
+        rec['scorers'] = finalise_scorers(sort_scorers(chosen), label=rec.get('match_key') or '')
     else:
         # Owner 2026-12-08 (parent): the previous published row is the base of every row, so a fixture no lane names
         # this run keeps the goals the last build printed. Those goals were obtained by that earlier build, not by a
@@ -2774,6 +2789,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     if _score_corrected:
         print('scores corrected from data/score_corrections.json: %d (superseded values kept on the row)'
               % _score_corrected)
+    # Owner 2026-12-08 (parent): the score is final here, so the cap on goal rows runs here. It used to run inside
+    # finalise_scorers(), before this correction, and cut real goals to a superseded live read: 3-2 printed 1-1 and
+    # 2-1 printed 0-1 on two finished matches.
+    for rec in out:
+        if isinstance(rec.get('scorers'), dict):
+            _final_score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
+            rec['scorers'] = cap_scorers_to_score(rec['scorers'], _final_score, label=rec.get('match_key') or '')
     annotate_score_read(out)
     annotate_goals_state(out)
     annotate_score_verification(out)

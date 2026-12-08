@@ -401,7 +401,12 @@ class TickScorers(unittest.TestCase):
 
 
 class FinaliseScorers(unittest.TestCase):
-    """Owner 2026-12-07: a card never prints more goal rows for a side than its score, and never a bare minute."""
+    """Owner 2026-12-07: a card never prints more goal rows for a side than its score, and never a bare minute.
+
+    Owner 2026-12-08 (parent): the score cap moved out of finalise_scorers() into cap_scorers_to_score(), which the
+    build calls after apply_score_corrections(). Inside finalise it cut real goals down to a superseded live read -
+    3-2 printed 1-1 on two finished matches. The rule is the same; the tests below follow it to where it now lives.
+    """
 
     def sc(self, home, away):
         return {'home': list(home), 'away': list(away)}
@@ -410,19 +415,24 @@ class FinaliseScorers(unittest.TestCase):
         return {'player': player, 'minute': minute, 'type': 'goal', 'photo': None, 'side': side}
 
     def test_a_row_with_no_player_is_dropped(self):
-        got = B.finalise_scorers(self.sc([self.e('أ', 10), self.e(None, 20)], []), {'home': 2, 'away': 0})
+        got = B.finalise_scorers(self.sc([self.e('أ', 10), self.e(None, 20)], []))
         self.assertEqual([x['player'] for x in got['home']], ['أ'])
 
+    def test_finalise_alone_never_cuts_a_named_goal(self):
+        got = B.finalise_scorers(self.sc([self.e('أ', 10), self.e('ب', 20), self.e('ج', 30)], []))
+        self.assertEqual([x['minute'] for x in got['home']], [10, 20, 30])
+
     def test_no_more_rows_than_the_score(self):
-        got = B.finalise_scorers(self.sc([self.e('أ', 10), self.e('ب', 20), self.e('ج', 30)], []), {'home': 2, 'away': 0})
+        got = B.cap_scorers_to_score(self.sc([self.e('أ', 10), self.e('ب', 20), self.e('ج', 30)], []),
+                                     {'home': 2, 'away': 0})
         self.assertEqual([x['minute'] for x in got['home']], [10, 20])
 
     def test_a_short_side_is_left_alone(self):
-        got = B.finalise_scorers(self.sc([self.e('أ', 10)], []), {'home': 2, 'away': 0})
+        got = B.cap_scorers_to_score(self.sc([self.e('أ', 10)], []), {'home': 2, 'away': 0})
         self.assertEqual(len(got['home']), 1)
 
     def test_no_score_means_no_trimming(self):
-        got = B.finalise_scorers(self.sc([self.e('أ', 10), self.e('ب', 20)], []), {'home': None, 'away': None})
+        got = B.cap_scorers_to_score(self.sc([self.e('أ', 10), self.e('ب', 20)], []), {'home': None, 'away': None})
         self.assertEqual(len(got['home']), 2)
 
     def test_the_card_block_is_finalised_after_the_sources_are_merged(self):

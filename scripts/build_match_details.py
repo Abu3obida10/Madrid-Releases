@@ -959,6 +959,35 @@ def main():
         present = {f[:-5] for f in os.listdir(os.path.join(ROOT, LINEUP_DIR)) if f.endswith('.json')}
     except OSError:
         pass
+    # Owner 2026-12-08 (parent): a lineup document is written only for the fixture its teams belong to, and the
+    # club id it publishes is the CENTRE's id for that side - never the reading source's own id under a name that
+    # means the centre's club id everywhere else. Measured on the 28 committed files for 2026-12-07: 48 of 56
+    # sides did not match the centre, and four documents were lineups for other matches entirely (Pescara x
+    # Mantova under a مالي تحت 17 key, Sporting Charleroi x Royal Antwerp under القادسية x الشمال). The index
+    # happened to point at the right file for those keys; that was luck, not a rule. A refused document is logged
+    # and not written, and the index entry it would have filled keeps no file.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import lineup_team_ids as _ids  # noqa: E402 - sibling module, resolved here so tests can import the rule
+    ids_centre = _ids.centre_by_key(center)
+    ids_bindings = _ids.load_bindings(ROOT)
+    ids_latin = _ids.load_latin_names(ROOT)
+    corpus = []
+    for _nm in sorted(present):
+        try:
+            corpus.append(json.load(open(os.path.join(ROOT, LINEUP_DIR, _nm + '.json'), encoding='utf-8')))
+        except (OSError, ValueError):
+            continue
+    corpus.extend(lineups.values())
+    ids_index = _ids.build_index(corpus, ids_centre)
+    off_fixture = set()
+    for _k in list(lineups):
+        _ok, _why = _ids.document_matches_centre(lineups[_k], ids_centre, ids_bindings, ids_latin)
+        if not _ok:
+            off_fixture.add(_k)
+            print('refused lineup %s: %s' % (_k, _why))
+            del lineups[_k]
+            continue
+        _ids.apply(lineups[_k], ids_centre, ids_index)
     named = existing_names(ROOT)
     present_teams = set()
     try:
@@ -1033,7 +1062,7 @@ def main():
             continue
         ent = {'file': None, 'lineup_type': None}
         doc = lineups.get(k)
-        if doc is None and lineup_name(k, named) in present and k not in empty_standard:
+        if doc is None and lineup_name(k, named) in present and k not in empty_standard and k not in off_fixture:
             try:
                 doc = json.load(open(os.path.join(ROOT, LINEUP_DIR, lineup_name(k, named) + '.json'), encoding='utf-8'))
             except Exception:  # noqa: BLE001 - an unreadable file is reported as present, nothing more

@@ -2638,6 +2638,10 @@ def main():
                 doc['stats'], _cit = rebuild_citations(doc['stats'], _map_id)
                 doc['stats'], _ysc = apply_ys_citation_reads(doc['stats'], ys_reads)
 
+        # Owner 2026-12-08 (parent 12:19): 0c12b306 deleted this line with the block above it and left the
+        # consumer behind, so `gb` was unbound and every run of this builder - the 3-hourly workflow included -
+        # died on the first centre row with UnboundLocalError. Restored.
+        gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
         gb, merged_rows = goals_merge(gb)
         kept, goals_absent_reason = goals_reconcile(gb, rec.get('score'))
         goals_corrected = bool(goals_absent_reason)

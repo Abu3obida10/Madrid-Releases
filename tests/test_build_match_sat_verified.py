@@ -18,10 +18,19 @@ SAT = {'satellite': "Es'hail 2", 'position': '26.0E', 'frequency_mhz': 10810.0, 
        'encryption': 'Irdeto 2'}
 
 
+def registry_channel(cid='beinsports1', name='BeIN Sport 1', kind='tv', verified=True):
+    """The registry's own shape: the writer takes the id, the name, the kind and the verified transponders
+    from channels_frequencies.json now, not from the hand-fed channel_sat_map.json."""
+    sat = {k: v for k, v in SAT.items() if k != 'frequency_mhz'}
+    sat.update({'frequency_tune_mhz': SAT['frequency_mhz'], 'verified_in_round': verified, 'status': 'confirmed'})
+    return {'channel_id': cid, 'channel_ar': name, 'kind': kind, 'satellites': [sat]}
+
+
 def fixtures():
     return {
         'match_channels.json': {'matches': [{'match_key': '2026-12-06', 'broadcasts': [
             {'channel': 'بي إن سبورت 1', 'commentator_ar': None}]}]},
+        'channels_frequencies.json': {'channels': [registry_channel()]},
         'channel_sat_map.json': {'channels': [{'id': 'beinsports1', 'name': 'BeIN Sport 1', 'satellites': [SAT]}]},
         'sat_frequencies.json': {'transponders': []},
         'channel_alias_ar.json': {'aliases': [
@@ -62,7 +71,7 @@ class CarriedForward(unittest.TestCase):
 
     def test_a_carried_id_that_no_longer_exists_is_dropped(self):
         fix = fixtures()
-        fix['channel_sat_map.json'] = {'channels': [{'id': 'other', 'name': 'Other', 'satellites': [SAT]}]}
+        fix['channels_frequencies.json'] = {'channels': [registry_channel('other', 'Other')]}
         alias, _ = build_with(fix)
         self.assertNotIn('beIN SPORTS 1', [a['app_name'] for a in alias['aliases']])
 

@@ -106,20 +106,47 @@ PLATFORMS = {
 # is exactly the row this table wrote on 2026-12-06, when the tv channel still carried the id thmanyah-app.
 
 
+REGISTRY = 'channels_frequencies.json'
+
+
+def registry_channels():
+    """The channels that exist, keyed by id, from the frequency registry.
+
+    The registry decides which channels exist, not channel_sat_map.json: the map is hand-fed and always behind
+    it, so an id it lacks is not a channel that stopped existing. On 2026-12-06 that cost two rows - the
+    registry carried thmanyah2 and thmanyah3 and the alias table published both labels as unresolved - and it
+    left a platform id (thmanyah-app) in the table two days after the registry had renamed it (owner 2026-12-09).
+    """
+    return {c['channel_id']: c for c in (load(REGISTRY).get('channels') or []) if c.get('channel_id')}
+
+
+def verified_satellites(ch):
+    """The transponders the registry itself verified, in the alias row's shape.
+
+    A channel the registry carries with no verified transponder still gets its id: the row says which channel the
+    label is, and claims no frequency it has not been given.
+    """
+    out = []
+    for s in ch.get('satellites') or []:
+        if not s.get('verified_in_round') or (s.get('status') or 'confirmed') != 'confirmed':
+            continue
+        out.append({'satellite': s.get('satellite'), 'position': s.get('position'),
+                    'frequency_mhz': s.get('frequency_tune_mhz') or s.get('frequency'),
+                    'polarity': s.get('polarity'), 'encryption': s.get('encryption')})
+    return out
+
+
 def mapped_row(lab, cid, rule, seen, ids):
     """One mapped label row: the id, the channel's own name, and the transponders that carry it."""
-    return {'app_name': lab, 'seen_in_matches': seen, 'channel_kind': 'tv', 'channel_id': cid,
-            'channel_name': ids[cid]['name'], 'status': 'mapped', 'method': rule,
-            'satellites': [{'satellite': s['satellite'], 'position': s['position'],
-                            'frequency_mhz': s['frequency_mhz'], 'polarity': s['polarity'],
-                            'encryption': s['encryption']} for s in ids[cid]['satellites']]}
+    ch = ids[cid]
+    return {'app_name': lab, 'seen_in_matches': seen, 'channel_kind': ch.get('kind') or 'tv', 'channel_id': cid,
+            'channel_name': ch.get('channel_ar') or ch.get('name'), 'status': 'mapped', 'method': rule,
+            'satellites': verified_satellites(ch)}
 
 
 def build():
     mc = load('match_channels.json')
-    cmap = load('channel_sat_map.json')
-    freqs = {t['id']: t for t in load('sat_frequencies.json')['transponders']}
-    ids = {c['id']: c for c in cmap['channels']}
+    ids = registry_channels()
 
     labels = {}
     for m in mc['matches']:
@@ -160,9 +187,27 @@ def build():
             if cid and cid in ids:
                 aliases.append(mapped_row(lab, cid, a.get('method') or 'published', 0, ids))
                 carried += 1
-            elif not cid and a.get('platform_id'):
-                aliases.append(dict(a, seen_in_matches=0))
+                continue
+            pid = a.get('platform_id')
+            if not pid:
+                continue
+            # A carried platform id is checked against the registry like every other id: the published table is
+            # rebuilt from this writer, so copying its rows forward copies its dead ids forward too - that is how
+            # «ثمانية» kept platform_id thmanyah-app two days after the registry renamed the channel (2026-12-09).
+            # The repair is the live id this writer already knows for the label; when it knows none, the row says
+            # so instead of publishing a platform that is not a channel.
+            live = pid if pid in ids else PLATFORMS.get(clean(lab).lower())
+            if live and live in ids:
+                row = dict(a, seen_in_matches=0, platform_id=live)
+                if live != pid:
+                    row['platform_id_previous'] = pid
+                aliases.append(row)
                 carried += 1
+            else:
+                aliases.append({'app_name': lab, 'seen_in_matches': 0, 'channel_kind': None, 'channel_id': None,
+                                'status': 'unresolved', 'platform_id_previous': pid,
+                                'method': 'platform id %r is not a channel in the registry' % (pid,),
+                                'candidates': []})
     except Exception as e:  # noqa: BLE001
         print('alias carry-forward skipped: %s' % e)
     aliases.sort(key=lambda a: a['app_name'])

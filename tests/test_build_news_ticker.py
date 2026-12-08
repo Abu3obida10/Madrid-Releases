@@ -514,11 +514,13 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertEqual(h['feeds']['redirected'], 1)
         self.assertEqual(h['feeds']['stale'], 1)
         self.assertEqual(h['feeds']['failed'], 1)
-        # the desk that redirected is not counted as read
-        self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 1)
-        # a redirect is counted in `failed` and again in `redirected` on purpose: one says the gate is red,
-        # the other says why. `read` stays the number of desks that actually put an item on the file.
-        self.assertEqual(h['feeds']['read'] + h['feeds']['failed'], len(B.DECLARED_FEEDS))
+        # the desk that redirected is not counted as read, and neither is the quiet one: `read` means "answered
+        # and put a line on the strip". A redirect is counted in `failed` and again in `redirected` on purpose -
+        # one says the gate is red, the other says why - and the quiet desk is a recorded state in `known`.
+        self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 2)
+        self.assertEqual(h['feeds']['known'], 1)
+        self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
+                         len(B.DECLARED_FEEDS))
 
     def test_feed_state_says_one_of_three_words(self):
         self.assertEqual(B.feed_state({'ok': True, 'items_display': 4}), 'ok')
@@ -1152,22 +1154,46 @@ class HealthCannotLie(unittest.TestCase):
         self.assertEqual(row['url'], 'https://www.alaraby.co.uk/rss/sport')
         self.assertIn('403', row['detail'])
         self.assertIn('301', row['detail'])
-        # Owner 2026-12-08 (parent): the row keeps the refusal in `off`, and the source stays DECLARED - so it is
-        # also named in `failed`, and the block cannot be green while one of ours cannot be read. The old assertion
-        # here said the opposite ("it cannot be counted as read or as failed"), which is the rule that let the
-        # denominator shrink.
+        # Owner 2026-12-08 (parent): the third state. The source stays DECLARED - it is one of ours - and it is
+        # NOT a failure, because its refusal is recorded with a reason and a date. `failed` is for what has no
+        # explanation. It is named in `refused_known`, the gate can be green, and if it starts answering or the
+        # refusal changes it leaves this list and shows up as read or as a failure - it is accounted for, not
+        # hidden.
         self.assertIn('alaraby_sport', B.DECLARED_FEEDS)
-        refused = [r for r in block['failed'] if r['name'] == 'alaraby_sport']
-        self.assertEqual([r['state'] for r in refused], ['refused'])
-        self.assertFalse(block['ok'])
+        self.assertEqual([r['name'] for r in block['failed']], [])
+        refused = [r for r in block['refused_known'] if r['name'] == 'alaraby_sport']
+        self.assertEqual([r['state'] for r in refused], [B.REFUSED_KNOWN_STATE])
+        self.assertEqual(refused[0]['since'], '2026-12-08')
+        self.assertIn('403', refused[0]['error'])
+        self.assertEqual(refused[0]['url'], 'https://www.alaraby.co.uk/rss/sport')
+        self.assertTrue(block['ok'])
         self.assertEqual(block['feeds']['read'], block['feeds']['declared'] - 1)
-        self.assertLess(block['feeds']['read'], block['feeds']['declared'])
+        self.assertEqual(block['feeds']['refused_known'], 1)
+        self.assertEqual(block['feeds']['read'] + block['feeds']['refused_known'],
+                         block['feeds']['declared'])
+
+    def test_a_declared_desk_with_no_recorded_reason_still_turns_the_gate_red(self):
+        # the whole point of the third state: it covers a refusal someone wrote down, not a silence.
+        block = self.health(self.rows(**{'elwatannews': {'ok': False, 'empty': True,
+                                                         'error': 'answered with 30 rows, none kept'}}))
+        self.assertFalse(block['ok'])
+        self.assertEqual([(r['name'], r['state']) for r in block['failed']], [('elwatannews', 'empty')])
+        self.assertEqual([r['name'] for r in block['refused_known']], [])
+        self.assertEqual(block['feeds']['refused_known'], 0)
+
+    def test_the_sources_row_says_refused_known_in_words(self):
+        entry = [f for f in B.FEEDS if f['name'] == 'alaraby_sport'][0]
+        row = B.feed_source_row(entry, {'ok': False, 'skipped': True, 'error': entry['reason']})
+        self.assertEqual(row['state'], B.REFUSED_KNOWN_STATE)
+        self.assertEqual(row['state_ar'], 'المصدر رافض الوصول')
+        self.assertEqual(row['refused_since'], '2026-12-08')
+        self.assertFalse(row['publish'])
 
     def test_its_sources_row_says_refused_in_words(self):
         entry = [f for f in B.FEEDS if f['name'] == 'alaraby_sport'][0]
         row = B.feed_source_row(entry, {'ok': False, 'skipped': True, 'error': entry['reason']})
         self.assertFalse(row['publish'])
-        self.assertEqual(row['state'], 'refused')
+        self.assertEqual(row['state'], B.REFUSED_KNOWN_STATE)
         self.assertEqual(row['state_ar'], 'المصدر رافض الوصول')
         self.assertIn('المصدر رافض الوصول', row['error'])
 
@@ -1183,12 +1209,20 @@ class HealthCannotLie(unittest.TestCase):
         self.assertEqual(block['failed'], [])
         self.assertEqual(block['feeds']['read'], len(B.DECLARED_FEEDS))
 
-    def test_a_published_feed_that_kept_nothing_is_a_failure(self):
+    def test_a_published_feed_that_kept_nothing_is_a_recorded_state_not_a_success(self):
+        # Owner 2026-12-08 (parent), 12:09: "a feed that reads but produces no news is not ok - it is stale or
+        # empty with a recorded state, a known state, not a failure, and not a success either." So it leaves
+        # `failed`, it is named in `known`, and it is NOT counted in `read` - which is why the three numbers
+        # still add up to the declared list.
         name = self.published[0]
-        block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 0}}))
-        self.assertFalse(block['ok'])
-        row = [r for r in block['failed'] if r['name'] == name][0]
+        block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 0, 'items_display': 0}}))
+        self.assertTrue(block['ok'])
+        self.assertEqual(block['failed'], [])
+        row = [r for r in block['known'] if r['name'] == name][0]
         self.assertEqual(row['state'], 'empty')
+        self.assertEqual(block['feeds']['empty'], 1)
+        self.assertEqual(block['feeds']['read'] + block['feeds']['known'] + block['feeds']['unexplained'],
+                         block['feeds']['declared'])
 
     def test_a_redirect_is_not_a_success(self):
         name = self.published[1]

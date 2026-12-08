@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-08T10:04:40Z",
- "refreshed_at": "2026-12-08T10:04:40Z",
+ "updated_at": "2026-12-08T10:09:52Z",
+ "refreshed_at": "2026-12-08T10:09:52Z",
  "newest_item_at": "2026-12-08T10:04:09Z",
  "max_age_minutes": 360,
  "desks_removed": [
@@ -15,14 +15,17 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-08T10:04:40Z",
-  "ok": false,
-  "failed": [
+  "checked_at": "2026-12-08T10:09:52Z",
+  "ok": true,
+  "failed": [],
+  "refused_known": [
    {
     "name": "alaraby_sport",
     "kind": "feed",
-    "state": "refused",
-    "error": "source_refuses_access"
+    "state": "refused_known",
+    "since": "2026-12-08",
+    "url": "https://www.alaraby.co.uk/rss/sport",
+    "error": "المصدر رافض الوصول: 403 Access Denied (Akamai) على /rss/sport و/rss و/feed و/sport/rss، و301 redirect loop عند الرنر. الرابط اللي اتجرب: https://www.alaraby.co.uk/rss/sport"
    }
   ],
   "stale": [],
@@ -34,13 +37,18 @@
   "feeds": {
    "declared": 12,
    "read": 11,
+   "known": 1,
+   "unexplained": 0,
    "total": 15,
    "publishing": 11,
    "off_by_design": 3,
-   "failed": 1,
+   "failed": 0,
+   "refused_known": 1,
    "stale": 0,
+   "empty": 0,
    "redirected": 0
   },
+  "known": [],
   "off": [
    {
     "name": "alaraby_sport",
@@ -77,14 +85,14 @@
   "graphic": {
    "attempted": 6,
    "too_few": 5,
-   "players": 24,
+   "players": 12,
    "numbers": 0,
    "mapped_ar": 1,
    "weak": 1
   },
   "clips_dropped": 55,
   "videos_dropped": 24,
-  "story_dupes": 7,
+  "story_dupes": 9,
   "dropped_by_reason": {
    "listing": 37,
    "score": 5,
@@ -131,8 +139,8 @@
    "url": "https://t.me/s/Arsenal_Arabic_Channel",
    "kind": "telegram",
    "ok": true,
-   "items": 8,
-   "newest": "2026-12-06T20:07:17Z",
+   "items": 9,
+   "newest": "2026-12-06T20:11:22Z",
    "error": null
   },
   {
@@ -192,7 +200,7 @@
    "kind": "telegram",
    "ok": true,
    "items": 3,
-   "newest": "2026-12-07T19:54:20Z",
+   "newest": "2026-12-07T19:55:37Z",
    "error": null
   },
   {
@@ -301,8 +309,8 @@
    "url": "https://t.me/s/magicoo3",
    "kind": "telegram",
    "ok": true,
-   "items": 1,
-   "newest": "2026-12-06T16:33:41Z",
+   "items": 2,
+   "newest": "2026-12-06T16:47:53Z",
    "error": null
   },
   {
@@ -332,7 +340,7 @@
    "kind": "telegram",
    "ok": true,
    "items": 9,
-   "newest": "2026-12-08T08:40:18Z",
+   "newest": "2026-12-08T08:45:37Z",
    "error": null
   },
   {
@@ -407,7 +415,7 @@
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": "2026-12-08T08:59:44Z",
-   "newest_on_wire": "2026-12-08T10:02:52Z",
+   "newest_on_wire": "2026-12-08T10:07:30Z",
    "error": null
   },
   {
@@ -497,7 +505,7 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 25,
+   "items": 24,
    "items_display": 2,
    "videos_dropped": 0,
    "clips_dropped": 3,
@@ -516,7 +524,7 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 12,
+   "items": 11,
    "items_display": 1,
    "videos_dropped": 0,
    "clips_dropped": 1,
@@ -534,7 +542,7 @@
    "lang": "ar",
    "publish": false,
    "ok": false,
-   "state": "refused",
+   "state": "refused_known",
    "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
@@ -543,7 +551,8 @@
    "newest": null,
    "newest_on_wire": null,
    "error": "المصدر رافض الوصول: 403 Access Denied (Akamai) على /rss/sport و/rss و/feed و/sport/rss، و301 redirect loop عند الرنر. الرابط اللي اتجرب: https://www.alaraby.co.uk/rss/sport",
-   "state_ar": "المصدر رافض الوصول"
+   "state_ar": "المصدر رافض الوصول",
+   "refused_since": "2026-12-08"
   },
   {
    "name": "aawsat_sport",
@@ -627,11 +636,18 @@
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-08T09:46:14Z",
+   "newest_on_wire": "2026-12-08T10:08:21Z",
    "error": null
   }
  ],
  "items": [
+  {
+   "id": "b0dbf533cf5f",
+   "title_ar": "عاجل ورسميًا ارسنال يعلن عن تجديد عقد ديكلان رايس حتى 2031!",
+   "published_at": "2026-12-08T10:02:13Z",
+   "source": "sport_news_6",
+   "url": "https://t.me/sport_news_6/551311"
+  },
   {
    "id": "990fe44aeae9",
    "title_ar": "نادي تشيلسي يعلن قناته الرسمية على تطبيق التليجرام...تختص بنقل جميع أخبار و مباريات النادي.",
@@ -655,13 +671,6 @@
    "url": "https://www.youm7.com/story/2026/12/8/فوز-6-مصريين-فى-اللجان-الرسمية-للاتحاد-الدولى-للشطرنج/7647466"
   },
   {
-   "id": "b0dbf533cf5f",
-   "title_ar": "عاجل ورسميًا ارسنال يعلن عن تجديد عقد ديكلان رايس حتى 2031!",
-   "published_at": "2026-12-08T10:02:13Z",
-   "source": "sport_news_6",
-   "url": "https://t.me/sport_news_6/551311"
-  },
-  {
    "id": "890c9deffbb9",
    "title_ar": "تشكيلة برشلونة اليوم امام مانشستر سيتي من الموثوق خافي ميغيل: جوان",
    "published_at": "2026-12-08T09:47:03Z",
@@ -676,7 +685,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164813",
    "body_ar": "برشلونة و السيتي تاريخ المواجهات المباشرة. 6 مباريات. 5 انتصارات لبرشلونة. انتصار واحد للسيتي. 12 هدفاً لبرشلونة. 5 أهداف لمانشستر سيتي. برشلونة فاز بجميع مواجهاته الثلاث على أرضه أمام السيتي. هذه هي المواجهة الأولى بين الفريقين منذ 10 سنوات.",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "ead53a0e2cca",
@@ -933,7 +942,7 @@
    "published_at": "2026-12-08T09:16:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/استثمارا-في-المواهب-القرآنية-مصرف-أبوظبي-الإسلامي–-مصرADIB-Egypt-راعيا/7647375",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "6203f53be907",
@@ -1036,7 +1045,7 @@
    "source": "RealMadridWorldHD",
    "url": "https://t.me/RealMadridWorldHD/73088",
    "body_ar": "الاس، برناردو سيلفا… تعويذة مورينيو المفقودة! ▫ بدأ 10 مباريات أساسياً وفاز الفريق فيها كلها، ولم يكن أساسياً في أيٍّ من تعثرات الفريق الأربعة هذا الموسم.",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "148d47e8f7f4",
@@ -1090,7 +1099,7 @@
    "published_at": "2026-12-08T08:49:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNMHlzcklRbmFjcDBBZ05ZcEtuZzd5ZTRiVjdLLXJ6WHh3TFJrYl9xS1o1ekNxR2dySVYzWm1WVS1qTTBtWFFwa3NNZXdHZlFxUHZWUmE3TnRtT1pGU2tYWUhkOGdtSl85NURTUkJCdkF6cm9BenZUTHRBVGxPWmJFYWRsSzYweTZYc3NXZXVaTk5NLVhDbW10QWx2d0VqZzIzYVprOHl0aw?oc=5",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "ddb1788f9b76",
@@ -1098,7 +1107,7 @@
    "published_at": "2026-12-08T08:48:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOQ0FWb0txS1RiQXp3RzVRM19Mc1hxVlpPbEhlRWRiSzVxSFRjSXBReHI0c1BOaldfOGtlSEdvb05NVDZvamNRTGVpR1h1cmJSX012V2c4cWU4VnVlSmtZSHpUQ2ZlakJPWDVJcDUtVXhnRFpTQ1hzdVFFc2ZGamhqVTJ3TUFKWWhWRklfR1FpT0MzX1FZZmxaVWlaYzdBb2sxSXZXV0xQVQ?oc=5",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "70eea8006437",
@@ -1166,7 +1175,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164806",
    "body_ar": "قصة إدين دجيكو مع شالكه 04 هي من أكثر الأمور إيلاماً كروياً بحسب تقرير في بيلد. المخضرم البوسني نجح في الصعود مع شالكه 04، وجدّد عقده حتى عام 2027. كان يحلم باللعب في دوري الدرجة الأولى لكرة القدم الألمانية، لكنه لم يكن يعلم ما الذي ينتظره. حالياً، يقبع شالكه في منطقة الهبوط. لم يحققوا أي فوز منذ شهر سبتمبر، ووصلوا إلى 10 مباريات متتالية دون انتصار. دجيكو لم يسجل أي هدف طوال الموسم، وربما يكون هذا هو الموسم الأخير في مسيرته. ليست كل النهايات جميلة",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "22b6bc47c5d0",
@@ -1174,7 +1183,7 @@
    "published_at": "2026-12-08T08:34:22Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxORWpab0ZWdFdPXzdjci1Hckt5Wm81eTJJM0Vxd3RmT0t5U051WktSNjJWdWF3TGFDSjJsNEFQdzhGME1JTFkxdVNzY1pIMm0wc3ZfMFJRWkhDOExfM29rb0xJeHlaQ19ObWFOdldhajg0Z0dkcTViMEdOczg4VHgyNC00WTZKOU1uZXdOX2xURndVZEpLQVVCZVF6cGVNdWdKVGhPM1lTbw?oc=5",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "b73b6976ae9f",
@@ -1247,7 +1256,7 @@
    "published_at": "2026-12-08T08:23:54Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOY1hCUDJYX1ZNNlZtS2I3bFg4RlpDeVNYRUdVZzdEWVozUEtZLS1HVlVMNjVpZUlIa0ZPY2V2RV9OSS1pM3hQVHYtRHhGZFJpb212azlFSC15OUdhLVlnV1ZfVUR3REN5R284WmpoMXhPZXRvZnVYbmlVeDNqQWVkLWQ1MkJpT0dVYkxQcHQyTFcwUWJhTWdSRjg0MW1RaG9FWERqOU5aWQ?oc=5",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "75336d7579e6",
@@ -1298,7 +1307,7 @@
    "published_at": "2026-12-08T08:14:22Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOS2pEQXJuWFRMZ0VzeWJzQzRiUE5tWDYxOXl6Mk1Rc0NfNmR5dEtWeU1ENDVXMU93SURsUGZ2VVFMeDZRZmdzdGRBS2FqMkNkTlV4U2hpMVdKRVlPdEw4ZWxGdklGM3o5OTEtMXI5R0lWSmRhQTRmU2stTHFXTE96NDUyTTIxSW15UnF5X21rZG9WM1BTS3JUa3ZrOW9GZ1psQXhRVmhNWQ?oc=5",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "257509690493",
@@ -1343,7 +1352,7 @@
    "source": "RealMadridWorldHD",
    "url": "https://t.me/RealMadridWorldHD/73087",
    "body_ar": "ماركا، بعد التعثّر ضد ديبورتيفو ألافيس، ظلوا داخل النادي يؤمنون بإمكانية تدارك الموقف. ▫ وبعد الفوز على ريال سوسيداد، ساد اعتقاد داخل النادي بأن مباراة ألافيس لم تكن سوى \"كبوة عابرة\"، مما أعاد قدراً من التفاؤل، لكن الرحلة إلى ملعب سان ماميس وضعت الفريق في موقف بالغ الصعوبة.",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "651084ae95eb",
@@ -1387,7 +1396,7 @@
    "published_at": "2026-12-08T07:49:13Z",
    "source": "mercato077",
    "url": "https://t.me/mercato077/164800",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "5ebaa82059bb",
@@ -1418,7 +1427,7 @@
    "published_at": "2026-12-08T07:43:11Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209533",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "5d781650e62f",
@@ -1427,7 +1436,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164797",
    "body_ar": "هالاند حلم لابورتا وغفارديول مطروح بجدية.. سبعة لاعبين من مانشستر سيتي على رادار برشلونة ▪ إيرلينغ هالاند ▪ يوشكو غفارديول ▪ فيتور ريس ▪ إنزو فيرنانديز ▪ ماتيوس نونيس ▪ ريان شرقي ▪ فيل فودين كما سبق أن تواجد دوناروما على أجندة النادي قبل عدة سنوات، لكن الاتصالات غير الرسمية التي جرت حينها لم تسفر عن أي اتفاق.",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "bf62debbaed1",
@@ -1436,7 +1445,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164796",
    "body_ar": "برشلونة ضد الاندية الإنجليزية داخل ارضه: 38 مباراة 23 فوز 13 تعادل 2 خسارة",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "bf83849428a2",
@@ -1458,7 +1467,7 @@
    "published_at": "2026-12-08T07:33:05Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMi4wVBVV95cUxQbmd5QUtYaVV5TlQ5VG9nWEVmME1WVVFhb0F2TVdBX1IwVE1KdTJJTnVVai01VkdxVDdtOHVVSDIxdjlfZFJHUUcxQmRPWmpMSjRWVVZhRVF6SzZ1My1vTjBRZDU5eVEzRFBCczk2X0RDOURHTDZOLVZ5VWxBNDdDMWxYOG9oN016cTB2c0hoVTliZ1ZGdHdLRjR3c0I5M2xUVVBYd0trWmRWS0VPNldSQThoTUUzOGVDMEt4T0NjTFNRb0NuVFFNMDAzREhjaElxX1g0WndvMXotcGtCUk5QVGtwWGtmeGtoaG9pU0pxUDNfTDZWTGF1NkZIZXB3WGJJZDIyN0VTcXFJVS1RczQzVHFVMGV5YVdjVmRjNDRlLWx1alU5M3NPM3BuQkhjWjh5VHRjckw1UEo1ZER2Qy1jMlMzcTlKZmt5RkdxT3BQeEpoNFFaQ1JaSlYwTEFPRGJXSDFFU2IyZjhzcnRfV2wtTVlJUS1CbTctN2RNOTQ5dGxLUllPWllfdmd2a215dlAxSFU0NVlTLVJDT3RRVkxzZmgwcl9uSWtiWG90WVRDNXZfTEhrMnNES25LcW13WFB6UmxCWjYydGp2aXZrYlNwamZYRVBITkRmWFJGTFR2MGFwUzZPV2hNeXYxd21GOXZrNklveHBFcW91MlhKZGZqSi1GcHliTFcyM2JYWXNvZ2RBSDdvUl9Geld6dVNzQV90M21fQ3JIWjRTVGJtaUJoME80dG5OZjlGWUYxd2UyMmJnV2VORnctQmFxZm80ejItRFRYV01wTzZkT3lyNzAwdmN5RldzU1VjWDdMVWtqSHNubm1mUDNTY3ZaRC1tSkdxRnBtNlg0ZF9PTFhlY2lyanFRRFF0dURtVm1DMXN1c2RjOTc1UFhyUDlHdWpBVUJsaERyeHhtNEw1SFdLakMyNnRGcGl4UnQ0Q3k3QnBDMGpFSjJDbDRfRVdySWRnX3ByRy1Z?oc=5",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "3f4d4aae2cb2",
@@ -1467,7 +1476,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164795",
    "body_ar": "BBC هالاند يضع برشلونة وجهته المفضّلة في صيف 2027! بحسب ما نقلته هيئة الإذاعة البريطانية BBC عن صحيفة «El Nacional» الكتالونية، فإن مهاجم مانشستر سيتي إيرلينغ هالاند أبلغ المقربين منه بأنه لا يرغب في الدخول بمفاوضات مع أندية أخرى، وأن أولويته هي الانتقال إلى برشلونة في عام 2027، من أجل اللعب إلى جانب لامين يامال ورودري. الخبر يندرج ضمن الشائعات الصحفية، ولم يصدر أي تأكيد رسمي من اللاعب أو نادييه.",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "532eb4fe2b99",
@@ -1490,7 +1499,7 @@
    "published_at": "2026-12-08T07:31:48Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209531",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "80cef9599bb2",
@@ -1498,7 +1507,7 @@
    "published_at": "2026-12-08T07:28:02Z",
    "source": "mercato077",
    "url": "https://t.me/mercato077/164794",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "21462e7e2123",
@@ -1507,7 +1516,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/164793",
    "body_ar": "يُعد السيتي أحد أكبر العقد التي يسعى أنتوني غوردون للتخلص منها، إذ تعرض أمامه ل11 هزيمة في 13 مباراة، ولم يحقق سوى انتصار واحد في كأس الرابطة الإنجليزية. يمتلك الآن فرصة لتغيير التاريخ بقميص برشلونة، مستفيدًا من مستواه المميز وثقة هانسي فليك به.",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "d6dbc38b7b3a",
@@ -1515,7 +1524,7 @@
    "published_at": "2026-12-08T07:24:02Z",
    "source": "mercato077",
    "url": "https://t.me/mercato077/164793",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "3728cf5dafbc",
@@ -1538,7 +1547,7 @@
    "published_at": "2026-12-08T07:21:22Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209529",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "9339f7a6a64e",
@@ -1546,7 +1555,7 @@
    "published_at": "2026-12-08T07:20:01Z",
    "source": "kooora",
    "url": "https://news.google.com/rss/articles/CBMingRBVV95cUxNMWxJN0tQaG5Zc25mTzhNX1psQ0hIYl9fYmxuN0Q0Wk5YRzVNSmVEeFFEbmFKSVVHVFJPUmJUTzBHaHBpQzZkeXJXbjFSMGVQaUFqc213aXNIWEVyaGY4c3hXTmlOeVg1SzJDa0N1bnR0MmU1TmJwN2ctZjdjUWNwMExwMERzNVp0bHdZXzNkZW5lc2tqbXhNSERDZzJvTjB0RU1SOTQ2N082UG0tVmhPay1kY2haYVhTTUVyOVJ4SHJxUDEtVmo2WkdrRTdxZmUzeUw5dWIzY05HX0FvTlE5N0FrTEtIbHoyYzVkZzVZU3hMYWRYekJtckcxZV91QmI3Y3Y5eUZHaF81bzR1R015bmJvTjRHeU5OVFlhSUJCTjVqbm56eXBveEhnd2VpS2pGQ2wyWUh3SlNxdU1kSWVmajNhWHI4TWdPR19GV09GdFc4X0tjRWRwOHhaZUNhVXpQaWROOUlKNTNBSDNzUW02M1FyU0laZUJYWGZwSl8wOWtmNFNqQUtXUEdYaUdoVWJ5clhNZ2dFclEwVXdLMFZzU1BHWXFPRHJkWkt6Tk11UFhlZGlEcnk0NXRUSFF3bnozMFk5Um1LNnEtSWZweVBkU213TEFFcTVURWItRjI5TFA5X2ppNnVVbDVHNXNTd05xYXNsMEFzelVON2V4SGpPSXZxSmJQanZsVkJ1NzVfTUhFV1RXM2QtOVBDM0hSUQ?oc=5",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "41c0b27c208b",
@@ -1577,7 +1586,7 @@
    "published_at": "2026-12-08T07:15:04Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209526",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "3d15cbcd5160",
@@ -1655,7 +1664,7 @@
    "published_at": "2026-12-08T06:54:33Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209522",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "7c2e1bc9dd79",
@@ -1703,7 +1712,7 @@
    "source": "RealMadRIdArabic18",
    "url": "https://t.me/RealMadrIdArabic18/384473",
    "body_ar": "ال CHTV يُعد مايكل أوليسي الصفقة التي يحلم بها ريال مدريد. وإذا لم يجدد عقده مع بايرن ميونخ قبل شهر يونيو، فسيكون الهدف الأول للنادي الملكي.",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "edd924f405ee",
@@ -1712,7 +1721,7 @@
    "source": "RealMadRIdArabic18",
    "url": "https://t.me/RealMadrIdArabic18/384471",
    "body_ar": "حصة تدريبية في فالديبيباس عند الساعة 1:00 ظهراً بتوقيت العراق. مغادرة بعثة الفريق إلى لندن عند الساعة 5:00 مساءً بتوقيت العراق. مؤتمر صحفي للمدرب جوزيه مورينيو عند الساعة 8:30 مساءً بتوقيت العراق مع احد اللاعبين للحديث عن مواجهة ارسنال.",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "108ce4e0bb06",
@@ -1720,7 +1729,7 @@
    "published_at": "2026-12-08T06:32:02Z",
    "source": "RealMadRIdArabic18",
    "url": "https://t.me/RealMadrIdArabic18/384471",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "2907eb1a9cdb",
@@ -1735,7 +1744,7 @@
    "published_at": "2026-12-08T06:23:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPRFJSYjVPVjFBQm5XU2FBSnRjMTMzT2xEakdaZW83WHpuTDRITk5pWnFqYV90ZGpBZkJpQlBJQ0Z5LXpscVgxa3BJYmxoX01aRnQzdDE3MVAyWlFYazhhbWtIS1FsSnFVbTcySWFZZ0NBcTVOdFAwRldjT2VnV08yZmZNOF9yVGVQU1JhZ0ViWTB2T1Vucl9KNE1BelE0a0x0YVJiei1uOA?oc=5",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "d9165b9e8c4b",
@@ -1787,7 +1796,7 @@
    "published_at": "2026-12-08T05:30:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/الأهلي-يبدأ-اليوم-الاستعداد-لمواجهة-غزل-المحلة-فى-الدوري-المصري/7644716",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "3461ea0c90ac",
@@ -1795,7 +1804,7 @@
    "published_at": "2026-12-08T05:19:13Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOa21uZmdvQUFiMEs2WEl2UmhSWDZLZldoOGstLU92eXlmTU8yU0dORmJWajdSbTc0S1Uzd01sOUFhSk8xTzg5WGQwdnpvdmJQa0xNRk9BaVhacVBpSWxWVHVQZzVnMWtLMXZhRlVNZXBpejZqWm1kSVZrcWwzZ3JmaGVLOFVVSnlWZV9MTXgtYUdIdTB0LXlmRmwwd29RczNwdW1aMVlKVQ?oc=5",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "a57274d5dbc9",
@@ -1803,7 +1812,7 @@
    "published_at": "2026-12-08T05:00:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/الزمالك-يختتم-استعداداته-اليوم-لمواجهة-المصري-البورسعيدي-فى-الدوري/7645894",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "083619035842",
@@ -1812,7 +1821,7 @@
    "source": "RealMadridWorldHD",
    "url": "https://t.me/RealMadridWorldHD/73079",
    "body_ar": "التشيرينغيتو، بيع فينيسيوس سيكون مهماً من أجل قدوم أوليسي. سيصبح على الأرجح أغلى لاعب في تاريخ ريال مدريد في حال قدومه في يونيو 2027.",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "80e4861357b7",
@@ -1827,7 +1836,7 @@
    "published_at": "2026-12-08T04:30:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/8/الشرقية-إنبي-ضيفاً-على-الاتحاد-السكندري-فى-الدوري-الليلة/7645787",
-   "carried_at": "2026-12-08T10:04:40Z"
+   "carried_at": "2026-12-08T10:09:52Z"
   },
   {
    "id": "391a027b2a3a",

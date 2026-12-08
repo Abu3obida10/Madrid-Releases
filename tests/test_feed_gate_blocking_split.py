@@ -77,6 +77,16 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
     def test_the_two_sets_do_not_overlap(self):
         self.assertEqual(set(V.BLOCKING_CHECKS) & set(V.REPORTING_CHECKS), set())
 
+    def test_the_failing_set_stops_the_run_without_calling_the_file_unreadable(self):
+        # Owner 2026-12-08 (parent 07:58): "والزيادة تفشّل، مش تحذّر" - an increase has to stop the run, and a
+        # disagreement is not an unreadable file. The two checks that carry a debt with a recorded ceiling live in
+        # their own set, which is_blocking reads, so the seven above keep meaning "the app cannot use these bytes".
+        self.assertEqual(set(V.FAILING_CHECKS), {'stats_conflict_up', 'stats_conflict_ceiling_stale'})
+        for check in sorted(V.FAILING_CHECKS):
+            self.assertTrue(V.is_blocking(check), check)
+        self.assertEqual(set(V.BLOCKING_CHECKS) & set(V.FAILING_CHECKS), set())
+        self.assertEqual(set(V.REPORTING_CHECKS) & set(V.FAILING_CHECKS), set())
+
     def test_only_a_blocking_reason_makes_the_run_not_ok(self):
         reporting = {'match_center.json': {'errors': [{'check': 'field_dropped', 'count': 3, 'detail': ''}]}}
         self.assertEqual(V.gate_verdict(reporting, []), {'ok': True, 'blocking': 0, 'reporting': 3})

@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""A disagreeing stat field is a debt of known size: the gate counts it, and the ceiling only moves in a commit.
+
+Owner 2026-12-08 (parent 07:58): nothing in the tree read `status: conflict` on a stat row. The row keeps the FotMob
+value with `disagreement: true` and both values in sources[] - a documented decision - so the row is not changed and
+the number is what gets read. An increase fails, and so does a decrease that leaves the constant behind.
+"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(HERE, 'scripts', 'feed_gate'))
+
+import validate_feeds as g  # noqa: E402
+
+
+def res():
+    return {"errors": [], "warnings": [], "metrics": {}, "sets": {}}
+
+
+def rows_with(n_conflict, n_ok=4):
+    rows = []
+    for i in range(n_ok):
+        rows.append(("k%d" % i, {"stats": [{"key": "possession", "status": "verified", "home": 1, "away": 2}]}))
+    for i in range(n_conflict):
+        rows.append(("c%d" % i, {"stats": [{"key": "corners", "status": "conflict", "home": 1, "away": 2,
+                                            "disagreement": True}]}))
+    return rows
+
+
+class ConflictCeiling(unittest.TestCase):
+    def test_the_recorded_number_is_clean_and_counted(self):
+        r = res()
+        g.check_match_stats(r, rows_with(g.STATS_CONFLICT_CEILING), {})
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["metrics"]["stats_conflict_fields"]["count"], g.STATS_CONFLICT_CEILING)
+
+    def test_one_more_than_the_ceiling_fails(self):
+        r = res()
+        g.check_match_stats(r, rows_with(g.STATS_CONFLICT_CEILING + 1), {})
+        self.assertEqual([e["check"] for e in r["errors"]], ["stats_conflict_up"])
+
+    def test_a_drop_fails_until_the_ceiling_comes_down_with_it(self):
+        r = res()
+        g.check_match_stats(r, rows_with(g.STATS_CONFLICT_CEILING - 1), {})
+        self.assertEqual([e["check"] for e in r["errors"]], ["stats_conflict_ceiling_stale"])
+
+    def test_the_ceiling_is_the_number_measured_on_the_served_file(self):
+        self.assertEqual(g.STATS_CONFLICT_CEILING, 56)

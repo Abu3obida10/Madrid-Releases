@@ -482,6 +482,16 @@ BLOCKING_CHECKS = frozenset({
     "status_not_in_app_vocabulary",  # a status the app reads as not_started, which hides the fixture
 })
 
+# Owner 2026-12-08 (parent 07:58): a third verdict, and the one this file was missing. BLOCKING says the bytes are
+# unusable; REPORTING says publish and say so. Neither fits a debt with a recorded size: a stat field whose two
+# sources disagree is published with the FotMob value and both values kept in sources[], which is a decision, so the
+# row is right - but one more of them is a decision nobody made, and a check that only warns prints an OK that gets
+# quoted. These stop the run (ok false, exit 1) without claiming the file cannot be read.
+FAILING_CHECKS = frozenset({
+    "stats_conflict_up",              # more disagreeing stat fields than the recorded ceiling: a decision nobody made
+    "stats_conflict_ceiling_stale",   # fewer than the ceiling: the constant has to come down in this commit
+})
+
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
 # named in health.json (summary.unclassified) instead of passing as a silent default: a check that appeared without
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
@@ -509,6 +519,7 @@ REPORTING_CHECKS = frozenset({
     "scorer_name", "scorer_name_ar_missing", "scorer_name_unknown", "scorer_photo_missing",
     "scorer_rank_sequence", "scorer_side", "scorer_type", "scorer_value",
     "scorers_awaiting_parse", "scorers_empty", "scorers_not_list", "scorers_state",
+    "stats_conflict_fields",
     "shard_behind_index", "shard_counts", "shard_date", "shard_dead_key", "shard_state",
     "shard_window_missing", "stale", "stamp_ahead", "stamp_frozen", "stamp_no_digest",
     "stat_type_mixed", "stats_key_not_in_centre", "stats_kickoff_not_the_centre_kickoff",
@@ -519,7 +530,7 @@ REPORTING_CHECKS = frozenset({
 
 
 def is_blocking(check):
-    return check in BLOCKING_CHECKS
+    return check in BLOCKING_CHECKS or check in FAILING_CHECKS
 
 
 def gate_verdict(results, regressions):
@@ -537,6 +548,12 @@ def unclassified_of(results, regressions):
         names.update(w.get("check") for w in r.get("warnings") or [])
     names.update(x.get("check") for x in regressions or [])
     return sorted(n for n in names if n and not is_blocking(n) and n not in REPORTING_CHECKS)
+
+
+# Owner 2026-12-08 (parent 07:58): 56 stat fields on 36 rows carried status conflict at 2026-12-08T05:49Z, out of
+# 4,455 stat entries (verified 823, single-source 3,576). The number moves only in a commit that moves it: an
+# increase fails as a decision nobody made, and a decrease fails until the constant comes down with it.
+STATS_CONFLICT_CEILING = 56
 
 
 def add_error(res, check, count, detail, sample=None):
@@ -1197,6 +1214,26 @@ def check_match_stats(res, rows, ctx):
     mixed = [(k, sorted(v)) for k, v in kinds.items() if len(v) > 1]
     add_error(res, "stat_type_mixed", len(mixed),
               "same stat key is a number in some rows and a string in others", mixed)
+    entries = []
+    for _k, r in rows:
+        for s in r.get("stats") or []:
+            if isinstance(s, dict):
+                entries.append((_k, s.get("key"), s.get("status")))
+    conflicts = [(k, key) for k, key, st_ in entries if st_ == "conflict"]
+    if len(conflicts) > STATS_CONFLICT_CEILING:
+        add_error(res, "stats_conflict_up", len(conflicts) - STATS_CONFLICT_CEILING,
+                  "stat fields whose sources disagree rose above the recorded ceiling of %d (%d now): a new "
+                  "disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it"
+                  % (STATS_CONFLICT_CEILING, len(conflicts)), conflicts)
+    elif len(conflicts) < STATS_CONFLICT_CEILING:
+        add_error(res, "stats_conflict_ceiling_stale", STATS_CONFLICT_CEILING - len(conflicts),
+                  "the recorded ceiling for disagreeing stat fields is %d and the file carries %d: lower "
+                  "STATS_CONFLICT_CEILING in this commit, or the ceiling stops measuring anything"
+                  % (STATS_CONFLICT_CEILING, len(conflicts)))
+    else:
+        add_metric(res, "stats_conflict_fields", len(conflicts), len(entries),
+                   "stat fields whose two sources disagree: the FotMob value is published with disagreement true "
+                   "and both values kept in sources[]; unchanged against the recorded ceiling", conflicts)
 
 
 def check_frequencies(res, rows, ctx):

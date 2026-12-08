@@ -21,6 +21,8 @@ import os
 import re
 import sys
 
+import name_match
+
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MC = os.path.join(ROOT_DIR, 'match_channels.json')
 if not os.path.exists(MC):
@@ -146,10 +148,21 @@ def fill_commentator_sources(rows):
     return filled
 
 
-def build_platform_index(aliases):
-    """platform -> normalised alias tokens, longest first so 'starz play' wins over 'stc'-style overlaps."""
+def build_platform_index(aliases, exact=None):
+    """platform -> normalised alias tokens, longest first so 'starz play' wins over 'stc'-style overlaps.
+
+    Owner 2026-12-09 (parent 00:41 EET): a platform whose numbered channels are channels in their own right (the
+    Thmanyah network: «ثمانية» is the platform and the app, «ثمانية 2» and «ثمانية 3» are separate registry channels)
+    cannot be named by a token that sits inside every sibling's name. Such a platform is listed under
+    platform_aliases_exact and matched against the whole name only; it contributes no token to the index, so it can
+    never claim «ثمانية 2». Every other platform keeps the token matching it has today - beIN, stc and Dubai are not
+    touched, because their numbered channels are the platform's channels.
+    """
+    exact_only = set(exact or {})
     idx = []
     for platform, names in (aliases or {}).items():
+        if platform in exact_only:
+            continue
         toks = {norm(platform)} | {norm(n) for n in names}
         for t in toks:
             if t:
@@ -158,7 +171,26 @@ def build_platform_index(aliases):
     return idx
 
 
-def platform_of(channel, idx):
+def platform_exact(channel, exact):
+    """The platform of a name that is listed exactly under platform_aliases_exact, or None.
+
+    Compared as whole words through name_match, not as folded strings: «ثمانية 2» and «ثمانية» are different names,
+    and a comparison that drops the separator cannot say so.
+    """
+    want = name_match.words(channel)
+    if not want:
+        return None
+    for platform, names in (exact or {}).items():
+        for s in [platform] + list(names or []):
+            if s and name_match.words(s) == want:
+                return platform
+    return None
+
+
+def platform_of(channel, idx, exact=None):
+    got = platform_exact(channel, exact)
+    if got:
+        return got
     n = norm(channel)
     if not n:
         return None
@@ -171,7 +203,8 @@ def platform_of(channel, idx):
 def main():
     write = '--write' in sys.argv
     doc = json.load(open(MC))
-    idx = build_platform_index(doc.get('platform_aliases'))
+    idx = build_platform_index(doc.get('platform_aliases'), doc.get('platform_aliases_exact'))
+    exact_plat = doc.get('platform_aliases_exact') or {}
     ids = channel_ids()
     rows = doc['matches']
     stats = {'rows': len(rows), 'with_broadcasts': 0, 'entries': 0, 'platform_from_alias': 0,
@@ -197,7 +230,7 @@ def main():
                 continue
             plat = p.get('platform')
             if not plat:
-                plat = platform_of(ch, idx)
+                plat = platform_of(ch, idx, exact_plat)
                 if plat:
                     stats['platform_from_alias'] += 1
             key = (norm(plat), norm(ch), norm(com))

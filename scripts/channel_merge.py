@@ -617,6 +617,40 @@ def merge_match(recs_by_source, ids):
 PLATFORM_VALUE_FLOOR = 216
 
 
+def platform_losses(prev_platform, rows):
+    """(recorded, blocking): a platform that disappeared, split by whether the row may carry one at all.
+
+    Owner 2026-12-09 (parent 00:34 EET): `channel_merge.py --write` refused the whole file because three rows named
+    «ثمانية 3» and «قنوات ثمانية» lost a platform, and 32 repaired ids were never published. Those rows are TV
+    channels, and the rule from 2026-12-07 is that a TV channel carries no platform - so the value going empty is
+    that rule being applied, not a value being lost. The refusal was right about the fact and wrong about what to do
+    with it: it held the whole file for a change the rules asked for.
+
+    A disappearance on a TV row is written on the row and kept in the log, and the file publishes. A disappearance
+    on a row that is not a TV channel - an app, a platform, or a row that does not say which it is - is still a loss
+    and still stops the run, because nothing in the rules says that value should be gone.
+    """
+    recorded, blocking = [], []
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            k = (r.get('match_key'), norm(b.get('channel_id') or b.get('channel')))
+            was = prev_platform.get(k)
+            if not was or b.get('platform'):
+                continue
+            item = {'match_key': r.get('match_key'), 'channel': b.get('channel'),
+                    'channel_id': b.get('channel_id'), 'platform': was,
+                    'channel_kind': b.get('channel_kind')}
+            if b.get('channel_kind') == 'tv':
+                b['platform_dropped_from'] = was
+                b['platform_dropped_reason'] = (
+                    'a TV channel carries no platform (2026-12-07 rule), and no source in this build names a '
+                    'platform for this channel')
+                recorded.append(item)
+            else:
+                blocking.append(item)
+    return recorded, blocking
+
+
 def platform_counts(rows):
     entries = value = null = 0
     for r in rows:
@@ -774,19 +808,18 @@ def main():
     if refusal:
         print(refusal)
         return 1
-    lost = []
-    for r in rows:
-        for b in r.get('broadcasts') or []:
-            k2 = (r['match_key'], norm(b.get('channel_id') or b.get('channel')))
-            if prev_platform.get(k2) and not b.get('platform'):
-                lost.append((r['match_key'], b.get('channel'), prev_platform[k2]))
-    print('platform filled from the alias table: %d | platform would go empty on %d rows' % (filled, len(lost)))
-    if lost and write:
-        for k2 in lost[:5]:
-            print('REFUSED', k2)
+    recorded, blocking = platform_losses(prev_platform, rows)
+    print('platform filled from the alias table: %d | platform would go empty on %d rows: recorded on %d TV rows, '
+          'still blocking %d' % (filled, len(recorded) + len(blocking), len(recorded), len(blocking)))
+    for k2 in recorded[:5]:
+        print('platform dropped on a TV row', k2['match_key'], k2['channel'], k2['platform'])
+    if blocking and write:
+        for k2 in blocking[:5]:
+            print('REFUSED', k2['match_key'], k2['channel'], k2['platform'], k2['channel_kind'])
         print('REFUSED to publish: a platform that was filled would become empty. Fix the build instead.')
         return 1
     log = {'schema': 'channel-merge/1', 'run_at': now(),
+           'platform_dropped_on_tv_rows': recorded[-100:],
            'rule': ('key is (platform, channel_id); a value one source carries and another does not is '
                     'confirmed; two different values are both kept as variants; no source name is written '
                     'into match_channels.json - attribution is here only'),

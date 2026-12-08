@@ -71,3 +71,15 @@ class InPlayComesFromStatusNotFromTheFilesOwnFlag(unittest.TestCase):
         body = src.split('def in_play', 1)[1].split('def main', 1)[0]
         self.assertNotIn("'paused'", body)
         self.assertNotIn('"paused"', body)
+
+
+class TheMirrorCommitsWhatThePausedPathWrites(unittest.TestCase):
+    """Owner 2026-12-08: the paused path writes a snapshot and exits 2, and the commit step ran only on rc == 0, so
+    the snapshot stayed in the runner's working tree and never reached the served file."""
+
+    def test_the_commit_step_is_not_gated_on_a_zero_exit(self):
+        p = os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows', 'live-lane-mirror.yml')
+        text = open(p, encoding='utf8').read()
+        step = text.split('- name: State, check, commit, push', 1)[1].split('- name:', 1)[0]
+        self.assertNotIn("steps.m.outputs.rc == '0'", step)
+        self.assertIn('if: always()', step)

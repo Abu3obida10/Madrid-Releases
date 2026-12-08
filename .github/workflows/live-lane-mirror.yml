@@ -42,7 +42,11 @@ jobs:
         run: python3 scripts/live_lane_guard.py
 
       - name: State, check, commit, push
-        if: steps.m.outputs.rc == '0'
+        # Owner 2026-12-08 (parent): this ran only on rc == 0, and the paused path exits 2, so the paused snapshot
+        # the mirror now writes was left in the runner's working tree and never committed - the fix existed and did
+        # not reach the served file. The step now always runs and no-ops by itself when nothing changed, which it
+        # already did: `git diff --cached --quiet` prints "no change" and exits 0.
+        if: always()
         run: |
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check

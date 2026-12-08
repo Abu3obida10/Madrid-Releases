@@ -53,6 +53,37 @@ STATS_TTL = int(os.environ.get('STATS_CACHE_TTL') or 3600)
 FETCH_STATS = {'hit': 0, 'fetch': 0}
 SPACING = float(os.environ.get('STATS_SPACING', '4'))
 NOW_DT = datetime.datetime.now(datetime.timezone.utc)
+
+# Owner 2026-12-08 (parent): a match's phase is not the source's word alone. The served file had a row
+# 44 hours past kickoff published live because the source left status empty, and a fixture a month in the
+# future published finished. The clock settles what the source cannot: a kickoff in the future is never
+# finished, and a kickoff more than three hours past is never live. Inside that window the source's word
+# stands, and a source with no word leaves the row live, because the match may still be on.
+PHASE_WINDOW = datetime.timedelta(hours=3)
+
+
+def parse_kickoff(value):
+    try:
+        return datetime.datetime.strptime(str(value), '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+    except Exception:
+        return None
+
+
+def phase_state(status, kickoff_utc, now_dt, has_values=True):
+    if not has_values:
+        return 'ys_only'
+    st = (status or '').strip().lower()
+    ko = parse_kickoff(kickoff_utc)
+    if ko is not None:
+        if ko > now_dt:
+            return 'not_started'
+        if ko <= now_dt - PHASE_WINDOW:
+            return 'finished'
+    if st in ('finished', 'ft'):
+        return 'finished'
+    if st in ('live', 'ht'):
+        return st
+    return 'live'
 NOW = NOW_DT.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 # ---- the file's own keys (DetailsText.STAT_LABELS) and where each comes from -----------------
@@ -860,7 +891,12 @@ def main():
         # this way. A row whose stored state is live while the centre now says finished is a
         # correction of numbers already published, so it is read again - and queued ahead of
         # first-time reads, or the oldest finished fixtures take the whole batch every run.
-        correction = status in ('finished', 'ft') and (old.get('state') or '') in ('live', 'ht')
+        # the same clock rule: a row stored live whose kickoff is long past is a correction even when the
+        # centre has dropped the row and left no status at all
+        ko_row = parse_kickoff(old.get('kickoff_utc') or ko)
+        clock_says_over = ko_row is not None and ko_row <= NOW_DT - PHASE_WINDOW
+        correction = ((status in ('finished', 'ft') or clock_says_over)
+                      and (old.get('state') or '') in ('live', 'ht'))
         if correction and not needs:
             needs = True
         if not needs and status in ('live', 'ht', 'ft'):
@@ -918,7 +954,7 @@ def main():
         rows = build_rows(fot['values'], ys, fm_url, ys_url, NOW)
         if rows:
             entry['stats'] = rows
-            entry['state'] = ('finished' if status in ('finished', 'ft') else 'live') if fot['values'] else 'ys_only'
+            entry['state'] = phase_state(status, entry.get('kickoff_utc'), NOW_DT, bool(fot['values']))
             # the time the page was really read: this run's clock when it was fetched, the cache file's
             # own time when it was reused
             entry['read_at_utc'] = fm_read_at

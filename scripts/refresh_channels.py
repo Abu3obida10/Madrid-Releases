@@ -45,6 +45,13 @@ def apply_display_names(rows, centre_rows):
         if len(canon) >= 3 and canon[1].startswith('ys:') and canon[2].startswith('ys:'):
             v = {'home_id': canon[1], 'away_id': canon[2],
                  'home_ar': m.get('home_name_ar'), 'away_ar': m.get('away_name_ar')}
+            # the module's guard against qualifying twice is the name it started from: a row already qualified
+            # carries it, and a second run reads it instead of qualifying «النصر السعودي» into «النصر السعودي
+            # السعودي». The marker is carried in and written back for that reason, and for no other.
+            for side in ('home', 'away'):
+                was = m.get(side + '_name_ar_qualified_from')
+                if was:
+                    v[side + '_ar_qualified_from'] = was
             view.append(v)
             pairs.append((m, v))
     report = team_display_names.apply(view, shared=team_display_names.shared_ids(centre_rows or []))
@@ -55,9 +62,33 @@ def apply_display_names(rows, centre_rows):
             if new and new != m.get(side + '_name_ar'):
                 m[side + '_name_ar'] = new
                 changed += 1
+            was = v.get(side + '_ar_qualified_from')
+            if was and m.get(side + '_name_ar_qualified_from') != was:
+                m[side + '_name_ar_qualified_from'] = was
     return {'qualified': report.get('qualified', 0), 'shared_ids': report.get('shared_ids', 0),
             'changed': changed, 'unresolved': len(report.get('unresolved') or []),
             'no_ys_id': len(rows or []) - len(pairs)}
+
+
+def reapply_names(rows, centre_rows, shared=None, split=None):
+    """The name tables again, on the file as it stands after every layer that can add or rewrite a row.
+
+    Owner 2026-12-08 (parent): the tables ran before the write and the published file still carried the bare name
+    for 97 rows whose id the decided table in data/team_names.json had already renamed - measured on the 12:15Z
+    file, where the mirror had run (`home` equals `home_name_ar` on 495 of 496 rows) so the block above had not
+    been skipped, and no row carried a rename marker. Whatever writes last decides what the file says, and the two
+    layers below the write (the ys channel layer and the TV guide) both re-read and rewrite it. So the names are
+    written last, on the same rows, by the same three functions. Idempotent: a second run changes nothing.
+    """
+    from_table = team_names.apply(rows, centre=False)
+    from_centre, _unknown = team_names.apply_shared(rows, shared or {}, split=split or {},
+                                                    skip=set(team_names.load()))
+    display = apply_display_names(rows, centre_rows)
+    for m in rows or []:
+        for side in ('home', 'away'):
+            if m.get(side + '_name_ar'):
+                m[side] = m[side + '_name_ar']
+    return {'from_table': from_table, 'from_centre': from_centre, 'qualified': display['changed']}
 
 
 def source_label(url):
@@ -654,6 +685,13 @@ def main(argv):
         print('channel listing apply failed: %s' % e)
     try:
         feed = json.load(open(path))
+        # the names are written last: the two layers above re-read and rewrite this file, so a name decided before
+        # the write is a name they can drop without ever meaning to
+        _names_again = reapply_names(feed.get('matches') or [], _centre_rows, _shared, _split)
+        if _names_again['from_table'] or _names_again['from_centre'] or _names_again['qualified']:
+            print('names re-applied on the file as it stands after the layers: %d from the table, %d from the '
+                  'centre, %d qualified' % (_names_again['from_table'], _names_again['from_centre'],
+                                            _names_again['qualified']))
         filled, corrected = fill_channel_kinds(feed)
         _changed, _stamp = feed_stamp.save_feed(path, feed)
         print('channel_kind filled on %d pairs, corrected on %d, version marker %s' % (filled, corrected, _stamp))

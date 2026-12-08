@@ -66,3 +66,38 @@ class TheCanonGivesTheTwoIds(unittest.TestCase):
         rep = RC.apply_display_names(rows, [])
         assert rows[0]['home_name_ar'] == 'النصر'
         assert rep['changed'] == 0
+
+
+class TheSecondPassDoesNotQualifyTwice(unittest.TestCase):
+    """«النصر السعودي» qualified again is «النصر السعودي السعودي» - the module's guard is the name it started from."""
+
+    def setUp(self):
+        self._apply = RC.team_display_names.apply
+        self._shared = RC.team_display_names.shared_ids
+
+        def fake_apply(view, table=None, shared=None):
+            changed = 0
+            for v in view:
+                if v.get('home_id') != 'ys:1':
+                    continue
+                base = v.get('home_ar_qualified_from') or v.get('home_ar') or ''
+                new = (base + ' السعودي').strip() if 'السعودي' not in base else base
+                if new != v.get('home_ar'):
+                    v['home_ar'] = new
+                    v['home_ar_qualified_from'] = base
+                    changed += 1
+            return {'shared_ids': 1, 'qualified': 1, 'changed': changed, 'unresolved': [], 'conflicts': []}
+
+        RC.team_display_names.apply = fake_apply
+        RC.team_display_names.shared_ids = lambda rows: {'ys:1'}
+
+    def tearDown(self):
+        RC.team_display_names.apply = self._apply
+        RC.team_display_names.shared_ids = self._shared
+
+    def test_two_runs_leave_one_qualifier(self):
+        rows = [{'match_key': 'k', 'canon': '|ys:1|ys:2', 'home_name_ar': 'النصر', 'away_name_ar': 'خصم'}]
+        RC.apply_display_names(rows, [])
+        first = rows[0]['home_name_ar']
+        RC.apply_display_names(rows, [])
+        assert rows[0]['home_name_ar'] == first == 'النصر السعودي'

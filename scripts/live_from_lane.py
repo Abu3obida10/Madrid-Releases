@@ -663,6 +663,13 @@ def finish_rows(live, root):
     R.add_channel_ids(live.get('rows') or [])
 
 
+# Exit codes: 0 published, 2 the lane could not be read (nothing written, the run must fail), 3 the lane is paused or
+# empty (a paused snapshot may have been published; that is a state, not an error). They were both 2, so a step that
+# accepted a paused run accepted a blind one.
+RC_UNREADABLE = 2
+RC_PAUSED = 3
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--input'); ap.add_argument('--url', default=DEFAULT_URL)
@@ -676,7 +683,7 @@ def main():
             raw = urllib.request.urlopen(req, timeout=30).read()
         lane = json.loads(raw)
     except Exception as e:
-        print('lane unreadable:', e); return 2
+        print('lane unreadable:', e); return RC_UNREADABLE
     # Owner 2026-12-08 (parent): the sanitiser runs once, here, in front of both publish paths. It used to sit
     # after the paused branch, so a paused run published the raw lane and a source's -1 goal reached the served
     # file - the one thing this function exists to make impossible. One call, moved earlier, not a second copy
@@ -720,7 +727,7 @@ def main():
                 print('paused: match_live preseeded | changed %s | marker %s' % (chp, stp))
         except Exception as e:
             print('paused: preseed skipped:', e)
-        return 2
+        return RC_PAUSED
     if not a.input:
         try:
             nf = resolve_goal_names(lane)

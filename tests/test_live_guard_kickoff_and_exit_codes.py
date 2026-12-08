@@ -1,0 +1,75 @@
+"""The guard sees a match that has kicked off even when no row says LIVE, and a paused lane is not an unreadable one.
+
+Owner 2026-12-08 (parent 12:35Z): live_lane_guard.in_play() read only a row's status. A preseeded row carries none and
+the centre had no LIVE row, so with the lane standing still the guard passed four hours of silence. And
+live_from_lane returned 2 for both a paused lane and an unreadable one, which the retry loop accepted.
+"""
+import datetime as dt
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import live_lane_guard as G  # noqa: E402
+import live_from_lane as L  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 8, 15, 30, tzinfo=dt.timezone.utc)
+
+
+def _root(rows):
+    d = tempfile.mkdtemp()
+    with open(os.path.join(d, 'match_live.json'), 'w', encoding='utf8') as f:
+        json.dump({'rows': rows}, f)
+    return d
+
+
+def _row(key, kickoff, status=None):
+    return {'match_key': key, 'kickoff_utc': kickoff, 'status': status}
+
+
+class InPlayByKickoff(unittest.TestCase):
+    def test_a_statusless_row_that_kicked_off_thirty_minutes_ago_is_in_play(self):
+        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T15:00:00Z')]), NOW), ['a'])
+
+    def test_a_row_still_ahead_is_not_in_play(self):
+        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T16:00:00Z', 'not_started')]), NOW), [])
+
+    def test_a_row_recorded_as_over_is_not_in_play(self):
+        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T15:00:00Z', 'finished'),
+                                          _row('b', '2026-12-08T15:00:00Z', 'postponed')]), NOW), [])
+
+    def test_a_row_past_the_play_window_is_not_in_play(self):
+        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T11:00:00Z', 'not_started')]), NOW), [])
+
+    def test_a_row_without_a_readable_kickoff_is_not_guessed_at(self):
+        self.assertEqual(G.in_play(_root([_row('a', None), _row('b', 'garbage')]), NOW), [])
+
+
+class ExitCodes(unittest.TestCase):
+    def test_paused_and_unreadable_are_different_codes(self):
+        self.assertNotEqual(L.RC_PAUSED, L.RC_UNREADABLE)
+        self.assertEqual(L.RC_UNREADABLE, 2)
+
+    def test_an_unreadable_lane_returns_the_unreadable_code(self):
+        d = tempfile.mkdtemp()
+        old = sys.argv
+        sys.argv = ['live_from_lane.py', '--input', os.path.join(d, 'missing.json'), '--root', d]
+        try:
+            self.assertEqual(L.main(), L.RC_UNREADABLE)
+        finally:
+            sys.argv = old
+
+    def test_the_retry_loop_accepts_only_the_paused_code_and_an_unreadable_run_fails(self):
+        text = open(os.path.join(ROOT, '.github', 'workflows', 'live-lane-mirror.yml'), encoding='utf8').read()
+        self.assertIn('[ "$rc" -eq 3 ] || exit "$rc"', text)
+        self.assertNotIn('[ "$rc" -eq 2 ] || exit "$rc"', text)
+        step = text.split('- name: A lane that could not be read fails the run', 1)[1]
+        self.assertIn("steps.m.outputs.rc == '2'", step)
+        self.assertIn('exit 1', step)
+
+
+if __name__ == '__main__':
+    unittest.main()

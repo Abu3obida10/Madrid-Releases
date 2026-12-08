@@ -1,6 +1,7 @@
 import unittest, sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 from live_from_lane import apply_lane, preseed_upcoming
+from live_from_lane import RC_PAUSED
 
 def row(k, **kw):
     r = {'match_key': k, 'status': 'delayed', 'minute': None, 'score_home': None, 'score_away': None,
@@ -439,7 +440,7 @@ class PausedLaneT(unittest.TestCase):
         lane = {'schema': 1, 'paused': True, 'generated_utc': '2026-12-07T23:13:46.630Z',
                 'matches': {'a': {'status': 'FT'}}}
         rc, got = self._run(lane, previous)
-        self.assertEqual(rc, 2)
+        self.assertEqual(rc, RC_PAUSED)
         self.assertTrue(got['paused'])
         self.assertNotEqual(got['generated_utc'], '2026-12-07T23:13:46.630Z')
         self.assertIn('a', got['matches'])
@@ -448,5 +449,5 @@ class PausedLaneT(unittest.TestCase):
     def test_an_empty_lane_leaves_the_file_exactly_as_it_was(self):
         previous = {'schema': 1, 'paused': False, 'generated_utc': '2026-12-07T23:13:46.630Z', 'matches': {}}
         rc, got = self._run({'schema': 1, 'paused': True, 'matches': {}}, previous)
-        self.assertEqual(rc, 2)
+        self.assertEqual(rc, RC_PAUSED)
         self.assertEqual(got, previous)

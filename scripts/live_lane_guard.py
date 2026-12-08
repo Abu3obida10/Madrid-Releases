@@ -58,28 +58,54 @@ def verdict(age_s, in_play, tolerance=TOLERANCE_S):
 
 
 LIVE_STATUSES = ('LIVE', 'HT', 'live', 'ht', 'live_et', 'live_pens')
+OVER_STATUSES = ('finished', 'FT', 'ft', 'postponed', 'cancelled', 'canceled', 'abandoned')
+# a match that kicked off less than this long ago and is not over is in play, whatever its row says
+PLAY_WINDOW_MIN = 150
 
 
-def in_play(root):
+def _started_and_not_over(m, now):
+    """True for a row that states a kickoff in the past, inside the play window, and is not recorded as over.
+
+    Owner 2026-12-08 (parent 12:35Z): in_play() asked only the row's status. A preseeded row has no status and the
+    centre carries no LIVE row until the lane ticks, so with the lane standing still the guard saw nothing in play
+    and passed four hours of silence. A kickoff is a fact about the fixture, not the file's opinion of itself.
+    """
+    st = str(m.get('status') or '')
+    if st in OVER_STATUSES:
+        return False
+    try:
+        k = dt.datetime.fromisoformat(str(m.get('kickoff_utc') or '').replace('Z', '+00:00'))
+    except ValueError:
+        return False
+    if k.tzinfo is None:
+        return False
+    return 0 <= (now - k).total_seconds() < PLAY_WINDOW_MIN * 60
+
+
+def in_play(root, now=None):
     """The match keys whose own status says a match is being played right now.
 
     Owner 2026-12-08 (parent): the first version of this guard asked the file's `paused` flag whether a match was in
     play, which is the same mistake one level up - `paused: false` is a field the document writes about itself, and a
     five-hour-old snapshot carries it forever. A quiet Tuesday morning then reads as "a match is in play" and the
-    guard cries wolf. In play is decided by a row's status, in the centre or in the ticks, and by nothing else.
+    guard cries wolf. In play is decided by a row's status, or by a kickoff that has passed with the match not over, never by the document's own flags.
     """
+    now = now or dt.datetime.now(dt.timezone.utc)
     keys = []
-    for name in ('match_center.json', 'live_ticks.json'):
+    for name in ('match_center.json', 'live_ticks.json', 'match_live.json'):
         try:
             with open(os.path.join(root, name), encoding='utf8') as f:
                 doc = json.load(f)
         except (OSError, ValueError):
             continue
-        rows = doc.get('matches') or {}
+        rows = doc.get('matches') or doc.get('rows') or {}
         items = [(r.get('match_key'), r) for r in rows] if isinstance(rows, list) else list(rows.items())
         for k, m in items:
-            if isinstance(m, dict) and str(m.get('status') or '') in LIVE_STATUSES:
-                keys.append(k or m.get('match_key'))
+            if not isinstance(m, dict):
+                continue
+            key = k or m.get('match_key')
+            if (str(m.get('status') or '') in LIVE_STATUSES or _started_and_not_over(m, now)) and key not in keys:
+                keys.append(key)
     return keys
 
 

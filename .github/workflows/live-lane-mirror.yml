@@ -46,7 +46,7 @@ jobs:
         run: python3 scripts/live_lane_guard.py
 
       - name: State, check, commit, push
-        # Owner 2026-12-08 (parent): this ran only on rc == 0, and the paused path exits 2, so the paused snapshot
+        # Owner 2026-12-08 (parent): this ran only on rc == 0, and the paused path exits 3 (the unreadable lane exits 2), so the paused snapshot
         # the mirror now writes was left in the runner's working tree and never committed - the fix existed and did
         # not reach the served file. The step now always runs and no-ops by itself when nothing changed, which it
         # already did: `git diff --cached --quiet` prints "no change" and exits 0.
@@ -66,12 +66,12 @@ jobs:
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
             if [ "$i" -gt 1 ]; then
               git fetch -q origin main && git reset -q --hard origin/main
-              # Owner 2026-12-08 (parent): the paused path exits 2 on purpose - it published a paused snapshot and
+              # Owner 2026-12-08 (parent): the paused path exits 3 on purpose (2 is the unreadable lane) - it published a paused snapshot and
               # nothing is live. Under `bash -e` that killed this step on the first retry, so any push race during a
               # paused run aborted the publish and the served tick froze at 05:04Z for two hours while the run list
               # showed a failing run and the repo looked fine. The line above says which case it was: "lane paused:
               # ... published as paused" or "lane unreadable:". Only the unreadable case may stop the step.
-              python3 scripts/live_from_lane.py || { rc=$?; [ "$rc" -eq 2 ] || exit "$rc"; }
+              python3 scripts/live_from_lane.py || { rc=$?; [ "$rc" -eq 3 ] || exit "$rc"; }
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
@@ -88,4 +88,13 @@ jobs:
             echo "   the last push said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
           done
           echo "::error::live lane could not push after 6 attempts: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
+          exit 1
+
+      - name: A lane that could not be read fails the run
+        # Owner 2026-12-08 (parent): a paused lane and an unreadable one both returned 2, and the retry loop above
+        # accepted 2, so a blind run passed. Paused is 3 now and is a state; 2 is the only code that means nothing
+        # could be read, and it fails the run here, after the publish step has had its turn.
+        if: always() && steps.m.outputs.rc == '2'
+        run: |
+          echo "::error::live_from_lane could not read the worker lane (exit 2); nothing was mirrored from it"
           exit 1

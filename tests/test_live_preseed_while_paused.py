@@ -49,7 +49,7 @@ class PausedLane(unittest.TestCase):
 
     def test_a_fixture_inside_the_hour_is_added_on_a_paused_lane(self):
         key, lane = self._root(37)
-        self.assertEqual(self._run(lane), 2)
+        self.assertEqual(self._run(lane), L.RC_PAUSED)
         rows = json.load(open(os.path.join(self.tmp, 'match_live.json')))['rows']
         self.assertEqual([r['match_key'] for r in rows], [key])
         self.assertEqual(rows[0]['state'], 'preseeded_from_channels')
@@ -58,7 +58,7 @@ class PausedLane(unittest.TestCase):
     def test_a_fixture_two_hours_away_writes_nothing(self):
         key, lane = self._root(120)
         before = open(os.path.join(self.tmp, 'match_live.json')).read()
-        self.assertEqual(self._run(lane), 2)
+        self.assertEqual(self._run(lane), L.RC_PAUSED)
         self.assertEqual(open(os.path.join(self.tmp, 'match_live.json')).read(), before)
 
 

@@ -200,3 +200,21 @@ class TheFixtureLayerSaysWhatKindOfReadItWas(unittest.TestCase):
         rec = {'kickoff_utc': '2026-12-09T19:00:00Z', 'kickoff_sources': [src]}
         self.assertEqual(K.record_source(rec), K.KIND_LISTING_READ)
         self.assertEqual(K.source_kind_conflicts([rec]), [])
+
+    def test_the_record_carries_what_the_page_printed_and_the_day_it_was_read_against(self):
+        """Owner 2026-12-08 (parent 12:45): `value_utc` is this reader's arithmetic. Three rows were found with
+        times one day, two days and seventy-five minutes off their own page, and the file could not say which read
+        produced them or what it printed. The record now keeps the page's own text and the day the conversion was
+        done against, so the next wrong time is a comparison instead of an investigation."""
+        import datetime as dt
+        import ys_day_fixtures as Y
+        src = Y.fixture_source('https://www.ysscores.com/ar/match_date_to?December 10,2026',
+                               dt.datetime(2026, 12, 10, 15, 0, tzinfo=dt.timezone.utc),
+                               {'match_id': '5996776', 'champ_id': '1', 'comp': 'الدوري المصري',
+                                'clock': ('07', '00', 'ص')},
+                               dt.date(2026, 12, 10), read_at='2026-12-08T04:45:00Z')
+        self.assertEqual(src['raw_clock'], '07:00 ص', 'the page printed this, not the converted instant')
+        self.assertEqual(src['listing_day'], '2026-12-10')
+        self.assertEqual(src['value_utc'], '2026-12-10T15:00:00Z')
+        self.assertNotEqual(src['raw_clock'], src['value_utc'][11:16],
+                            'a raw value equal to the converted one would be the arithmetic, not the source')

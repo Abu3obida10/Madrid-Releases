@@ -304,7 +304,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 'home_team_id': r['ids'][0], 'away_team_id': r['ids'][1],
                 'kickoff_state': 'single_source', 'status': None, 'score': None,
                 'country_source': countries,
-                'source': fixture_source(url, ko, r),
+                'source': fixture_source(url, ko, r, day),
             }
             if r.get('side_correction'):
                 row['side_correction'] = r['side_correction']
@@ -326,7 +326,7 @@ def followed_names(path=ALIAS_TABLE):
     return names
 
 
-def fixture_source(url, ko, r, read_at=None):
+def fixture_source(url, ko, r, day=None, read_at=None):
     """The record of the read that produced this fixture's kickoff, in the shape the centre reads.
 
     Owner 2026-12-08 (parent 12:10): the fixture layer used to hand the centre `clock_zone` - how the listing's
@@ -335,12 +335,26 @@ def fixture_source(url, ko, r, read_at=None):
     this was and where it was read: a day listing is a read, and a weaker one than the match page, so the kind says
     `listing_read` and these are the rows a re-read starts with. `clock_zone` stays as the working note it always
     was: the listing prints Pacific wall-clock and `kickoff_utc()` converts it.
+
+    Owner 2026-12-08 (parent 12:45): the record also carries what the page said, before the conversion, and the
+    day the conversion was done against. `value_utc` alone is this reader's arithmetic, so a row whose time is
+    wrong cannot be traced back: on 2026-12-08 three `match_channels` rows carried times one day, two days and
+    seventy-five minutes off their own source page, and nothing in the file said which read produced them or what
+    it had printed. `raw_clock` is the listing's own text (`07:00 ص`), never the converted instant, and
+    `listing_day` is the day whose Pacific wall-clock it was read as. With both, the next wrong time is a
+    comparison instead of an investigation.
     """
-    return {'kind': 'listing_read', 'feed': 'ys_day', 'url': url,
-            'read_at_utc': read_at or now_utc(),
-            'value_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
-            'match_id': r['match_id'], 'champ_id': r['champ_id'],
-            'clock_zone': 'America/Los_Angeles', 'listing_label': r['comp']}
+    out = {'kind': 'listing_read', 'feed': 'ys_day', 'url': url,
+           'read_at_utc': read_at or now_utc(),
+           'value_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
+           'match_id': r['match_id'], 'champ_id': r['champ_id'],
+           'clock_zone': 'America/Los_Angeles', 'listing_label': r['comp']}
+    clock = r.get('clock')
+    if isinstance(clock, (tuple, list)) and len(clock) == 3:
+        out['raw_clock'] = '%s:%s %s' % (clock[0], clock[1], clock[2])
+    if day is not None:
+        out['listing_day'] = day.isoformat() if hasattr(day, 'isoformat') else str(day)
+    return out
 
 
 def far_filter(rows, skipped, first_day, after, names=None):

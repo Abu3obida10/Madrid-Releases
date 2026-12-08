@@ -44,9 +44,12 @@ jobs:
       - name: OCR tooling
         # 2026-12-08 (parent): without tesseract and pillow the graphic-lineup reader closes silently
         # (graphic: {skipped_no_tool: 4}). Checked after the run: source_health.graphic must not say skipped_no_tool.
+        # 2026-12-08 (parent), later the same day: «ضيفها». The lineup graphics the Arabic channels post print
+        # the name in Arabic and no shirt number, so `eng` alone reads nothing on them - measured on GOOL53/5791:
+        # 2-3 names with eng, 6 exact at 2x with ara, 10 of 11 across three passes.
         run: |
           sudo apt-get update
-          sudo apt-get install -y tesseract-ocr
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ara
           pip install pillow
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en

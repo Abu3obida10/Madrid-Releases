@@ -648,6 +648,7 @@ GRAPHIC_MIN_NUMBERS = 5
 GRAPHIC_MIN_MAPPED = 6
 GRAPHIC_DIGIT_MAX = 99        # a shirt number, not a scoreline
 TESS = shutil.which('tesseract')
+TESS_LANGS = None             # asked once by _tess_langs(); None means not asked yet
 
 
 # ---- the article behind a headline (Owner 2026-12-08, parent) ----
@@ -666,6 +667,26 @@ ARTICLE_CONTAINERS = (
 ARTICLE_MAX_PER_BUILD = 10    # a cap so the first build after this lands cannot stall; the carry keeps what it got
 ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
 ARTICLE_PARA_MIN = 60         # a paragraph shorter than this is a caption, a credit or a button
+
+
+# ---- which picture gets read first (Owner 2026-12-08, parent) ----
+# The six-picture budget went to the first six captions in channel order, and five of them were posters and quote
+# cards while the real lineup waited behind them: measured on the served file 2026-12-08 10:19Z, attempted 6,
+# too_few 5, weak 1, numbers 0, and the two lineup graphics of that hour (GOOL53 5788 and 5791) never got a turn.
+# The filter is not the fault - the order is. A caption that says تشكيلة, or that lists names, is tried first.
+LINEUP_WORD = re.compile(r'تشكيل')
+GRAPHIC_ARABIC_MIN = 6        # the same bar as the Latin path: fewer names than this is not a lineup
+# Owner 2026-12-08 (parent): the count alone does not tell a pitch from a dense card. Measured the same day:
+# GOOL53/5791 (a pitch, 11 circles) read 10 names of which 7 are names the app's own map carries; GOOL53/5788
+# (a "team of the round" card, small type) read 8 names of which 1 was. So the Arabic path publishes only when
+# the map recognises this many of them - the Arabic stand-in for GRAPHIC_MIN_MAPPED.
+GRAPHIC_ARABIC_MAPPED = 5
+# The Arabic graphics carry no shirt numbers at all, so GRAPHIC_MIN_NUMBERS and GRAPHIC_MIN_MAPPED cannot apply
+# to them. What stands in their place is the lineup word in the caption plus the bar above.
+GRAPHIC_ARABIC_STOP = frozenset((
+    'التشكيل', 'التشكيلة', 'تشكيلة', 'تشكيل', 'الرسمي', 'الرسمية', 'الاحتياط', 'البدلاء',
+    'المدرب', 'المدير', 'الفني', 'الجولة', 'الدوري', 'الليجا', 'الليغا', 'المثالية',
+))
 
 
 def _graphic_tools():
@@ -871,6 +892,136 @@ def _read_digit(im, cx, cy, workdir):
     return None
 
 
+def _tess_langs():
+    """The languages this machine's tesseract can read, asked once.
+
+    Owner 2026-12-08 (parent): `ara` is what reads an Arabic lineup graphic, and the runner had only `eng` until
+    the workflow installed it. A pass in a language that is not there fails silently and looks exactly like a
+    graphic with nothing on it, so the language is checked before it is asked for.
+    """
+    global TESS_LANGS
+    if TESS_LANGS is None:
+        TESS_LANGS = set()
+        if TESS:
+            try:
+                out = subprocess.run([TESS, '--list-langs'], capture_output=True, text=True, timeout=30).stdout
+                TESS_LANGS = {l.strip() for l in out.splitlines()[1:] if l.strip()}
+            except Exception:
+                TESS_LANGS = set()
+    return TESS_LANGS
+
+
+def _arabic_name(raw):
+    """One name off an Arabic OCR line, or None.
+
+    tesseract hands back the graphic's own furniture around the name - a lone «©», a shirt number read as «0», a
+    stray letter - so tokens are cleaned one at a time and what survives has to read as a name: one to four
+    Arabic words of three letters or more, no Latin, no digits, and none of the words every graphic carries.
+    """
+    tokens = []
+    for tok in re.split(r'\s+', (raw or '').strip()):
+        tok = re.sub(r'[\u064b-\u0652\u0670\u0640]', '', tok).strip('.,:;•|()[]«»"\'-')
+        if not re.match(r'^[\u0621-\u064a]{3,}$', tok):
+            continue
+        if tok in GRAPHIC_ARABIC_STOP:
+            continue
+        tokens.append(tok)
+    # three words is a full name; four is two names tesseract read as one line ("كريم أدييمي فيرمين لوبيز"),
+    # and a merged line is not a player
+    if not tokens or len(tokens) > 3:
+        return None
+    name = ' '.join(tokens)
+    return name if len(name) >= 4 else None
+
+
+def graphic_players_ar(image_path, workdir=None):
+    """The Arabic names printed on a lineup graphic, from three passes at two sizes.
+
+    Owner 2026-12-08 (parent): measured on GOOL53/5791 - a pitch, eleven circles, an Arabic name under each and
+    no shirt numbers at all - tesseract with `ara` read 2-3 names at native size, six exactly as the app's map
+    spells them at 2x with psm 11, and ten of the eleven across 2x/psm 11, 2x/psm 6 and 3x/psm 11. One pass is
+    not a read, which is the same lesson the shirt numbers taught.
+    """
+    Image, _unused = _graphic_tools()
+    if not TESS or Image is None or 'ara' not in _tess_langs():
+        return []
+    workdir = workdir or tempfile.mkdtemp(prefix='news-graphic-ar-')
+    im = Image.open(image_path).convert('RGB')
+    seen, out = set(), []
+    for scale, psm in ((2, 11), (2, 6), (3, 11), (3, 6)):
+        page = os.path.join(workdir, 'ar-%d-%d.png' % (scale, psm))
+        try:
+            im.resize((im.width * scale, im.height * scale), Image.LANCZOS).save(page)
+            text = subprocess.run([TESS, page, '-', '-l', 'ara', '--psm', str(psm)],
+                                  capture_output=True, text=True, timeout=120).stdout
+        except Exception:
+            continue
+        for raw in text.splitlines():
+            name = _arabic_name(raw)
+            if not name:
+                continue
+            key = norm(name)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(name)
+    return _drop_fragments(out)
+
+
+def _drop_fragments(names):
+    """Drop a read that is a piece of another read of the same graphic.
+
+    Measured on GOOL53/5791: one pass read «كريم أدييمي» and another read «كريم» off the same circle, so the
+    strip would have printed a player and half of him. A name whose every word is inside another accepted name
+    is that other name, cut short.
+    """
+    out = []
+    for name in names:
+        words = set(name.split())
+        if any(words < set(other.split()) for other in names if other != name):
+            continue
+        out.append(name)
+    return out
+
+
+def _arabic_known(names, names_ar):
+    """How many of these Arabic reads are names the app's map carries, whole or by a surname only one player has."""
+    vals = {(v or {}).get('ar', '').strip() for v in (names_ar or {}).values()}
+    vals = {v for v in vals if v}
+    lasts = {}
+    for v in vals:
+        lasts.setdefault(v.split()[-1], set()).add(v)
+    known = 0
+    for name in names:
+        if name in vals:
+            known += 1
+            continue
+        last = name.split()[-1]
+        if last in lasts and len(lasts[last]) == 1:
+            known += 1
+    return known
+
+
+def graphic_priority(title, text):
+    """How likely this picture is the lineup, before any OCR is spent on it.
+
+    Owner 2026-12-08 (parent): «قدّم المرشح اللي فيه ١١ عنصر دائري، أو اللي كابشنه فيه ١١ اسم». The circles cannot
+    be counted without OCR, so the caption is what ranks them: the lineup word first, then a caption that lists
+    names, then everything else.
+    """
+    body = text or ''
+    score = 0
+    if LINEUP_WORD.search(body):
+        score += 4
+    # a caption that lists a lineup is mostly names: ten words of four letters or more. A headline sentence
+    # ("قمة اليوم، سنشاهد متعة قوية جدا واهداف كثيرة") has six, and must not rank as a list.
+    if len(re.findall(r'[\u0621-\u064a]{4,}', body)) >= 8:
+        score += 2
+    if len(body) < GRAPHIC_TITLE_MAX:
+        score += 1
+    return score
+
+
 def graphic_players(image_path, names_ar, workdir=None):
     """[(number, latin, arabic)] off a lineup graphic, by coordinates - never by reading a line.
 
@@ -941,7 +1092,7 @@ def graphic_players(image_path, names_ar, workdir=None):
     return out
 
 
-def graphic_lineup(post, names_ar, counter=None):
+def graphic_lineup(post, names_ar, counter=None, caption=None):
     """The lineup inside a post's picture, as lines the ticker can print, or [] when there is nothing to read.
 
     Owner 2026-12-08 (parent): the Arabic names come from the app's map and a name the map does not carry is
@@ -962,12 +1113,26 @@ def graphic_lineup(post, names_ar, counter=None):
         with open(path, 'wb') as f:
             f.write(get_bytes(url))
         players = graphic_players(path, names_ar, workdir)
+        # Owner 2026-12-08 (parent): the Arabic graphics print the name in Arabic and no number at all, so the
+        # Latin reader returns nothing on them however good it is. That path is tried only where the caption says
+        # the picture is a lineup - it is the only guard the Arabic pass has, since it cannot read a number.
+        arabic = []
+        if len(players) < GRAPHIC_MIN_PLAYERS and LINEUP_WORD.search(caption or ''):
+            arabic = graphic_players_ar(path, workdir)
     except Exception:
         c['errors'] = c.get('errors', 0) + 1
         return []
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     if len(players) < GRAPHIC_MIN_PLAYERS:
+        mapped = _arabic_known(arabic, names_ar)
+        if len(arabic) >= GRAPHIC_ARABIC_MIN and mapped >= GRAPHIC_ARABIC_MAPPED:
+            c['arabic_lineups'] = c.get('arabic_lineups', 0) + 1
+            c['arabic_names'] = c.get('arabic_names', 0) + len(arabic)
+            c['arabic_mapped'] = c.get('arabic_mapped', 0) + mapped
+            return arabic
+        if arabic:
+            c['arabic_weak'] = c.get('arabic_weak', 0) + 1
         c['too_few'] = c.get('too_few', 0) + 1
         return []
     c['players'] = c.get('players', 0) + len(players)
@@ -1650,9 +1815,14 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     videos: the same for posts that carry a video. Kept apart from clips because the two are different
     judgments - one reads the post's own markup, the other reads its words - and the run has to be able to
     say which one took what.
+    articles: the same again for the body fetch: how many pages were asked for and how many gave a story, so a
+    desk whose link goes to Google is a counted number rather than a silence.
     """
     cutoff = now - dt.timedelta(hours=WINDOW_H)
     seen, items, log_items = set(), [], []
+    # pictures that could be a lineup, ranked and read after the loop: the budget belongs to the best candidate,
+    # not to whichever channel came first
+    graphic_candidates = []
     # ids the raw-line rule killed this run: the carry has only the cleaned title, so without this the same
     # item comes straight back through the carry in the same run
     raw_dropped = set()
@@ -1716,20 +1886,31 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if len(body) > len(title) + 20:
                 item['body_ar'] = body
             # Owner 2026-12-08 (parent): the caption points at a picture and the picture holds the news. Only
-            # for a caption too short to be the story, only when the tool is on the machine, and only up to
-            # GRAPHIC_MAX_PER_BUILD pictures a build - 4 items in the file that day, not 34 requests.
-            if post and graphic is not None and len(title) < GRAPHIC_TITLE_MAX \
-                    and graphic.get('attempted', 0) < GRAPHIC_MAX_PER_BUILD:
-                lineup = graphic_lineup(post, names_ar or {}, graphic)
-                if lineup:
-                    graphic['with_lineup'] = graphic.get('with_lineup', 0) + 1
-                    item['lineup_ar'] = lineup
-                    # the app draws body_ar: a lineup that lived only in a list nobody reads is not served
-                    item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + \
-                                      'التشكيلة من الرسم: ' + '، '.join(lineup)
-                    item['body_ar'] = item['body_ar'][:900]
+            # for a caption too short to be the story, only when the tool is on the machine. The attempt itself
+            # is made after the loop, best candidate first - a budget spent in channel order read five posters
+            # and left the real lineup unread (measured 2026-12-08: attempted 6, too_few 5, weak 1, numbers 0).
+            if post and graphic is not None and len(title) < GRAPHIC_TITLE_MAX:
+                graphic_candidates.append({'item': item, 'post': post, 'title': title, 'text': text})
             items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
+    # Owner 2026-12-08 (parent): the order the pictures are read in, decided before a single OCR pass is spent.
+    # The cap is unchanged and the filter is unchanged; only the queue is, so the six requests go to the captions
+    # that name a lineup instead of the six that happened to be posted first.
+    if graphic is not None and graphic_candidates:
+        graphic_candidates.sort(key=lambda cand: -graphic_priority(cand['title'], cand['text']))
+        for cand in graphic_candidates:
+            if graphic.get('attempted', 0) >= GRAPHIC_MAX_PER_BUILD:
+                break
+            lineup = graphic_lineup(cand['post'], names_ar or {}, graphic, caption=cand['text'])
+            if not lineup:
+                continue
+            graphic['with_lineup'] = graphic.get('with_lineup', 0) + 1
+            item = cand['item']
+            item['lineup_ar'] = lineup
+            # the app draws body_ar: a lineup that lived only in a list nobody reads is not served
+            item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + \
+                              'التشكيلة من الرسم: ' + '، '.join(lineup)
+            item['body_ar'] = item['body_ar'][:900]
     # the second layer: a feed's title is already a headline, so it skips the Telegram-only filters (a Youm7
     # headline such as "الأهلى يفتقد جهود توفيق محمد" names no sport word and would be dropped by is_sport)
     for src in (feeds or []):

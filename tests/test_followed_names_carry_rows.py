@@ -93,6 +93,21 @@ class FollowedNameGetsTheRows(unittest.TestCase):
         after = doc['competitions']['الدوري المصري']['tables'][0]['rows']
         self.assertEqual(before, after)
 
+    def test_a_name_the_centre_prints_answers_too(self):
+        # match_center prints «كأس الكونفدرالية» for c365:627; the list lives under the fuller spelling
+        doc = {'block': 'competition_scorers', 'competitions': {
+            'كأس الكونفدرالية الإفريقية': {
+                'status': 'ok', 'canonical_id': 'c365:627', 'in_his_list': True,
+                'scorers': [{'rank': 1, 'player_ar': 'لاعب', 'team_ar': 'فريق', 'value': 3}] * 16,
+                'assists': [{'rank': 1, 'player_ar': 'لاعب', 'team_ar': 'فريق', 'value': 2}] * 16,
+            },
+        }}
+        B.carry_followed(doc, ('scorers', 'assists'), 'scorers')
+        short = doc['competitions'].get('كأس الكونفدرالية')
+        self.assertIsNotNone(short, 'the name the centre prints has no key of its own')
+        self.assertEqual(len(short['scorers']), 16)
+        self.assertEqual(short['alias_of'], 'كأس الكونفدرالية الإفريقية')
+
 
 if __name__ == '__main__':
     unittest.main()

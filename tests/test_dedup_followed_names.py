@@ -68,6 +68,18 @@ class DedupKeepsOneTableAndAnswersHisName(unittest.TestCase):
         self.assertNotIn('تشامبيون شيب', comps)
         self.assertNotIn('الدوري المصري | الدرجة الأولى', comps)
 
+    def test_a_name_the_centre_prints_answers_too(self):
+        comps = {'كأس الكونفدرالية الإفريقية': {
+            'status': 'groups', 'competition_id': '627', 'canonical_id': 'c365:627',
+            'display_ar': 'كأس الكونفدرالية الإفريقية', 'row_count': 16,
+            'tables': [{'name_ar': 'المجموعة أ', 'rows': rows(16)}],
+        }}
+        B.followed_alias_entries(comps)
+        short = comps.get('كأس الكونفدرالية')
+        self.assertIsNotNone(short, 'the name the centre prints has no key of its own')
+        self.assertEqual(short['alias_of'], 'كأس الكونفدرالية الإفريقية')
+        self.assertEqual(len(short['tables'][0]['rows']), 16)
+
 
 if __name__ == '__main__':
     unittest.main()

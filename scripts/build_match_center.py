@@ -379,6 +379,33 @@ def key_side_id(match_key, side):
     return int(m.group(1)) if m else None
 
 
+
+# Owner 2026-12-09: a row's base is the previous published row (`rec = dict(old)`), and the id fill writes only
+# when the field is None - so a string id written once survived every later build, and the guard meant to correct
+# it treated it as present. Ten centre rows carried '7730' instead of 7730. The published file was inheriting its
+# own mistakes, and this is where that stops for the team ids.
+def drop_inherited_bad_ids(rec):
+    """Remove a team id that is not an int, with the reason on the row. Never coerced.
+
+    A silent int() would let a string through looking like an id, and the evidence that it arrived wrong would be
+    gone with it. The canon and key paths fill the field again, as an int, on the same pass.
+    """
+    dropped = {}
+    for side in ('home', 'away'):
+        key = '%s_team_id' % side
+        val = rec.get(key)
+        if val is None:
+            continue
+        if isinstance(val, bool) or not isinstance(val, int):
+            dropped[side] = val
+            rec.pop(key, None)
+    if dropped:
+        rec['team_id_not_int'] = {'fields': dropped,
+                                  'rule': 'an id that is not an int is dropped and refilled from the canon or the '
+                                          'key, never coerced'}
+    return dropped
+
+
 def team_id_refusal(rec):
     """Where the row's key and its canon name different clubs, and no id may be written.
 
@@ -2698,6 +2725,21 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     out = []
     for old in prev_rows:
         rec = dict(old)
+        # A dropped id is refilled on the same pass, from the canon when the canon carries one and from the row's
+        # own key otherwise - the key is where nine of the ten string ids actually came from (`ys:7730`). The value
+        # was right and the type was wrong, so the fix must not cost the row its badge: it is dropped, said out
+        # loud, and written again as an int from a source that names it.
+        if drop_inherited_bad_ids(rec):
+            for _side in ('home', 'away'):
+                _k = '%s_team_id' % _side
+                if rec.get(_k) is None:
+                    _v = team_id_from_canon(rec.get('canon'), _side)
+                    if _v is None:
+                        _v = key_side_id(rec.get('match_key'), _side)
+                    if _v is not None:
+                        rec[_k] = _v
+                        rec.setdefault('team_id_refilled', {})[_side] = 'canon' if team_id_from_canon(
+                            rec.get('canon'), _side) is not None else 'key'
         # Owner 2026-12-07 (parent): a provenance field filled on some rows and null on others looks trustworthy
         # and is not. A row that exists because a channels row did says so on every pass, scored or not - the same
         # two words the stub relabel already uses, so no new vocabulary arrives on the screen.

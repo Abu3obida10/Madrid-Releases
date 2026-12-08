@@ -1729,11 +1729,16 @@ def followed_alias_entries(comps, label='dedup'):
         if cid:
             return cid
         linked = next((c for c, m in alias_to_his.items() if _norm_key(m) == _norm_key(h)), None)
-        linked = linked or HIS_SPELLING.get(h)
+        linked = linked or HIS_SPELLING.get(h) or alias_to_his.get(h)
         return cid_of.get(linked) if linked else None
 
+    # the names the centre prints are searched by the same screen, so they answer the same way
+    names = list(his)
+    for centre in alias_to_his:
+        if centre and centre not in names:
+            names.append(centre)
     made = 0
-    for h in his:
+    for h in names:
         if h in comps:
             continue
         cid = cid_for(h)
@@ -1805,12 +1810,21 @@ def carry_followed(doc, payload_keys, label):
         linked = linked or HIS_SPELLING.get(h)
         return cid_of.get(linked) if linked else None
 
+    # the names the centre prints are searched too: «الدوري الإنجليزي | الدرجة الأولى» is what match_center calls the
+    # Championship, and in the scorers file that key existed with no list while the list sat under another spelling.
+    names = list(his)
+    for centre in alias_to_his:
+        if centre and centre not in names:
+            names.append(centre)
     created = filled = 0
-    for h in his:
+    for h in names:
         cur = comps.get(h)
         if isinstance(cur, dict) and has_rows(cur):
             continue
         cid = cid_for(h)
+        if not cid:
+            linked = alias_to_his.get(h)
+            cid = cid_for(linked) if linked else None
         if not cid:
             continue
         holder = next((k for k, r in comps.items()

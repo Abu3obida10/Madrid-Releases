@@ -409,3 +409,44 @@ class APostponedTickIsNotDropped(unittest.TestCase):
         channels = [{'match_key': '2026-12-07|19:00|ys:1|ys:2', 'date': '2026-12-07',
                      'canon': '2026-12-07T19:00:00|ys:1|ys:2', 'home_name_ar': 'أ', 'away_name_ar': 'ب'}]
         self.assertEqual(self.append(live, lane, '2026-12-07T20:00:00Z', channels), 1)
+
+
+class PausedLaneT(unittest.TestCase):
+    """Owner 2026-12-08: a paused lane used to leave the previous snapshot on disk, still saying paused=false and
+    age_s=1 from its last tick. The served file then described a lane that had stopped hours earlier as running."""
+
+    def _run(self, lane, previous):
+        import tempfile, json, sys as _sys
+        import live_from_lane as L
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, 'live_ticks.json'), 'w', encoding='utf8') as f:
+            json.dump(previous, f)
+        inp = os.path.join(d, 'lane.json')
+        with open(inp, 'w', encoding='utf8') as f:
+            json.dump(lane, f)
+        argv = _sys.argv[:]
+        _sys.argv = ['live_from_lane.py', '--input', inp, '--root', d]
+        try:
+            rc = L.main()
+        finally:
+            _sys.argv = argv
+        with open(os.path.join(d, 'live_ticks.json'), encoding='utf8') as f:
+            return rc, json.load(f)
+
+    def test_a_paused_lane_publishes_a_paused_snapshot(self):
+        previous = {'schema': 1, 'paused': False, 'age_s': 1, 'stale_ms': 1102,
+                    'generated_utc': '2026-12-07T23:13:46.630Z', 'matches': {'a': {'status': 'FT'}}}
+        lane = {'schema': 1, 'paused': True, 'generated_utc': '2026-12-07T23:13:46.630Z',
+                'matches': {'a': {'status': 'FT'}}}
+        rc, got = self._run(lane, previous)
+        self.assertEqual(rc, 2)
+        self.assertTrue(got['paused'])
+        self.assertNotEqual(got['generated_utc'], '2026-12-07T23:13:46.630Z')
+        self.assertIn('a', got['matches'])
+        self.assertTrue(got.get('updated_at') or got.get('updated'))
+
+    def test_an_empty_lane_leaves_the_file_exactly_as_it_was(self):
+        previous = {'schema': 1, 'paused': False, 'generated_utc': '2026-12-07T23:13:46.630Z', 'matches': {}}
+        rc, got = self._run({'schema': 1, 'paused': True, 'matches': {}}, previous)
+        self.assertEqual(rc, 2)
+        self.assertEqual(got, previous)

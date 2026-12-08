@@ -575,7 +575,20 @@ def main():
     except Exception as e:
         print('lane unreadable:', e); return 2
     if lane.get('paused') or not lane.get('matches'):
-        print('lane paused or empty, files untouched'); return 2
+        # Owner 2026-12-08 (parent): a paused lane used to leave the previous snapshot on disk untouched, and that
+        # snapshot kept its own paused=false and age_s=1 from the last tick. So the served file said the lane was
+        # running while it had been standing still since 23:13Z, and anything reading the file's own fields believed
+        # it. The paused path now publishes a paused snapshot: paused=true, stamped now, the rows carried as they
+        # are. match_live.json is not touched on this path - three other lanes write it and it is not this file's.
+        if lane.get('matches'):
+            lane['paused'] = True
+            lane['generated_utc'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+            ch2, stamp2 = save_feed(os.path.join(a.root, 'live_ticks.json'), lane)
+            print('lane paused: live_ticks published as paused with %d row(s) carried | changed %s | marker %s'
+                  % (len(lane.get('matches') or {}), ch2, stamp2))
+        else:
+            print('lane paused or empty, files untouched')
+        return 2
     if not a.input:
         try:
             nf = resolve_goal_names(lane)

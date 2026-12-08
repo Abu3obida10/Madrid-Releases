@@ -20,7 +20,16 @@ import os
 from zoneinfo import ZoneInfo
 
 CAIRO = ZoneInfo('Africa/Cairo')
-DAYS = 4  # four days in the window
+# The number of days is an environment variable for the same reason the start offset is: the schedule
+# lane has to cover the days the day layer reads. ys_day_fixtures.py reads today..today+7 (--days 8), and
+# a map that stops at today+3 cannot carry a fixture on day four or later, so a competition whose next
+# match is four days out never reaches the centre. Measured 2026-12-08: 26 of the 34 followed
+# competitions had zero future rows in the centre while the day layer already held 18 Bundesliga, 38
+# Italian and 18 French fixtures for the same days. 4 stays the default so the pinned snapshot tests
+# read exactly the dates they recorded.
+DAYS = int(os.environ.get('MAP_WINDOW_DAYS', '4'))
+if DAYS < 1:
+    raise SystemExit('MAP_WINDOW_DAYS must be at least 1, got %r: a zero-day window publishes nothing' % DAYS)
 START_OFFSET = int(os.environ.get('MAP_WINDOW_START_OFFSET', '0'))
 
 

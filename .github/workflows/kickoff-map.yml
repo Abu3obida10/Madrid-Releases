@@ -55,6 +55,11 @@ jobs:
           # re-read walks. The map starts today now; the row delta is printed below so the shift is visible
           # in the log rather than inferred from a smaller row count.
           MAP_WINDOW_START_OFFSET: '0'
+          # 2026-12-08 (owner): 8 days, the same span ys_day_fixtures.py reads (--days 8). At 4 the
+          # map stopped at today+3, so a fixture four or more days out was never in the map, never in
+          # fixture_layer.json, and never in the centre: 26 of the 34 followed competitions had zero
+          # future rows while the day layer already held their fixtures.
+          MAP_WINDOW_DAYS: '8'
         run: python3 cycle_all.py
 
       - name: Bind the app's key onto every row it can be bound on evidence

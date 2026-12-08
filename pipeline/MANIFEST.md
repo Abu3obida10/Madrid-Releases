@@ -71,3 +71,7 @@ Older builds belong in a workflow artifact, not in git: 30 days would be 149 MB,
 - `MAP_WINDOW_START_OFFSET` moves the first day off today: `0` is today..today+3, `-1` keeps yesterday
   in the file (yesterday..today+2). This is the one product decision left open, and it is one line in
   the workflow.
+- `MAP_WINDOW_DAYS` sets how many days the window holds, today included. Default `4` (today..today+3,
+  what the pinned tests recorded). The workflow sets `8` so the map covers the same span
+  `scripts/ys_day_fixtures.py` reads (`--days 8`); below `1` the build stops rather than publishing an
+  empty window.

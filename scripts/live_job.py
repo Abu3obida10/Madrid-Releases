@@ -266,7 +266,7 @@ def write_ticks(rows, now):
 
 
 def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_live=False,
-        allow_shrink=False):
+        allow_shrink=False, merge_published=False):
     feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
     lp = os.path.join(ROOT, 'match_live.json')
     old = {r['ys_match_id']: r for r in load(lp).get('rows', [])} if os.path.exists(lp) else {}
@@ -362,6 +362,16 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     if _qualified['changed'] or _qualified['conflicts']:
         print('team names qualified where two ids share a name: %d written (%d ids, %d still shared)'
               % (_qualified['changed'], _qualified['qualified'], len(_qualified['conflicts'])))
+    _out_rows = sorted(rows.values(), key=lambda r: (r['kickoff_utc'] or '', r['ys_match_id']))
+    if merge_published:
+        # Owner 2026-12-08 (parent): a run that reads the public source sees only its own window - today's
+        # fixtures - and the shrink guard is right to refuse a rebuild that drops the 250 published rows the run
+        # never looked at. So the published rows this run did not touch are carried into the file, and the guard
+        # then speaks about what the run actually changed. Nothing is removed, and a row the run did read is the
+        # run's version.
+        _seen = {r.get('match_key') for r in _out_rows}
+        _out_rows += [r for r in (load(lp).get('rows') or []) if r.get('match_key') not in _seen]
+        _out_rows.sort(key=lambda r: (r['kickoff_utc'] or '', r['ys_match_id']))
     out = dict(
         block='match_live', schema='match_live v1: keyed by match_key and ys_match_id; status not_started|live|finished; minute is the source text as printed',
         source='ysscores match pages (one GET per page, 62 s apart, stop on 403/429) joined to match_channels.json',
@@ -369,7 +379,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         updated_at=iso(now), stopped=stopped,
         team_names_missing=_missing_names,
         team_names_qualified=_qualified,
-        rows=sorted(rows.values(), key=lambda r: (r['kickoff_utc'] or '', r['ys_match_id'])))
+        rows=_out_rows)
     # Owner 2026-12-07 (parent): the guard speaks only for a write this run would make. refresh-live passes
     # --skip-match-live because the results agent owns that file, and until this ran after the branch a run that
     # wrote nothing was refused for the file it does not write - which killed the ys_cards work in the same run.
@@ -421,11 +431,14 @@ if __name__ == '__main__':
     ap.add_argument('--now')
     ap.add_argument('--offline', action='store_true')
     ap.add_argument('--skip-match-live', action='store_true')
+    ap.add_argument('--merge-published', action='store_true',
+                    help='carry the published rows this run did not read into the file (a window-only run)')
     ap.add_argument('--allow-shrink', action='store_true',
                     help='publish even when the rebuild loses a large share of the published rows')
     a = ap.parse_args()
     now = parse_iso(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
-    res = run(now, a.max_pages, a.pause, a.offline, skip_match_live=a.skip_match_live, allow_shrink=a.allow_shrink)
+    res = run(now, a.max_pages, a.pause, a.offline, skip_match_live=a.skip_match_live, allow_shrink=a.allow_shrink,
+              merge_published=a.merge_published)
     print(json.dumps(res, ensure_ascii=False))
     if res.get('refused'):
         print('::error::' + res['refused'], file=sys.stderr)

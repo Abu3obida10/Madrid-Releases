@@ -30,6 +30,11 @@ class Parse(unittest.TestCase):
 class Run(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(); L.ROOT = self.d
+        # Owner 2026-12-08 (parent): TICKS is computed from ROOT when the module is imported, so setting ROOT alone
+        # left write_ticks() writing the real live_ticks.json in the repo - the k1/k3 keys in the served file came
+        # from this test's own feed. A test that writes a published file is writing data into the repository.
+        self._ticks = L.TICKS
+        L.TICKS = os.path.join(self.d, 'live_ticks.json')
         feed = {'matches': [
             {'match_key': 'k1', 'ys_match_id': '77', 'date': '2026-12-01', 'kickoff_utc': '2026-12-01T10:00:00Z', 'home_name_ar': 'A', 'away_name_ar': 'B', 'competition': 'C', 'pairs': [{'channel': 'ch', 'commentator': 'cm'}]},
             {'match_key': 'k2', 'ys_match_id': '78', 'date': '2026-12-01', 'kickoff_utc': '2026-12-05T10:00:00Z', 'home_name_ar': 'X', 'away_name_ar': 'Y', 'competition': 'C', 'pairs': []}]}
@@ -37,6 +42,7 @@ class Run(unittest.TestCase):
         json.dump({'source': 'YSscores', 'generated_at': 'old', 'rows': [{'id': '1', 'referee': 'keep'}]}, open(os.path.join(self.d, 'ys_cards.json'), 'w'))
 
     def tearDown(self):
+        L.TICKS = self._ticks
         shutil.rmtree(self.d)
 
     def test_fetch_fills_live_and_cards_and_respects_window(self):

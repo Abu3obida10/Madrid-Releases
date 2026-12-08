@@ -101,3 +101,24 @@ class TheSecondPassDoesNotQualifyTwice(unittest.TestCase):
         first = rows[0]['home_name_ar']
         RC.apply_display_names(rows, [])
         assert rows[0]['home_name_ar'] == first == 'النصر السعودي'
+
+
+class ADoubledQualifierIsRepaired(unittest.TestCase):
+    """A name this lane qualified twice gets one qualifier back, and a correct name is not touched."""
+
+    def test_a_doubled_qualifier_keeps_one(self):
+        assert RC.repair_doubled_qualifier('النصر المصري المصري') == 'النصر المصري'
+        assert RC.repair_doubled_qualifier('الشباب الكويتي الكويتي') == 'الشباب الكويتي'
+
+    def test_a_single_qualifier_is_left_alone(self):
+        assert RC.repair_doubled_qualifier('الأهلي السعودي') == 'الأهلي السعودي'
+
+    def test_a_plain_name_is_left_alone(self):
+        assert RC.repair_doubled_qualifier('الأهلي') == 'الأهلي'
+        assert RC.repair_doubled_qualifier(None) is None
+
+    def test_the_call_repairs_a_doubled_name_in_the_row(self):
+        rows = [{'match_key': 'k', 'canon': 'n:س|n:ص', 'home_name_ar': 'الوحدة السعودي السعودي',
+                 'away_name_ar': 'خصم'}]
+        RC.apply_display_names(rows, [])
+        assert rows[0]['home_name_ar'] == 'الوحدة السعودي'

@@ -48,7 +48,11 @@ jobs:
           # writer keeps the file alive through either source instead of the file dying every day at the same hour.
           if [ "$rc" = "3" ]; then
             echo "::warning::worker lane unreadable - building match_live.json from the ys path instead"
-            python3 scripts/live_job.py --max-pages 20 || echo "::error::the fallback live_job also failed"
+            # Owner 2026-12-08 (parent): the fallback ran without --merge-published, so it built the file from its
+            # own window alone (29 rows over 272 published) and the shrink guard refused it - correctly. The flag
+            # carries the published rows the run did not read, and a 62-second pace made one round half an hour;
+            # the parent set 2 seconds, one request at a time, stop on the first 429/403/401.
+            python3 scripts/live_job.py --max-pages 40 --pause 2 --merge-published || echo "::error::the fallback live_job also failed"
           fi
           python3 scripts/mirror_exit.py "$rc"
       - name: A stale live_ticks.json fails the run, live match or not

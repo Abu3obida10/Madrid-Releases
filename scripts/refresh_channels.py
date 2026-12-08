@@ -28,6 +28,41 @@ BACKOFF = (30, 90)                      # seconds before attempt 2 and 3: three 
 RETRY_STATUS = (429, 500, 502, 503, 504)
 
 
+# the adjectives team_display_names builds a qualifier from; a name can only end in one of these if this lane put it
+# there, so reading them back is reading our own output and not guessing at a club's name
+_QUALIFIERS = tuple(sorted(set(team_display_names.NISBA.values()), key=len, reverse=True))
+
+
+def split_qualifiers(name):
+    """(the name with its trailing qualifiers removed, the qualifiers in the order they were found)."""
+    out = (name or '').strip()
+    found = []
+    moved = True
+    while moved:
+        moved = False
+        for q in _QUALIFIERS:
+            if out.endswith(' ' + q):
+                out = out[: -len(' ' + q)]
+                found.append(q)
+                moved = True
+                break
+    return out, found
+
+
+def repair_doubled_qualifier(name):
+    """One qualifier where a build without the marker wrote two: «النصر المصري المصري» -> «النصر المصري».
+
+    Owner 2026-12-08 (parent): the channels file published at 14:35Z was built 84 seconds before the guard that
+    stops a second qualification, so 37 values went out doubled. The marker those rows carry points at the doubled
+    name, so re-running the module rebuilds the same wrong target and never repairs it - measured: 37 before, 37
+    after. This reads the qualifier back off the end of the name, which is this lane's own output, and keeps one.
+    """
+    bare, found = split_qualifiers(name)
+    if len(found) < 2 or not bare:
+        return name
+    return bare + ' ' + found[0]
+
+
 def apply_display_names(rows, centre_rows):
     """The qualifier when two team ids print one name, applied to this lane's rows.
 
@@ -39,6 +74,14 @@ def apply_display_names(rows, centre_rows):
     module being copied. A row with no ys id in its canon is counted and left alone: this lane never picks a
     spelling to make a number go to zero, and a missing centre qualifies nothing.
     """
+    # the repair runs on every row, not only the ones whose canon carries two ys ids: a doubled qualifier is wrong
+    # whoever printed it, and a row this lane cannot qualify is still a row it can un-double.
+    for m in rows or []:
+        for side in ('home', 'away'):
+            field = side + '_name_ar'
+            fixed = repair_doubled_qualifier(m.get(field))
+            if fixed != m.get(field):
+                m[field] = fixed
     view, pairs = [], []
     for m in rows or []:
         canon = (m.get('canon') or '').split('|')
@@ -49,8 +92,14 @@ def apply_display_names(rows, centre_rows):
             # carries it, and a second run reads it instead of qualifying «النصر السعودي» into «النصر السعودي
             # السعودي». The marker is carried in and written back for that reason, and for no other.
             for side in ('home', 'away'):
+                # the base the module rebuilds from is the name without its qualifier, read off the name itself.
+                # A marker left by the build that doubled it points at the doubled name, so trusting it would
+                # rebuild the same wrong target - which is exactly what a repair run must not do.
+                bare, found = split_qualifiers(m.get(side + '_name_ar'))
                 was = m.get(side + '_name_ar_qualified_from')
-                if was:
+                if found:
+                    v[side + '_ar_qualified_from'] = bare
+                elif was:
                     v[side + '_ar_qualified_from'] = was
             view.append(v)
             pairs.append((m, v))

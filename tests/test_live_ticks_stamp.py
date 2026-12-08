@@ -7,10 +7,12 @@ when only the clock moved.
 import datetime as dt
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 import feed_stamp
 from live_from_lane import (HEADER_MAX_DRIFT_S, LANE_STALE_S, parse_utc, publish_lane, publish_stale_header,
@@ -224,6 +226,37 @@ class OnlyFixtureKeys(unittest.TestCase):
             doc = json.load(f)
         self.assertEqual(sorted(doc['matches']), ['2026-12-08|15:00|ys:1|ys:2', '2026-12-08|18:00|ys:3|ys:4'])
         self.assertEqual(doc['matches']['2026-12-08|18:00|ys:3|ys:4']['minute'], '22')
+
+
+class TheSuiteDoesNotWriteTheRepoFile(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a test that writes a published file writes data into the repository. The tick
+    map's path is computed from ROOT at import, so a test that redirects ROOT alone still writes the real file -
+    that is how k1 and k3 reached the served live_ticks.json."""
+
+    def test_writing_the_tick_map_leaves_the_repo_file_byte_identical(self):
+        import live_job
+        repo = os.path.join(ROOT, 'live_ticks.json')
+        before = open(repo, 'rb').read() if os.path.exists(repo) else None
+        d = tempfile.mkdtemp()
+        orig = live_job.TICKS
+        live_job.TICKS = os.path.join(d, 'live_ticks.json')
+        try:
+            live_job.write_ticks([{'canon': 'k1', 'status': 'live', 'minute': "5'",
+                                   'score_home': 1, 'score_away': 0}], NOW)
+        finally:
+            live_job.TICKS = orig
+        after = open(repo, 'rb').read() if os.path.exists(repo) else None
+        self.assertEqual(after, before)
+
+    def test_no_published_feed_is_modified_in_the_working_tree(self):
+        feeds = ['live_ticks.json', 'match_live.json', 'match_center.json', 'match_channels.json',
+                 'match_scorers.json', 'match_stats.json', 'state.json']
+        try:
+            out = subprocess.check_output(['git', '-C', ROOT, 'status', '--porcelain', '--'] + feeds,
+                                          stderr=subprocess.DEVNULL).decode()
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest('git is not available here')
+        self.assertEqual(out.strip(), '')
 
 
 if __name__ == '__main__':

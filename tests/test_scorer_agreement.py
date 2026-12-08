@@ -64,5 +64,28 @@ class Agreement(unittest.TestCase):
         self.assertEqual(out['scorers'][0]['state'], 'two_source_agree')
 
 
+class NeedsWork(unittest.TestCase):
+    """Owner 2026-12-08 (parent): the lane runs with --skip-done, and needs_work said a parsed, fully named row that
+    agrees with its score needs nothing - so its goals never met the other source and kept a single_source state for
+    ever. 1087 of 1108 published goals sat single_source."""
+
+    def _r(self, state, final=(1, 0)):
+        r = row([{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal', 'state': state}], final)
+        r['scorers_state'] = 'parsed'
+        return r
+
+    def test_a_filgoal_only_goal_is_still_work(self):
+        self.assertTrue(B.needs_work(self._r('single_source_filgoal_only')))
+
+    def test_a_confirmed_goal_is_not_work(self):
+        self.assertFalse(B.needs_work(self._r('two_source_agree')))
+
+    def test_an_ys_only_goal_is_not_work_because_the_merge_only_reads_the_ys_page(self):
+        self.assertFalse(B.needs_work(self._r('single_source_ysscores')))
+
+    def test_a_count_that_disagrees_is_still_work(self):
+        self.assertTrue(B.needs_work(self._r('two_source_agree', final=(2, 0))))
+
+
 if __name__ == '__main__':
     unittest.main()

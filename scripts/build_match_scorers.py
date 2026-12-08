@@ -557,6 +557,13 @@ def needs_work(row):
     # name to fill, so without this a seeded goalless fixture would stay not_parsed for ever
     if row.get('scorers_state') != 'parsed':
         return True
+    # Owner 2026-12-08 (parent): the scheduled lane runs this with --skip-done, so a row that is parsed, fully
+    # named and agrees with its score was never fetched again, and its goals kept the single_source state they were
+    # seeded with for ever: 1087 of 1108 published goals sat single_source and no scheduled run could have changed
+    # one of them. The merge reads the ys page and adds what the file does not have, so the goals it can confirm
+    # are the ones the file carries alone. A row with a filgoal-only goal still has work.
+    if any(e.get('state') == 'single_source_filgoal_only' for e in (row.get('scorers') or [])):
+        return True
     if any(not e.get('player_name_ar') for e in (row.get('scorers') or [])):
         return True
     fs = row.get('final_score')

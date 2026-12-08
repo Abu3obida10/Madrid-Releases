@@ -257,6 +257,111 @@ def fotmob_ids():
     return ids
 
 
+def centre_indexes(centre, stats_rows):
+    """The three id-based ways a legacy key can be resolved to the key the centre and the app use.
+
+    A key is built as date|HH:MM|ys:<home team id>|ys:<away team id>. The old h2h file keyed 169 of its 212
+    fixtures by team NAME instead (2026-12-01|10:00|pohang-steelers|shanghai-port), so 1,546 meetings sat behind
+    keys nothing else in the app builds. Nothing here compares names: every rule joins on an id.
+    """
+    by_ysm = {}
+    for r in centre:
+        for u in ((r.get('source_url') or ''), ((r.get('score') or {}).get('verified_url') or '')):
+            for m in re.finditer(r'/match/(\d+)', u):
+                by_ysm.setdefault(m.group(1), r['match_key'])
+    by_fm = {}
+    for m in stats_rows:
+        if m.get('fotmob_match_id') and m.get('match_key'):
+            by_fm.setdefault(str(m['fotmob_match_id']), m['match_key'])
+    by_pair = {}
+    for r in centre:
+        ko = (r.get('kickoff_utc') or '')[:16]
+        ids = frozenset(str(x) for x in (r.get('home_team_id'), r.get('away_team_id')) if x)
+        if ko and len(ids) == 2:
+            by_pair.setdefault((ko, ids), []).append(r['match_key'])
+    return {'ysm': by_ysm, 'fm': by_fm, 'pair': by_pair,
+            'home_of': {r['match_key']: str(r.get('home_team_id') or '') for r in centre if r.get('match_key')},
+            'keys': set(r['match_key'] for r in centre if r.get('match_key'))}
+
+
+def rekey_fixtures(kept, idx, centre_keys=None):
+    """Move every fixture the centre can name onto the centre's key, and leave the rest under its own.
+
+    Order matters: the fixture's own ys match id first (it names the match directly), then the FotMob id in its
+    source_url, then the pair of team ids it played against at that kickoff. A fixture no rule can name keeps its
+    name key and is counted - never dropped, never nulled, because a key nobody can join is still a record, and a
+    missing one is not.
+    """
+    centre_keys = centre_keys if centre_keys is not None else idx['keys']
+    out, key_map, counters = {}, {}, {'by_ys_match_id': 0, 'by_fotmob_id': 0, 'by_team_pair': 0,
+                                      'unmapped': 0, 'kept_canonical': 0, 'merged': 0}
+    # two passes: every entry already on a centre key takes its place first, so a legacy entry that rekeys onto
+    # one of them merges into it instead of overwriting it (one pass lost 41 fixtures and 320 meetings that way).
+    for old_key, v in kept.items():
+        if old_key in centre_keys:
+            out[old_key] = v
+            counters['kept_canonical'] += 1
+    for old_key, v in kept.items():
+        if old_key in centre_keys:
+            continue
+        target, how = None, None
+        ysm = str(v.get('ys_match_id') or '')
+        if ysm and idx['ysm'].get(ysm) in centre_keys:
+            target, how = idx['ysm'][ysm], 'by_ys_match_id'
+        if target is None:
+            m = re.search(r'/match/(\d+)', str(v.get('source_url') or ''))
+            if m and idx['fm'].get(m.group(1)) in centre_keys:
+                target, how = idx['fm'][m.group(1)], 'by_fotmob_id'
+        if target is None:
+            parts = str(old_key).split('|')
+            ko = '%sT%s' % (parts[0], parts[1]) if len(parts) > 1 else None
+            ids = frozenset(str(x) for mm in (v.get('matches') or [])
+                            for x in (mm.get('home_id'), mm.get('away_id')) if x)
+            if ko and len(ids) == 2:
+                cand = idx['pair'].get((ko, ids)) or []
+                if len(cand) == 1:
+                    target, how = cand[0], 'by_team_pair'
+        if target is None:
+            out[old_key] = v
+            counters['unmapped'] += 1
+            continue
+        counters[how] += 1
+        key_map[old_key] = target
+        moved = dict(v, match_key=target,
+                     rekeyed_from=(list(v.get('rekeyed_from') or []) if isinstance(v.get('rekeyed_from'), list)
+                                   else ([v['rekeyed_from']] if v.get('rekeyed_from') else [])) + [old_key])
+        prev = out.get(target)
+        if prev is not None:
+            # two entries on one fixture carry two readings of the same history: the union is the history, and
+            # taking the longer list (or the newer one) silently loses the other's meetings - 316 rows went that
+            # way in the first draft. Union by meeting identity, then recount the split over the union.
+            counters['merged'] += 1
+            a, b_ = list(prev.get('matches') or []), list(moved.get('matches') or [])
+            seen, union = set(), []
+            for m in a + b_:
+                mk = (m.get('utc'), str(m.get('home_id')), str(m.get('away_id')))
+                if mk in seen:
+                    continue
+                seen.add(mk)
+                union.append(m)
+            union.sort(key=lambda m: m.get('utc') or '', reverse=True)
+            keep = prev if len(a) >= len(b_) else moved
+            other = moved if keep is prev else prev
+            olds = set(keep.get('rekeyed_from') or []) | set(other.get('rekeyed_from') or [])
+            total = max(int(prev.get('matches_total') or len(a)), int(moved.get('matches_total') or len(b_)),
+                        len(union))
+            try:
+                new_split = split_of(union, idx['home_of'].get(target, '')) if union else None
+            except Exception as e:      # a split is a reading of the rows; never let it take the build down
+                print('H2H_SPLIT_UNREAD %s (%s): kept the previous split' % (target, e))
+                new_split = keep.get('split')
+            out[target] = dict(keep, matches=union, matches_total=total, split=new_split,
+                               rekeyed_from=sorted(olds))
+        else:
+            out[target] = moved
+    return out, key_map, counters
+
+
 def file_counts(fixtures, unkeyed, run):
     """The counts block: the file as written, with the run's own counters kept under 'run'.
 
@@ -312,6 +417,12 @@ def main():
     page_h2h = (load('data/fotmob_page_h2h.json') or {}).get('matches') or {}
     old = load(OUT) or {}
     kept = {v['match_key']: v for v in old.get('fixtures') or [] if v.get('match_key')}
+    # 2026-12-08 (parent 07:16 EET): the file was keyed two ways - 169 of 212 fixtures by team name, while the
+    # centre and match_stats use date|HH:MM|ys:<home>|ys:<away>. 1,546 meetings sat behind keys no consumer builds.
+    # Every join below is on an id; nothing here matches names.
+    idx = centre_indexes(centre, (load('match_stats.json') or {}).get('matches') or [])
+    kept, h2h_key_map, h2h_rekey = rekey_fixtures(kept, idx)
+    print('H2H_REKEY %s' % json.dumps(h2h_rekey, ensure_ascii=False))
     ar_names = {str(t.get('ys_team_id')): t.get('name_ar')
                 for t in (load('crests_by_id.json') or {}).get('teams') or [] if t.get('name_ar')}
     ids = fotmob_ids()
@@ -461,6 +572,8 @@ def main():
             fixtures.append(v)
     fixtures.sort(key=lambda v: (v.get('match_key') or ''))
     counts = file_counts(fixtures, unkeyed, counts)
+    counts['rekey'] = dict(h2h_rekey, name_keyed_unmapped=h2h_rekey.get('unmapped', 0),
+                           canonical=sum(1 for v in fixtures if (v.get('match_key') or '') in idx['keys']))
 
     doc = {
         'schema': 1,
@@ -470,6 +583,9 @@ def main():
         'source': S,
         'counts': counts,
         'unkeyed': unkeyed,
+        # old name-shaped key -> the centre key it now sits under, so a consumer holding the old key resolves
+        # instead of finding nothing. Cumulative: a mapping stays after its row settles.
+        'key_map': dict((old.get('key_map') or {}), **h2h_key_map),
         'fixtures': fixtures,
     }
     print(json.dumps(counts, ensure_ascii=False))

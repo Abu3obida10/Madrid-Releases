@@ -486,12 +486,18 @@ def build_standings(only):
            'source': '365scores web/standings, one GET per competition, Arabic names verbatim',
            'rule': ('keyed by the competition string match_channels uses; a competition whose 365 id did not '
                     'answer with the expected name publishes no rows, only the reason; group rows are grouped, '
-                    'never flattened; rows are never dropped for a missing display field'),
+                    'never flattened; rows are never dropped for a missing display field; `display_ar` on every '
+                    'entry is the name to show (scripts/competition_display.py), the key is the name to match'),
            'competitions': {}}
     for name, cid, expect, why in LINK:
         if only and name not in only:
             continue
+        # Owner 2026-12-08 (parent): the key stays the name the source writes, because it is what the other lanes
+        # match on; the display layer rides beside it. The feed glues a stage onto the competition name with a pipe
+        # that the launcher cannot split, and a competition whose key is that glued string needs one readable name
+        # wherever a screen reads it. A display field beside the key, never a renamed key.
         rec = {'status': None, 'competition_id': cid, 'link_note': why,
+               'display_ar': competition_display.display_ar(name),
                'source_url': STANDINGS % cid, 'fetched_at': None, 'tables': []}
         try:
             d = get(STANDINGS % cid)

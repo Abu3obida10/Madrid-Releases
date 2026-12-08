@@ -29,6 +29,9 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from competition_display import display_ar  # noqa: E402
+
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 LINEUP_DIR = 'lineups'
@@ -724,7 +727,7 @@ def team_page(tid):
             continue
         tr = f.get('tournament') or {}
         hm, aw = (f.get('home') or {}), (f.get('away') or {})
-        upcoming.append({'date': t, 'competition': tr.get('name'), 'stage': tr.get('stage') or None,
+        upcoming.append({'date': t, 'competition': display_ar(tr.get('name')), 'stage': tr.get('stage') or None,
                          'home': hm.get('name'), 'away': aw.get('name'),
                          'is_home': str(hm.get('id')) == str(tid),
                          'match_url': ('https://www.fotmob.com' + f['pageUrl']) if f.get('pageUrl') else None})
@@ -769,8 +772,8 @@ def team_page(tid):
     return {
         'schema': 'team-block/1', 'team_id': int(tid) if str(tid).isdigit() else tid,
         'name_latin': det.get('name'), 'country': home,
-        'league': table.get('league') or det.get('primaryLeagueName'),
-        'league_full': det.get('primaryLeagueName'),
+        'league': display_ar(table.get('league') or det.get('primaryLeagueName')),
+        'league_full': display_ar(det.get('primaryLeagueName')),
         'upcoming': upcoming[:5],
         'next_match': upcoming[0] if upcoming else None,
         'table': {'position': table.get('position'), 'points': table.get('points'), 'played': table.get('played')} if table else None,

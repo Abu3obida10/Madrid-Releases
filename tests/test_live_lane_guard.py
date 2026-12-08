@@ -1,0 +1,42 @@
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
+import live_lane_guard as G
+
+
+class GuardReadsTheClockNotTheFile(unittest.TestCase):
+    """Owner 2026-12-08: the guard used to read `last_poll_utc` and `age_s` out of the served file, so a file that
+    had not been rewritten for five hours went green because it still said `age_s: 1` inside itself."""
+
+    def test_a_fresh_file_passes_even_when_its_own_last_poll_utc_is_ancient(self):
+        # the file was written a minute ago and claims its last poll was five hours ago: the write is what counts
+        ok, msg = G.verdict(60, in_play=True)
+        self.assertTrue(ok, msg)
+
+    def test_a_stale_file_fails_even_when_its_own_last_poll_utc_is_current(self):
+        # the file has not been written for five hours and claims a poll one second ago: still a failure
+        ok, msg = G.verdict(5 * 3600, in_play=True)
+        self.assertFalse(ok, msg)
+        self.assertIn('has not been written', msg)
+
+    def test_a_quiet_lane_standing_still_is_not_a_failure(self):
+        ok, msg = G.verdict(5 * 3600, in_play=False)
+        self.assertTrue(ok, msg)
+
+    def test_an_unreadable_write_time_is_a_failure_not_a_pass(self):
+        ok, msg = G.verdict(None, in_play=False)
+        self.assertFalse(ok, msg)
+
+    def test_the_age_never_comes_from_a_field_inside_the_file(self):
+        # the structural half: no field the document writes about itself may be used as the age
+        src = open(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'live_lane_guard.py'),
+                   encoding='utf8').read()
+        body = src.split('def age_seconds', 1)[1].split('def verdict', 1)[0]
+        for field in ('age_s', 'last_poll_utc', 'generated_utc', 'stale_ms'):
+            self.assertNotIn(field, body, '%s must not be read to decide the age' % field)
+
+
+if __name__ == '__main__':
+    unittest.main()

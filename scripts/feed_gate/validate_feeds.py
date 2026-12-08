@@ -81,6 +81,10 @@ SPECS = {
         "population": "kickoff_passed",
         "max_age_min": 240,
     },
+    # 2026-12-08 05:33 EET (parent 05:31): id_check, counts and id_unverified exist in the file and were in no
+    # schema, so a reader of the contract could not know they were there. id_check is a vocabulary
+    # (verified / stale_team_id / unchecked / no_fixture_ids) and counts is a vocabulary subtree; id_unverified is
+    # the block that names every fixture kept off matches[] for a wrong id, with the page it landed on.
     "match_stats.json": {
         "records": "matches",
         "required": ["match_key", "kickoff_utc", "state"],
@@ -91,8 +95,8 @@ SPECS = {
         # while every counter stayed green, because nothing counted them.
         "key_fields": ["stats", "home_name_ar", "fotmob_match_id", "read_at_utc", "sources_read"],
         "free_text": ["note", "reason"],
-        "enum": {"state", "status", "coverage_window", "fotmob_id_source", "core"},
-        "enum_paths": ["sources"],
+        "enum": {"state", "status", "coverage_window", "fotmob_id_source", "core", "id_check"},
+        "enum_paths": ["sources", "counts"],
         "kickoff_fields": ["kickoff_utc"],
         "max_age_min": 240,
     },

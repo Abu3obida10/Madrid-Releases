@@ -90,10 +90,17 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # Owner 2026-12-08 (parent 15:44 EET): "قاعدة الاسم مينفعش تقفل النشر قبل إن طبقة القنوات تنسخ الاسم ...
         # الفحص اللي بيمنع وهو لسه مش قادر يعدّي = توقف كامل مش جودة." The name rule reports until the lane that
         # owns the rows reaches zero, and so does the kickoff_map rule; each becomes blocking in its own commit.
+        # Owner 2026-12-08 (parent 16:10 EET): the goals ceiling pair left this set - four finished rows with no
+        # goal list were holding the whole stats lane, and a gate that stops good work is worse than the defect it
+        # catches. Both halves moved together because they are one ratchet: with only the up direction reporting,
+        # the stale direction fires the moment the rows are fixed and blocks the publish it was unblocked for.
+        # Return date: the first cycle goals_missing_up reads zero, or 20:00 Africa/Cairo on 2026-12-08.
         self.assertEqual(set(V.FAILING_CHECKS), {'stats_conflict_up', 'stats_conflict_ceiling_stale',
                                                 'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
-                                                'goals_missing_up', 'goals_missing_ceiling_stale',
                                                 'goals_state_absent', 'ok_but_empty'})
+        for check in ('goals_missing_up', 'goals_missing_ceiling_stale'):
+            self.assertIn(check, V.REPORTING_CHECKS)
+            self.assertFalse(V.is_blocking(check), check)
         for check in sorted(V.FAILING_CHECKS):
             self.assertTrue(V.is_blocking(check), check)
         self.assertEqual(set(V.BLOCKING_CHECKS) & set(V.FAILING_CHECKS), set())

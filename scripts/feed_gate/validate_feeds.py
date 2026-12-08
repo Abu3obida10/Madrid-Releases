@@ -500,8 +500,6 @@ FAILING_CHECKS = frozenset({
     "stats_conflict_ceiling_stale",   # fewer than the ceiling: the constant has to come down in this commit
     "score_read_before_end_up",       # a finished row whose score was read before the final whistle: a new one
     "score_read_before_end_ceiling_stale",  # fewer than the recorded number: the ceiling has to come down
-    "goals_missing_up",               # a finished score with no goal list and no reason rose above the ceiling
-    "goals_missing_ceiling_stale",    # fewer than the ceiling: lower it in this commit
     "goals_state_absent",             # a finished row that does not say which kind of absence it carries
 })
 
@@ -550,6 +548,19 @@ REPORTING_CHECKS = frozenset({
     "channel_name_not_centre_name",
     # Same ordering for the kickoff_map rule: report first, block when the count is zero.
     "kickoff_corroborated_one_source",
+    # Owner 2026-12-08 (parent 16:10 EET): "البوابة قاعدة تمنع لين الستاتس من البناء ١١ مرة النهاردة، وده رقم أسوأ
+    # من ٤ صفوف ناقصة جولات. البوابة اللي بتوقف شغل سليم أخطر من العيب اللي بتمسكه." Four finished rows with no goal
+    # list and no reason were holding the whole stats lane at blocking=4.
+    #
+    # Both halves of the ceiling move together, and that is deliberate: the pair is one ratchet. With only
+    # goals_missing_up reporting, the moment the goals lane fixes the rows below GOALS_MISSING_CEILING the other
+    # half (goals_missing_ceiling_stale) fires and blocks the same publish it was just unblocked for.
+    #
+    # RETURN DATE, written here so it is not remembered: the first cycle goals_missing_up reads zero, or 20:00
+    # Africa/Cairo on 2026-12-08, whichever comes first - then both go back to FAILING_CHECKS in their own commit
+    # and the ceiling comes down to the number that is true that evening.
+    "goals_missing_up",
+    "goals_missing_ceiling_stale",
     # Owner 2026-12-08 (parent): "أي فحص بيشتغل لازم يكون له severity مكتوب، وإلا بيبان كأنه ناجح وهو مش شغال."
     # These are emitted by the baseline comparison and by the window and stamp checks and were in neither set, so
     # a green run still listed them in summary.unclassified. Every one of them is non-blocking today - an

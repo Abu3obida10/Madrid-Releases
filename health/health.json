@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-08T22:25:35Z",
- "commit": "cccfe01ad85fbfd2e3080b552b3fd15ca570186f",
+ "generated_at": "2026-12-08T22:28:38Z",
+ "commit": "be91f946558c426fcbe9b0616e36ee5d78f5878f",
  "ref": "main",
  "ok": true,
  "summary": {
@@ -9,19 +9,18 @@
   "files_ok": 14,
   "files_failed": 6,
   "files_absent": 0,
-  "errors": 10,
-  "warnings": 27,
+  "errors": 11,
+  "warnings": 26,
   "regressions": 8,
-  "reports": 32,
+  "reports": 31,
   "blocking": 0,
-  "reporting": 514,
-  "unclassified": [
-   "channel_entry_no_id_allowed"
-  ]
+  "reporting": 516,
+  "unclassified": []
  },
  "reasons": [
   "match_center.json: score_source_url_mismatch - 31 (a row names one site and points at another)",
   "match_center.json: photo - 4 (player photo is not a real http(s) URL or null)",
+  "match_center.json: goals_missing_ceiling_stale - 2 (the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit)",
   "match_stats.json: stats_kickoff_not_the_centre_kickoff - 2 (match_stats kickoff differs from match_center for the same key)",
   "expected_lineups.json: integer_range - 117 (score/minute/shirt is not an integer in range)",
   "expected_lineups.json: lineup_side_missing - 86 (lineup side is empty)",
@@ -33,7 +32,7 @@
   "match_stats.json: REGRESSION metric_worse - empty_stats_section 18.6% -> 26.6% with records 381 -> 444: 1 record(s) that were present and fine are defective now: 2027-01-07|20:00|ys:10260|ys:10261",
   "match_stats.json: REGRESSION metric_worse - stats_conflict_fields 1.3% -> 1.3% with records 381 -> 444: 3 record(s) that were present and fine are defective now: 2026-12-06|13:00|ys:7800|ys:4681, 2026-12-07|17:00|ys:4685|ys:1925, 2026-12-07|20:00|ys:10251|ys:8548",
   "competition_standings.json: REGRESSION record_became_empty - 1 record(s) carried content in the baseline and carry none now: مباراة ودية",
-  "competition_standings.json: REGRESSION metric_worse - competition_without_table 1.2% -> 7.1% with records 85 -> 99: 6 record(s) that were present and fine are defective now: الدوري الإنجليزي | الدرجة الأولى, الدوري التركي الممتاز, الدوري المغربي, الرابطة المحترفة الجزائرية الأولى, تشامبيونز شيب, دوري روشن السعودي",
+  "competition_standings.json: REGRESSION metric_worse - competition_without_table 1.2% -> 6.0% with records 85 -> 100: 5 record(s) that were present and fine are defective now: الدوري الإنجليزي | الدرجة الأولى, الدوري التركي الممتاز, الدوري المغربي, الرابطة المحترفة الجزائرية الأولى, تشامبيونز شيب",
   "match_scorers.json: REGRESSION field_lost_records - scorers carried by 339 -> 329: 13 row(s) are still in the file and no longer carry it: 2026-12-01|18:30|ys:96925|ys:7732, 2026-12-01|19:45|ys:9823|ys:8177, 2026-12-01|20:00|ys:8554|ys:10268, 2026-12-02|15:00|ys:608449|ys:101752, 2026-12-02|19:00|ys:4032|ys:7854, 2026-12-02|19:00|ys:4033|ys:9869 (+7 more) (records 394 -> 415)",
   "match_scorers.json: REGRESSION metric_worse - scorer_name_unknown 0.0% -> 0.0% with records 394 -> 415: 18 record(s) that were present and fine are defective now: 2026-12-05|15:00|ys:8493|ys:10262, 2026-12-05|15:00|ys:9799|ys:8351, 2026-12-05|15:00|ys:9833|ys:10253, 2026-12-06|13:00|ys:1585|ys:4493, 2026-12-06|13:00|ys:316413|ys:102107, 2026-12-06|13:00|ys:9931|ys:9777 (+12 more)",
   "match_scorers.json: REGRESSION metric_worse - scorers_awaiting_parse 2.0% -> 9.4% with records 394 -> 415: 13 record(s) that were present and fine are defective now: 2026-12-01|18:30|ys:96925|ys:7732, 2026-12-01|19:45|ys:9823|ys:8177, 2026-12-01|20:00|ys:8554|ys:10268, 2026-12-02|15:00|ys:608449|ys:101752, 2026-12-02|19:00|ys:4032|ys:7854, 2026-12-02|19:00|ys:4033|ys:9869 (+7 more)",
@@ -57,6 +56,14 @@
    "blocking": false,
    "detail": "player photo is not a real http(s) URL or null",
    "text": "match_center.json: photo - 4 (player photo is not a real http(s) URL or null)"
+  },
+  {
+   "file": "match_center.json",
+   "check": "goals_missing_ceiling_stale",
+   "count": 2,
+   "blocking": false,
+   "detail": "the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit",
+   "text": "match_center.json: goals_missing_ceiling_stale - 2 (the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit)"
   },
   {
    "file": "match_stats.json",
@@ -151,8 +158,8 @@
    "check": "REGRESSION metric_worse",
    "count": 0,
    "blocking": false,
-   "detail": "competition_without_table 1.2% -> 7.1% with records 85 -> 99: 6 record(s) that were present and fine are defective now: الدوري الإنجليزي | الدرجة الأولى, الدوري التركي الممتاز, الدوري المغربي, الرابطة المحترفة الجزائرية الأولى, تشامبيونز شيب, دوري روشن السعودي",
-   "text": "competition_standings.json: REGRESSION metric_worse - competition_without_table 1.2% -> 7.1% with records 85 -> 99: 6 record(s) that were present and fine are defective now: الدوري الإنجليزي | الدرجة الأولى, الدوري التركي الممتاز, الدوري المغربي, الرابطة المحترفة الجزائرية الأولى, تشامبيونز شيب, دوري روشن السعودي"
+   "detail": "competition_without_table 1.2% -> 6.0% with records 85 -> 100: 5 record(s) that were present and fine are defective now: الدوري الإنجليزي | الدرجة الأولى, الدوري التركي الممتاز, الدوري المغربي, الرابطة المحترفة الجزائرية الأولى, تشامبيونز شيب",
+   "text": "competition_standings.json: REGRESSION metric_worse - competition_without_table 1.2% -> 6.0% with records 85 -> 100: 5 record(s) that were present and fine are defective now: الدوري الإنجليزي | الدرجة الأولى, الدوري التركي الممتاز, الدوري المغربي, الرابطة المحترفة الجزائرية الأولى, تشامبيونز شيب"
   },
   {
    "file": "match_scorers.json",
@@ -221,7 +228,7 @@
   },
   {
    "check": "metric_worse",
-   "detail": "competition_without_table 1.2% -> 7.1% with records 85 -> 99: 6 record(s) that were present and fine are defective now: الدوري الإنجليزي | الدرجة الأولى, الدوري التركي الممتاز, الدوري المغربي, الرابطة المحترفة الجزائرية الأولى, تشامبيونز شيب, دوري روشن السعودي",
+   "detail": "competition_without_table 1.2% -> 6.0% with records 85 -> 100: 5 record(s) that were present and fine are defective now: الدوري الإنجليزي | الدرجة الأولى, الدوري التركي الممتاز, الدوري المغربي, الرابطة المحترفة الجزائرية الأولى, تشامبيونز شيب",
    "file": "competition_standings.json"
   },
   {
@@ -307,23 +314,18 @@
    "file": "match_details/index.json"
   },
   {
-   "check": "field_coverage_diluted",
-   "detail": "row_count 65.9% -> 62.4% with records 85 -> 99 and present 56 -> 58: the ratio fell, the count did not",
-   "file": "competition_standings.json"
-  },
-  {
    "check": "field_lost_folded",
-   "detail": "scorers carried by 45 -> 37: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, الدوري الدنماركي الممتاز, الدوري الكرواتي - الدرجة الأولى, تشامبيون شيب, تشامبيونز شيب (+7 more)), so no row left the file",
+   "detail": "scorers carried by 45 -> 41: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, الدوري الدنماركي الممتاز, الدوري الكرواتي - الدرجة الأولى, تشامبيون شيب, تشامبيونز شيب (+3 more)), so no row left the file",
    "file": "competition_scorers.json"
   },
   {
    "check": "field_lost_folded",
-   "detail": "assists carried by 45 -> 37: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, الدوري الدنماركي الممتاز, الدوري الكرواتي - الدرجة الأولى, تشامبيون شيب, تشامبيونز شيب (+7 more)), so no row left the file",
+   "detail": "assists carried by 45 -> 41: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, الدوري الدنماركي الممتاز, الدوري الكرواتي - الدرجة الأولى, تشامبيون شيب, تشامبيونز شيب (+3 more)), so no row left the file",
    "file": "competition_scorers.json"
   },
   {
    "check": "field_lost_folded",
-   "detail": "names_ar carried by 44 -> 37: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, الدوري الدنماركي الممتاز, الدوري الكرواتي - الدرجة الأولى, تشامبيون شيب, تشامبيونز شيب (+7 more)), so no row left the file",
+   "detail": "names_ar carried by 44 -> 41: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, الدوري الدنماركي الممتاز, الدوري الكرواتي - الدرجة الأولى, تشامبيون شيب, تشامبيونز شيب (+3 more)), so no row left the file",
    "file": "competition_scorers.json"
   },
   {
@@ -6883,12 +6885,6 @@
       "2026-12-06|14:30|ys:282396|ys:8346"
      ]
     },
-    "goals_state": {
-     "count": 388,
-     "ratio": 0.9129,
-     "detail": "finished rows carrying a result and a goals_state, with the missing count unchanged against the recorded ceiling",
-     "rows": []
-    },
     "crest_missing_for_team_id": {
      "count": 83,
      "ratio": 0.1449,
@@ -6929,6 +6925,12 @@
        "https://imgs.ysscores.com/player/48/no_player.png"
       ]
      ]
+    },
+    {
+     "check": "goals_missing_ceiling_stale",
+     "count": 2,
+     "detail": "the recorded number of finished rows with no goal list and no reason is 2 and the file carries 0: lower GOALS_MISSING_CEILING in this commit",
+     "sample": []
     },
     {
      "check": "score_source_url_mismatch",
@@ -7065,12 +7067,6 @@
      ]
     },
     {
-     "check": "goals_state",
-     "count": 388,
-     "detail": "finished rows carrying a result and a goals_state, with the missing count unchanged against the recorded ceiling",
-     "sample": []
-    },
-    {
      "check": "crest_missing_for_team_id",
      "count": 83,
      "detail": "team id appears in match_center with no crest row in crests_by_id.json",
@@ -7099,7 +7095,7 @@
    "content": "e8e9b7dac820fd05206e5781b5ca425ea30a2f093290333f8b1241e61f4fdac6",
    "stamp": "2026-12-08T21:40:15Z",
    "stamp_field": "updated_at",
-   "age_minutes": 45.3,
+   "age_minutes": 48.3,
    "coverage_records": 425,
    "content_records": 424,
    "content_fields": {
@@ -7261,7 +7257,7 @@
    "content": "f7f8e40255fe4c5014261ffffffa41d042ee19ec593310c1e13d8e9b64d8d5bd",
    "stamp": "2026-12-08T22:11:59Z",
    "stamp_field": "updated_at",
-   "age_minutes": 13.5,
+   "age_minutes": 16.6,
    "coverage_records": 444,
    "content_records": 444,
    "content_fields": {
@@ -7374,17 +7370,17 @@
     }
    ],
    "bytes": 717305,
-   "sha256": "8a21237a28963fb8d166a16e721bd5cb552522a551eef1790e7c895775a14f7c",
-   "canon": "3adb87a7292f9e77bec54106920dad9a9db2e4e7893ba02e1dcc6045b442bcc4",
-   "source_stamp": "2026-12-08T22:13:10+00:00",
+   "sha256": "50c4309bbf7b00e6d93594b298d1abd5a8b03ad9a6754a2a2ed660b640d483eb",
+   "canon": "ca923f9d6229597dfeda33c8abac48dfa5b5dc3748767e70778a20f3cbd6111c",
+   "source_stamp": "2026-12-08T22:27:49+00:00",
    "merged_keys": 0,
    "stamps": {
-    "generated_at": "2026-12-08T22:13:10+00:00"
+    "generated_at": "2026-12-08T22:27:49+00:00"
    },
    "content": "86a9a24d5a1bd7583edb83de81812b496bde68f2363d3c4d54baa1e8b1818fdc",
-   "stamp": "2026-12-08T22:13:10+00:00",
+   "stamp": "2026-12-08T22:27:49+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 12.4,
+   "age_minutes": 0.8,
    "coverage_records": 328,
    "content_records": 328,
    "content_fields": {
@@ -7440,8 +7436,8 @@
    "content": "a9219b2f3733244ce23f7d2c6d44cee38f8778861ea30dd67a66f18b21026c70",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 2222.0,
-   "age_unproven": 2222,
+   "age_minutes": 2225.0,
+   "age_unproven": 2225,
    "coverage_records": 495,
    "content_records": 495,
    "content_fields": {
@@ -7494,7 +7490,7 @@
    "content": "6bf1460f5be1b622e18b7882824521ce9a31e6b15e87472cafa8d3aefd1c3e09",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 3070.6,
+   "age_minutes": 3073.7,
    "coverage_records": 742,
    "content_records": 742,
    "content_fields": {
@@ -7550,18 +7546,18 @@
    "errors": [],
    "warnings": [],
    "bytes": 2499008,
-   "sha256": "7aba34a8b6c58e719bfdbcc373261cbfc8591b50a0c0e25e3965323bc5c1b4f0",
-   "canon": "d702938fd4fa126a6629bf109cd9c4f5cade0f6a9229e98c85fc6488812ab197",
-   "source_stamp": "2026-12-08T22:22:03Z",
+   "sha256": "6eebe9beb68dc9e80bcfda5df39af81bf3db701dcbdbbf3ee4e749494d184c8b",
+   "canon": "50a23b7a8b9f9a0fc646e0338f7b3bec9b2922485d07f1cc2e44b41fbd7bf77d",
+   "source_stamp": "2026-12-08T22:25:09Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T22:22:03Z",
-    "generated_utc": "2026-12-08T22:22:03.627Z"
+    "updated_at": "2026-12-08T22:25:09Z",
+    "generated_utc": "2026-12-08T22:25:09.696Z"
    },
-   "content": "752772d34b43e98f67ed24a0dbc0412126f82d06a40b987ead2b8346c302830f",
-   "stamp": "2026-12-08T22:22:03Z",
+   "content": "ea90f11d1741f94d87c33250bb934d50c4251946b48c8e4076f9a1ffd6885936",
+   "stamp": "2026-12-08T22:25:09Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3.5,
+   "age_minutes": 3.4,
    "coverage_records": 380,
    "content_records": 203,
    "content_fields": {
@@ -7600,15 +7596,15 @@
    },
    "metrics": {
     "title_truncated": {
-     "count": 8,
-     "ratio": 0.0333,
+     "count": 10,
+     "ratio": 0.0417,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "rows": [
+      "164ceb21869e",
       "04f54ca84e4c",
+      "2a597bb99aca",
       "f0486135f68f",
-      "9be5d02fc828",
-      "b4a08717b002",
-      "40472cb450d6"
+      "9be5d02fc828"
      ]
     }
    },
@@ -7616,12 +7612,20 @@
    "warnings": [
     {
      "check": "title_truncated",
-     "count": 8,
+     "count": 10,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "sample": [
       [
+       "164ceb21869e",
+       "انتصارًا في أول 50 مباراة له بدوري أبطال أوروبا..."
+      ],
+      [
        "04f54ca84e4c",
        "صب المدير الرياضي، وهم: البرتغالي كارلوس فريتاس..."
+      ],
+      [
+       "2a597bb99aca",
+       "لمسافة؟ لا أعلم، ربما أملك ثلاث أو أربع بطاريات..."
       ],
       [
        "f0486135f68f",
@@ -7630,32 +7634,24 @@
       [
        "9be5d02fc828",
        "ت متتالية أمام الاندية الانجليزية في دوري ابطال..."
-      ],
-      [
-       "b4a08717b002",
-       "ثيراً، وأسعى دائماً إلى فعل ما هو الأفضل للفريق..."
-      ],
-      [
-       "40472cb450d6",
-       "ا، ثم يتوجه إلى كفر الشيخ للمبيت في أحد الفنادق..."
       ]
      ]
     }
    ],
-   "bytes": 185423,
-   "sha256": "6ec93c9e74efd32b3706bc78b1605d3da003eebf4c8af56102ac3b45bca05c03",
-   "canon": "59e39b7a5f82209ae05f85886c02a950b9becbd8ec0d2a6f9637e0c71da39bc7",
-   "source_stamp": "2026-12-08T22:21:24Z",
+   "bytes": 185669,
+   "sha256": "498f378dbfa452e31f4e42559169963d90edb4992e2f6b7f651c9fe372360570",
+   "canon": "448b280a27b5731b4768b666ce18767a5fea12cfad54dcb5be128fc34d5699f0",
+   "source_stamp": "2026-12-08T22:24:17Z",
    "merged_keys": 0,
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-08T22:21:24Z",
-    "refreshed_at": "2026-12-08T22:21:24Z"
+    "updated_at": "2026-12-08T22:24:17Z",
+    "refreshed_at": "2026-12-08T22:24:17Z"
    },
-   "content": "f5136d28c6cf279466ba457bc8f57632edd1577e500d6595a001439c20c5c7bd",
-   "stamp": "2026-12-08T22:21:24Z",
+   "content": "793861e2ad65b7b3a51234477ef148d2e0a9067ee376acd8827f66dda5c443c5",
+   "stamp": "2026-12-08T22:24:17Z",
    "stamp_field": "updated_at",
-   "age_minutes": 4.1,
+   "age_minutes": 4.3,
    "coverage_records": 240,
    "content_records": 240,
    "content_fields": {
@@ -7697,18 +7693,18 @@
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "bytes": 997348,
-   "sha256": "197d9402672e3d68aa1ce50d025267a8ab21564bd0496404a719a9a3a360b8c3",
-   "canon": "9004c8019c58d4f8b445b0dac7bd35215529149929c889082db2c11ca7d38253",
-   "source_stamp": "2026-12-08T21:41:12Z",
+   "bytes": 997347,
+   "sha256": "ca22a8dc22634b64064a64a0c942f435359f0c49c3eca290501cc3d27874bb4b",
+   "canon": "d79c0c5c4ac67ae6325485a0141abc0aef60d657e7bbe62ae34bdc5f19688eb4",
+   "source_stamp": "2026-12-08T22:26:01Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T21:41:12Z"
+    "updated_at": "2026-12-08T22:26:01Z"
    },
-   "content": "73a1300bf1c20c6be8a0540f40f4f51d57b6fe60a755e689d9d4f1b4d3d4a099",
-   "stamp": "2026-12-08T21:41:12Z",
+   "content": "26922f472e321ddd925ebdb8f240ed5af73d349af37dbd6d86a37b3640898ff1",
+   "stamp": "2026-12-08T22:26:01Z",
    "stamp_field": "updated_at",
-   "age_minutes": 44.3,
+   "age_minutes": 2.6,
    "coverage_records": 3921,
    "content_records": 3921,
    "content_fields": {
@@ -7763,7 +7759,7 @@
    "content": "de658236d76f921c5abf4cac2032e67e86644b61e2a1371a0c165f0dd1c24302",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1522.8,
+   "age_minutes": 1525.9,
    "coverage_records": 70,
    "content_records": 66,
    "content_fields": {
@@ -7874,7 +7870,7 @@
    "content": "4a7e0f10049754cfc9782248b13424f0b68b673c6186d69de9d0f50195719238",
    "stamp": "2026-12-08T21:44:01Z",
    "stamp_field": "updated_at",
-   "age_minutes": 41.5,
+   "age_minutes": 44.6,
    "coverage_records": 108,
    "content_records": 65,
    "content_fields": {
@@ -8163,7 +8159,7 @@
    "content": "39371b811fbbc3c061d6748496602670911c83d422b004e00add9403efd95c96",
    "stamp": "2026-12-08T22:10:51Z",
    "stamp_field": "updated_at",
-   "age_minutes": 14.7,
+   "age_minutes": 17.7,
    "coverage_records": 916,
    "content_records": 916,
    "content_fields": {
@@ -8192,35 +8188,35 @@
   "competition_standings.json": {
    "file": "competition_standings.json",
    "status": "ok",
-   "records": 99,
-   "complete": 93,
+   "records": 100,
+   "complete": 95,
    "partial": 0,
    "empty": 0,
    "fields": {
     "tables": {
-     "present": 56,
-     "ratio": 0.6022
+     "present": 58,
+     "ratio": 0.6105
     },
     "published_table": {
-     "present": 56,
-     "ratio": 0.6022
+     "present": 58,
+     "ratio": 0.6105
     },
     "row_count": {
-     "present": 58,
-     "ratio": 0.6237
+     "present": 60,
+     "ratio": 0.6316
     }
    },
    "metrics": {
     "competition_without_table": {
-     "count": 7,
-     "ratio": 0.0707,
+     "count": 6,
+     "ratio": 0.06,
      "detail": "competition published no table and no reason it should have",
      "rows": [
       "الدوري الإنجليزي | الدرجة الأولى",
       "تشامبيونز شيب",
-      "دوري روشن السعودي",
       "كأس عاصمة مصر",
-      "الدوري التركي الممتاز"
+      "الدوري التركي الممتاز",
+      "الدوري المغربي"
      ]
     }
    },
@@ -8228,7 +8224,7 @@
    "warnings": [
     {
      "check": "competition_without_table",
-     "count": 7,
+     "count": 6,
      "detail": "competition published no table and no reason it should have",
      "sample": [
       [
@@ -8240,38 +8236,38 @@
        "alias"
       ],
       [
-       "دوري روشن السعودي",
-       "alias"
-      ],
-      [
        "كأس عاصمة مصر",
        "no_competition"
       ],
       [
        "الدوري التركي الممتاز",
        "alias"
+      ],
+      [
+       "الدوري المغربي",
+       "alias"
       ]
      ]
     }
    ],
-   "bytes": 738080,
-   "sha256": "7878c65934690c55a1b893275b3ca02d05c9bba8a8b155a033aa8ea5646bb1d3",
-   "canon": "f9a31615b77f1889ec9a4816e477de6080c10a13f4b3610bb0916d40400b4b41",
-   "source_stamp": "2026-12-08T21:41:12Z",
+   "bytes": 754948,
+   "sha256": "13b8d3fcb8e6d64986e147569eb21487fd7ec4310f797acb639af5db4322d442",
+   "canon": "075996ab349d879c0bbf34d9bf89fbfe60c91c9bdfe603c32388a618d18c7595",
+   "source_stamp": "2026-12-08T22:26:01Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T21:41:12Z"
+    "updated_at": "2026-12-08T22:26:01Z"
    },
-   "content": "6e06f7d5c43dd708f00e944e7c28a87f6d4e056f4bb82b84fdcb15793d1b7db2",
-   "stamp": "2026-12-08T21:41:12Z",
+   "content": "094268ea9993f0efb680f010f302ca6adedeadaf7fc6af802e10bb73cef439f1",
+   "stamp": "2026-12-08T22:26:01Z",
    "stamp_field": "updated_at",
-   "age_minutes": 44.3,
-   "coverage_records": 93,
-   "content_records": 58,
+   "age_minutes": 2.6,
+   "coverage_records": 95,
+   "content_records": 60,
    "content_fields": {
-    "tables": 56,
-    "published_table": 56,
-    "row_count": 58
+    "tables": 58,
+    "published_table": 58,
+    "row_count": 60
    },
    "complete_ratio": 1.0,
    "photos": {
@@ -8282,33 +8278,33 @@
     "checked": 10,
     "ok": 10
    },
-   "standing_rows": 1270
+   "standing_rows": 1308
   },
   "competition_scorers.json": {
    "file": "competition_scorers.json",
    "status": "ok",
    "records": 54,
-   "complete": 37,
+   "complete": 41,
    "partial": 4,
    "empty": 0,
    "fields": {
     "scorers": {
-     "present": 37,
-     "ratio": 0.9024
+     "present": 41,
+     "ratio": 0.9111
     },
     "assists": {
-     "present": 37,
-     "ratio": 0.9024
+     "present": 41,
+     "ratio": 0.9111
     },
     "names_ar": {
-     "present": 41,
+     "present": 45,
      "ratio": 1.0
     }
    },
    "metrics": {
     "scorer_photo_missing": {
-     "count": 120,
-     "ratio": 0.0891,
+     "count": 160,
+     "ratio": 0.1062,
      "detail": "scorer row carries no photo (the list draws a blank)",
      "rows": []
     }
@@ -8317,33 +8313,33 @@
    "warnings": [
     {
      "check": "scorer_photo_missing",
-     "count": 120,
+     "count": 160,
      "detail": "scorer row carries no photo (the list draws a blank)",
      "sample": []
     }
    ],
-   "bytes": 604140,
-   "sha256": "72ebda810ecd4eecaf01f84472cf4fefb17cd211c82a098cb69c78ec021ef9d3",
-   "canon": "6c0a0385c29858f1c85e8d6d8c78bec08d74cc6526f92ab213df6b55de46d8c4",
-   "source_stamp": "2026-12-08T21:42:54Z",
+   "bytes": 661227,
+   "sha256": "8073467a7869615836f49161748d7e239732e6814385f841f07709260efe1a95",
+   "canon": "38e8ade352ad27847ef1bfef21bfb1143939296ca32fef759b22b2b9b7aa7377",
+   "source_stamp": "2026-12-08T22:27:45Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T21:42:54Z"
+    "updated_at": "2026-12-08T22:27:45Z"
    },
-   "content": "8fac173a000d3284c6c323ee2f213c1ad9ad6b714842f0af910dd2c95394d47a",
-   "stamp": "2026-12-08T21:42:54Z",
+   "content": "99e60d16f93f92b358391be59ab41692f6569b6fc5f353c4d9bb8fd76127f94b",
+   "stamp": "2026-12-08T22:27:45Z",
    "stamp_field": "updated_at",
-   "age_minutes": 42.6,
-   "coverage_records": 41,
-   "content_records": 38,
+   "age_minutes": 0.8,
+   "coverage_records": 45,
+   "content_records": 42,
    "content_fields": {
-    "scorers": 37,
-    "assists": 37,
-    "names_ar": 37
+    "scorers": 41,
+    "assists": 41,
+    "names_ar": 41
    },
-   "complete_ratio": 0.9024,
+   "complete_ratio": 0.9111,
    "photos": {
-    "checked": 1227,
+    "checked": 1347,
     "bad": 0
    },
    "crest_sample": {
@@ -8351,7 +8347,7 @@
     "ok": 0,
     "note": "skipped"
    },
-   "scorer_lists": 74
+   "scorer_lists": 82
   },
   "satellites.json": {
    "file": "satellites.json",
@@ -8388,8 +8384,8 @@
    "content": "818ce2224b123a5e4a80838eaef632ad2470ed483c0df9f17c5b0608e1fda08f",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 3070.6,
-   "age_unproven": 3071,
+   "age_minutes": 3073.7,
+   "age_unproven": 3074,
    "coverage_records": 35,
    "content_records": 35,
    "content_fields": {
@@ -8627,7 +8623,7 @@
    "content": "9d026aa257d7d1032cb6134e6048eb8f25894785517616b3ec68737af06cf0c1",
    "stamp": "2026-12-08T21:33:31Z",
    "stamp_field": "updated_at",
-   "age_minutes": 52.0,
+   "age_minutes": 55.1,
    "coverage_records": 415,
    "content_records": 387,
    "content_fields": {

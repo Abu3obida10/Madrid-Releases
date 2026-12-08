@@ -40,6 +40,7 @@ import tempfile
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -649,6 +650,24 @@ GRAPHIC_DIGIT_MAX = 99        # a shirt number, not a scoreline
 TESS = shutil.which('tesseract')
 
 
+# ---- the article behind a headline (Owner 2026-12-08, parent) ----
+# «الخبر ينزل كامل». Measured on the served file 2026-12-08 10:19Z: 109 of 167 items carried no body and all 58
+# that did came from a Telegram channel, because a feed row is a headline and the article is the story. Four of
+# the twelve desks hand us the publisher's own link, so the body is one request away: youm7 23, aawsat 2,
+# almountakhab 1 = 26 items. The other eight hand us a news.google.com link whose page carries no publisher href
+# (measured the same hour: 70 hrefs, 0 outside Google), so those stay headline-only until that route exists.
+# A container guessed off the page would put the site's menu and its related links on the strip as the story,
+# which is worse than the headline alone - so an unknown desk is counted, never attempted.
+ARTICLE_CONTAINERS = (
+    ('youm7.com', 'id="articleBody"'),
+    ('aawsat.com', 'entry-article-inner'),
+    ('almountakhab.com', 'class="article-body"'),
+)
+ARTICLE_MAX_PER_BUILD = 10    # a cap so the first build after this lands cannot stall; the carry keeps what it got
+ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
+ARTICLE_PARA_MIN = 60         # a paragraph shorter than this is a caption, a credit or a button
+
+
 def _graphic_tools():
     """(Image, ImageOps) when Pillow is importable, else (None, None).
 
@@ -725,6 +744,49 @@ def post_image_url(html):
         if u.startswith('http'):
             return u
     return None
+
+
+def article_body(url, title, counter=None):
+    """The article's own text from the publisher's page, or None.
+
+    Owner 2026-12-08 (parent): only a desk whose article container we know is read. Measured the same day: youm7
+    answers with 10 paragraphs inside id="articleBody", aawsat 21 inside entry-article-inner (its first <p> is
+    the headline), almountakhab 16 inside class="article-body".
+    """
+    import html as _html
+    c = counter if counter is not None else {}
+    host = (urllib.parse.urlsplit(url or '').netloc or '').lower()
+    if host.startswith('www.'):
+        host = host[4:]
+    marker = next((m for h, m in ARTICLE_CONTAINERS if host == h or host.endswith('.' + h)), None)
+    if not marker:
+        c['unknown_desk'] = c.get('unknown_desk', 0) + 1
+        return None
+    try:
+        page = get(url)
+    except Exception:
+        c['errors'] = c.get('errors', 0) + 1
+        return None
+    at = page.find(marker)
+    if at < 0:
+        c['no_container'] = c.get('no_container', 0) + 1
+        return None
+    head = norm(title or '')
+    paras = []
+    for raw in re.findall(r'<p[^>]*>(.*?)</p>', page[at:at + 60000], re.S):
+        text = re.sub(r'\s+', ' ', TAG.sub(' ', _html.unescape(raw))).strip()
+        if len(text) < ARTICLE_PARA_MIN:
+            continue
+        # the container opens with the headline itself (measured on aawsat), and the strip already prints the
+        # title above the body, so the same line is not stored twice
+        if head and norm(text).startswith(head[:40]):
+            continue
+        paras.append(text)
+    body = ' '.join(paras).strip()
+    if len(body) <= len(title or '') + 20:
+        c['too_short'] = c.get('too_short', 0) + 1
+        return None
+    return body[:ARTICLE_BODY_MAX]
 
 
 def _ocr_tsv(image_path, psm, workdir):
@@ -1573,7 +1635,7 @@ def feed_source_row(src, h, stats=None, known_row=None):
 
 
 def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
-          videos=None, stats=None, graphic=None, names_ar=None):
+          videos=None, stats=None, graphic=None, names_ar=None, articles=None):
     """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}.
 
     feeds: [{'name', 'publish', 'rows': [(published_at, text, url)]}] - the second layer, already fetched.
@@ -1713,7 +1775,17 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if len(key) < 12:
                 continue
             iid = item_id(title)
-            items.append({'id': iid, 'title_ar': title, 'published_at': at, 'source': name, 'url': url})
+            item = {'id': iid, 'title_ar': title, 'published_at': at, 'source': name, 'url': url}
+            # Owner 2026-12-08 (parent): this desk handed us the publisher's own link, so the story is one
+            # request away. Only a new line is fetched, and only inside the cap: a carried item keeps the body
+            # it already has, so a busy window costs one fetch per story rather than one per build.
+            if articles is not None and url and articles.get('attempted', 0) < ARTICLE_MAX_PER_BUILD:
+                articles['attempted'] = articles.get('attempted', 0) + 1
+                body = article_body(url, title, articles)
+                if body:
+                    item['body_ar'] = body
+                    articles['with_body'] = articles.get('with_body', 0) + 1
+            items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
     order = {it['id']: i for i, it in enumerate(items)}
     items.sort(key=lambda it: it['published_at'], reverse=True)
@@ -2039,6 +2111,10 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # attempted/skipped_no_tool say whether it ran at all, players/numbers/mapped_ar say how much of a
             # graphic was actually read.
             'graphic': (stats or {}).get('graphic') or {},
+            # Owner 2026-12-08 (parent): the same rule as the graphic - a body fetch that does nothing must say
+            # so. attempted/with_body are the two numbers; unknown_desk is the Google-News eight, counted here
+            # rather than passed over in silence.
+            'articles': (stats or {}).get('articles') or {},
             # Owner 2026-12-07 (parent): what the clip filter removed this run, and the category it removed
             # it under, so a file that got thinner has a stated reason instead of a quiet one. A drop inside
             # the carry-forward counts here too.
@@ -2134,13 +2210,16 @@ def main(argv):
     clips, videos, stats = {}, {}, {}
     graphic = {}
     stats['graphic'] = graphic
+    articles = {}
+    stats['articles'] = articles
     names_ar = load_names_ar()
     prev_items, carried_videos = drop_carried_videos(prev_items, video_cache)
     for name, n in carried_videos.items():
         videos[name] = videos.get(name, 0) + n
     save_video_cache(video_cache)
     items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources,
-                             clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar)
+                             clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar,
+                             articles=articles)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
         per[name]['clips_dropped'] = clips.get(name, 0)

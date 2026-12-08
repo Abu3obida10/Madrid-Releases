@@ -1,0 +1,159 @@
+"""A feed row is a headline; the article behind it is the story.
+
+Owner 2026-12-08 (parent): «الخبر ينزل كامل». Measured on the served file at 10:19Z: 109 of 167 items carried no
+`body_ar`, and all 58 that did came from a Telegram channel, because only the channel loop ever set one.
+
+The contract these tests hold:
+  * a desk whose article container we know is read, and the story is stored in `body_ar`;
+  * the headline the container repeats at its top is not stored twice - the strip prints it above the body;
+  * a desk we do not know the container for is counted, never attempted: a guessed selector would put the site's
+    menu and related links on the strip as the story;
+  * the Google-News eight are counted as `unknown_desk`, so the number that cannot be fetched is a number and not
+    a silence;
+  * the body is capped at the same ceiling the Telegram body already has, and a body no longer than its own
+    headline is not stored at all.
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import build_news_ticker as B  # noqa: E402
+
+TITLE = 'أعضاء الزمالك يتوافدون على النادى للمشاركة فى الجمعية العمومية.. صور'
+P1 = 'توافد أعضاء الجمعية العمومية لنادي الزمالك على مقر النادي، اليوم الثلاثاء، للمشاركة في أعمال الجمعية العمومية العادية، والإدلاء بأصواتهم في الانتخابات.'
+P2 = 'وكانت اللجنة المشرفة على الجمعية العمومية أعلنت فتح باب التسجيل في التاسعة صباحا، على أن يستمر حتى السابعة مساء، وسط تنظيم لإجراءات التصويت.'
+
+YOUM7 = '<html><body><div class="articleHeader">%s</div><div id="articleBody"><p>%s</p><p>%s</p></div></body></html>' % (
+    TITLE, P1, P2)
+AWSAT = '<html><div class="entry-article-inner"><p>%s</p><p>%s</p></div></html>' % (TITLE, P1)
+GOOGLE = 'https://news.google.com/rss/articles/CBMiABC?oc=5'
+
+
+def with_page(page):
+    """article_body() reads through B.get; the page is handed in, so no test reaches the network."""
+    return lambda url: page
+
+
+class ArticleBodyTest(unittest.TestCase):
+    def setUp(self):
+        self._get = B.get
+
+    def tearDown(self):
+        B.get = self._get
+
+    def test_the_story_behind_a_youm7_headline_is_stored(self):
+        B.get = with_page(YOUM7)
+        c = {}
+        body = B.article_body('https://www.youm7.com/story/2026/12/8/x/7647507', TITLE, c)
+        self.assertIn(P1, body)
+        self.assertIn(P2, body)
+        self.assertEqual(c.get('with_body', 0), 0)  # the caller counts it, not the reader
+        self.assertNotIn('errors', c)
+
+    def test_the_headline_the_container_repeats_is_not_stored_twice(self):
+        B.get = with_page(AWSAT)
+        body = B.article_body('https://aawsat.com/node/5350401', TITLE)
+        self.assertIn(P1, body)
+        self.assertFalse(body.startswith(TITLE), body[:80])
+
+    def test_a_desk_we_do_not_know_the_container_for_is_counted_not_read(self):
+        def boom(url):
+            raise AssertionError('an unknown desk must not be fetched at all')
+        B.get = boom
+        c = {}
+        self.assertIsNone(B.article_body(GOOGLE, TITLE, c))
+        self.assertEqual(c.get('unknown_desk'), 1)
+
+    def test_a_page_that_moved_its_container_is_counted(self):
+        B.get = with_page('<html><div class="somewhere-else"><p>%s</p></div></html>' % P1)
+        c = {}
+        self.assertIsNone(B.article_body('https://www.youm7.com/story/2026/12/8/x/1', TITLE, c))
+        self.assertEqual(c.get('no_container'), 1)
+
+    def test_a_body_no_longer_than_its_own_headline_is_not_a_body(self):
+        B.get = with_page('<html><div id="articleBody"><p>%s</p></div></html>' % TITLE)
+        c = {}
+        self.assertIsNone(B.article_body('https://www.youm7.com/story/2026/12/8/x/1', TITLE, c))
+        self.assertEqual(c.get('too_short'), 1)
+
+    def test_the_body_is_capped_at_the_telegram_ceiling(self):
+        long_para = ' '.join([P1] * 40)
+        B.get = with_page('<html><div id="articleBody"><p>%s</p></div></html>' % long_para)
+        body = B.article_body('https://www.youm7.com/story/2026/12/8/x/1', TITLE)
+        self.assertEqual(len(body), B.ARTICLE_BODY_MAX)
+
+    def test_a_short_paragraph_is_a_credit_not_the_story(self):
+        B.get = with_page('<html><div id="articleBody"><p>صورة أرشيفية</p><p>%s</p></div></html>' % P1)
+        body = B.article_body('https://www.youm7.com/story/2026/12/8/x/1', TITLE)
+        self.assertEqual(body, P1)
+
+    def test_the_four_desks_we_read_are_the_ones_with_a_publisher_link(self):
+        hosts = [h for h, _ in B.ARTICLE_CONTAINERS]
+        self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'youm7.com'])
+
+
+class ArticleInTheBuildTest(unittest.TestCase):
+    """The build stores the body on the row, and says how many it tried - the same rule as the graphic."""
+
+    NOW = B.dt.datetime(2026, 12, 8, 11, 0, tzinfo=B.dt.timezone.utc)
+
+    def setUp(self):
+        self._get = B.get
+        B.get = with_page(YOUM7)
+
+    def tearDown(self):
+        B.get = self._get
+
+    def _feeds(self, url):
+        at = '2026-12-08T10:30:00Z'
+        return [{'name': 'youm7_sport', 'publish': True, 'filter_sport': False,
+                 'rows': [(at, TITLE, url, False)]}]
+
+    def test_a_publisher_link_gets_a_body(self):
+        articles = {}
+        items, _ = B.build({}, self.NOW, feeds=self._feeds('https://www.youm7.com/story/2026/12/8/x/7647507'),
+                           articles=articles)
+        self.assertEqual(len(items), 1)
+        self.assertIn(P1, items[0]['body_ar'])
+        self.assertEqual(articles.get('attempted'), 1)
+        self.assertEqual(articles.get('with_body'), 1)
+
+    def test_a_google_link_is_counted_and_stored_without_one(self):
+        articles = {}
+        items, _ = B.build({}, self.NOW, feeds=self._feeds(GOOGLE), articles=articles)
+        self.assertEqual(len(items), 1)
+        self.assertNotIn('body_ar', items[0])
+        self.assertEqual(articles.get('unknown_desk'), 1)
+
+    def test_no_caller_no_fetch(self):
+        items, _ = B.build({}, self.NOW, feeds=self._feeds('https://www.youm7.com/story/2026/12/8/x/7647507'))
+        self.assertEqual(len(items), 1)
+        self.assertNotIn('body_ar', items[0])
+
+    def test_the_cap_stops_the_eleventh_fetch(self):
+        at = '2026-12-08T10:30:00Z'
+        rows = [(at, '%s %d' % (TITLE, i), 'https://www.youm7.com/story/2026/12/8/x/%d' % i, False)
+                for i in range(B.ARTICLE_MAX_PER_BUILD + 3)]
+        articles = {}
+        items, _ = B.build({}, self.NOW, feeds=[{'name': 'youm7_sport', 'publish': True,
+                                                'filter_sport': False, 'rows': rows}], articles=articles)
+        self.assertEqual(articles.get('attempted'), B.ARTICLE_MAX_PER_BUILD)
+        self.assertEqual(sum(1 for it in items if it.get('body_ar')), B.ARTICLE_MAX_PER_BUILD)
+
+
+class ArticlesAreReportedTest(unittest.TestCase):
+    def test_the_health_block_carries_the_article_numbers(self):
+        stats = {'articles': {'attempted': 9, 'with_body': 7, 'unknown_desk': 12}}
+        block = B.source_health_block(B.dt.datetime(2026, 12, 8, 11, 45, tzinfo=B.dt.timezone.utc),
+                                      {}, {}, [], {}, {}, stats)
+        self.assertEqual(block['articles'], {'attempted': 9, 'with_body': 7, 'unknown_desk': 12})
+
+    def test_an_empty_counter_is_still_a_field(self):
+        block = B.source_health_block(B.dt.datetime(2026, 12, 8, 11, 45, tzinfo=B.dt.timezone.utc),
+                                      {}, {}, [], {}, {}, {})
+        self.assertEqual(block['articles'], {})
+
+
+if __name__ == '__main__':
+    unittest.main()

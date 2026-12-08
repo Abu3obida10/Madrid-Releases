@@ -100,6 +100,8 @@ def coach_route_is_match_page(kind):
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36'
 GAME_365_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=27'
                 '&timezoneName=Africa/Cairo&userCountryId=63&gameId=%s')
+# A name is written into `name_ar` or `name_latin` by the script it is actually in, not by which field had room.
+ARABIC_TEXT = re.compile('[\u0600-\u06FF]')
 
 
 def name_close(a, b):
@@ -193,14 +195,49 @@ def fill_from_365(doc, game, game_id):
         absent.pop('venue', None)
         absent['venue.name_latin'] = 'the source carries an Arabic name and a url slug only, no Latin name'
         absent['venue.city'] = 'the source gives a country id and code, not the city'
-    offs = [o for o in (g.get('officials') or []) if o.get('name')]
-    if not doc.get('referee') and offs:
-        doc['referee'] = {'name_ar': None, 'name_ar_source': 'missing', 'name_latin': offs[0]['name'],
-                          'provenance': {'name_latin': pv(S_365, url, read)},
-                          'sources': [{'source': S_365, 'source_url': url, 'read_at_utc': read}]}
+    offs = [o for o in (g.get('officials') or []) if str(o.get('name') or '').strip()]
+    if offs:
+        # Owner 2026-12-08 (parent 12:03): 365 answers in the language of the request, and for a fixture near
+        # kickoff it states the referee in Arabic under `officials`. The name was written into `name_latin`
+        # whatever script it was in, with the fixed sentence "the source gives the referee in Latin script only"
+        # beside it - a value in the wrong field and a sentence that was not true. The script decides the field
+        # now, the sentence says what the source actually did, and a block another source already opened is
+        # filled field by field instead of being skipped whole.
+        name = str(offs[0]['name']).strip()
+        blk = doc.get('referee')
+        if not isinstance(blk, dict):
+            blk = {}
+            doc['referee'] = blk
+        prov = dict(blk.get('provenance') or {})
+        if not (blk.get('sources') or []):
+            blk['sources'] = [{'source': S_365, 'source_url': url, 'read_at_utc': read}]
+        if ARABIC_TEXT.search(name):
+            if not blk.get('name_ar'):
+                blk['name_ar'] = name
+                blk['name_ar_source'] = 'source'
+                prov['name_ar'] = pv(S_365, url, read)
+                absent.pop('referee.name_ar', None)
+            if not blk.get('name_latin'):
+                # The screen reads `name_latin`. The source states no Latin spelling, so the Arabic name is carried
+                # there unchanged and marked with the script it is in, rather than leaving the referee off the
+                # screen for the sake of a field name. Nothing is invented: it is the text the page printed.
+                blk['name_latin'] = name
+                blk['name_latin_script'] = 'ar'
+                prov['name_latin'] = pv(S_365, url, read)
+                absent.pop('referee.name_latin', None)
+        else:
+            if not blk.get('name_latin'):
+                blk['name_latin'] = name
+                prov['name_latin'] = pv(S_365, url, read)
+                absent.pop('referee.name_latin', None)
+            if not blk.get('name_ar'):
+                blk['name_ar'] = None
+                blk['name_ar_source'] = 'missing'
+                absent['referee.name_ar'] = ('the source gives the referee in Latin script only; '
+                                             'no Arabic name is invented')
+        if prov:
+            blk['provenance'] = prov
         absent.pop('referee', None)
-        absent['referee.name_ar'] = ('the source gives the referee in Latin script only; '
-                                     'no Arabic name is invented')
     if g.get('statusText'):
         doc['status_365'] = dict(pv(S_365, url, read), value=g['statusText'])
         if g.get('statusId') is not None:
@@ -534,6 +571,13 @@ def stop_reason(field, absent, reads):
     if state == 'removed_unwitnessed':
         return ('an earlier build published %s; no page read this cycle states it (read: %s), and this build '
                 'did not witness the removal' % (field, read_txt))
+    if state == 'no_team_id':
+        return ('no FotMob team id is recorded for either side of this fixture, so no page can state %s' % field)
+    if state == 'no_team_page':
+        return ('the team page that states %s has not been fetched for either side of this fixture (read: %s)'
+                % (field, read_txt))
+    if state == 'team_page_without_form':
+        return 'the team page was read this cycle and carries no %s (read: %s)' % (field, read_txt)
     if state == 'probed_empty':
         return 'the page that states %s was read this cycle and did not carry it (read: %s)' % (field, read_txt)
     if state == 'not_probed':
@@ -567,6 +611,19 @@ def strip_build_stamps(doc):
         for f in [k for k in absent if is_a_build_stamp(k)]:
             absent.pop(f)
             removed += 1
+    # Owner 2026-12-08 (parent 11:58): the gate counted 255 rows whose `dropped.fields` still names `written_at`
+    # and reported each as "no state recorded" - a field the previous build published and the row cannot account
+    # for. The stamp had been taken out of `stopped.fields` and `absent` and left in the third list that carries
+    # field names. A stamp is never a field in any of the three.
+    dropped = doc.get('dropped')
+    if isinstance(dropped, dict):
+        named = dropped.get('fields') or []
+        kept = [f for f in named if not is_a_build_stamp(f)]
+        removed += len(named) - len(kept)
+        if kept:
+            dropped['fields'] = kept
+        else:
+            doc.pop('dropped', None)
     return removed
 
 
@@ -1684,6 +1741,24 @@ def apply_ys_citation_reads(block, reads):
     return block, {'proven': proven, 'dropped': dropped}
 
 
+def form_absent_reason(home_id, away_id, team_blocks):
+    """Why a fixture has no form, in whichever of the three states is true.
+
+    Owner 2026-12-08 (parent 11:53): `no_source` carried three different situations - the centre records no FotMob
+    team id for either side, the id has no team page fetched, and the page was read and carries no form. One token
+    for three states is why the real gap (12 fixtures) could not be told apart from the structural one (219
+    fixtures whose teams have no id at all). Each state now says which one it is, so a reader can count them apart
+    instead of reading one number that means three things.
+    """
+    ids = [str(t) for t in (home_id, away_id) if t]
+    if not ids:
+        return 'no_team_id'
+    blocks = [team_blocks.get(t) for t in ids]
+    if not any(isinstance(b, dict) for b in blocks):
+        return 'no_team_page'
+    return 'team_page_without_form'
+
+
 def absent_reason(read_now, can_state=True, probed=False):
     """Why a field is absent, told by the source that owns the field rather than by the fixture.
 
@@ -1713,7 +1788,9 @@ def absent_reason(read_now, can_state=True, probed=False):
 # checked_absent is a coverage statement: the row says a source-grounded reason the field cannot be shown.
 # held_by_stop is not one of these: this build proved the field and did not publish it, so it counts as missing.
 CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'not_played',
-                          'cited_page_is_another_match', 'not_read_this_cycle')
+                          'cited_page_is_another_match', 'not_read_this_cycle',
+                          # Owner 2026-12-08 (parent 11:53): form's three states, split out of `no_source`.
+                          'no_team_id', 'no_team_page', 'team_page_without_form')
 
 
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
@@ -1822,6 +1899,25 @@ def refuse_unwitnessed_return(doc, prev_row, prev_doc):
     return refused
 
 
+def path_carries_value(doc, path):
+    """Whether a dotted path names a value the document carries - `field_path_resolves`, but an empty string, an
+    empty list and an empty dict are not a value."""
+    node = doc
+    for part in str(path).split('.'):
+        if isinstance(node, dict):
+            if part not in node:
+                return False
+            node = node[part]
+        elif isinstance(node, list):
+            try:
+                node = node[int(part)]
+            except (ValueError, IndexError, TypeError):
+                return False
+        else:
+            return False
+    return node not in (None, '', [], {})
+
+
 def stale_absent_dropped(doc, absent):
     """Remove a missing-reason for a field that carries a value, and say on the row that it went.
 
@@ -1836,6 +1932,23 @@ def stale_absent_dropped(doc, absent):
     gone = {}
     for f in HAS_FIELDS:
         if doc.get(f) and (absent or {}).get(f):
+            gone[f] = absent.pop(f)
+    # Owner 2026-12-08 (parent 12:03): the loop above read only the eight top-level block names, so a reason at a
+    # nested path stood beside the value it denied - `referee.name_latin`, `status_365.value`,
+    # `venue.country_code`. On the 09:10 file 174 documents carried both at the same path, 21 of them on a fixture
+    # inside the live window. Every key in the map is now checked at its own path. The roots below are records of
+    # what this build did or why a block was withheld, not values a page states, and `first_read` is a build stamp
+    # the parent is still deciding about: none of them is touched here.
+    for f in sorted((absent or {}).keys()):
+        if f in gone or not (absent or {}).get(f):
+            continue
+        root = str(f).split('.')[0]
+        if root in NESTED_META or root in BUILD_METADATA:
+            continue
+        if root in ('absent_dropped', 'stats_withheld', 'unwitnessed_return_refused', 'first_read',
+                    'goals_merged', 'legacy_keys'):
+            continue
+        if path_carries_value(doc, f):
             gone[f] = absent.pop(f)
     if gone:
         doc['absent_dropped'] = dict(doc.get('absent_dropped') or {}, **gone)
@@ -2558,7 +2671,10 @@ def main():
             if doc.get(fname):
                 pub[fname]['pages_with'] += 1
             else:
-                doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname), probed)
+                if fname == 'form':
+                    doc['absent'][fname] = form_absent_reason(_hid, _aid, team_blocks)
+                else:
+                    doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname), probed)
         if goals_absent_reason:
             doc['absent']['goals'] = goals_absent_reason
         if not doc.get('h2h'):

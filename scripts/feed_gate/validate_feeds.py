@@ -629,7 +629,12 @@ def add_metric(res, check, count, total, detail, sample=None):
 #
 # These three states are not corrections: each says the value may well exist and the build could not get it, so a
 # value that was published before and is gone now is a loss whatever the row calls it.
-UNKNOWN_STATES = ("probed_empty", "not_probed", "no_source")
+# Owner 2026-12-08 (parent 11:58): the details builder split `no_source` for form into its three real states -
+# no team id at all, an id with no team page fetched, and a page read that carries no form. Each is the same kind
+# of event as `no_source` was, so each belongs here; without them the row reads "no written reason" instead of the
+# loss it is.
+UNKNOWN_STATES = ("probed_empty", "not_probed", "no_source",
+                  "no_team_id", "no_team_page", "team_page_without_form")
 
 # A state that is itself the explanation: `source_wrong_match` says the value was read from a page filed under
 # another fixture and removed on purpose, so a row carrying it is accounted for even with no sentence beside it

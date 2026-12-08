@@ -1216,3 +1216,119 @@ class AStoppedDocumentSaysItIsStopped(unittest.TestCase):
         fixed = {'stats': {}}
         b.keep_stop_on_corrected_doc(fixed, {'absent': {}})
         self.assertEqual(fixed, {'stats': {}})
+
+
+class FormSaysWhichOfThreeStatesItIsIn(unittest.TestCase):
+    """Owner 2026-12-08 (parent 11:53): `no_source` carried three different states - no team id at all, an id with
+    no team page fetched, and a page read that carries no form - so the real gap (12 fixtures) could not be counted
+    apart from the structural one (219 fixtures whose teams have no id).
+    """
+
+    def test_no_team_id_at_all(self):
+        self.assertEqual(b.form_absent_reason('', '', {}), 'no_team_id')
+
+    def test_an_id_with_no_team_page(self):
+        self.assertEqual(b.form_absent_reason('103017', '', {}), 'no_team_page')
+
+    def test_a_team_page_that_was_read_and_carries_no_form(self):
+        blocks = {'103017': {'name_latin': 'Petrojet-Suez'}}
+        self.assertEqual(b.form_absent_reason('103017', '316504', blocks), 'team_page_without_form')
+
+    def test_one_side_with_a_page_is_enough_to_say_the_page_was_read(self):
+        blocks = {'316504': {'name_latin': 'Abo Qir Semad'}}
+        self.assertEqual(b.form_absent_reason('103017', '316504', blocks), 'team_page_without_form')
+
+    def test_the_three_states_count_as_checked_absence_not_as_missing(self):
+        for tok in ('no_team_id', 'no_team_page', 'team_page_without_form'):
+            self.assertIn(tok, b.CHECKED_ABSENT_REASONS)
+            self.assertEqual(b.field_state(False, tok), 'checked_absent')
+
+
+class ADroppedListNamesNoBuildStamp(unittest.TestCase):
+    """Owner 2026-12-08 (parent 11:58): the gate counted 255 rows whose `dropped.fields` still named `written_at`
+    and reported each as "no state recorded" - a field the previous build published and the row cannot account for.
+    The stamp had been taken out of `stopped.fields` and `absent` and left in the third list of field names.
+    """
+
+    def test_the_dropped_list_is_cleaned_too(self):
+        doc = {'dropped': {'fields': ['written_at', 'h2h'], 'reason': 'x'}, 'absent': {}}
+        b.strip_build_stamps(doc)
+        self.assertEqual(doc['dropped']['fields'], ['h2h'])
+
+    def test_a_dropped_list_that_only_named_stamps_goes_with_them(self):
+        doc = {'dropped': {'fields': ['written_at'], 'reason': 'x'}, 'absent': {}}
+        b.strip_build_stamps(doc)
+        self.assertNotIn('dropped', doc)
+
+
+class AMissingReasonCannotStandBesideTheValue(unittest.TestCase):
+    """Owner 2026-12-08 (parent 12:03): a document on the server may not say two things about itself. The pass that
+    removed a missing-reason from a field carrying a value read only the eight top-level block names, so
+    `referee.name_latin` kept both halves: 174 documents on the 09:10 file, 21 of them inside the live window.
+    """
+
+    def test_a_nested_path_loses_its_reason_and_the_removal_is_recorded(self):
+        doc = {'referee': {'name_latin': 'Mahmoud Nagy'},
+               'absent': {'referee.name_latin': 'the sources read this cycle do not state it'}}
+        b.stale_absent_dropped(doc, doc['absent'])
+        self.assertNotIn('referee.name_latin', doc['absent'])
+        self.assertIn('referee.name_latin', doc['absent_dropped'])
+
+    def test_a_path_with_no_value_keeps_its_reason(self):
+        doc = {'referee': {'name_latin': None}, 'absent': {'referee.name_latin': 'not stated'}}
+        b.stale_absent_dropped(doc, doc['absent'])
+        self.assertIn('referee.name_latin', doc['absent'])
+
+    def test_an_empty_list_is_not_a_value(self):
+        doc = {'goals': [], 'absent': {'goals': 'not stated'}}
+        b.stale_absent_dropped(doc, doc['absent'])
+        self.assertIn('goals', doc['absent'])
+
+    def test_the_held_first_read_and_the_removal_records_are_left_alone(self):
+        doc = {'first_read': {'why': 'x'}, 'absent_dropped': {'goals': 'removed_unwitnessed'},
+               'absent': {'first_read.why': 'the sources do not state it',
+                          'absent_dropped.goals': 'the sources do not state absent_dropped'}}
+        b.stale_absent_dropped(doc, doc['absent'])
+        self.assertEqual(sorted(doc['absent']), ['absent_dropped.goals', 'first_read.why'])
+
+
+class TheRefereeNameGoesIntoTheFieldItsScriptBelongs(unittest.TestCase):
+    """Owner 2026-12-08 (parent 12:03): 365 answers in the language of the request. For a fixture near kickoff it
+    states the referee in Arabic under `officials`, and the builder put that text into `name_latin` whatever
+    script it was in, beside the fixed sentence "the source gives the referee in Latin script only".
+    """
+
+    def _doc(self):
+        return {'home_ar': 'طلائع الجيش', 'away_ar': 'وادي دجلة', 'absent': {}}
+
+    def _game(self, name):
+        return {'_read_at_utc': '2026-12-08T06:33:24Z',
+                'game': {'homeCompetitor': {'name': 'طلائع الجيش'},
+                         'awayCompetitor': {'name': 'وادي دجلة'},
+                         'officials': [{'name': name}]}}
+
+    def test_an_arabic_name_is_name_ar_and_carried_to_name_latin_marked(self):
+        doc = self._doc()
+        b.fill_from_365(doc, self._game('محمود ناجي'), 4804767)
+        r = doc['referee']
+        self.assertEqual(r['name_ar'], 'محمود ناجي')
+        self.assertEqual(r['name_ar_source'], 'source')
+        self.assertEqual(r['name_latin'], 'محمود ناجي')
+        self.assertEqual(r['name_latin_script'], 'ar')
+        self.assertNotIn('referee.name_ar', doc['absent'])
+
+    def test_a_latin_name_is_name_latin_and_the_sentence_says_so(self):
+        doc = self._doc()
+        b.fill_from_365(doc, self._game('Michael Oliver'), 1)
+        r = doc['referee']
+        self.assertEqual(r['name_latin'], 'Michael Oliver')
+        self.assertIsNone(r['name_ar'])
+        self.assertIn('Latin script only', doc['absent']['referee.name_ar'])
+
+    def test_an_arabic_name_does_not_overwrite_a_latin_one(self):
+        doc = self._doc()
+        doc['referee'] = {'name_latin': 'Mahmoud Nagy', 'name_ar': None, 'name_ar_source': 'missing'}
+        b.fill_from_365(doc, self._game('محمود ناجي'), 4804767)
+        r = doc['referee']
+        self.assertEqual(r['name_latin'], 'Mahmoud Nagy')
+        self.assertEqual(r['name_ar'], 'محمود ناجي')

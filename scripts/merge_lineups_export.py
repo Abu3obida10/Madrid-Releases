@@ -23,6 +23,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -110,6 +111,50 @@ def local_path(root, rel):
     if rel.startswith('lineups/'):
         rel = rel[len('lineups/'):]
     return os.path.join(root, rel)
+
+
+def sheets_by_key(lineups_dir):
+    """match_key -> the path the tree already carries for it. The name is not the identity; the key inside is.
+
+    Owner 2026-12-08 (parent): the lane names its file from its own fixture key (`|HHMM|`) while the document it
+    carries is keyed `|HH:MM|`, so one read landed under two names and the second copy was reachable only through
+    the index's `file`. A name resolved by what the fixture is cannot drift that way.
+    """
+    out = {}
+    if not lineups_dir or not os.path.isdir(lineups_dir):
+        return out
+    for fn in sorted(os.listdir(lineups_dir)):
+        if not fn.endswith('.json'):
+            continue
+        try:
+            doc = load(os.path.join(lineups_dir, fn))
+        except (OSError, ValueError):
+            continue
+        key = doc.get('match_key') if isinstance(doc, dict) else None
+        if key and key not in out:
+            out[key] = 'lineups/' + fn
+    return out
+
+
+def slug(key):
+    """The same rule build_match_details.py names its files with, so one key has one name under lineups/."""
+    return re.sub(r'[^A-Za-z0-9]+', '_', str(key or '')).strip('_')
+
+
+def name_for(key, wanted, by_key, current=None, lineups_dir=None):
+    """Where this lane's sheet for `key` belongs, so a fixture never ends up with two names on disk.
+
+    Owner 2026-12-08 (parent): the row keeps the file it already points at while that file is there - a pointer is
+    never moved off a real sheet. Otherwise the name the tree already carries for this fixture wins, which is what
+    stops a second copy appearing beside it. A fixture nothing has named yet keeps the lane's own name: renaming
+    files that are already there would orphan them in the other direction.
+    """
+    cur = (current or {}).get('file')
+    if cur and lineups_dir and os.path.exists(local_path(lineups_dir, cur)):
+        return cur
+    if by_key.get(key):
+        return by_key[key]
+    return wanted or ('lineups/%s.json' % slug(key) if key else None)
 
 
 def load(path):
@@ -210,11 +255,12 @@ def carries_a_sheet(entry, paths):
 def merge(export, index, predicted, files_dir, lineups_dir, write):
     st = {'incoming': 0, 'not_lane_source': 0, 'merged_index': 0, 'kept_existing_newer': 0,
           'predicted_merged': 0, 'predicted_kept_newer': 0, 'confirmed_merged': 0, 'files_copied': 0, 'files_unchanged': 0,
-          'docs_written': 0, 'docs_unchanged': 0,
+          'docs_written': 0, 'docs_unchanged': 0, 'name_resolved': 0,
           'sheets_before': 0, 'sheets_after': 0}
     matches = index.setdefault('matches', {})
     st['sheets_before'] = sum(1 for e in matches.values()
                               if carries_a_sheet(e, sheet_paths(e, lineups_dir, files_dir)))
+    by_key = sheets_by_key(lineups_dir)
     fixtures = {f.get('match_key'): i for i, f in enumerate(predicted.setdefault('fixtures', []))}
     for key, e in (export.get('matches') or {}).items():
         st['incoming'] += 1
@@ -225,9 +271,16 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
         if cur is not None and not newer(e.get('checked_at'), cur.get('checked_at')):
             st['kept_existing_newer'] += 1
             continue
-        if write and e.get('file'):
-            src = os.path.join(files_dir, e['file'])
-            dst = local_path(lineups_dir, e['file'])
+        # Owner 2026-12-08 (parent): the path is resolved before anything is written, so the same sheet cannot
+        # land under a second name and leave a file the index is the only way to find.
+        wanted = e.get('file')
+        dst_rel = name_for(key, wanted, by_key, cur, lineups_dir)
+        if dst_rel and dst_rel != wanted:
+            st['name_resolved'] += 1
+        e = dict(e, file=dst_rel) if dst_rel else e
+        if write and dst_rel:
+            src = os.path.join(files_dir, wanted or dst_rel)
+            dst = local_path(lineups_dir, dst_rel)
             if os.path.exists(src):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 if not os.path.exists(dst) or open(src, 'rb').read() != open(dst, 'rb').read():
@@ -235,6 +288,7 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
                     st['files_copied'] += 1
                 else:
                     st['files_unchanged'] += 1
+                by_key.setdefault(key, dst_rel)
         if write and e.get('file') and isinstance(e.get('lineup_doc'), dict):
             # Owner 2026-12-07 (parent): the lane has no push rights, so the per-match document it built exists only in
             # its clone while the index already carries the path. That is a dangling pointer, and it is why three
@@ -339,16 +393,21 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
 def recount(index):
     """The index's own counts, recomputed from its entries. A count that no longer matches the list is a lie.
 
-    `with_fotmob_id` and `indexed_from_center` are the bot's counts of things this merge cannot see (the entries
-    carry no fotmob id), so they are left as they were rather than guessed.
+    A row that is not a dict counts as an empty row rather than crashing the pass: a counts block is the last thing
+    a run does, and it should not be the thing that fails the run.
+
+    `with_fotmob_id` is a count of something this merge cannot see (the entries carry no fotmob id), so it is left as
+    it was rather than guessed - a named exception. `indexed_from_center` is removed: it described a run, not the
+    file, and a field that describes the file must not carry a run's total (owner 2026-12-08, parent).
     """
     matches = index.get('matches') or {}
     counts = index.get('counts') or {}
     counts.update({'matches': len(matches),
-                   'lineup_standard': sum(1 for e in matches.values() if e.get('lineup_type') == 'standard'),
-                   'predicted': sum(1 for e in matches.values() if e.get('lineup_type') == 'predicted'),
-                   'kept_owned_by_365': sum(1 for e in matches.values() if e.get('source') in LANE_SOURCES),
-                   'errors': sum(1 for e in matches.values() if e.get('error'))})
+                   'lineup_standard': sum(1 for e in matches.values() if (e or {}).get('lineup_type') == 'standard'),
+                   'predicted': sum(1 for e in matches.values() if (e or {}).get('lineup_type') == 'predicted'),
+                   'kept_owned_by_365': sum(1 for e in matches.values() if (e or {}).get('source') in LANE_SOURCES),
+                   'errors': sum(1 for e in matches.values() if (e or {}).get('error'))})
+    counts.pop('indexed_from_center', None)
     index['counts'] = counts
     return counts
 

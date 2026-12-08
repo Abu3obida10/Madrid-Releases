@@ -13,7 +13,15 @@ app has to draw stay three different sentences:
   no_starters   the source said announced but carried no starters (published but empty)
   predicted     a predicted XI exists and rides in the shard's own `predicted` object, never in `lineup`
 
-An existing entry is never overwritten: this only fills a gap, and it says which state it filled it with.
+An entry is filled when the index has nothing for the fixture, and it says which state it filled it with. It is
+updated only when the tree carries a better sheet than the row does: a row that says `predicted` while an
+announced XI sits in lineups/ is the same defect as a row that says nothing at all.
+
+Owner 2026-12-08 (parent): two entries can name one fixture after the centre moves a key, and the merge between them
+is by what each knows, never by which key it sits under - `standard` with a file beats `predicted`, `predicted`
+beats a placeholder, and a row that points at a file is never traded for a row that only describes one. The run
+prints `index rows | upgraded | downgraded | dropped`, so a row that goes down a rank or loses a file is a number
+on the line instead of a silence.
 
 Usage: index_lineups_window.py [--window 3] [--write] [--today YYYY-MM-DD]
 """
@@ -37,6 +45,116 @@ def has_prediction(row):
         if ((row or {}).get(side) or {}).get('starters'):
             return True
     return False
+
+
+# Owner 2026-12-08 (parent): an entry's rank is how much it knows about this fixture's XI. The ranks exist so a
+# merge can never trade knowledge for a placeholder - a published sheet is worth more than a prediction, and a
+# prediction is worth more than a row that says nothing was published.
+def rank(entry):
+    e = entry or {}
+    lt = (e.get('lineup_type') or '')
+    if lt == 'standard':
+        return 3 if e.get('file') else 2   # announced with starters, then announced and empty (it says so)
+    if e.get('file'):
+        return 2                            # a file under any other state is still a real sheet on disk
+    if lt in ('predicted', 'lastStarting11'):
+        return 2
+    return 1                                # unavailable / none / a placeholder that knows nothing
+
+
+def merge_kept(target, incoming, old_key):
+    """Which of two entries for one fixture the index keeps, and what it carries from the other.
+
+    Owner 2026-12-08 (parent): the old code deleted one of the two. A `standard` row pointing at a real lineup file
+    was deleted in favour of a placeholder sitting at the new key, and the run counted that fixture as followed, so
+    the index lost a published XI and reported success. Two rules now: a row that points at a file is never traded
+    for a row that only describes one, and otherwise the higher rank wins. The row that goes says who covered it,
+    and a file that is not carried is named on the surviving row instead of disappearing.
+
+    Returns (kept_entry, upgraded, dropped_file).
+    """
+    target, incoming = target or {}, incoming or {}
+    if incoming.get('file') and not target.get('file'):
+        kept, other = incoming, target
+    elif rank(incoming) > rank(target):
+        kept, other = incoming, target
+    else:
+        kept, other = target, incoming
+    kept = dict(kept)
+    upgraded = 1 if rank(kept) > rank(target) else 0
+    kept['merged_from'] = {'key': old_key, 'lineup_type': other.get('lineup_type'), 'file': other.get('file')}
+    dropped = None
+    if other.get('file') and other.get('file') != kept.get('file'):
+        dropped = other['file']
+        kept['replaced'] = {'key': old_key, 'file': dropped,
+                            'why': 'two index entries named one fixture after the centre moved its key; the row keeps '
+                                   'the state and file it ranks highest and names the file it replaced here, so the '
+                                   'loss is readable on the row instead of counted as a success'}
+    return kept, upgraded, dropped
+
+
+LANE_SOURCES = ('365scores', 'sofascore')  # the same tuple merge_lineups_export.LANE_SOURCES holds; pinned together
+                                           # by tests/test_index_lineups_window.py::the_two_writers_count_the_same_rows
+
+
+def recount(index):
+    """The index's own counts, recomputed from the rows in front of it.
+
+    Owner 2026-12-08 (parent): a count that is stored and adjusted has to lie eventually. This run upgraded one row
+    and left `lineup_standard: 286` beside 287 rows - the block reported the index it used to be. The rule is
+    merge_lineups_export.recount's, kept identical on purpose: a number derived from a structure is computed from
+    that structure at the end, never carried forward and edited.
+
+    Rows, not files on disk: a file nothing points at is not coverage, and counting it would be counting the defect.
+    `with_fotmob_id` is left as it was: no row carries a fotmob id, so this pass cannot compute it and guessing would
+    be worse than carrying it - a named exception, not a rule.
+
+    `indexed_from_center` is removed (owner 2026-12-08, parent). It counted what a run added, not what the file holds:
+    it was carried at 5 while 17 rows said they were indexed from the centre, and it cannot be repaired because the
+    note it would have to be derived from is itself overwritten. A wrong number with no source is removed, not
+    corrected, and "how many rows this run added" belongs in the log line, not in a field that describes the file.
+    """
+    matches = index.get('matches') or {}
+    counts = index.get('counts') or {}
+    counts.update({'matches': len(matches),
+                   'lineup_standard': sum(1 for e in matches.values() if (e or {}).get('lineup_type') == 'standard'),
+                   'predicted': sum(1 for e in matches.values() if (e or {}).get('lineup_type') == 'predicted'),
+                   'kept_owned_by_365': sum(1 for e in matches.values() if (e or {}).get('source') in LANE_SOURCES),
+                   'errors': sum(1 for e in matches.values() if (e or {}).get('error'))})
+    counts.pop('indexed_from_center', None)
+    index['counts'] = counts
+    return counts
+
+
+def tree_files(root):
+    """match_key -> the sheet the tree carries for it, read from lineups/ itself rather than from the index.
+
+    Owner 2026-12-08 (parent): the index is not the record of what is in lineups/. A sheet written after the index
+    row was built leaves a file nothing points at, and the shard then shows a prediction for a fixture whose
+    announced XI is sitting in the tree. Only a file that carries both sides' starters counts as a sheet.
+    """
+    out = {}
+    d = os.path.join(root, 'lineups')
+    if not os.path.isdir(d):
+        return out
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith('.json'):
+            continue
+        try:
+            doc = json.load(open(os.path.join(d, fn), encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        key = (doc or {}).get('match_key')
+        if not key:
+            continue
+        h = len(((doc.get('home') or {}).get('starters')) or [])
+        a = len(((doc.get('away') or {}).get('starters')) or [])
+        if not (h and a):
+            continue
+        out[key] = {'file': 'lineups/' + fn, 'lineup_type': doc.get('lineup_type') or 'standard',
+                    'source': doc.get('lineup_source'), 'checked_at': doc.get('read_at_utc'),
+                    'bytes': os.path.getsize(os.path.join(d, fn))}
+    return out
 
 
 def main(argv):
@@ -67,11 +185,23 @@ def main(argv):
             if old and old not in centre_keys:
                 moved_from[old] = m.get('match_key')
     followed = 0
+    upgraded = downgraded = dropped = 0
     for old in list(entries):
         if old in centre_keys or old not in moved_from:
             continue
         new = moved_from[old]
         if new in entries:
+            # Owner 2026-12-08 (parent): merge, never delete. The entry at the new key and the one that followed
+            # the moved key are two rows for one fixture; which one survives is decided by what it knows, not by
+            # which key it sits under.
+            before = rank(entries[new])
+            kept, up, lost = merge_kept(entries[new], entries[old], old)
+            entries[new] = kept
+            upgraded += up
+            if rank(kept) < before:
+                downgraded += 1
+            if lost:
+                dropped += 1
             del entries[old]
         else:
             entries[new] = entries.pop(old)
@@ -80,6 +210,7 @@ def main(argv):
         print('index entries followed a moved centre key: %d' % followed)
 
     added = {'predicted': 0, 'unavailable': 0}
+    on_disk = tree_files(ROOT)
     per_day = {}
     now = dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
     for day in window:
@@ -97,6 +228,17 @@ def main(argv):
                                     'note': 'indexed from match_center on %s: no XI published yet, nothing read' % now}
                     added['unavailable'] += 1
             e = entries[key]
+            disk = on_disk.get(key)
+            if disk and disk['file'] != e.get('file') and rank(disk) > rank(e):
+                # Owner 2026-12-08 (parent): the tree is not the index. A sheet written after this row was built
+                # leaves a file nothing points at, and the shard then serves a prediction for a fixture whose
+                # announced XI is on disk. The row is updated to the file the tree carries, and it says so.
+                e = entries[key] = {'file': disk['file'], 'lineup_type': disk['lineup_type'],
+                                    'source': disk.get('source'), 'checked_at': disk.get('checked_at'),
+                                    'bytes': disk.get('bytes'), 'error': None,
+                                    'note': 'the tree carried a lineup file for this fixture that the index did '
+                                            'not point at; the row points at it from %s' % now}
+                upgraded += 1
             lt = (e.get('lineup_type') or '')
             if lt == 'standard' and e.get('file'):
                 with_lineup += 1
@@ -112,10 +254,18 @@ def main(argv):
         print('%s fixtures %d | indexed %d | with a lineup %d | predicted %d | published but empty %d | not published yet %d'
               % (day, len(keys), per_day[day]['indexed'], with_lineup, predicted, empty, unavailable))
     print('added entries: %d predicted, %d unavailable' % (added['predicted'], added['unavailable']))
+    # Owner 2026-12-08 (parent): a counter that counts a loss as a success is the worst kind, because it reports
+    # itself as working. This line says what the index knows after the merge, and every row that went down a rank
+    # or lost a file to another row is in it.
+    print('index rows %d | upgraded %d | downgraded %d | dropped %d'
+          % (len(entries), upgraded, downgraded, dropped))
+    counts = index.setdefault('counts', {})
+    # computed from the rows after every merge and upgrade this run made, then printed, then written
+    counts = recount(index)
+    print('counts: rows %d | standard %d | predicted %d | with a file %d'
+          % (counts['matches'], counts['lineup_standard'], counts['predicted'],
+             sum(1 for e in entries.values() if (e or {}).get('file'))))
     if write:
-        counts = index.setdefault('counts', {})
-        counts['matches'] = len(entries)
-        counts['indexed_from_center'] = counts.get('indexed_from_center', 0) + added['predicted'] + added['unavailable']
         # Owner 2026-12-07 (parent): the marker is the content, not the clock. This file carried the build second on
         # every run, and the day shard copies it as index_updated_at - so a lane that rebuilds the shard every 15
         # minutes restamped it every quarter of an hour while nothing in it had changed. Nothing added, nothing

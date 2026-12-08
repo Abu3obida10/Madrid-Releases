@@ -123,6 +123,41 @@ class Merge(unittest.TestCase):
         self.assertEqual(st["sheets_after"], 1)
 
 
+    def test_a_sheet_the_tree_already_names_is_not_written_under_a_second_name(self):
+        # owner 2026-12-08: the lane names its file from its own `|HHMM|` fixture key while the document inside is
+        # keyed `|HH:MM|`, so one read landed twice - 2026_12_07_1500_... and 2026_12_07_15_00_..., both standard,
+        # both 11+11, and only the index's `file` could tell them apart. The name already on disk wins.
+        key = "2026-12-07|15:00|ys:1|ys:2"
+        write_json(os.path.join(self.lineups, "2026_12_07_15_00_ys_1_ys_2.json"),
+                   {"match_key": key, "home": {"starters": [{"player_id": 1}]},
+                    "away": {"starters": [{"player_id": 2}]}})
+        write_json(os.path.join(self.files, "lineups", "2026_12_07_1500_ys_1_ys_2.json"),
+                   {"match_key": key, "home": {"starters": [{"player_id": 1}]},
+                    "away": {"starters": [{"player_id": 2}]}})
+        st = self.merge({key: entry(key, file="lineups/2026_12_07_1500_ys_1_ys_2.json")})
+        self.assertEqual(sorted(f for f in os.listdir(self.lineups) if f.endswith(".json")),
+                         ["2026_12_07_15_00_ys_1_ys_2.json"])
+        self.assertEqual(st["name_resolved"], 1)
+        self.assertEqual(self.index["matches"][key]["file"], "lineups/2026_12_07_15_00_ys_1_ys_2.json")
+
+    def test_a_row_pointing_at_a_file_keeps_its_own_pointer(self):
+        key = "2026-12-07|15:00|ys:1|ys:2"
+        write_json(os.path.join(self.lineups, "kept.json"),
+                   {"match_key": key, "home": {"starters": [{"player_id": 1}]}})
+        self.index["matches"][key] = {"file": "lineups/kept.json", "lineup_type": "standard"}
+        write_json(os.path.join(self.files, "lineups", "2026_12_07_1500_ys_1_ys_2.json"),
+                   {"match_key": key, "home": {"starters": [{"player_id": 1}]}})
+        st = self.merge({key: entry(key, file="lineups/2026_12_07_1500_ys_1_ys_2.json")})
+        self.assertEqual(self.index["matches"][key]["file"], "lineups/kept.json")
+        self.assertEqual(st["name_resolved"], 1)
+
+    def test_a_fixture_nothing_has_named_keeps_the_lane_name(self):
+        # renaming files that are already there would orphan them in the other direction
+        write_json(os.path.join(self.files, "lineups", "lane.json"), {"home": {"starters": [{"player_id": 1}]}})
+        st = self.merge({"new|key": entry("new|key", file="lineups/lane.json")})
+        self.assertTrue(os.path.exists(os.path.join(self.lineups, "lane.json")))
+        self.assertEqual(st["name_resolved"], 0)
+
 class TheCountersDescribeTheFileTheyAreIn(unittest.TestCase):
     """Owner 2026-12-07 (parent): counts said fixtures: 64 in a file that carried 101, because they were the old
     builder's numbers and the merge never recomputed them. A counter that describes a file it is no longer is the

@@ -521,6 +521,37 @@ def slug(key):
     return re.sub(r'[^A-Za-z0-9]+', '_', key).strip('_')
 
 
+def existing_names(root):
+    """match_key -> the name lineups/ already carries for it, without the .json.
+
+    Owner 2026-12-08 (parent): the name under lineups/ is not a function of the key. The 365scores lane names its
+    files from its own `|HHMM|` fixture key while the document inside carries `|HH:MM|`, so slug(key) names a second
+    copy of a sheet that is already there - nine such files on 2026-12-08, each reachable only through the index's
+    `file`. A name the tree already has wins; slug() is only for a fixture nothing has named yet.
+    """
+    out = {}
+    d = os.path.join(root, LINEUP_DIR)
+    if not os.path.isdir(d):
+        return out
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(d, fn), encoding='utf-8') as f:
+                doc = json.load(f)
+                key = doc.get('match_key') if isinstance(doc, dict) else None
+        except (OSError, ValueError):
+            continue
+        if key and key not in out:
+            out[key] = fn[:-5]
+    return out
+
+
+def lineup_name(key, named=None):
+    """The name this build writes for `key`: the one already on disk, or the slug when nothing has named it."""
+    return (named or {}).get(key) or slug(key)
+
+
 def now():
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
@@ -928,6 +959,7 @@ def main():
         present = {f[:-5] for f in os.listdir(os.path.join(ROOT, LINEUP_DIR)) if f.endswith('.json')}
     except OSError:
         pass
+    named = existing_names(ROOT)
     present_teams = set()
     try:
         present_teams = {f[:-5] for f in os.listdir(os.path.join(ROOT, TEAM_DIR)) if f.endswith('.json')}
@@ -967,7 +999,7 @@ def main():
              'note': 'one file per match under lineups/. lineup_type is the source value: standard means '
                      'announced. predicted / lastStarting11 / unavailable are never written as a lineup.',
              'counts': {'matches': len(keys), 'with_fotmob_id': len(fid_for),
-                        'lineup_standard': len(present | {slug(k) for k in lineups}),
+                        'lineup_standard': len(present | {lineup_name(k, named) for k in lineups}),
                         'errors': 0},
              'matches': {}}
     # Owner 2026-12-07: this writer replaces a file other lanes also write, so it starts from the document
@@ -1001,13 +1033,13 @@ def main():
             continue
         ent = {'file': None, 'lineup_type': None}
         doc = lineups.get(k)
-        if doc is None and slug(k) in present and k not in empty_standard:
+        if doc is None and lineup_name(k, named) in present and k not in empty_standard:
             try:
-                doc = json.load(open(os.path.join(ROOT, LINEUP_DIR, slug(k) + '.json'), encoding='utf-8'))
+                doc = json.load(open(os.path.join(ROOT, LINEUP_DIR, lineup_name(k, named) + '.json'), encoding='utf-8'))
             except Exception:  # noqa: BLE001 - an unreadable file is reported as present, nothing more
                 doc = {}
         if doc is not None:
-            ent = {'file': '%s/%s.json' % (LINEUP_DIR, slug(k)), 'lineup_type': 'standard',
+            ent = {'file': '%s/%s.json' % (LINEUP_DIR, lineup_name(k, named)), 'lineup_type': 'standard',
                    'home_team_id': (doc.get('home') or {}).get('team_id'),
                    'away_team_id': (doc.get('away') or {}).get('team_id')}
         elif k in empty_standard:
@@ -1128,11 +1160,11 @@ def main():
     os.makedirs(os.path.join(ROOT, LINEUP_DIR), exist_ok=True)
     os.makedirs(os.path.join(ROOT, TEAM_DIR), exist_ok=True)
     for k in empty_standard:
-        stale = os.path.join(ROOT, LINEUP_DIR, slug(k) + '.json')
+        stale = os.path.join(ROOT, LINEUP_DIR, lineup_name(k, named) + '.json')
         if os.path.exists(stale):
             os.remove(stale)
     for k, doc in lineups.items():
-        write_if_changed(os.path.join(ROOT, LINEUP_DIR, slug(k) + '.json'), doc, stamp='read_at_utc')
+        write_if_changed(os.path.join(ROOT, LINEUP_DIR, lineup_name(k, named) + '.json'), doc, stamp='read_at_utc')
     for t, v in teams.items():
         v.pop('positions', None)
         write_if_changed(os.path.join(ROOT, TEAM_DIR, '%s.json' % t), v, stamp='read_at_utc')

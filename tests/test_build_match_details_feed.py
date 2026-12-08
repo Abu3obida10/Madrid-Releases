@@ -859,3 +859,66 @@ class CoverageNamesTheSourcesItRead(unittest.TestCase):
         self.assertEqual(b.field_values({'coverage': {'venue': {'state': 'present'}},
                                         'venue': {'name_latin': 'X'}}),
                          {'venue.name_latin': 'X'})
+
+
+class AProvenIdIsAPageToRead(unittest.TestCase):
+    """Owner 2026-12-08 (parent): 25 fixtures sat on the card with an empty screen behind them. Every one of them
+    carried a proven id; the build dropped each row as `unread` before reading anything, because its population
+    test counted only pages already read and not the ids that say which page to read."""
+
+    def test_a_proven_365_game_id_is_a_page_to_read(self):
+        self.assertTrue(b.proven_id_readable(101655, None))
+
+    def test_a_verified_or_found_fotmob_id_is_a_page_to_read(self):
+        self.assertTrue(b.proven_id_readable(None, {'status': 'verified', 'fotmob_id': '6106241'}))
+        self.assertTrue(b.proven_id_readable(None, {'status': 'found', 'fotmob_id': '1000022871'}))
+
+    def test_an_id_the_map_did_not_prove_is_not(self):
+        self.assertFalse(b.proven_id_readable(None, {'status': 'dead', 'fotmob_id': '4818347'}))
+        self.assertFalse(b.proven_id_readable(None, {'status': 'verified', 'fotmob_id': ''}))
+        self.assertFalse(b.proven_id_readable(None, {'status': 'verified', 'fotmob_id': 'x6106241'}))
+        self.assertFalse(b.proven_id_readable(None, {}))
+
+    def test_no_id_at_all_is_not(self):
+        self.assertFalse(b.proven_id_readable(None, None))
+
+
+class GroundOnlyMatchPageRead(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a fixture still to come reads its own page for the ground and the referee. The
+    coach is not taken here - for a fixture to come that is the team overview page's answer."""
+
+    def page(self):
+        return {'stadium': 'Allianz Arena', 'referee': 'Goga Kikacheishvili',
+                'coach_home': 'Julian Nagelsmann', 'coach_away': 'Jindrich Trpisovsky',
+                'source_url': 'https://www.fotmob.com/match/6106241',
+                'read_at_utc': '2026-12-08T04:15:00Z'}
+
+    def test_the_ground_and_the_referee_are_taken(self):
+        doc = {'absent': {}}
+        b.fill_from_match_page(doc, self.page(), ground_only=True)
+        self.assertEqual(doc['venue']['name_latin'], 'Allianz Arena')
+        self.assertEqual(doc['referee']['name_latin'], 'Goga Kikacheishvili')
+
+    def test_the_coach_route_is_not_touched(self):
+        doc = {'absent': {}, 'coaches': {'home': {'name_latin': 'Nagelsmann', 'source_kind': 'team_overview'}}}
+        b.fill_from_match_page(doc, self.page(), ground_only=True)
+        self.assertEqual(doc['coaches'], {'home': {'name_latin': 'Nagelsmann', 'source_kind': 'team_overview'}})
+        self.assertNotIn('coaches', doc['absent'])
+
+    def test_a_page_that_carries_no_ground_says_probed_empty_only_for_what_it_owns(self):
+        doc = {'absent': {}}
+        b.fill_from_match_page(doc, {'source_url': 'https://www.fotmob.com/match/1',
+                                     'read_at_utc': '2026-12-08T04:15:00Z'}, ground_only=True)
+        self.assertEqual(doc['absent'], {'venue': 'probed_empty', 'referee': 'probed_empty'})
+        self.assertNotIn('coaches', doc['absent'])
+
+    def test_the_played_fixture_read_still_takes_the_coach(self):
+        doc = {'absent': {}}
+        b.fill_from_match_page(doc, self.page())
+        self.assertEqual(doc['coaches']['home']['name_latin'], 'Julian Nagelsmann')
+        self.assertEqual(doc['coaches']['away']['name_latin'], 'Jindrich Trpisovsky')
+
+    def test_a_page_that_did_not_answer_writes_nothing(self):
+        doc = {'absent': {}}
+        b.fill_from_match_page(doc, {'error': 'HTTPError: 404'}, ground_only=True)
+        self.assertEqual(doc, {'absent': {}})

@@ -56,6 +56,19 @@ class ResolveStatus(unittest.TestCase):
         self.assertIsNone(status)
         self.assertIn('no result was read', why)
 
+    def test_a_stored_not_started_on_a_kickoff_that_passed_is_not_believed(self):
+        # Owner 2026-12-08 (parent 12:59Z): a preseeded row says not_started because the match had not started when
+        # the row was written. Once the kickoff is behind us the time decides, not the stored word.
+        status, _, why = bmc.resolve_status(rec(status='not_started', kickoff_utc='2026-12-07T11:30:00Z'), NOW)
+        self.assertIsNone(status)
+        self.assertIn('no result was read', why)
+
+    def test_a_stored_not_started_with_a_result_inside_the_window_is_live(self):
+        status, _, why = bmc.resolve_status(
+            rec(status='not_started', kickoff_utc='2026-12-07T11:30:00Z', score={'home': 1, 'away': 0}), NOW)
+        self.assertEqual(status, 'live')
+        self.assertIsNone(why)
+
     def test_the_four_words_pass_through(self):
         for word in bmc.APP_STATUSES:
             status, _, why = bmc.resolve_status(rec(status=word), NOW)

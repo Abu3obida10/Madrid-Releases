@@ -1023,7 +1023,13 @@ def resolve_status(rec, now):
     low = raw.lower()
     label = KICKOFF_LABELS.get(low) or rec.get('kickoff_state')
     if low in APP_STATUSES:
-        return low, label, None
+        # Owner 2026-12-08 (parent 12:59Z): a stored `not_started` on a kickoff that has already passed is a stored
+        # value outliving the fact it described - the same defect as carried_forward, one word over. A preseeded row
+        # carries not_started because the match had not started when the row was written, and the app draws it as a
+        # match still to come. The state is computed from the time; the stored value is a proposal, not a verdict.
+        ko0 = kickoff_instant(rec)
+        if not (low == 'not_started' and ko0 is not None and ko0 <= now):
+            return low, label, None
     if low in ('cancelled', 'canceled', 'abandoned'):
         return None, label, ('the source says the match was cancelled, and the app has no value for that: '
                              'postponed would draw it as a match that is coming back')

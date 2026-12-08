@@ -44,7 +44,15 @@ jobs:
           NOW=$(date +%s)
           OLDEST=0
           for f in competition_standings.json competition_scorers.json player_names_ar.json; do
-            C=$(git log -1 --format=%ct -- "$f" 2>/dev/null || echo 0)
+            # 2026-12-08 (parent): `git log -1 -- $f` on this depth-1 checkout returns the checkout commit for EVERY
+            # file (measured: standings, names and HEAD all 1796718354), and main gets a commit every minute, so the
+            # age was always under 40 minutes and this guard skipped the build on every run since 03:58Z. The
+            # commit date comes from the API, which knows the file's real history. If the API cannot answer the age
+            # is unknown and the build runs: unknown is never a reason to skip.
+            D=$(curl -fsS -H "Authorization: Bearer ${{ github.token }}" \
+                "https://api.github.com/repos/${{ github.repository }}/commits?path=$f&sha=main&per_page=1" \
+                | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["commit"]["committer"]["date"])' 2>/dev/null || true)
+            if [ -n "$D" ]; then C=$(date -u -d "$D" +%s 2>/dev/null || echo 0); else C=0; echo "$f: commit date unreadable, build will run"; fi
             [ -n "$C" ] || C=0
             if [ "$C" -gt 0 ]; then AGE=$(( NOW - C )); else AGE=2400; fi
             echo "$f last committed $(( AGE / 60 )) minute(s) ago"

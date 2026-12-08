@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T10:34:24Z",
+ "updated_at": "2026-12-08T10:52:10Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -11,7 +11,7 @@
    "competition_ar": "كأس الكونفيدرالية",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "الأهلي",
+   "home_ar": "الأهلي المصري",
    "away_ar": "بريميرو دي أجوستو",
    "home_team_id": 101745,
    "away_team_id": 101667,
@@ -129,12 +129,21 @@
      "to": "بريميرو دي أجوستو",
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "home_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
     }
    ],
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "الأهلي",
+   "home_ar_qualified_reason": "generated from the country the club page states (مصر)"
   },
   {
    "match_key": "2026-12-01|10:00|ys:8699|ys:614354",
@@ -1965,7 +1974,7 @@
    "competition_ar": "كأس الرابطة المصرية",
    "competition_full_ar": null,
    "round_ar": "الجولة 3",
-   "home_ar": "البنك الاهلي",
+   "home_ar": "البنك الأهلي",
    "away_ar": "سموحة",
    "home_team_id": 687954,
    "away_team_id": 205189,
@@ -2109,13 +2118,20 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6247,
    "score_read_before_end": false,
-   "home_ar_renamed_from": "البنك الأهلي",
+   "home_ar_renamed_from": "البنك الاهلي",
    "name_correction_notes": [
     {
      "field": "home_ar",
      "from": "البنك الأهلي",
      "to": "البنك الاهلي",
      "method": "majority",
+     "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "home_ar",
+     "from": "البنك الاهلي",
+     "to": "البنك الأهلي",
+     "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
    ],
@@ -7409,8 +7425,8 @@
    "competition_ar": "كأس الرابطة المصرية",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "منتخب السويس بتروجت",
-   "away_ar": "ابو قير للاسمدة",
+   "home_ar": "السويس بتروجيت",
+   "away_ar": "أبو قير للأسمدة",
    "home_team_id": 103017,
    "away_team_id": 316504,
    "home_fotmob_id": 103017,
@@ -7542,7 +7558,7 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4627,
    "score_read_before_end": false,
-   "home_ar_renamed_from": "السويس بتروجيت",
+   "home_ar_renamed_from": "منتخب السويس بتروجت",
    "name_correction_notes": [
     {
      "field": "home_ar",
@@ -7557,9 +7573,23 @@
      "to": "ابو قير للاسمدة",
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "home_ar",
+     "from": "منتخب السويس بتروجت",
+     "to": "السويس بتروجيت",
+     "method": "attested",
+     "note": null
+    },
+    {
+     "field": "away_ar",
+     "from": "ابو قير للاسمدة",
+     "to": "أبو قير للأسمدة",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "أبو قير",
+   "away_ar_renamed_from": "ابو قير للاسمدة",
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
@@ -11478,7 +11508,7 @@
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "نيوكاسل",
-   "away_ar": "مان يونايتد",
+   "away_ar": "مانشستر يونايتد",
    "home_team_id": 10261,
    "away_team_id": 10260,
    "home_fotmob_id": 10261,
@@ -11660,9 +11690,16 @@
      "to": "مان يونايتد",
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "away_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "مانشستر يونايتد",
+   "away_ar_renamed_from": "مان يونايتد",
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
@@ -13142,7 +13179,7 @@
    "competition_ar": "دوري الدرجة الثانية المصري",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "الكهرباء",
+   "home_ar": "كهرباء الإسماعيلية",
    "away_ar": "حرس الحدود",
    "home_team_id": 316480,
    "away_team_id": 101767,
@@ -13249,7 +13286,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5963610/Kahraba-Ismailia-vs-Harras-El-Hodoud",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "الكهرباء",
+   "home_ar_qualified_reason": "the club page prints this qualified name (مصر)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الكهرباء",
+     "to": "كهرباء الإسماعيلية",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (مصر); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-03|12:30|ys:178269|ys:316469",
@@ -13406,7 +13454,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-07T23:13:46.630Z",
+    "as_of": "2026-12-08T10:49:48.293Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -13440,7 +13488,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5963612/Pharco-FC-vs-Ismaily-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -13499,7 +13547,7 @@
     "why": "the table hides this string on purpose"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 6404,
+   "score_read_minutes": 7100,
    "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -13516,7 +13564,7 @@
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "تيم",
-   "away_ar": "النصر",
+   "away_ar": "النصر المصري",
    "home_team_id": 1702513,
    "away_team_id": 316468,
    "home_fotmob_id": 1702513,
@@ -13634,7 +13682,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5963613/Team-Football-Club-vs-El-Nasr",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "away_ar_qualified_from": "النصر",
+   "away_ar_qualified_reason": "the club page prints this qualified name (مصر)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "النصر",
+     "to": "النصر المصري",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (مصر); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-03|13:00|ys:5936|ys:6589",
@@ -14008,7 +14067,7 @@
    "competition_ar": "الدوري السعودي",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "الشباب",
+   "home_ar": "الشباب السعودي",
    "away_ar": "الاتفاق",
    "home_team_id": 101916,
    "away_team_id": 101915,
@@ -14153,7 +14212,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5970212/Al-Shabab-FC-vs-Al-Ettifaq-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "الشباب",
+   "home_ar_qualified_reason": "generated from the country the club page states (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الشباب",
+     "to": "الشباب السعودي",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-03|14:45|ys:205686|ys:150414",
@@ -14508,7 +14578,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-07T23:13:46.630Z",
+    "as_of": "2026-12-08T10:49:48.293Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -14542,7 +14612,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/11123791/Petrol-Asyut-vs-El-Mokawloon-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -14619,7 +14689,7 @@
     "matched_by": "exact entry"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 6254,
+   "score_read_minutes": 6950,
    "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -14799,7 +14869,7 @@
    "competition_ar": "الدوري السعودي",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "الهلال",
+   "home_ar": "الهلال السعودي",
    "away_ar": "الدرعية",
    "home_team_id": 2529,
    "away_team_id": 1787233,
@@ -14811,7 +14881,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-07T23:13:46.630Z",
+    "as_of": "2026-12-08T10:49:48.293Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -14851,7 +14921,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5970208/Al-Hilal-SFC-vs-Al-Diriyah-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -14946,14 +15016,25 @@
     "matched_by": "exact entry"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 6104,
+   "score_read_minutes": 6800,
    "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5970208/Al-Hilal-SFC-vs-Al-Diriyah-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "الهلال",
+   "home_ar_qualified_reason": "generated from the country the club page states (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الهلال",
+     "to": "الهلال السعودي",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-03|18:00|ys:1394299|ys:8302",
@@ -15335,7 +15416,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-07T23:13:46.630Z",
+    "as_of": "2026-12-08T10:49:48.293Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -15370,7 +15451,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/97680324/Talaea-El-Gaish-vs-Ittihad-Alexandria-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -15455,7 +15536,7 @@
     "matched_by": "exact entry"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 6074,
+   "score_read_minutes": 6770,
    "score_read_before_end": false,
    "away_ar_renamed_from": "الإتحاد",
    "name_correction_notes": [
@@ -16329,7 +16410,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-07T23:13:46.630Z",
+    "as_of": "2026-12-08T10:49:48.293Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -16364,7 +16445,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5795544/Tottenham-Hotspur-vs-Fulham-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -16462,7 +16543,7 @@
     "matched_by": "exact entry"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 5954,
+   "score_read_minutes": 6650,
    "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -16518,7 +16599,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5963614/Baladiyat-El-Mahalla-vs-Dayrout-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -16629,7 +16710,7 @@
    "stadium_ar": null,
    "scorers": null,
    "source_url": "https://www.ysscores.com/ar/match/5963615/El-Dakhlia-SC-vs-Tanta-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -16748,7 +16829,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5963616/Maleyat-Kafr-Elzayat-vs-WE-Sports-Club",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -16884,7 +16965,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5963617/Proxy-FC-vs-La-Viena-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -17000,7 +17081,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5963618/Tersana-FC-vs-Entag-El-Harby",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -17134,7 +17215,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5970214/NEOM-SC-vs-Al-Kholood-Club",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -17307,7 +17388,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5970209/Al-Khaleej-FC-vs-Al-Ittihad-Club",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -17468,7 +17549,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/6840745/Mali-U17-vs-Venezuela-U17",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -17637,7 +17718,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6840747/Serbia-U17-vs-France-U17",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -17761,8 +17842,8 @@
    "competition_ar": "الدوري السعودي",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "الأهلي",
-   "away_ar": "الفيصلي",
+   "home_ar": "الأهلي السعودي",
+   "away_ar": "الفيصلي السعودي",
    "home_team_id": 2530,
    "away_team_id": 205687,
    "home_fotmob_id": 2530,
@@ -17814,7 +17895,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5970206/Al-Ahli-SFC-vs-Al-Faisaly-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -17911,7 +17992,27 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5970206/Al-Ahli-SFC-vs-Al-Faisaly-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "الأهلي",
+   "home_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الأهلي",
+     "to": "الأهلي السعودي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
+    },
+    {
+     "field": "away_ar",
+     "from": "الفيصلي",
+     "to": "الفيصلي السعودي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
+    }
+   ],
+   "away_ar_qualified_from": "الفيصلي",
+   "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)"
   },
   {
    "match_key": "2026-12-04|16:00|ys:149599|ys:165091",
@@ -17960,7 +18061,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/20493179/Durban-City-Football-Club-vs-Azam-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -18127,7 +18228,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6840748/Japan-U17-vs-Colombia-U17",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -18327,7 +18428,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5904827/Galatasaray-vs-Caykur-Rizespor",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -18442,8 +18543,8 @@
    "competition_ar": "الدوري السعودي",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "النصر",
-   "away_ar": "القادسية",
+   "home_ar": "النصر السعودي",
+   "away_ar": "القادسية السعودي",
    "home_team_id": 101918,
    "away_team_id": 101919,
    "home_fotmob_id": 101918,
@@ -18482,7 +18583,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5970210/Al-Nassr-FC-vs-Al-Qadsiah-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -18585,7 +18686,27 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5970210/Al-Nassr-FC-vs-Al-Qadsiah-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "النصر",
+   "home_ar_qualified_reason": "generated from the country the club page states (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "النصر",
+     "to": "النصر السعودي",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
+    },
+    {
+     "field": "away_ar",
+     "from": "القادسية",
+     "to": "القادسية السعودي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
+    }
+   ],
+   "away_ar_qualified_from": "القادسية",
+   "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)"
   },
   {
    "match_key": "2026-12-04|18:30|ys:10008|ys:10013",
@@ -18671,7 +18792,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5846035/SCR-Altach-vs-Red-Bull-Salzburg",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -18814,7 +18935,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/20498196/MC-Algiers-vs-Zamalek-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -18975,7 +19096,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5781826/SC-Telstar-vs-FC-Groningen",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -19124,7 +19245,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5881244/FC-Bayern-Munich-vs-SC-Paderborn-07",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -19286,7 +19407,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615132/Wimborne-Town-FC-vs-Bradford-City",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -19434,7 +19555,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5749771/Bologna-FC-1909-vs-AS-Roma",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -19607,7 +19728,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5803016/FC-Toulouse-vs-Paris-Saint-Germain",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -19789,7 +19910,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615135/Wycombe-Wanderers-vs-Milton-Keynes-Dons",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -19942,7 +20063,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5868151/Deportivo-Alavés-vs-RCD-Espanyol-Barcelona",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -20108,7 +20229,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836978/Sheffield-United-vs-West-Ham-United",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -20245,7 +20366,7 @@
    "competition_ar": "الدوري الإنجليزي",
    "competition_full_ar": "الدوري الإنجليزي الممتاز",
    "round_ar": "الجولة 14 - مباراة الذهاب",
-   "home_ar": "مان يونايتد",
+   "home_ar": "مانشستر يونايتد",
    "away_ar": "كوفنتري",
    "home_team_id": 10260,
    "away_team_id": 8669,
@@ -20304,7 +20425,7 @@
     ]
    },
    "source_url": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D8%A7%D9%84%D9%82%D8%AF%D9%85/%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9/%D9%85%D8%A7%D9%86%D8%B4%D8%B3%D8%AA%D8%B1-%D9%8A%D9%88%D9%86%D8%A7%D9%8A%D8%AA%D8%AF-v-%D9%83%D9%88%D9%81%D9%8A%D9%86%D8%AA%D8%B1%D9%8A-%D8%B3%D9%8A%D8%AA%D9%8A/CZOrQqbMex8477oaMUZi6",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "Next Man Utd fixture: 17:00 Cairo per 3altrack.com/news/1787047126471 and Squawka.",
    "stats": [
     {
@@ -20411,13 +20532,20 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 212,
    "score_read_before_end": false,
-   "home_ar_renamed_from": "مانشستر يونايتد",
+   "home_ar_renamed_from": "مان يونايتد",
    "name_correction_notes": [
     {
      "field": "home_ar",
      "from": "مانشستر يونايتد",
      "to": "مان يونايتد",
      "method": "majority",
+     "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "home_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
    ],
@@ -20481,7 +20609,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5868152/Athletic-Bilbao-vs-Real-Madrid",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "Next Real Madrid fixture: 16:15 CET per realmadrid.com.",
    "commentators": null,
    "canon": "2026-12-06T15:15:00Z|ys:8315|ys:8633",
@@ -20535,7 +20663,7 @@
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "أسكو كارا",
-   "away_ar": "الأهلي",
+   "away_ar": "الأهلي المصري",
    "home_team_id": 165110,
    "away_team_id": 101745,
    "home_fotmob_id": 165110,
@@ -20578,7 +20706,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/38158427/ASKO-Kara-vs-Al-Ahly-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "Next Al Ahly fixture: CAF Confederation Cup away at ASKO Kara (Togo), 18:00 Cairo per masrawy.com and radarmisr.com.",
    "commentators": null,
    "canon": "2026-12-06T16:00:00Z|ys:165110|ys:101745",
@@ -20623,7 +20751,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/38158427/ASKO-Kara-vs-Al-Ahly-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "away_ar_qualified_from": "الأهلي",
+   "away_ar_qualified_reason": "generated from the country the club page states (مصر)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-08|20:00|ys:10260|ys:178475",
@@ -20632,7 +20771,7 @@
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "مان يونايتد",
+   "home_ar": "مانشستر يونايتد",
    "away_ar": "لايبزيج",
    "home_team_id": 10260,
    "away_team_id": 178475,
@@ -20694,7 +20833,7 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
    "score_read_before_end": null,
-   "home_ar_renamed_from": "مانشستر يونايتد",
+   "home_ar_renamed_from": "مان يونايتد",
    "name_correction_notes": [
     {
      "field": "home_ar",
@@ -20708,6 +20847,13 @@
      "from": "لايبزج",
      "to": "لايبزيج",
      "method": "longer",
+     "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "home_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
    ],
@@ -20797,7 +20943,7 @@
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "غزل المحلة",
-   "away_ar": "الأهلي",
+   "away_ar": "الأهلي المصري",
    "home_team_id": 101752,
    "away_team_id": 101745,
    "home_fotmob_id": 101752,
@@ -20855,7 +21001,18 @@
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
    "kickoff_source_kind": "unrecorded",
-   "commentator_absent_reason": "source_says_not_announced_yet"
+   "commentator_absent_reason": "source_says_not_announced_yet",
+   "away_ar_qualified_from": "الأهلي",
+   "away_ar_qualified_reason": "generated from the country the club page states (مصر)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-13|19:00|ys:9826|ys:10260",
@@ -20865,7 +21022,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 15",
    "home_ar": "كريستال بالاس",
-   "away_ar": "مان يونايتد",
+   "away_ar": "مانشستر يونايتد",
    "home_team_id": 9826,
    "away_team_id": 10260,
    "home_fotmob_id": 9826,
@@ -20928,7 +21085,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_renamed_from": "مان يونايتد",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2026-12-13|20:00|ys:8633|ys:8371",
@@ -21009,7 +21176,7 @@
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": "الجولة 11",
-   "home_ar": "الأهلي",
+   "home_ar": "الأهلي المصري",
    "away_ar": "بترول أسيوط",
    "home_team_id": 101745,
    "away_team_id": 139526,
@@ -21065,7 +21232,18 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_qualified_from": "الأهلي",
+   "home_ar_qualified_reason": "generated from the country the club page states (مصر)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-17|20:00|ys:189689|ys:8633",
@@ -21156,7 +21334,7 @@
    "competition_ar": "كأس الكونفيدرالية",
    "competition_full_ar": null,
    "round_ar": "الجولة 3",
-   "home_ar": "الأهلي",
+   "home_ar": "الأهلي المصري",
    "away_ar": "الرجاء الرياضي",
    "home_team_id": 101745,
    "away_team_id": 102049,
@@ -21231,7 +21409,18 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "no_table",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_qualified_from": "الأهلي",
+   "home_ar_qualified_reason": "generated from the country the club page states (مصر)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-20|16:30|ys:9825|ys:10260",
@@ -21241,7 +21430,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 16",
    "home_ar": "أرسنال",
-   "away_ar": "مان يونايتد",
+   "away_ar": "مانشستر يونايتد",
    "home_team_id": 9825,
    "away_team_id": 10260,
    "home_fotmob_id": 9825,
@@ -21304,7 +21493,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_renamed_from": "مان يونايتد",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2026-12-20|20:00|ys:9783|ys:8633",
@@ -21386,7 +21585,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 12",
    "home_ar": "سيراميكا كليوباترا",
-   "away_ar": "الأهلي",
+   "away_ar": "الأهلي المصري",
    "home_team_id": 608449,
    "away_team_id": 101745,
    "home_fotmob_id": 608449,
@@ -21447,11 +21646,20 @@
      "to": "سيراميكا كليوباترا",
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "away_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
     }
    ],
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_qualified_from": "الأهلي",
+   "away_ar_qualified_reason": "generated from the country the club page states (مصر)"
   },
   {
    "match_key": "2026-12-27|16:30|ys:10260|ys:10203",
@@ -21460,7 +21668,7 @@
    "competition_ar": "الدوري الإنجليزي",
    "competition_full_ar": null,
    "round_ar": "الجولة 17",
-   "home_ar": "مان يونايتد",
+   "home_ar": "مانشستر يونايتد",
    "away_ar": "نوتينغهام",
    "home_team_id": 10260,
    "away_team_id": 10203,
@@ -21524,7 +21732,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_renamed_from": "مان يونايتد",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2026-12-29|18:00|ys:101745|ys:101766",
@@ -21533,7 +21751,7 @@
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": "الجولة 13",
-   "home_ar": "الأهلي",
+   "home_ar": "الأهلي المصري",
    "away_ar": "الاتحاد السكندري",
    "home_team_id": 101745,
    "away_team_id": 101766,
@@ -21595,11 +21813,20 @@
      "to": "الاتحاد السكندري",
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "home_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
     }
    ],
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_qualified_from": "الأهلي",
+   "home_ar_qualified_reason": "generated from the country the club page states (مصر)"
   },
   {
    "match_key": "2026-12-30|19:30|ys:10260|ys:8472",
@@ -21608,7 +21835,7 @@
    "competition_ar": "الدوري الإنجليزي",
    "competition_full_ar": null,
    "round_ar": "الجولة 18",
-   "home_ar": "مان يونايتد",
+   "home_ar": "مانشستر يونايتد",
    "away_ar": "سندرلاند",
    "home_team_id": 10260,
    "away_team_id": 8472,
@@ -21672,7 +21899,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_renamed_from": "مان يونايتد",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2027-01-02|12:30|ys:10204|ys:10260",
@@ -21682,7 +21919,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 19",
    "home_ar": "برايتون",
-   "away_ar": "مان يونايتد",
+   "away_ar": "مانشستر يونايتد",
    "home_team_id": 10204,
    "away_team_id": 10260,
    "home_fotmob_id": 10204,
@@ -21745,7 +21982,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_renamed_from": "مان يونايتد",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2027-01-03|15:15|ys:8633|ys:8305",
@@ -21845,7 +22092,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 14",
    "home_ar": "الجونة",
-   "away_ar": "الأهلي",
+   "away_ar": "الأهلي المصري",
    "home_team_id": 178268,
    "away_team_id": 101745,
    "home_fotmob_id": 178268,
@@ -21900,7 +22147,18 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_qualified_from": "الأهلي",
+   "away_ar_qualified_reason": "generated from the country the club page states (مصر)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2027-01-07|20:00|ys:10260|ys:10261",
@@ -21909,7 +22167,7 @@
    "competition_ar": "الدوري الإنجليزي",
    "competition_full_ar": null,
    "round_ar": "الجولة 20",
-   "home_ar": "مان يونايتد",
+   "home_ar": "مانشستر يونايتد",
    "away_ar": "نيوكاسل",
    "home_team_id": 10260,
    "away_team_id": 10261,
@@ -21987,7 +22245,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_renamed_from": "مان يونايتد",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2027-01-08|NA|ys:102049|ys:101745",
@@ -21997,7 +22265,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 4",
    "home_ar": "الرجاء الرياضي",
-   "away_ar": "الأهلي",
+   "away_ar": "الأهلي المصري",
    "home_team_id": 102049,
    "away_team_id": 101745,
    "home_fotmob_id": null,
@@ -22095,7 +22363,18 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source_kind": "pinned"
+   "kickoff_source_kind": "pinned",
+   "away_ar_qualified_from": "الأهلي",
+   "away_ar_qualified_reason": "generated from the country the club page states (مصر)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2027-01-10|NA|ys:8633|ys:8581",
@@ -22194,7 +22473,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 4",
    "home_ar": "الشرقية إنبي",
-   "away_ar": "الأهلي",
+   "away_ar": "الأهلي المصري",
    "home_team_id": 101754,
    "away_team_id": 101745,
    "home_fotmob_id": 101754,
@@ -22245,7 +22524,18 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "no_table",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_qualified_from": "الأهلي",
+   "away_ar_qualified_reason": "generated from the country the club page states (مصر)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2027-01-15|NA|ys:101667|ys:101745",
@@ -22255,7 +22545,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 5",
    "home_ar": "بريميرو دي أجوستو",
-   "away_ar": "الأهلي",
+   "away_ar": "الأهلي المصري",
    "home_team_id": 101667,
    "away_team_id": 101745,
    "home_fotmob_id": null,
@@ -22369,11 +22659,20 @@
      "to": "بريميرو دي أجوستو",
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "away_ar",
+     "from": "الأهلي",
+     "to": "الأهلي المصري",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (مصر); more than one team id prints this name"
     }
    ],
    "score_source_state": "none",
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source_kind": "pinned"
+   "kickoff_source_kind": "pinned",
+   "away_ar_qualified_from": "الأهلي",
+   "away_ar_qualified_reason": "generated from the country the club page states (مصر)"
   },
   {
    "match_key": "2027-01-16|17:30|ys:10252|ys:10260",
@@ -22383,7 +22682,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 21",
    "home_ar": "أستون فيلا",
-   "away_ar": "مان يونايتد",
+   "away_ar": "مانشستر يونايتد",
    "home_team_id": 10252,
    "away_team_id": 10260,
    "home_fotmob_id": 10252,
@@ -22446,7 +22745,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_renamed_from": "مان يونايتد",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2027-01-17|NA|ys:9864|ys:8633",
@@ -22626,7 +22935,7 @@
    "competition_ar": "دوري أبطال أوروبا",
    "competition_full_ar": null,
    "round_ar": "الجولة 7",
-   "home_ar": "مان يونايتد",
+   "home_ar": "مانشستر يونايتد",
    "away_ar": "بايرن ميونخ",
    "home_team_id": 10260,
    "away_team_id": 9823,
@@ -22690,7 +22999,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_renamed_from": "مان يونايتد",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "مان يونايتد",
+     "to": "مانشستر يونايتد",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2027-01-24|NA|ys:8633|ys:8603",
@@ -22913,7 +23232,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5795548/Chelsea-FC-vs-Liverpool-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -23078,7 +23397,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5795545/AFC-Bournemouth-vs-Hull-City",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8678|ys:8667",
    "broadcast_scope": "arabic",
@@ -23201,7 +23520,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5795546/Aston-Villa-vs-Crystal-Palace",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:10252|ys:9826",
    "broadcast_scope": "arabic",
@@ -23306,7 +23625,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5795550/Leeds-United-vs-Ipswich-Town",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8463|ys:9902",
    "broadcast_scope": "arabic",
@@ -23388,7 +23707,7 @@
    "stadium_ar": "سيتي غراوند",
    "scorers": null,
    "source_url": "https://www.ysscores.com/ar/match/5795553/Nottingham-Forest-vs-Brighton-Hove-Albion",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T17:30:00Z|ys:10203|ys:10204",
    "broadcast_scope": "arabic",
@@ -23487,7 +23806,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5795547/Brentford-FC-vs-Manchester-City",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T20:00:00Z|ys:9937|ys:8456",
    "broadcast_scope": "arabic",
@@ -23602,7 +23921,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5868157/Racing-Santander-vs-Deportivo-A-Coruña",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T13:00:00Z|ys:8696|ys:9783",
    "broadcast_scope": "arabic",
@@ -23830,7 +24149,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5868160/Villarreal-CF-vs-Real-Sociedad",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T17:30:00Z|ys:10205|ys:8560",
    "broadcast_scope": "arabic",
@@ -23947,7 +24266,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5868154/FC-Barcelona-vs-Celta-de-Vigo",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T20:00:00Z|ys:8634|ys:9910",
    "broadcast_scope": "arabic",
@@ -24045,7 +24364,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5749777/AC-Monza-vs-Como-1907",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T14:00:00Z|ys:6504|ys:10171",
    "broadcast_scope": "arabic",
@@ -24182,7 +24501,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5749773/Frosinone-Calcio-vs-Inter-Milan",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T17:00:00Z|ys:9891|ys:8636",
    "broadcast_scope": "arabic",
@@ -24276,7 +24595,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5749778/SSC-Napoli-vs-US-Lecce",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T19:45:00Z|ys:9875|ys:9888",
    "broadcast_scope": "arabic",
@@ -24376,7 +24695,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5881242/FC-Augsburg-vs-1.FC-Köln",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T14:30:00Z|ys:8406|ys:8722",
    "broadcast_scope": "arabic",
@@ -24489,7 +24808,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5881243/Bayer-04-Leverkusen-vs-Borussia-Mönchengladbach",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T14:30:00Z|ys:8178|ys:9788",
    "broadcast_scope": "arabic",
@@ -24590,7 +24909,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5881247/SC-Freiburg-vs-TSG-1899-Hoffenheim",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T14:30:00Z|ys:8358|ys:8226",
    "broadcast_scope": "arabic",
@@ -24703,7 +25022,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5881248/RB-Leipzig-vs-1.FSV-Mainz-05",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T14:30:00Z|ys:178475|ys:9905",
    "broadcast_scope": "arabic",
@@ -24810,7 +25129,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5881250/1.FC-Union-Berlin-vs-Hamburger-SV",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T14:30:00Z|ys:8149|ys:9790",
    "broadcast_scope": "arabic",
@@ -24917,7 +25236,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5881245/Eintracht-Frankfurt-vs-SV-Werder-Bremen",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T17:30:00Z|ys:9810|ys:8697",
    "broadcast_scope": "arabic",
@@ -25028,7 +25347,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5803010/LOSC-Lille-vs-AJ-Auxerre",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T16:15:00Z|ys:8639|ys:8583",
    "broadcast_scope": "arabic",
@@ -25120,7 +25439,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5803009/RC-Lens-vs-Le-Havre-AC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T19:45:00Z|ys:8588|ys:9746",
    "broadcast_scope": "arabic",
@@ -25235,7 +25554,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5803012/AS-Monaco-vs-Angers-SCO",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T19:45:00Z|ys:9829|ys:8121",
    "broadcast_scope": "arabic",
@@ -25317,7 +25636,7 @@
    "stadium_ar": "ملعب جان بوين",
    "scorers": null,
    "source_url": "https://www.ysscores.com/ar/match/5803013/Paris-FC-vs-Le-Mans-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T19:45:00Z|ys:6379|ys:8682",
    "broadcast_scope": "arabic",
@@ -25415,7 +25734,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5803015/RC-Strasbourg-Alsace-vs-FC-Lorient",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T19:45:00Z|ys:9848|ys:8689",
    "broadcast_scope": "arabic",
@@ -25526,7 +25845,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5970207/Al-Fayha-FC-vs-Al-Fateh-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -25723,7 +26042,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5970211/Al-Riyadh-SC-vs-Al-Hazem-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T14:40:00Z|ys:582739|ys:101911",
    "broadcast_scope": "arabic",
@@ -25805,7 +26124,7 @@
    "stadium_ar": "استاد أورلاندو",
    "scorers": null,
    "source_url": "https://www.ysscores.com/ar/match/86234052/Orlando-Pirates-vs-Renaissance-de-Berkane",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T13:00:00Z|ys:7866|ys:316652",
    "broadcast_scope": "arabic",
@@ -25907,7 +26226,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/24861765/Club-Africain-vs-Young-Africans-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T16:00:00Z|ys:102102|ys:165084",
    "broadcast_scope": "arabic",
@@ -25960,7 +26279,7 @@
    "competition_full_ar": "دوري أبطال أفريقيا",
    "round_ar": "الجولة 2 - مباراة الذهاب",
    "home_ar": "المغرب الفاسي",
-   "away_ar": "الهلال",
+   "away_ar": "الهلال السوداني",
    "home_team_id": 102043,
    "away_team_id": 102769,
    "home_fotmob_id": 102043,
@@ -26018,7 +26337,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/39939701/MAS-Fès-vs-Al-Hilal-Club-(Omdurman)",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T19:00:00Z|ys:102043|ys:102769",
    "broadcast_scope": "arabic",
@@ -26061,7 +26380,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/39939701/MAS-Fès-vs-Al-Hilal-Club-(Omdurman)",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "away_ar_qualified_from": "الهلال",
+   "away_ar_qualified_reason": "generated from the country the club page states (السودان)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "الهلال",
+     "to": "الهلال السوداني",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (السودان); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|13:00|ys:102134|ys:164856",
@@ -26110,7 +26440,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/60792316/Red-Arrows-FC-vs-AS-Maniema-Union",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T13:00:00Z|ys:102134|ys:164856",
    "broadcast_scope": "arabic",
@@ -26222,7 +26552,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/81689681/Singida-Black-Stars-Sports-Club-vs-CR-Belouizdad",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T13:00:00Z|ys:1171766|ys:101633",
    "broadcast_scope": "arabic",
@@ -26320,7 +26650,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/12662253/Al-Ahli-SC-Libya-vs-AS-FAR-Rabat",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T19:00:00Z|ys:102199|ys:102035",
    "broadcast_scope": "arabic",
@@ -26431,7 +26761,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615116/Chesterfield-FC-vs-Cheltenham-Town",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:9786|ys:8680",
    "legacy_keys": [
@@ -26526,7 +26856,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615118/Wigan-Athletic-vs-Barnsley-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8528|ys:8283",
    "legacy_keys": [
@@ -26631,7 +26961,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615119/Exeter-City-vs-Stevenage-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:9833|ys:10253",
    "legacy_keys": [
@@ -26760,7 +27090,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615121/York-City-vs-Carlisle-United",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:9916|ys:10196",
    "legacy_keys": [
@@ -26846,7 +27176,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615125/Colchester-United-vs-Mansfield-Town",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8416|ys:9818",
    "legacy_keys": [
@@ -26953,7 +27283,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615126/Rochdale-AFC-vs-Newport-County",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8493|ys:10262",
    "legacy_keys": [
@@ -27058,7 +27388,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615128/Port-Vale-FC-vs-Leyton-Orient",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:9799|ys:8351",
    "legacy_keys": [
@@ -27169,7 +27499,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615129/Grimsby-Town-vs-Oldham-Athletic",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:10005|ys:9785",
    "legacy_keys": [
@@ -27280,7 +27610,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615130/Shrewsbury-Town-vs-Burton-Albion",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:9896|ys:9792",
    "legacy_keys": [
@@ -27378,7 +27708,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/6615133/Rotherham-United-vs-Bristol-Rovers",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8119|ys:10104",
    "legacy_keys": [
@@ -27477,7 +27807,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615134/Reading-FC-vs-Stockport-County",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:9798|ys:10007",
    "legacy_keys": [
@@ -27588,7 +27918,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615127/Dover-Athletic-vs-Leicester-City",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T17:15:00Z|ys:4454|ys:8197",
    "legacy_keys": [
@@ -27807,7 +28137,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5904823/Basaksehir-FK-vs-Fenerbahce",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -27976,7 +28306,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5887695/CD-Nacional-vs-SL-Benfica",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -28324,7 +28654,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836970/Bolton-Wanderers-vs-Blackburn-Rovers",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -28519,7 +28849,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836971/Bristol-City-vs-Swansea-City",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -28692,7 +29022,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836975/Middlesbrough-FC-vs-Derby-County",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -28853,7 +29183,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836980/Watford-FC-vs-Millwall-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -29026,7 +29356,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836973/Cardiff-City-vs-Lincoln-City",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8344|ys:8430",
    "legacy_keys": [
@@ -29135,7 +29465,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836974/Charlton-Athletic-vs-Birmingham-City",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8451|ys:8658",
    "legacy_keys": [
@@ -29246,7 +29576,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836976/Norwich-City-vs-Wrexham-AFC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:9850|ys:9841",
    "legacy_keys": [
@@ -29338,7 +29668,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836977/Portsmouth-FC-vs-West-Bromwich-Albion",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8462|ys:8659",
    "legacy_keys": [
@@ -29434,7 +29764,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5836979/Stoke-City-vs-Queens-Park-Rangers",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:10194|ys:10172",
    "broadcast_scope": "arabic",
@@ -29559,7 +29889,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836981/Wolverhampton-Wanderers-vs-Southampton-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:00:00Z|ys:8602|ys:8466",
    "legacy_keys": [
@@ -29605,7 +29935,7 @@
    "competition_ar": "الدوري الهولندي",
    "competition_full_ar": "الدوري الهولندي الممتاز",
    "round_ar": "الجولة 15 - مباراة الذهاب",
-   "home_ar": "فيلم تيلبورغ ٢",
+   "home_ar": "فيليم الثاني",
    "away_ar": "فاينورد",
    "home_team_id": 8525,
    "away_team_id": 10235,
@@ -29645,7 +29975,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5781823/Willem-II-Tilburg-vs-Feyenoord-Rotterdam",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T15:30:00Z|ys:8525|ys:10235",
    "legacy_keys": [
@@ -29657,7 +29987,7 @@
    "channel_alt": null,
    "channel_others": [],
    "commentator_state": "not_announced_yet",
-   "home_ar_renamed_from": "فيلم تيلبورغ II",
+   "home_ar_renamed_from": "فيلم تيلبورغ ٢",
    "name_correction_notes": [
     {
      "field": "home_ar",
@@ -29665,6 +29995,13 @@
      "to": "فيلم تيلبورغ ٢",
      "method": "numeral",
      "note": "a roman numeral is a numeral; Arabic numerals belong in an Arabic name"
+    },
+    {
+     "field": "home_ar",
+     "from": "فيلم تيلبورغ ٢",
+     "to": "فيليم الثاني",
+     "method": "attested",
+     "note": null
     }
    ],
    "referee_ar_provenance": {
@@ -29754,7 +30091,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5781830/Sparta-Rotterdam-vs-NEC-Nijmegen",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T17:45:00Z|ys:8614|ys:8464",
    "legacy_keys": [
@@ -29945,7 +30282,7 @@
    "stadium_ar": "استاد فورتانا سيتارد",
    "scorers": null,
    "source_url": "https://www.ysscores.com/ar/match/5781829/Fortuna-Sittard-vs-PEC-Zwolle",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T20:00:00Z|ys:6422|ys:6413",
    "legacy_keys": [
@@ -30061,7 +30398,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5793995/Celtic-FC-vs-St.-Johnstone-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "stats": [
     {
      "label": "الاستحواذ",
@@ -30414,7 +30751,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5846036/TSV-Hartberg-vs-Grazer-AK-1902",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T16:00:00Z|ys:10056|ys:10012",
    "legacy_keys": [
@@ -30499,7 +30836,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5846038/Rapid-Vienna-vs-LASK",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-05T18:30:00Z|ys:10015|ys:9977",
    "legacy_keys": [
@@ -30601,7 +30938,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5795549/Everton-FC-vs-Fulham-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T14:00:00Z|ys:8668|ys:9879",
    "broadcast_scope": "arabic",
@@ -30696,7 +31033,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5795552/Newcastle-United-vs-Sunderland-AFC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T14:00:00Z|ys:10261|ys:8472",
    "broadcast_scope": "arabic",
@@ -30799,7 +31136,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5795554/Tottenham-Hotspur-vs-Arsenal-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T16:30:00Z|ys:8586|ys:9825",
    "broadcast_scope": "arabic",
@@ -30896,7 +31233,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5868156/CA-Osasuna-vs-Elche-CF",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T13:00:00Z|ys:8371|ys:10268",
    "broadcast_scope": "arabic",
@@ -30999,7 +31336,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5868155/Getafe-CF-vs-Valencia-CF",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T17:30:00Z|ys:8305|ys:10267",
    "broadcast_scope": "arabic",
@@ -31110,7 +31447,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5749774/Genoa-CFC-vs-Torino-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T11:30:00Z|ys:10233|ys:9804",
    "broadcast_scope": "arabic",
@@ -31218,7 +31555,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5749776/SS-Lazio-vs-Atalanta-BC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T14:00:00Z|ys:8543|ys:8524",
    "broadcast_scope": "arabic",
@@ -31321,7 +31658,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5749775/Juventus-FC-vs-Udinese-Calcio",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T17:00:00Z|ys:9885|ys:8600",
    "broadcast_scope": "arabic",
@@ -31410,7 +31747,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5749770/AC-Milan-vs-Parma-Calcio-1913",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T19:45:00Z|ys:8564|ys:10167",
    "broadcast_scope": "arabic",
@@ -31509,7 +31846,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5881249/FC-Schalke-04-vs-Borussia-Dortmund",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T14:30:00Z|ys:10189|ys:9789",
    "broadcast_scope": "arabic",
@@ -31657,7 +31994,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5881246/SV-07-Elversberg-vs-VfB-Stuttgart",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T16:30:00Z|ys:8232|ys:10269",
    "broadcast_scope": "arabic",
@@ -31759,7 +32096,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5803017/ESTAC-Troyes-vs-Olympique-Lyon",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T14:00:00Z|ys:10242|ys:9748",
    "broadcast_scope": "arabic",
@@ -31892,7 +32229,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5803014/Stade-Rennais-FC-vs-Stade-Brestois-29",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T16:15:00Z|ys:9851|ys:8521",
    "broadcast_scope": "arabic",
@@ -31990,7 +32327,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5803011/Olympique-Marseille-vs-OGC-Nice",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T19:45:00Z|ys:8592|ys:9831",
    "broadcast_scope": "arabic",
@@ -32079,7 +32416,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/38467722/Colombe-Sportive-du-Dja-et-Lobo-vs-Simba-SC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T16:00:00Z|ys:822400|ys:165086",
    "broadcast_scope": "arabic",
@@ -32196,7 +32533,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/49854829/Wiliete-Sport-Clube-de-Benguela-vs-CA-Petróleos-Luanda",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T16:00:00Z|ys:1799393|ys:101668",
    "broadcast_scope": "arabic",
@@ -32300,7 +32637,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/81088244/Horoya-AC-vs-Pyramids-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T16:00:00Z|ys:164919|ys:517894",
    "broadcast_scope": "arabic",
@@ -32420,7 +32757,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/13961820/FC-Nouadhibou-vs-Esperance-Tunis",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T19:00:00Z|ys:1111245|ys:8153",
    "broadcast_scope": "arabic",
@@ -32537,7 +32874,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/74857422/Black-Bulls-vs-USM-Alger",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T13:00:00Z|ys:1379116|ys:101628",
    "broadcast_scope": "arabic",
@@ -32653,7 +32990,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/31087831/AS-Real-Bamako-vs-CS-Sfaxien",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T16:00:00Z|ys:1426272|ys:102106",
    "broadcast_scope": "arabic",
@@ -32758,7 +33095,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615131/Salisbury-FC-vs-Blackpool-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|12:15|ys:1114695|ys:8483",
@@ -32869,7 +33206,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615123/AFC-Fylde-vs-Luton-Town",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|14:30|ys:282396|ys:8346",
@@ -32978,7 +33315,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615122/Crewe-Alexandra-vs-Plymouth-Argyle",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|15:15|ys:9784|ys:8401",
@@ -33062,7 +33399,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6615120/Plymouth-Parkway-FC-vs-Barnet-FC",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "legacy_keys": [
     "2026-12-06|17:30|ys:674304|ys:8175",
@@ -33189,7 +33526,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5904828/Beşiktaş-JK-vs-Samsunspor",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T13:00:00Z|ys:10188|ys:9750",
    "broadcast_scope": "arabic",
@@ -33289,7 +33626,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5904821/Trabzonspor-vs-Corum-FK",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T16:00:00Z|ys:9752|ys:357274",
    "broadcast_scope": "arabic",
@@ -33389,7 +33726,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5836972/Burnley-FC-vs-Preston-North-End",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T12:00:00Z|ys:8191|ys:8411",
    "broadcast_scope": "arabic",
@@ -33605,7 +33942,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5781822/Ajax-Amsterdam-vs-FC-Utrecht",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T13:30:00Z|ys:8593|ys:9908",
    "source": "filgoal_only",
@@ -33948,7 +34285,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5846037/SV-Ried-vs-WSG-Tirol",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T13:30:00Z|ys:10017|ys:1583",
    "legacy_keys": [
@@ -34062,7 +34399,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/5846040/Wolfsberger-AC-vs-SC-Austria-Lustenau",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T13:30:00Z|ys:1954|ys:9982",
    "legacy_keys": [
@@ -34147,7 +34484,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/5846039/SK-Sturm-Graz-vs-Austria-Vienna",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T16:00:00Z|ys:10014|ys:10011",
    "legacy_keys": [
@@ -34244,7 +34581,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/21295955/Grêmio-Foot-Ball-Porto-Alegrense-vs-Sociedade-Esportiva-Palmeiras",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "commentators": null,
    "canon": "2026-12-06T19:00:00Z|ys:9769|ys:10283",
    "source": "filgoal_only",
@@ -34369,7 +34706,7 @@
     ]
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "opponent_conflict": {
     "value_used": "ميجا سبورت",
     "value_used_sources": [
@@ -34730,7 +35067,7 @@
    "stadium_ar": null,
    "scorers": null,
    "source_url": "https://www.filgoal.com/matches/380386",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -34822,7 +35159,7 @@
     ]
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -34919,7 +35256,7 @@
     ]
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -35115,7 +35452,7 @@
     ]
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -35293,7 +35630,7 @@
     ]
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -35818,7 +36155,7 @@
     ]
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -36018,7 +36355,7 @@
     "away": []
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -36104,7 +36441,7 @@
     "away": []
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -36332,7 +36669,7 @@
     ]
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "broadcast_scope": "arabic",
@@ -36417,7 +36754,7 @@
     "away": []
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -36516,7 +36853,7 @@
     ]
    },
    "source_url": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: صف قناة بلا صف في match_center/match_live. الحالة والقناة من ملف القنوات، المعلق فاضي بالتصميم. ",
    "commentators": null,
    "legacy_keys": [
@@ -36572,7 +36909,7 @@
    "commentator_ar": null,
    "state": "seeded_from_channel_scored",
    "source_url": "https://www.365scores.com/ar/football/game/4795534",
-   "read_at_utc": "2026-12-06T00:57:05Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: دوري الدرجة الأولى السعودي (Yelo) — كان ناقص من الفيكستشرز خالص. المصدر 365scores game 4795534، وys_match_id 19378686.",
    "competition_full_ar": null,
    "round_ar": null,
@@ -36584,7 +36921,7 @@
     "home": 2,
     "away": 1,
     "source": "365scores",
-    "as_of": "2026-12-07T01:10:03Z",
+    "as_of": "2026-12-06T14:10:12.757Z",
     "side_basis": "page_side_order",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4795534",
     "verified_at": "2026-12-07T01:10:03Z",
@@ -36661,7 +36998,7 @@
    },
    "state_origin": "stub_saudi_fd",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 770,
+   "score_read_minutes": 110,
    "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_source_note": "Al Tai official site + ysscores 19378686 + 365scores 4795534",
@@ -36686,7 +37023,7 @@
    "commentator_ar": null,
    "state": "seeded_from_channel_scored",
    "source_url": "https://www.365scores.com/ar/football/game/4795533",
-   "read_at_utc": "2026-12-06T00:57:05Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: دوري الدرجة الأولى السعودي (Yelo) — كان ناقص من الفيكستشرز خالص. المصدر 365scores game 4795533، وys_match_id 80064834.",
    "competition_full_ar": null,
    "round_ar": null,
@@ -36698,7 +37035,7 @@
     "home": 1,
     "away": 2,
     "source": "365scores",
-    "as_of": "2026-12-07T01:10:03Z",
+    "as_of": "2026-12-06T13:51:32.892Z",
     "side_basis": "page_side_order",
     "verified_url": "https://webws.365scores.com/web/game/?gameId=4795533",
     "verified_at": "2026-12-07T01:10:03Z",
@@ -36775,7 +37112,7 @@
    },
    "state_origin": "stub_saudi_fd",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 790,
+   "score_read_minutes": 112,
    "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_source_note": "saff.com.sa + ysscores 80064834 + 365scores 4795533",
@@ -36800,7 +37137,7 @@
    "commentator_ar": null,
    "state": "seeded_from_channel_scored",
    "source_url": "https://www.365scores.com/ar/football/game/4795653",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: دوري الدرجة الأولى السعودي (Yelo) — كان ناقص من الفيكستشرز خالص. المصدر 365scores game 4795653، وys_match_id 38624170.",
    "competition_full_ar": null,
    "round_ar": null,
@@ -36906,7 +37243,7 @@
    "commentator_ar": null,
    "state": "seeded_from_channel_scored",
    "source_url": "https://www.365scores.com/ar/football/game/4795532",
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "note": "stub 2026-12-06: دوري الدرجة الأولى السعودي (Yelo) — كان ناقص من الفيكستشرز خالص. المصدر 365scores game 4795532، وys_match_id 40765499.",
    "competition_full_ar": null,
    "round_ar": null,
@@ -38851,7 +39188,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 9",
    "home_ar": "الساحل",
-   "away_ar": "الشباب",
+   "away_ar": "الشباب الكويتي",
    "home_team_id": 479157,
    "away_team_id": 150412,
    "home_fotmob_id": null,
@@ -38932,7 +39269,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6141489/x",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "away_ar_qualified_from": "الشباب",
+   "away_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "الشباب",
+     "to": "الشباب الكويتي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|14:30|ys:8358|ys:178475",
@@ -40538,7 +40886,7 @@
    "competition_ar": "الدوري الكويتي",
    "competition_full_ar": null,
    "round_ar": "الجولة 9",
-   "home_ar": "النصر",
+   "home_ar": "النصر الكويتي",
    "away_ar": "الجهراء",
    "home_team_id": 101710,
    "away_team_id": 101712,
@@ -40627,7 +40975,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6018589/x",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "النصر",
+   "home_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "النصر",
+     "to": "النصر الكويتي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|17:00|ys:8686|ys:6504",
@@ -41095,7 +41454,7 @@
    "competition_ar": "دوري أبطال أفريقيا",
    "competition_full_ar": null,
    "round_ar": "الجولة 1",
-   "home_ar": "الهلال",
+   "home_ar": "الهلال السوداني",
    "away_ar": "حوريا",
    "home_team_id": 102769,
    "away_team_id": 164919,
@@ -41168,7 +41527,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4886686",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "home_ar_qualified_from": "الهلال",
+   "home_ar_qualified_reason": "generated from the country the club page states (السودان)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الهلال",
+     "to": "الهلال السوداني",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (السودان); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-11-29|19:00|ys:101628|ys:1426272",
@@ -42376,7 +42746,7 @@
    "competition_full_ar": null,
    "round_ar": "الجولة 9",
    "home_ar": "الصليبخات",
-   "away_ar": "القادسية",
+   "away_ar": "القادسية الكويتي",
    "home_team_id": 178837,
    "away_team_id": 101714,
    "home_fotmob_id": null,
@@ -42482,7 +42852,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6141490/x",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "away_ar_qualified_from": "القادسية",
+   "away_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "القادسية",
+     "to": "القادسية الكويتي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-11-30|14:30|ys:120233|ys:6709",
@@ -42704,7 +43085,7 @@
    "competition_ar": "دوري الدرجة الأولى السعودي",
    "competition_full_ar": null,
    "round_ar": "الجولة 13",
-   "home_ar": "الوحدة",
+   "home_ar": "الوحدة السعودي",
    "away_ar": "النجمة",
    "home_team_id": 6354,
    "away_team_id": 1523707,
@@ -42795,7 +43176,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/45683522/x",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "الوحدة",
+   "home_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الوحدة",
+     "to": "الوحدة السعودي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-11-30|15:30|ys:6585|ys:8700",
@@ -44519,7 +44911,7 @@
    "competition_ar": "الدوري الإماراتي",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "النصر",
+   "home_ar": "النصر الإماراتي",
    "away_ar": "شباب الأهلي",
    "home_team_id": 102123,
    "away_team_id": 102119,
@@ -44593,6 +44985,13 @@
      "to": "شباب الأهلي",
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "home_ar",
+     "from": "النصر",
+     "to": "النصر الإماراتي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (الإمارات); more than one team id prints this name"
     }
    ],
    "score_source_state": "sourced",
@@ -44611,7 +45010,9 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.filgoal.com/matches/378485",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "النصر",
+   "home_ar_qualified_reason": "the club page prints this qualified name (الإمارات)"
   },
   {
    "match_key": "2026-12-04|15:30|ys:101905|ys:203826",
@@ -44823,7 +45224,7 @@
    "competition_ar": "الدوري الكويتي",
    "competition_full_ar": null,
    "round_ar": "الجولة 10",
-   "home_ar": "القادسية",
+   "home_ar": "القادسية الكويتي",
    "away_ar": "كاظمة",
    "home_team_id": 101714,
    "away_team_id": 101718,
@@ -44899,7 +45300,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/6018594/x",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "القادسية",
+   "home_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "القادسية",
+     "to": "القادسية الكويتي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|14:15|ys:101662|ys:191820",
@@ -44908,7 +45320,7 @@
    "competition_ar": "الدوري العراقي",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "الكهرباء",
+   "home_ar": "الكهرباء العراقي",
    "away_ar": "نفط ميسان",
    "home_team_id": 101662,
    "away_team_id": 191820,
@@ -44987,7 +45399,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.filgoal.com/matches/380146",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "الكهرباء",
+   "home_ar_qualified_reason": "generated from the country the club page states (العراق)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الكهرباء",
+     "to": "الكهرباء العراقي",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (العراق); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|14:20|ys:150412|ys:101713",
@@ -44996,7 +45419,7 @@
    "competition_ar": "الدوري الكويتي",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "الشباب",
+   "home_ar": "الشباب الكويتي",
    "away_ar": "الكويت",
    "home_team_id": "150412",
    "away_team_id": 101713,
@@ -45078,7 +45501,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4884296",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "الشباب",
+   "home_ar_qualified_reason": "the club page prints this qualified name (الكويت)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الشباب",
+     "to": "الشباب الكويتي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|15:00|ys:8485|ys:9938",
@@ -45435,7 +45869,7 @@
    "competition_ar": "الدوري العراقي",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "النفط",
+   "home_ar": "النفط العراقي",
    "away_ar": "نوروز",
    "home_team_id": 101661,
    "away_team_id": 1298364,
@@ -45496,7 +45930,18 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.filgoal.com/matches/380148",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "home_ar_qualified_from": "النفط",
+   "home_ar_qualified_reason": "generated from the country the club page states (العراق)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "النفط",
+     "to": "النفط العراقي",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (العراق); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-05|16:35|ys:101711|ys:479157",
@@ -45820,7 +46265,7 @@
    "referee_ar": "توري هانسن",
    "score_home": 4,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "minute": 73,
    "status_note": "73'",
    "scorers": {
@@ -46040,7 +46485,7 @@
    },
    "score_home": 1,
    "score_away": 1,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "minute": 84,
    "status_note": "65'",
    "followed": true,
@@ -46226,7 +46671,7 @@
    "competition_ar": "دوري أبطال آسيا للنخبة",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "القادسية",
+   "home_ar": "القادسية السعودي",
    "away_ar": "الشمال",
    "home_team_id": 101919,
    "away_team_id": 101904,
@@ -46292,7 +46737,7 @@
    },
    "score_home": 3,
    "score_away": 2,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "minute": 90,
    "status_note": "90'",
    "scorers": {
@@ -46338,7 +46783,18 @@
    "score_source_state": "unverified",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "home_ar_qualified_from": "القادسية",
+   "home_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "القادسية",
+     "to": "القادسية السعودي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-07|16:00|ys:102111|ys:8577",
@@ -46412,7 +46868,7 @@
    },
    "score_home": 4,
    "score_away": 2,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "minute": 94,
    "status_note": "90+4'",
    "scorers": {
@@ -46556,7 +47012,7 @@
     "maps_to": "دوري أبطال آسيا للنخبة",
     "matched_by": "exact entry"
    },
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "score_home": 1,
    "score_away": 1,
    "minute": 97,
@@ -46674,7 +47130,7 @@
     "maps_to": "الدوري الإيطالي",
     "matched_by": "exact entry"
    },
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "score_home": 2,
    "score_away": 1,
    "minute": 86,
@@ -46780,7 +47236,7 @@
    },
    "score_home": 6,
    "score_away": 1,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "minute": 92,
    "status_note": "90+2'",
    "scorers": {
@@ -46853,7 +47309,7 @@
    "competition_ar": "دوري أبطال آسيا للنخبة",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "الهلال",
+   "home_ar": "الهلال السعودي",
    "away_ar": "العين",
    "home_team_id": 2529,
    "away_team_id": 102117,
@@ -46919,7 +47375,7 @@
    },
    "score_home": 1,
    "score_away": 0,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "minute": 94,
    "status_note": "90+4'",
    "scorers": {
@@ -46943,7 +47399,18 @@
    "score_source_state": "unverified",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "home_ar_qualified_from": "الهلال",
+   "home_ar_qualified_reason": "generated from the country the club page states (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الهلال",
+     "to": "الهلال السعودي",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
+    }
+   ]
   },
   {
    "match_key": "2026-12-07|19:45|ys:8535|ys:8529",
@@ -47017,7 +47484,7 @@
    },
    "score_home": 3,
    "score_away": 1,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "minute": 94,
    "status_note": "90+3'",
    "scorers": {
@@ -47130,7 +47597,7 @@
    },
    "score_home": 6,
    "score_away": 1,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "minute": 91,
    "status_note": "90+2'",
    "scorers": {
@@ -47358,7 +47825,7 @@
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "البنك الاهلي",
+   "home_ar": "البنك الأهلي",
    "away_ar": "الجونة",
    "home_team_id": 687954,
    "away_team_id": 178268,
@@ -47414,7 +47881,17 @@
     "source_url": "https://www.ysscores.com/ar/match/5996773/Bank-El-Ahly-vs-El-Gouna-FC",
     "read_at_utc": "2026-12-08T04:46:41Z",
     "referee_id_ys": "1726482"
-   }
+   },
+   "home_ar_renamed_from": "البنك الاهلي",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "البنك الاهلي",
+     "to": "البنك الأهلي",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2026-12-08|18:00|ys:608449|ys:101757",
@@ -47488,7 +47965,7 @@
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "منتخب السويس بتروجت",
+   "home_ar": "السويس بتروجيت",
    "away_ar": "بيراميدز",
    "home_team_id": 103017,
    "away_team_id": 517894,
@@ -47555,7 +48032,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source_kind": "pinned"
+   "kickoff_source_kind": "pinned",
+   "home_ar_renamed_from": "منتخب السويس بتروجت",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "منتخب السويس بتروجت",
+     "to": "السويس بتروجيت",
+     "method": "attested",
+     "note": null
+    }
+   ]
   },
   {
    "match_key": "2026-12-09|18:00|ys:797212|ys:316488",
@@ -47737,7 +48224,7 @@
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "ابو قير للاسمدة",
+   "home_ar": "أبو قير للأسمدة",
    "away_ar": "وادي دجلة",
    "home_team_id": 316504,
    "away_team_id": 205190,
@@ -47775,7 +48262,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_renamed_from": "ابو قير للاسمدة",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "ابو قير للاسمدة",
+     "to": "أبو قير للأسمدة",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2026-12-22|18:00|ys:101752|ys:101757",
@@ -47831,7 +48328,7 @@
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "البنك الاهلي",
+   "home_ar": "البنك الأهلي",
    "away_ar": "القناة",
    "home_team_id": 687954,
    "away_team_id": 316488,
@@ -47869,7 +48366,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_renamed_from": "البنك الاهلي",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "البنك الاهلي",
+     "to": "البنك الأهلي",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2026-12-23|15:00|ys:101762|ys:178268",
@@ -48019,7 +48526,7 @@
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": null,
-   "home_ar": "منتخب السويس بتروجت",
+   "home_ar": "السويس بتروجيت",
    "away_ar": "مودرن سبورت",
    "home_team_id": 103017,
    "away_team_id": 797212,
@@ -48057,7 +48564,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "home_ar_renamed_from": "منتخب السويس بتروجت",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "منتخب السويس بتروجت",
+     "to": "السويس بتروجيت",
+     "method": "attested",
+     "note": null
+    }
+   ]
   },
   {
    "match_key": "2026-12-27|18:00|ys:101754|ys:687954",
@@ -48067,7 +48584,7 @@
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "الشرقية إنبي",
-   "away_ar": "البنك الاهلي",
+   "away_ar": "البنك الأهلي",
    "home_team_id": 101754,
    "away_team_id": 687954,
    "home_fotmob_id": null,
@@ -48112,7 +48629,17 @@
    "score_source_state": "none",
    "kickoff_source_note": "two live listings, read 2026-12-07",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_renamed_from": "البنك الاهلي",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "البنك الاهلي",
+     "to": "البنك الأهلي",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2026-12-27|15:00|ys:101757|ys:316504",
@@ -48122,7 +48649,7 @@
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "المقاولون العرب",
-   "away_ar": "ابو قير للاسمدة",
+   "away_ar": "أبو قير للأسمدة",
    "home_team_id": 101757,
    "away_team_id": 316504,
    "home_fotmob_id": null,
@@ -48159,7 +48686,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_renamed_from": "ابو قير للاسمدة",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "ابو قير للاسمدة",
+     "to": "أبو قير للأسمدة",
+     "method": "source",
+     "note": "one name per team id, data/team_names.json"
+    }
+   ]
   },
   {
    "match_key": "2026-12-27|15:00|ys:178268|ys:101752",
@@ -48485,7 +49022,7 @@
    "competition_full_ar": null,
    "round_ar": null,
    "home_ar": "القناة",
-   "away_ar": "منتخب السويس بتروجت",
+   "away_ar": "السويس بتروجيت",
    "home_team_id": 316488,
    "away_team_id": 103017,
    "home_fotmob_id": null,
@@ -48522,7 +49059,17 @@
    "score_read_before_end": null,
    "score_source_state": "none",
    "kickoff_slot_state": "kept",
-   "kickoff_source_kind": "unrecorded"
+   "kickoff_source_kind": "unrecorded",
+   "away_ar_renamed_from": "منتخب السويس بتروجت",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "منتخب السويس بتروجت",
+     "to": "السويس بتروجيت",
+     "method": "attested",
+     "note": null
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -48657,7 +49204,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
@@ -48721,7 +49268,7 @@
   },
   {
    "alias_patch": null,
-   "away_ar": "الوحدة",
+   "away_ar": "الوحدة السعودي",
    "away_fotmob_id": null,
    "away_team_id": 6354,
    "away_team_id_refused": null,
@@ -48761,7 +49308,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
@@ -48822,7 +49369,18 @@
    "kickoff_source_note": "ysscores match page 54946226 JSON-LD startDate 2026-12-07T14:30:00+00:00 (read 2026-12-07 06:32Z)",
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "away_ar_qualified_from": "الوحدة",
+   "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "الوحدة",
+     "to": "الوحدة السعودي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -51455,7 +52013,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
@@ -51592,7 +52150,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
@@ -51698,7 +52256,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": "أنزوني رودريغز",
    "round_ar": null,
    "score": {
@@ -52973,7 +53531,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": "مورتن كروغ",
    "round_ar": null,
    "score": {
@@ -53088,7 +53646,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": "ماثيو ماكديرميد",
    "round_ar": null,
    "score": {
@@ -53223,7 +53781,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": "سبيريدون زامبالاس",
    "round_ar": null,
    "score": {
@@ -53335,7 +53893,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": "باتريك بافليشيتش",
    "round_ar": null,
    "score": {
@@ -53453,7 +54011,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-07T23:13:54Z",
+   "read_at_utc": "2026-12-08T10:50:01Z",
    "referee_ar": "بيوتر لاسيك",
    "round_ar": null,
    "score": {
@@ -53799,7 +54357,7 @@
    "competition_note": null,
    "date": "2026-12-10",
    "fix": null,
-   "home_ar": "ابو قير للاسمدة",
+   "home_ar": "أبو قير للأسمدة",
    "home_fotmob_id": null,
    "home_team_id": 316504,
    "home_team_id_refused": null,
@@ -53855,13 +54413,20 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
    "score_read_before_end": null,
-   "home_ar_renamed_from": "أبو قير للأسمدة",
+   "home_ar_renamed_from": "ابو قير للاسمدة",
    "name_correction_notes": [
     {
      "field": "home_ar",
      "from": "أبو قير للأسمدة",
      "to": "ابو قير للاسمدة",
      "method": "majority",
+     "note": "one name per team id, data/team_names.json"
+    },
+    {
+     "field": "home_ar",
+     "from": "ابو قير للاسمدة",
+     "to": "أبو قير للأسمدة",
+     "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
    ],
@@ -53873,7 +54438,7 @@
   },
   {
    "alias_patch": null,
-   "away_ar": "النصر",
+   "away_ar": "النصر السعودي",
    "away_fotmob_id": null,
    "away_team_id": 101918,
    "away_team_id_refused": null,
@@ -53986,7 +54551,18 @@
      "kind": "listing_read"
     }
    ],
-   "kickoff_source_read_at": "2026-12-07T11:47:15Z"
+   "kickoff_source_read_at": "2026-12-07T11:47:15Z",
+   "away_ar_qualified_from": "النصر",
+   "away_ar_qualified_reason": "generated from the country the club page states (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "النصر",
+     "to": "النصر السعودي",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -54016,7 +54592,7 @@
    "competition_note": null,
    "date": "2026-12-08",
    "fix": null,
-   "home_ar": "الأهلي",
+   "home_ar": "الأهلي السعودي",
    "home_fotmob_id": null,
    "home_team_id": 2530,
    "home_team_id_refused": null,
@@ -54099,7 +54675,18 @@
      "kind": "listing_read"
     }
    ],
-   "kickoff_source_read_at": "2026-12-07T11:47:15Z"
+   "kickoff_source_read_at": "2026-12-07T11:47:15Z",
+   "home_ar_qualified_from": "الأهلي",
+   "home_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الأهلي",
+     "to": "الأهلي السعودي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (السعودية); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -54125,7 +54712,7 @@
    "competition_note": null,
    "date": "2026-12-08",
    "fix": null,
-   "home_ar": "الحسين",
+   "home_ar": "الحسين الأردني",
    "home_fotmob_id": null,
    "home_team_id": 101688,
    "home_team_id_refused": null,
@@ -54212,7 +54799,18 @@
      "kind": "listing_read"
     }
    ],
-   "kickoff_source_read_at": "2026-12-07T11:47:15Z"
+   "kickoff_source_read_at": "2026-12-07T11:47:15Z",
+   "home_ar_qualified_from": "الحسين",
+   "home_ar_qualified_reason": "generated from the country the club page states (الأردن)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الحسين",
+     "to": "الحسين الأردني",
+     "method": "country_qualifier",
+     "note": "generated from the country the club page states (الأردن); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -54555,7 +55153,7 @@
    "competition_note": null,
    "date": "2026-12-08",
    "fix": null,
-   "home_ar": "الشباب",
+   "home_ar": "الشباب العُماني",
    "home_fotmob_id": null,
    "home_team_id": 156000,
    "home_team_id_refused": null,
@@ -54631,7 +55229,18 @@
      "kind": "listing_read"
     }
    ],
-   "kickoff_source_read_at": "2026-12-07T11:47:15Z"
+   "kickoff_source_read_at": "2026-12-07T11:47:15Z",
+   "home_ar_qualified_from": "الشباب",
+   "home_ar_qualified_reason": "the club page prints this qualified name (سلطنة عمان)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الشباب",
+     "to": "الشباب العُماني",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (سلطنة عمان); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -56213,7 +56822,7 @@
   },
   {
    "alias_patch": null,
-   "away_ar": "الفيصلي",
+   "away_ar": "الفيصلي الأردني",
    "away_fotmob_id": null,
    "away_team_id": 101665,
    "away_team_id_refused": null,
@@ -56322,7 +56931,18 @@
      "kind": "listing_read"
     }
    ],
-   "kickoff_source_read_at": "2026-12-07T11:47:15Z"
+   "kickoff_source_read_at": "2026-12-07T11:47:15Z",
+   "away_ar_qualified_from": "الفيصلي",
+   "away_ar_qualified_reason": "the club page prints this qualified name (الأردن)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "الفيصلي",
+     "to": "الفيصلي الأردني",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (الأردن); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -56571,7 +57191,7 @@
    "competition_note": null,
    "date": "2026-12-09",
    "fix": null,
-   "home_ar": "الوحدة",
+   "home_ar": "الوحدة الإماراتي",
    "home_fotmob_id": null,
    "home_team_id": 102122,
    "home_team_id_refused": null,
@@ -56658,11 +57278,22 @@
      "kind": "listing_read"
     }
    ],
-   "kickoff_source_read_at": "2026-12-07T11:47:15Z"
+   "kickoff_source_read_at": "2026-12-07T11:47:15Z",
+   "home_ar_qualified_from": "الوحدة",
+   "home_ar_qualified_reason": "the club page prints this qualified name (الإمارات)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الوحدة",
+     "to": "الوحدة الإماراتي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (الإمارات); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
-   "away_ar": "النصر",
+   "away_ar": "النصر الإماراتي",
    "away_fotmob_id": null,
    "away_team_id": 102123,
    "away_team_id_refused": null,
@@ -56760,7 +57391,18 @@
      "kind": "listing_read"
     }
    ],
-   "kickoff_source_read_at": "2026-12-07T11:47:15Z"
+   "kickoff_source_read_at": "2026-12-07T11:47:15Z",
+   "away_ar_qualified_from": "النصر",
+   "away_ar_qualified_reason": "the club page prints this qualified name (الإمارات)",
+   "name_correction_notes": [
+    {
+     "field": "away_ar",
+     "from": "النصر",
+     "to": "النصر الإماراتي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (الإمارات); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -57286,7 +57928,7 @@
    "competition_note": null,
    "date": "2026-12-09",
    "fix": null,
-   "home_ar": "الحسين",
+   "home_ar": "الحسين العراقي",
    "home_fotmob_id": null,
    "home_team_id": 9664637,
    "home_team_id_refused": null,
@@ -57357,7 +57999,18 @@
      "kind": "listing_read"
     }
    ],
-   "kickoff_source_read_at": "2026-12-07T11:47:15Z"
+   "kickoff_source_read_at": "2026-12-07T11:47:15Z",
+   "home_ar_qualified_from": "الحسين",
+   "home_ar_qualified_reason": "the club page prints this qualified name (العراق)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "الحسين",
+     "to": "الحسين العراقي",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (العراق); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -57577,7 +58230,7 @@
    "competition_note": null,
    "date": "2026-12-09",
    "fix": null,
-   "home_ar": "النفط",
+   "home_ar": "نفط الوسط",
    "home_fotmob_id": null,
    "home_team_id": 580993,
    "home_team_id_refused": null,
@@ -57648,7 +58301,18 @@
      "kind": "listing_read"
     }
    ],
-   "kickoff_source_read_at": "2026-12-07T11:47:15Z"
+   "kickoff_source_read_at": "2026-12-07T11:47:15Z",
+   "home_ar_qualified_from": "النفط",
+   "home_ar_qualified_reason": "the club page prints this qualified name (العراق)",
+   "name_correction_notes": [
+    {
+     "field": "home_ar",
+     "from": "النفط",
+     "to": "نفط الوسط",
+     "method": "country_qualifier",
+     "note": "the club page prints this qualified name (العراق); more than one team id prints this name"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -57962,10 +58626,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T10:34:24Z",
+ "updated": "2026-12-08T10:52:10Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T10:34:24Z",
+  "decided_at": "2026-12-08T10:52:10Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "629a8c8ab884bb7537c1f2eac70eaa281587bc6e8026aafe786a51c49be1d123",
   "alias_table_competitions_followed": 34,
@@ -58015,5 +58679,12 @@
  "kickoff_source_conflicts": {
   "count": 0,
   "first": []
+ },
+ "team_names_qualified": {
+  "shared_ids": 23,
+  "qualified": 23,
+  "changed": 42,
+  "unresolved": [],
+  "conflicts": []
  }
 }

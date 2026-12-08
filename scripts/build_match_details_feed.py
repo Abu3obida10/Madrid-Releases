@@ -55,6 +55,24 @@ S_REF_TABLE = 'data/referee_names_ar.json (curated referee Arabic table)'
 S_365 = '365scores game endpoint'
 G365_FILE = 'data/fixture_365_ids.json'
 G365_CACHE = '.365_cache'
+MATCH_PAGE_URL = 'https://www.fotmob.com/match/%s'
+MATCH_PAGE_CACHE = '.match_page_cache'
+# Owner 2026-12-08 (parent): a provenance field that says where a name came from cannot stop at "a match page"
+# when two publishers both print one. A wrong coach from one is not the same bug as a wrong coach from the other.
+ROUTE_MATCH_PAGE = 'match_page: %s'
+ROUTE_TEAM_OVERVIEW = 'team_overview'
+MATCH_PAGE_PUBLISHER = 'FotMob'
+FILGOAL_PUBLISHER = 'FilGoal'
+
+
+def coach_route(publisher):
+    """The route that named a coach, named by publisher."""
+    return ROUTE_MATCH_PAGE % publisher
+
+
+def coach_route_is_match_page(kind):
+    """Whether a coach route is a page about this match, whichever publisher printed it."""
+    return str(kind or '').startswith('match_page')
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36'
 GAME_365_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=27'
                 '&timezoneName=Africa/Cairo&userCountryId=63&gameId=%s')
@@ -166,6 +184,144 @@ def fill_from_365(doc, game, game_id):
         if not doc.get('status'):
             doc['status'] = g['statusText']
 
+
+
+def parse_match_page(html):
+    """What the page states about this match, read from its own __NEXT_DATA__ and nothing inferred.
+
+    The /api/matchDetails endpoint answers 404/401, so the page's embedded JSON is the source. Three facts are
+    taken and the rest of the page is ignored: the ground, the referee and the coach of each side.
+    """
+    i = str(html or '').find('__NEXT_DATA__')
+    if i < 0:
+        return {'error': 'the page carries no __NEXT_DATA__'}
+    j = str(html).find('>', i) + 1
+    try:
+        doc, _end = json.JSONDecoder().raw_decode(str(html)[j:])
+    except ValueError as e:
+        return {'error': 'the page JSON does not parse: %s' % e}
+    content = ((doc.get('props') or {}).get('pageProps') or {}).get('content') or {}
+    box = ((content.get('matchFacts') or {}).get('infoBox') or {})
+    stadium = box.get('Stadium')
+    referee = box.get('Referee') or {}
+    lineup = content.get('lineup') or {}
+
+    def coach(side):
+        team = (lineup.get(side) or {}) if isinstance(lineup, dict) else {}
+        c = team.get('coach') if isinstance(team, dict) else None
+        if not isinstance(c, dict):
+            return None
+        return c.get('name') or ((c.get('nameField') or {}).get('name')) or None
+
+    return {'stadium': (stadium or {}).get('name') if isinstance(stadium, dict) else stadium,
+            'referee': (referee.get('text') or None),
+            'coach_home': coach('homeTeam'), 'coach_away': coach('awayTeam')}
+
+
+def match_page(fotmob_id, refresh=False):
+    """One FotMob match page, parsed from its own JSON and cached on disk like the 365 game read.
+
+    Why this page and not the team page: the team page answers "who coaches this team now", which is the right
+    answer for a fixture still to come and the wrong one for a match played three weeks ago. Only the page about
+    the match itself knows who was in charge that day, which ground it was played at and who refereed it.
+    """
+    path = os.path.join(ROOT, MATCH_PAGE_CACHE, 'page_%s.json' % fotmob_id)
+    if not refresh and os.path.exists(path):
+        try:
+            with open(path, encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            pass
+    url = MATCH_PAGE_URL % fotmob_id
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            html = r.read().decode('utf-8', 'replace')
+    except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+        return {'error': '%s: %s' % (type(e).__name__, e), 'source_url': url}
+    doc = parse_match_page(html)
+    doc['source_url'] = url
+    if doc.get('error'):
+        return doc
+    doc['read_at_utc'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False)
+    return doc
+
+
+def lineup_page(lu):
+    """The match-page facts a lineup file already holds, in the shape fill_from_match_page reads.
+
+    The lineup file is a read of the same page, so it answers the same questions and the build does not fetch a
+    page it has already read.
+    """
+    lu = lu or {}
+    ref = lu.get('referee') or {}
+
+    def coach(side):
+        c = ((lu.get(side) or {}).get('coach') or {})
+        return c.get('name_latin') or c.get('name') or None
+
+    return {'source_url': lu.get('source_url'), 'read_at_utc': lu.get('read_at_utc'),
+            'stadium': (lu.get('venue') or {}).get('name'),
+            'referee': ref.get('name_latin') or ref.get('name'),
+            'coach_home': coach('home'), 'coach_away': coach('away')}
+
+
+def fill_from_match_page(doc, page):
+    """Fill what a page about this match states, and label the coach route.
+
+    Called for a fixture already played, where this match's lineup is the only source that knows who was in
+    charge that day. A field the row already states is kept, except the coach: a played fixture re-derives him
+    here, and the name this replaces stays on the record under `superseded` with its own source rather than
+    being deleted. A field the page does not carry says probed_empty, because the page that owns it has now been
+    read for this fixture.
+    """
+    if not isinstance(page, dict) or page.get('error'):
+        return doc
+    url, read = page.get('source_url'), page.get('read_at_utc')
+    if not url or not read:
+        return doc
+    absent = doc.setdefault('absent', {})
+    if not doc.get('venue') and page.get('stadium'):
+        doc['venue'] = {'name_latin': page['stadium'], 'name_ar': None, 'name_ar_source': 'missing',
+                        'provenance': {'name_latin': pv(S_FOTMOB_MATCH, url, read)},
+                        'sources': [{'source': S_FOTMOB_MATCH, 'source_url': url, 'read_at_utc': read}],
+                        'source_kind': coach_route(MATCH_PAGE_PUBLISHER)}
+        absent.pop('venue', None)
+        absent['venue.name_ar'] = ('the page states the ground in Latin script only; no Arabic name is invented')
+    if not doc.get('referee') and page.get('referee'):
+        doc['referee'] = {'name_ar': None, 'name_ar_source': 'missing', 'name_latin': page['referee'],
+                          'provenance': {'name_latin': pv(S_FOTMOB_MATCH, url, read)},
+                          'sources': [{'source': S_FOTMOB_MATCH, 'source_url': url, 'read_at_utc': read}]}
+        absent.pop('referee', None)
+        absent['referee.name_ar'] = ('the page gives the referee in Latin script only; no Arabic name is invented')
+    for side, name in (('home', page.get('coach_home')), ('away', page.get('coach_away'))):
+        if not name:
+            continue
+        block = dict((doc.get('coaches') or {}).get(side) or {})
+        old = block.get('name_latin')
+        if old and not same_name(old, name):
+            block['superseded'] = {'source_kind': block.get('source_kind') or ROUTE_TEAM_OVERVIEW,
+                                   'name_latin': old,
+                                   'provenance': (block.get('provenance') or {}).get('name_latin')}
+        block['name_latin'] = name
+        block.setdefault('provenance', {})['name_latin'] = pv(S_FOTMOB_MATCH, url, read)
+        block.setdefault('sources', []).append({'source': S_FOTMOB_MATCH, 'source_url': url,
+                                                'read_at_utc': read})
+        block['source_kind'] = coach_route(MATCH_PAGE_PUBLISHER)
+        if not block.get('name_ar'):
+            block['name_ar'] = None
+            block['name_ar_source'] = block.get('name_ar_source') or 'missing'
+            absent['coaches.%s.name_ar' % side] = ('the match page names the coach in Latin script only; '
+                                                   'no Arabic name is invented')
+        doc.setdefault('coaches', {})[side] = block
+        absent.pop('coaches', None)
+    for fname in ('venue', 'referee', 'coaches'):
+        if not doc.get(fname):
+            absent[fname] = 'probed_empty'
+    return doc
 
 
 def played(rec):
@@ -848,6 +1004,9 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
 def build_coach(fg_name, fg, tb_coach, tb, photos=None):
     """The coach named for this match beats the team page's, and Arabic stated by a source beats
     Arabic built by rule. Both stay on the record."""
+    # Owner 2026-12-08 (parent): a coach is time-specific, so the route that named him is recorded. A page about
+    # this match knows who was in charge that day; a team overview page knows who is in charge now. Without the
+    # label nobody can tell later which of the two a row carries.
     out = {}
     if fg_name:
         out['name_ar'] = fg_name
@@ -885,6 +1044,8 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
             out.setdefault('sources', []).append({'source': S_FOTMOB_TEAM,
                                                   'source_url': photos.get('source_url'),
                                                   'read_at_utc': photos.get('read_at_utc')})
+    if out.get('name_ar') or out.get('name_latin'):
+        out['source_kind'] = coach_route(FILGOAL_PUBLISHER) if fg_name else ROUTE_TEAM_OVERVIEW
     return out or None
 
 
@@ -1593,6 +1754,27 @@ def main():
             fid = None
         if fid and not (doc.get('venue') and doc.get('referee') and doc.get('round')):
             fill_from_365(doc, game_365(fid), fid)
+
+        # Owner 2026-12-08 (parent): a coach is time-specific. The team overview page answers "who coaches this
+        # team now" - the right answer for a fixture still to come, the wrong one for a match played three weeks
+        # ago - so a played fixture is re-derived from that match's own lineup block. The lineup file already on
+        # disk holds that read; where there is none, the match page is read. Only fields the row does not state
+        # are filled, except the coach on a played fixture, and the name it replaces stays under `superseded`.
+        if rec.get('status') == 'finished':
+            if lu:
+                fill_from_match_page(doc, lineup_page(lu))
+            _pg = fotmob_map.get(mk) or {}
+            _pg_id = str(_pg.get('fotmob_id') or '') if _pg.get('status') in ('verified', 'found') else ''
+            if not _pg_id:
+                _pg_id = str((lu or {}).get('fotmob_match_id') or '')
+            _pg_needs = ((not doc.get('venue')) or (not doc.get('referee'))
+                         or any(not coach_route_is_match_page(
+                                ((doc.get('coaches') or {}).get(side) or {}).get('source_kind'))
+                                for side in ('home', 'away')))
+            if _pg_id.isdigit() and _pg_needs:
+                _page = match_page(_pg_id)
+                if not _page.get('error'):
+                    fill_from_match_page(doc, _page)
         if not played(rec):
             for fname in ('stats', 'goals'):
                 if fname in (doc.get('absent') or {}):

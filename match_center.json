@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T15:52:09Z",
+ "updated_at": "2026-12-08T15:55:12Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -17433,7 +17433,26 @@
    "commentator_ar": null,
    "referee_ar": null,
    "stadium_ar": null,
-   "scorers": null,
+   "scorers": {
+    "home": [
+     {
+      "player": "الحسن دومبيا",
+      "minute": 23,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/17782619525572.png",
+      "state": "single_source_ysscores"
+     }
+    ],
+    "away": [
+     {
+      "player": "شهاب شيبو",
+      "minute": 88,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/no_player.png",
+      "state": "single_source_ysscores"
+     }
+    ]
+   },
    "source_url": "https://www.ysscores.com/ar/match/5963617/Proxy-FC-vs-La-Viena-FC",
    "read_at_utc": "2026-12-08T11:07:35Z",
    "stats": [
@@ -17502,7 +17521,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5963617/Proxy-FC-vs-La-Viena-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "needs_review",
+   "scorers_state": "parsed",
    "absent": {
     "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    },
@@ -20598,20 +20617,34 @@
    "scorers": {
     "home": [
      {
-      "player": "Lucas Boyé",
+      "player": "لوكاس بوي",
       "minute": 11,
-      "type": "goal",
-      "photo": null,
-      "state": "live_ticks_365"
+      "type": "penalty_goal",
+      "photo": "https://imgs.ysscores.com/player/48/4251694458351.png",
+      "state": "two_source_agree"
+     },
+     {
+      "player": "توني مارتينيز",
+      "minute": 90,
+      "type": "penalty_goal",
+      "photo": "https://imgs.ysscores.com/player/48/2721691517304.png",
+      "state": "two_source_agree"
      }
     ],
     "away": [
      {
-      "player": "Roberto Fernández",
+      "player": "كليمنس ريدل",
+      "minute": 43,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/1281690288974.png",
+      "state": "two_source_agree"
+     },
+     {
+      "player": "روبرتو فرنانديز",
       "minute": 76,
       "type": "goal",
-      "photo": null,
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/2501721581252.png",
+      "state": "two_source_agree"
      }
     ]
    },
@@ -20726,7 +20759,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5868151/Deportivo-Alavés-vs-RCD-Espanyol-Barcelona",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "needs_review",
+   "scorers_state": "parsed",
    "absent": {
     "goals_incomplete": {
      "expected": 4,
@@ -20971,7 +21004,7 @@
       "minute": 10,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v85/Athletes/50077",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "برونو فيرنانديز",
@@ -21267,14 +21300,14 @@
       "minute": 85,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17964292314136.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "أقطاي عبد الله",
       "minute": 90,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17931117479306.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -21369,7 +21402,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/6106292/Manchester-United-vs-RB-Leipzig",
-   "read_at_utc": "2026-12-08T15:47:14Z",
+   "read_at_utc": "2026-12-08T15:53:19Z",
    "note": "Man Utd fixture after Coventry: Champions League v RB Leipzig, 22:00 Cairo per 3altrack.com and cairomubasher.com/259906.",
    "commentators": null,
    "canon": "2026-12-08T20:00:00Z|ys:10260|ys:178475",
@@ -24010,18 +24043,18 @@
     "home": [],
     "away": [
      {
-      "player": "لوكاس جورنا دوث",
+      "player": "Lucas Gourna-Douath",
       "minute": 29,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/79734",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "محمد بشير بلومي",
+      "player": "Mohamed Bachir Belloumi",
       "minute": 67,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/135906",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -24069,7 +24102,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5795545/AFC-Bournemouth-vs-Hull-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -24110,48 +24143,48 @@
    "scorers": {
     "home": [
      {
-      "player": "أليسون إدوارد",
+      "player": "Alysson Edward",
       "minute": 79,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/172522",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "براين مادجو",
+      "player": "Brian Madjo",
       "minute": 84,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v16/Athletes/200427",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "إبراهيم مباي",
+      "player": "Ibrahim Mbaye",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/177975",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "جون فيليب ماتيتا",
+      "player": "Jean Philippe Mateta",
       "minute": 13,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v83/Athletes/45455",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "يرمي بينو",
+      "player": "Yeremy Pino",
       "minute": 35,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v56/Athletes/82342",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "جون فيليب ماتيتا",
+      "player": "Jean Philippe Mateta",
       "minute": 42,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v83/Athletes/45455",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -24199,7 +24232,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5795546/Aston-Villa-vs-Crystal-Palace",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -24240,27 +24273,27 @@
    "scorers": {
     "home": [
      {
-      "player": "دومينيك كالفيرت لوين",
+      "player": "Dominic Calvert-Lewin",
       "minute": 4,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v78/Athletes/45890",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "دومينيك كالفيرت لوين",
+      "player": "Dominic Calvert-Lewin",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v78/Athletes/45890",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "فلورينتينو لويس",
+      "player": "Florentino Luis",
       "minute": 68,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v50/Athletes/65116",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -24308,7 +24341,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5795550/Leeds-United-vs-Ipswich-Town",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -24432,20 +24465,20 @@
    "scorers": {
     "home": [
      {
-      "player": "تياغو",
+      "player": "Igor Thiago",
       "minute": 88,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v59/Athletes/74557",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "إيرلينج هالاند",
+      "player": "Erling Haaland",
       "minute": 45,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v90/Athletes/65760",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -24503,7 +24536,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5795547/Brentford-FC-vs-Manchester-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -24544,27 +24577,27 @@
    "scorers": {
     "home": [
      {
-      "player": "سيرخيو كاناليس",
+      "player": "Sergio Canales",
       "minute": 26,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/3640",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "جياكومو كوالياتا",
+      "player": "Giacomo Quagliata",
       "minute": 38,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v43/Athletes/74442",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "بيير إميريك أوباميانج",
+      "player": "Pierre Aubameyang",
       "minute": 47,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v53/Athletes/1858",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -24612,7 +24645,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5868157/Racing-Santander-vs-Deportivo-A-Coruña",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -24653,27 +24686,27 @@
    "scorers": {
     "home": [
      {
-      "player": "خورخي دي فروتوس",
+      "player": "Jorge De Frutos",
       "minute": 24,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v39/Athletes/68280",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "ألفارو جارسيا",
+      "player": "Álvaro García",
       "minute": 57,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/5892",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "إيتا يونج",
+      "player": "Etta Eyong",
       "minute": 79,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/122045",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -24733,7 +24766,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5868158/Rayo-Vallecano-vs-Levante-UD",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -24774,34 +24807,34 @@
    "scorers": {
     "home": [
      {
-      "player": "كارلوس روميرو",
+      "player": "Carlos Romero",
       "minute": 57,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/116646",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "جيورجيس ميكاوتادزي",
+      "player": "Georges Mikautadze",
       "minute": 67,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/72692",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "أيوزي بيريز",
+      "player": "Ayoze Pérez",
       "minute": 89,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v83/Athletes/4339",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "لوكا سوتشيتش",
+      "player": "Luka Sučić",
       "minute": 78,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v41/Athletes/80670",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -24849,7 +24882,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5868160/Villarreal-CF-vs-Real-Sociedad",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -24890,41 +24923,41 @@
    "scorers": {
     "home": [
      {
-      "player": "جافي",
+      "player": "Gavi",
       "minute": 42,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v61/Athletes/98693",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "أنتوني جوردون",
+      "player": "Anthony Gordon",
       "minute": 57,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v90/Athletes/72497",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "رافينيا",
+      "player": "Raphinha",
       "minute": 68,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39789",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "رافينيا",
+      "player": "Raphinha",
       "minute": 81,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39789",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "فيليوت سفيدبيرج",
+      "player": "Williot Swedberg",
       "minute": 89,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/97429",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -24972,7 +25005,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5868154/FC-Barcelona-vs-Celta-de-Vigo",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -25017,14 +25050,14 @@
       "minute": 29,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/157499",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "ريكاردو مانغاس",
       "minute": 56,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/60016",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": []
@@ -25263,11 +25296,11 @@
     "home": [],
     "away": [
      {
-      "player": "ويليم كويبيلس",
+      "player": "Willem Geubbels",
       "minute": 10,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v45/Athletes/53946",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -25317,7 +25350,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5749778/SSC-Napoli-vs-US-Lecce",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -25358,18 +25391,18 @@
    "scorers": {
     "home": [
      {
-      "player": "بورنا سوسا",
+      "player": "Borna Sosa",
       "minute": 75,
-      "type": "own_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v54/Athletes/38392",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "جحمي سيمبسون بوسي",
+      "player": "Jahmai Simpson-Pusey",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/144512",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -25420,7 +25453,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5881242/FC-Augsburg-vs-1.FC-Köln",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -25461,34 +25494,34 @@
    "scorers": {
     "home": [
      {
-      "player": "باتريك شيك",
+      "player": "Patrik Schick",
       "minute": 80,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v57/Athletes/12123",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "باتريك شيك",
+      "player": "Patrik Schick",
       "minute": 89,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v57/Athletes/12123",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "باتريك شيك",
+      "player": "Patrik Schick",
       "minute": 90,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v57/Athletes/12123",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "وائل محيى",
+      "player": "Wael Mohya",
       "minute": 4,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/223228",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -25538,7 +25571,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5881243/Bayer-04-Leverkusen-vs-Borussia-Mönchengladbach",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -25583,7 +25616,7 @@
       "minute": 26,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v48/Athletes/5529",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -25592,7 +25625,7 @@
       "minute": 37,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v50/Athletes/110422",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -25683,34 +25716,27 @@
    "scorers": {
     "home": [
      {
-      "player": "روكو ريتز",
+      "player": "Rocco Reitz",
       "minute": 10,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v54/Athletes/80601",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "فيليب تيتز",
-      "minute": 2,
-      "type": "goal",
-      "photo": null,
-      "state": "two_source_agree"
-     },
-     {
-      "player": "لي جاي سونج",
+      "player": "Lee Jae-Sung",
       "minute": 83,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v42/Athletes/57402",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "ماكس فينكجراف",
+      "player": "Max Finkgräfe",
       "minute": 85,
-      "type": "own_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v29/Athletes/137426",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -25760,8 +25786,14 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5881248/RB-Leipzig-vs-1.FSV-Mainz-05",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
-   "goals_state": "recorded"
+   "scorers_state": "needs_review",
+   "absent": {
+    "goals_incomplete.away": {
+     "expected": 3,
+     "found": 2
+    }
+   },
+   "goals_state": "not_recorded"
   },
   {
    "match_key": "2026-12-05|14:30|ys:8149|ys:9790",
@@ -25801,27 +25833,27 @@
    "scorers": {
     "home": [
      {
-      "player": "أندريه إيليك",
+      "player": "Andrej Ilić",
       "minute": 20,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v34/Athletes/114263",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "فابيو فييرا",
+      "player": "Fábio Vieira",
       "minute": 17,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v75/Athletes/77966",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "نيكولاس كابالدو",
+      "player": "Nicolás Capaldo",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/65717",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -25871,7 +25903,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5881250/1.FC-Union-Berlin-vs-Hamburger-SV",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -25912,27 +25944,27 @@
    "scorers": {
     "home": [
      {
-      "player": "ماركو فريدل",
+      "player": "Marco Friedl",
       "minute": 29,
-      "type": "own_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v48/Athletes/46974",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "فارس شايبي",
+      "player": "Fares Chaibi",
       "minute": 64,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v51/Athletes/115814",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "ميك شميتغنز",
+      "player": "Mick Schmetgens",
       "minute": 20,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/197147",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -25992,7 +26024,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5881245/Eintracht-Frankfurt-vs-SV-Werder-Bremen",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -26033,20 +26065,20 @@
    "scorers": {
     "home": [
      {
-      "player": "اياسي أويدا",
+      "player": "Ayase Ueda",
       "minute": 67,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/67428",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "كاميرون آرتشر",
+      "player": "Cameron Archer",
       "minute": 11,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v68/Athletes/101407",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -26094,7 +26126,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5803010/LOSC-Lille-vs-AJ-Auxerre",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -26140,7 +26172,7 @@
       "minute": 10,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v34/Athletes/10479",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -26243,14 +26275,14 @@
       "minute": 25,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v50/Athletes/91700",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "ماتيس أبلين",
       "minute": 89,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v50/Athletes/91700",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -26259,7 +26291,7 @@
       "minute": 6,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v38/Athletes/124620",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -26432,18 +26464,18 @@
     "home": [],
     "away": [
      {
-      "player": "مامادو كوني",
+      "player": "Mamadou Koné",
       "minute": 49,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "مامادو كوني",
+      "player": "Mamadou Koné",
       "minute": 58,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -26491,7 +26523,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5803015/RC-Strasbourg-Alsace-vs-FC-Lorient",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -26710,62 +26742,62 @@
    "scorers": {
     "home": [
      {
-      "player": "محمود تريزيجيه",
+      "player": "Mahmoud Trézéguet",
       "minute": 42,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v45/Athletes/39109",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "لياندرو أنتونيس",
+      "player": "Leandro Antunes",
       "minute": 45,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/156818",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "أفيميكو بولولو",
+      "player": "Afimico Pululu",
       "minute": 5,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/50159",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "أفيميكو بولولو",
+      "player": "Afimico Pululu",
       "minute": 17,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/50159",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "أفيميكو بولولو",
+      "player": "Afimico Pululu",
       "minute": 30,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/50159",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "إلتون أكولاتسيه",
+      "player": "Elton Acolatse",
       "minute": 51,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/44182",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "أبو بكر دياكيتي",
+      "player": "Aboubacar Diakité",
       "minute": 78,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/193728",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "حسين قاسم",
+      "player": "Hussain Qasim",
       "minute": 88,
-      "type": "own_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v25/Athletes/61144",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -26813,7 +26845,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5970211/Al-Riyadh-SC-vs-Al-Hazem-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -26947,11 +26979,11 @@
    "scorers": {
     "home": [
      {
-      "player": "غيث الزعلوني",
+      "player": "Ghaith Zaalouni",
       "minute": 72,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v10/Athletes/145659",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -27000,7 +27032,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/24861765/Club-Africain-vs-Young-Africans-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "home_ar_qualified_from": "الإفريقي",
    "home_ar_qualified_reason": "the club page prints this qualified name (تونس)",
    "name_correction_notes": [
@@ -27052,27 +27084,34 @@
    "scorers": {
     "home": [
      {
-      "player": "Adil Rhaili",
+      "player": "أنس المهراوي",
+      "minute": 17,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/391729697968.png",
+      "state": "two_source_agree"
+     },
+     {
+      "player": "عادل رحيلي",
       "minute": 37,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v16/Athletes/80194",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/1311723045528.png",
+      "state": "single_source_ysscores"
      }
     ],
     "away": [
      {
-      "player": "Ivan Jordan Nana",
+      "player": "إيفان جوردان نانا",
       "minute": 12,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/271321",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/17944875928865.png",
+      "state": "two_source_agree"
      },
      {
-      "player": "Ivan Jordan Nana",
-      "minute": 59,
+      "player": "إيفان جوردان نانا",
+      "minute": 58,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/271321",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/17944875928865.png",
+      "state": "two_source_agree"
      }
     ]
    },
@@ -27131,7 +27170,7 @@
      "note": "generated from the country the club page states (السودان); more than one team id prints this name"
     }
    ],
-   "scorers_state": "needs_review",
+   "scorers_state": "parsed",
    "absent": {
     "goals_incomplete.home": {
      "expected": 2,
@@ -27182,7 +27221,7 @@
       "minute": 59,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": []
@@ -27278,28 +27317,28 @@
       "minute": 14,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/138633",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جوناثان سواه",
       "minute": 42,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/138633",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "ابراهيم امورو",
       "minute": 89,
       "type": "penalty_goal",
       "photo": "https://imagecache.365scores.com/image/upload/v6/Athletes/90754",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "آدم يوسف",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/232143",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": []
@@ -27393,14 +27432,14 @@
       "minute": 12,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/146637",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "فيستون ماييلي",
       "minute": 45,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v38/Athletes/129494",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": []
@@ -27494,30 +27533,30 @@
       "minute": 5,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v52/Athletes/100661",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "جوش كوروما",
+      "player": "Josh Koroma",
       "minute": 45,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/69686",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "جوش كوروما",
+      "player": "Josh Koroma",
       "minute": 61,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/69686",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "جاك إيفانز",
+      "player": "Jake Evans",
       "minute": 77,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/202565",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -27600,18 +27639,18 @@
    "scorers": {
     "home": [
      {
-      "player": "برادلي بوروز",
+      "player": "Bradley Burrowes",
       "minute": 22,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/193632",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "برادلي بوروز",
+      "player": "Bradley Burrowes",
       "minute": 43,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/193632",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -27620,7 +27659,7 @@
       "minute": 49,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/132503",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -27711,30 +27750,30 @@
       "minute": 19,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/179909",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Taylor Perry",
       "minute": 45,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v8/Athletes/71961",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "جون كيماني غوردون",
+      "player": "Josh Gordon",
       "minute": 74,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/138164",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "جوش ماغنيس",
+      "player": "Josh Magennis",
       "minute": 25,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v38/Athletes/9423",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -27780,7 +27819,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -27968,7 +28007,7 @@
       "minute": 34,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/6644",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -28055,37 +28094,37 @@
       "minute": 25,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/218517",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Dajaune Brown",
       "minute": 84,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/125778",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "ماتيو ماكس ديبلي دياس",
+      "player": "Matt Dibley-Dias",
       "minute": 19,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/131936",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Yahya Bamba",
       "minute": 89,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Matty Jacob",
       "minute": 109,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/117591",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -28131,7 +28170,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -28172,34 +28211,34 @@
    "scorers": {
     "home": [
      {
-      "player": "جورج بايرز",
+      "player": "George Byers",
       "minute": 11,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/3706",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "جورج بايرز",
+      "player": "George Byers",
       "minute": 45,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/3706",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "يوسف أخامريش",
+      "player": "Yusuf Akhamrich",
       "minute": 60,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/202939",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Will Forrester",
       "minute": 67,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/91044",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -28245,7 +28284,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -28286,41 +28325,41 @@
    "scorers": {
     "home": [
      {
-      "player": "كاميرون ماكجانيت",
+      "player": "Cameron McJannet",
       "minute": 51,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/133569",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Josh Andrews",
       "minute": 83,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/143544",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Andy Cook",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/127531",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "هارفي رودجرز",
+      "player": "Harvey Rodgers",
       "minute": 30,
-      "type": "own_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/84806",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Calum Kavanagh",
       "minute": 67,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/148551",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -28528,25 +28567,25 @@
    "scorers": {
     "home": [
      {
-      "player": "توم برادشو",
+      "player": "Tom Bradshaw",
       "minute": 14,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v46/Athletes/39698",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "جوش أوسترفيلد",
+      "player": "Josh Austerfield",
       "minute": 38,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v6/Athletes/80630",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Kian Spence",
       "minute": 45,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/143558",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -28638,14 +28677,14 @@
       "minute": 14,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v11/Athletes/177335",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Josh Stokes",
       "minute": 52,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v11/Athletes/177335",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -28654,7 +28693,7 @@
       "minute": 82,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/159801",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -28743,32 +28782,39 @@
     "home": [],
     "away": [
      {
-      "player": "Emil Riis",
+      "player": "إميل ريس",
       "minute": 27,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v68/Athletes/55193",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/17860183793504.png",
+      "state": "single_source_ysscores"
      },
      {
-      "player": "Emil Riis",
+      "player": "إميل ريس",
       "minute": 36,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v68/Athletes/55193",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/17860183793504.png",
+      "state": "single_source_ysscores"
      },
      {
-      "player": "Caleb Okoli",
+      "player": "ميمح أوكولي",
       "minute": 58,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v58/Athletes/73117",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/3131690706894.png",
+      "state": "single_source_ysscores"
      },
      {
-      "player": "Jalen Jones",
+      "player": "جالين جونز",
       "minute": 61,
+      "type": "own_goal",
+      "photo": "https://imgs.ysscores.com/player/48/17940608779776.png",
+      "state": "single_source_ysscores"
+     },
+     {
+      "player": "ميمح أوكولي",
+      "minute": 89,
       "type": "goal",
-      "photo": null,
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/3131690706894.png",
+      "state": "single_source_ysscores"
      }
     ]
    },
@@ -28814,7 +28860,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "needs_review",
+   "scorers_state": "parsed",
    "absent": {
     "goals_incomplete.away": {
      "expected": 5,
@@ -28865,21 +28911,21 @@
       "minute": 43,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Xavier Benjamin",
       "minute": 56,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Arian Allen",
       "minute": 110,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/218490",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -28888,21 +28934,21 @@
       "minute": 65,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "C. Harries",
       "minute": 86,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "C. Stewart",
       "minute": 94,
-      "type": "penalty_goal",
+      "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -30245,41 +30291,41 @@
    "scorers": {
     "home": [
      {
-      "player": "جاك مويلان",
+      "player": "Jack Moylan",
       "minute": 11,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/133695",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "جاك مويلان",
+      "player": "Jack Moylan",
       "minute": 40,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/133695",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "روبين كولويل",
+      "player": "Rubin Colwill",
       "minute": 43,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/89045",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "ريكو هاكيت",
+      "player": "Reeco Hackett",
       "minute": 60,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/101237",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "ريكو هاكيت",
+      "player": "Reeco Hackett",
       "minute": 63,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/101237",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -30335,7 +30381,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -30376,27 +30422,27 @@
    "scorers": {
     "home": [
      {
-      "player": "كارلين جرانت",
+      "player": "Karlan Grant",
       "minute": 37,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v39/Athletes/37925",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "تايلر بيندون",
+      "player": "Tyler Bindon",
       "minute": 47,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/138235",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "إيثان ليرد",
+      "player": "Ethan Laird",
       "minute": 31,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/72452",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -30460,7 +30506,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -30501,20 +30547,20 @@
    "scorers": {
     "home": [
      {
-      "player": "روايري ماكونفيل",
+      "player": "Ruairi McConville",
       "minute": 73,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v11/Athletes/188545",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "لويس أوبراين",
+      "player": "Lewis O'Brien",
       "minute": 61,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v67/Athletes/68942",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -30560,7 +30606,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -30602,18 +30648,18 @@
     "home": [],
     "away": [
      {
-      "player": "جيمي مورغان",
+      "player": "Jimmy Morgan",
       "minute": 21,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/124252",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "مايكل جونستون",
+      "player": "Mikey Johnston",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/49156",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -30669,7 +30715,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -30714,7 +30760,7 @@
       "minute": 22,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v34/Athletes/46512",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": []
@@ -30937,11 +30983,11 @@
    "scorers": {
     "home": [
      {
-      "player": "ديفين هاين",
+      "player": "Devin Haen",
       "minute": 39,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/147949",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -31006,7 +31052,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -31052,21 +31098,21 @@
       "minute": 15,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v20/Athletes/141198",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "كليمنت بيشوف",
       "minute": 29,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v20/Athletes/141198",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جاميرو مونتيرو",
       "minute": 32,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/40598",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -31158,27 +31204,27 @@
    "scorers": {
     "home": [
      {
-      "player": "ميكس ميردينك",
+      "player": "Mexx Meerdink",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v29/Athletes/109669",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "سفين ميجنانس",
+      "player": "Sven Mijnans",
       "minute": 9,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/80465",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
-      "player": "لوتشاريل جيرترويدا",
+      "player": "Lutsharel Geertruida",
       "minute": 90,
-      "type": "own_goal",
+      "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v65/Athletes/51818",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -31227,7 +31273,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5781824/AZ-Alkmaar-vs-PSV-Eindhoven",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -31736,23 +31782,16 @@
       "minute": 18,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/106934",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "جاكوب ايطاليانو",
+      "player": "Jacob Italiano",
       "minute": 37,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/114962",
-      "state": "single_source_filgoal_only"
-     },
-     {
-      "player": "دونوفان باينز",
-      "minute": 43,
-      "type": "goal",
-      "photo": null,
-      "state": "two_source_agree"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -31793,8 +31832,14 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5846036/TSV-Hartberg-vs-Grazer-AK-1902",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
-   "goals_state": "recorded"
+   "scorers_state": "needs_review",
+   "absent": {
+    "goals_incomplete.away": {
+     "expected": 2,
+     "found": 1
+    }
+   },
+   "goals_state": "not_recorded"
   },
   {
    "match_key": "2026-12-05|18:30|ys:10015|ys:9977",
@@ -31835,11 +31880,11 @@
     "home": [],
     "away": [
      {
-      "player": "ميغيل فريكلتون",
+      "player": "Miguel Freckleton",
       "minute": 21,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/177852",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -31880,7 +31925,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5846038/Rapid-Vienna-vs-LASK",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -32140,7 +32185,7 @@
       "minute": 38,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/3651691419161.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -32149,7 +32194,7 @@
       "minute": 74,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17685985914249.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -32346,21 +32391,21 @@
       "minute": 65,
       "type": "penalty_goal",
       "photo": "https://imgs.ysscores.com/player/48/411690196981.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "أرنوت دانجوما",
       "minute": 68,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/9851690196973.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "أرنوت دانجوما",
       "minute": 78,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/9851690196973.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -32566,27 +32611,34 @@
    "scorers": {
     "home": [
      {
-      "player": "Romano Floriani",
+      "player": "رومانو فلورياني موسوليني",
       "minute": 35,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/106797",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/17855718084125.png",
+      "state": "single_source_ysscores"
      },
      {
-      "player": "Mattia Zaccagni",
+      "player": "ماتيا زاكايني",
       "minute": 46,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/38259",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/7151690283161.png",
+      "state": "single_source_ysscores"
      }
     ],
     "away": [
      {
-      "player": "Nikola Krstovic",
+      "player": "فرانك كيسي",
+      "minute": 20,
+      "type": "penalty_goal",
+      "photo": "https://imgs.ysscores.com/player/48/4041690196896.png",
+      "state": "two_source_agree"
+     },
+     {
+      "player": "نيكولا كرستوفيتش",
       "minute": 27,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/70313",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/7931692628856.png",
+      "state": "two_source_agree"
      }
     ]
    },
@@ -32633,7 +32685,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "needs_review",
+   "scorers_state": "parsed",
    "absent": {
     "goals_incomplete.away": {
      "expected": 2,
@@ -32682,28 +32734,28 @@
       "minute": 17,
       "type": "own_goal",
       "photo": "https://imgs.ysscores.com/player/48/7641692631768.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "نيك فولتماده",
       "minute": 51,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17888676959048.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "كريم ألايبغوفيتش",
       "minute": 77,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17888677564460.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جيريمي بوغا",
       "minute": 80,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17888675739980.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": []
@@ -32798,7 +32850,7 @@
       "minute": 84,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17888705173740.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": []
@@ -32896,11 +32948,11 @@
     "home": [],
     "away": [
      {
-      "player": "Serhou Guirassy",
+      "player": "سيرو جيراسي",
       "minute": 19,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/38053",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      }
     ]
    },
@@ -32969,7 +33021,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5881249/FC-Schalke-04-vs-Borussia-Dortmund",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "needs_review",
+   "scorers_state": "parsed",
    "goals_state": "recorded"
   },
   {
@@ -33012,35 +33064,35 @@
       "minute": 13,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17885574103056.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "نويل فوتكيو",
       "minute": 19,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17885573982305.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "نويل فوتكيو",
       "minute": 41,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17885573982305.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "موريس كراتنماخر",
       "minute": 72,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17905261157571.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "لاسي غونتر",
       "minute": 79,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/9441695764404.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -33049,14 +33101,14 @@
       "minute": 74,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/8361690117521.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جينان بييتشينوفيتش",
       "minute": 76,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/9851690289021.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -33259,55 +33311,55 @@
    "scorers": {
     "home": [
      {
-      "player": "استيبان ليبول",
+      "player": "Esteban Lepaul",
       "minute": 34,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/151512",
+      "state": "live_ticks_365"
      },
      {
-      "player": "إيليزر ماييدا",
+      "player": "Eliezer Mayenda",
       "minute": 37,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/115435",
+      "state": "live_ticks_365"
      },
      {
-      "player": "استيبان ليبول",
+      "player": "Esteban Lepaul",
       "minute": 72,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/151512",
+      "state": "live_ticks_365"
      },
      {
-      "player": "ارنو نوردين",
+      "player": "Arnaud Nordin",
       "minute": 90,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/45489",
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "جيوفاني فيرسيني",
+      "player": "Giovani Versini",
       "minute": 23,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/218553",
+      "state": "live_ticks_365"
      },
      {
-      "player": "لودوفيتش أجورك",
+      "player": "Ludovic Ajorque",
       "minute": 78,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/60318",
+      "state": "live_ticks_365"
      },
      {
-      "player": "جوتيير لوريس",
+      "player": "Gautier Lloris",
       "minute": 90,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v39/Athletes/2163",
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -33363,7 +33415,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5803014/Stade-Rennais-FC-vs-Stade-Brestois-29",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -33402,11 +33454,11 @@
    "scorers": {
     "home": [
      {
-      "player": "بيير اميل هوبيرج",
+      "player": "Pierre-Emile Hojbjerg",
       "minute": 90,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v72/Athletes/1841",
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -33461,7 +33513,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5803011/Olympique-Marseille-vs-OGC-Nice",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -33602,7 +33654,7 @@
       "minute": 48,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17958664692321.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -33611,14 +33663,14 @@
       "minute": 14,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17659609649218.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "تياجو أزولاو",
       "minute": 55,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17659609649218.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -33712,21 +33764,21 @@
       "minute": 38,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17945239473697.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "يوسف أوباما",
       "minute": 66,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17945241504497.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "مصطفى فتحي",
       "minute": 71,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17876160266924.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -33828,7 +33880,7 @@
       "minute": 90,
       "type": "penalty_goal",
       "photo": "https://imgs.ysscores.com/player/48/17645801642658.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -33837,21 +33889,21 @@
       "minute": 11,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/2651691593637.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "يوسف بلايلي",
       "minute": 24,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/4401695365242.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "شهاب الجبالي",
       "minute": 90,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17816257181136.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -34066,7 +34118,7 @@
       "minute": 6,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17959757932487.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -34075,28 +34127,28 @@
       "minute": 14,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17729030424037.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "علي معلول",
       "minute": 45,
       "type": "penalty_goal",
       "photo": "https://imgs.ysscores.com/player/48/17915807027298.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جوسنا إبيفاني لوليندو",
       "minute": 69,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/1431709214342.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "محمد ناصر الطرابلسي",
       "minute": 90,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17816264331813.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -34286,41 +34338,48 @@
    "scorers": {
     "home": [
      {
-      "player": "L. McCormick",
+      "player": "لوك ماكورميك",
       "minute": 12,
       "type": "goal",
-      "photo": null,
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/8641719479364.png",
+      "state": "single_source_ysscores"
      },
      {
-      "player": "Greg Olley",
+      "player": "جريج أولي",
       "minute": 57,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v1/Athletes/44617",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/3531730584563.png",
+      "state": "single_source_ysscores"
      }
     ],
     "away": [
      {
-      "player": "Jordan Clark",
+      "player": "جوردان كلارك",
       "minute": 10,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v31/Athletes/80633",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/9831690229716.png",
+      "state": "single_source_ysscores"
      },
      {
-      "player": "A. Lang",
+      "player": "آرتشي لانغ",
       "minute": 18,
-      "type": "goal",
-      "photo": null,
-      "state": "live_ticks_365"
+      "type": "own_goal",
+      "photo": "https://imgs.ysscores.com/player/48/17965636943272.png",
+      "state": "single_source_ysscores"
      },
      {
-      "player": "Jamie Donley",
+      "player": "كالوم مارشال",
+      "minute": 50,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/4031697240755.png",
+      "state": "single_source_ysscores"
+     },
+     {
+      "player": "جيمي دونلي",
       "minute": 55,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v14/Athletes/142280",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/4011696089885.png",
+      "state": "single_source_ysscores"
      }
     ]
    },
@@ -34366,7 +34425,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "needs_review",
+   "scorers_state": "parsed",
    "absent": {
     "goals_incomplete.away": {
      "expected": 4,
@@ -34411,34 +34470,41 @@
    "scorers": {
     "home": [
      {
-      "player": "Jordan Gibson",
+      "player": "جوردان جيبسون",
       "minute": 20,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v25/Athletes/138178",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/7631721125938.png",
+      "state": "single_source_ysscores"
      },
      {
-      "player": "Matúš Holíček",
+      "player": "ماتوس هولتشيك",
       "minute": 85,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/141773",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/7931719579979.png",
+      "state": "single_source_ysscores"
      },
      {
-      "player": "Adrien Thibaut",
+      "player": "أدريان ثيبوت",
       "minute": 101,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/183856",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/17940647341442.png",
+      "state": "single_source_ysscores"
      }
     ],
     "away": [
      {
-      "player": "Alex Mitchell",
+      "player": "ماثياس روس",
+      "minute": 48,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/311691232745.png",
+      "state": "single_source_ysscores"
+     },
+     {
+      "player": "الكسندر ميتشيل",
       "minute": 55,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/138375",
-      "state": "live_ticks_365"
+      "photo": "https://imgs.ysscores.com/player/48/2141695749788.png",
+      "state": "single_source_ysscores"
      }
     ]
    },
@@ -34484,7 +34550,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "needs_review",
+   "scorers_state": "parsed",
    "absent": {
     "goals_incomplete.away": {
      "expected": 2,
@@ -34534,7 +34600,7 @@
       "minute": 112,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/6251723573586.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -34619,62 +34685,62 @@
    "scorers": {
     "home": [
      {
-      "player": "Dusan Vlahović",
+      "player": "دوشان فلاهوفيتش",
       "minute": 19,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/56096",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      },
      {
-      "player": "Fabio Miretti",
+      "player": "فابيو ميريتي",
       "minute": 70,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/105325",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      },
      {
-      "player": "Oh Hyeon-Gyu",
+      "player": "أوه هيون جيو",
       "minute": 73,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/79888",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      },
      {
-      "player": "Fabio Miretti",
+      "player": "فابيو ميريتي",
       "minute": 83,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/105325",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      },
      {
-      "player": "Fabio Miretti",
+      "player": "فابيو ميريتي",
       "minute": 88,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/105325",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      },
      {
-      "player": "Oh Hyeon-Gyu",
+      "player": "أوه هيون جيو",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/79888",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      }
     ],
     "away": [
      {
-      "player": "Mohamed Bayo",
+      "player": "محمد بايو",
       "minute": 53,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v58/Athletes/80119",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      },
      {
-      "player": "Mohamed Bayo",
+      "player": "محمد بايو",
       "minute": 76,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v58/Athletes/80119",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      }
     ]
    },
@@ -34724,7 +34790,7 @@
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
    },
-   "scorers_state": "needs_review",
+   "scorers_state": "parsed",
    "goals_state": "recorded"
   },
   {
@@ -34763,25 +34829,25 @@
    "scorers": {
     "home": [
      {
-      "player": "محمد صلاح",
+      "player": "Mohamed Salah",
       "minute": 10,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v91/Athletes/1439",
+      "state": "live_ticks_365"
      },
      {
-      "player": "علي هابيسو أوغلو",
+      "player": "Ali Habesoglu",
       "minute": 24,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/231487",
+      "state": "live_ticks_365"
      },
      {
-      "player": "بول أوناتشو",
+      "player": "Paul Onuachu",
       "minute": 90,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v52/Athletes/38965",
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -34833,7 +34899,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5904821/Trabzonspor-vs-Corum-FK",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -35705,7 +35771,7 @@
       "minute": 75,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": []
@@ -35791,7 +35857,7 @@
       "minute": 79,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/17896027193786.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -35800,14 +35866,14 @@
       "minute": 26,
       "type": "penalty_goal",
       "photo": "https://imgs.ysscores.com/player/48/1591692874284.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جون أرياس",
       "minute": 40,
       "type": "goal",
       "photo": "https://imgs.ysscores.com/player/48/2591691419016.png",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -36394,7 +36460,7 @@
       "minute": 74,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v4/Athletes/57384",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -36403,7 +36469,7 @@
       "minute": 45,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v4/Athletes/203225",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -36494,7 +36560,7 @@
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/50567",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -36503,7 +36569,7 @@
       "minute": 75,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v29/Athletes/72680",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -36879,7 +36945,7 @@
       "minute": 32,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -36888,7 +36954,7 @@
       "minute": 70,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -37411,7 +37477,7 @@
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/137687",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -37420,21 +37486,21 @@
       "minute": 3,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v25/Athletes/92082",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Silvere Ganvoula",
       "minute": 33,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v45/Athletes/13199",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Yahia Attiyat Allah",
       "minute": 73,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/80192",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -37730,7 +37796,7 @@
       "minute": 77,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/220688",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -37896,83 +37962,83 @@
    "scorers": {
     "home": [
      {
-      "player": "مارك بوبيل",
+      "player": "Marc Pubill",
       "minute": 6,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v29/Athletes/105670",
+      "state": "live_ticks_365"
      },
      {
-      "player": "جوليانو سيميوني",
+      "player": "Giuliano Simeone",
       "minute": 31,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v38/Athletes/99450",
+      "state": "live_ticks_365"
      },
      {
       "player": "Álex Baena",
       "minute": 64,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/78052",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Jonathan David",
       "minute": 67,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v41/Athletes/59838",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Alex Grimaldo",
       "minute": 81,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v63/Athletes/39937",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
      {
-      "player": "إيسكو",
+      "player": "Isco",
       "minute": 39,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v66/Athletes/3435",
+      "state": "live_ticks_365"
      },
      {
-      "player": "عبدالصمد الزلزولي",
+      "player": "Abde Ezzalzouli",
       "minute": 46,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/102544",
+      "state": "live_ticks_365"
      },
      {
-      "player": "خوان هيرنانديز",
+      "player": "Cucho Hernández",
       "minute": 51,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/46723",
+      "state": "live_ticks_365"
      },
      {
-      "player": "نيلسون ديوسا",
+      "player": "Nelson Deossa",
       "minute": 55,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v35/Athletes/97527",
+      "state": "live_ticks_365"
      },
      {
-      "player": "تروي باروت",
+      "player": "Troy Parrott",
       "minute": 86,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v46/Athletes/68488",
+      "state": "live_ticks_365"
      },
      {
-      "player": "عبدالصمد الزلزولي",
+      "player": "Abde Ezzalzouli",
       "minute": 90,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/102544",
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -38135,25 +38201,25 @@
    "scorers": {
     "home": [
      {
-      "player": "جورج كوتسياس",
+      "player": "Georgios Koutsias",
       "minute": 45,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/81782",
+      "state": "live_ticks_365"
      },
      {
-      "player": "جورج كوتسياس",
+      "player": "Georgios Koutsias",
       "minute": 75,
-      "type": "penalty_goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "type": "goal",
+      "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/81782",
+      "state": "live_ticks_365"
      },
      {
-      "player": "تاماش سوتش",
+      "player": "Tamás Szűcs",
       "minute": 90,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/176246",
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -38161,8 +38227,8 @@
       "player": "Paulinho",
       "minute": 79,
       "type": "goal",
-      "photo": null,
-      "state": "single_source_filgoal_only"
+      "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/127143",
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -38488,28 +38554,28 @@
       "minute": 11,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/50668",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Michael",
       "minute": 37,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/48431",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Sylla Sow",
       "minute": 55,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/53788",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Romell Quioto",
       "minute": 78,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v20/Athletes/26678",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -38552,7 +38618,7 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.365scores.com/ar/football/game/4795653",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
-   "scorers_state": "parsed",
+   "scorers_state": "needs_review",
    "goals_state": "recorded"
   },
   {
@@ -47794,21 +47860,21 @@
       "minute": 25,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/57121",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Dawid Kurminowski",
       "minute": 47,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/76808",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Jovanny Bolívar",
       "minute": 72,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/72181",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -47817,7 +47883,7 @@
       "minute": 52,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/196209",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -48001,28 +48067,28 @@
       "minute": 27,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/117673",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Syver Skeide",
       "minute": 31,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/219225",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Sander Svendsen",
       "minute": 71,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v27/Athletes/38920",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Jesper Isaksen",
       "minute": 75,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/94808",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -48105,7 +48171,7 @@
       "minute": 73,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -48114,7 +48180,7 @@
       "minute": 7,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -48236,7 +48302,7 @@
       "minute": 70,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v73/Athletes/2876",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -48245,7 +48311,7 @@
       "minute": 87,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/201858",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -48494,21 +48560,21 @@
       "minute": 16,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v35/Athletes/44031",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Mateo Retegui",
       "minute": 45,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/64506",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Mateo Retegui",
       "minute": 46,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/64506",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -48517,14 +48583,14 @@
       "minute": 49,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v16/Athletes/46390",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Álex Collado",
       "minute": 60,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/65573",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -48631,28 +48697,28 @@
       "minute": 31,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v42/Athletes/16151",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Mehdi Taremi",
       "minute": 40,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/55829",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Nicolas Gimenez",
       "minute": 49,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/15447",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Nicolas Gimenez",
       "minute": 55,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/15447",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -48661,14 +48727,14 @@
       "minute": 47,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v45/Athletes/15756",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "George Ilenikhena",
       "minute": 66,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v25/Athletes/128972",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -49578,7 +49644,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-08T15:46:14Z",
+    "as_of": "2026-12-08T15:52:22Z",
     "source": "live-lane/unstated"
    },
    "channel_ar": "أون سبورت ماكس",
@@ -49622,7 +49688,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 46,
+   "score_read_minutes": 52,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -49636,12 +49702,13 @@
    },
    "stadium_ar_previous": "جهاز الرياضة العسكري",
    "source_url": "https://www.ysscores.com/ar/match/5996772/Talaea-El-Gaish-vs-Wadi-Degla-FC",
-   "read_at_utc": "2026-12-08T15:46:14Z",
+   "read_at_utc": "2026-12-08T15:52:22Z",
    "kickoff_source": "https://www.ysscores.com/ar/match/5996772/Talaea-El-Gaish-vs-Wadi-Degla-FC",
    "kickoff_source_read_at": "2026-12-08T13:58:23Z",
    "score_home": 1,
    "score_away": 1,
-   "status_note": "الشوط الأول"
+   "status_note": 12,
+   "minute": 12
   },
   {
    "match_key": "2026-12-08|15:00|ys:687954|ys:178268",
@@ -49659,9 +49726,9 @@
    "status": "live",
    "state": "single_source_ys",
    "score": {
-    "home": 1,
+    "home": 2,
     "away": 0,
-    "as_of": "2026-12-08T15:46:16Z",
+    "as_of": "2026-12-08T15:52:24Z",
     "source": "live-lane/unstated"
    },
    "channel_ar": "أون سبورت بلس",
@@ -49705,7 +49772,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 46,
+   "score_read_minutes": 52,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -49729,12 +49796,13 @@
    ],
    "stadium_ar_previous": "السويس",
    "source_url": "https://www.ysscores.com/ar/match/5996773/Bank-El-Ahly-vs-El-Gouna-FC",
-   "read_at_utc": "2026-12-08T15:46:16Z",
+   "read_at_utc": "2026-12-08T15:52:24Z",
    "kickoff_source": "https://www.ysscores.com/ar/match/5996773/Bank-El-Ahly-vs-El-Gouna-FC",
    "kickoff_source_read_at": "2026-12-08T13:58:26Z",
-   "score_home": 1,
+   "score_home": 2,
    "score_away": 0,
-   "status_note": "الشوط الأول"
+   "status_note": 13,
+   "minute": 13
   },
   {
    "match_key": "2026-12-08|18:00|ys:608449|ys:101757",
@@ -49807,7 +49875,7 @@
    },
    "stadium_ar_previous": "ستاد هيئة قناة السويس",
    "source_url": "https://www.ysscores.com/ar/match/5996775/Cleopatra-FC-vs-El-Mokawloon-SC",
-   "read_at_utc": "2026-12-08T15:46:34Z",
+   "read_at_utc": "2026-12-08T15:52:42Z",
    "kickoff_source": "https://www.ysscores.com/ar/match/5996775/Cleopatra-FC-vs-El-Mokawloon-SC",
    "kickoff_source_read_at": "2026-12-08T13:58:43Z"
   },
@@ -51192,7 +51260,7 @@
       "minute": 19,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/245979",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -51201,7 +51269,7 @@
       "minute": 10,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v6/Athletes/52076",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -51292,7 +51360,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:30Z",
+   "read_at_utc": "2026-12-08T15:52:37Z",
    "referee_ar": "أندريا كولومبو",
    "round_ar": null,
    "score": null,
@@ -51404,7 +51472,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:32Z",
+   "read_at_utc": "2026-12-08T15:52:39Z",
    "referee_ar": "عرفان بيليتو",
    "round_ar": null,
    "score": null,
@@ -51506,7 +51574,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:37Z",
+   "read_at_utc": "2026-12-08T15:52:44Z",
    "referee_ar": "السيد منير",
    "round_ar": null,
    "score": null,
@@ -51608,7 +51676,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:41Z",
+   "read_at_utc": "2026-12-08T15:52:48Z",
    "referee_ar": "لويس سميث",
    "round_ar": null,
    "score": null,
@@ -51703,7 +51771,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:44Z",
+   "read_at_utc": "2026-12-08T15:52:50Z",
    "referee_ar": "آدم هيرتسج",
    "round_ar": null,
    "score": null,
@@ -51807,7 +51875,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:46Z",
+   "read_at_utc": "2026-12-08T15:52:53Z",
    "referee_ar": "أوليفر لانجفورد",
    "round_ar": null,
    "score": null,
@@ -51902,7 +51970,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:48Z",
+   "read_at_utc": "2026-12-08T15:52:55Z",
    "referee_ar": "ديفيد ويب",
    "round_ar": null,
    "score": null,
@@ -51997,7 +52065,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:50Z",
+   "read_at_utc": "2026-12-08T15:52:57Z",
    "referee_ar": "إدوارد داكويرث",
    "round_ar": null,
    "score": null,
@@ -52092,7 +52160,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:55Z",
+   "read_at_utc": "2026-12-08T15:53:01Z",
    "referee_ar": "غافين وارد",
    "round_ar": null,
    "score": null,
@@ -52187,7 +52255,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:57Z",
+   "read_at_utc": "2026-12-08T15:53:04Z",
    "referee_ar": "توماس كيرك",
    "round_ar": null,
    "score": null,
@@ -52299,7 +52367,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:47:00Z",
+   "read_at_utc": "2026-12-08T15:53:06Z",
    "referee_ar": "أليخاندرو هرنانديز",
    "round_ar": null,
    "score": null,
@@ -52397,7 +52465,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:47:02Z",
+   "read_at_utc": "2026-12-08T15:53:08Z",
    "referee_ar": "إستفان كوفاتش",
    "round_ar": null,
    "score": null,
@@ -52505,7 +52573,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:47:04Z",
+   "read_at_utc": "2026-12-08T15:53:10Z",
    "referee_ar": "جوجا كيكاتشيشفيلي",
    "round_ar": null,
    "score": null,
@@ -52618,7 +52686,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:47:07Z",
+   "read_at_utc": "2026-12-08T15:53:12Z",
    "referee_ar": "ساندرو شيرر",
    "round_ar": null,
    "score": null,
@@ -52731,7 +52799,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:47:09Z",
+   "read_at_utc": "2026-12-08T15:53:15Z",
    "referee_ar": "كليمان توربان",
    "round_ar": null,
    "score": null,
@@ -52831,7 +52899,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:47:11Z",
+   "read_at_utc": "2026-12-08T15:53:17Z",
    "referee_ar": "فيليكس تسفاير",
    "round_ar": null,
    "score": null,
@@ -56541,7 +56609,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:23Z",
+   "read_at_utc": "2026-12-08T15:52:31Z",
    "referee_ar": "هيون-جاي تشوي",
    "rekeyed_from": null,
    "round_ar": null,
@@ -56675,7 +56743,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:39Z",
+   "read_at_utc": "2026-12-08T15:52:46Z",
    "referee_ar": "عبدالرحمن الجاسم",
    "rekeyed_from": null,
    "round_ar": null,
@@ -56801,7 +56869,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:25Z",
+   "read_at_utc": "2026-12-08T15:52:33Z",
    "referee_ar": "آدم كيرسي",
    "rekeyed_from": null,
    "round_ar": null,
@@ -56931,7 +56999,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:28Z",
+   "read_at_utc": "2026-12-08T15:52:35Z",
    "referee_ar": "توان ياسين",
    "rekeyed_from": null,
    "round_ar": null,
@@ -57061,14 +57129,14 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:09Z",
+   "read_at_utc": "2026-12-08T15:52:17Z",
    "referee_ar": "محمد الشمري",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-08T15:46:09Z",
+    "as_of": "2026-12-08T15:52:17Z",
     "source": "live-lane/unstated"
    },
    "score_away": 2,
@@ -57105,7 +57173,7 @@
     "why": "the table hides this string on purpose"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 106,
+   "score_read_minutes": 112,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -57191,14 +57259,14 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:18Z",
+   "read_at_utc": "2026-12-08T15:52:26Z",
    "referee_ar": "حسين الشويخ",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-08T15:46:18Z",
+    "as_of": "2026-12-08T15:52:26Z",
     "source": "live-lane/unstated"
    },
    "score_away": 0,
@@ -57238,7 +57306,7 @@
     "why": "the table hides this string on purpose"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 16,
+   "score_read_minutes": 22,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -57310,14 +57378,14 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:20Z",
+   "read_at_utc": "2026-12-08T15:52:28Z",
    "referee_ar": "أحمد العلي",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-08T15:46:20Z",
+    "as_of": "2026-12-08T15:52:28Z",
     "source": "live-lane/unstated"
    },
    "score_away": 0,
@@ -57357,7 +57425,7 @@
     "why": "the table hides this string on purpose"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 16,
+   "score_read_minutes": 22,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -57516,8 +57584,9 @@
     "source_label": "match_live.json"
    },
    "absent": {
-    "goals": "no_filgoal_page: no FilGoal match page exists for this fixture, so its goals cannot be read from it (checked 2026-12-08T14:52:12Z)"
+    "goals": "not_parsed: no source has parsed this match's goals yet"
    },
+   "scorers_state": "not_parsed",
    "goals_state": "not_recorded"
   },
   {
@@ -57640,8 +57709,9 @@
     "source_label": "match_live.json"
    },
    "absent": {
-    "goals": "no_filgoal_page: no FilGoal match page exists for this fixture, so its goals cannot be read from it (checked 2026-12-08T14:52:12Z)"
+    "goals": "not_parsed: no source has parsed this match's goals yet"
    },
+   "scorers_state": "not_parsed",
    "goals_state": "not_recorded"
   },
   {
@@ -57684,18 +57754,18 @@
    "match_key": "2026-12-08|14:50|ys:1523707|ys:582816",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 6,
+   "minute": 2,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:11Z",
+   "read_at_utc": "2026-12-08T15:52:20Z",
    "referee_ar": "عمر أبوزيد",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-08T15:46:11Z",
+    "as_of": "2026-12-08T15:52:20Z",
     "source": "live-lane/unstated"
    },
    "score_away": 2,
@@ -57709,7 +57779,7 @@
    "stats": null,
    "stats_gap": null,
    "status": "live",
-   "status_note": 6,
+   "status_note": 2,
    "status_raw": null,
    "team_id_note": null,
    "commentator_state": "announced",
@@ -57732,7 +57802,7 @@
     "why": "the table hides this string on purpose"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 56,
+   "score_read_minutes": 62,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -57818,7 +57888,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T15:46:53Z",
+   "read_at_utc": "2026-12-08T15:52:59Z",
    "referee_ar": "فارع حلام",
    "rekeyed_from": null,
    "round_ar": null,
@@ -57993,8 +58063,9 @@
     "source_label": "match_live.json"
    },
    "absent": {
-    "goals": "no_filgoal_page: no FilGoal match page exists for this fixture, so its goals cannot be read from it (checked 2026-12-08T14:52:12Z)"
+    "goals": "not_parsed: no source has parsed this match's goals yet"
    },
+   "scorers_state": "not_parsed",
    "goals_state": "not_recorded"
   },
   {
@@ -58103,6 +58174,7 @@
     "source": "live_lane",
     "source_label": "match_live.json"
    },
+   "scorers_state": "parsed",
    "goals_state": "zero_zero"
   },
   {
@@ -58223,8 +58295,9 @@
     "source_label": "match_live.json"
    },
    "absent": {
-    "goals": "no_filgoal_page: no FilGoal match page exists for this fixture, so its goals cannot be read from it (checked 2026-12-08T14:52:12Z)"
+    "goals": "not_parsed: no source has parsed this match's goals yet"
    },
+   "scorers_state": "not_parsed",
    "goals_state": "not_recorded"
   },
   {
@@ -58334,8 +58407,9 @@
     "source_label": "match_live.json"
    },
    "absent": {
-    "goals": "no_filgoal_page: no FilGoal match page exists for this fixture, so its goals cannot be read from it (checked 2026-12-08T14:52:12Z)"
+    "goals": "not_parsed: no source has parsed this match's goals yet"
    },
+   "scorers_state": "not_parsed",
    "goals_state": "not_recorded"
   },
   {
@@ -58445,8 +58519,9 @@
     "source_label": "match_live.json"
    },
    "absent": {
-    "goals": "no_filgoal_page: no FilGoal match page exists for this fixture, so its goals cannot be read from it (checked 2026-12-08T14:52:12Z)"
+    "goals": "not_parsed: no source has parsed this match's goals yet"
    },
+   "scorers_state": "not_parsed",
    "goals_state": "not_recorded"
   },
   {
@@ -143885,10 +143960,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T15:52:09Z",
+ "updated": "2026-12-08T15:55:12Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T15:52:09Z",
+  "decided_at": "2026-12-08T15:55:12Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,

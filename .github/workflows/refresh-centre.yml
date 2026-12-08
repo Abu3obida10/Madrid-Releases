@@ -81,8 +81,16 @@ jobs:
       # dead in 12-13s each, and this call site had no quarantine in front of it. The module still runs at :95,
       # after the quarantine, which is the call site that actually guards the publish. Putting the name back here
       # restores a single-row single point of failure.
+      # 2026-12-09 (parent): tests.test_center_channel_shape MOVED out of this step for the same reason
+      # tests.test_center_status_vocabulary moved on 2026-12-08, and it is not dropped: it still runs at :104, on
+      # the file this run just built, immediately before the commit. It asserts over the served match_center.json
+      # row by row, so a row already committed and already wrong fails it - and this call site runs before
+      # build_match_center.py, so the test that would have caught the bad row blocked the build that fixes it.
+      # That is how the centre stood still from 22:22Z on 2026-12-08: every run died here in 13 seconds, and the
+      # row it named (2026-12-09|13:00|ys:8153|ys:2015789, channel_ar null) could only be repaired by a build.
+      # The test guards the output, never the past: build, then test, then commit.
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape
+        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
         run: |
           set -euo pipefail

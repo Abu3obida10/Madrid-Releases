@@ -34,8 +34,10 @@ OWNER_VARIANTS = [
     {'keys': ['الدوري الأمريكي لكرة القدم', 'الدوري الأمريكي'], 'canonical': 'الدوري الأمريكي لكرة القدم',
      'why': 'MLS; the short form has no standings table of its own'},
     {'keys': ['تشامبيونز شيب', 'دوري الدرجة الأولى الإنجليزي', 'الدوري الإنجليزي | الدرجة الأولى'],
-     'canonical': 'تشامبيونز شيب',
-     'why': ('owner 2026-12-07: data/competition_alias_table.json rule 5 says تشامبيون شيب owns both centre strings '
+     'canonical': 'دوري الدرجة الأولى الإنجليزي',
+     'why': ('owner 2026-12-08 (parent 14:16Z): the published key must be the name a screen can show, and the feed and '
+             'the centre both print دوري الدرجة الأولى الإنجليزي - so that is the survivor and the transliteration is '
+             'an alias. owner 2026-12-07: data/competition_alias_table.json rule 5 says تشامبيون شيب owns both centre strings '
              '(دوري الدرجة الأولى الإنجليزي and الدوري الإنجليزي | الدرجة الأولى) and neither is preferred. 12 live '
              'matches carry the pipe spelling, and with no entry here the standings and scorers lookups found nothing '
              'under it while the same competition was served under the other two spellings')},
@@ -136,7 +138,13 @@ def build():
     # so a second spelling resolves to the first entry; a matcher that never consults it makes the alias decorative,
     # and a renamed competition then appears twice - once under each spelling - which nobody notices until someone
     # counts. The groups above win over this, so an explicit decision still beats a recorded alias.
+    # Owner 2026-12-08 (parent 14:16Z): a name the groups above just decided is the canonical one must not be read
+    # back as an alias of the old name from the committed registry - that is how a rejected spelling survived its own
+    # fix. The groups are the decision; the registry only fills in what they do not name.
+    _decided = {g.get('canonical') for g in groups if g.get('canonical')}
     for n, canon in known_aliases().items():
+        if n in _decided:
+            continue
         alias.setdefault(n, canon)
 
     comps, unresolved = {}, []

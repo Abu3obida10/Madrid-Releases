@@ -442,7 +442,8 @@ def verify_with_ys(tables, published):
 CMP_FIELDS = ('points', 'played', 'won', 'drawn', 'lost', 'goals_for', 'goals_against')
 
 
-def compare_published(name, tables, published_by_name, published_by_league, lmap, ys_to_365=None):
+def compare_published(name, tables, published_by_name, published_by_league, lmap, ys_to_365=None,
+                      ours_updated_at=None, ref_updated_at=None):
     """How this competition's tables compare with what match_table.json already publishes.
 
     Owner 2026-12-08 (main): the cross-check matched rows by display name, and for c365:1 that reported 10 rows as
@@ -450,6 +451,12 @@ def compare_published(name, tables, published_by_name, published_by_league, lmap
     this lane keeps removing. Rows are matched by id now: our row's source_competitor_id against the reference row's
     ys_team_id through ys_365_crosswalk.json, the only file that joins the two id spaces. A name match is a fallback
     for a team the crosswalk does not know yet, and it is counted in compared_by instead of passing silently.
+
+    The verdict is only as good as the file it compares against. match_table.json is built from the same source at a
+    different time, so a fresh build against an older copy of it reports a time difference as a data disagreement:
+    c365:1 showed 47 value differences that were one round of matches apart. When the reference was written before
+    this build started, or when the row matching needed a name at all, the verdict is null with the reason and both
+    timestamps recorded - never false, and never silent.
     """
     cand = None
     # The feed's label can carry a pipe ("الدوري الإنجليزي | الدرجة الأولى"); the link map and the published tables
@@ -494,8 +501,19 @@ def compare_published(name, tables, published_by_name, published_by_league, lmap
             if p.get(k) is not None and r.get(k) is not None and p.get(k) != r.get(k):
                 diffs.append('%s: %s published %s, 365 now %s' % (r['name_ar'], k, p.get(k), r.get(k)))
     agrees = (len(pub_rows) == len(mine) and not diffs)
-    return {'league_id': cand.get('league_id'), 'published': True, 'published_rows': len(ref_rows),
-            'compared_by': by, 'agrees': agrees, 'diff_n': len(diffs), 'diff': diffs[:8]}
+    out = {'league_id': cand.get('league_id'), 'published': True, 'published_rows': len(ref_rows),
+           'compared_by': by, 'diff_n': len(diffs), 'diff': diffs[:8],
+           'compared_reference_updated_at': ref_updated_at, 'compared_ours_updated_at': ours_updated_at}
+    if not ref_updated_at or not ours_updated_at:
+        # an unreadable time is never a reason to claim a verdict
+        out.update({'agrees': None, 'compared_against': 'unknown'})
+    elif ref_updated_at < ours_updated_at:
+        out.update({'agrees': None, 'compared_against': 'stale'})
+    elif by['name'] or by['unmatched']:
+        out.update({'agrees': None, 'compared_against': 'not_by_id'})
+    else:
+        out.update({'agrees': agrees, 'compared_against': 'current'})
+    return out
 
 
 def build_standings(only):
@@ -515,6 +533,7 @@ def build_standings(only):
         c = str(p.get('c365') or '').replace('c365:', '')
         if ys and c:
             ys_to_365.setdefault(ys, c)
+    ref_updated_at = published.get('updated_at')
     doc = {'schema': 1, 'block': 'competition_standings', 'updated_at': stamp(),
            'source': '365scores web/standings, one GET per competition, Arabic names verbatim',
            'rule': ('keyed by the competition string match_channels uses; a competition whose 365 id did not '
@@ -578,7 +597,9 @@ def build_standings(only):
             rec['excluded_rows'] = excluded
             rec['excluded_reason'] = 'rows in the same stage with no groupNum (qualifier rows) - not group members'
         verify_with_ys(tables, published)
-        rec['published_table'] = compare_published(name, tables, by_name, by_league, lmap, ys_to_365=ys_to_365)
+        rec['published_table'] = compare_published(name, tables, by_name, by_league, lmap, ys_to_365=ys_to_365,
+                                                  ours_updated_at=doc['updated_at'],
+                                                  ref_updated_at=ref_updated_at)
         doc['competitions'][name] = rec
         print('  %-32s %-9s tables=%-2d rows=%-3d excluded=%-3d published_agrees=%s' % (
             name, status, len(tables), rec['row_count'], excluded,

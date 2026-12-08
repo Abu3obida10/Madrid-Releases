@@ -3153,6 +3153,29 @@ def _count_of(v, records):
     return int(round(_ratio_of(v) * (records or 0)))
 
 
+# Owner 2026-12-09 (parent): `not_probed` is now `not_probed_this_cycle` and it is the same measurement - the name
+# changed because the number always counted this cycle, not "ever". The baseline was written under the old name, and
+# re-baselining is the owner's decision, not a side effect of a rename. So the old key is read as the new one below.
+# This map is the only place the rename is recorded: without it, a reader a month from now sees two keys for one
+# counter and no reason for either.
+RENAMED_METRICS = {"not_probed": "not_probed_this_cycle"}
+
+
+def _renamed_baseline(cov):
+    """The baseline read with the counter names the gate uses today, and nothing else changed."""
+    out = dict(cov)
+    for old, new in RENAMED_METRICS.items():
+        metrics = dict(out.get("metrics") or {})
+        if old in metrics and new not in metrics:
+            metrics[new] = metrics.pop(old)
+        out["metrics"] = metrics
+        sets = dict(out.get("sets") or {})
+        if ("metric:" + old) in sets and ("metric:" + new) not in sets:
+            sets["metric:" + new] = sets.pop("metric:" + old)
+        out["sets"] = sets
+    return out
+
+
 def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_margin=None):
     """A refresh that keeps every record valid can still ship less data. Compare the counts.
 
@@ -3166,7 +3189,7 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     if not base:
         return {"regressions": out, "reports": reports}
     metric_margin = metric_margin or {}
-    now_cov, base_cov = coverage_of(res), base
+    now_cov, base_cov = coverage_of(res), _renamed_baseline(base)
     b_rec, n_rec = base_cov.get("records") or 0, now_cov["records"]
     if b_rec and n_rec < b_rec - max(min_rows, int(round(b_rec * margin_records))):
         if res.get("window_measured"):
@@ -4049,7 +4072,11 @@ def check_per_match_files(res, directory):
         # file contradicts itself, and no judgement is needed: I do not have to know which one is right, only that a
         # file is claiming two dates." Not the same as the stamp checks - a stamp says when it was written, this says
         # what it claims.
-        said = _key_claim(key)
+        # Owner 2026-12-09 (parent): a postponed fixture keeps its original key as the fixture's identity and carries
+        # the new date in kickoff_utc, so the two disagreeing is the record being right, not the file contradicting
+        # itself. The exception is one state by name - postponed - and nothing else: any other state still has to
+        # agree with its own key.
+        said = None if str(doc.get('status') or '').strip().lower() == 'postponed' else _key_claim(key)
         if said and doc.get('kickoff_utc'):
             got = parse_iso(doc.get('kickoff_utc'))
             if got is not None:

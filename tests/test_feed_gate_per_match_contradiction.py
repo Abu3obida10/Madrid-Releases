@@ -338,3 +338,33 @@ class ThePerMatchFileAgainstItself(unittest.TestCase):
         for name in ('per_match_state_contradiction', 'per_match_unreadable'):
             self.assertIn(name, V.REPORTING_CHECKS, name)
             self.assertFalse(V.is_blocking(name), name)
+
+
+class APostponedFixtureKeepsItsOwnKey(unittest.TestCase):
+    """Owner 2026-12-09 (parent): a postponed fixture keeps its original key as the fixture's identity and carries
+    the new date in kickoff_utc, so the two disagreeing is the record being right. The exception is one state by
+    name - postponed - and any other state still has to agree with its own key."""
+
+    KEY = '2026-12-05|18:00|ys:8638|ys:8563'
+
+    def _run(self, status):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, 'match_details')
+            os.makedirs(folder)
+            doc = {'match_key': self.KEY, 'kickoff_utc': '2026-12-23T18:00:00Z', 'status': status,
+                   'written_at': '2026-12-08T05:00:00Z', 'written_at_source': 'build'}
+            with open(os.path.join(folder, 'f.json'), 'w', encoding='utf-8') as fh:
+                json.dump(doc, fh, ensure_ascii=False)
+            res = result()
+            V.check_per_match_files(res, tmp)
+            return checks(res)
+
+    def test_a_postponed_file_keeps_its_key_and_carries_the_new_date(self):
+        self.assertNotIn('key_matches_content', self._run('postponed'))
+
+    def test_any_other_state_still_has_to_agree_with_its_key(self):
+        self.assertEqual(self._run('finished').get('key_matches_content'), 1)
+        self.assertEqual(self._run('not_started').get('key_matches_content'), 1)
+
+    def test_the_exception_is_one_state_by_name_and_not_a_family(self):
+        self.assertEqual(self._run('cancelled').get('key_matches_content'), 1)

@@ -49,5 +49,30 @@ class TheMetricCountsThisCycle(unittest.TestCase):
         self.assertNotIn('ever', detail)
 
 
+class TheRenameKeepsItsBaselineComparison(unittest.TestCase):
+    """Owner 2026-12-09 (parent): the name changed and the measurement did not, so the baseline entry written under
+    `not_probed` is read as `not_probed_this_cycle`. Re-baselining is the owner's decision, not a side effect of a
+    rename, and the map lives in one place in the code so nobody a month later sees two keys for one counter."""
+
+    def _res(self):
+        res = {'records': 4, 'metrics': {}, 'fields': {}, 'sets': {}, 'warnings': [], 'errors': []}
+        V.check_match_details(res, [('k1', {'has': {}, 'absent': {}, 'probed': False, 'status': 'finished'})], {})
+        res['records'] = 4
+        return res
+
+    def test_a_baseline_entry_under_the_old_name_is_compared_not_reported_as_new(self):
+        out = V.check_regression(self._res(), {'records': 4, 'metrics': {'not_probed': {'ratio': 0.25, 'count': 1}},
+                                               'fields': {}, 'sets': {}}, 0.03, 0, 0)
+        # The other counters in this res (venue_missing, referee_missing, stats_missing, status_null) legitimately
+        # have no baseline entry here; the question is only about the renamed one.
+        said = [r['detail'] for r in out['reports'] if r['check'] == 'metric_no_baseline']
+        self.assertEqual([d for d in said if 'not_probed_this_cycle' in d], [])
+
+    def test_a_counter_with_no_baseline_entry_at_all_is_still_reported(self):
+        out = V.check_regression(self._res(), {'records': 4, 'metrics': {}, 'fields': {}, 'sets': {}}, 0.03, 0, 0)
+        said = [r['detail'] for r in out['reports'] if r['check'] == 'metric_no_baseline']
+        self.assertTrue([d for d in said if 'not_probed_this_cycle' in d])
+
+
 if __name__ == '__main__':
     unittest.main()

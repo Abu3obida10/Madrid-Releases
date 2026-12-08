@@ -12,12 +12,22 @@ where it withholds a time it says so on the row in kickoff_refused, the same sha
 reason beside it is a fact, a null on its own is indistinguishable from a field nobody filled in.
 
 kickoff_gmt goes with the time it was cut from, because it is the same claim in a second field.
+
+Owner 2026-12-08 (parent), the other half of that rule: a time the centre corrects must reach the row's key, not
+only its `kickoff_utc`. `match_key`, `date` and `canon` are generated from the corrected `kickoff_utc` - not from
+the time the first source printed - in the same cycle that adopts the correction, and the row keeps the key it
+replaced in `previous_match_key` (and in `legacy_keys`, which is the list readers already follow) so nothing is
+orphaned. Two rows proved it: زد × السويس بتروجيت published 18:00Z under the key `15:00`, and كاظمة × النصر
+الكويتي published 2026-12-13 under the key `2026-12-14`. A reader joining on the key got the centre's minute while
+a screen reading the row got the old one, so the row contradicted itself.
 """
 import argparse
 import datetime as dt
 import json
 import os
 import re
+
+import match_identity
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ID = re.compile(r'ys:(\d+)')
@@ -45,8 +55,72 @@ def keys_of(row):
     return out
 
 
+def adopt_centre_time(row, centre_row):
+    """Take the centre's stated kickoff onto the channel row, and generate its key, date and canon from it.
+
+    Owner 2026-12-08 (parent): the corrected kickoff reached the centre and stopped there. The rule written here is
+the parent's: the key is generated from the corrected `kickoff_utc`, not from the time that came from the first
+source, and it is regenerated in the same cycle. It runs whenever the centre states a time this row does not
+carry - `kickoff_source_agreement` `corrected` is the case that was measured, and the same defect is possible
+under any other agreement value, because what a row may never do is contradict its own key.
+
+    The identities are the row's own: the two id fields of its key. Nothing here reads a name, and a row whose key
+is not `date|HH:MM|home|away` is left alone rather than guessed at.
+
+    Returns (changed, rekeyed).
+    """
+    ko = match_identity.canon_time(centre_row.get('kickoff_utc'))
+    if not ko:
+        return False, False
+    parts = match_identity.key_parts(row.get('match_key'))
+    if not parts:
+        return False, False
+    want_date = str(centre_row.get('date') or '')[:10] or ko[:10]
+    # A row with no date field is not contradicting anything, so it is not given one here: this pass repairs a
+    # disagreement, it does not fill fields.
+    keep_date = row.get('date') if row.get('date') in (None, want_date) else want_date
+    new_key = match_identity.match_key(ko[:10], ko[11:16], parts[2], parts[3])
+    new_canon = match_identity.retime_canon(row.get('canon'), ko)
+    new_gmt = ko[11:16]
+    same = (row.get('match_key') == new_key and row.get('date') == keep_date
+            and row.get('kickoff_utc') == ko and row.get('canon') == new_canon
+            and row.get('kickoff_gmt', new_gmt) == new_gmt)
+    if same:
+        return False, False
+    old_key = row.get('match_key')
+    old_time = row.get('kickoff_utc')
+    old_gmt = row.get('kickoff_gmt')
+    rekeyed = new_key != old_key
+    if rekeyed:
+        row['previous_match_key'] = old_key
+        legacy = row.setdefault('legacy_keys', [])
+        if old_key and old_key not in legacy:
+            legacy.append(old_key)
+        row['match_key'] = new_key
+    row['date'] = keep_date
+    row['kickoff_utc'] = ko
+    if 'kickoff_gmt' in row:
+        row['kickoff_gmt'] = new_gmt
+    row['canon'] = new_canon
+    if old_time != ko:
+        row['kickoff_corrected_from'] = old_time
+        row['kickoff_corrected_source'] = centre_row.get('kickoff_source')
+        row['kickoff_corrected_agreement'] = centre_row.get('kickoff_source_agreement')
+        row['kickoff_corrected_note'] = (
+            'match_center states this kickoff (%s); the key, date and canon are generated from the corrected '
+            'time, not from the time the first source printed'
+            % (centre_row.get('kickoff_source') or 'no source named'))
+    elif old_gmt and old_gmt != new_gmt:
+        # the time did not move; the second copy of it on the row did. kickoff_gmt is the same claim in another
+        # field, so a row that printed 13:20 beside 13:40 was contradicting itself with no key involved.
+        row['kickoff_gmt_fixed_from'] = old_gmt
+        row['kickoff_gmt_fixed_note'] = ('kickoff_gmt said %s while the row\'s own kickoff_utc said %s'
+                                         % (old_gmt, ko))
+    return True, rekeyed
+
+
 def apply_contract(channels, centre):
-    """Return (withheld, carried, matched, unmatched). Mutates the channels rows in place.
+    """Return (withheld, carried, matched, unmatched, retimed). Mutates the channels rows in place.
 
     A row is found by its key first and by team ids second. The key is id-shaped too - it carries ys: ids, and a
     placeholder only where the source had no id - so matching on it is id matching, never name matching. Ids alone
@@ -61,7 +135,7 @@ def apply_contract(channels, centre):
             by_ids.setdefault(pair, m)
         for k in keys_of(m):
             by_key.setdefault(k, m)
-    withheld = carried = matched = 0
+    withheld = carried = matched = retimed = 0
     unmatched = []
     for r in channels.get('matches') or []:
         m = next((by_key[k] for k in keys_of(r) if k in by_key), None) or by_ids.get(ids_of(r))
@@ -70,6 +144,9 @@ def apply_contract(channels, centre):
             continue
         matched += 1
         if not (m.get('kickoff_time_unknown') or not m.get('kickoff_utc')):
+            changed, _rekeyed = adopt_centre_time(r, m)
+            if changed:
+                retimed += 1
             continue
         if r.get('kickoff_utc'):
             r.setdefault('kickoff_refused', []).append(
@@ -87,7 +164,7 @@ def apply_contract(channels, centre):
             if r.get(f) != m.get(f):
                 r[f] = m.get(f)
                 carried += 1
-    return withheld, carried, matched, unmatched
+    return withheld, carried, matched, unmatched, retimed
 
 
 def main():
@@ -101,13 +178,14 @@ def main():
         centre = json.load(fh)
     with open(a.channels, encoding='utf-8') as fh:
         doc = json.load(fh)
-    withheld, carried, matched, unmatched = apply_contract(doc, centre)
+    withheld, carried, matched, unmatched, retimed = apply_contract(doc, centre)
     print('kickoff contract: matched %d of %d channel rows by team ids | %d time(s) withheld | '
-          '%d field(s) carried from the centre | %d row(s) with no centre row'
-          % (matched, len(doc.get('matches') or []), withheld, carried, len(unmatched)))
+          '%d field(s) carried from the centre | %d row(s) with no centre row | '
+          '%d row(s) took the centre\'s kickoff (key, date and canon regenerated from it)'
+          % (matched, len(doc.get('matches') or []), withheld, carried, len(unmatched), retimed))
     if unmatched:
         print('  no centre row for:', ', '.join(str(u) for u in unmatched[:10]))
-    changed = bool(withheld or carried)
+    changed = bool(withheld or carried or retimed)
     if a.check:
         return 1 if changed else 0
     if a.write and changed:

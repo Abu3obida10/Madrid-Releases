@@ -576,7 +576,11 @@ STATS_CONFLICT_CEILING = 56
 # directions fail - one more is a decision nobody made, one fewer means the ceiling has to come down in the same
 # commit. The same shape for a finished score with no goal list and no reason on it.
 SCORE_READ_BEFORE_END_CEILING = 4
-GOALS_MISSING_CEILING = 3
+# Owner 2026-12-08 (parent 15:32): the gate blocked the centre on `goals_missing_ceiling_stale` while the file
+# carried 2 finished rows with a result and no goal list - سانت جالن × جراسهوبرز and عجمان × يونايتد إف سي -
+# so the ceiling comes down to the number the file carries, in the commit that publishes it. The ratchet only
+# ever moves down with the rows, never on its own.
+GOALS_MISSING_CEILING = 2
 # A ceiling is a statement about the full feed, so the "it came down" direction only applies to a file that carries
 # at least the number of finished rows it was measured on: a three-row fixture in a test cannot prove the ceiling
 # should fall, and failing it there would teach the next reader to ignore the check. A rise still fails on any size.

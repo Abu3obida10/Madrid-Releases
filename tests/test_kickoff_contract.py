@@ -35,7 +35,7 @@ class KickoffContract(unittest.TestCase):
     def test_a_time_the_centre_withholds_is_withheld_here_and_says_why(self):
         doc = {'matches': [channels_row('2027-01-08|NA|ys:102049|ys:101745', ('102049', '101745'))]}
         centre = {'matches': [centre_row('2027-01-08|NA|ys:102049|ys:101745', ('102049', '101745'), unknown=True)]}
-        withheld, carried, matched, unmatched = K.apply_contract(doc, centre)
+        withheld, carried, matched, unmatched, retimed = K.apply_contract(doc, centre)
         row = doc['matches'][0]
         self.assertEqual((withheld, matched, unmatched), (1, 1, []))
         self.assertIsNone(row['kickoff_utc'])
@@ -50,11 +50,16 @@ class KickoffContract(unittest.TestCase):
         self.assertGreater(carried, 0)
 
     def test_a_row_whose_centre_states_a_time_is_not_touched(self):
-        doc = {'matches': [channels_row('2026-12-08|20:00|ys:9823|ys:7787', ('9823', '7787'))]}
-        centre = {'matches': [centre_row('2026-12-08|20:00|ys:9823|ys:7787', ('9823', '7787'))]}
+        # The fixture was written with the centre on 17:00 and the row on 20:00 under the key `20:00` - the exact
+        # defect the owner's re-key rule repairs, so it is no longer a "left alone" case. The centre now agrees
+        # with the row, which is what this test is about: a stated centre time withholds nothing.
+        doc = {'matches': [channels_row('2026-12-08|20:00|ys:9823|ys:7787', ('9823', '7787'),
+                                        utc='2026-12-08T20:00:00Z')]}
+        centre = {'matches': [centre_row('2026-12-08|20:00|ys:9823|ys:7787', ('9823', '7787'),
+                                         kickoff_utc='2026-12-08T20:00:00Z', date='2026-12-08')]}
         before = dict(doc['matches'][0])
-        withheld, carried, matched, unmatched = K.apply_contract(doc, centre)
-        self.assertEqual((withheld, carried, matched), (0, 0, 1))
+        withheld, carried, matched, unmatched, retimed = K.apply_contract(doc, centre)
+        self.assertEqual((withheld, carried, matched, retimed), (0, 0, 1, 0))
         self.assertEqual(doc['matches'][0], before)
 
     def test_a_row_with_one_id_per_side_is_found_by_its_key(self):
@@ -68,7 +73,7 @@ class KickoffContract(unittest.TestCase):
                                'canon': '2026-11-30T15:30:00Z|n:تشيلي|ys:482938',
                                'kickoff_utc': None, 'kickoff_time_unknown': True,
                                'kickoff_state': 'not_announced', 'kickoff_reason_ar': 'لم يعلن'}]}
-        withheld, carried, matched, unmatched = K.apply_contract(doc, centre)
+        withheld, carried, matched, unmatched, retimed = K.apply_contract(doc, centre)
         self.assertEqual((withheld, matched, unmatched), (1, 1, []))
         self.assertIsNone(doc['matches'][0]['kickoff_utc'])
         self.assertEqual(doc['matches'][0]['kickoff_state'], 'not_announced')
@@ -78,12 +83,90 @@ class KickoffContract(unittest.TestCase):
         doc = {'matches': [channels_row('2027-01-08|NA|ys:102049|ys:101745', ('102049', '101745')),
                            channels_row('2027-02-01|NA|ys:900001|ys:900002', ('900001', '900002'))]}
         centre = {'matches': [centre_row('2027-01-08|NA|ys:102049|ys:101745', ('102049', '101745'), unknown=True)]}
-        withheld, carried, matched, unmatched = K.apply_contract(doc, centre)
+        withheld, carried, matched, unmatched, retimed = K.apply_contract(doc, centre)
         self.assertEqual(withheld, 1)
         self.assertEqual(matched, 1)
         self.assertEqual(unmatched, ['2027-02-01|NA|ys:900001|ys:900002'])
         self.assertEqual(doc['matches'][1]['kickoff_utc'], '2027-01-08T17:00:00Z')
         self.assertEqual(doc['matches'][1]['kickoff_gmt'], '17:00')
+
+
+class CorrectedKickoffReKeysTheRow(unittest.TestCase):
+    """The key is generated from the corrected kickoff, not from the time the first source printed.
+
+    Owner 2026-12-08 (parent): two rows proved it. زد × السويس بتروجيت published 18:00Z under the key `15:00`, and
+    كاظمة × النصر الكويتي published 2026-12-13 under the key `2026-12-14`. Both rows were right about the ids and
+    wrong about the time, so a reader joining on the key got one minute and a screen reading the row got another.
+    """
+
+    CENTRE_IDS = ('585662', '103017')
+
+    def corrected(self, utc, date, agreement='corrected', source='https://www.fotmob.com/match/5996784'):
+        key = '2026-12-14|%s|ys:%s|ys:%s' % (utc[11:16], self.CENTRE_IDS[0], self.CENTRE_IDS[1])
+        return {'match_key': key, 'canon': '%s|ys:%s|ys:%s' % (utc, self.CENTRE_IDS[0], self.CENTRE_IDS[1]),
+                'kickoff_utc': utc, 'date': date, 'home_team_id': int(self.CENTRE_IDS[0]),
+                'away_team_id': int(self.CENTRE_IDS[1]), 'kickoff_source': source,
+                'kickoff_source_agreement': agreement}
+
+    def test_a_corrected_time_moves_the_key_the_date_and_the_canon(self):
+        row = {'match_key': '2026-12-14|18:00|ys:585662|ys:103017', 'date': '2026-12-14',
+               'kickoff_utc': '2026-12-14T18:00:00Z', 'kickoff_gmt': '18:00',
+               'canon': '2026-12-14T18:00:00Z|ys:585662|ys:103017', 'home': 'زد', 'away': 'السويس بتروجيت'}
+        withheld, carried, matched, unmatched, retimed = K.apply_contract(
+            {'matches': [row]}, {'matches': [self.corrected('2026-12-14T15:00:00Z', '2026-12-14')]})
+        self.assertEqual((withheld, matched, unmatched, retimed), (0, 1, [], 1))
+        self.assertEqual(row['match_key'], '2026-12-14|15:00|ys:585662|ys:103017')
+        self.assertEqual(row['previous_match_key'], '2026-12-14|18:00|ys:585662|ys:103017')
+        self.assertIn('2026-12-14|18:00|ys:585662|ys:103017', row['legacy_keys'])
+        self.assertEqual(row['kickoff_utc'], '2026-12-14T15:00:00Z')
+        self.assertEqual(row['date'], '2026-12-14')
+        self.assertEqual(row['canon'], '2026-12-14T15:00:00Z|ys:585662|ys:103017')
+        self.assertEqual(row['kickoff_gmt'], '15:00')
+        self.assertEqual(row['kickoff_corrected_from'], '2026-12-14T18:00:00Z')
+        self.assertEqual(row['kickoff_corrected_source'], 'https://www.fotmob.com/match/5996784')
+        self.assertEqual(row['home'], 'زد')
+
+    def test_a_corrected_day_moves_the_date_and_the_canon_and_leaves_the_key_alone(self):
+        # كاظمة × النصر الكويتي: the centre moved the fixture from 13 December to 14 December. The key already said
+        # 14, so nothing is re-keyed - the day the row printed beside it is what moved.
+        row = {'match_key': '2026-12-14|16:35|ys:101718|ys:101710', 'date': '2026-12-13',
+               'kickoff_utc': '2026-12-13T16:35:00Z', 'kickoff_gmt': '16:35',
+               'canon': '2026-12-13T16:35:00Z|ys:101718|ys:101710', 'home': 'كاظمة', 'away': 'النصر الكويتي'}
+        centre = {'match_key': '2026-12-14|16:35|ys:101718|ys:101710', 'date': '2026-12-14',
+                  'canon': '2026-12-14T16:35:00Z|ys:101718|ys:101710',
+                  'kickoff_utc': '2026-12-14T16:35:00Z', 'home_team_id': 101718, 'away_team_id': 101710,
+                  'kickoff_source': 'https://www.fotmob.com/match/6018599',
+                  'kickoff_source_agreement': 'corrected'}
+        withheld, carried, matched, unmatched, retimed = K.apply_contract({'matches': [row]}, {'matches': [centre]})
+        self.assertEqual((withheld, matched, unmatched, retimed), (0, 1, [], 1))
+        self.assertEqual(row['match_key'], '2026-12-14|16:35|ys:101718|ys:101710')
+        self.assertNotIn('previous_match_key', row)
+        self.assertEqual(row['date'], '2026-12-14')
+        self.assertEqual(row['kickoff_utc'], '2026-12-14T16:35:00Z')
+        self.assertEqual(row['canon'], '2026-12-14T16:35:00Z|ys:101718|ys:101710')
+        self.assertEqual(row['kickoff_gmt'], '16:35')
+
+    def test_a_row_that_already_carries_the_centre_time_is_not_touched(self):
+        row = {'match_key': '2026-12-14|15:00|ys:585662|ys:103017', 'date': '2026-12-14',
+               'kickoff_utc': '2026-12-14T15:00:00Z', 'kickoff_gmt': '15:00',
+               'canon': '2026-12-14T15:00:00Z|ys:585662|ys:103017'}
+        before = dict(row)
+        withheld, carried, matched, unmatched, retimed = K.apply_contract(
+            {'matches': [row]}, {'matches': [self.corrected('2026-12-14T15:00:00Z', '2026-12-14')]})
+        self.assertEqual((withheld, matched, unmatched, retimed), (0, 1, [], 0))
+        self.assertEqual(row, before)
+
+    def test_the_new_key_is_built_from_the_ids_in_the_key_not_from_a_name(self):
+        # same two names, different ids: the row keeps its own ids and only its time moves.
+        row = {'match_key': '2026-12-14|18:00|ys:900001|ys:900002', 'date': '2026-12-14',
+               'kickoff_utc': '2026-12-14T18:00:00Z', 'kickoff_gmt': '18:00',
+               'canon': '2026-12-14T18:00:00Z|ys:900001|ys:900002',
+               'home': 'زد', 'away': 'السويس بتروجيت'}
+        centre = {'matches': [self.corrected('2026-12-14T15:00:00Z', '2026-12-14')]}
+        withheld, carried, matched, unmatched, retimed = K.apply_contract({'matches': [row]}, centre)
+        self.assertEqual(matched, 0)          # a different id pair is a different fixture
+        self.assertEqual(unmatched, ['2026-12-14|18:00|ys:900001|ys:900002'])
+        self.assertEqual(row['kickoff_utc'], '2026-12-14T18:00:00Z')
 
 
 if __name__ == '__main__':

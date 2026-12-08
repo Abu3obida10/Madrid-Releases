@@ -916,6 +916,13 @@ def apply_name_map(rec, nmap):
             r['player_en'] = latin
         r['player_ar'] = None
         r['name_ar_missing'] = True
+        # Owner 2026-12-08 (parent): a row with no Arabic name and nothing saying why is a blank on the screen with no
+        # explanation. The reason is measured, not assumed: 365's own athlete record answers these players in Latin
+        # even at langId=27 (athletes 113130 Balša Sekulic, 128945 Moses Dyer, 74476 Mariano Peralta Bauer read on
+        # 2026-12-08), while the same endpoint answers 65760 as إيرلينج هالاند and 12123 as باتريك شيك - so the
+        # Arabic name does not exist at the source for these, and none is invented here. The screen prints player_en.
+        r['no_source_ar'] = ('365 prints this player in Latin and its own athlete record carries no Arabic name for '
+                             'them (checked 2026-12-08); the screen falls back to player_en')
         missing += 1
     if missing:
         rec['names_ar_missing'] = missing

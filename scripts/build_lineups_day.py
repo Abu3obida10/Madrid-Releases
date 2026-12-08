@@ -41,6 +41,7 @@ usage: build_lineups_day.py --window [N] [--today YYYY-MM-DD] [--predicted PATH]
 import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feed_stamp  # noqa: F401  (the one rule: feed_stamp.save_feed decides the marker)
+import pitch_coords  # noqa: E402  (the one pitch: x is the width, y the depth, both 0..100)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -65,8 +66,9 @@ def predicted_block(row):
             "source": s.get("source"),
             "status_label_ar": s.get("status_label_ar") or "متوقعة", "status_source_ar": s.get("status_source_ar"),
             "formation": s.get("formation"), "single_source": s.get("single_source"), "sources_seen": s.get("sources_seen"),
-            "starters": [{k: p.get(k) for k in ("player_id", "shirt_number", "name_ar", "name_latin", "position",
-                                                 "position_ar", "photo", "x", "y")} for p in s.get("starters") or []],
+            "starters": [pitch_coords.starter(p, ("player_id", "shirt_number", "name_ar", "name_latin", "position",
+                                                  "position_ar", "photo"))
+                         for p in s.get("starters") or []],
             "bench": [{k: p.get(k) for k in ("player_id", "shirt_number", "name_ar", "name_latin", "position", "photo")}
                       for p in s.get("bench") or []],
         }
@@ -164,6 +166,8 @@ def slim_side(side, photos):
         p = {k: v for k, v in p.items() if k != "source_url"}  # the match-level source_url covers it
         if not photos:
             p.pop("photo", None)
+        if "x" in p or "y" in p:  # one pitch for every reader, whichever lane the side came from
+            p["x"], p["y"] = pitch_coords.normalise(p.get("x"), p.get("y"))
         return p
     for k in ("starters", "subs", "bench"):
         if k in side:

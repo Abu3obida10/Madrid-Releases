@@ -8,7 +8,8 @@ channels_frequencies.json does.
 
 What it carries: only fixtures near kickoff that have an XI - roughly today plus two days, plus anything kicking off
 within a few hours regardless. Each fixture carries both sides with the formation, whether the coordinates are real field
-positions, and per starter the shirt number, Arabic name, line label, x and y, and the photo URL; the bench is a separate
+positions in the card's contract (x is the width, y the depth from the side's own goal line, both 0..100),
+and per starter the shirt number, Arabic name, line label, x and y, and the photo URL; the bench is a separate
 list with labels and no coordinates. Every fixture carries when its XI was read, because a predicted XI is a snapshot and
 one changed six players in two hours on the same game id.
 
@@ -25,6 +26,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feed_stamp  # noqa: E402
+import pitch_coords  # noqa: E402  (the one pitch: x is the width, y the depth, both 0..100)
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'lineups_live.json')
@@ -79,9 +81,11 @@ def side_out(side, name_ar, key, where):
     starters = side.get('starters') or []
     if not starters:
         return None
-    coords = [(s.get('x'), s.get('y')) for s in starters]
-    has_field = all(isinstance(x, (int, float)) and isinstance(y, (int, float))
-                    and 0.0 <= x <= 1.0 and 0.0 <= y <= 1.0 for x, y in coords)
+    # The card reads x as the width and y as the depth from the side's own goal line, both on 0..100. A unit-square
+    # source (enetpulse, optaSdapi) is transposed and scaled once, here, instead of being the only lane this build
+    # treats as field positions while the 365scores pitch - already in the card's contract - is nulled.
+    coords = [pitch_coords.normalise(s.get('x'), s.get('y')) for s in starters]
+    has_field = all(x is not None for x, _ in coords)
     digits = formation_digits(side.get('formation'))
     if has_field and digits and sum(digits) + 1 != len(starters):
         raise SystemExit('%s %s: formation %s needs %d starters and the XI has %d'
@@ -98,10 +102,10 @@ def side_out(side, name_ar, key, where):
             'name_latin': s.get('name_latin'),
             'line': line_label(s.get('position')),
             'position': s.get('position'),
-            'x': s.get('x') if has_field else None,
-            'y': s.get('y') if has_field else None,
+            'x': x,
+            'y': y,
             'photo': s.get('photo'),
-        } for s in starters],
+        } for s, (x, y) in zip(starters, coords)],
         'bench': [{
             'shirt_number': s.get('shirt_number'),
             'name_ar': s.get('name_ar'),

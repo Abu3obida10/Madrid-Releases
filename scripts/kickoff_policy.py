@@ -46,7 +46,10 @@ SLOT_NO_TIME = 'no_time'                         # nothing to judge
 # source claimed and we refused. The moment the settling page was read is kickoff_source_read_at.
 KIND_PINNED = 'pinned'
 KIND_OWN_READ = 'own_read'
+KIND_LISTING_READ = 'listing_read'
+KIND_CONFLICTED = 'conflicted'
 KIND_UNRECORDED = 'unrecorded'
+KINDS = (KIND_OWN_READ, KIND_LISTING_READ, KIND_PINNED, KIND_CONFLICTED, KIND_UNRECORDED)
 
 
 def _utc(s):
@@ -250,6 +253,26 @@ def record_source(rec):
             rec['kickoff_source_note'] = (text + ' | ' + note) if note else text
         rec['kickoff_source'] = None
 
+    # Owner 2026-12-08 (parent 12:09): every source a row has now travels with it, not only the best one, so a row
+    # can say "read off the day listing" (weaker, and the first to be read again), or "two pages disagree" instead
+    # of picking a winner and hiding the other. The list is the record; the single fields below stay as the pointer
+    # to the source the published value came from.
+    sources = [x for x in (rec.get('kickoff_sources') or []) if isinstance(x, dict) and x.get('value_utc')]
+    if sources:
+        values = {str(x.get('value_utc')) for x in sources}
+        if len(values) > 1:
+            rec['kickoff_source_kind'] = KIND_CONFLICTED
+            return KIND_CONFLICTED
+        kinds = {x.get('kind') for x in sources}
+        if KIND_OWN_READ in kinds:
+            rec['kickoff_source_kind'] = KIND_OWN_READ
+            first = [x for x in sources if x.get('kind') == KIND_OWN_READ][0]
+        else:
+            rec['kickoff_source_kind'] = KIND_LISTING_READ
+            first = sources[0]
+        rec.setdefault('kickoff_source', first.get('url'))
+        rec.setdefault('kickoff_source_read_at', first.get('read_at_utc'))
+        return rec['kickoff_source_kind']
     url = rec.get('source_url')
     read = rec.get('read_at_utc')
     if url and read:
@@ -281,6 +304,16 @@ def source_kind_conflicts(rows):
         if kind == KIND_OWN_READ and not is_url:
             out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
                         'why': 'own_read with no page in kickoff_source'})
+        elif kind == KIND_LISTING_READ:
+            # a listing read is a read, but a weaker one: it names the listing page and when it was read, or it is
+            # not a listing read at all. It may never claim the page the numbers were written from.
+            entry = [x for x in (r.get('kickoff_sources') or []) if x.get('kind') == KIND_LISTING_READ]
+            if not entry or not str(entry[0].get('url') or '').lower().startswith('http') or not entry[0].get('read_at_utc'):
+                out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                            'why': 'listing_read with no listing url and read time'})
+        elif kind == KIND_CONFLICTED and len({str(x.get('value_utc')) for x in (r.get('kickoff_sources') or [])}) < 2:
+            out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                        'why': 'conflicted without two different values named'})
         elif kind == KIND_UNRECORDED and is_url:
             out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
                         'why': 'unrecorded carrying a page'})

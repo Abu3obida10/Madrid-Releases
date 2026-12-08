@@ -56,3 +56,147 @@ class TheCounter(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ASourceListCarriesEverySourceNotTheBestOne(unittest.TestCase):
+    """Owner 2026-12-08 (parent 12:09): a row names every source it has, and the weaker one says so.
+
+    `unrecorded` was 148 rows on a file where 77 of them carry a recorded listing read. The fix is not to promote
+    those to `own_read` - that would claim a page read that never happened - but to give the row a fourth kind and
+    let the gate start its re-reads there.
+    """
+
+    def row(self, sources, kickoff='2026-12-09T19:00:00Z'):
+        return {'match_key': 'k', 'kickoff_utc': kickoff, 'kickoff_sources': sources}
+
+    def test_a_listing_read_is_its_own_kind(self):
+        rec = self.row([{'kind': 'listing_read', 'url': 'https://www.ysscores.com/ar/match_date_to?December 9,2026',
+                         'read_at_utc': '2026-12-07T11:47:15Z', 'value_utc': '2026-12-09T19:00:00Z'}])
+        self.assertEqual(K.record_source(rec), K.KIND_LISTING_READ)
+        self.assertEqual(rec['kickoff_source'], 'https://www.ysscores.com/ar/match_date_to?December 9,2026')
+        self.assertEqual(rec['kickoff_source_read_at'], '2026-12-07T11:47:15Z')
+
+    def test_a_page_read_outranks_a_listing_read_on_the_same_value(self):
+        rec = self.row([{'kind': 'listing_read', 'url': 'https://e/listing', 'read_at_utc': 't1',
+                         'value_utc': '2026-12-09T19:00:00Z'},
+                        {'kind': 'own_read', 'url': 'https://e/page', 'read_at_utc': 't2',
+                         'value_utc': '2026-12-09T19:00:00Z'}])
+        self.assertEqual(K.record_source(rec), K.KIND_OWN_READ)
+        self.assertEqual(rec['kickoff_source'], 'https://e/page')
+
+    def test_two_values_is_conflicted_and_no_winner_is_picked(self):
+        rec = self.row([{'kind': 'own_read', 'url': 'https://e/page', 'read_at_utc': 't1',
+                         'value_utc': '2026-12-09T19:00:00Z'},
+                        {'kind': 'own_read', 'url': 'https://e/other', 'read_at_utc': 't2',
+                         'value_utc': '2026-12-09T20:00:00Z', 'dissent': True}],
+                       kickoff='2026-12-09T19:00:00Z')
+        self.assertEqual(K.record_source(rec), K.KIND_CONFLICTED)
+        self.assertNotIn('kickoff_source', rec)      # the published value keeps its own pointer, not the dissenter
+
+    def test_a_listing_read_without_a_url_or_a_read_time_is_a_conflict(self):
+        for bad in ({'kind': 'listing_read', 'value_utc': '2026-12-09T19:00:00Z'},
+                    {'kind': 'listing_read', 'url': 'not a url', 'read_at_utc': 't',
+                     'value_utc': '2026-12-09T19:00:00Z'}):
+            rec = self.row([bad])
+            K.record_source(rec)
+            found = K.source_kind_conflicts([rec])
+            self.assertEqual(len(found), 1, bad)
+            self.assertIn('listing', found[0]['why'])
+
+    def test_conflicted_without_two_values_is_a_conflict(self):
+        rec = {'match_key': 'k', 'kickoff_utc': '2026-12-09T19:00:00Z', 'kickoff_source_kind': K.KIND_CONFLICTED,
+               'kickoff_sources': [{'kind': 'own_read', 'url': 'https://e/page', 'read_at_utc': 't',
+                                    'value_utc': '2026-12-09T19:00:00Z'}]}
+        found = K.source_kind_conflicts([rec])
+        self.assertEqual(len(found), 1)
+        self.assertIn('two different values', found[0]['why'])
+
+
+class TheRecordTravelsWithTheRow(unittest.TestCase):
+    """Owner 2026-12-08 (parent 12:10): the centre reads the read that produced the time, and invents nothing."""
+
+    def setUp(self):
+        import build_match_center as C
+        self.C = C
+
+    def test_a_listing_read_reaches_the_row_and_is_named(self):
+        rec = {'match_key': '2026-12-09|19:00|ys:8370|ys:8315', 'kickoff_utc': '2026-12-09T19:00:00Z'}
+        lv = {'kickoff_utc': '2026-12-09T19:00:00Z',
+              'fixture_layer_source': {'kind': 'listing_read', 'feed': 'ys_day',
+                                       'url': 'https://www.ysscores.com/ar/match_date_to?December 9,2026',
+                                       'read_at_utc': '2026-12-07T11:47:15Z', 'match_id': '5868088'}}
+        self.C.carry_fixture_source(rec, lv)
+        self.assertEqual(len(rec['kickoff_sources']), 1)
+        self.assertEqual(rec['kickoff_sources'][0]['value_utc'], '2026-12-09T19:00:00Z')
+        self.assertEqual(K.record_source(rec), K.KIND_LISTING_READ)
+        self.assertEqual(K.source_kind_conflicts([rec]), [])
+
+    def test_a_live_row_with_no_record_leaves_the_row_unrecorded(self):
+        rec = {'match_key': 'k', 'kickoff_utc': '2026-12-09T19:00:00Z'}
+        lv = {'kickoff_utc': '2026-12-09T19:00:00Z', 'source_url': 'https://example.com/x',
+              'read_at_utc': '2026-12-07T11:47:15Z'}
+        self.C.carry_fixture_source(rec, lv)
+        self.assertNotIn('kickoff_sources', rec)
+        self.assertEqual(K.record_source(rec), K.KIND_UNRECORDED)
+
+    def test_a_second_carry_does_not_overwrite_the_first(self):
+        rec = {'match_key': 'k', 'kickoff_utc': '2026-12-09T19:00:00Z',
+               'kickoff_sources': [{'kind': 'own_read', 'url': 'https://a.example/x',
+                                    'read_at_utc': '2026-12-07T00:00:00Z', 'value_utc': '2026-12-09T19:00:00Z'}]}
+        self.C.carry_fixture_source(rec, {'fixture_layer_source': {
+            'kind': 'listing_read', 'url': 'https://b.example/y', 'read_at_utc': '2026-12-07T11:47:15Z'}})
+        self.assertEqual([x['url'] for x in rec['kickoff_sources']], ['https://a.example/x'])
+
+
+class CorroboratedHasToNameTwoSources(unittest.TestCase):
+    """Owner 2026-12-08 (parent 12:09): a row that cannot name its two sources falls to single_source."""
+
+    def setUp(self):
+        import build_match_center as C
+        self.gate = C.agreement_from_label
+
+    def _row(self, *sources):
+        return {'kickoff_utc': '2026-12-09T19:00:00Z', 'kickoff_sources': list(sources)}
+
+    def test_a_label_with_no_source_behind_it_falls(self):
+        self.assertEqual(self.gate('corroborated', {'kickoff_utc': '2026-12-09T19:00:00Z'}), 'single_source')
+
+    def test_one_named_source_falls(self):
+        row = self._row({'kind': 'own_read', 'url': 'https://a.example/x',
+                         'read_at_utc': '2026-12-07T00:00:00Z', 'value_utc': '2026-12-09T19:00:00Z'})
+        self.assertEqual(self.gate('corroborated', row), 'single_source')
+
+    def test_two_named_sources_that_agree_keep_the_word(self):
+        row = self._row({'kind': 'own_read', 'url': 'https://a.example/x',
+                         'read_at_utc': '2026-12-07T00:00:00Z', 'value_utc': '2026-12-09T19:00:00Z'},
+                        {'kind': 'own_read', 'url': 'https://b.example/y',
+                         'read_at_utc': '2026-12-07T11:00:00Z', 'value_utc': '2026-12-09T19:00:00Z'})
+        self.assertEqual(self.gate('corroborated', row), 'corroborated')
+
+    def test_two_named_sources_that_disagree_do_not(self):
+        row = self._row({'kind': 'own_read', 'url': 'https://a.example/x',
+                         'read_at_utc': '2026-12-07T00:00:00Z', 'value_utc': '2026-12-09T19:00:00Z'},
+                        {'kind': 'own_read', 'url': 'https://b.example/y',
+                         'read_at_utc': '2026-12-07T11:00:00Z', 'value_utc': '2026-12-09T20:00:00Z'})
+        self.assertEqual(self.gate('corroborated', row), 'single_source')
+
+    def test_other_labels_pass_through(self):
+        for label in ('single_source', 'conflicted', 'corrected', None):
+            self.assertEqual(self.gate(label, {}), label)
+
+
+class TheFixtureLayerSaysWhatKindOfReadItWas(unittest.TestCase):
+    """The shape ys_day_fixtures writes is the shape the centre reads; nothing may drift between them."""
+
+    def test_the_day_listing_record_is_a_listing_read(self):
+        import datetime as dt
+        import ys_day_fixtures as Y
+        src = Y.fixture_source('https://www.ysscores.com/ar/match_date_to?December 9,2026',
+                               dt.datetime(2026, 12, 9, 19, 0, tzinfo=dt.timezone.utc),
+                               {'match_id': '5868088', 'champ_id': '1', 'comp': 'الدوري الإسباني'},
+                               read_at='2026-12-07T11:47:15Z')
+        self.assertEqual(src['kind'], 'listing_read')
+        self.assertEqual(src['value_utc'], '2026-12-09T19:00:00Z')
+        rec = {'kickoff_utc': '2026-12-09T19:00:00Z', 'kickoff_sources': [src]}
+        self.assertEqual(K.record_source(rec), K.KIND_LISTING_READ)
+        self.assertEqual(K.source_kind_conflicts([rec]), [])

@@ -304,9 +304,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 'home_team_id': r['ids'][0], 'away_team_id': r['ids'][1],
                 'kickoff_state': 'single_source', 'status': None, 'score': None,
                 'country_source': countries,
-                'source': {'feed': 'ys_day', 'url': url, 'read_at_utc': now_utc(), 'match_id': r['match_id'],
-                           'champ_id': r['champ_id'], 'clock_zone': 'America/Los_Angeles',
-                           'listing_label': r['comp']},
+                'source': fixture_source(url, ko, r),
             }
             if r.get('side_correction'):
                 row['side_correction'] = r['side_correction']
@@ -326,6 +324,23 @@ def followed_names(path=ALIAS_TABLE):
         if e.get('maps_to') in followed:
             names.add(e.get('centre_string'))
     return names
+
+
+def fixture_source(url, ko, r, read_at=None):
+    """The record of the read that produced this fixture's kickoff, in the shape the centre reads.
+
+    Owner 2026-12-08 (parent 12:10): the fixture layer used to hand the centre `clock_zone` - how the listing's
+    wall-clock was turned into UTC - which is not a source and could not be named as one, so every row built here
+    reached the centre with no source at all and published `unrecorded`. What the centre needs is what kind of read
+    this was and where it was read: a day listing is a read, and a weaker one than the match page, so the kind says
+    `listing_read` and these are the rows a re-read starts with. `clock_zone` stays as the working note it always
+    was: the listing prints Pacific wall-clock and `kickoff_utc()` converts it.
+    """
+    return {'kind': 'listing_read', 'feed': 'ys_day', 'url': url,
+            'read_at_utc': read_at or now_utc(),
+            'value_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'match_id': r['match_id'], 'champ_id': r['champ_id'],
+            'clock_zone': 'America/Los_Angeles', 'listing_label': r['comp']}
 
 
 def far_filter(rows, skipped, first_day, after, names=None):

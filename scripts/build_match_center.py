@@ -612,6 +612,46 @@ def merge_score(rec, lv):
     rec['score'] = s
 
 
+def carry_fixture_source(rec, src):
+    """Move the record of the read behind this kickoff from the lane's row onto the centre row.
+
+    Owner 2026-12-08 (parent 12:10): the record travels with the row. When a lane publishes the read behind the
+    time - `fixture_layer_source` for the one listing it came from, or a `kickoff_sources` list when more than one
+    source spoke - the centre carries it unchanged and `kickoff_policy.record_source` names the kind from it. When
+    the lane publishes nothing, nothing is invented here and the row stays `unrecorded` exactly as published.
+
+    Measured 2026-12-08: `match_channels.json` already carries that record on 38 rows - feed ys_day, the day
+    listing's url, its read time and match id - and the centre never read it, so all 38 published `unrecorded`
+    while a published file named the read. Both lanes are read here for that reason, the live row first.
+
+    A record whose own value disagrees with the row's kickoff is not carried: the row's time then came from
+    somewhere other than that read, and naming the read as its source would be the wrong pointer. It is counted
+    as `disagree` so the number is visible rather than silent.
+    """
+    if rec.get('kickoff_sources'):
+        return 'kept'
+    fl = (src or {}).get('fixture_layer_source')
+    if isinstance(fl, dict) and fl.get('url') and fl.get('read_at_utc'):
+        value = fl.get('value_utc') or (src or {}).get('kickoff_utc')
+        if value and rec.get('kickoff_utc') and str(value) != str(rec['kickoff_utc']):
+            return 'disagree'
+        entry = dict(fl, value_utc=value or rec.get('kickoff_utc'))
+        # the record the fixture layer wrote before this change names its feed and not its kind; a ys_day listing
+        # is a listing read by definition, and a record whose kind cannot be named is not carried at all.
+        entry.setdefault('kind', 'listing_read' if str(fl.get('feed') or '').startswith('ys_day') else None)
+        if not entry.get('kind'):
+            return 'none'
+        rec['kickoff_sources'] = [entry]
+        return 'carried'
+    listed = (src or {}).get('kickoff_sources')
+    if isinstance(listed, list):
+        kept = [x for x in listed if isinstance(x, dict) and x.get('url') and x.get('read_at_utc')]
+        if kept:
+            rec['kickoff_sources'] = kept
+            return 'carried'
+    return 'none'
+
+
 def apply_live(rec, lv, tick):
     void = tick_void_state(tick)
     # Owner 2026-12-07 (parent 21:15): finished is final here too, and this is the same rule the channels lane
@@ -670,6 +710,7 @@ def apply_live(rec, lv, tick):
         rec['source_url'] = lv['source_url']
     if lv.get('read_at_utc'):
         rec['read_at_utc'] = lv['read_at_utc']
+    carry_fixture_source(rec, lv)
     # owner 2026-12-07 (parent): the live lane is a second source for the channel and the commentator, and a field
     # with two owners has to say which one supplied the value. The labels are the live lane's own - live_lane and
     # live_lane_commentator with source_label match_live.json - so the origin reads the same in both lanes.
@@ -923,6 +964,26 @@ PLAY_WINDOW = dt.timedelta(hours=3)
 # belong in kickoff_state, where whoever wants them can read them and everyone else can ignore them.
 KICKOFF_LABELS = {'single-source': 'single_source', 'two-source': 'corroborated',
                   'single_source': 'single_source', 'corroborated': 'corroborated'}
+
+
+def agreement_from_label(label, rec):
+    """`corroborated` has to be earned by two named sources that agree; a label alone is a claim with no witness.
+
+    Owner 2026-12-08 (parent 12:09): "any row marked `corroborated` has to name its two sources and the read time of
+    each; a row that cannot name them falls to `single_source`". 22 rows published `corroborated` while naming no
+    source at all - all of them also `unrecorded`, with no kickoff_source and no read_at - so the word was describing
+    a label upstream handed down, not a reading anyone could check. A row that names two sources with one value keeps
+    the word; a row that names fewer, or names two that disagree, does not get to use it.
+    """
+    if label != 'corroborated':
+        return label
+    # Owner 2026-12-08 (parent 12:09:42): a read that disagrees is recorded on the row with `dissent: true` and
+    # does not win, so it is not one of the agreeing sources either - it is the note that a third reader differs.
+    sources = [x for x in (rec.get('kickoff_sources') or [])
+               if isinstance(x, dict) and x.get('url') and x.get('read_at_utc') and x.get('value_utc')
+               and not x.get('dissent')]
+    values = {str(x.get('value_utc')) for x in sources}
+    return 'corroborated' if len(sources) >= 2 and len(values) == 1 else 'single_source'
 # Owner 2026-12-08 (parent): kickoff_state carries two jobs - source agreement on rows with a time, time
 # certainty on rows without one - and seven postponed rows carry 'single_source' with no time at all. The
 # agreement vocabulary moves to kickoff_source_agreement; a certainty label is not an agreement and stays
@@ -2383,6 +2444,7 @@ def _take_kickoff_source(rec, ch):
 
 
 def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False):
+    carry_counts = {}
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
     idx = Index(prev_rows)
@@ -2470,6 +2532,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             apply_live(rec, lv, tick_for(rec))
         elif ch and not rec.get('status') and ch.get('match_state'):
             rec['status'] = ch['match_state']
+        if ch:
+            # the channels lane carries the same record for the rows the live lane does not cover, so the centre
+            # reads it there too instead of publishing `unrecorded` over a published record of the read.
+            _carry = carry_fixture_source(rec, ch)
+            carry_counts[_carry] = carry_counts.get(_carry, 0) + 1
         if ch and not rec.get('kickoff_source_agreement'):
             label = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
             # Owner 2026-12-08 (parent, 07:38): a channels status is an agreement label, so it lands in
@@ -2519,6 +2586,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['status'] = ch.get('match_state')
         rec['kickoff_source_agreement'] = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
         _take_kickoff_source(rec, ch)
+        _carry = carry_fixture_source(rec, ch)
+        carry_counts[_carry] = carry_counts.get(_carry, 0) + 1
         # a row added here exists because a channels row did, so it says that even when the channels row carries
         # no state_default (owner 2026-12-07): the null it used to write is what made the field look untrustworthy
         rec['state'] = ch.get('state_default') or 'seeded_from_channel'
@@ -2652,6 +2721,22 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     _unsup = enforce_postponed_support(out)
     if _unsup:
         print('postponed status refused: no reason and source behind the row (%d)' % _unsup)
+
+    # Owner 2026-12-08 (parent 12:09): the agreement word is checked on every row at the end of the build, after every
+    # path that can set it, for the same reason the postponed check lives here - a label set on one path is not a
+    # property of the file. This is where `corroborated` either names its two sources or stops claiming them.
+    _downgraded = 0
+    for rec in out:
+        _was = rec.get('kickoff_source_agreement')
+        _now = agreement_from_label(_was, rec)
+        if _now != _was:
+            rec['kickoff_source_agreement'] = _now
+            _downgraded += 1
+    if _downgraded:
+        print('corroborated refused: no two named agreeing sources behind the row (%d)' % _downgraded)
+    if carry_counts:
+        print('kickoff source record carried onto rows: %s'
+              % ' '.join('%s=%d' % kv for kv in sorted(carry_counts.items())))
 
     doc = dict(prev_doc)
     doc['matches'] = out

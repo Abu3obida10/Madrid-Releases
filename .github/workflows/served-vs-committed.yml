@@ -6,8 +6,12 @@ name: served-vs-committed
 # runs on its own schedule, takes its path list from the worker's own route table (worker/madrid-live.deployed,
 # committed byte-exact) rather than a hand-kept list, and exits non-zero on any difference.
 on:
+  # Owner 2026-12-08 (parent 17:02): "نزّل التكرار من 13,43 لمرة كل ساعة لحد ما يتحل". Twice an hour at ~1,842
+  # requests a run was ~88,000 a day against a worker plan of 100,000 - the guard was eating the quota it exists to
+  # watch. Once an hour is 24 runs and ~44,000; the rest waits on the worker reporting a hash per nested file, which
+  # only the publisher can deploy.
   schedule:
-    - cron: '13,43 * * * *'
+    - cron: '13 * * * *'
   workflow_dispatch:
 concurrency:
   group: served-vs-committed

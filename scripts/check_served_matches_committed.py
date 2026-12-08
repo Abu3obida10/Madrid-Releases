@@ -58,6 +58,42 @@ def get(url, timeout=60):
         return r.read()
 
 
+def manifest():
+    """One request: what the worker says it serves, and the sha256 of the copy it holds.
+
+    Owner 2026-12-08 (parent 17:02): "طلب واحد بدل ١٬٨٩٣". This check asked /v1/file/<path> for every path - 1,893
+    requests a run, twice an hour, about 90,864 a day against a worker plan that allows 100,000, so every other lane
+    that needs the worker was being starved by this one and the guard itself read 429 on most runs. The worker
+    already answers /v1/files with a row per file: where the bytes come from (`served`) and, for the copy it holds
+    in KV, the sha256 it published.
+
+    A root file the worker serves from the repo (`repo`, `repo-fresh`, `repo-passthrough`) cannot drift from the
+    committed file: the worker reads the repo on the request. A root file it serves from KV can, and there the
+    manifest carries the hash, so the comparison costs nothing. Only a hash that disagrees is worth a fetch.
+    """
+    doc = json.loads(get('%s/v1/files' % WORKER))
+    rows = doc.get('files') or []
+    return {r['file']: r for r in rows if isinstance(r, dict) and r.get('file')}
+
+
+REPO_SERVED = ('repo', 'repo-fresh', 'repo-passthrough')
+
+
+def compare_known(pair, known):
+    """(row or None, fetched) - decide from the manifest where it can, fetch only where it cannot."""
+    path, rel = pair
+    row = known.get(path) if '/' not in path else None
+    if row is not None:
+        if row.get('served') in REPO_SERVED:
+            return None, False
+        sha = str(row.get('sha256') or '').strip().lower()
+        if sha:
+            local = open(os.path.join(ROOT, rel), 'rb').read()
+            if hashlib.sha256(local).hexdigest() == sha:
+                return None, False
+    return compare(pair), True
+
+
 def route_table():
     """(root names the worker serves, directory regexes) straight out of the deployed payload."""
     raw = open(os.path.join(ROOT, 'worker', 'madrid-live.deployed'), 'rb').read().decode('utf-8', 'replace')
@@ -146,15 +182,26 @@ def main():
     pairs, dirs = served_paths()
     print('route table: %d directory route(s) %s, %d root json files in the repo, %d paths to compare'
           % (len(dirs), dirs, len([p for p in pairs if '/' not in p[0]]), len(pairs)), flush=True)
+    try:
+        known = manifest()
+    except Exception as e:  # noqa: BLE001 - a manifest that cannot be read costs requests, not coverage
+        print('manifest: could not read %s/v1/files (%s) - every path will be fetched this run'
+              % (WORKER, str(e)[:100]), flush=True)
+        known = {}
     rows = []
     done = 0
+    fetched = 0
     with ThreadPoolExecutor(max_workers=8) as pool:
-        for row in pool.map(compare, pairs):
+        for row, did_fetch in pool.map(lambda p: compare_known(p, known), pairs):
             done += 1
+            fetched += 1 if did_fetch else 0
             if done % 200 == 0:
-                print('  ... %d/%d compared, %d differ' % (done, len(pairs), len(rows)), flush=True)
+                print('  ... %d/%d compared, %d fetched, %d differ' % (done, len(pairs), fetched, len(rows)),
+                      flush=True)
             if row is not None:
                 rows.append(row)
+    print('manifest: %d file(s) known, %d of %d paths answered without a fetch'
+          % (len(known), len(pairs) - fetched, len(pairs)), flush=True)
     if not rows:
         print('every served path matches the committed file (%d compared)' % len(pairs))
         return 0

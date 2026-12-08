@@ -85,7 +85,14 @@ jobs:
             # Owner 2026-12-07: the app reads channel_ar / channel_alt / channel_others and never broadcasts[],
             # so a row whose channel lives under the wrong key, or whose channel_ar is empty while the match has
             # a channel, fails here and nothing is committed.
-            python3 scripts/run_tests.py tests.test_center_channel_shape tests.test_center_status_vocabulary
+            python3 scripts/run_tests.py tests.test_center_channel_shape
+            # 2026-12-08 (parent 04:15Z): one malformed row must not stop the product. On 2026-12-07 the
+            # vocabulary test refused a single row (status null, empty status_unresolved) and the centre published
+            # nothing for 24 minutes - 21:06:55Z to 21:33:10Z, seven dispatched runs dead in 12-13s each. The shape
+            # test above still gates the publish. This step names the reason on the rows the vocabulary test
+            # refuses and lets the rest of the file go out; it exits non-zero when the failure is not row-shaped.
+            python3 scripts/quarantine_centre_rows.py
+            python3 scripts/run_tests.py tests.test_center_status_vocabulary
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add match_center.json state.json data/score_backfill.json

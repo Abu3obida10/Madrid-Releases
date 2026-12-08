@@ -1017,13 +1017,18 @@ def check_news(res, rows, ctx):
 
 
 # A window file's count is not a measure of its data. news.json holds the last six hours - max_age_minutes 360 in
-# the file itself - and across the 50 runs in health/history.json on 2026-12-07/08 its count moved between 198 and
+# the file itself - and across the 50 runs in health/history.json on 2026-12-07/08 its count moved between 104 and
 # 240 with nothing lost, because it follows how much was published. So a count floor alone would fail a quiet
 # night, and a window check alone would pass a builder that returned three rows. The window is measured three
 # ways, each catching what the others miss: every row inside the window, a floor low enough that only an empty or
 # stub build hits it, and no collapse between two builds.
-WINDOW_FLOOR = 60        # under a third of the lowest count in those 50 runs (198): a quiet night passes, a
-                         # builder that returns a handful does not
+# The floor is per hour of window, not a flat number. A flat 60 was tried and withdrawn the same night: it came
+# from the lowest count in a two-and-a-half-hour slice of the history (198), and that slice never held the small
+# hours. The file's own rows show why - 37 items in the 21:00 hour, 13 at 23:00, 6 at midnight, 4 at 01:00, 3 at
+# 02:00 - so a six-hour window at 05:00 legitimately holds about twenty, and a floor of 60 would have turned the
+# quietest part of a healthy night into a red run.
+WINDOW_FLOOR_PER_HOUR = 2   # below the quietest hour the file has shown (3 items at 02:00): a real night passes
+                            # at any hour, a builder that returns a handful does not
 WINDOW_DROP = 0.5        # half of the previous build is not a window getting shorter, it is a builder failing
 WINDOW_GRACE_MIN = 15    # the builder filters at fetch time and stamps afterwards, so an item can cross the
                          # line between the two: measured on the file now, the oldest item is 0.7 minutes over
@@ -1042,6 +1047,11 @@ def check_news_window(res, rows, ctx):
     stamp_field = spec.get("window_stamp_field") or "published_at"
     window_min = doc.get(spec.get("window_field") or "max_age_minutes")
     ref = parse_iso(doc.get("updated_at")) or parse_iso(doc.get("refreshed_at")) or ctx["now"]
+    # The floor follows the window: a six-hour window at 05:00 and a six-hour window at 20:00 hold different
+    # amounts of news, and only the quiet one is a reason to fail. With no declared window there is nothing to
+    # scale by, so the floor is one hour's worth and the run says the window was not declared.
+    window_hours = float(window_min) / 60.0 if isinstance(window_min, (int, float)) and window_min > 0 else 1.0
+    floor = max(1, int(round(WINDOW_FLOOR_PER_HOUR * window_hours)))
     if isinstance(window_min, (int, float)) and window_min > 0:
         cutoff = ref - dt.timedelta(minutes=float(window_min) + WINDOW_GRACE_MIN)
         outside = []
@@ -1061,10 +1071,10 @@ def check_news_window(res, rows, ctx):
         res.setdefault("reports", []).append(
             {"check": "window_not_declared",
              "detail": "the file does not say how wide its window is, so its rows cannot be checked against one"})
-    if len(rows) < WINDOW_FLOOR:
+    if len(rows) < floor:
         add_error(res, "window_too_thin", 1,
-                  "the file holds %d item(s) and a window that is not broken holds at least %d"
-                  % (len(rows), WINDOW_FLOOR))
+                  "the file holds %d item(s) and a window of %d hour(s) that is not broken holds at least %d"
+                  % (len(rows), int(window_hours), floor))
     prev = (ctx.get("prev_files") or {}).get("news.json") or {}
     prev_records = prev.get("records")
     if not prev_records:

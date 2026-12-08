@@ -175,7 +175,10 @@ FEEDS = [
      'url': 'https://aawsat.com/feed', 'lang': 'ar', 'publish': True, 'filter_sport': True},
     # المنتخب المغربي - 30 rows, dated within the hour.
     {'name': 'almountakhab', 'name_ar': 'المنتخب - رياضة',
-     'url': 'https://www.almountakhab.com/rss', 'lang': 'ar', 'publish': True},
+     # Owner 2026-12-08 (parent): /rss answers a 266-byte HTML meta-refresh page pointing at /feed. It resolves
+     # today, which is why it is wrong: a redirect standing in for a feed stops working without anyone noticing,
+     # and the desk then reads as quiet. /feed serves 30 items, newest measured at 22:11Z.
+     'url': 'https://www.almountakhab.com/feed', 'lang': 'ar', 'publish': True},
     {'name': 'sky_sports', 'name_ar': 'سكاي سبورتس',
      'url': 'https://www.skysports.com/rss/12040', 'lang': 'en', 'publish': False},
     {'name': 'kicker', 'name_ar': 'كيكر',
@@ -530,24 +533,54 @@ def safe_separators(text):
 TITLE_MAX = 120
 
 
+# Owner 2026-12-08 (parent): where a line is cut matters more than how far. Arabic hangs the meaning on the
+# connector, so a line that stops on one reads as broken prose on a ticker - "خلال مشاركته في مران اليوم مع..."
+# is the shape that reached the owner's screen. The cut now lands on a clause boundary, and never on a
+# connector. TITLE_MAX stays at 120: a longer limit only moves the same broken edge further along the strip.
+CLAUSE_MARKS = ('\u060c', '..', '.', '\u061b', ':', '\u061f', '!')  # ، .. . ؛ : ؟ !
+DANGLING = ('و', 'أو', 'في', 'من', 'على', 'إلى', 'عن', 'مع', 'بعد', 'قبل', 'ضد', 'أمام', 'بين', 'حتى', 'أن',
+            'التي', 'الذي', 'خلال', 'حول', 'عند', 'لدى', 'منذ', 'كما', 'لكن', 'ثم', 'بعدما', 'وهو', 'وهي',
+            'وهم', 'كلما')
+
+
 def cap_title(title):
-    """One line that ends in an ellipsis when it had to end early, rather than in the middle of a word."""
+    """One line, cut at a clause boundary when it has to end early - never mid-word and never on a connector.
+
+    Owner 2026-12-08 (parent): the six lines that reached the screen ended on مع, في, وهي - each one a complete
+    word and each one leaving the sentence hanging. A cut now takes the last clause boundary inside the limit
+    when there is one worth keeping, otherwise the last word boundary, and then drops any connector it landed
+    on, so a capped line still reads as Arabic.
+    """
     text = (title or '').strip()
     if len(text) <= TITLE_MAX:
         return text
     cut = text[:TITLE_MAX - 3]  # the three dots are part of the line, not an extra
-    space = cut.rfind(' ')
-    if space > TITLE_MAX // 2:
-        cut = cut[:space]
-    return cut.rstrip(' ،,.:؛') + '...'
+    boundary = max(cut.rfind(m) for m in CLAUSE_MARKS)
+    if boundary > TITLE_MAX // 2:
+        cut = cut[:boundary]
+    else:
+        space = cut.rfind(' ')
+        if space > TITLE_MAX // 2:
+            cut = cut[:space]
+    cut = cut.rstrip(' ،,.:؛"«»')
+    for _ in range(4):
+        words = cut.split()
+        if len(words) < 3 or words[-1] not in DANGLING:
+            break
+        cut = ' '.join(words[:-1]).rstrip(' ،,.:؛"«»')
+    return cut + '...'
 
 
 def headline(text):
-    """One line from the post, in the post's own words, never cut for length.
+    """One line from the post, in the post's own words.
 
-    Owner 2026-12-07: the data carries the real value and the surface decides how much fits. The ticker
-    renders one line and ellipsizes on its own, so a title cut here could never be shown whole anywhere and
-    left the stored headline wrong for every other reader.
+    Owner 2026-12-07: the data carries the real value, so nothing here paraphrases or shortens what the source
+    actually said.
+
+    Owner 2026-12-08 (parent): this used to claim the line was never cut for length while the code cut it at
+    TITLE_MAX on the way out - a comment describing a different function is a trap for whoever reads it next.
+    The line IS capped, at TITLE_MAX characters, by cap_title() at the end of this function, and cap_title cuts
+    at a clause boundary and never on a connector, so a capped line still reads as Arabic.
 
     Owner 2026-12-07 (parent): a bilingual post is served in its Arabic. The Arabic line the channel wrote is
     the source speaking, and paraphrasing a source that already spoke our language is never right. A post

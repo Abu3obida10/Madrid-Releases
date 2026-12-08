@@ -747,6 +747,61 @@ class FilterSpelling(unittest.TestCase):
         self.assertIn('%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83', src['url'])  # الزمالك
 
 
+class TitleCap(unittest.TestCase):
+    """Owner 2026-12-08 (parent): six of the 64 lines on the strip ended in "...", and two of them stopped on a
+    connector - مع, في, وهي - which is what reads as broken Arabic on a ticker. TITLE_MAX stays at 120; only
+    where the cut lands changed. The fixtures are the real channel posts behind those lines, so a regression on
+    the seventh line fails here first.
+    """
+
+    OFFSIDE = 'رافينيا سجل عددًا من الأهداف في الدوري هذا الموسم يعادل أو يتجاوز ما سجله 61 فريقًا من أصل 96 فريقًا في الدوريات الخمسة الكبرى في أوروبا.'
+    AHMLY_CAIRO24 = 'القاهرة 24 :\n\nإصابة محمد عبيد حارس الأهلي مواليد 2009 بجذع في الرباط الخارجي للركبة خلال مشاركته في مران اليوم مع مستبعدي الفريق الأول بالنادي'
+    AHMLY_ESSAM = 'عصام عبد الفتاح، رئيس لجنة الحكام:\n\nمحاول إعداد محمود وفا نفسيًا وعدم خسارته بعد الضغوط التي تعرض لها عقب مباراة الأهلي وسيراميكا.. واختيار التوقيت المناسب لعودته إلى إدارة مباريات الأهلي.'
+    AHMLY_BOUMELLE = 'باتريس بوميل مدرب ساحل العاج وانجولا السابق:\n\nفي رأيي الأهلي هو المرشح الأول للتتويج بالكونفدرالية، بعدما فاز في المباراتين على ملعبه وخارج ملعبه.\n\nالأهلي هو نادي القرن، ولديه عدد كبير من البطولات، وفي أي مسابقة يشارك فيها تكون عينه دائمًا على الكأس.\n\nرهاني سيكون على النادي الأهلي للتتويج ببطولة الكونفدرالية الإفريقية.'
+    MERCATO_FABREGAS = 'سيسك فابريغاس عن أرسنال وأرسين فينغر:\n\n"أكبر ندم في مسيرتي هو عدم الفوز بالبريميرليغ مع أرسنال، أقولها بوضوح وبصوت عالٍ بنسبة 100%."\n\n"أعتذر لفينغر إن كنت قد آذيته أو خيّبت أمله في لحظة ما، فأنا أعلم أن ذلك حدث. بفضله أنا هنا اليوم، لقد كان أفضل مُرشد يمكن أن أجده في حياتي ومسيرتي."'
+
+    ALL = (OFFSIDE, AHMLY_CAIRO24, AHMLY_ESSAM, AHMLY_BOUMELLE, MERCATO_FABREGAS)
+
+    def test_a_line_that_ended_on_mea_now_ends_on_its_last_complete_clause(self):
+        self.assertTrue(B.headline(self.AHMLY_CAIRO24).endswith('مران اليوم...'))
+
+    def test_a_line_that_ended_on_fi_now_ends_on_the_clause_boundary(self):
+        self.assertTrue(B.headline(self.AHMLY_BOUMELLE).endswith('للتتويج بالكونفدرالية...'))
+
+    def test_a_line_that_ended_on_wa_bi_sawt_now_ends_on_the_first_clause(self):
+        self.assertTrue(B.headline(self.MERCATO_FABREGAS).endswith('مع أرسنال...'))
+
+    def test_no_capped_line_ends_on_a_connector(self):
+        for raw in self.ALL:
+            line = B.headline(raw)
+            if line.endswith('...'):
+                self.assertNotIn(line[:-3].split()[-1], B.DANGLING, line)
+
+    def test_no_capped_line_is_cut_in_the_middle_of_a_word(self):
+        for raw in self.ALL:
+            line = B.headline(raw)
+            if line.endswith('...'):
+                self.assertRegex(line[:-3], r'[\u0621-\u064a]$', line)
+
+    def test_a_capped_line_still_fits_the_limit(self):
+        for raw in self.ALL:
+            self.assertLessEqual(len(B.headline(raw)), B.TITLE_MAX)
+
+    def test_the_limit_did_not_move(self):
+        # the fix is where the cut lands, not how far: a longer limit only moves the broken edge further along
+        self.assertEqual(B.TITLE_MAX, 120)
+
+    def test_a_short_title_is_untouched(self):
+        self.assertEqual(B.cap_title('الأهلي يفوز على الزمالك 2-0'), 'الأهلي يفوز على الزمالك 2-0')
+
+    def test_the_sixth_line_no_longer_ends_on_wehi(self):
+        # its raw post had left the channel preview before it could be captured, so this is its own published
+        # sentence with its own continuation: the cut must take the comma before وهي, not وهي
+        text = ('محمد فارس: جمهور الأهلي بيحب لعيبته، وفي نفس الوقت هو أكتر جمهور ممكن يقسو على لعيبته، '
+                'بس بحسبة عادلة جدًا، وهي كلام بيختلف من واحد للتاني في الكورة المصرية')
+        self.assertTrue(B.cap_title(text).endswith('جدًا...'), B.cap_title(text))
+
+
 class GeneralDeskSignal(unittest.TestCase):
     """Owner 2026-12-08 (parent): a general desk publishes only when the line carries a positive sport signal,
     and the politics vocabulary is the second line rather than the first.
@@ -957,3 +1012,13 @@ class FeedRetry(unittest.TestCase):
         with self.assertRaises(self.urllib_error.URLError):
             B.fetch_feed({'url': 'https://example.example/rss'})
         self.assertEqual(len(self.calls), 1)
+
+
+class FeedUrlPointsAtTheFeed(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a feed URL that answers a redirect page is a feed that can stop working
+    without anyone noticing, and the desk then reads as quiet. almountakhab's /rss answers a 266-byte HTML
+    meta-refresh page; /feed serves 30 items."""
+
+    def test_almountakhab_points_at_a_feed_and_not_a_redirect_page(self):
+        urls = {f['name']: f['url'] for f in B.FEEDS}
+        self.assertTrue(urls['almountakhab'].endswith('/feed'), urls['almountakhab'])

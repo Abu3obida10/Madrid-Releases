@@ -185,6 +185,23 @@ class T(unittest.TestCase):
                             scorers=sc, ticks={'2026-12-06|15:15|athletic-club|real-madrid': t})
         self.assertEqual(out['matches'][0]['scorers']['home'][0]['type'], 'own_goal')
 
+    def test_two_rows_for_one_fixture_publish_the_one_that_names_more_goals(self):
+        prev = centre_row(status='finished', score_home=2, score_away=0)
+        sc = [
+            {'match_key': '2026-12-06|15:15|athletic-club|real-madrid',
+             'match_key_source': 'live_ticks_365_detail',
+             'scorers': [{'player_name_ar': 'Unai Gomez', 'side': 'home', 'minute': 10, 'type': 'normal',
+                          'photo': None}]},
+            {'match_key': '2026-12-06|15:15|athletic-club|real-madrid', 'match_key_source': 'match_center',
+             'scorers': [{'player_name_ar': 'أوناي غوميز', 'side': 'home', 'minute': 10, 'type': 'normal',
+                          'photo': None},
+                         {'player_name_ar': 'إيناكي ويليامز', 'side': 'home', 'minute': 70, 'type': 'normal',
+                          'photo': None}]},
+        ]
+        out, _ = self.build([prev], live=[live_row(status='finished', score_home=2, score_away=0)], scorers=sc)
+        self.assertEqual([e['player'] for e in out['matches'][0]['scorers']['home']],
+                         ['أوناي غوميز', 'إيناكي ويليامز'])
+
     def test_a_tick_goal_the_file_has_not_seen_yet_wins(self):
         prev = centre_row(status='live', scorers={'home': [], 'away': []})
         t = tick(home_goals=1, away_goals=0,
@@ -930,3 +947,40 @@ class VenueFillFillsOnlyWhatIsEmpty(unittest.TestCase):
     def test_no_row_for_this_fixture_changes_nothing(self):
         rec = centre_row(stadium_ar=None)
         self.assertEqual(B.apply_venue_fill(rec, None), 0)
+
+
+class AbsentGoals(unittest.TestCase):
+    """A side the score says scored, with no name under it, is absent - never 'there were none'."""
+
+    def build(self, prev, scorers=None, live=None):
+        return B.build(doc(prev), [channels_row()], live or [], scorers or [], {}, STAMP)
+
+    def test_a_held_row_publishes_unknown_goals_with_the_lane_reason(self):
+        prev = centre_row(status='finished', score_home=2, score_away=2,
+                          scorers={'home': [], 'away': []})
+        sc = [{'match_key': '2026-12-06|15:15|athletic-club|real-madrid', 'scorers': [],
+               'scorers_state': 'needs_review'}]
+        out, _ = self.build([prev], scorers=sc,
+                            live=[live_row(status='finished', score_home=2, score_away=2)])
+        row = out['matches'][0]
+        self.assertIsNone(row['scorers'])
+        self.assertTrue(row['absent']['goals'].startswith('needs_review: '))
+
+    def test_a_named_side_is_kept_and_the_other_side_is_marked(self):
+        prev = centre_row(status='finished', score_home=2, score_away=1,
+                          scorers={'home': [{'player': 'لاعب', 'minute': 10, 'type': 'goal', 'photo': None}],
+                                   'away': []})
+        out, _ = self.build([prev], live=[live_row(status='finished', score_home=2, score_away=1)])
+        row = out['matches'][0]
+        self.assertEqual(row['scorers']['home'][0]['player'], 'لاعب')
+        self.assertIn('goals.away', row['absent'])
+        self.assertNotIn('goals', row['absent'])
+
+    def test_a_side_with_no_goals_keeps_its_empty_list(self):
+        prev = centre_row(status='finished', score_home=1, score_away=0,
+                          scorers={'home': [{'player': 'لاعب', 'minute': 5, 'type': 'goal', 'photo': None}],
+                                   'away': []})
+        out, _ = self.build([prev], live=[live_row(status='finished', score_home=1, score_away=0)])
+        row = out['matches'][0]
+        self.assertEqual(row['scorers']['away'], [])
+        self.assertNotIn('absent', row)

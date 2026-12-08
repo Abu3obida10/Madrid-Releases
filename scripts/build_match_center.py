@@ -781,6 +781,72 @@ def named_goal_count(sc):
     return sum(1 for side in ('home', 'away') for e in (sc.get(side) or []) if e.get('player'))
 
 
+def scorer_row_names(sc_row):
+    """How many goals a match_scorers row can name.
+
+    One fixture can appear twice in match_scorers.json - the tick lane's row and the merged ysscores/FilGoal
+    row both claim it - and the two do not carry the same list. Owner 2026-12-08: the builder used to keep
+    whichever row came first in the file, which published 4 named goals on Shrewsbury 3-2 Burton while the
+    other row for the same fixture named 5. Counting the names is how the two rows are told apart.
+    """
+    return sum(1 for e in ((sc_row or {}).get('scorers') or []) if e.get('player_name_ar'))
+
+
+# The scorer lane's own three words for why it has no list, said as a sentence a person can read. Owner
+# 2026-12-08 (parent): the absent entry carries the lane's state first, so a machine can switch on it, and the
+# reason after, so a person can read it.
+GOALS_ABSENT_REASON = {
+    'needs_review': 'the goal list the scorer lane read does not add up to the score, so the row is held for a person',
+    'not_parsed': "no source has parsed this match's goals yet",
+    'parsed': 'the goal list the scorer lane parsed names no goal on this side, though the score says there were some',
+    'no_source': 'no scorer source covers this fixture',
+}
+
+
+def row_score(rec, side):
+    """The goals a row says a side scored, read from the two places the rest of the build reads them."""
+    v = rec.get('score_' + side)
+    if isinstance(v, int):
+        return v
+    s = rec.get('score') or {}
+    return s.get(side) if isinstance(s.get(side), int) else None
+
+
+def mark_absent_goals(rec, sc_row):
+    """A side the score says scored, with no name under it, must not read as 'there were none'.
+
+    Owner 2026-12-08 (parent): docs/publishing-rules.md:257 already says an empty scorers object is not a claim
+    of no goals, but the rule only ran where a score was backfilled, so a row the scorer lane held published
+    {home: [], away: []} and the card showed a 2-2 with nobody under it. The shape is the details lane's own:
+    the lane's state word, then its reason, in an absent map keyed by the field. Names that exist are never
+    dropped, a side whose score really is 0 keeps its empty list because empty has to keep meaning none, and a
+    side with fewer names than goals is left alone - that is a short list, not an absent one.
+    """
+    sc = rec.get('scorers')
+    if not isinstance(sc, dict):
+        return 0
+    named = any(e.get('player') for side in ('home', 'away') for e in (sc.get(side) or []))
+    sides = [side for side in ('home', 'away')
+             if (row_score(rec, side) or 0) > 0
+             and not [e for e in (sc.get(side) or []) if e.get('player')]]
+    if not sides:
+        return 0
+    state = str((sc_row or {}).get('scorers_state') or '').strip() or 'no_source'
+    said = '%s: %s' % (state, GOALS_ABSENT_REASON.get(state)
+                       or 'the scorer lane reports %s for this fixture' % state)
+    absent = dict(rec.get('absent') or {})
+    if not named:
+        # nothing on this row can be named: the object itself becomes unknown, the value this file already uses
+        # for that, and the absent entry says which lane state left it that way
+        rec['scorers'] = None
+        absent['goals'] = said
+    else:
+        for side in sides:
+            absent['goals.' + side] = said
+    rec['absent'] = absent
+    return len(sides)
+
+
 def apply_scorers(rec, sc_row, tick):
     """The named goals never go backwards.
 
@@ -1964,7 +2030,14 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     sc_for = {}
     for sc in scorers_rows:
         t = idx.resolve(sc)
-        if t is not None and id(t) not in sc_for:
+        if t is None:
+            continue
+        held = sc_for.get(id(t))
+        # Owner 2026-12-08: two rows for one fixture is normal in match_scorers.json and they disagree. Keeping
+        # the first row threw the fuller one away, so the centre printed a shorter list than the file holds.
+        # The row that names more goals wins; on a tie the first row still wins, so the file's own order decides
+        # the cases where nothing is lost either way.
+        if held is None or scorer_row_names(sc) > scorer_row_names(held):
             sc_for[id(t)] = sc
 
     template = sorted({k for r in prev_rows for k in r}
@@ -1976,6 +2049,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     venue_filled = [0]
     ys_ref_filled = [0]
     score_filled = [0]
+    goals_absent = [0]
 
     def sb_of(rec):
         for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
@@ -2027,6 +2101,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
+        goals_absent[0] += mark_absent_goals(rec, sc_for.get(id(old)))
         out.append(rec)
 
     for ch in added_from_channels:
@@ -2073,6 +2148,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
 
     # every row carries the three channel fields explicitly, whatever path built it: a row with no channel has
     # a null primary, a row with one channel a null alt, and channel_others is always a list. Owner 2026-12-07.
+    print('sides the score says scored and the scorers cannot name: %d' % goals_absent[0])
     for rec in out:
         if 'channel_primary' not in rec:
             rec['channel_primary'] = rec.get('channel_ar')

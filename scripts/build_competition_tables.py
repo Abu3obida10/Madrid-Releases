@@ -1217,10 +1217,31 @@ def one_published(cid, keys, comps, canon_name):
     return sorted(keys)[0]
 
 
-def annotate(docs, fill_missing=False):
+def survivor_map(doc):
+    """{canonical id: the one spelling that is published}, so both files keep the same key for one competition.
+
+    Owner 2026-12-08 (main): the tables and the scorers are two views of the same competition, and letting each pick
+    its own surviving spelling is how the same competition ends up under two keys again - the drift this lane exists
+    to stop. The standings decide, because they are the file that carries the published table and the shown name.
+    """
+    his, alias_to_his, cid_of, canon_name = load_scope()
+    comps = doc.get('competitions') or {}
+    by_cid = {}
+    for key in comps:
+        cid = cid_of.get(key)
+        if cid:
+            by_cid.setdefault(cid, []).append(key)
+    out = {}
+    for cid, keys in by_cid.items():
+        out[cid] = keys[0] if len(keys) < 2 else one_published(cid, keys, comps, canon_name)
+    return out
+
+
+def annotate(docs, fill_missing=False, prefer=None):
     """Put in_his_list, his_list_name, canonical_id, aliases and duplicate_of on every entry of both files."""
     his, alias_to_his, cid_of, canon_name = load_scope()
     his_by_norm = {_norm_key(h): h for h in his}
+    prefer = prefer or {}
 
     def his_name_for(key):
         if _norm_key(key) in his_by_norm:
@@ -1250,7 +1271,8 @@ def annotate(docs, fill_missing=False):
             if len(keys) < 2:
                 survivors[cid] = keys[0]
                 continue
-            survivors[cid] = one_published(cid, keys, comps, canon_name)
+            chosen = prefer.get(cid)
+            survivors[cid] = chosen if chosen in keys else one_published(cid, keys, comps, canon_name)
         for key, rec in comps.items():
             cid = cid_of.get(key)
             hn = his_name_for(key)
@@ -1304,6 +1326,32 @@ def annotate(docs, fill_missing=False):
                                                'joined string')
                     else:
                         rec['display_ar'] = shown or None
+            if doc.get('block') == 'competition_scorers' and in_group and key != survivor:
+                src = comps.get(survivor) or {}
+                keep = {lst: set(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in (src.get(lst) or []))
+                        for lst in ('scorers', 'assists')}
+                mine = {lst: (rec.get(lst) or []) for lst in ('scorers', 'assists')}
+                same = all(json.dumps(r, sort_keys=True, ensure_ascii=False) in keep[lst]
+                           for lst in mine for r in mine[lst])
+                if same and any(mine[lst] for lst in mine):
+                    # Owner 2026-12-08 (main): c365:627 was drawn four times on the scorers screen - four keys, each
+                    # carrying the same 20 scorer and 20 assist rows. Folding is only done where every row is the
+                    # published entry's own row, so nothing that exists nowhere else is dropped, and the counts are
+                    # recorded here so the thinning guard can tell this fold from a build that lost rows.
+                    rec['folded'] = {'scorers': len(mine['scorers']), 'assists': len(mine['assists']),
+                                     'identical_to': survivor}
+                    rec['scorers'] = []
+                    rec['assists'] = []
+                    rec['alias_of'] = survivor
+                    rec['note'] = ('this spelling is the same competition (%s) as %s; its %d scorer row(s) and %d '
+                                   'assist row(s) are that entry\'s own rows, folded into it instead of being drawn '
+                                   'a second time'
+                                   % (cid, survivor, rec['folded']['scorers'], rec['folded']['assists']))
+                elif any(mine[lst] for lst in mine):
+                    rec['alias_rows_kept'] = True
+                    rec['note'] = ('this spelling is the same competition (%s) as %s, but its rows are not that '
+                                   'entry\'s own rows, so nothing was folded and nothing was dropped'
+                                   % (cid, survivor))
             if '|' in key:
                 rows_here = bool(rec.get('scorers')) or any((t.get('row_count') or 0) for t in (rec.get('tables') or []))
                 if rows_here:
@@ -1457,15 +1505,50 @@ def record_refusal(path, doc, before, after):
     print('  refusal recorded on the file: %d -> %d' % (before, after))
 
 
+def identical_fold_leaves(doc, on_disk):
+    """Leaves a fold removed, counted only where every removed row is still carried by the entry it was folded into.
+
+    Owner 2026-12-08 (main): a fold of identical rows is not a thinning - the rows exist once, in the entry that is
+    published. The exception is deliberately narrow: it needs the entry to record what it folded and where
+    (`folded.identical_to`), and every row that left the file must be byte-identical to a row the surviving entry
+    carries. Anything that cannot be shown that way counts as zero, so a build that really loses rows still trips
+    the guard.
+    """
+    prev = on_disk.get('competitions') or {}
+    now = doc.get('competitions') or {}
+    saved = 0
+    for key, rec in now.items():
+        target = (rec.get('folded') or {}).get('identical_to')
+        if not target:
+            continue
+        src = now.get(target) or {}
+        old = prev.get(key) or {}
+        for lst in ('scorers', 'assists'):
+            removed = old.get(lst) or []
+            if not removed:
+                continue
+            keep = set(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in (src.get(lst) or []))
+            if all(json.dumps(r, sort_keys=True, ensure_ascii=False) in keep for r in removed):
+                saved += nonnull(removed)
+    return saved
+
+
 def write(path, doc, guard=True):
     after = nonnull(doc)
     write_attempt(doc, after, False)
     if guard and os.path.exists(path):
-        before = nonnull(json.load(open(path, encoding='utf-8')))
+        on_disk = json.load(open(path, encoding='utf-8'))
+        before = nonnull(on_disk)
         print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
         if after < before:
-            record_refusal(path, doc, before, after)
-            return False
+            saved = identical_fold_leaves(doc, on_disk)
+            if saved and after + saved >= before:
+                print('%s: the file is %d leaf/leaves lighter (%d -> %d) and the fold accounts for %d of them, all '
+                      'rows the surviving entry still carries, so this is not a thinning'
+                      % (os.path.basename(path), before - after, before, after, saved))
+            else:
+                record_refusal(path, doc, before, after)
+                return False
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=False)
@@ -1484,13 +1567,15 @@ def main():
     print('== scorers')
     sc = build_scorers(only)
     annotate([st], fill_missing=True)
-    annotate([sc])
+    # the standings decide which spelling is published; the scorers file keeps the same key for the same competition
+    pref = survivor_map(st)
+    annotate([sc], prefer=pref)
     made, filled = mirror_aliases(sc)
     print('aliases: %d spelling(s) given a competition\'s rows, %d empty entry(ies) filled' % (made, filled))
     fold_level_keys(sc)
     fill_scorers_scope(sc, st)
     mark_conflicts(sc)
-    annotate([sc])
+    annotate([sc], prefer=pref)
     ok = True
     if write_mode:
         ok = write(OUT_STANDINGS, st) and ok

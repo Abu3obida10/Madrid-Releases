@@ -673,15 +673,43 @@ def platform_losses(prev_platform, rows):
             item = {'match_key': r.get('match_key'), 'channel': b.get('channel'),
                     'channel_id': b.get('channel_id'), 'platform': was,
                     'channel_kind': b.get('channel_kind')}
-            if b.get('channel_kind') == 'tv':
+            if b.get('channel_kind') in PLATFORM_KINDS_WITHOUT_ONE:
                 b['platform_dropped_from'] = was
                 b['platform_dropped_reason'] = (
-                    'a TV channel carries no platform (2026-12-07 rule), and no source in this build names a '
-                    'platform for this channel')
+                    'a channel that sits on no platform carries none (2026-12-07 rule; terrestrial added '
+                    '2026-12-09), and no source in this build names a platform for this channel')
                 recorded.append(item)
             else:
                 blocking.append(item)
     return recorded, blocking
+
+
+PLATFORM_KINDS_WITHOUT_ONE = ('tv', 'terrestrial')
+
+
+def reject_channel_name_platforms(rows):
+    """A platform that repeats the row's own channel name is not a platform.
+
+    Owner 2026-12-09: five «ثمانية 2» broadcasts, a TIME Sport row and an MBC row showed a channel name in the
+    platform field. The first five came from the published row through the carry, and a source can send the same
+    value, so the check sits where every write path converges instead of inside one of them: a channel that sits
+    on no platform (tv, terrestrial) carries no platform, and the row records which value was refused rather
+    than keeping it in the hope that it is right. An app or a stream channel is named after its own platform
+    (StarzPlay, Apple TV, stc tv), so there the same name IS the platform and is kept.
+    """
+    rejected = []
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            p = b.get('platform')
+            if not p or not b.get('channel') or norm(p) != norm(b.get('channel')):
+                continue
+            if (b.get('channel_kind') or '') not in PLATFORM_KINDS_WITHOUT_ONE:
+                continue
+            b['platform_rejected'] = p
+            b['platform'] = None
+            rejected.append({'match_key': r.get('match_key'), 'channel': b.get('channel'),
+                             'channel_id': b.get('channel_id'), 'platform_rejected': p})
+    return rejected
 
 
 def platform_counts(rows):
@@ -829,6 +857,10 @@ def main():
     print('one row per channel: %d rows -> %d | %d collapsed | %d generic parents dropped | %d ids repaired | %d kinds fixed | %d matches touched'
           % (coll['rows_before'], coll['rows_after'], coll['collapsed'], coll['parent_dropped'],
              coll['ids_repaired'], coll['kind_fixed'], coll['matches']))
+    rejected = reject_channel_name_platforms(rows)
+    if rejected:
+        print('platform rejected as a channel name: %d rows | %s'
+              % (len(rejected), ', '.join('%s=%s' % (x['channel'], x['platform_rejected']) for x in rejected[:5])))
     # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
     # platform). An added row may carry no platform; a platform the file already carried may not be lost.
     entries, value, null = platform_counts(rows)

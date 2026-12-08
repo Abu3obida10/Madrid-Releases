@@ -743,9 +743,15 @@ def direct_rows(tables, names, comps, stat_type_id):
                 continue
             if not ent.get('name'):
                 continue
+            # Owner 2026-12-08 (main): 650 of 1427 rows published with photo null while the source was sending the
+            # athlete's id and its imageVersion on every row of every table. The URL is the pattern this build already
+            # uses for a crest and for the league scorer files, so it is built from the id the source gave, and stays
+            # null when the source says there is no image.
+            _aid = ent.get('id')
+            _photo = (ATHLETE_365 % _aid) if (_aid and ent.get('imageVersion')) else None
             out.append({'rank': i + 1, 'player_ar': ent.get('name'), 'player_en': ent.get('shortName'),
                         'team_ar': comps.get(ent.get('competitorId')), 'value': val, 'penalties': None,
-                        'matches': None, 'photo': None})
+                        'matches': None, 'photo': _photo})
         correct_team_names(out)
         return out
     return []
@@ -1242,6 +1248,38 @@ def direct_365(doc, nmap):
 #   duplicate_of   set on a key that shares a canonical id with another key: the key that survives is named
 #                  here rather than the duplicate being dropped, because a screen may still look a spelling up
 # ---------------------------------------------------------------------------------------------------
+_MAP_CID = None
+
+
+def map_cid(key):
+    """The verified 365 id for a spelling the canonical map lists under it, or None.
+
+    Owner 2026-12-08 (main): another lane rewrote the two canonical data files and dropped تشامبيون شيب for c365:1, so
+    that key carried the competition's rows with no canonical id, sat outside its own group and could not be folded
+    with the rest. The map is the second record of which spellings are one competition. Only an entry with a verified
+    365 id is read, and only its spellings: a name-keyed entry is a bucket of names the lane could not link.
+    """
+    global _MAP_CID
+    if _MAP_CID is None:
+        _MAP_CID = {}
+        try:
+            m = json.load(open(os.path.join(ROOT, 'competition_ids_canonical_map.json'), encoding='utf-8'))
+            for e in m.get('competitions') or []:
+                cid = str(e.get('stable_key') or '')
+                if not cid.startswith('c365:'):
+                    continue
+                for sp in e.get('spellings') or []:
+                    if sp:
+                        _MAP_CID.setdefault(sp, cid)
+        except (IOError, OSError, ValueError):
+            pass
+    return _MAP_CID.get(key)
+
+
+def _table_key(t):
+    return json.dumps({k: t.get(k) for k in ('name_ar', 'group_num', 'rows')}, sort_keys=True, ensure_ascii=False)
+
+
 def _norm_key(s):
     return norm(s or '')
 
@@ -1378,7 +1416,7 @@ def annotate(docs, fill_missing=False, prefer=None):
         comps = doc.get('competitions') or {}
         by_cid = {}
         for key in comps:
-            cid = cid_of.get(key)
+            cid = cid_of.get(key) or map_cid(key)
             if cid:
                 by_cid.setdefault(cid, []).append(key)
         survivors = {}
@@ -1389,7 +1427,7 @@ def annotate(docs, fill_missing=False, prefer=None):
             chosen = prefer.get(cid)
             survivors[cid] = chosen if chosen in keys else one_published(cid, keys, comps, canon_name)
         for key, rec in comps.items():
-            cid = cid_of.get(key)
+            cid = cid_of.get(key) or map_cid(key)
             hn = his_name_for(key)
             # Owner 2026-12-08 (parent 13:42Z): the order is a name the feed and the centre both print, then his
             # list's own spelling, then the correction table - and the table applies to whichever of the two won,
@@ -1458,6 +1496,36 @@ def annotate(docs, fill_missing=False, prefer=None):
                                                'joined string')
                     else:
                         rec['display_ar'] = shown or None
+            if (doc.get('block') == 'competition_standings' and in_group and key != survivor
+                    and rec.get('status') == 'league'):
+                # Owner 2026-12-08 (main): c365:1 was published three times in the standings file - three keys, each
+                # with the same 24-row table. One published entry per competition is the rule the scorers file already
+                # follows; here the table is folded into the surviving key and the counts are recorded so the guard
+                # can tell this fold from a build that lost rows.
+                src = comps.get(survivor) or {}
+                mine = rec.get('tables') or []
+                keep = {_table_key(t) for t in (src.get('tables') or [])}
+                if mine and keep and all(_table_key(t) in keep for t in mine):
+                    rec['folded'] = {'tables': len(mine),
+                                     'rows': sum(len(t.get('rows') or []) for t in mine),
+                                     'identical_to': survivor}
+                    rec['status'] = 'alias'
+                    rec['tables'] = []
+                    rec['row_count'] = 0
+                    rec['alias_of'] = survivor
+                    pt = rec.get('published_table')
+                    if isinstance(pt, dict):
+                        pt['published'] = False
+                    rec['reason'] = ('the same competition as %s, whose entry carries this table; nothing is drawn '
+                                     'under this spelling so the same table is not drawn twice' % survivor)
+                    rec['note'] = ('this spelling is the same competition (%s) as %s; its %d table row(s) are that '
+                                   'entry\'s own rows, folded into it instead of being drawn a second time'
+                                   % (cid, survivor, rec['folded']['rows']))
+                    if '|' in key:
+                        rec['display_ar'] = None
+                        rec['display_ar_missing'] = True
+                        rec['display_note'] = ('the feed carries this as one string with a pipe in it; nothing is '
+                                               'shown for it and the competition is shown under %s' % survivor)
             if (doc.get('block') == 'competition_scorers' and in_group and key != survivor
                     and not rec.get('merged')):
                 src = comps.get(survivor) or {}
@@ -1748,6 +1816,17 @@ def identical_fold_leaves(doc, on_disk):
             keep = set(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in (src.get(lst) or []))
             if all(json.dumps(r, sort_keys=True, ensure_ascii=False) in keep for r in removed):
                 saved += nonnull(removed)
+    # A standings entry folded into the key that carries the same table: the rows exist once, in that entry.
+    for key, rec in now.items():
+        folded = rec.get('folded') or {}
+        if not folded.get('tables') or not folded.get('identical_to'):
+            continue
+        src = now.get(folded['identical_to']) or {}
+        old = prev.get(key) or {}
+        mine = old.get('tables') or []
+        keep = {_table_key(t) for t in (src.get('tables') or [])}
+        if mine and keep and all(_table_key(t) in keep for t in mine):
+            saved += nonnull(mine)
     # A key that left the file under record_renames: its rows are still carried here, so what it held is not lost.
     for key, rec in now.items():
         for entry in (rec.get('folded_keys') or []):

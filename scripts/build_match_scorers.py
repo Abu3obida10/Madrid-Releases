@@ -542,6 +542,10 @@ def merge_row(row, page_goals, fg_goals=None):
     # one. This runs after dedupe and the own-goal pass, so it changes what a row prints and never how many goals a
     # row has: a display fix that moved a count would be the wrong kind of fix.
     _filled = fill_names_from_map(scorers, *load_name_map())
+    # Owner 2026-12-08 (main): a name the map cannot translate stays Latin, and Latin does not belong in the Arabic
+    # field. It moves to name_latin and the Arabic field says it has nothing, so a screen shows no Latin under a
+    # heading that promises Arabic.
+    _moved = move_latin_names(scorers)
     out = dict(row)
     out['scorers'] = scorers
     # the page was read for this row, so the row is parsed whatever the list came out as (an empty list from a
@@ -586,6 +590,25 @@ def athlete_id_of(photo):
     """The athlete id the photo URL carries (imagecache/.../Athletes/<id>), or None."""
     m = re.search(r'/Athletes/(\d+)', photo or '')
     return m.group(1) if m else None
+
+
+def move_latin_names(scorers):
+    """A name still in Latin after the map is not an Arabic name: it moves to name_latin, and the Arabic field is null.
+
+    Owner 2026-12-08 (main): 209 scorer rows printed a Latin name in player_name_ar. The map fills what it knows; what
+    is left is kept in name_latin (with the reason recorded) instead of being printed as if it were Arabic.
+    """
+    moved = []
+    for e in scorers or []:
+        name = (e.get('player_name_ar') or '').strip()
+        if not name or ARABIC.search(name):
+            continue
+        e['name_latin'] = name
+        e['name_lang'] = 'latin'
+        e['name_ar_missing'] = 'no Arabic spelling for this name in the name map'
+        e['player_name_ar'] = None
+        moved.append(name)
+    return moved
 
 
 def fill_names_from_map(scorers, by_name, by_id):
@@ -1720,6 +1743,11 @@ def main():
           '%(needs_review)d | absent_at_source %(absent_at_source)d | no_page %(no_page)d | ids attached '
           '%(ids_attached)d | ids refused %(ids_refused)d' % _cov)
     if a.write:
+        # Owner 2026-12-08 (main): the rows already in the file are skipped by --skip-done, so a name fix has to run
+        # on the whole document and not only on the rows this run built.
+        _moved = sum(len(move_latin_names(row.get('scorers') or [])) for row in doc2.get('rows') or [])
+        if _moved:
+            print('latin names moved out of the Arabic field: %d' % _moved)
         changed, was, marker = write_feed(doc2)
         print('written', OUT, '| changed %s | marker %s -> %s' % (changed, was, marker))
 

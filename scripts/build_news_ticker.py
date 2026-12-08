@@ -968,11 +968,25 @@ def throttled(err):
 # sends; a UA change cannot be shown to fix it, and a browser UA is refused outright (403). What a retry can
 # do is turn a one-shot decision into a recovered read. What it must do is say so, so a 301 reads as
 # retried-and-recovered or as failed twice instead of as a quiet desk.
+# Owner 2026-12-08 (parent), later: the retry is narrowed, not removed. A 301 is the address talking, not the
+# desk, and when it points at itself the second request walks the same loop - so a redirect is read as "nothing
+# new this cycle", named in `redirected` with its own counter, and the retry is kept for the errors that can
+# actually answer on a second try.
 FEED_HEADERS = {'User-Agent': RSS_UA,
                 'Accept': 'application/rss+xml, application/xml;q=0.9, */*;q=0.8',
                 'Accept-Language': 'ar,en;q=0.8',
                 'Connection': 'close'}
 FEED_RETRY_SECONDS = 2
+
+
+def redirect_loop(err):
+    """Whether this error is the opener refusing to follow a redirect that points at itself.
+
+    Owner 2026-12-08 (parent): a 301 is "the address moved", not "the desk is down", and when the address
+    redirects to itself there is no page to read - a second request walks the same loop, so the retry costs a
+    two-second sleep and returns nothing. The cycle treats it as nothing new and moves on.
+    """
+    return getattr(err, 'code', None) in (301, 302, 303, 307, 308) or 'infinite loop' in str(err)
 
 
 def feed_failure(err):
@@ -989,15 +1003,23 @@ def feed_failure(err):
 
 
 def fetch_feed(src, now=None):
-    """(text, retried): one GET per feed, one retry on an HTTPError, cache-buster where the outlet serves a stale copy."""
+    """(text, retried): one GET per feed, one retry on an HTTPError, cache-buster where the outlet serves a stale copy.
+
+    A redirect that points at itself is not retried - see redirect_loop(). The retry stays for server errors,
+    which can answer on a second try; a loop cannot answer at all.
+    """
     url = src['url']
     if src.get('cache_bust'):
         url += ('&' if '?' in url else '?') + '_=%d' % int((now or now_utc()).timestamp())
     try:
         body = urllib.request.urlopen(urllib.request.Request(url, headers=FEED_HEADERS), timeout=25).read()
         return body.decode('utf-8', 'replace'), False
-    except urllib.error.HTTPError:
-        pass
+    except urllib.error.HTTPError as err:
+        # Owner 2026-12-08 (parent): a redirect that points at itself is not worth a second request. Retrying it
+        # walks the same loop, spends the sleep and the request, and the run learns nothing it did not know on
+        # the first try. It goes back to the caller as "nothing new this cycle".
+        if redirect_loop(err):
+            raise
     time.sleep(FEED_RETRY_SECONDS)
     try:
         body = urllib.request.urlopen(urllib.request.Request(url, headers=FEED_HEADERS), timeout=25).read()
@@ -1092,6 +1114,8 @@ def feed_state(h):
         return 'failed'
     if not h.get('ok'):
         return 'failed'
+    if h.get('redirect'):
+        return 'redirect'
     if h.get('stale') or not h.get('items_display'):
         return 'stale'
     return 'ok'
@@ -1423,22 +1447,34 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
     channels_failed = [r['name'] for r in failed_rows if r['kind'] == 'channel']
     feeds_failed = [r['name'] for r in failed_rows if r['kind'] == 'feed']
     throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
-    stale_rows = [{'name': name, 'kind': 'feed', 'state': 'stale',
+    # Owner 2026-12-08 (parent): "could not read it" and "read it and there was nothing new" are two faults
+    # with two fixes, so they get two lists and two counters. A redirect loop lands in `redirected` - it read
+    # nothing, it was not retried, and it did not turn the gate red.
+    stale_rows = [{'name': name, 'kind': 'feed',
+                   'state': 'redirect' if row.get('redirect') else 'stale',
                    'newest_on_wire': row.get('newest'), 'newest_on_screen': row.get('newest_display'),
                    'items_kept': row.get('items_kept'), 'items_display': row.get('items_display'),
                    'error': row.get('error')}
                   for name, row in sorted(feed_health.items()) if row.get('stale')]
+    redirect_rows = [r for r in stale_rows if r['state'] == 'redirect']
+    stale_rows = [r for r in stale_rows if r['state'] != 'redirect']
     publishing = sum(1 for f in FEEDS if f.get('publish', True))
     return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
             'ok': not failed_rows,
             'failed': failed_rows,
             'stale': stale_rows,
+            'redirected': redirect_rows,
             'channels': {'read': len(per) - len(channels_failed), 'total': len(CHANNELS)},
             # the denominator follows FEEDS, so it states how many of those can publish at all: 14 total with
             # 11 publishing and 3 off by design is a different sentence from a clean 14/14.
-            'feeds': {'read': len(feed_health) - len(feeds_failed), 'total': len(FEEDS),
+            # Owner 2026-12-08 (parent): `failed` and `stale` are two different faults and the counters now
+            # say both. "Could not reach it" and "reached it and there was nothing new" used to share one block
+            # with only the second one counted, so a reader looking at the counters could not tell a dead desk
+            # from a quiet one - and the zero, which is the number that means all is well, was not printed.
+            'feeds': {'read': len(feed_health) - len(feeds_failed) - len(redirect_rows), 'total': len(FEEDS),
                       'publishing': publishing, 'off_by_design': len(FEEDS) - publishing,
-                      'stale': len(stale_rows)},
+                      'failed': len(feeds_failed),
+                      'stale': len(stale_rows), 'redirected': len(redirect_rows)},
             'throttled': throttled_feeds, 'throttle_alert': len(throttled_feeds) >= 4,
             'carried': sum(1 for it in items if it.get('carried_at')),
             # Owner 2026-12-07 (parent): what the clip filter removed this run, and the category it removed
@@ -1486,6 +1522,15 @@ def main(argv):
             text, retried = fetch_feed(src, now)
             rows = parse_feed(text, src, diag)
         except Exception as e:  # noqa: BLE001
+            if redirect_loop(e):
+                # Owner 2026-12-08 (parent): ok stays a statement about the fetch, and a redirect loop is the
+                # address talking, not a dead desk. It is named on its own row, in its own list, with its own
+                # counter, so "could not read it" and "read it and there was nothing new" stay apart.
+                feed_health[src['name']] = {'ok': True, 'redirect': True, 'rows': 0,
+                                            'ms': int((time.time() - started) * 1000),
+                                            'error': 'redirect loop: %s - nothing read this cycle, not retried'
+                                                     % (str(e)[:80] or '301')}
+                continue
             feed_health[src['name']] = dict(feed_failure(e), ms=int((time.time() - started) * 1000))
             if src.get('host'):
                 # owner 2026-12-07 (parent): four Google News queries in the same second is what trips the
@@ -1554,8 +1599,9 @@ def main(argv):
             # answered but shows nothing is named in the stale list with both counts instead of turning the
             # gate red every quiet night - a gate that cries wolf daily stops being read.
             h['stale'] = True
-            h['error'] = ('answered with %d rows, kept %d in %dh, none inside the %d-minute display window'
-                          % (h.get('rows') or 0, h.get('items_kept') or 0, WINDOW_H, DISPLAY_MINUTES))
+            if not h.get('redirect'):
+                h['error'] = ('answered with %d rows, kept %d in %dh, none inside the %d-minute display window'
+                              % (h.get('rows') or 0, h.get('items_kept') or 0, WINDOW_H, DISPLAY_MINUTES))
     # Owner 2026-12-07: two different questions, two different fields. refreshed_at is when this build ran and it is
     # what the app reads to decide the strip is stale; newest_item_at is the newest headline and only feeds the item
     # display window. A file refreshed two minutes ago whose newest headline is three hours old is a healthy feed in a
@@ -1592,13 +1638,15 @@ def main(argv):
                        for it in items if it.get('carried_at')],
            'counts': {'channels_read': sum(1 for v in per.values() if v.get('ok')),
                       'channels_failed': sorted(n for n, v in per.items() if not v.get('ok')),
-                      'feeds_read': sum(1 for v in feed_health.values() if v.get('ok')),
+                      'feeds_read': sum(1 for v in feed_health.values()
+                                        if v.get('ok') and not v.get('redirect')),
                       'feeds_failed': feeds_failed,
+                      'feeds_redirected': sorted(n for n, v in feed_health.items() if v.get('redirect')),
                       'throttled': throttled_feeds,
                       'items': len(items)}}
-    print('channels read %d/%d, feeds read %d/%d, items %d, failed %s %s' % (
+    print('channels read %d/%d, feeds read %d/%d, items %d, failed %s %s, redirected %s' % (
         log['counts']['channels_read'], len(CHANNELS), log['counts']['feeds_read'], len(FEEDS), len(items),
-        log['counts']['channels_failed'], log['counts']['feeds_failed']))
+        log['counts']['channels_failed'], log['counts']['feeds_failed'], log['counts']['feeds_redirected']))
     if '--dump' in args:
         for it in items:
             print('  %s  %s' % (it['published_at'], it['title_ar']))

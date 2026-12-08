@@ -449,10 +449,52 @@ class HealthOneVerdict(unittest.TestCase):
                          [('kooora', 'stale', 28, 0)])
         self.assertEqual(h['feeds']['stale'], 1)
 
+    def test_the_counters_carry_failed_and_stale_side_by_side(self):
+        # Owner 2026-12-08 (parent): a number that is not in the file is not there. A reader who only reads the
+        # counters must be able to tell a desk that could not be reached from a desk that answered with nothing
+        # new: different faults, different fixes, and before this only the second one was counted.
+        h = self.block({'a': {'ok': True}},
+                       {'kooora': {'ok': False, 'error': 'HTTPError: 301'},
+                        'filgoal': {'ok': True, 'stale': True, 'items_kept': 15, 'items_display': 0,
+                                    'newest': '2026-12-07T22:38:12Z'}})
+        self.assertEqual(h['feeds']['failed'], 1)
+        self.assertEqual(h['feeds']['stale'], 1)
+        # the counts agree with the lists they count
+        self.assertEqual(h['feeds']['failed'], len([r for r in h['failed'] if r['kind'] == 'feed']))
+        self.assertEqual(h['feeds']['stale'], len(h['stale']))
+
+    def test_a_clean_block_prints_the_zero(self):
+        # the zero is the number that says all is well, so it has to be present, not absent
+        h = self.block({'a': {'ok': True}}, {'f': {'ok': True}})
+        self.assertEqual(h['feeds']['failed'], 0)
+        self.assertEqual(h['feeds']['stale'], 0)
+
+    def test_a_redirect_loop_is_named_apart_from_a_quiet_desk(self):
+        # Owner 2026-12-08 (parent): "could not read it" and "read it and there was nothing new" are different
+        # faults. A redirect loop read nothing, was not retried, and must not turn the gate red - but it must
+        # also not hide inside the quiet desks, or a desk redirecting for a week looks like a quiet morning.
+        h = self.block({'a': {'ok': True}},
+                       {'alaraby_sport': {'ok': True, 'redirect': True, 'stale': True, 'rows': 0,
+                                          'items_kept': 0, 'items_display': 0,
+                                          'error': 'redirect loop: HTTP Error 301 - nothing read this cycle'},
+                        'filgoal': {'ok': True, 'stale': True, 'items_kept': 15, 'items_display': 0,
+                                    'newest': '2026-12-07T22:38:12Z'}})
+        self.assertTrue(h['ok'])
+        self.assertEqual(h['failed'], [])
+        self.assertEqual([(r['name'], r['state']) for r in h['redirected']], [('alaraby_sport', 'redirect')])
+        self.assertEqual([r['name'] for r in h['stale']], ['filgoal'])
+        self.assertEqual(h['feeds']['redirected'], 1)
+        self.assertEqual(h['feeds']['stale'], 1)
+        self.assertEqual(h['feeds']['failed'], 0)
+        # every row in the block is counted exactly once, so a redirect cannot pass as a read
+        self.assertEqual(h['feeds']['read'], 1)
+        self.assertEqual(h['feeds']['read'] + h['feeds']['failed'] + h['feeds']['redirected'], 2)
+
     def test_feed_state_says_one_of_three_words(self):
         self.assertEqual(B.feed_state({'ok': True, 'items_display': 4}), 'ok')
         self.assertEqual(B.feed_state({'ok': True, 'items_display': 0}), 'stale')
         self.assertEqual(B.feed_state({'ok': True, 'stale': True, 'items_display': 4}), 'stale')
+        self.assertEqual(B.feed_state({'ok': True, 'redirect': True, 'items_display': 0}), 'redirect')
         self.assertEqual(B.feed_state({'ok': False, 'error': 'HTTPError: 301'}), 'failed')
         self.assertEqual(B.feed_state({}), 'failed')
 
@@ -983,12 +1025,17 @@ class FeedRetry(unittest.TestCase):
 
         B.urllib.request.urlopen = urlopen
 
-    def test_a_301_that_answers_on_the_retry_is_reported_as_retried(self):
+    def test_a_301_is_not_retried_even_when_a_second_try_would_answer(self):
+        # Owner 2026-12-08 (parent): a 301 means "the address moved", not "the desk is down", and when it points
+        # at itself a second request walks the same loop. The retry spent a request and a two-second sleep and
+        # came back with the same answer, so it goes: the cycle treats the desk as having nothing new.
+        # (This test used to assert the opposite - one retry, then `retried: true` - and that decision is the one
+        # the owner reversed.)
         self._fake([self.urllib_error.HTTPError('u', 301, 'Moved', {}, None), 'ok'])
-        text, retried = B.fetch_feed({'url': 'https://www.alaraby.co.uk/rss/sport'})
-        self.assertTrue(retried)
-        self.assertEqual(len(self.calls), 2)
-        self.assertIn('<rss>', text)
+        with self.assertRaises(self.urllib_error.HTTPError) as caught:
+            B.fetch_feed({'url': 'https://www.alaraby.co.uk/rss/sport'})
+        self.assertEqual(len(self.calls), 1)
+        self.assertTrue(B.redirect_loop(caught.exception))
 
     def test_a_first_try_that_works_is_not_retried(self):
         self._fake(['ok'])
@@ -996,12 +1043,22 @@ class FeedRetry(unittest.TestCase):
         self.assertFalse(retried)
         self.assertEqual(len(self.calls), 1)
 
-    def test_a_301_twice_is_logged_as_failed_twice(self):
-        self._fake([self.urllib_error.HTTPError('u', 301, 'Moved', {}, None),
-                    self.urllib_error.HTTPError('u', 301, 'Moved', {}, None)])
-        with self.assertRaises(self.urllib_error.HTTPError) as caught:
-            B.fetch_feed({'url': 'https://www.alaraby.co.uk/rss/sport'})
+    def test_a_500_is_still_retried_once(self):
+        # the retry is not gone, it is narrowed: a server error can answer on the second try, a redirect loop
+        # cannot answer at all.
+        self._fake([self.urllib_error.HTTPError('u', 500, 'Boom', {}, None), 'ok'])
+        text, retried = B.fetch_feed({'url': 'https://example.example/rss'})
+        self.assertTrue(retried)
         self.assertEqual(len(self.calls), 2)
+        self.assertIn('<rss>', text)
+
+    def test_a_500_twice_is_still_logged_as_failed_twice(self):
+        self._fake([self.urllib_error.HTTPError('u', 500, 'Boom', {}, None),
+                    self.urllib_error.HTTPError('u', 500, 'Boom', {}, None)])
+        with self.assertRaises(self.urllib_error.HTTPError) as caught:
+            B.fetch_feed({'url': 'https://example.example/rss'})
+        self.assertEqual(len(self.calls), 2)
+        self.assertFalse(B.redirect_loop(caught.exception))
         row = B.feed_failure(caught.exception)
         self.assertFalse(row['ok'])
         self.assertTrue(row['retried'])

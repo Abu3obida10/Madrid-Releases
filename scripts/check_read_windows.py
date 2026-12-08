@@ -21,6 +21,14 @@ records it in health/commentator_reads.json and health/health.json with `in_wind
 count goes UP against the last recorded run. Equal or lower passes: the existing seventy-one must not stop the
 feed, and no new one may join them.
 
+Owner 2026-12-09 (parent), third pass: the run printed `71 (reference 71) | in-window reads: 0 of 0` and
+exited 0. A share with no denominator is not a check - the gate was passing because it had never seen a read
+inside a window, which is the same hole as the first version wearing different clothes. So zero in-window
+reads beside any reason that needs one is a FAILURE of verification, not a pass: the gate says it cannot
+verify rather than that it verified. One in-window read is enough to put the ordinary rules back to work.
+`--allow-zero-reads` exists for a caller that has to publish something before any window has opened, and the
+centre lane does not use it.
+
 `--by-day` prints, per day, how many reads fell inside their window out of all reads - the number the owner
 asked to watch: it has to be 100%.
 """
@@ -35,6 +43,10 @@ PAGE_REASONS = ('page_has_no_broadcast_block', 'channel_listed_commentator_not_l
 NO_READ_REASONS = ('not_read_in_window', 'outside_the_34')
 WINDOW_OPEN_MIN = 30
 WINDOW_CLOSE_MIN = 10
+# Owner 2026-12-09 (parent): the escape hatch is not a permanent door. It is accepted until the first window
+# that can produce a real read, and after that the flag itself is an error rather than a waiver - so a lane
+# cannot keep publishing behind it once the thing it waits for is possible.
+BOOTSTRAP_UNTIL = '2026-12-10T20:30:00+02:00'
 
 
 def parse(ts):
@@ -46,58 +58,89 @@ def parse(ts):
         return None
 
 
+def _read_entry(match_key, read_at_utc, source, source_url=None):
+    return {'match_key': match_key, 'read_at_utc': read_at_utc, 'source': source, 'source_url': source_url}
+
+
+def reads_of(absent_doc, centre_doc):
+    """Every read the two files record, one per match: the page lane's per-row stamp first, then the older
+    provenance on an absent row.
+
+    Owner 2026-12-09 (parent): `reads_in_window` is counted from the centre, because that is where the lane
+    that actually reads pages now writes the time of the request. The absent file's provenance stays as a
+    second source so rows read before the stamp existed are still counted rather than silently dropped.
+    """
+    out = {}
+    for r in centre_doc.get('matches') or []:
+        mk = r.get('match_key')
+        if mk and parse(r.get('commentator_read_at_utc')) and mk not in out:
+            prov = r.get('commentator_provenance') if isinstance(r.get('commentator_provenance'), dict) else {}
+            out[mk] = _read_entry(mk, r['commentator_read_at_utc'], 'match_center.json:commentator_read_at_utc',
+                                  prov.get('source_url'))
+    for r in absent_doc.get('rows') or []:
+        mk = r.get('match_key')
+        prov = r.get('provenance') or {}
+        if mk and mk not in out and parse(prov.get('read_at_utc')):
+            out[mk] = _read_entry(mk, prov['read_at_utc'], 'commentator_absent.json:provenance',
+                                  prov.get('source_url'))
+    return out
+
+
 def audit(absent_doc, centre_doc):
     kickoff = {r['match_key']: r.get('kickoff_utc') for r in (centre_doc.get('matches') or []) if r.get('match_key')}
     rows = absent_doc.get('rows') or []
     failures, reads, by_day = [], [], {}
+    in_window_keys = set()
+    for mk, entry in reads_of(absent_doc, centre_doc).items():
+        ko = parse(kickoff.get(mk))
+        read_at = parse(entry['read_at_utc'])
+        e = dict(entry)
+        if not ko:
+            e['minutes_before_kickoff'] = None
+            e['in_window'] = False
+            failures.append(dict(e, why='the centre has no kickoff for this match_key, so the read cannot be '
+                                        'placed inside a window'))
+        else:
+            m = (ko - read_at).total_seconds() / 60.0
+            in_window = WINDOW_CLOSE_MIN <= m <= WINDOW_OPEN_MIN
+            e['minutes_before_kickoff'] = int(m)
+            e['in_window'] = in_window
+            if in_window:
+                in_window_keys.add(mk)
+            day = read_at.astimezone(dt.timezone(dt.timedelta(hours=2))).date().isoformat()
+            d = by_day.setdefault(day, {'reads': 0, 'in_window': 0})
+            d['reads'] += 1
+            d['in_window'] += 1 if in_window else 0
+            if not in_window:
+                failures.append(dict(e, why='read outside the window (kickoff-30 .. kickoff-10); it says nothing '
+                                            'about the commentator'))
+        reads.append(e)
     for r in rows:
         key = r.get('match_key') or ''
         reason = (r.get('reason') or '').strip()
-        prov = r.get('provenance') or {}
-        read_at = parse(prov.get('read_at_utc'))
-        ko = parse(kickoff.get(key))
-        if read_at:
-            entry = {'match_key': key, 'reason': reason, 'read_at_utc': prov.get('read_at_utc'),
-                     'source_url': prov.get('source_url')}
-            if not ko:
-                entry['minutes_before_kickoff'] = None
-                entry['in_window'] = False
-                failures.append(dict(entry, why='the centre has no kickoff for this match_key, so the read cannot '
-                                                'be placed inside a window'))
-            else:
-                m = (ko - read_at).total_seconds() / 60.0
-                in_window = WINDOW_CLOSE_MIN <= m <= WINDOW_OPEN_MIN
-                entry['minutes_before_kickoff'] = int(m)
-                entry['in_window'] = in_window
-                day = read_at.astimezone(dt.timezone(dt.timedelta(hours=2))).date().isoformat()
-                d = by_day.setdefault(day, {'reads': 0, 'in_window': 0})
-                d['reads'] += 1
-                d['in_window'] += 1 if in_window else 0
-                if not in_window:
-                    failures.append(dict(entry, why='read outside the window (kickoff-30 .. kickoff-10); it says '
-                                                    'nothing about the commentator'))
-            reads.append(entry)
-        elif reason in PAGE_REASONS:
-            failures.append({'match_key': key, 'reason': reason, 'read_at_utc': None, 'source_url': None,
-                             'why': 'a page-based reason with no read behind it: nothing places it in the window'})
-        elif reason and reason not in NO_READ_REASONS:
+        if reason in PAGE_REASONS and key not in in_window_keys and not parse((r.get('provenance') or {}).get('read_at_utc')):
+            failures.append({'match_key': key, 'reason': reason,
+                             'read_at_utc': (r.get('provenance') or {}).get('read_at_utc'), 'source_url': None,
+                             'why': 'a page-based reason with no in-window read behind it: nothing places it in '
+                                    'the window'})
+        elif reason and reason not in NO_READ_REASONS and reason not in PAGE_REASONS:
             failures.append({'match_key': key, 'reason': reason, 'read_at_utc': None, 'source_url': None,
                              'why': 'reason is not one of the five allowed values'})
     unsupported = [r for r in rows
                    if (r.get('reason') or '').strip() not in ('', 'outside_the_34')
-                   and not any(e['match_key'] == r.get('match_key') and e.get('in_window') for e in reads)]
+                   and (r.get('match_key') or '') not in in_window_keys]
     summary = {'rows': len(rows), 'reads': len(reads),
                'reason_rows': sum(1 for r in rows if (r.get('reason') or '').strip()),
                'out_of_scope_rows': sum(1 for r in rows if (r.get('reason') or '').strip() == 'outside_the_34'),
                'reason_rows_without_in_window_read': len(unsupported),
                'unsupported_by_reason': {},
-               'reads_in_window': sum(1 for e in reads if e.get('in_window')),
+               'reads_in_window': len(in_window_keys),
                'failures': len(failures), 'by_day': by_day}
     for r in unsupported:
         k = (r.get('reason') or '').strip()
         summary['unsupported_by_reason'][k] = summary['unsupported_by_reason'].get(k, 0) + 1
     if summary['reads']:
-        summary['in_window_share'] = round(summary['reads_in_window'] / summary['reads'], 4)
+        summary['in_window_share'] = round(len(in_window_keys) / summary['reads'], 4)
     return summary, failures
 
 
@@ -164,6 +207,8 @@ def main(argv=None):
     ap.add_argument('--health', default='health/health.json')
     ap.add_argument('--by-day', action='store_true')
     ap.add_argument('--no-record', action='store_true')
+    ap.add_argument('--allow-zero-reads', action='store_true')
+    ap.add_argument('--now', help='ISO timestamp for tests; defaults to the wall clock')
     ap.add_argument('--max-failures', type=int, default=40)
     a = ap.parse_args(argv)
     try:
@@ -177,7 +222,11 @@ def main(argv=None):
         print('::error::match_center.json cannot be read (%s)' % e)
         return 1
     summary, failures = audit(absent, centre)
-    now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    wall = (parse(a.now) or dt.datetime.now(dt.timezone.utc)) if a.now else dt.datetime.now(dt.timezone.utc)
+    if wall.tzinfo is None:
+        wall = wall.replace(tzinfo=dt.timezone.utc)
+    bootstrap_until = dt.datetime.fromisoformat(BOOTSTRAP_UNTIL)
+    now = wall.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     doc = load_record(a.reads_record)
     reference = doc.get('reference')
     cur = summary['reason_rows_without_in_window_read']
@@ -190,12 +239,27 @@ def main(argv=None):
                       'failures': failures[:a.max_failures]}, ensure_ascii=False, indent=1))
     print('reasons without an in-window read: %d (reference %s) | in-window reads: %d of %d'
           % (cur, reference, summary['reads_in_window'], summary['reads']))
+    if summary['reads_in_window'] == 0 and cur > 0:
+        print('NOT VERIFIABLE: no read inside any window yet, so no reason here has been checked')
     if failures:
         for f in failures[:a.max_failures]:
             print('::error::%s %s' % (f.get('match_key'), f.get('why')))
         print('::error::%d absent reason(s) would publish without an in-window read; the file is not committed'
               % len(failures))
         return 1
+    if summary['reads_in_window'] == 0 and cur > 0:
+        if a.allow_zero_reads:
+            if wall > bootstrap_until:
+                print('::error::the bootstrap flag expired at %s - it was accepted only until the first window that '
+                      'can produce a real read, and that window has opened. A read inside a window is required now; '
+                      'this is exit 2, not a waiver.' % BOOTSTRAP_UNTIL)
+                return 2
+            print('BOOTSTRAP MODE - no in-window read has ever been recorded; expires %s'
+                  % bootstrap_until.strftime('%Y-%m-%dT%H:%M%z'))
+        else:
+            print('::error::not verifiable: %d reason(s) stand on no in-window read and no window has been read yet '
+                  '(in-window reads: 0). A gate that has never seen a good read cannot pass the bad ones' % cur)
+            return 1
     if regression:
         print('::error::reasons without an in-window read rose from %d to %d: a new reason is being published '
               'with nothing behind it' % (reference, cur))

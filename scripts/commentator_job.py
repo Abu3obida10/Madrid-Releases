@@ -121,6 +121,12 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         pages += 1
         if not h:
             continue
+        # Owner 2026-12-09 (parent): the run reads up to 40 pages an hour and used to record only one stamp for
+        # the whole run, so no reader could tell whether any page had been read inside its own window - the
+        # gate counted zero reads because nobody wrote them, not because nobody read. The stamp is the time of
+        # THIS request, not the end of the run: a page read at 17:02 says 17:02. A row this run did not fetch
+        # keeps the time of its last real read; nothing inherits a fresh stamp.
+        read_stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         ch, co = parse(h)
         chans = parse_channels(h)
         # a column title read as a channel is not a discrepancy: on the two-channel markup the old parse()
@@ -130,6 +136,7 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         for tgt in (r, cmap.get(r['match_key'])):
             if tgt is None:
                 continue
+            tgt['commentator_read_at_utc'] = read_stamp
             if chans and tgt.get('commentators') != chans:
                 log.append({'match_key': r['match_key'], 'field': 'commentators',
                             'old': tgt.get('commentators'), 'new': chans})
@@ -150,9 +157,11 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         # to live on the wire. So re-read both files here and write ONLY the fields this lane owns: the centre's
         # scores, status and goals_state are somebody else's and are taken from the copy on disk, not from ours.
         guard.merge_rows(os.path.join(ROOT, 'match_live.json'), live.get('rows') or [],
-                         ('commentator_ar', 'commentators'), top={'commentators_checked_at': stamp})
+                         ('commentator_ar', 'commentators', 'commentator_read_at_utc'),
+                         top={'commentators_checked_at': stamp})
         guard.merge_rows(os.path.join(ROOT, 'match_center.json'), center.get('matches') or [],
-                         ('commentator_ar', 'commentators'), top={'commentators_checked_at': stamp})
+                         ('commentator_ar', 'commentators', 'commentator_read_at_utc'),
+                         top={'commentators_checked_at': stamp})
     json.dump({'run_at': stamp, 'pages_fetched': pages, 'candidates': len(todo),
                                   'fields_changed': changed, 'stopped': stopped, 'changes': log, 'channel_discrepancies_not_written': seen}, open(os.environ.get('COMMENTATOR_REPORT', '/tmp/commentator_run.json'), 'w'), ensure_ascii=False, indent=1)
     print('pages=%d candidates=%d changed=%d stopped=%s' % (pages, len(todo), changed, stopped))

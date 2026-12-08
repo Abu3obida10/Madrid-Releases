@@ -56,7 +56,7 @@ class Reasons(unittest.TestCase):
     def test_page_reason_without_a_read_fails(self):
         _, failures = G.audit({'rows': [{'match_key': 'K', 'reason': 'page_has_no_broadcast_block'}]}, centre())
         self.assertEqual(len(failures), 1)
-        self.assertIn('no read behind it', failures[0]['why'])
+        self.assertIn('no in-window read behind it', failures[0]['why'])
 
     def test_not_read_in_window_needs_no_read(self):
         _, failures = G.audit({'rows': [{'match_key': 'K', 'reason': 'not_read_in_window'}]}, centre())
@@ -78,13 +78,15 @@ class Reasons(unittest.TestCase):
 
 class PerDay(unittest.TestCase):
     def test_by_day_counts(self):
+        # two different fixtures: one read inside its window, one read thirteen hours early
         d = {'rows': [
-            {'match_key': 'K', 'reason': 'page_has_no_broadcast_block',
+            {'match_key': 'K1', 'reason': 'page_has_no_broadcast_block',
              'provenance': {'read_at_utc': '2026-12-08T19:25:00Z'}},
-            {'match_key': 'K', 'reason': 'page_has_no_broadcast_block',
+            {'match_key': 'K2', 'reason': 'page_has_no_broadcast_block',
              'provenance': {'read_at_utc': '2026-12-08T06:05:00Z'}},
         ]}
-        summary, failures = G.audit(d, centre())
+        summary, failures = G.audit(d, {'matches': [{'match_key': 'K1', 'kickoff_utc': '2026-12-08T19:45:00Z'},
+                                                    {'match_key': 'K2', 'kickoff_utc': '2026-12-08T19:45:00Z'}]})
         self.assertEqual(summary['by_day']['2026-12-08'], {'reads': 2, 'in_window': 1})
         self.assertEqual(len(failures), 1)
 
@@ -136,8 +138,9 @@ class Regression(unittest.TestCase):
             json.dump({'rows': [{'match_key': 'K%d' % i, 'reason': reason} for i in range(n)]}, f)
 
     def run_gate(self):
+        # --allow-zero-reads: these cases are about the ratchet, not about verifiability, which ZeroReads covers.
         return G.main(['--absent', self.absent, '--centre', self.centre,
-                       '--reads-record', self.rec, '--health', self.health])
+                       '--reads-record', self.rec, '--health', self.health, '--allow-zero-reads'])
 
     def test_first_run_sets_the_reference_and_passes(self):
         self.rows(7)
@@ -171,3 +174,111 @@ class Regression(unittest.TestCase):
         self.assertEqual(h['commentator_reads']['reason_rows_without_in_window_read'], 7)
         self.assertEqual(h['commentator_reads']['reference'], 7)
         self.assertTrue(h['ok'])
+
+
+class ZeroReads(unittest.TestCase):
+    """Zero in-window reads beside a reason that needs one is a failure of verification, not a pass.
+
+    Owner 2026-12-09 (parent): the gate printed `71 (reference 71) | in-window reads: 0 of 0` and exited 0 -
+    a share with no denominator, calling itself a check. It must say it cannot verify.
+    """
+
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.mkdtemp()
+        self.absent = os.path.join(self.dir, 'absent.json')
+        self.centre = os.path.join(self.dir, 'centre.json')
+        self.rec = os.path.join(self.dir, 'reads.json')
+        self.health = os.path.join(self.dir, 'health.json')
+        with open(self.centre, 'w', encoding='utf-8') as f:
+            json.dump({'matches': [{'match_key': 'K%d' % i, 'kickoff_utc': '2026-12-08T19:45:00Z'} for i in range(9)]}, f)
+
+    def write(self, rows):
+        with open(self.absent, 'w', encoding='utf-8') as f:
+            json.dump({'rows': rows}, f)
+
+    def run_gate(self, *extra):
+        return G.main(['--absent', self.absent, '--centre', self.centre,
+                       '--reads-record', self.rec, '--health', self.health] + list(extra))
+
+    def test_reasons_with_no_read_anywhere_fails(self):
+        self.write([{'match_key': 'K0', 'reason': 'not_read_in_window'},
+                    {'match_key': 'K1', 'reason': 'page_has_no_broadcast_block',
+                     'provenance': {'read_at_utc': '2026-12-08T06:05:00Z'}}])
+        self.assertEqual(self.run_gate(), 1)
+
+    def test_the_flag_lets_a_caller_publish_before_any_window(self):
+        self.write([{'match_key': 'K0', 'reason': 'not_read_in_window'}])
+        self.assertEqual(self.run_gate('--allow-zero-reads'), 0)
+
+    def test_one_in_window_read_puts_the_ordinary_rules_back(self):
+        self.write([{'match_key': 'K0', 'reason': 'page_has_no_broadcast_block',
+                     'provenance': {'read_at_utc': '2026-12-08T19:25:00Z'}},
+                    {'match_key': 'K1', 'reason': 'not_read_in_window'}])
+        self.assertEqual(self.run_gate(), 0)
+
+    def test_the_flag_expires(self):
+        # accepted before the first window that can produce a read, and an error (exit 2) after it
+        self.write([{'match_key': 'K0', 'reason': 'not_read_in_window'}])
+        self.assertEqual(self.run_gate('--allow-zero-reads', '--now', '2026-12-09T01:10:00Z'), 0)
+        self.assertEqual(self.run_gate('--allow-zero-reads', '--now', '2026-12-11T00:00:00Z'), 2)
+
+    def test_no_reasons_at_all_is_not_a_zero_read_failure(self):
+        self.write([{'match_key': 'K0', 'reason': 'outside_the_34'}])
+        self.assertEqual(self.run_gate(), 0)
+
+    def test_a_rise_with_reads_present_still_fails(self):
+        self.write([{'match_key': 'K0', 'reason': 'page_has_no_broadcast_block',
+                     'provenance': {'read_at_utc': '2026-12-08T19:25:00Z'}},
+                    {'match_key': 'K1', 'reason': 'not_read_in_window'}])
+        self.assertEqual(self.run_gate(), 0)
+        self.write([{'match_key': 'K0', 'reason': 'page_has_no_broadcast_block',
+                     'provenance': {'read_at_utc': '2026-12-08T19:25:00Z'}},
+                    {'match_key': 'K1', 'reason': 'not_read_in_window'},
+                    {'match_key': 'K2', 'reason': 'not_read_in_window'}])
+        self.assertEqual(self.run_gate(), 1)
+
+
+class CentreReadStamp(unittest.TestCase):
+    """The read time lives on the centre row, because that is the file the page lane writes.
+
+    Owner 2026-12-09 (parent): the lane reads up to forty pages an hour and recorded one stamp for the whole
+    run, so no reader could tell whether a page had been read inside its own window. These three cases pin
+    what may be counted: a stamp inside the window, never an inherited one, and never a row with no stamp.
+    """
+
+    def centre(self, rows):
+        return {'matches': rows}
+
+    def test_a_row_read_inside_its_window_counts(self):
+        c = self.centre([{'match_key': 'K', 'kickoff_utc': '2026-12-08T19:45:00Z',
+                          'commentator_read_at_utc': '2026-12-08T19:25:00Z'}])
+        summary, failures = G.audit({'rows': [{'match_key': 'K', 'reason': 'page_has_no_broadcast_block'}]}, c)
+        self.assertEqual(failures, [])
+        self.assertEqual(summary['reads_in_window'], 1)
+        self.assertEqual(summary['reason_rows_without_in_window_read'], 0)
+
+    def test_an_inherited_old_stamp_does_not_count(self):
+        # the row keeps the time of its last real read, thirteen hours before kickoff
+        c = self.centre([{'match_key': 'K', 'kickoff_utc': '2026-12-08T19:45:00Z',
+                          'commentator_read_at_utc': '2026-12-08T06:05:00Z'}])
+        summary, failures = G.audit({'rows': [{'match_key': 'K', 'reason': 'not_read_in_window'}]}, c)
+        self.assertEqual(summary['reads_in_window'], 0)
+        self.assertEqual(summary['reason_rows_without_in_window_read'], 1)
+        self.assertEqual(len(failures), 1)
+
+    def test_a_row_with_no_stamp_does_not_count(self):
+        c = self.centre([{'match_key': 'K', 'kickoff_utc': '2026-12-08T19:45:00Z', 'commentator_ar': 'سامي'}])
+        summary, _ = G.audit({'rows': [{'match_key': 'K', 'reason': 'not_read_in_window'}]}, c)
+        self.assertEqual(summary['reads'], 0)
+        self.assertEqual(summary['reason_rows_without_in_window_read'], 1)
+
+    def test_the_centre_stamp_wins_over_an_older_provenance(self):
+        c = self.centre([{'match_key': 'K', 'kickoff_utc': '2026-12-08T19:45:00Z',
+                          'commentator_read_at_utc': '2026-12-08T19:25:00Z'}])
+        d = {'rows': [{'match_key': 'K', 'reason': 'not_read_in_window',
+                       'provenance': {'read_at_utc': '2026-12-08T06:05:00Z'}}]}
+        summary, failures = G.audit(d, c)
+        self.assertEqual(summary['reads'], 1)
+        self.assertEqual(summary['reads_in_window'], 1)
+        self.assertEqual(failures, [])

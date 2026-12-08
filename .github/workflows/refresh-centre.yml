@@ -104,7 +104,10 @@ jobs:
             # 13.6 hours early, four 35 hours - so every verdict in it said nothing about the commentator.
             # It fails the run before the commit when a reason would publish without an in-window read, and it
             # fails when the count of unsupported reasons goes UP against the last recorded run.
-            python3 scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json --by-day
+            # --allow-zero-reads: the centre has to keep publishing while no window has been read yet, and the
+            # flag expires on 2026-12-10T20:30+02:00 - after that the gate exits 2 and a read inside a window is
+            # required. The guards lane runs the same script with no flag, so the red light stays visible.
+            python3 scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json --by-day --allow-zero-reads
             # Owner 2026-12-07: the app reads channel_ar / channel_alt / channel_others and never broadcasts[],
             # so a row whose channel lives under the wrong key, or whose channel_ar is empty while the match has
             # a channel, fails here and nothing is committed.

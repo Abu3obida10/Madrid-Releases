@@ -13,6 +13,9 @@ import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, ur
 from feed_stamp import save_feed
 from live_identity import row_canon, row_ids, row_key
 import resolve_channel_ids as R
+import name_corrections  # the Arabic name table, one owner for both lanes
+import team_names  # one name per team id, decided once
+import team_display_names  # the qualifier when two ids print the same name
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST_URL = 'https://www.ysscores.com/ar/fixtures'
@@ -230,11 +233,33 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         except Stop as e:
             stopped = str(e)
     resolved = R.add_channel_ids(list(rows.values()))
+    # Owner 2026-12-08 (parent): this file printed the source spelling while the centre printed the decided one -
+    # 68 values on 50 ids differed across 307 joined matches and 65 of them had the centre on the decided name, so
+    # the file was being built without reading either table. Order matters: the correction table first, then the
+    # one name per id, because team_names writes the field last and would undo a correction applied after it.
+    # The names are applied after add_channel_ids, which resolves channel ids from the names as printed.
+    _corrected = name_corrections.apply(list(rows.values()))
+    _missing_names = []
+    _unified = team_names.apply(list(rows.values()), centre=True, missing=_missing_names)
+    if _corrected or _unified:
+        print('team names from the two tables: corrected %d, unified %d, ids with no decided name %d'
+              % (_corrected, _unified, len(_missing_names)))
+    # Owner 2026-12-08 (parent): the centre prints a qualified name where two ids share one (الأهلي المصري against
+    # الأهلي السعودي). A file that stops at the two tables prints the bare name and the card says two different
+    # things for the same club, so the qualifier is applied here too, last, on the name those two decided.
+    _centre_rows = (load(os.path.join(ROOT, 'match_center.json')) or {}).get('matches') or []
+    _qualified = team_display_names.apply(
+        list(rows.values()), shared=team_display_names.shared_ids(_centre_rows))
+    if _qualified['changed'] or _qualified['conflicts']:
+        print('team names qualified where two ids share a name: %d written (%d ids, %d still shared)'
+              % (_qualified['changed'], _qualified['qualified'], len(_qualified['conflicts'])))
     out = dict(
         block='match_live', schema='match_live v1: keyed by match_key and ys_match_id; status not_started|live|finished; minute is the source text as printed',
         source='ysscores match pages (one GET per page, 62 s apart, stop on 403/429) joined to match_channels.json',
         rate_limits='one GET per page; at most %d GETs per hourly run; stop on 403/429' % max_pages,
         updated_at=iso(now), stopped=stopped,
+        team_names_missing=_missing_names,
+        team_names_qualified=_qualified,
         rows=sorted(rows.values(), key=lambda r: (r['kickoff_utc'] or '', r['ys_match_id'])))
     # Owner 2026-12-07 (parent): the guard speaks only for a write this run would make. refresh-live passes
     # --skip-match-live because the results agent owns that file, and until this ran after the branch a run that

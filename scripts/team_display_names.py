@@ -50,7 +50,9 @@ NISBA = {
     'المغرب': 'المغربي',
 }
 
-SIDES = (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar'))
+SIDES = (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar'),
+         # the live lane keys the same two names on home_id/away_id, so one module serves both files
+         ('home_id', 'home_ar'), ('away_id', 'away_ar'))
 
 
 def fold(s):
@@ -84,53 +86,86 @@ def load(path=None):
     return {k: v for k, v in doc.items() if isinstance(v, dict)}
 
 
-def _names(rows):
-    """{team id: {name: count}} over the rows, keyed on the id and never on the name."""
-    seen = {}
+def _scan(rows):
+    """({team id: {name: count}}, {team id: the bare name it was qualified from}).
+
+    The marker is what makes the call idempotent: a row already qualified carries `home_ar_qualified_from`, and a
+    second run must read that as the bare name it started from instead of qualifying «النصر السعودي» into
+    «النصر السعودي السعودي».
+    """
+    seen, markers = {}, {}
     for r in rows or []:
         for idf, nmf in SIDES:
-            tid, nm = bare(r.get(idf)), r.get(nmf)
-            if tid and isinstance(nm, str) and nm:
+            tid = bare(r.get(idf))
+            if not tid:
+                continue
+            nm = r.get(nmf)
+            if isinstance(nm, str) and nm:
                 seen.setdefault(tid, {})
                 seen[tid][nm] = seen[tid].get(nm, 0) + 1
-    return seen
+            was = r.get(nmf + '_qualified_from')
+            if isinstance(was, str) and was:
+                markers.setdefault(tid, was)
+    return seen, markers
 
 
-def plan(rows, table=None):
-    """(qualified, unresolved, conflicts): what each id that shares its name should print instead.
+def shared_ids(rows):
+    """The ids that print a name another id also prints, decided once on the whole feed.
 
-    A name is shared when two ids print it. An id that prints more than one name is team_names' defect, not
-    this one, so the name it prints most often is the one qualified here.
+    A lane file shows a slice of the fixtures: `match_live.json` can carry only the Omani الشباب and not the Saudi
+    one, so a collision computed inside that file finds nothing and the card says `الشباب` in one file and
+    `الشباب السعودي` in the other. The set is decided on the centre and handed to every other lane.
+
+    A qualified row carries the bare name it came from, and that name is what collided; without reading it a
+    centre that has already been qualified reports no shared names at all, which is the self-reflection that made
+    `team_names_qualified.shared_ids` read 0 in the build after the first one.
     """
-    table = load() if table is None else table
-    seen = _names(rows)
+    seen, markers = _scan(rows)
     by_name = {}
-    for tid, names in seen.items():
-        for nm in names:
+    for tid, counts in seen.items():
+        spellings = list(counts)
+        if tid in markers:
+            spellings.append(markers[tid])
+        for nm in spellings:
             by_name.setdefault(fold(nm), set()).add(tid)
     shared = set()
     for ids in by_name.values():
         if len(ids) > 1:
             shared |= ids
+    return shared
+
+
+def plan(rows, table=None, shared=None):
+    """(qualified, unresolved, conflicts): what each id that shares its name should print instead.
+
+    The target is always built from the bare name - the marker when the row was already qualified, the row's own
+    name when it was not - so running this twice on the same rows writes nothing the second time.
+    """
+    table = load() if table is None else table
+    seen, markers = _scan(rows)
+    if shared is None:
+        shared = shared_ids(rows)
+    here = shared & set(seen)
     qualified, unresolved = {}, {}
-    for tid in sorted(shared):
+    for tid in sorted(here):
         cur = max(seen[tid].items(), key=lambda kv: (kv[1], len(kv[0])))[0]
+        base = markers.get(tid) or cur
         entry = table.get(tid)
         entry = entry if isinstance(entry, dict) else {}
         club = (entry.get('club') or '').strip()
         country = (entry.get('country') or '').strip()
-        if club and fold(club) != fold(cur):
+        if club and fold(club) != fold(base):
             qualified[tid] = (club, 'the club page prints this qualified name (%s)' % country
                               if country else 'the club page prints this qualified name')
         elif country in NISBA:
-            qualified[tid] = (cur + ' ' + NISBA[country],
+            qualified[tid] = ((base + ' ' + NISBA[country]).strip(),
                               'generated from the country the club page states (%s)' % country)
         else:
             unresolved[tid] = {'name': cur, 'club': club, 'country': country,
                                'why': 'no qualified club name and no adjective for this country'}
     # a qualifier that still leaves two ids on one name is reported, never published as if it settled it
     after = {}
-    for tid in shared:
+    for tid in here:
         nm = qualified[tid][0] if tid in qualified else unresolved[tid]['name']
         after.setdefault(fold(nm), set()).add(tid)
     conflicts = [{'name': nm, 'ids': sorted(ids)} for nm, ids in sorted(after.items())
@@ -138,9 +173,9 @@ def plan(rows, table=None):
     return qualified, unresolved, conflicts
 
 
-def apply(rows, table=None):
+def apply(rows, table=None, shared=None):
     """Write the qualified name on every row whose team shares its name. Returns the report the file carries."""
-    qualified, unresolved, conflicts = plan(rows, table)
+    qualified, unresolved, conflicts = plan(rows, table, shared)
     changed = 0
     for r in rows or []:
         for idf, nmf in SIDES:

@@ -514,19 +514,66 @@ class EveryValueRecordsItsKey(unittest.TestCase):
 
 class AStoppedRowSaysWhyEachFieldWent(unittest.TestCase):
     """Owner 2026-12-07 (parent): the gate has to tell a correction from a loss. The row carries the reason this
-    build recorded, and the last published values stand."""
+    build recorded, and the last published values stand.
 
-    def test_the_reason_comes_from_this_builds_absence_record(self):
+    Owner 2026-12-08 (parent): `reasons: {referee.country: null}` is not a reason, it is the field name repeated.
+    Every stopped field now says what happened, in words, and names the sources this cycle did read."""
+
+    def test_every_stopped_field_says_what_happened(self):
         prev = {'has': {'coaches': True}, 'probed': True}
         row = b.stopped_row(prev, {'fields': ['coaches', 'stats'], 'reason': 'r'},
-                            {'coaches': 'probed_empty', 'stats': 'not_played'})
+                            {'coaches': 'probed_empty', 'stats': 'not_played'}, reads=['filgoal page'])
         self.assertEqual(row['has'], {'coaches': True})
-        self.assertEqual(row['stopped']['reasons'], {'coaches': 'probed_empty', 'stats': 'not_played'})
         self.assertEqual(row['stopped']['reason'], 'r')
+        for field, text in row['stopped']['reasons'].items():
+            self.assertIsInstance(text, str)
+            self.assertIn('filgoal page', text)
+            self.assertNotEqual(text.strip(), field)
 
-    def test_a_field_with_no_recorded_reason_is_visible_as_none(self):
-        row = b.stopped_row({'has': {}}, {'fields': ['venue']}, {})
-        self.assertIsNone(row['stopped']['reasons']['venue'])
+    def test_a_field_with_no_absence_record_still_says_what_happened(self):
+        row = b.stopped_row({'has': {}}, {'fields': ['venue']}, {}, reads=['lineup file'])
+        text = row['stopped']['reasons']['venue']
+        self.assertIsInstance(text, str)
+        self.assertIn('venue', text)
+        self.assertIn('lineup file', text)
+
+    def test_the_reason_distinguishes_not_read_from_read_and_empty(self):
+        not_read = b.stopped_row({}, {'fields': ['referee.country']}, {'referee': 'not_probed'}, reads=[])
+        read_empty = b.stopped_row({}, {'fields': ['referee.country']}, {'referee': 'probed_empty'}, reads=[])
+        self.assertIn('no page that states', not_read['stopped']['reasons']['referee.country'])
+        self.assertIn('did not carry it', read_empty['stopped']['reasons']['referee.country'])
+
+    def test_a_stopped_row_still_publishes_the_centres_facts(self):
+        # the whole point: a field that cannot be proved does not freeze the status, the score or the kickoff
+        row = b.stopped_row({'has': {}, 'status': 'live', 'score': {'home': 0, 'away': 0}},
+                            {'fields': ['referee.country']}, {'referee': 'not_probed'},
+                            centre_facts={'status': 'finished', 'score': {'home': 1, 'away': 0},
+                                          'kickoff_utc': '2026-12-07T18:15:00Z'})
+        self.assertEqual(row['status'], 'finished')
+        self.assertEqual(row['score'], {'home': 1, 'away': 0})
+        self.assertEqual(row['kickoff_utc'], '2026-12-07T18:15:00Z')
+        self.assertEqual(row['stopped']['fields'], ['referee.country'])
+
+
+class AHeadToHeadMeetingKeepsItsCompetitionLabel(unittest.TestCase):
+    """Owner 2026-12-08 (parent): 28 rows were frozen over an Arabic competition label inside the h2h block. The
+    label is the same meeting and the same league, so it is carried as it was instead of freezing the page."""
+
+    def test_a_meeting_keeps_the_label_the_last_build_published(self):
+        prev = {'h2h': {'matches': [{'utc': 'u1', 'home_ar': 'أ', 'away_ar': 'ب',
+                                     'competition_ar': 'دوري أبطال آسيا'}]}}
+        doc = {'h2h': {'matches': [{'utc': 'u1', 'home_ar': 'أ', 'away_ar': 'ب', 'competition_ar': None}]}}
+        self.assertEqual(b.carry_h2h_labels(doc, prev), 1)
+        row = doc['h2h']['matches'][0]
+        self.assertEqual(row['competition_ar'], 'دوري أبطال آسيا')
+        self.assertTrue(row['competition_ar_carried'])
+
+    def test_a_meeting_the_last_build_did_not_carry_gets_no_label(self):
+        prev = {'h2h': {'matches': [{'utc': 'u2', 'home_ar': 'ج', 'away_ar': 'د',
+                                     'competition_ar': 'دوري'}]}}
+        doc = {'h2h': {'matches': [{'utc': 'u1', 'home_ar': 'أ', 'away_ar': 'ب'}]}}
+        self.assertEqual(b.carry_h2h_labels(doc, prev), 0)
+        self.assertNotIn('competition_ar', doc['h2h']['matches'][0])
 
 
 class AMissingPageH2HFileIsNotZeroMeetings(unittest.TestCase):

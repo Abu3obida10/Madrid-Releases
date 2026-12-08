@@ -260,16 +260,67 @@ def foreign_fields(doc, rec):
     return out
 
 
-def stopped_row(prev_row, stopped, absent):
+def stop_reason(field, absent, reads):
+    """What happened to one stopped field, in words rather than the field's own name.
+
+    Owner 2026-12-08 (parent): `reasons: {referee.country: null}` is not a reason, it is the field name repeated,
+    and a stop that says "null is null" is the silent drop in another costume. The reason names the sources this
+    cycle did read and what they did or did not state.
+    """
+    owner = str(field).split('.')[0]
+    state = (absent or {}).get(owner)
+    read_txt = ', '.join(reads) if reads else 'no source at all'
+    if state == 'no_source':
+        return 'no source can state %s for this fixture this cycle (read: %s)' % (field, read_txt)
+    if state == 'probed_empty':
+        return 'the page that states %s was read this cycle and did not carry it (read: %s)' % (field, read_txt)
+    if state == 'not_probed':
+        return 'no page that states %s was read this cycle (read: %s)' % (field, read_txt)
+    return ('this build rebuilt %s and had no value at this path; the sources read this cycle (%s) do not state '
+            'it' % (owner, read_txt))
+
+
+def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
     """The row that stands when a build cannot restate a published field: the last published row, plus why.
 
     Owner 2026-12-07 (parent): the row says WHY each field went, from this build's own absence record, so a
     gate can tell a correction (absent: not_played) from a loss (a page was read and had nothing). Without the
     reasons every drop looks the same and the gate learns to ignore all of them.
+    Owner 2026-12-08 (parent): a stop holds back the field it cannot prove, not the facts the centre states every
+    cycle. Status, score and kickoff come from the centre and publish even when the row is stopped.
     """
     fields = list((stopped or {}).get('fields') or [])
-    return dict(prev_row or {},
-                stopped=dict(stopped or {}, reasons={f: (absent or {}).get(f) for f in fields}))
+    row = dict(prev_row or {},
+               stopped=dict(stopped or {}, reasons={f: stop_reason(f, absent, reads) for f in fields}))
+    row.update(centre_facts or {})
+    return row
+
+
+def carry_h2h_labels(doc, prev_doc):
+    """A head-to-head meeting keeps the Arabic competition label the last build published for it.
+
+    Owner 2026-12-08 (parent): 28 rows were frozen because a meeting's league had no Arabic name in
+    build_match_h2h_ar.MAP on this cycle, so `h2h.matches.#.competition_ar` went missing and the stop rule held
+    the whole page. The label is not a number that can drift: the same meeting, the same league, the same word.
+    It is carried as it was, and the row says it was carried.
+    """
+    new_rows = (doc.get('h2h') or {}).get('matches') or []
+    old_rows = ((prev_doc or {}).get('h2h') or {}).get('matches') or []
+    if not new_rows or not old_rows:
+        return 0
+    known = {}
+    for r in old_rows:
+        if r.get('competition_ar'):
+            known[(r.get('utc'), r.get('home_ar'), r.get('away_ar'))] = r['competition_ar']
+    carried = 0
+    for r in new_rows:
+        if not r.get('competition_ar'):
+            label = known.get((r.get('utc'), r.get('home_ar'), r.get('away_ar')))
+            if label:
+                r['competition_ar'] = label
+                r['competition_ar_carried'] = True
+                carried += 1
+    return carried
 
 
 NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'renderings', 'has',
@@ -1553,6 +1604,12 @@ def main():
             if _f not in allow:
                 allow.append(_f)
         allow = tuple(allow)
+        reads = [n for n, ok in (('filgoal page', bool(fg)), ('venue/ref page', bool(vr)),
+                                 ('lineup file', bool(lu)), ('365 page', bool(yp)),
+                                 ('probe page', bool(pr))) if ok]
+        centre_facts = {'status': rec.get('status'), 'score': rec.get('score'),
+                        'kickoff_utc': rec.get('kickoff_utc')}
+        _carried_labels = carry_h2h_labels(doc, published_doc(mk))
         stopped, allowed = note_dropped(doc, prev_row, allow=allow)
         # Owner 2026-12-07 (parent): the same rule at any depth, from the file this build replaces.
         stopped = sorted(set(stopped) | set(note_nested(doc, published_doc(mk), allow=allow)))
@@ -1577,8 +1634,16 @@ def main():
         fn_rel = os.path.join(OUT_DIR, slug(mk) + '.json')
         index_rows[mk]['file'] = fn_rel
         if stopped:
-            index_rows[mk] = row_file(stopped_row(prev_row, doc.get('stopped'), doc.get('absent')), fn_rel,
-                                      os.path.exists(os.path.join(ROOT, fn_rel)))
+            # Owner 2026-12-08 (parent): the stopped row publishes the centre's facts. A missing referee country
+            # froze a status, a score and a timestamp that were never in doubt; the field goes, the facts stay.
+            _base = published_doc(mk) or {}
+            _kept = dict(_base) if _base else {k: v for k, v in doc.items() if k not in ('dropped', 'stopped')}
+            _kept.update(centre_facts)
+            _kept['stopped'] = dict(doc.get('stopped') or {},
+                                    reasons={f: stop_reason(f, doc.get('absent'), reads) for f in stopped})
+            docs[mk] = _kept
+            index_rows[mk] = row_file(stopped_row(prev_row, _kept['stopped'], doc.get('absent'), centre_facts,
+                                                  reads), fn_rel, True)
             # The stopped row is the last published one, so its foreign keys are the ones that build recorded. A row
             # published before this field existed says null - "not recorded" - rather than a false "none".
             index_rows[mk].setdefault('key_mismatch', None)
@@ -1590,6 +1655,7 @@ def main():
                 fixed = flag_stats_on_published(mk, published_doc(mk), stats_id_flags,
                                                 (stats_id_flags_doc or {}).get('checked_at_utc'))
                 if fixed:
+                    fixed.update(centre_facts)
                     docs[mk] = fixed
                     index_rows[mk]['stats_flagged'] = {
                         'cited_id': (doc['stats']['flagged'] or {}).get('cited_id'),

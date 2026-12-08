@@ -382,7 +382,16 @@ class ServedSourceHealth(unittest.TestCase):
         read, total = self._channels()
         self.assertEqual(len(self.doc['sources']), total)
         self.assertEqual(read, sum(1 for s in self.doc['sources'] if s.get('ok')))
-        self.assertEqual(self._failed_names(), sorted(s['name'] for s in self.doc['sources'] if not s.get('ok')))
+        # Owner 2026-12-08: `sources` carries one row per channel and the feeds ride in `feed_sources`, while
+        # source_health.failed names both kinds. Comparing the whole failed list against the channel rows alone
+        # made this red for any feed that was down - alaraby_sport answers 301, so it was red on the first run
+        # after the change that split the lists. Compare like with like.
+        failed = self.doc['source_health']['failed']
+        self.assertEqual(sorted(r['name'] for r in failed if r.get('kind') != 'feed'),
+                         sorted(s['name'] for s in self.doc['sources'] if not s.get('ok')))
+        if 'feed_sources' in self.doc:
+            self.assertEqual(sorted(r['name'] for r in failed if r.get('kind') == 'feed'),
+                             sorted(s['name'] for s in self.doc['feed_sources'] if not s.get('ok')))
 
 
 class HealthOneVerdict(unittest.TestCase):

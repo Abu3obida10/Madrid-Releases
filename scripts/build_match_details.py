@@ -36,6 +36,17 @@ def is_owned(ent):
     return bool(ent) and ent.get('source') == OWNED_SOURCE
 
 
+def replaces_owned(ent, key, standard):
+    """Whether an announced sheet this run can see replaces an entry this lane would otherwise leave alone.
+
+    Ownership is "do not downgrade", not "never replace": an entry the 365scores lane wrote is kept unless the
+    entry is only a prediction and this run can see an announced sheet for the same match. Pulled out of the loop
+    so the rule can be tested as a rule - the test that used to cover it grepped this file for a line of source,
+    which broke the moment the line was reformatted and never tested the behaviour it named.
+    """
+    return is_owned(ent) and (ent or {}).get('lineup_type') == 'predicted' and key in standard
+
+
 OWNED_SOURCE = '365scores'  # lineup_type/file entries written by the 365scores lane; this builder refuses to overwrite them
 TEAM_INDEX = 'team_blocks_index.json'
 
@@ -772,7 +783,7 @@ def main():
         # a real team sheet. An announced sheet this run can see replaces a predicted entry; every other 365 entry
         # stays the owner's, which is what this guard is for.
         prev_ent = idx['matches'].get(k)
-        if is_owned(prev_ent) and not ((prev_ent or {}).get('lineup_type') == 'predicted' and k in standard):
+        if is_owned(prev_ent) and not replaces_owned(prev_ent, k, standard):
             kept_owned += 1
             continue
         ent = {'file': None, 'lineup_type': None}
@@ -800,7 +811,7 @@ def main():
         # to drop, and dropping checked_at is how a fresh entry starts claiming to be a fresh read.
         merged = dict(idx['matches'].get(k) or {})
         merged.update(ent)
-        if is_owned(idx['matches'].get(k)) and k in standard:
+        if replaces_owned(idx['matches'].get(k), k, standard):
             # the entry now describes an announced sheet: the prediction's own fields go with the prediction, and the
             # source names the sheet that replaced it rather than the one that predicted it.
             for f in ('source_by_side', 'status_by_side', 'name_script', 'rows', 'read_mode', 'read_age_s'):

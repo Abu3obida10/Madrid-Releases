@@ -7,26 +7,25 @@ is seconds. This test runs the workflow's own step against a bare remote that an
 first attempts: the step must still publish, and it must not go back to rebuilding inside the loop.
 """
 import os
-import re
 import shutil
 import subprocess
+import sys
 import tempfile
-import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'refresh-competition-tables.yml')
+STEP = 'State, check, commit, push'
 BUILT = ('competition_standings.json', 'competition_scorers.json', 'player_names_ar.json')
+
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from workflow_steps import step_script as read_step  # noqa: E402
 
 
 def step_script():
-    text = open(WORKFLOW, encoding='utf-8').read()
-    m = re.search(r'- name: State, check, commit, push\n\s+run: \|\n((?:\s{10,}.*\n|\s*\n)+)', text)
-    if not m:
-        raise AssertionError('the commit-and-push step is not in the workflow in the shape this test reads')
-    lines = [ln[10:] if ln.startswith(' ' * 10) else ln.strip() for ln in m.group(1).splitlines()]
-    return '\n'.join(lines) + '\n'
+    return read_step(WORKFLOW, STEP)
 
 
 def git(cwd, *args):

@@ -41,8 +41,24 @@ class Record(unittest.TestCase):
         self.assertIn("excluded from day lists by its status", text)
         self.assertIn("never by losing its date", text)
 
-    def test_nine_rows_are_recorded(self):
-        self.assertEqual(len(record()["rows"]), 9)
+    def test_the_record_and_the_centre_name_the_same_postponements(self):
+        # Owner 2026-12-08 (parent): this asserted the literal count 9 and went red when a real, sourced
+        # postponement was recorded (Orlando Pirates, a3928eea) - the record was missing the evidence, not the
+        # other way round. A number that has to be edited every time a fixture is postponed is a test that is
+        # wrong again by Friday. The invariant is the thing worth holding:
+        #   * a row the centre publishes as postponed is named in the record, so something says why it is;
+        #   * a row the record names is never published as anything else, so a recorded postponement cannot
+        #     quietly come back as an upcoming fixture.
+        # A record row whose fixture the feed has dropped entirely is not a published lie, so it is not failed
+        # here; the guard's job is what the app serves, not what the record remembers.
+        centre = json.load(open(os.path.join(ROOT, "match_center.json"), encoding="utf-8"))
+        published = {m["match_key"]: m.get("status") for m in centre["matches"]}
+        recorded = {r["match_key"] for r in record()["rows"]}
+        postponed = {k for k, status in published.items() if status == "postponed"}
+        self.assertEqual(sorted(postponed - recorded), [],
+                         "the centre publishes a postponed row that the record does not name: nothing says why")
+        self.assertEqual(sorted(k for k in recorded if k in published and published[k] != "postponed"), [],
+                         "the record names a fixture the centre still publishes as an upcoming match")
 
     def test_the_two_older_postponed_rows_are_named_too(self):
         keys = {r["match_key"] for r in record()["rows"]}

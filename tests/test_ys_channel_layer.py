@@ -13,6 +13,7 @@ contract the parent set on 2026-12-06 01:49Z:
 No network, no published files: every case builds a temp tree and points MR_ROOT at it.
 """
 import contextlib
+import datetime as dt
 import io
 import json
 import os
@@ -23,7 +24,16 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
 import ys_channel_layer as yl  # noqa: E402
 
-KICK = '2026-12-06T13:30:00Z'
+# Owner 2026-12-08 (parent): these fixtures were pinned to 2026-12-06, and apply_layer drops every layer row whose
+# kickoff is more than STALE_H (30) hours old before it writes the file. So the four tests that read the layer back
+# went red on their own at 2026-12-07 21:30 Cairo with nobody touching the code - a test with an expiry date on it.
+# The kickoffs are relative to now: what these tests are about is the join, and the date was never the subject.
+BASE = dt.datetime.now(dt.timezone.utc).replace(minute=30, second=0, microsecond=0) + dt.timedelta(hours=3)
+KICK = BASE.strftime('%Y-%m-%dT%H:%M:%SZ')
+DAY, HM = BASE.strftime('%Y-%m-%d'), BASE.strftime('%H:%M')
+LATER = BASE + dt.timedelta(hours=2, minutes=30)
+KICK2 = LATER.strftime('%Y-%m-%dT%H:%M:%SZ')
+DAY2, HM2 = LATER.strftime('%Y-%m-%d'), LATER.strftime('%H:%M')
 
 
 def row(key, legacy, home, away, comp='الدوري الهولندي', kick=KICK, pairs=None):
@@ -76,13 +86,13 @@ class Join(unittest.TestCase):
         return dict(zip(['key', 'legacy', 'fixture', 'names', 'missed'], nums))
 
     def test_legacy_join_rewrites_the_key_and_the_next_cycle_joins_by_key(self):
-        pub = {'matches': [row('2026-12-06|13:30|n:اياكس|ys:9908',
-                               ['2026-12-06|13:30|ajax|utrecht'], 'اياكس', 'أوتريخت')]}
-        layer = {'schema': 1, 'matches': [rec('2026-12-06|13:30|ajax|utrecht', 'اياكس', 'أوتريخت')]}
+        pub = {'matches': [row('%s|%s|n:اياكس|ys:9908' % (DAY, HM),
+                               ['%s|%s|ajax|utrecht' % (DAY, HM)], 'اياكس', 'أوتريخت')]}
+        layer = {'schema': 1, 'matches': [rec('%s|%s|ajax|utrecht' % (DAY, HM), 'اياكس', 'أوتريخت')]}
         out, saved = self.run_apply(pub, layer)
         self.assertEqual(self.counts(out)['legacy'], 1)
-        self.assertEqual(saved['matches'][0]['match_key'], '2026-12-06|13:30|n:اياكس|ys:9908')
-        self.assertIn('2026-12-06|13:30|ajax|utrecht', saved['matches'][0]['key_history'])
+        self.assertEqual(saved['matches'][0]['match_key'], '%s|%s|n:اياكس|ys:9908' % (DAY, HM))
+        self.assertIn('%s|%s|ajax|utrecht' % (DAY, HM), saved['matches'][0]['key_history'])
         # second cycle on the same tree: the migrated key is the primary path, legacy is not used
         out2, _ = self.run_apply(pub, saved)
         c = self.counts(out2)
@@ -95,14 +105,14 @@ class Join(unittest.TestCase):
         self.assertIn('KEY JOIN FAILED', out)
 
     def test_close_names_accepts_one_candidate_and_writes_it_down(self):
-        pub = {'matches': [row('2026-12-06|16:00|n:كولمبيسبورتيف|n:سيمبا', [], 'كولمبي سبورتيف', 'سيمبا',
-                               comp='دوري أبطال أفريقيا', kick='2026-12-06T16:00:00Z')]}
-        layer = {'schema': 1, 'matches': [rec('2026-12-06|16:00|colombe|simba', 'كولومب سبورتيف', 'سيمبا',
-                                              comp='دوري أبطال أفريقيا', kick='2026-12-06T16:00:00Z',
+        pub = {'matches': [row('%s|%s|n:كولمبيسبورتيف|n:سيمبا' % (DAY2, HM2), [], 'كولمبي سبورتيف', 'سيمبا',
+                               comp='دوري أبطال أفريقيا', kick=KICK2)]}
+        layer = {'schema': 1, 'matches': [rec('%s|%s|colombe|simba' % (DAY2, HM2), 'كولومب سبورتيف', 'سيمبا',
+                                              comp='دوري أبطال أفريقيا', kick=KICK2,
                                               channel='beIN Xtra 3')]}
         out, saved = self.run_apply(pub, layer)
         self.assertEqual(self.counts(out)['names'], 1)
-        self.assertEqual(saved['matches'][0]['match_key'], '2026-12-06|16:00|n:كولمبيسبورتيف|n:سيمبا')
+        self.assertEqual(saved['matches'][0]['match_key'], '%s|%s|n:كولمبيسبورتيف|n:سيمبا' % (DAY2, HM2))
         with open(os.path.join(self.root, 'pipeline', 'ys_name_match_log.json'), encoding='utf8') as f:
             log = json.load(f)
         self.assertEqual(len(log['matches']), 1)
@@ -111,21 +121,21 @@ class Join(unittest.TestCase):
     def test_two_close_candidates_reject_the_row(self):
         # nine fixtures share 16:00Z; when more than one is within the ratio the row stays unjoined
         pub = {'matches': [
-            row('2026-12-06|16:00|a', [], 'كولمبي سبورتيف', 'سيمبا', comp='دوري أبطال أفريقيا', kick='2026-12-06T16:00:00Z'),
-            row('2026-12-06|16:00|b', [], 'كولومبيا سبورتيف', 'سيمبا', comp='دوري أبطال أفريقيا', kick='2026-12-06T16:00:00Z')]}
-        layer = {'schema': 1, 'matches': [rec('2026-12-06|16:00|colombe|simba', 'كولومب سبورتيف', 'سيمبا',
-                                              comp='دوري أبطال أفريقيا', kick='2026-12-06T16:00:00Z')]}
+            row('%s|%s|a' % (DAY2, HM2), [], 'كولمبي سبورتيف', 'سيمبا', comp='دوري أبطال أفريقيا', kick=KICK2),
+            row('%s|%s|b' % (DAY2, HM2), [], 'كولومبيا سبورتيف', 'سيمبا', comp='دوري أبطال أفريقيا', kick=KICK2)]}
+        layer = {'schema': 1, 'matches': [rec('%s|%s|colombe|simba' % (DAY2, HM2), 'كولومب سبورتيف', 'سيمبا',
+                                              comp='دوري أبطال أفريقيا', kick=KICK2)]}
         out, saved = self.run_apply(pub, layer)
         c = self.counts(out)
         self.assertEqual((c['names'], c['missed']), (0, 1))
-        self.assertEqual(saved['matches'][0]['match_key'], '2026-12-06|16:00|colombe|simba')
+        self.assertEqual(saved['matches'][0]['match_key'], '%s|%s|colombe|simba' % (DAY2, HM2))
 
     def test_the_same_ysscores_page_twice_is_one_row(self):
         # the key moved between two fetches of the same page, so the layer holds the fixture twice with the
         # names spelled differently; after the collapse neither copy is left behind as an unmatched row
-        pub = {'matches': [row('2026-12-06|13:30|n:اياكس|ys:9908', [], 'اياكس', 'أوتريخت')]}
-        a = rec('2026-12-06|13:30|n:اياكس|ys:9908', 'اياكس', 'أوتريخت')
-        b = rec('2026-12-06|13:30|ajax-amsterdam|fc-utrecht', 'أياكس أمستردام', 'أوترخت')
+        pub = {'matches': [row('%s|%s|n:اياكس|ys:9908' % (DAY, HM), [], 'اياكس', 'أوتريخت')]}
+        a = rec('%s|%s|n:اياكس|ys:9908' % (DAY, HM), 'اياكس', 'أوتريخت')
+        b = rec('%s|%s|ajax-amsterdam|fc-utrecht' % (DAY, HM), 'أياكس أمستردام', 'أوترخت')
         a['ys_match_id'] = b['ys_match_id'] = 'x900'
         out, saved = self.run_apply(pub, {'schema': 1, 'matches': [a, b]})
         c = self.counts(out)
@@ -133,9 +143,9 @@ class Join(unittest.TestCase):
         self.assertEqual((c['key'], c['missed']), (1, 0))
 
     def test_a_different_competition_blocks_the_name_rule(self):
-        pub = {'matches': [row('k1', [], 'كولمبي سبورتيف', 'سيمبا', comp='دوري آخر', kick='2026-12-06T16:00:00Z')]}
+        pub = {'matches': [row('k1', [], 'كولمبي سبورتيف', 'سيمبا', comp='دوري آخر', kick=KICK2)]}
         layer = {'schema': 1, 'matches': [rec('old', 'كولومب سبورتيف', 'سيمبا',
-                                              comp='دوري أبطال أفريقيا', kick='2026-12-06T16:00:00Z')]}
+                                              comp='دوري أبطال أفريقيا', kick=KICK2)]}
         out, _ = self.run_apply(pub, layer)
         self.assertEqual(self.counts(out)['missed'], 1)
 
@@ -143,13 +153,13 @@ class Join(unittest.TestCase):
         # 2026-12-06: two rows were published with channel "المعلق" and the broadcaster as their commentator.
         # The heading pair is a parse artefact, not a second source, so it is dropped rather than kept as a
         # conflicting pair, and the corrected layer value takes its place.
-        pub = {'matches': [row('2026-12-06|16:00|ys:9752|ys:357274', [], 'طرابزون سبور', 'تشوروم',
-                               comp='الدوري التركي', kick='2026-12-06T16:00:00Z',
+        pub = {'matches': [row('%s|%s|ys:9752|ys:357274' % (DAY2, HM2), [], 'طرابزون سبور', 'تشوروم',
+                               comp='الدوري التركي', kick=KICK2,
                                pairs=[{'channel': 'المعلق', 'commentator': 'بي إن سبورت 6'}])]}
         pub['matches'][0]['channel'] = 'المعلق'
         pub['matches'][0]['commentator_ar'] = 'بي إن سبورت 6'
-        rec_ = rec('2026-12-06|16:00|ys:9752|ys:357274', 'طرابزون سبور', 'تشوروم',
-                   comp='الدوري التركي', kick='2026-12-06T16:00:00Z', channel='بي إن سبورت 6')
+        rec_ = rec('%s|%s|ys:9752|ys:357274' % (DAY2, HM2), 'طرابزون سبور', 'تشوروم',
+                   comp='الدوري التركي', kick=KICK2, channel='بي إن سبورت 6')
         rec_['commentator'] = 'عبدالله الغامدي'
         out, _saved = self.run_apply(pub, {'schema': 1, 'matches': [rec_]})
         self.assertIn('page headings purged', out)
@@ -165,16 +175,16 @@ class Join(unittest.TestCase):
         # Owner 2026-12-07 (parent): the pair took a commentator only into an empty field, so the first name the
         # page gave was the name it kept. The page is asked again every build, and the name it replaces stays
         # visible on the pair.
-        key = '2026-12-06|16:00|ys:9752|ys:357274'
+        key = '%s|%s|ys:9752|ys:357274' % (DAY2, HM2)
         pub = {'matches': [row(key, [], 'طرابزون سبور', 'تشوروم', comp='الدوري التركي',
-                               kick='2026-12-06T16:00:00Z',
+                               kick=KICK2,
                                pairs=[{'channel': 'دبي الرياضية 1', 'commentator': 'اسم قديم',
                                        'commentator_source': 'ysscores'}])]}
         pub['matches'][0]['channel'] = 'دبي الرياضية 1'
         pub['matches'][0]['commentator_ar'] = 'اسم قديم'
         pub['matches'][0]['commentator_ar_source'] = 'ysscores'
         rec_ = rec(key, 'طرابزون سبور', 'تشوروم', comp='الدوري التركي',
-                   kick='2026-12-06T16:00:00Z', channel='دبي الرياضية 1')
+                   kick=KICK2, channel='دبي الرياضية 1')
         rec_['commentator'] = 'اسم جديد'
         self.run_apply(pub, {'schema': 1, 'matches': [rec_]})
         with open(os.path.join(self.root, 'match_channels.json'), encoding='utf8') as f:

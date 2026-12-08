@@ -7,16 +7,12 @@
 #
 # Form: the unittest id, `tests.<module>.<Class>.<test>`, one per line.
 
-# Shape tests for the publish loops in three workflows. The steps still publish through a replay loop rather than
-# the rebase the tests describe; owner of those steps has not moved them yet.
-tests.test_competition_tables_push_loop.CompetitionTablesPushLoop.test_the_loop_does_not_rebuild_the_files_it_is_racing_to_publish
-tests.test_competition_tables_push_loop.CompetitionTablesPushLoop.test_the_step_publishes_through_a_remote_that_keeps_moving
-tests.test_details_push_loop.DetailsPushLoop.test_the_loop_does_not_read_the_sources_again
-
-# A 6-2 fixture whose source printed two goals twice. Fixed at the source in the scorers builder (v6, 2026-12-08);
-# until that file is rebuilt, the published rows still carry the copies and this test is right to fail.
-tests.test_match_scorers.PublishedFile.test_one_goal_is_never_listed_twice
-
-# The channels lane's ys join, from the same page arriving twice in one cycle.
-tests.test_ys_channel_layer.Join.test_legacy_join_rewrites_the_key_and_the_next_cycle_joins_by_key
-tests.test_ys_channel_layer.Join.test_the_same_ysscores_page_twice_is_one_row
+# Owner 2026-12-08: the six entries that used to sit here are gone because the tests pass now, not because anyone
+# stopped running them.
+#  * the two publish-loop shape tests and the details one died inside their own step extraction when a freshness
+#    guard put an `if:` between `- name:` and `run:`. tests/workflow_steps.py reads the step by name, so they
+#    reach their assertions again, and the details one now asserts the rebuild the loop is supposed to do.
+#  * the two ys join tests were pinned to a 2026-12-06 kickoff and went red on their own when the layer's 30-hour
+#    purge reached them. The fixtures are relative to now.
+#  * the scorers row: the builder fix landed and the published file has been rebuilt, so the test passes on the
+#    current tree. If the copies come back, that is a new failure and this file must not be hiding it.

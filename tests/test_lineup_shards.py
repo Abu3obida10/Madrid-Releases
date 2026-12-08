@@ -222,8 +222,25 @@ class OwnershipTest(unittest.TestCase):
         self.assertTrue(D.is_owned({'lineup_type': 'predicted', 'source': '365scores'}))
         self.assertFalse(D.is_owned({'lineup_type': 'standard', 'file': 'lineups/x.json'}))
         self.assertFalse(D.is_owned(None))
-        src = open(os.path.join(ROOT, 'scripts', 'build_match_details.py')).read()
-        self.assertIn("if is_owned(idx['matches'].get(k)):", src)
+
+    def test_an_announced_sheet_replaces_a_prediction_and_nothing_else(self):
+        # Owner 2026-12-08 (parent): this used to grep build_match_details.py for a line of source. A grep breaks
+        # whenever anyone reformats the file and never tested the rule it named - it went red on e1c5ae2c, a change
+        # that kept the rule and reworded it. The rule, tested as behaviour: an entry the 365 lane owns is kept
+        # unless it is only a prediction and this run can see an announced sheet for the same match.
+        predicted = {'lineup_type': 'predicted', 'source': '365scores', 'checked_at': '2026-12-07T15:08:00Z'}
+        announced = {'lineup_type': 'standard', 'file': 'lineups/x.json', 'source': '365scores'}
+        k = '2026-12-07|17:30|venezia|sassuolo'
+        # a FotMob cycle that carries no announced sheet leaves the owner's entry exactly as it is
+        self.assertFalse(D.replaces_owned(predicted, k, {}))
+        self.assertFalse(D.replaces_owned(announced, k, {}))
+        # an announced sheet this run can see replaces a prediction: the Venezia-Sassuolo row, 2026-12-07 17:30
+        self.assertTrue(D.replaces_owned(predicted, k, {k}))
+        # a standard entry the 365 lane wrote is never replaced, sheet or no sheet
+        self.assertFalse(D.replaces_owned(announced, k, {k}))
+        # an entry nobody owns is not a replacement decision at all
+        self.assertFalse(D.replaces_owned(None, k, {k}))
+        self.assertFalse(D.replaces_owned({'lineup_type': 'standard'}, k, {k}))
 
 
 class NoRestampTest(unittest.TestCase):

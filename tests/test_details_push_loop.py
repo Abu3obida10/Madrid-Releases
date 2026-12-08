@@ -7,9 +7,9 @@ step against a bare remote another lane pushes to: it must publish, and it must 
 sources inside the loop, which is what makes a lost race cost a whole cycle.
 """
 import os
-import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -19,16 +19,17 @@ WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'refresh-match-details.yml
 STEP = 'Read filgoal pages, rebuild the deep dataset, commit'
 BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json', 'lineups_20261207.json')
 STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py', 'build_lineups_day.py')
+# the reads that cost a cycle, and the rebuilds that are cheap and must happen on the new base
+READS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py')
+REBUILDS = ('index_lineups_window.py', 'build_lineups_day.py')
+
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from workflow_steps import step_script as read_step  # noqa: E402
 
 
 def step_script():
-    text = open(WORKFLOW, encoding='utf-8').read()
-    pat = r'- name: %s\n\s+run: \|\n((?:\s{10,}.*\n|\s*\n)+)' % re.escape(STEP)
-    m = re.search(pat, text)
-    if not m:
-        raise AssertionError('the commit-and-push step is not in the workflow in the shape this test reads')
-    lines = [ln[10:] if ln.startswith(' ' * 10) else ln.strip() for ln in m.group(1).splitlines()]
-    return '\n'.join(lines) + '\n'
+    return read_step(WORKFLOW, STEP)
 
 
 def git(cwd, *args):
@@ -110,9 +111,17 @@ class DetailsPushLoop(unittest.TestCase):
     def test_the_loop_does_not_read_the_sources_again(self):
         body = step_script()
         loop = body[body.index('for i in'):]
-        for name in STUBS:
+        # Owner 2026-12-08 (parent): the loop must not go back to the sources - that read is the slow part, and
+        # rebuilding it inside the loop is the whole cycle this fix exists to save. It must rebuild the index and
+        # the day shards: 9ebb6930 put those inside the loop on purpose, because lineups_index.json must not be
+        # restored from an older base, which would replace the publisher's entries, its aggregate fields and its
+        # checked_at values. This test asserted the opposite until the loop changed under it.
+        for name in READS:
             self.assertNotIn(name, loop, 'the loop re-reads the sources: %s is the slow part, and rebuilding it '
                                          'inside the loop is the whole cycle this fix exists to save' % name)
+        for name in REBUILDS:
+            self.assertIn(name, loop, 'the loop must rebuild %s on the new base: it is cheap, and restoring a copy '
+                                      'built from an older base would replace the publisher entries' % name)
         self.assertIn('git reset', loop, 'the loop must move onto the new base, not merge into it')
         self.assertIn('cp -r /tmp/keep', loop, 'the loop must put the built files back on the new base')
 

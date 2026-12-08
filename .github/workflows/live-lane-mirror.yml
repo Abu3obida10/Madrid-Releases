@@ -52,7 +52,7 @@ jobs:
             # own window alone (29 rows over 272 published) and the shrink guard refused it - correctly. The flag
             # carries the published rows the run did not read, and a 62-second pace made one round half an hour;
             # the parent set 2 seconds, one request at a time, stop on the first 429/403/401.
-            python3 scripts/live_job.py --max-pages 40 --pause 2 --merge-published || echo "::error::the fallback live_job also failed"
+            python3 scripts/live_job.py --max-pages 40 --pause 2 --merge-published --read-error "worker lane unreadable" || echo "::error::the fallback live_job also failed"
           fi
           python3 scripts/mirror_exit.py "$rc"
       - name: A stale live_ticks.json fails the run, live match or not

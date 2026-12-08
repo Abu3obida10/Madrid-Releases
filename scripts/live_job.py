@@ -194,7 +194,7 @@ TICK_STATUS = {'finished': 'FT', 'live': 'LIVE', 'not_started': 'NS', 'postponed
 TICK_TEXT = {'FT': 'Ended', 'LIVE': 'Live', 'NS': 'Not started', 'POSTPONED': 'Postponed'}
 
 
-def write_ticks(rows, now):
+def write_ticks(rows, now, read_error=None):
     """Publish live_ticks.json from the rows this run read, merged over the published map.
 
     Owner 2026-12-08 (parent): the app reads live_ticks.json for the live state and never reads match_live.json, and
@@ -208,8 +208,12 @@ def write_ticks(rows, now):
     matches = {k: v for k, v in (prev.get('matches') or {}).items() if TICK_KEY.match(str(k))}
     touched = 0
     for r in rows:
-        key = r.get('canon') or r.get('match_key')
-        if not key or not TICK_KEY.match(str(key)):
+        # 2026-12-08 (owner): canon is the ISO form (2026-12-08T15:00:00Z|ys:a|ys:b) since 4e77ac2c, and TICK_KEY
+        # only accepts the tick form (2026-12-08|15:00|ys:a|ys:b). Taking canon first skipped EVERY row: fed the 352
+        # published rows this loop touched 0 and the tick map stayed frozen at its 11:07:23Z body while the header
+        # moved. The first shape that is a tick key wins, match_key before canon.
+        key = next((k for k in (r.get('match_key'), r.get('canon')) if k and TICK_KEY.match(str(k))), None)
+        if not key:
             continue
         e = dict(matches.get(key) or {})
         status = TICK_STATUS.get((r.get('status') or '').strip().lower())
@@ -244,11 +248,22 @@ def write_ticks(rows, now):
     if now.tzinfo is None:
         now = now.replace(tzinfo=dt.timezone.utc)
     polled = stamp if rows else prev.get('last_poll_utc')
-    polled_at = lane_utc(polled)
-    age = None if polled_at is None else max(0, int((now - polled_at).total_seconds()))
+    # 2026-12-08 (owner): generated_utc is when these bytes were built, not when this run wrote them. It was set to
+    # the write instant on every publish, so age_s came out 0 by construction and lane_state could only ever say
+    # live: at 13:25Z the served file claimed generated_utc 13:25:04Z, age_s 0 and lane_state live over a matches
+    # map byte-identical to the 11:07:23Z one. The stamp now moves only when this run changed a row; every other
+    # run carries the published one and reports the real age, so a frozen file says it is frozen.
+    # 2026-12-08 (owner, this cycle): when this run read nothing, the age is measured from the published stamp -
+    # generated_utc first, then the published poll time - and it is None when the file carries neither, because a
+    # file with no poll behind it has no age to report. Falling back to the write instant there would put age_s 0
+    # on a file nobody polled, which is the claim this change exists to remove. generated_utc still gets the
+    # write instant so the field itself is never null.
+    built = stamp if touched else (prev.get('generated_utc') or prev.get('last_poll_utc'))
+    built_at = lane_utc(built)
+    age = None if built_at is None else max(0, int((now - built_at).total_seconds()))
     doc = {'schema': prev.get('schema') or 1,
            'build': prev.get('build') or 'live_job',
-           'generated_utc': stamp,
+           'generated_utc': built or stamp,
            'served_at_utc': stamp,
            'served_from': 'repo',
            'age_s': age,
@@ -256,6 +271,7 @@ def write_ticks(rows, now):
            'last_poll_utc': polled,
            'paused': False,
            'lane_state': 'stale' if (age is None or age > LANE_STALE_S) else 'live',
+           'last_read_error': None if rows else (read_error or prev.get('last_read_error')),
            'source_degraded': [],
            'matches': matches,
            'ticks_keys': keys,
@@ -266,7 +282,7 @@ def write_ticks(rows, now):
 
 
 def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_live=False,
-        allow_shrink=False, merge_published=False):
+        allow_shrink=False, merge_published=False, read_error=None):
     feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
     lp = os.path.join(ROOT, 'match_live.json')
     old = {r['ys_match_id']: r for r in load(lp).get('rows', [])} if os.path.exists(lp) else {}
@@ -409,7 +425,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         # Owner 2026-12-08 (parent): the same rows are published as the tick map, because the app reads
         # live_ticks.json and not match_live.json. A skipped run leaves both files alone: its rows are the ones
         # already published, and a fresh generated_utc over old state would read as a live file that is not one.
-        print('live_ticks rows touched:', write_ticks(out['rows'], now))
+        print('live_ticks rows touched:', write_ticks(out['rows'], now, read_error=read_error))
     # ys_cards.json: fill stadium/referee only where a page printed them; create the row when it is missing. Other rows untouched.
     by_id = {str(r.get('id')): r for r in cards['rows']}
     changed = 0
@@ -438,6 +454,8 @@ if __name__ == '__main__':
     ap.add_argument('--max-pages', type=int, default=40)
     ap.add_argument('--pause', type=float, default=62.0)
     ap.add_argument('--now')
+    ap.add_argument('--read-error', default=None,
+                    help='why the lane could not be read this run; carried into live_ticks.json')
     ap.add_argument('--offline', action='store_true')
     ap.add_argument('--skip-match-live', action='store_true')
     ap.add_argument('--merge-published', action='store_true',
@@ -447,6 +465,7 @@ if __name__ == '__main__':
     a = ap.parse_args()
     now = parse_iso(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
     res = run(now, a.max_pages, a.pause, a.offline, skip_match_live=a.skip_match_live, allow_shrink=a.allow_shrink,
+                read_error=a.read_error,
               merge_published=a.merge_published)
     print(json.dumps(res, ensure_ascii=False))
     if res.get('refused'):

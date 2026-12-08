@@ -173,7 +173,10 @@ class WriteTicksNeverDeclaresAnAge(unittest.TestCase):
         json.dump(doc, open(self.L.TICKS, 'w'))
 
     def test_a_run_that_read_rows_is_live_at_zero(self):
-        self.L.write_ticks([{'canon': 'k', 'status': 'live', 'minute': "12'", 'score_home': 1, 'score_away': 0}], NOW)
+        # the row carries a key TICK_KEY accepts: with `canon: 'k'` the tick was dropped as unkeyable, so this
+        # fixture was measuring an idle run, not a run that read rows.
+        self.L.write_ticks([{'match_key': '2026-12-08|20:15|ys:9780|ys:8348', 'status': 'live', 'minute': "12'",
+                             'score_home': 1, 'score_away': 0}], NOW)
         on_disk = json.load(open(self.L.TICKS))
         self.assertEqual(on_disk['age_s'], 0)
         self.assertEqual(on_disk['lane_state'], 'live')

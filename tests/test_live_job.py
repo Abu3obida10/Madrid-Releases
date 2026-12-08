@@ -105,3 +105,87 @@ class RowKeyShape(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TicksHeader(unittest.TestCase):
+    """2026-12-08 (owner): the header states the age of the content, not the age of the write.
+
+    At 13:25Z the served live_ticks.json said generated_utc 13:25:04Z, served_at_utc the same instant, age_s 0 and
+    lane_state live over a matches map byte-identical to the 11:07:23Z document, because generated_utc was set to the
+    run's own instant on every publish. A file that grades itself fresh is the defect: the app reads generated_utc
+    and tells the user the score is current.
+    """
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self._ticks = L.TICKS
+        L.TICKS = os.path.join(self.d, 'live_ticks.json')
+        self.prev = {'schema': 1, 'build': 'v109', 'generated_utc': '2026-12-08T11:07:23.173Z',
+                     'served_at_utc': '2026-12-08T11:07:23.704Z', 'last_poll_utc': '2026-12-08T11:07:23.173Z',
+                     'age_s': 1, 'paused': False,
+                     'matches': {'2026-12-08|11:00|ys:1|ys:2': {'status': 'FT', 'home_goals': 1, 'away_goals': 0}}}
+        L.dump(L.TICKS, self.prev)
+
+    def tearDown(self):
+        L.TICKS = self._ticks
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def test_no_rows_carries_the_build_stamp_and_reports_the_real_age(self):
+        L.write_ticks([], dt.datetime(2026, 12, 8, 13, 25, 4, tzinfo=dt.timezone.utc))
+        doc = L.load(L.TICKS)
+        self.assertEqual(doc['generated_utc'], '2026-12-08T11:07:23.173Z')
+        self.assertEqual(doc['served_at_utc'], '2026-12-08T13:25:04.000Z')
+        self.assertEqual(doc['age_s'], 8260)
+        self.assertEqual(doc['lane_state'], 'stale')
+        self.assertEqual(doc['matches'], self.prev['matches'])
+
+    def test_a_row_this_run_changed_moves_the_stamp(self):
+        L.write_ticks([{'canon': '2026-12-08|11:00|ys:1|ys:2', 'status': 'live', 'minute': '45',
+                        'score_home': 2, 'score_away': 0}],
+                      dt.datetime(2026, 12, 8, 13, 25, 4, tzinfo=dt.timezone.utc))
+        doc = L.load(L.TICKS)
+        self.assertEqual(doc['generated_utc'], '2026-12-08T13:25:04.000Z')
+        self.assertEqual(doc['age_s'], 0)
+        self.assertEqual(doc['lane_state'], 'live')
+
+    def test_an_idle_merge_leaves_the_stamp_alone_and_goes_stale(self):
+        rows = [{'canon': '2026-12-08|11:00|ys:1|ys:2', 'status': 'finished',
+                 'score_home': 1, 'score_away': 0}]
+        L.write_ticks(rows, dt.datetime(2026, 12, 8, 13, 25, 4, tzinfo=dt.timezone.utc))
+        first = L.load(L.TICKS)['generated_utc']
+        L.write_ticks(rows, dt.datetime(2026, 12, 8, 13, 31, 4, tzinfo=dt.timezone.utc))
+        doc = L.load(L.TICKS)
+        self.assertEqual(doc['generated_utc'], first)
+        self.assertEqual(doc['age_s'], 360)
+        self.assertEqual(doc['lane_state'], 'stale')
+
+    def test_the_read_error_is_recorded_and_cleared_by_a_read(self):
+        L.write_ticks([], dt.datetime(2026, 12, 8, 13, 25, 4, tzinfo=dt.timezone.utc),
+                      read_error='worker lane unreadable: HTTP Error 429')
+        self.assertEqual(L.load(L.TICKS)['last_read_error'], 'worker lane unreadable: HTTP Error 429')
+        L.write_ticks([], dt.datetime(2026, 12, 8, 13, 25, 34, tzinfo=dt.timezone.utc))
+        self.assertEqual(L.load(L.TICKS)['last_read_error'], 'worker lane unreadable: HTTP Error 429')
+        L.write_ticks([{'canon': '2026-12-08|11:00|ys:1|ys:2', 'status': 'live', 'minute': '46',
+                        'score_home': 2, 'score_away': 0}],
+                      dt.datetime(2026, 12, 8, 13, 26, 4, tzinfo=dt.timezone.utc), read_error='stale text')
+        self.assertIsNone(L.load(L.TICKS)['last_read_error'])
+
+    def test_a_row_whose_canon_is_the_iso_form_still_lands_in_the_map(self):
+        """2026-12-08 (owner): canon is ISO since 4e77ac2c, TICK_KEY wants the tick form.
+
+        Taking canon first skipped every row, so the fallback wrote a tick map with no keys in it and the header
+        moved over a body that could not change. The tick form is chosen from whichever field carries it.
+        """
+        L.write_ticks([{'canon': '2026-12-08T15:00:00Z|ys:101747|ys:205190',
+                        'match_key': '2026-12-08|15:00|ys:101747|ys:205190',
+                        'status': 'not_started'}],
+                      dt.datetime(2026, 12, 8, 13, 40, 4, tzinfo=dt.timezone.utc))
+        doc = L.load(L.TICKS)
+        self.assertIn('2026-12-08|15:00|ys:101747|ys:205190', doc['matches'])
+        self.assertEqual(doc['matches']['2026-12-08|15:00|ys:101747|ys:205190']['status'], 'NS')
+        self.assertEqual(doc['lane_state'], 'live')
+
+    def test_a_row_with_no_tick_shaped_key_is_skipped(self):
+        L.write_ticks([{'canon': '2026-12-08T15:00:00Z|ys:1|ys:2'}],
+                      dt.datetime(2026, 12, 8, 13, 40, 4, tzinfo=dt.timezone.utc))
+        self.assertEqual(sorted(L.load(L.TICKS)['matches']), ['2026-12-08|11:00|ys:1|ys:2'])

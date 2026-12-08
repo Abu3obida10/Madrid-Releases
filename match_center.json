@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T12:52:10Z",
+ "updated_at": "2026-12-08T13:07:13Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -40489,8 +40489,49 @@
    "kickoff_source_kind": "own_read",
    "kickoff_source": "https://www.ysscores.com/ar/match/5795527/x",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
-   "scorers_state": "needs_review",
-   "goals_state": "missing"
+   "scorers_state": "parsed",
+   "scorers": {
+    "home": [
+     {
+      "player": "آدم وارتون",
+      "minute": 90,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/6081695348411.png",
+      "state": "single_source_ysscores"
+     },
+     {
+      "player": "يورغن ستراند لارسن",
+      "minute": 90,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/3421690285272.png",
+      "state": "single_source_ysscores"
+     }
+    ],
+    "away": [
+     {
+      "player": "أوليفر مكبورني",
+      "minute": 38,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/9091690117425.png",
+      "state": "single_source_ysscores"
+     },
+     {
+      "player": "سوربا توماس",
+      "minute": 48,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/5511695609704.png",
+      "state": "single_source_ysscores"
+     },
+     {
+      "player": "ريغان سلاتر",
+      "minute": 80,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/4341695595027.png",
+      "state": "single_source_ysscores"
+     }
+    ]
+   },
+   "goals_state": "recorded"
   },
   {
    "match_key": "2026-11-29|14:05|ys:9879|ys:8678",
@@ -143622,10 +143663,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T12:52:10Z",
+ "updated": "2026-12-08T13:07:13Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T12:52:10Z",
+  "decided_at": "2026-12-08T13:07:13Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,

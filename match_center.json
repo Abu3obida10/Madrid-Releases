@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T06:52:12Z",
+ "updated_at": "2026-12-08T06:55:24Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -121,7 +121,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 9067,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "بريميرو دي أغوستو",
    "name_correction_notes": [
     {
@@ -131,7 +130,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|10:00|ys:8699|ys:614354",
@@ -309,7 +310,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6547,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|10:00|ys:109373|ys:198616",
@@ -472,7 +474,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6547,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|10:00|ys:4688|ys:6454",
@@ -621,7 +624,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6547,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|12:15|ys:4177|ys:421346",
@@ -771,7 +775,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6412,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|12:15|ys:165243|ys:8542",
@@ -921,7 +926,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6412,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|12:15|ys:165228|ys:133900",
@@ -1037,7 +1043,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6412,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|12:30|ys:5972|ys:1068865",
@@ -1192,7 +1199,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6397,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "السنغال",
    "name_correction_notes": [
     {
@@ -1202,7 +1208,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|12:30|ys:685307|ys:2464951",
@@ -1376,7 +1384,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6397,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "مالي",
    "name_correction_notes": [
     {
@@ -1386,7 +1393,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|13:00|ys:5974|ys:78792",
@@ -1542,7 +1551,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6367,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "اليابان",
    "name_correction_notes": [
     {
@@ -1552,7 +1560,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|13:30|ys:6593|ys:5966",
@@ -1732,7 +1742,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6337,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|14:30|ys:201142|ys:265236",
@@ -1888,7 +1899,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6277,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "اليونان",
    "name_correction_notes": [
     {
@@ -1898,7 +1908,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|15:00|ys:687954|ys:205189",
@@ -2051,7 +2063,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6247,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "البنك الأهلي",
    "name_correction_notes": [
     {
@@ -2061,7 +2072,9 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|15:00|ys:1763776|ys:78797",
@@ -2223,7 +2236,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6247,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|15:30|ys:74659|ys:1763780",
@@ -2367,7 +2381,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6217,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "فرنسا",
    "name_correction_notes": [
     {
@@ -2377,7 +2390,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|15:30|ys:482939|ys:180621",
@@ -2537,7 +2552,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6217,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|17:00|ys:8150|ys:8722",
@@ -2726,7 +2742,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6127,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|17:00|ys:10269|ys:8480",
@@ -2891,7 +2908,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6127,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|18:00|ys:161849|ys:8581",
@@ -3048,7 +3066,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6067,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|18:00|ys:517894|ys:797212",
@@ -3223,7 +3242,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6067,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|18:00|ys:96927|ys:8696",
@@ -3393,7 +3413,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6067,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|18:30|ys:96925|ys:7732",
@@ -3556,7 +3577,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6037,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|19:00|ys:8393|ys:8306",
@@ -3702,7 +3724,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6007,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|19:00|ys:101633|ys:49910390",
@@ -3878,7 +3901,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 6007,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|19:00|ys:8005|ys:494050",
@@ -4024,7 +4048,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6007,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|19:45|ys:9823|ys:8177",
@@ -4213,7 +4238,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5962,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|19:45|ys:9788|ys:8262",
@@ -4378,7 +4404,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5962,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|20:00|ys:8669|ys:9902",
@@ -4534,7 +4561,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5947,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|20:00|ys:8636|ys:10233",
@@ -4686,7 +4714,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5947,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|20:00|ys:8356|ys:9866",
@@ -4843,7 +4872,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5947,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|20:00|ys:189639|ys:8370",
@@ -5037,7 +5067,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5947,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "رايو فاليكانو",
    "name_correction_notes": [
     {
@@ -5047,7 +5076,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|20:00|ys:8554|ys:10268",
@@ -5240,7 +5271,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5947,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|20:00|ys:8388|ys:8315",
@@ -5397,7 +5429,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5947,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-01|20:00|ys:1686598|ys:8603",
@@ -5567,7 +5600,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5947,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|10:00|ys:92630|ys:6230",
@@ -5735,7 +5769,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 5107,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|10:00|ys:46038|ys:6582",
@@ -5889,7 +5924,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 5107,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|10:00|ys:743070|ys:165196",
@@ -6038,7 +6074,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 5107,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|12:15|ys:165255|ys:4397",
@@ -6194,7 +6231,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4972,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|15:00|ys:608449|ys:101752",
@@ -6337,7 +6375,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4807,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "سيراميكا",
    "name_correction_notes": [
     {
@@ -6347,7 +6384,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|15:00|ys:178268|ys:101754",
@@ -6494,7 +6533,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4807,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|17:00|ys:8350|ys:8358",
@@ -6656,7 +6696,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4687,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|17:00|ys:8178|ys:178475",
@@ -6859,7 +6900,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4687,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|17:30|ys:357259|ys:8385",
@@ -7015,7 +7057,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4657,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|18:00|ys:8560|ys:8633",
@@ -7182,7 +7225,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4627,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|18:00|ys:103017|ys:316504",
@@ -7324,7 +7368,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4627,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "السويس بتروجيت",
    "name_correction_notes": [
     {
@@ -7342,7 +7385,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "أبو قير"
+   "away_ar_renamed_from": "أبو قير",
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|18:00|ys:4701|ys:9783",
@@ -7518,7 +7563,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4627,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|18:00|ys:8229|ys:8372",
@@ -7671,7 +7717,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4627,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|18:00|ys:585662|ys:205190",
@@ -7804,7 +7851,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4627,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "نادي زد",
    "name_correction_notes": [
     {
@@ -7814,7 +7860,9 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:00|ys:9865|ys:7878",
@@ -7956,7 +8004,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4567,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:00|ys:8288|ys:9867",
@@ -8117,7 +8166,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4567,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:00|ys:4032|ys:7854",
@@ -8309,7 +8359,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4567,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:00|ys:4033|ys:9869",
@@ -8454,7 +8505,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4567,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:00|ys:1753|ys:10279",
@@ -8605,7 +8657,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4567,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:00|ys:4031|ys:10281",
@@ -8738,7 +8791,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4567,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:30|ys:8455|ys:9826",
@@ -8900,7 +8954,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4537,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:30|ys:8667|ys:10203",
@@ -9056,7 +9111,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4537,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:30|ys:8650|ys:8472",
@@ -9218,7 +9274,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4537,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:30|ys:8456|ys:8463",
@@ -9369,7 +9426,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4537,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:45|ys:8284|ys:9925",
@@ -9534,7 +9592,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4522,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:45|ys:9810|ys:9789",
@@ -9723,7 +9782,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4522,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "بروسيا دورتموند",
    "name_correction_notes": [
     {
@@ -9733,7 +9791,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:45|ys:8548|ys:9938",
@@ -9889,7 +9949,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4522,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|19:45|ys:9911|ys:8406",
@@ -10051,7 +10112,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4522,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|20:00|ys:189674|ys:8661",
@@ -10191,7 +10253,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4507,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|20:00|ys:10171|ys:7801",
@@ -10348,7 +10411,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4507,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|20:00|ys:8228|ys:10205",
@@ -10512,7 +10576,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4507,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|20:00|ys:474525|ys:9910",
@@ -10668,7 +10733,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4507,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|20:15|ys:10252|ys:8668",
@@ -10830,7 +10896,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4492,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|20:15|ys:8678|ys:10204",
@@ -10969,7 +11036,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4492,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|20:15|ys:9937|ys:9825",
@@ -11125,7 +11193,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4492,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|20:15|ys:10261|ys:10260",
@@ -11302,7 +11371,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4492,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "نيوكاسل يونايتد",
    "name_correction_notes": [
     {
@@ -11320,7 +11388,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "مانشستر يونايتد"
+   "away_ar_renamed_from": "مانشستر يونايتد",
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|20:30|ys:8634|ys:9906",
@@ -11482,7 +11552,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 4477,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-02|23:00|ys:10077|ys:10089",
@@ -11644,7 +11715,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4327,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|00:30|ys:10283|ys:9767",
@@ -11791,7 +11863,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 4237,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|10:00|ys:8008|ys:165250",
@@ -11953,7 +12026,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3667,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|10:00|ys:67366|ys:165169",
@@ -12114,7 +12188,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3667,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|10:00|ys:194011|ys:67386",
@@ -12276,7 +12351,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3667,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|10:00|ys:6628|ys:542025",
@@ -12425,7 +12501,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3667,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|12:15|ys:165165|ys:1114226",
@@ -12585,7 +12662,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3532,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|12:15|ys:202520|ys:164734",
@@ -12740,7 +12818,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3532,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|12:30|ys:316480|ys:101767",
@@ -12851,7 +12930,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3517,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|12:30|ys:178269|ys:316469",
@@ -12982,7 +13062,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3517,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|12:30|ys:581345|ys:101746",
@@ -13098,7 +13179,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6404,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|12:30|ys:1702513|ys:316468",
@@ -13221,7 +13303,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3517,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|13:00|ys:5936|ys:6589",
@@ -13376,7 +13459,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3487,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "إيطاليا",
    "name_correction_notes": [
     {
@@ -13386,7 +13468,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|14:00|ys:5941|ys:78789",
@@ -13566,7 +13650,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3427,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "الأرجنتين",
    "name_correction_notes": [
     {
@@ -13576,7 +13659,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|14:40|ys:101916|ys:101915",
@@ -13725,7 +13810,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3387,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|14:45|ys:205686|ys:150414",
@@ -13884,7 +13970,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3382,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|15:00|ys:5977|ys:482938",
@@ -14039,7 +14126,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3367,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "البرازيل",
    "name_correction_notes": [
     {
@@ -14049,7 +14135,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|15:00|ys:139526|ys:101757",
@@ -14183,7 +14271,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6254,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|16:00|ys:6585|ys:120233",
@@ -14332,7 +14421,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3307,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "إسبانيا",
    "name_correction_notes": [
     {
@@ -14342,7 +14430,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|17:30|ys:2529|ys:1787233",
@@ -14500,7 +14590,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6104,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|18:00|ys:1394299|ys:8302",
@@ -14700,7 +14791,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3187,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|18:00|ys:189689|ys:8305",
@@ -14851,7 +14943,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3187,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|18:00|ys:101747|ys:101766",
@@ -14994,7 +15087,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 6074,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "الإتحاد",
    "name_correction_notes": [
     {
@@ -15004,7 +15096,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|20:00|ys:189807|ys:9864",
@@ -15156,7 +15250,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3067,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "ملقا",
    "name_correction_notes": [
     {
@@ -15166,7 +15259,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|20:00|ys:9885|ys:7943",
@@ -15330,7 +15425,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3067,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|20:00|ys:7799|ys:10267",
@@ -15487,7 +15583,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3067,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|20:00|ys:8394|ys:7876",
@@ -15652,7 +15749,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3067,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|20:00|ys:189624|ys:8371",
@@ -15815,7 +15913,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3067,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-03|20:00|ys:8586|ys:9879",
@@ -15971,7 +16070,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 5954,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|12:30|ys:101764|ys:316465",
@@ -16087,7 +16187,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 128,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|12:30|ys:289696|ys:316494",
@@ -16185,7 +16286,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 132,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|12:30|ys:316492|ys:101765",
@@ -16315,7 +16417,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 128,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|12:30|ys:1413128|ys:1229450",
@@ -16433,7 +16536,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 126,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|12:30|ys:101751|ys:178270",
@@ -16543,7 +16647,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 123,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|12:40|ys:1699505|ys:1523706",
@@ -16711,7 +16816,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|12:55|ys:550433|ys:8577",
@@ -16880,7 +16986,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|13:00|ys:685307|ys:482939",
@@ -17040,7 +17147,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "مالي",
    "name_correction_notes": [
     {
@@ -17050,7 +17156,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|15:00|ys:6593|ys:74659",
@@ -17199,7 +17307,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 110,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "فرنسا",
    "name_correction_notes": [
     {
@@ -17209,7 +17316,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|15:15|ys:2530|ys:205687",
@@ -17363,7 +17472,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|16:00|ys:149599|ys:165091",
@@ -17512,7 +17622,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|16:00|ys:78792|ys:78797",
@@ -17674,7 +17785,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "اليابان",
    "name_correction_notes": [
     {
@@ -17684,7 +17794,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|17:00|ys:8637|ys:2166",
@@ -17870,7 +17982,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|17:30|ys:101918|ys:101919",
@@ -18017,7 +18130,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|18:30|ys:10008|ys:10013",
@@ -18192,7 +18306,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|19:00|ys:6353|ys:80591",
@@ -18341,7 +18456,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 115,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|19:00|ys:6414|ys:8674",
@@ -18486,7 +18602,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|19:30|ys:9823|ys:8460",
@@ -18643,7 +18760,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|19:30|ys:282358|ys:8484",
@@ -18792,7 +18910,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|19:45|ys:9857|ys:8686",
@@ -18943,7 +19062,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|19:45|ys:9941|ys:9847",
@@ -19121,7 +19241,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "باريس",
    "name_correction_notes": [
     {
@@ -19131,7 +19250,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|19:45|ys:8676|ys:8645",
@@ -19266,7 +19387,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|20:00|ys:9866|ys:8558",
@@ -19439,7 +19561,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 125,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|20:00|ys:8657|ys:8654",
@@ -19600,7 +19723,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "شيفيلد",
    "name_correction_notes": [
     {
@@ -19618,7 +19740,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "وست هام"
+   "away_ar_renamed_from": "وست هام",
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:10260|ys:8669",
@@ -19793,7 +19917,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 212,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "مانشستر يونايتد",
    "name_correction_notes": [
     {
@@ -19803,7 +19926,9 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|15:15|ys:8315|ys:8633",
@@ -19896,7 +20021,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:00|ys:165110|ys:101745",
@@ -19989,7 +20115,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 118,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-08|20:00|ys:10260|ys:178475",
@@ -20077,7 +20204,8 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "لايبزج"
+   "away_ar_renamed_from": "لايبزج",
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -20147,7 +20275,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-10|18:00|ys:101752|ys:101745",
@@ -20211,7 +20340,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-13|19:00|ys:9826|ys:10260",
@@ -20281,7 +20411,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-13|20:00|ys:8633|ys:8371",
@@ -20350,7 +20481,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-14|18:00|ys:101745|ys:139526",
@@ -20412,7 +20544,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-17|20:00|ys:189689|ys:8633",
@@ -20491,7 +20624,8 @@
    ],
    "kickoff_source_agreement": "corrected",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-20|16:00|ys:101745|ys:102049",
@@ -20572,7 +20706,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-20|16:30|ys:9825|ys:10260",
@@ -20642,7 +20777,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-20|20:00|ys:9783|ys:8633",
@@ -20711,7 +20847,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-24|18:00|ys:608449|ys:101745",
@@ -20783,7 +20920,8 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-27|16:30|ys:10260|ys:10203",
@@ -20853,7 +20991,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-29|18:00|ys:101745|ys:101766",
@@ -20925,7 +21064,8 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-30|19:30|ys:10260|ys:8472",
@@ -20995,7 +21135,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-02|12:30|ys:10204|ys:10260",
@@ -21065,7 +21206,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-03|15:15|ys:8633|ys:8305",
@@ -21152,7 +21294,8 @@
    ],
    "kickoff_source_agreement": "corrected",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-05|15:00|ys:178268|ys:101745",
@@ -21214,7 +21357,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-07|20:00|ys:10260|ys:10261",
@@ -21298,7 +21442,8 @@
    },
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-08|NA|ys:102049|ys:101745",
@@ -21403,7 +21548,8 @@
    "match_key_previous": "2027-01-08|17:00|ys:102049|ys:101745",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-10|NA|ys:8633|ys:8581",
@@ -21489,7 +21635,8 @@
    ],
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-13|18:00|ys:101754|ys:101745",
@@ -21547,7 +21694,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-15|NA|ys:101667|ys:101745",
@@ -21672,7 +21820,8 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-16|17:30|ys:10252|ys:10260",
@@ -21742,7 +21891,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-17|NA|ys:9864|ys:8633",
@@ -21838,7 +21988,8 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-19|20:00|ys:8633|ys:9977",
@@ -21907,7 +22058,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-20|20:00|ys:10260|ys:9823",
@@ -21977,7 +22129,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-24|NA|ys:8633|ys:8603",
@@ -22063,7 +22216,8 @@
    ],
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2027-01-27|20:00|ys:9728|ys:8633",
@@ -22133,7 +22287,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-05|12:30|ys:8455|ys:8650",
@@ -22299,7 +22454,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 115,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8678|ys:8667",
@@ -22392,7 +22548,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 100,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:10252|ys:9826",
@@ -22510,7 +22667,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 110,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8463|ys:9902",
@@ -22610,7 +22768,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 110,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|17:30|ys:10203|ys:10204",
@@ -22687,7 +22846,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|20:00|ys:9937|ys:8456",
@@ -22781,7 +22941,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 115,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "مان سيتي",
    "name_correction_notes": [
     {
@@ -22791,7 +22950,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|13:00|ys:8696|ys:9783",
@@ -22891,7 +23052,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:15|ys:8370|ys:8581",
@@ -22993,7 +23155,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 472,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "رايو فاليكانو",
    "name_correction_notes": [
     {
@@ -23003,7 +23164,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|17:30|ys:10205|ys:8560",
@@ -23109,7 +23272,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|20:00|ys:8634|ys:9910",
@@ -23221,7 +23385,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 120,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|14:00|ys:6504|ys:10171",
@@ -23316,7 +23481,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|17:00|ys:9891|ys:8636",
@@ -23448,7 +23614,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|19:45|ys:9875|ys:9888",
@@ -23537,7 +23704,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|14:30|ys:8406|ys:8722",
@@ -23632,7 +23800,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 104,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|14:30|ys:8178|ys:9788",
@@ -23740,7 +23909,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|14:30|ys:8358|ys:8226",
@@ -23836,7 +24006,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|14:30|ys:178475|ys:9905",
@@ -23944,7 +24115,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|14:30|ys:8149|ys:9790",
@@ -24046,7 +24218,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|17:30|ys:9810|ys:8697",
@@ -24148,7 +24321,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 115,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "فرانكفورت",
    "name_correction_notes": [
     {
@@ -24158,7 +24330,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|16:15|ys:8639|ys:8583",
@@ -24252,7 +24426,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|19:45|ys:8588|ys:9746",
@@ -24349,7 +24524,8 @@
    ],
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|19:45|ys:9829|ys:8121",
@@ -24449,7 +24625,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|19:45|ys:6379|ys:8682",
@@ -24526,7 +24703,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|19:45|ys:9848|ys:8689",
@@ -24619,7 +24797,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|12:15|ys:582749|ys:177356",
@@ -24787,7 +24966,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|14:40|ys:582739|ys:101911",
@@ -24917,7 +25097,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|13:00|ys:7866|ys:316652",
@@ -24994,7 +25175,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "zero_zero",
    "home_ar_renamed_from": "أورلاندو بيراتس",
    "name_correction_notes": [
     {
@@ -25004,7 +25184,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|16:00|ys:102102|ys:165084",
@@ -25091,7 +25273,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 103,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|19:00|ys:102043|ys:102769",
@@ -25197,7 +25380,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 120,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|13:00|ys:102134|ys:164856",
@@ -25286,7 +25470,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|13:00|ys:1171766|ys:101633",
@@ -25391,7 +25576,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|19:00|ys:102199|ys:102035",
@@ -25484,7 +25670,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 123,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9786|ys:8680",
@@ -25580,7 +25767,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 98,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8528|ys:8283",
@@ -25674,7 +25862,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 94,
    "score_read_before_end": true,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9833|ys:10253",
@@ -25774,7 +25963,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 95,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9916|ys:10196",
@@ -25898,7 +26088,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 96,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8416|ys:9818",
@@ -25975,7 +26166,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 95,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8493|ys:10262",
@@ -26081,7 +26273,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 136,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9799|ys:8351",
@@ -26181,7 +26374,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 156,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:10005|ys:9785",
@@ -26287,7 +26481,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 98,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9896|ys:9792",
@@ -26393,7 +26588,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 118,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8119|ys:10104",
@@ -26486,7 +26682,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 94,
    "score_read_before_end": true,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9798|ys:10007",
@@ -26581,7 +26778,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|17:15|ys:4454|ys:8197",
@@ -26686,7 +26884,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|20:00|ys:6350|ys:10284",
@@ -26795,7 +26994,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 187,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|16:00|ys:1933|ys:8695",
@@ -26960,7 +27160,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:30|ys:10214|ys:9772",
@@ -27128,7 +27329,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 109,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|18:00|ys:1567|ys:9773",
@@ -27297,7 +27499,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 307,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|12:30|ys:8559|ys:8655",
@@ -27465,7 +27668,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "بولتون",
    "name_correction_notes": [
     {
@@ -27475,7 +27677,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|12:30|ys:8427|ys:10003",
@@ -27649,7 +27853,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "بريستول",
    "name_correction_notes": [
     {
@@ -27667,7 +27870,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "سوانزي"
+   "away_ar_renamed_from": "سوانزي",
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|12:30|ys:8549|ys:10170",
@@ -27817,7 +28022,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|12:30|ys:9817|ys:10004",
@@ -27973,7 +28179,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8344|ys:8430",
@@ -28079,7 +28286,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 103,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "لينكولن",
    "name_correction_notes": [
     {
@@ -28089,7 +28295,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8451|ys:8658",
@@ -28183,7 +28391,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 102,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "تشارلتون أثلتيك",
    "name_correction_notes": [
     {
@@ -28201,7 +28408,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "برمنغهام"
+   "away_ar_renamed_from": "برمنغهام",
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9850|ys:9841",
@@ -28289,7 +28498,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8462|ys:8659",
@@ -28376,7 +28586,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "وست بروميتش",
    "name_correction_notes": [
     {
@@ -28386,7 +28595,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:10194|ys:10172",
@@ -28471,7 +28682,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 101,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "كيو بي آر",
    "name_correction_notes": [
     {
@@ -28481,7 +28691,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8602|ys:8466",
@@ -28587,7 +28799,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:30|ys:8525|ys:10235",
@@ -28679,7 +28892,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|17:45|ys:8614|ys:8464",
@@ -28771,7 +28985,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "نيميخن",
    "name_correction_notes": [
     {
@@ -28781,7 +28994,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|19:00|ys:10229|ys:8640",
@@ -28882,7 +29097,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 247,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|20:00|ys:6422|ys:6413",
@@ -28952,7 +29168,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9925|ys:8467",
@@ -29122,7 +29339,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 108,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8404|ys:8402",
@@ -29295,7 +29513,6 @@
    },
    "score_read_minutes": 119,
    "score_read_before_end": false,
-   "goals_state": "not_recorded",
    "away_ar_renamed_from": "بودو/غليمت",
    "name_correction_notes": [
     {
@@ -29305,7 +29522,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "not_recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|16:00|ys:10056|ys:10012",
@@ -29398,7 +29617,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 105,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|18:30|ys:10015|ys:9977",
@@ -29478,7 +29698,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|14:00|ys:8668|ys:9879",
@@ -29587,7 +29808,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 109,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|14:00|ys:10261|ys:8472",
@@ -29678,7 +29900,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:30|ys:8586|ys:9825",
@@ -29771,7 +29994,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:00|ys:8371|ys:10268",
@@ -29863,7 +30087,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 108,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|17:30|ys:8305|ys:10267",
@@ -29962,7 +30187,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 115,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|11:30|ys:10233|ys:9804",
@@ -30065,7 +30291,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|14:00|ys:8543|ys:8524",
@@ -30164,7 +30391,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|17:00|ys:9885|ys:8600",
@@ -30266,7 +30494,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 108,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|19:45|ys:8564|ys:10167",
@@ -30360,7 +30589,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|14:30|ys:10189|ys:9789",
@@ -30456,7 +30686,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 90,
    "score_read_before_end": true,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "دورتموند",
    "name_correction_notes": [
     {
@@ -30466,7 +30695,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:30|ys:8232|ys:10269",
@@ -30587,7 +30818,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|14:00|ys:10242|ys:9748",
@@ -30691,7 +30923,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:15|ys:9851|ys:8521",
@@ -30821,7 +31054,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 120,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|19:45|ys:8592|ys:9831",
@@ -30912,7 +31146,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:00|ys:822400|ys:165086",
@@ -31004,7 +31239,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:00|ys:1799393|ys:101668",
@@ -31104,7 +31340,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:00|ys:164919|ys:517894",
@@ -31212,7 +31449,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|19:00|ys:1111245|ys:8153",
@@ -31318,7 +31556,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:00|ys:1379116|ys:101628",
@@ -31429,7 +31668,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:00|ys:1426272|ys:102106",
@@ -31542,7 +31782,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|12:15|ys:1114695|ys:8483",
@@ -31629,7 +31870,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 115,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|14:30|ys:282396|ys:8346",
@@ -31739,7 +31981,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 85,
    "score_read_before_end": true,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|15:15|ys:9784|ys:8401",
@@ -31843,7 +32086,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 153,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|17:30|ys:674304|ys:8175",
@@ -31922,7 +32166,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 152,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:00|ys:10188|ys:9750",
@@ -32048,7 +32293,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 106,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:00|ys:9752|ys:357274",
@@ -32148,7 +32394,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|12:00|ys:8191|ys:8411",
@@ -32242,7 +32489,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|11:15|ys:10228|ys:7788",
@@ -32343,7 +32591,8 @@
    ],
    "score_read_minutes": 2608,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:30|ys:8593|ys:9908",
@@ -32456,7 +32705,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 109,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:30|ys:6433|ys:8611",
@@ -32578,7 +32828,8 @@
    ],
    "score_read_minutes": 2473,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|15:45|ys:10217|ys:10218",
@@ -32660,7 +32911,8 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-06|13:30|ys:10017|ys:1583",
@@ -32769,7 +33021,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 108,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:30|ys:1954|ys:9982",
@@ -32880,7 +33133,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 107,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:00|ys:10014|ys:10011",
@@ -32959,7 +33213,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|19:00|ys:9769|ys:10283",
@@ -33069,7 +33324,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 125,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|12:30|ys:1786755|ys:2097026",
@@ -33212,7 +33468,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 130,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|16:00|ys:101667|ys:102049",
@@ -33332,8 +33589,9 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 503,
    "score_read_before_end": false,
+   "away_ar_renamed_from": "الرجاء البيضاوي",
    "goals_state": "recorded",
-   "away_ar_renamed_from": "الرجاء البيضاوي"
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|10:30|ys:281467|ys:1569",
@@ -33446,7 +33704,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 880,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:00|ys:7800|ys:4681",
@@ -33520,7 +33779,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:00|ys:316413|ys:102107",
@@ -33608,7 +33868,14 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 118,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_verification": {
+    "source": "365scores",
+    "source_url": "https://www.365scores.com/ar/football/game/4798241",
+    "read_at_utc": "2026-12-08T06:51:00Z",
+    "agrees": true
+   },
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:00|ys:9931|ys:9777",
@@ -33694,7 +33961,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 106,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-06|13:00|ys:102104|ys:405958",
@@ -33767,7 +34035,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 730,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:00|ys:102109|ys:102105",
@@ -33867,7 +34136,14 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 109,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_verification": {
+    "source": "365scores",
+    "source_url": "https://www.365scores.com/ar/football/game/4798245",
+    "read_at_utc": "2026-12-08T06:51:00Z",
+    "agrees": true
+   },
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:30|ys:90073|ys:149599",
@@ -33945,7 +34221,8 @@
    "state_origin": "stub_channel_only",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-06|13:30|ys:53424|ys:49250",
@@ -34045,7 +34322,14 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 108,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_verification": {
+    "source": "365scores",
+    "source_url": "https://www.365scores.com/ar/football/game/4795369",
+    "read_at_utc": "2026-12-08T06:51:00Z",
+    "agrees": true
+   },
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|15:30|ys:7730|ys:10179",
@@ -34118,7 +34402,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 580,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|15:30|ys:1146|ys:1141",
@@ -34209,7 +34494,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 580,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|15:30|ys:7841|ys:212821",
@@ -34316,7 +34602,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 580,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|15:30|ys:1074320|ys:9764",
@@ -34390,7 +34677,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 580,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:00|ys:950070|ys:102050",
@@ -34486,7 +34774,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 119,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-06|17:00|ys:1323940|ys:722265",
@@ -34588,7 +34877,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 490,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|18:00|ys:101630|ys:1531341",
@@ -34677,7 +34967,14 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_verification": {
+    "source": "365scores",
+    "source_url": "https://www.365scores.com/ar/football/game/4899345",
+    "read_at_utc": "2026-12-08T06:51:00Z",
+    "agrees": true
+   },
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|18:00|ys:102044|ys:320835",
@@ -34753,7 +35050,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 124,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-06|18:00|ys:7842|ys:7844",
@@ -34836,7 +35134,8 @@
    ],
    "score_read_minutes": 430,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|20:00|ys:9906|ys:8603",
@@ -34986,7 +35285,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 123,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-06|20:00|ys:102036|ys:316657",
@@ -35056,7 +35356,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-06|20:30|ys:1634|ys:1786",
@@ -35157,7 +35458,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 115,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-06|12:20|ys:463259|ys:101917",
@@ -35266,7 +35568,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 770,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|12:00|ys:67810243|ys:1896040",
@@ -35375,7 +35678,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 790,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|12:35|ys:1793879|ys:59613672",
@@ -35470,7 +35774,14 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_verification": {
+    "source": "365scores",
+    "source_url": "https://www.365scores.com/ar/football/game/4795653",
+    "read_at_utc": "2026-12-08T06:51:00Z",
+    "agrees": true
+   },
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|15:20|ys:1017737|ys:582759",
@@ -35553,7 +35864,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 150,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|01:30|ys:867280|ys:1427963",
@@ -35662,7 +35974,8 @@
    },
    "score_read_minutes": 11500,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|03:45|ys:307690|ys:6399",
@@ -35768,7 +36081,8 @@
    },
    "score_read_minutes": 11365,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|11:15|ys:10217|ys:9908",
@@ -35902,7 +36216,8 @@
    "away_ar_renamed_from": "أوتريخت",
    "score_read_minutes": 10915,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|11:30|ys:8600|ys:8535",
@@ -35991,7 +36306,8 @@
    },
    "score_read_minutes": 10900,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|12:00|ys:8668|ys:8650",
@@ -36085,7 +36401,8 @@
    },
    "score_read_minutes": 10870,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|12:30|ys:582823|ys:67810243",
@@ -36184,7 +36501,8 @@
    },
    "score_read_minutes": 10840,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|13:00|ys:101904|ys:101898",
@@ -36289,7 +36607,8 @@
    },
    "score_read_minutes": 10810,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|13:00|ys:10267|ys:8371",
@@ -36379,7 +36698,8 @@
    },
    "score_read_minutes": 10810,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|13:00|ys:164856|ys:1171766",
@@ -36473,7 +36793,8 @@
    },
    "score_read_minutes": 10810,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|13:00|ys:165086|ys:7866",
@@ -36576,7 +36897,6 @@
    },
    "score_read_minutes": 10810,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "أورلاندو بيراتس",
    "name_correction_notes": [
     {
@@ -36586,7 +36906,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|13:30|ys:6422|ys:10228",
@@ -36690,8 +37012,9 @@
    },
    "score_read_minutes": 10780,
    "score_read_before_end": false,
+   "away_ar_renamed_from": "هيرنفين",
    "goals_state": "recorded",
-   "away_ar_renamed_from": "هيرنفين"
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|13:30|ys:10235|ys:8593",
@@ -36794,7 +37117,8 @@
    },
    "score_read_minutes": 10780,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|14:00|ys:7943|ys:9875",
@@ -36880,7 +37204,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 10750,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|14:00|ys:8583|ys:8592",
@@ -36969,7 +37294,8 @@
    },
    "score_read_minutes": 10750,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|14:05|ys:10204|ys:10261",
@@ -37059,7 +37385,8 @@
    },
    "score_read_minutes": 10745,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|14:05|ys:8472|ys:8586",
@@ -37152,7 +37479,8 @@
    },
    "score_read_minutes": 10745,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|14:05|ys:9826|ys:8667",
@@ -37228,7 +37556,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 10745,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|14:05|ys:9879|ys:8678",
@@ -37328,7 +37657,8 @@
    },
    "score_read_minutes": 10745,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|14:20|ys:479157|ys:150412",
@@ -37414,7 +37744,8 @@
    },
    "score_read_minutes": 10730,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|14:30|ys:8358|ys:178475",
@@ -37520,7 +37851,6 @@
    },
    "score_read_minutes": 10720,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "فرايبورج",
    "name_correction_notes": [
     {
@@ -37538,7 +37868,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "لايبزج"
+   "away_ar_renamed_from": "لايبزج",
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|14:50|ys:59613672|ys:463259",
@@ -37618,7 +37950,8 @@
    },
    "score_read_minutes": 10700,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|15:00|ys:9860|ys:9925",
@@ -37731,7 +38064,8 @@
    },
    "score_read_minutes": 10690,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|15:15|ys:9783|ys:8634",
@@ -37845,7 +38179,8 @@
    },
    "score_read_minutes": 10675,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|15:30|ys:101900|ys:568590",
@@ -37950,7 +38285,8 @@
    },
    "score_read_minutes": 10660,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|15:45|ys:102117|ys:102119",
@@ -38053,7 +38389,8 @@
    },
    "score_read_minutes": 10645,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|15:45|ys:6413|ys:10229",
@@ -38142,7 +38479,8 @@
    },
    "score_read_minutes": 10645,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|16:00|ys:101668|ys:1111245",
@@ -38215,7 +38553,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 10630,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|16:00|ys:102106|ys:1379116",
@@ -38306,7 +38645,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 10630,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|16:00|ys:8695|ys:281467",
@@ -38421,8 +38761,9 @@
    },
    "score_read_minutes": 10630,
    "score_read_before_end": false,
+   "away_ar_renamed_from": "أرضروم سبور",
    "goals_state": "recorded",
-   "away_ar_renamed_from": "أرضروم سبور"
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|16:15|ys:9941|ys:9851",
@@ -38534,7 +38875,8 @@
    },
    "score_read_minutes": 10615,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|16:30|ys:101650|ys:165214",
@@ -38637,7 +38979,8 @@
    },
    "score_read_minutes": 10600,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|16:30|ys:191820|ys:101655",
@@ -38706,7 +39049,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 10600,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|16:30|ys:8226|ys:8406",
@@ -38809,7 +39153,8 @@
    },
    "score_read_minutes": 10600,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|16:30|ys:9825|ys:8456",
@@ -38915,7 +39260,6 @@
    },
    "score_read_minutes": 10600,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "مان سيتي",
    "name_correction_notes": [
     {
@@ -38925,7 +39269,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|16:35|ys:101710|ys:101712",
@@ -39018,7 +39364,8 @@
    },
    "score_read_minutes": 10595,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|17:00|ys:8686|ys:6504",
@@ -39127,7 +39474,8 @@
    },
    "score_read_minutes": 10570,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|17:30|ys:9910|ys:10205",
@@ -39223,7 +39571,8 @@
    },
    "score_read_minutes": 10540,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|18:30|ys:9789|ys:8178",
@@ -39352,8 +39701,9 @@
    },
    "score_read_minutes": 10480,
    "score_read_before_end": false,
+   "home_ar_renamed_from": "دورتموند",
    "goals_state": "recorded",
-   "home_ar_renamed_from": "دورتموند"
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|19:00|ys:8464|ys:8611",
@@ -39456,8 +39806,9 @@
    },
    "score_read_minutes": 10450,
    "score_read_before_end": false,
+   "away_ar_renamed_from": "تفينتي",
    "goals_state": "recorded",
-   "away_ar_renamed_from": "تفينتي"
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|19:00|ys:102769|ys:164919",
@@ -39534,7 +39885,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 10450,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|19:00|ys:101628|ys:1426272",
@@ -39617,7 +39969,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 10450,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|19:45|ys:10171|ys:9885",
@@ -39722,7 +40075,8 @@
    },
    "score_read_minutes": 10405,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|19:45|ys:9748|ys:9829",
@@ -39828,7 +40182,8 @@
    },
    "score_read_minutes": 10405,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|20:00|ys:8560|ys:8302",
@@ -39942,7 +40297,8 @@
    },
    "score_read_minutes": 10390,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-29|20:30|ys:9773|ys:9768",
@@ -40038,7 +40394,8 @@
    },
    "score_read_minutes": 10360,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|12:05|ys:1896040|ys:1699506",
@@ -40119,7 +40476,8 @@
    },
    "score_read_minutes": 9425,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|12:30|ys:5941|ys:5796",
@@ -40228,7 +40586,8 @@
    },
    "score_read_minutes": 9400,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|12:30|ys:5936|ys:5898",
@@ -40330,7 +40689,6 @@
    },
    "score_read_minutes": 9400,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "إيطاليا",
    "name_correction_notes": [
     {
@@ -40340,7 +40698,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|12:35|ys:582759|ys:272869",
@@ -40446,7 +40806,8 @@
    },
    "score_read_minutes": 9395,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|13:00|ys:5977|ys:5965",
@@ -40560,7 +40921,6 @@
    },
    "score_read_minutes": 9370,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "البرازيل",
    "name_correction_notes": [
     {
@@ -40570,7 +40930,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|13:30|ys:6589|ys:7795",
@@ -40666,7 +41028,8 @@
    },
    "score_read_minutes": 9340,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|14:20|ys:178837|ys:101714",
@@ -40777,7 +41140,8 @@
    },
    "score_read_minutes": 9290,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|14:30|ys:120233|ys:6709",
@@ -40855,7 +41219,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 9280,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|15:00|ys:6710|ys:78789",
@@ -40970,7 +41335,6 @@
    },
    "score_read_minutes": 9250,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "الأرجنتين",
    "name_correction_notes": [
     {
@@ -40980,7 +41344,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|15:15|ys:6354|ys:1523707",
@@ -41075,7 +41441,8 @@
    },
    "score_read_minutes": 9235,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|15:30|ys:6585|ys:8700",
@@ -41190,7 +41557,6 @@
    },
    "score_read_minutes": 9220,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "إسبانيا",
    "name_correction_notes": [
     {
@@ -41200,7 +41566,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|15:30|h3aa82c0e|h94b11d17",
@@ -41315,7 +41683,8 @@
    },
    "score_read_minutes": 9220,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|16:00|ys:1925|ys:9752",
@@ -41390,7 +41759,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 9190,
    "score_read_before_end": false,
-   "goals_state": "missing",
    "home_ar_renamed_from": "غوزتيبه",
    "name_correction_notes": [
     {
@@ -41400,7 +41768,9 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|16:35|ys:101718|ys:479160",
@@ -41506,7 +41876,8 @@
    },
    "score_read_minutes": 9155,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|17:30|ys:9888|ys:8524",
@@ -41608,7 +41979,8 @@
    },
    "score_read_minutes": 9100,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|18:00|ys:10188|ys:8637",
@@ -41703,7 +42075,8 @@
    },
    "score_read_minutes": 9070,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|19:45|ys:8529|ys:8564",
@@ -41792,7 +42165,8 @@
    },
    "score_read_minutes": 8965,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|20:00|ys:8558|ys:8305",
@@ -41864,7 +42238,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 8950,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|20:15|ys:212821|ys:10264",
@@ -41959,7 +42334,8 @@
    },
    "score_read_minutes": 8935,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-11-30|20:15|ys:9772|ys:1634",
@@ -42061,7 +42437,8 @@
    },
    "score_read_minutes": 8935,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|12:45|h2dd7acbe|h5ec90146",
@@ -42130,7 +42507,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3625,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|13:00|ys:568590|ys:101897",
@@ -42205,7 +42583,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3610,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|13:15|ys:101649|ys:101659",
@@ -42272,7 +42651,6 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3595,
    "score_read_before_end": false,
-   "goals_state": "missing",
    "home_ar_renamed_from": "اربيل",
    "name_correction_notes": [
     {
@@ -42282,7 +42660,9 @@
      "method": "orthography",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|14:00|ys:201142|ys:1068865",
@@ -42359,7 +42739,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3550,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|15:00|ys:101599|ys:105952",
@@ -42422,7 +42803,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 3490,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|15:00|ys:101660|ys:6224635",
@@ -42488,7 +42870,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3490,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|15:00|ys:1288463|ys:101607",
@@ -42551,7 +42934,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 3490,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|15:25|ys:102123|ys:102119",
@@ -42626,7 +43010,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 3465,
    "score_read_before_end": false,
-   "goals_state": "missing",
    "away_ar_renamed_from": "شباب الأهلي دبي",
    "name_correction_notes": [
     {
@@ -42636,7 +43019,9 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|15:30|ys:101905|ys:203826",
@@ -42703,7 +43088,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3460,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|15:30|ys:1680577|ys:79312219",
@@ -42769,7 +43155,8 @@
    "kickoff_source_agreement": null,
    "score_read_minutes": 3460,
    "score_read_before_end": false,
-   "goals_state": "missing"
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-04|16:35|ys:101714|ys:101718",
@@ -42849,7 +43236,8 @@
    },
    "score_read_minutes": 3395,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|14:15|ys:101662|ys:191820",
@@ -42931,7 +43319,8 @@
    },
    "score_read_minutes": 2095,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|14:20|ys:150412|ys:101713",
@@ -43016,7 +43405,8 @@
    },
    "score_read_minutes": 2090,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8485|ys:9938",
@@ -43103,7 +43493,8 @@
    },
    "score_read_minutes": 2050,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9927|ys:8597",
@@ -43177,7 +43568,8 @@
    },
    "score_read_minutes": 2050,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:30|ys:1803049|ys:101898",
@@ -43265,7 +43657,8 @@
    },
    "score_read_minutes": 2020,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|15:30|ys:53920209|ys:101645",
@@ -43340,7 +43733,8 @@
    },
    "score_read_minutes": 2020,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|16:30|ys:101661|ys:1298364",
@@ -43404,7 +43798,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 1960,
    "score_read_before_end": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-05|16:35|ys:101711|ys:479157",
@@ -43484,7 +43879,8 @@
    },
    "score_read_minutes": 1955,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|13:00|ys:1585|ys:4493",
@@ -43586,7 +43982,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 730,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|14:20|ys:101712|ys:101717",
@@ -43674,7 +44071,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 650,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-06|16:00|ys:8605|ys:8476",
@@ -43767,7 +44165,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-06|16:35|ys:479160|ys:101716",
@@ -43863,7 +44262,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 515,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-07|13:40|ys:150414|ys:1523706",
@@ -43955,7 +44355,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 115,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-07|13:45|ys:102141|ys:176352",
@@ -44071,7 +44472,6 @@
    },
    "score_read_minutes": 126,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "away_ar_renamed_from": "تراكتور",
    "name_correction_notes": [
     {
@@ -44081,7 +44481,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "recorded",
+   "score_source_state": "sourced"
   },
   {
    "match_key": "2026-12-07|16:00|ys:101919|ys:101904",
@@ -44199,7 +44601,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-07|16:00|ys:102111|ys:8577",
@@ -44322,7 +44725,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 113,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-07|18:15|ys:101614|ys:102145",
@@ -44426,7 +44830,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 118,
    "score_read_before_end": false,
-   "goals_state": "not_recorded",
    "home_ar_renamed_from": "استقلال طهران",
    "name_correction_notes": [
     {
@@ -44436,7 +44839,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-07|17:30|ys:7881|ys:7943",
@@ -44523,7 +44928,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 120,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-07|18:15|ys:101895|ys:101656",
@@ -44605,7 +45011,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-07|18:15|ys:2529|ys:102117",
@@ -44691,7 +45098,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 118,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-07|19:45|ys:8535|ys:8529",
@@ -44775,7 +45183,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 119,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-07|20:00|ys:8302|ys:9864",
@@ -44856,7 +45265,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 114,
    "score_read_before_end": false,
-   "goals_state": "not_recorded",
    "away_ar_renamed_from": "مالاجا",
    "name_correction_notes": [
     {
@@ -44866,7 +45274,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "match_key": "2026-12-23|18:00|ys:8638|ys:8563",
@@ -44947,7 +45357,8 @@
      "method": "orthography",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-08|15:00|ys:101747|ys:205190",
@@ -45002,7 +45413,8 @@
    },
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-08|15:00|ys:687954|ys:178268",
@@ -45057,7 +45469,8 @@
    },
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-08|18:00|ys:608449|ys:101757",
@@ -45112,7 +45525,8 @@
    },
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-10|15:00|ys:103017|ys:517894",
@@ -45185,7 +45599,8 @@
    ],
    "kickoff_source_agreement": "corrected",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-09|18:00|ys:797212|ys:316488",
@@ -45240,7 +45655,8 @@
    },
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-09|18:00|ys:80591|ys:101762",
@@ -45295,7 +45711,8 @@
    },
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-22|15:00|ys:139526|ys:101754",
@@ -45349,7 +45766,8 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-22|15:00|ys:316504|ys:205190",
@@ -45393,7 +45811,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-22|18:00|ys:101752|ys:101757",
@@ -45437,7 +45856,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-22|18:00|ys:687954|ys:316488",
@@ -45481,7 +45901,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-23|15:00|ys:101762|ys:178268",
@@ -45525,7 +45946,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-23|18:00|ys:205189|ys:517894",
@@ -45569,7 +45991,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-23|18:00|ys:80591|ys:101747",
@@ -45613,7 +46036,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-24|18:00|ys:103017|ys:797212",
@@ -45657,7 +46081,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-27|18:00|ys:101754|ys:687954",
@@ -45708,7 +46133,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-27|15:00|ys:101757|ys:316504",
@@ -45752,7 +46178,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-27|15:00|ys:178268|ys:101752",
@@ -45796,7 +46223,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-27|18:00|ys:797212|ys:101762",
@@ -45847,7 +46275,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-28|18:00|ys:517894|ys:80591",
@@ -45898,7 +46327,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-28|15:00|ys:585662|ys:205189",
@@ -45942,7 +46372,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-29|18:00|ys:101747|ys:608449",
@@ -45993,7 +46424,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-29|15:00|ys:205190|ys:139526",
@@ -46047,7 +46479,8 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "match_key": "2026-12-29|15:00|ys:316488|ys:103017",
@@ -46091,7 +46524,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -46178,7 +46612,8 @@
    "postponed_recorded_at": "2026-12-07T21:36:00Z",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -46278,7 +46713,8 @@
    },
    "score_read_minutes": 115,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -46379,7 +46815,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 122,
    "score_read_before_end": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -46474,7 +46911,8 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -46559,7 +46997,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -46646,7 +47085,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -46725,7 +47165,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -46811,7 +47252,8 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -46890,7 +47332,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -46969,7 +47412,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47048,7 +47492,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47127,7 +47572,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47222,7 +47668,8 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47310,7 +47757,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47408,7 +47856,8 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47506,7 +47955,8 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47604,7 +48054,8 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47692,7 +48143,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47780,7 +48232,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47865,7 +48318,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -47944,7 +48398,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48023,7 +48478,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48102,7 +48558,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48177,7 +48634,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48274,7 +48732,8 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48362,7 +48821,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48460,7 +48920,8 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48545,7 +49006,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48643,7 +49105,8 @@
      "method": "orthography",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48731,7 +49194,8 @@
    },
    "kickoff_source_agreement": "corroborated",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -48814,7 +49278,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "not_recorded",
    "home_ar_renamed_from": "غيسلي",
    "name_correction_notes": [
     {
@@ -48824,7 +49287,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -48910,7 +49375,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -48996,7 +49462,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 117,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -49075,7 +49542,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -49154,7 +49622,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -49233,7 +49702,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -49312,7 +49782,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -49391,7 +49862,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -49470,7 +49942,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -49549,7 +50022,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -49644,7 +50118,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 119,
    "score_read_before_end": false,
-   "goals_state": "missing",
    "home_ar_renamed_from": "اليابان",
    "name_correction_notes": [
     {
@@ -49662,7 +50135,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "فرنسا"
+   "away_ar_renamed_from": "فرنسا",
+   "goals_state": "missing",
+   "score_source_state": "sourced"
   },
   {
    "alias_patch": null,
@@ -49764,7 +50239,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 130,
    "score_read_before_end": false,
-   "goals_state": "zero_zero",
    "home_ar_renamed_from": "إيطاليا",
    "name_correction_notes": [
     {
@@ -49782,7 +50256,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "البرازيل"
+   "away_ar_renamed_from": "البرازيل",
+   "goals_state": "zero_zero",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -49912,7 +50388,6 @@
    },
    "score_read_minutes": 120,
    "score_read_before_end": false,
-   "goals_state": "not_recorded",
    "home_ar_renamed_from": "مالي",
    "name_correction_notes": [
     {
@@ -49930,7 +50405,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "السنغال"
+   "away_ar_renamed_from": "السنغال",
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -50058,7 +50535,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "recorded",
    "home_ar_renamed_from": "إسبانيا",
    "name_correction_notes": [
     {
@@ -50076,7 +50552,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "الأرجنتين"
+   "away_ar_renamed_from": "الأرجنتين",
+   "goals_state": "recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -50162,7 +50640,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "not_recorded",
    "home_ar_renamed_from": "فيبورج",
    "name_correction_notes": [
     {
@@ -50172,7 +50649,9 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -50268,7 +50747,14 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 119,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_verification": {
+    "source": "365scores",
+    "source_url": "https://www.365scores.com/ar/football/game/4741592",
+    "read_at_utc": "2026-12-08T06:51:00Z",
+    "agrees": true
+   },
+   "score_source_state": "sourced"
   },
   {
    "alias_patch": null,
@@ -50354,7 +50840,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 116,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -50440,7 +50927,8 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 112,
    "score_read_before_end": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -50526,7 +51014,6 @@
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": 111,
    "score_read_before_end": false,
-   "goals_state": "not_recorded",
    "home_ar_renamed_from": "فيسلا بلوك",
    "name_correction_notes": [
     {
@@ -50544,7 +51031,9 @@
      "note": "one name per team id, data/team_names.json"
     }
    ],
-   "away_ar_renamed_from": "شلوسك فروتسلاو"
+   "away_ar_renamed_from": "شلوسك فروتسلاو",
+   "goals_state": "not_recorded",
+   "score_source_state": "unverified"
   },
   {
    "alias_patch": null,
@@ -50620,7 +51109,8 @@
    "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -50700,7 +51190,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -50780,7 +51271,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": null,
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -50870,7 +51362,8 @@
      "method": "majority",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -50963,7 +51456,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51059,7 +51553,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51148,7 +51643,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51237,7 +51733,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51322,7 +51819,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51407,7 +51905,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51492,7 +51991,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51577,7 +52077,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51662,7 +52163,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51747,7 +52249,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51830,7 +52333,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51909,7 +52413,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -51988,7 +52493,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52067,7 +52573,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52146,7 +52653,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52225,7 +52733,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52317,7 +52826,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52406,7 +52916,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52498,7 +53009,8 @@
      "method": "source",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52588,7 +53100,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52674,7 +53187,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52766,7 +53280,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52855,7 +53370,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -52941,7 +53457,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53030,7 +53547,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53119,7 +53637,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53204,7 +53723,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53289,7 +53809,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53374,7 +53895,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53453,7 +53975,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53538,7 +54061,8 @@
    },
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53617,7 +54141,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53696,7 +54221,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53775,7 +54301,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53854,7 +54381,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -53933,7 +54461,8 @@
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -54012,7 +54541,8 @@
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
-   "score_read_before_end": null
+   "score_read_before_end": null,
+   "score_source_state": "none"
   },
   {
    "alias_patch": null,
@@ -54101,7 +54631,8 @@
      "method": "longer",
      "note": "one name per team id, data/team_names.json"
     }
-   ]
+   ],
+   "score_source_state": "none"
   }
  ],
  "commentators_checked_at": "2026-12-05T23:01:56Z",
@@ -54211,10 +54742,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T06:52:12Z",
+ "updated": "2026-12-08T06:55:24Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T06:52:12Z",
+  "decided_at": "2026-12-08T06:55:24Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "629a8c8ab884bb7537c1f2eac70eaa281587bc6e8026aafe786a51c49be1d123",
   "alias_table_competitions_followed": 34,

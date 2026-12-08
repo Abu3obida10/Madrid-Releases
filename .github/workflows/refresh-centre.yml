@@ -109,9 +109,13 @@ jobs:
             # refuses and lets the rest of the file go out; it exits non-zero when the failure is not row-shaped.
             python3 scripts/quarantine_centre_rows.py
             python3 scripts/run_tests.py tests.test_center_status_vocabulary
+            # 2026-12-08 (parent): sources.json, the one file the sources screen reads. A failure here never stops the
+            # centre: the previous sources.json stands and the line below says so.
+            python3 scripts/build_sources.py || echo "sources: build failed, the published sources.json stands"
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add match_center.json state.json data/score_backfill.json
+            if [ -e sources.json ]; then git add sources.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a

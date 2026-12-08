@@ -9,6 +9,7 @@ import hashlib, json, os, sys, glob, subprocess
 import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = {
+    "sources.json": "sources",
     "competition_ids_canonical_map.json": "competitions", "competition_standings_dedup.json": "competitions",
     "ys_match_page.json": "pages",  # file -> (path of the collection, kind)
     "ds_cards.json": "matches", "ds_history.json": "days", "ds_tables.json": "matches", "frequencies.json": "rows",

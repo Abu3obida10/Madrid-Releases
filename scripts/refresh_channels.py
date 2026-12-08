@@ -114,8 +114,14 @@ def apply_display_names(rows, centre_rows):
             was = v.get(side + '_ar_qualified_from')
             if was and m.get(side + '_name_ar_qualified_from') != was:
                 m[side + '_name_ar_qualified_from'] = was
+    # `conflicts` and `qualifier_already_present` are carried out of the module and into the report: a name two ids
+    # still share after qualifying is a finding the feed gate reads, and a qualifier the guard skipped is how the
+    # doubling was found in the first place (owner 2026-12-09). A number nobody can read every cycle is not a check.
     return {'qualified': report.get('qualified', 0), 'shared_ids': report.get('shared_ids', 0),
             'changed': changed, 'unresolved': len(report.get('unresolved') or []),
+            'conflicts': len(report.get('conflicts') or []),
+            'conflicts_detail': report.get('conflicts') or [],
+            'qualifier_already_present': report.get('qualifier_already_present', 0),
             'no_ys_id': len(rows or []) - len(pairs)}
 
 

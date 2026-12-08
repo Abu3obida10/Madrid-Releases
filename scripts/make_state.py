@@ -160,6 +160,19 @@ if __name__ == "__main__":
     # match_satellite_verified.json: a derive that ran after the hash would leave state.json one build stale and turn
     # every --check red. A derive or a check that fails stops the build here rather than publishing a disagreement.
     import subprocess
+    # Owner 2026-12-08 (parent): the derive below is a cross-lane republish - it rebuilds the satellite lane's file
+    # from channels_frequencies.json because state.json records that file's sha256 and a stale copy would turn every
+    # other lane's --check red. That backstop stays. What it must not be is silent: when it changes another lane's
+    # file, the log says so, because a lane quietly republishing somebody else's output is a fact worth reading.
+    def _sha256(path):
+        import hashlib
+        try:
+            with open(path, "rb") as fh:
+                return hashlib.sha256(fh.read()).hexdigest()
+        except OSError:
+            return None
+    sat_path = os.path.join(ROOT, "match_satellite_verified.json")
+    sat_before = _sha256(sat_path)
     for cmd in ([sys.executable, os.path.join(ROOT, "scripts", "derive_match_satellite.py"),
                  "--matches", os.path.join(ROOT, "match_channels.json"),
                  "--frequencies", os.path.join(ROOT, "channels_frequencies.json"),
@@ -178,6 +191,10 @@ if __name__ == "__main__":
             sys.stderr.write(((r.stdout or "") + (r.stderr or ""))[-2000:])
             print("build refused: %s failed, nothing written" % os.path.basename(cmd[1]))
             sys.exit(1)
+    sat_after = _sha256(sat_path)
+    if sat_before != sat_after and sat_after is not None:
+        print("CROSS-LANE REPUBLISH match_satellite_verified.json - channels_frequencies.json moved and the "
+              "satellite lane has not republished")
     new = build()
     sp = os.path.join(ROOT, "state.json")
     old = json.load(open(sp)) if os.path.exists(sp) else {}

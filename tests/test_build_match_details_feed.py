@@ -1332,3 +1332,37 @@ class TheRefereeNameGoesIntoTheFieldItsScriptBelongs(unittest.TestCase):
         r = doc['referee']
         self.assertEqual(r['name_latin'], 'Mahmoud Nagy')
         self.assertEqual(r['name_ar'], 'محمود ناجي')
+
+
+class OneComputationForCoverage(unittest.TestCase):
+    """The index and the document answer the same question about a field, so they answer it in one place.
+
+    Owner 2026-12-08 (parent): the index row computed its coverage states with its own copy of the loop, and the
+    copy a test could reach - field_coverage, on the document - was not the one the index published from. The
+    extraction is behaviour-identical for both callers: measured on the served index, 477 of 477 rows publish the
+    same states the new path produces. What is NOT unified is the absent map the two callers read: the index
+    reclassifies the reasons it carries, so on 12 of those 477 rows the document and the index publish different
+    states for the same field (4 of them a `no_source` overwritten by a sentence that is not a known state, which
+    turns checked_absent into missing; 8 where the document carries no coverage block at all). That is a separate
+    defect, recorded rather than hidden by a merge.
+    """
+
+    def test_the_document_form_is_the_has_form(self):
+        doc = {'venue': {'name_latin': 'X'}, 'absent': {'referee': 'no_source', 'coaches': 'not_probed'}}
+        self.assertEqual(b.field_coverage(doc), b.coverage_from_has(doc, doc['absent']))
+
+    def test_the_index_form_reproduces_the_rule_it_replaced(self):
+        everything = {f: True for f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
+        for has, absent in (({'venue': True, 'referee': False}, {'referee': 'no_source'}),
+                            ({}, {'round': 'the previous build published this field and this cycle read no '
+                                            'source that states it'}),
+                            (everything, None),
+                            (None, None)):
+            expected = {f: b.field_state(bool((has or {}).get(f)), (absent or {}).get(f))
+                        for f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
+            self.assertEqual(b.coverage_states(b.coverage_from_has(has, absent)), expected)
+
+    def test_an_absent_map_that_is_not_a_map_reads_as_missing_and_does_not_crash(self):
+        states = b.coverage_states(b.coverage_from_has({'venue': 'X'}, ['nonsense']))
+        self.assertEqual(states['venue'], 'present')
+        self.assertEqual(states['referee'], 'missing')

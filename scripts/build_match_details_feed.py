@@ -2014,23 +2014,43 @@ def reconcile_probed_reasons(doc, row_probed):
     return fixed
 
 
+COVERAGE_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
+
+
+def coverage_from_has(has, absent=None, sources=None, not_read=None):
+    """The three states for every block, from a row's own has map and absent map.
+
+    Owner 2026-12-08 (parent): the index row and the match document each carried their own copy of this loop, and
+    the copy a test could reach (`field_coverage`, on the document) was not the one the index published from.
+    There is one computation now, fed by whichever map the caller holds: `field_coverage` passes the document,
+    whose fields are its has map, and the index passes the `has` map it publishes. Measured on the served files
+    before the change: `has[f] == bool(doc[f])` on 477 rows x 8 fields, no disagreement, so both callers ask the
+    same question. The absent map is a different matter and deliberately not unified here: the index reclassifies
+    the reasons it carries (see the loop in main()), so the two callers do not always read the same one, and
+    tests/test_build_match_details_feed.py records that divergence rather than papering over it.
+    """
+    absent = absent if isinstance(absent, dict) else {}
+    out = {}
+    for fname in COVERAGE_FIELDS:
+        state = field_state(bool((has or {}).get(fname)), absent.get(fname))
+        entry = {'state': state}
+        if state != 'present' and fname in ('venue', 'referee'):
+            entry['sources'] = list((sources or {}).get(fname) or [])
+            entry['not_read'] = list((not_read or {}).get(fname) or [])
+            entry['reason'] = absent.get(fname)
+        out[fname] = entry
+    return out
+
+
 def field_coverage(doc, sources=None, not_read=None):
     """The three states for every block on one row, with the sources read for the two fields the gate counts.
 
     The per-source list is written only where the field is not present, and only for venue and referee: those are
     the two counters the gate measures as missing, and a per-source list on all eight blocks would triple every
-    match file to restate what `provenance` already says about the blocks that carry a value.
+    match file to restate what `provenance` already says about the blocks that carry a value. The states
+    themselves come from `coverage_from_has`, which the index uses too.
     """
-    out = {}
-    for fname in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals'):
-        state = field_state(bool((doc or {}).get(fname)), ((doc or {}).get('absent') or {}).get(fname))
-        entry = {'state': state}
-        if state != 'present' and fname in ('venue', 'referee'):
-            entry['sources'] = list((sources or {}).get(fname) or [])
-            entry['not_read'] = list((not_read or {}).get(fname) or [])
-            entry['reason'] = ((doc or {}).get('absent') or {}).get(fname)
-        out[fname] = entry
-    return out
+    return coverage_from_has(doc, (doc or {}).get('absent'), sources, not_read)
 
 
 def coverage_states(coverage):
@@ -3226,8 +3246,8 @@ def main():
             else:
                 _r.pop('stopped', None)
         probed_unread_carried += reconcile_probed_reasons(_r, _r.get('probed'))
-        _r['coverage'] = {_f: field_state(bool((_r.get('has') or {}).get(_f)), (_r.get('absent') or {}).get(_f))
-                          for _f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
+        # the same computation the document uses, not a second copy of it (coverage_from_has, 2026-12-08)
+        _r['coverage'] = coverage_states(coverage_from_has(_r.get('has'), _r.get('absent')))
     # Owner 2026-12-08 (parent 08:29): the guard, in the builder. A row this build built may not say `not_probed`
     # on a field while it says a page was read for it - the two are answers about the same fixture. The build
     # refuses the write and names the cells, so the path that produced them is fixed instead of reclassified.

@@ -30,6 +30,7 @@ Usage: build_match_center.py [--no-network] [--print-summary]
 import argparse
 
 import apply_follow_flags  # the follow flag and its stamp, one owner for the rule
+import competition_display  # one name per competition, one owner for the rule
 import datetime as dt
 import hashlib
 import json
@@ -412,7 +413,7 @@ def apply_channels(rec, ch):
         rec['kickoff_utc'] = k
         rekey(rec, k)
     if not rec.get('competition_ar'):
-        rec['competition_ar'] = ch.get('competition')
+        rec['competition_ar'] = competition_display.display_ar(ch.get('competition'))
     if not rec.get('competition_full_ar'):
         rec['competition_full_ar'] = ch.get('competition_full_ar')
     if not rec.get('round_ar'):
@@ -2035,7 +2036,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['kickoff_utc'] = ch.get('kickoff_utc')
         rec['home_ar'] = ch.get('home_name_ar')
         rec['away_ar'] = ch.get('away_name_ar')
-        rec['competition_ar'] = ch.get('competition')
+        rec['competition_ar'] = competition_display.display_ar(ch.get('competition'))
         rec['competition_full_ar'] = ch.get('competition_full_ar')
         rec['round_ar'] = ch.get('round_ar')
         rec['canon'] = canon_for(ch.get('kickoff_utc'), ch.get('canon'))
@@ -2310,6 +2311,21 @@ def main(argv=None):
         print('%-20s %s' % (k, sources[k]))
     print('centre rows %(rows)d (was %(previous_rows)d), added %(added)d, live matched %(live_matched)d, '
           'scorers matched %(scorers_matched)d, ticks %(ticks)d' % summary)
+
+    # one display rule for the competition label, applied to every row however the value arrived: a row
+    # inherited from the previous file carries it just as a fresh channel record does. The pipe the feed
+    # glued on is not a separator the app splits on, it is two names joined, so it never reaches the screen.
+    named = 0
+    for rec in doc['matches']:
+        was = rec.get('competition_ar')
+        now = competition_display.display_ar(was)
+        if now != was:
+            rec['competition_ar'] = now
+            if not rec.get('competition_note'):
+                rec['competition_note'] = 'was "%s" in the feed' % was
+            named += 1
+    if named:
+        print('competition name: %d row(s) published under one readable name instead of a joined label' % named)
 
     before = json.dumps(prev_doc.get('matches'), ensure_ascii=False, sort_keys=True)
     after = json.dumps(doc.get('matches'), ensure_ascii=False, sort_keys=True)

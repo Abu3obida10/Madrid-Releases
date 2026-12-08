@@ -23,6 +23,7 @@ shell's working directory any more, and nothing is read from or written to /down
 COMBINED_OUT_DIR point them elsewhere when a run needs to.
 """
 import json, os, re, sys, unicodedata, collections, datetime
+import competition_display  # one name per competition, one owner for the rule
 
 # The repo root is where this file lives, one level up: the five inputs are read from there and the two
 # tables are written back there. Neither depends on the shell's working directory any more (it used to
@@ -50,11 +51,11 @@ def _out(name):
 # untouched beside it, because this table never rewrites an upstream value.
 # Deliberately NOT collapsed: 'الدوري السعودي' vs 'دوري الدرجة الأولى السعودي' (Pro League vs First Division),
 # 'دوري أبطال آسيا للنخبة' vs 'دوري أبطال آسيا 2', 'الدوري المصري' vs 'دوري الدرجة الثانية المصري'.
-COMPETITION_CANON = {
-    'الدوري الإنجليزي | الدرجة الأولى': 'دوري الدرجة الأولى الإنجليزي',
+COMPETITION_CANON = dict(competition_display.DISPLAY_AR)
+COMPETITION_CANON.update({
     'البطولة المغربية الاحترافية إنوي': 'الدوري المغربي',
     'دوري البطولة الإنجليزية': 'دوري الدرجة الأولى الإنجليزي',
-}
+})
 
 
 def competition_canonical(label):

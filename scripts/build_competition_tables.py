@@ -31,6 +31,7 @@ Rules this builder keeps (parent, 2026-12-06):
 Usage: build_competition_tables.py [--write] [--only NAME ...]   (default: report only)
 """
 import json
+import competition_display  # one name per competition, one owner for the rule
 import os
 import re
 import sys
@@ -187,7 +188,7 @@ SCORERS_ALIAS = {
     'الدوري السعودي للمحترفين': 'الدوري السعودي',
     'كأس الكونفدرالية الأفريقية': 'كأس الكونفدرالية',
     'دوري البطولة الإنجليزي': 'دوري الدرجة الأولى الإنجليزي',
-    'الدوري الإنجليزي | الدرجة الأولى': 'دوري الدرجة الأولى الإنجليزي',
+    **competition_display.DISPLAY_AR,
     'كأس السوبر الأفريقي': 'كأس السوبر الأفريقي',
 }
 

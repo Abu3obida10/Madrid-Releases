@@ -1429,6 +1429,58 @@ async function __lvDynFiles() {
 // why the match-details screen was empty. Directories are additive: the flat set above still decides root names, and
 // these two are the only trees with published files. No traversal: one slash, a known top directory, a plain name.
 const __LV_DIR_PATH = /^(match_details|lineups|player_stats)\/[A-Za-z0-9_.-]+\.json$/;
+
+// 2026-12-08 (parent 17:05 EET, docs/worker-nested-manifest-request.md): /v1/files said nothing about the nested
+// paths, so the served-vs-committed guard asked for each of the 1,804 one at a time - 43,400 requests a day against
+// a plan of 100,000, which is what took this worker to 1027. One row per nested path, and the hash is the hash of
+// what a GET of that path returns, never the store record's (the v8.6 comment above says why).
+const __LV_NESTED_TREES = ["match_details", "lineups", "player_stats"];
+const __LV_NESTED_HASH_LIMIT = 500;
+let __LV_NT_SET = null, __LV_NT_T = 0;
+async function __lvNestedPaths() {
+  // the repo is the list, not the store: a path served from the repo has no record to list, and leaving it out
+  // would read as "not served" - a different claim from "served from the repo".
+  const now = Date.now();
+  if (__LV_NT_SET && now - __LV_NT_T < 120000) return __LV_NT_SET;
+  try {
+    const sha = await __ghSha();
+    const r = await fetch(`https://api.github.com/repos/Abu3obida10/Madrid-Releases/git/trees/${sha}?recursive=1`, { headers: { "user-agent": "madrid-live", accept: "application/vnd.github+json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (r.ok) {
+      const j = await r.json();
+      const arr = Array.isArray(j && j.tree) ? j.tree : [];
+      __LV_NT_SET = arr.filter((x) => x && x.type === "blob" && __lvDirFile(x.path)).map((x) => x.path);
+      __LV_NT_T = now;
+    }
+  } catch (e) {}
+  return __LV_NT_SET || [];
+}
+async function __lvNestedFiles(env) {
+  const paths = new Set(await __lvNestedPaths());
+  const stored = new Set();
+  for (const tree of __LV_NESTED_TREES) {
+    let cursor;
+    try {
+      do {
+        const page = await env.LIVE.list({ prefix: `f:${tree}/`, cursor });
+        for (const k of page.keys) { const p = k.name.slice(2); if (__lvDirFile(p)) stored.add(p); }
+        cursor = page.list_complete ? null : page.cursor;
+      } while (cursor);
+    } catch (e) {}
+  }
+  for (const p of stored) paths.add(p);
+  const rows = [];
+  let hashed = 0;
+  for (const p of [...paths].sort()) {
+    if (stored.has(p) && hashed < __LV_NESTED_HASH_LIMIT) {
+      const r = await __lvLoad(env, p);
+      hashed++;
+      rows.push({ path: p, served: r ? "kv" : "repo", sha256: r ? r.sha256 : null, size: r ? r.bytes : null, modified: r ? r.updated_at : null });
+    } else {
+      rows.push({ path: p, served: stored.has(p) ? "kv" : "repo", sha256: null, size: null, modified: null });
+    }
+  }
+  return { rows, hashed, stored: stored.size, limit_hit: stored.size > __LV_NESTED_HASH_LIMIT };
+}
 function __lvDirFile(file) {
   return typeof file === "string" && __LV_DIR_PATH.test(file) && !file.includes("..");
 }
@@ -1716,6 +1768,7 @@ const __REPO_FRESH = new Set(["cycle_stamp.json","lineups_index.json","match_det
     }
     out.sort((a, b) => ((b.updated_at || "") < (a.updated_at || "") ? -1 : (b.updated_at || "") > (a.updated_at || "") ? 1 : a.file < b.file ? -1 : 1));
     const kvN = out.filter((x) => x.served === "kv").length;
+    const __nested = await __lvNestedFiles(env);
     // v8.12 (parent 01:17Z): the list must audit itself against the repo. A file published to main but never
     // registered here 404s the moment the app switches to this base, and nobody notices until a screen breaks.
     let repoFiles = null, repoMissing = null, repoExtra = null, repoErr = null;
@@ -1731,7 +1784,7 @@ const __REPO_FRESH = new Set(["cycle_stamp.json","lineups_index.json","match_det
         }
       } else repoErr = "repo_list_http_" + rr.status;
     } catch (e) { repoErr = String(e && e.message || e).slice(0, 80); }
-    return __lvJ({ ok: true, service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, registered_but_not_in_repo: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, files: out }, 200, { "cache-control": "no-store" });
+    return __lvJ({ ok: true, service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, registered_but_not_in_repo: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, files: out, nested_files: __nested.rows, nested_count: __nested.rows.length, nested_hashed: __nested.hashed, nested_kv_stored: __nested.stored, nested_hash_limit_hit: __nested.limit_hit }, 200, { "cache-control": "no-store" });
   }
 
   if (p === "/v1/bundle") {

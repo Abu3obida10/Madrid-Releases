@@ -234,5 +234,54 @@ class WorkLists(unittest.TestCase):
         self.assertIn("is قطر and دوري أبطال أوروبا is declared إسبانيا", skipped[0]["reason"])
 
 
+class NationalTeams(unittest.TestCase):
+    """Owner 2026-12-08: in a competition declared sides=national_teams the side is the country. No lookup, no
+    invention. A club cup never declares it, so an unresolved club there is still refused."""
+
+    def test_a_national_team_side_needs_no_country_entry(self):
+        comps = {"كأس العالم تحت 17 سنة": {"kind": "international", "sides": "national_teams"}}
+        page = comp("كأس العالم تحت 17 سنة") + row(home="إسبانيا", away="السنغال", ids=("6585", "1068865"),
+                                                    clock=("05", "30", "ص"))
+        rows, skipped, problems, needs = build(page, comps=comps)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(rows), 1, skipped)
+        self.assertEqual(rows[0]["country_source"]["home"]["status"], "national_team")
+        self.assertEqual(rows[0]["country_source"]["home"]["country"], "إسبانيا")
+        self.assertEqual(rows[0]["country_source"]["away"]["country"], "السنغال")
+        self.assertEqual(needs, [])
+
+    def test_a_club_cup_without_the_declaration_still_refuses_an_unknown_club(self):
+        comps = {"كأس الإنتركونتيننتال للأندية": {"kind": "international"}}
+        page = comp("كأس الإنتركونتيننتال للأندية") + row(home="بالميراس", away="تولكا",
+                                                          ids=("10283", "6618"), clock=("09", "00", "ص"))
+        rows, skipped, _, needs = build(page, comps=comps)
+        self.assertEqual(rows, [])
+        self.assertEqual(len(needs), 1)
+        self.assertEqual(needs[0]["team_id"], "10283")
+
+
+class Exclusions(unittest.TestCase):
+    """Owner 2026-12-08: an exclusion is a decision in competition_country.json, counted and named, never dropped."""
+
+    def test_an_undeclared_friendly_is_refused_by_the_declaration_rule_first(self):
+        """The exclusion is what names it; without either, the ordinary undeclared rule still refuses it."""
+        page = comp("مباراة ودية") + row(home="أمريكا", away="جاميكا", ids=("6713", "5806"), clock=("12", "30", "م"))
+        rows, skipped, problems, needs = build(page)
+        self.assertEqual(problems, [])
+        self.assertEqual(rows, [])
+        self.assertIn("competition is not declared", skipped[0]["reason"])
+
+    def test_the_exclusion_list_stops_the_fixture_by_name(self):
+        page = comp("مباراة ودية") + row(home="أمريكا", away="جاميكا", ids=("6713", "5806"), clock=("12", "30", "م"))
+        rows, skipped, problems, needs = Y.build([(DAY, page, "https://example.test/match_date_to")],
+                                                 EMPTY_FEED, TEAMS, COMPS, None,
+                                                 {"مباراة ودية": "a friendly is not a competition the launcher lists"})
+        self.assertEqual(problems, [])
+        self.assertEqual(rows, [])
+        self.assertEqual(needs, [])
+        self.assertTrue(skipped[0]["reason"].startswith("excluded by competition_country.json:"))
+        self.assertIn("friendly", skipped[0]["reason"])
+
+
 if __name__ == "__main__":
     unittest.main()

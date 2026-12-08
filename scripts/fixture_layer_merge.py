@@ -79,7 +79,11 @@ def validate(layer, feed):
             status = str(cs.get('status') or '')
             basis = str(cs.get('basis') or '').strip()
             if country:
-                if status not in ('observed', 'supplied'):
+                # Owner 2026-12-08: 'national_team' is a third kind of country on a side, and a deliberate one. In a
+                # competition declared sides=national_teams the side is the country, so the day listing writes the
+                # name it printed rather than looking one up. It is never used for a club: an unresolved club is
+                # still refused, and the competition has to declare it.
+                if status not in ('observed', 'supplied', 'national_team'):
                     problems.append('row %d: %s country %r has status %r' % (i, side, country, status))
                 elif status == 'supplied' and not basis.startswith(COUNTRY_BASES):
                     problems.append('row %d: %s country is supplied with basis %r' % (i, side, basis[:40]))

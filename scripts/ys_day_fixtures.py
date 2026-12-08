@@ -39,8 +39,8 @@ What it will not do
     merges this file through fixture_layer_merge, the same validated append path forward_walk.py uses.
 
 Usage:
-    ys_day_fixtures.py                       # today + the next 3 days, write pipeline/ys_day_layer.json
-    ys_day_fixtures.py --days 4 --dry-run    # print what would be written, write nothing
+    ys_day_fixtures.py                       # today + the next 7 days, write pipeline/ys_day_layer.json
+    ys_day_fixtures.py --days 8 --dry-run    # print what would be written, write nothing
     ys_day_fixtures.py --page tests/fixtures/ys_day_2026-12-08.html --day 2026-12-08   # replay, no network
 """
 import argparse
@@ -157,7 +157,7 @@ def hours_apart(a, b):
     return delta / 3600.0
 
 
-def build(fetched, feed, teams, comps, aliases=None):
+def build(fetched, feed, teams, comps, aliases=None, exclusions=None):
     """The layer document, its rows and every row it refused, with the reason."""
     rows, skipped, problems, needs = [], [], [], []
     pairs = known_pairs(feed)
@@ -195,6 +195,13 @@ def build(fetched, feed, teams, comps, aliases=None):
             if declared is None and aliases and label in aliases:
                 label = aliases[label]
                 declared = comps.get(label)
+            if exclusions and r['comp'] in exclusions:
+                # Owner 2026-12-08: an exclusion is a decision written down in competition_country.json, not a
+                # fixture that fell through a gap. It is counted and named, never silently dropped.
+                skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+                                'match_id': r['match_id'], 'match_key': key,
+                                'reason': 'excluded by competition_country.json: %s' % exclusions[r['comp']]})
+                continue
             if not declared:
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                 'match_id': r['match_id'], 'match_key': key,
@@ -204,6 +211,17 @@ def build(fetched, feed, teams, comps, aliases=None):
             for side, tid in (('home', r['ids'][0]), ('away', r['ids'][1])):
                 entry = teams.get(str(tid)) or {}
                 country = str(entry.get('country') or '').strip()
+                if not country and declared.get('sides') == 'national_teams':
+                    # Owner 2026-12-08: in a competition declared sides=national_teams the side IS the country, so
+                    # there is nothing to look up in team_country.json and nothing to invent - the name the listing
+                    # prints is the country. Only a competition that declares this gets it: a club cup, including an
+                    # international one such as the Intercontinental Cup, does not, so an unresolved club there is
+                    # still refused rather than published as a national team.
+                    countries[side] = {'country': r['home'] if side == 'home' else r['away'],
+                                       'status': 'national_team',
+                                       'basis': 'competition declared sides=national_teams in '
+                                                'competition_country.json: a national team is its own country'}
+                    continue
                 if not country:
                     why = '%s %s has no country in team_country.json' % (side, tid)
                     # the country lane harvests one page per id, so it gets a work list rather than a count
@@ -239,7 +257,7 @@ def build(fetched, feed, teams, comps, aliases=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('--days', type=int, default=4, help='how many days from today, today included (default 4)')
+    ap.add_argument('--days', type=int, default=8, help='how many days from today, today included (default 8)')
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--page', help='replay a saved listing instead of fetching')
     ap.add_argument('--day', help='the day a replayed listing is for, YYYY-MM-DD')
@@ -251,6 +269,7 @@ def main(argv=None):
     declared_doc = json.load(open(COMP_COUNTRY, encoding='utf-8')) or {}
     comps = declared_doc.get('competitions') or {}
     aliases = declared_doc.get('aliases') or {}
+    exclusions = declared_doc.get('exclusions') or {}
 
     fetched, sources = [], {}
     if args.page:
@@ -281,7 +300,7 @@ def main(argv=None):
                                  'sha256': hashlib.sha256(html.encode('utf-8')).hexdigest(),
                                  'fetched_at': now_utc()}
 
-    rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases)
+    rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases, exclusions)
     doc = {
         'schema': 'fixture-layer/1',
         'generated_at': now_utc(),
@@ -291,10 +310,14 @@ def main(argv=None):
                  'has not started is appended; a pair already in match_channels is skipped; a kickoff is never '
                  'corrected here. A side is only appended when it already carries a country and its competition is '
                  'declared, because the publish gate fails on either being missing.'),
+        # Owner 2026-12-08 (docs/reader-freshness.md): the file carries when its source was actually read, so a
+        # reader that stopped reading is visible in the data instead of only in a log nobody opens.
+        'source_read_at': now_utc(), 'source_read_ok': True,
         'sources': sources,
         'counts': {'rows': len(rows), 'skipped': len(skipped),
                    'skipped_by_reason': {k: sum(1 for s in skipped if s['reason'].startswith(k))
-                                         for k in ('competition is not declared', 'the id pair is already',
+                                         for k in ('competition is not declared', 'excluded by competition_country.json',
+                                                   'the id pair is already',
                                                    'not a fixture', 'home ', 'away ', 'duplicate key')}},
         'rows': rows,
         'skipped': skipped,

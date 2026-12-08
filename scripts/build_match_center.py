@@ -1711,8 +1711,16 @@ def apply_name_corrections(rows):
             if field in ('stadium_ar', 'referee_ar'):
                 r[field + '_provenance'] = {'source': 'name_correction',
                                             'source_label': 'data/name_corrections.json'}
-            r.setdefault('name_correction_notes', []).append({'field': field, 'from': cur, 'to': c['to'],
-                                                              'method': c.get('method'), 'note': c.get('note')})
+            # Owner 2026-12-08: a row the centre creates from a lane carries every field, and the ones it does
+            # not know are None - so setdefault returned that None and the append below died on the first fixture
+            # that needed a name correction and was not already in the centre, failing the whole build. The notes
+            # list is made when the value is missing or None; a list already there is appended to as before.
+            _notes = r.get('name_correction_notes')
+            if not isinstance(_notes, list):
+                _notes = []
+                r['name_correction_notes'] = _notes
+            _notes.append({'field': field, 'from': cur, 'to': c['to'],
+                           'method': c.get('method'), 'note': c.get('note')})
             fixed += 1
     return fixed
 

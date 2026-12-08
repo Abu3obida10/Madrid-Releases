@@ -54,7 +54,7 @@ jobs:
           # two days. This reader never resolves a name: it reads the ids off the listing row, appends to
           # pipeline/ys_day_layer.json, and refresh_channels.py merges it through the same validated append path.
           # A failure is a warning: no layer is a quiet cycle, not a stopped lane.
-          if python3 scripts/ys_day_fixtures.py --days 4; then
+          if python3 scripts/ys_day_fixtures.py --days 8; then
             echo "CHANNELS LANE: day listing written at $(date -u +%H:%M:%SZ)"
           else
             echo "::warning::CHANNELS LANE: day listing FAILED at $(date -u +%H:%M:%SZ)"
@@ -135,3 +135,10 @@ jobs:
           done
           echo "::error::CHANNELS LANE: could not land the channel build after 5 pushes"
           exit 1
+
+      # Owner 2026-12-08 (docs/reader-freshness.md): a reader that has not read its source is not healthy. This runs
+      # last, after everything this lane publishes has landed, so a stale read turns the run red and names itself
+      # without costing a single publish. The tolerance is a number in scripts/feed_gate/limits.json, not a judgement.
+      - name: The day layer must have read its source recently
+        if: always()
+        run: python3 scripts/check_layer_freshness.py

@@ -496,6 +496,15 @@ def centre_scorer_rows(m, h, a):
                 'note': 'the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed'}
     home = sc.get('home') or []
     away = sc.get('away') or []
+    # 2026-12-08 (parent): a centre row whose two lists are empty has no list to disagree with. Calling that
+    # 'needs_review' told the file a disagreement existed when the truth was that nobody had read the fixture, and
+    # it parked 15 rows in a queue no job walks: needs_review is a person, not_parsed is the fetch. Measured that
+    # night: 15 rows dated 2026-12-07, every one with an empty object and a live-lane score, all sitting in the
+    # human queue while the fetch queue would have picked them up.
+    if not home and not away:
+        return {'rows': [], 'state': 'not_parsed',
+                'note': ('the centre carries an empty scorer object against a %d-%d, so there is no list to '
+                         'disagree with; the row stays not_parsed until a page is read' % (h, a))}
     out = []
     for side, goals in (('home', home), ('away', away)):
         for g in goals:

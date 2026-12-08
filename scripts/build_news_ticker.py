@@ -34,6 +34,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -726,20 +727,50 @@ def throttled(err):
     return getattr(err, 'code', None) in (403, 429)
 
 
+# Owner 2026-12-08 (parent): a feed that fails with an HTTPError gets one more try before it is called down.
+# This is a mitigation, not a fix. alaraby_sport answered 301 "redirect error that would lead to an infinite
+# loop" from the runner's address at 19:13Z, and the same URL answered 200 to the same UA from elsewhere
+# minutes later, so the decision lives in the CDN's read of the caller and not in the request this script
+# sends; a UA change cannot be shown to fix it, and a browser UA is refused outright (403). What a retry can
+# do is turn a one-shot decision into a recovered read. What it must do is say so, so a 301 reads as
+# retried-and-recovered or as failed twice instead of as a quiet desk.
+FEED_HEADERS = {'User-Agent': RSS_UA,
+                'Accept': 'application/rss+xml, application/xml;q=0.9, */*;q=0.8',
+                'Accept-Language': 'ar,en;q=0.8',
+                'Connection': 'close'}
+FEED_RETRY_SECONDS = 2
+
+
 def feed_failure(err):
     """The health row for a desk that failed this run, with a throttle named as a throttle."""
     if throttled(err):
-        return {'ok': False, 'throttled': True, 'error': 'throttled: %s' % (str(err)[:70] or 'rate limited')}
-    return {'ok': False, 'throttled': False, 'error': '%s: %s' % (type(err).__name__, str(err)[:80])}
+        row = {'ok': False, 'throttled': True, 'error': 'throttled: %s' % (str(err)[:70] or 'rate limited')}
+    else:
+        row = {'ok': False, 'throttled': False, 'error': '%s: %s' % (type(err).__name__, str(err)[:80])}
+    if getattr(err, 'retried', False):
+        # it failed twice in one run: the row says so, or a redirect loop reads as a single bad minute
+        row['retried'] = True
+        row['error'] = 'failed twice: ' + row['error']
+    return row
 
 
 def fetch_feed(src, now=None):
-    """One GET per feed, with a cache-buster where the outlet serves a stale CDN copy."""
+    """(text, retried): one GET per feed, one retry on an HTTPError, cache-buster where the outlet serves a stale copy."""
     url = src['url']
     if src.get('cache_bust'):
         url += ('&' if '?' in url else '?') + '_=%d' % int((now or now_utc()).timestamp())
-    req = urllib.request.Request(url, headers={'User-Agent': RSS_UA})
-    return urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
+    try:
+        body = urllib.request.urlopen(urllib.request.Request(url, headers=FEED_HEADERS), timeout=25).read()
+        return body.decode('utf-8', 'replace'), False
+    except urllib.error.HTTPError:
+        pass
+    time.sleep(FEED_RETRY_SECONDS)
+    try:
+        body = urllib.request.urlopen(urllib.request.Request(url, headers=FEED_HEADERS), timeout=25).read()
+        return body.decode('utf-8', 'replace'), True
+    except urllib.error.HTTPError as err:
+        err.retried = True
+        raise
 
 
 def post_has_video(block):
@@ -1099,8 +1130,10 @@ def main(argv):
     feeds, feed_health = [], {}
     for src in FEEDS:
         started = time.time()
+        retried = False
         try:
-            rows = parse_feed(fetch_feed(src, now), src)
+            text, retried = fetch_feed(src, now)
+            rows = parse_feed(text, src)
         except Exception as e:  # noqa: BLE001
             feed_health[src['name']] = dict(feed_failure(e), ms=int((time.time() - started) * 1000))
             if src.get('host'):
@@ -1121,6 +1154,9 @@ def main(argv):
         feed_health[src['name']] = {'ok': True, 'rows': len(rows), 'newest': rows[0][0] if rows else None,
                                     'lang': src.get('lang'), 'publish': bool(src.get('publish')),
                                     'ms': int((time.time() - started) * 1000)}
+        if retried:
+            # the desk answered on the second try: the row says so, so a recovered 301 is not a silent one
+            feed_health[src['name']]['retried'] = True
     failed_sources = [n for n, v in per.items() if not v.get('ok')] + \
                      [n for n, v in feed_health.items() if not v.get('ok')]
     clips, videos, stats = {}, {}, {}
@@ -1176,7 +1212,9 @@ def main(argv):
                      'videos_dropped': feed_health.get(s['name'], {}).get('videos_dropped'),
                      'clips_dropped': feed_health.get(s['name'], {}).get('clips_dropped'),
                      'newest': feed_health.get(s['name'], {}).get('newest'),
-                     'error': feed_health.get(s['name'], {}).get('error')}
+                     'error': feed_health.get(s['name'], {}).get('error'),
+                     # set only when the desk needed the retry, so a normal row keeps its shape
+                     'retried': feed_health.get(s['name'], {}).get('retried')}
                     for s in FEEDS]
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),

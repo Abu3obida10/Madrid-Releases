@@ -534,3 +534,72 @@ class FeedLayerTests(unittest.TestCase):
         self.assertFalse(row['ok'])
         self.assertFalse(row['throttled'])
         self.assertIn('ValueError', row['error'])
+
+
+class FeedRetry(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a feed that fails with an HTTPError is tried twice, and the row says so.
+
+    This is a mitigation, not a fix. alaraby_sport answered 301 "redirect error that would lead to an infinite
+    loop" from the runner's address at 19:13Z, and the same URL answered 200 to the same UA from elsewhere
+    minutes later, so the failure lives in the CDN's read of the caller. What the code can promise is that a
+    one-shot decision gets a second try and that a reader can tell "recovered on the retry" from "failed
+    twice" from "fine".
+    """
+
+    def setUp(self):
+        import urllib.error
+        self.urllib_error = urllib.error
+        self.real_urlopen = B.urllib.request.urlopen
+        self.real_retry_seconds = B.FEED_RETRY_SECONDS
+        B.FEED_RETRY_SECONDS = 0
+        self.calls = []
+
+    def tearDown(self):
+        B.urllib.request.urlopen = self.real_urlopen
+        B.FEED_RETRY_SECONDS = self.real_retry_seconds
+
+    def _fake(self, outcomes):
+        """outcomes: one entry per call, in order - 'ok' or an exception to raise."""
+
+        class Resp(object):
+            def read(self):
+                return b'<rss><channel><item><title>x</title></item></channel></rss>'
+
+        def urlopen(req, timeout=None):
+            outcome = outcomes[len(self.calls)]
+            self.calls.append(outcome)
+            if outcome == 'ok':
+                return Resp()
+            raise outcome
+
+        B.urllib.request.urlopen = urlopen
+
+    def test_a_301_that_answers_on_the_retry_is_reported_as_retried(self):
+        self._fake([self.urllib_error.HTTPError('u', 301, 'Moved', {}, None), 'ok'])
+        text, retried = B.fetch_feed({'url': 'https://www.alaraby.co.uk/rss/sport'})
+        self.assertTrue(retried)
+        self.assertEqual(len(self.calls), 2)
+        self.assertIn('<rss>', text)
+
+    def test_a_first_try_that_works_is_not_retried(self):
+        self._fake(['ok'])
+        text, retried = B.fetch_feed({'url': 'https://example.example/rss'})
+        self.assertFalse(retried)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_a_301_twice_is_logged_as_failed_twice(self):
+        self._fake([self.urllib_error.HTTPError('u', 301, 'Moved', {}, None),
+                    self.urllib_error.HTTPError('u', 301, 'Moved', {}, None)])
+        with self.assertRaises(self.urllib_error.HTTPError) as caught:
+            B.fetch_feed({'url': 'https://www.alaraby.co.uk/rss/sport'})
+        self.assertEqual(len(self.calls), 2)
+        row = B.feed_failure(caught.exception)
+        self.assertFalse(row['ok'])
+        self.assertTrue(row['retried'])
+        self.assertTrue(row['error'].startswith('failed twice:'), row['error'])
+
+    def test_a_non_http_failure_is_not_retried(self):
+        self._fake([self.urllib_error.URLError('no route')])
+        with self.assertRaises(self.urllib_error.URLError):
+            B.fetch_feed({'url': 'https://example.example/rss'})
+        self.assertEqual(len(self.calls), 1)

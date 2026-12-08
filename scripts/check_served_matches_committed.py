@@ -42,6 +42,8 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+import guard_verdict as V
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.environ.get('MADRID_WORKER', 'https://madrid-live.mostafahassan1582000.workers.dev').rstrip('/')
 UA = {'User-Agent': 'madrid-served-check'}
@@ -160,16 +162,9 @@ def main():
     unmeasured = [r for r in rows if r[1] == UNMEASURED]
     for path, verdict, detail in sorted(rows):
         print('  %-46s %-16s %s' % (path, verdict, detail))
-    compared = len(pairs) - len(unmeasured)
-    print('\n%d of %d paths compared: %d differ, %d of them a failure; %d path(s) could not be read and were not '
-          'compared' % (compared, len(pairs), len(rows) - len(unmeasured), len(failing), len(unmeasured)))
-    if failing:
-        return 1
-    if unmeasured:
-        print('not a pass: %d path(s) were never compared because the worker did not answer - the files may be '
-              'fine, this run has no opinion' % len(unmeasured))
-        return 2
-    return 0
+    print()
+    return V.counted('check_served_matches_committed', len(pairs) - len(unmeasured), len(pairs), failing,
+                     why='the worker did not answer')
 
 
 if __name__ == '__main__':

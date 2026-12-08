@@ -17,6 +17,8 @@ import json
 import os
 import re
 import sys
+
+import guard_verdict as V
 import urllib.request
 
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
@@ -92,8 +94,7 @@ def main():
     try:
         served = served_names(a.base)
     except Exception as e:
-        print('served_refs_guard: cannot read %s/v1/files: %s' % (a.base, e))
-        return 2
+        return V.could_not_read('served_refs_guard', '%s/v1/files' % a.base, e)
 
     indexes, missing = {}, []
     for name in sorted(os.listdir(a.root)):

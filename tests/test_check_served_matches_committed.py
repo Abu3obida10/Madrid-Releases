@@ -68,9 +68,8 @@ class TheThirdState(unittest.TestCase):
         self.assertEqual(rc, 2, 'not being able to measure is not a failure of the file, and not a pass either')
         self.assertIn('could not be read', text)
         self.assertIn('not a pass', text)
-        # the count line says zero failures and one unread path, so nothing reads as "1434 failures" again
-        self.assertIn('0 differ, 0 of them a failure', text)
-        self.assertIn('1 path(s) could not be read', text)
+        # the summary says how many were compared out of how many, so nothing reads as "1434 failures" again
+        self.assertIn('0 of 1 compared, 1 could not be read', text)
 
     def test_a_real_content_loss_still_exits_1(self):
         C.get = lambda url, timeout=60: b'{"one": 1}'
@@ -98,7 +97,7 @@ class TheThirdState(unittest.TestCase):
         finally:
             sys.stdout = stdout
         self.assertEqual(rc, 1, 'a failure outranks an unmeasured path')
-        self.assertIn('1 path(s) could not be read', out.getvalue())
+        self.assertIn('1 could not be read', out.getvalue())
 
 
 if __name__ == '__main__':

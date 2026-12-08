@@ -30,6 +30,8 @@ import hashlib
 import json
 import re
 import sys
+
+import guard_verdict as V
 import urllib.request
 
 import apk_version_code
@@ -142,8 +144,7 @@ def main(argv=None):
             apk_bytes = fetch('%s/%s/%s/%s/%s' % (a.raw, REPO, a.branch, '',
                                                   str(manifest.get('apkUrl')).rsplit('/', 1)[-1]))
     except Exception as exc:                      # noqa: BLE001 - a fetch that fails is not a pass
-        print('update manifest: could not read the channel: %s' % str(exc)[:160])
-        return 2
+        return V.could_not_read('update manifest', 'the channel', str(exc)[:160])
     apk_version = None
     if apk_bytes is not None:
         try:
@@ -151,8 +152,7 @@ def main(argv=None):
         except apk_version_code.ApkError as exc:
             # An APK whose manifest cannot be read is a fact to report, not a pass: the one number the updater
             # turns on would be unknown, and an unknown is not agreement.
-            print('update manifest: cannot read the APK\'s own manifest: %s' % exc)
-            return 2
+            return V.could_not_read('update manifest', "the APK's own manifest", exc)
     bad = check(manifest, files, apk_bytes, apk_version)
     for name, detail in bad:
         print('  FAIL  %-28s %s' % (name, detail))

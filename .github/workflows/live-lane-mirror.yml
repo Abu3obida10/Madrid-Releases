@@ -1,4 +1,8 @@
 name: live-lane-mirror
+# LIVE FRESHNESS HAS NO OTHER WATCHER (owner 2026-12-08, parent): the served live_ticks.json generated_utc moving,
+# and a stale file failing this run while matches are live, are this lane's responsibility alone. The lane that
+# used to watch it was closed because the defect it existed for was fixed here. If this workflow stops firing or
+# starts failing, nothing else notices - the app simply shows old scores.
 # Every 5 min: copy the worker's live lane into live_ticks.json and the status/minute/score fields of match_live.json.
 # GitHub cron can drift by several minutes; the app polls the worker itself for moment-by-moment results.
 on:

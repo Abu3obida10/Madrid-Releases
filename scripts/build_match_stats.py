@@ -1251,6 +1251,17 @@ def main():
             'id_unchecked': id_counts['unchecked'],
             'id_no_fixture_ids': id_counts['no_fixture_ids'],
             'id_not_checked': id_counts['not_checked'],
+            # Owner 2026-12-08 (parent): a row that leaves the file must leave a mark in the file it left. Both of
+            # these were printed to the log and never reached counts, so four rows left stats in the 05:01 rekey
+            # and the file said nothing about it - a reader could not tell a row never fetched from a row dropped.
+            'dropped_no_time': len(dropped_no_time),
+            'dropped_dups': len(dropped_dups),
+        },
+        # the keys themselves, capped and with the real total beside the cap so a truncated list is never read as
+        # the whole of it
+        'dropped': {
+            'no_time': {'total': len(dropped_no_time), 'keys': sorted(dropped_no_time)[:50]},
+            'dups': {'total': len(dropped_dups), 'keys': dropped_dups[:50]},
         },
         'id_unverified': sorted(
             [{'match_key': m.get('match_key'), 'fotmob_match_id': m.get('fotmob_match_id'),

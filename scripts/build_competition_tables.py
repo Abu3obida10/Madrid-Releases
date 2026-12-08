@@ -442,12 +442,18 @@ def verify_with_ys(tables, published):
 def compare_published(name, tables, published_by_name, published_by_league, lmap):
     """How this competition's tables compare with what match_table.json already publishes."""
     cand = None
-    info = lmap.get(name) or {}
+    # The feed's label can carry a pipe ("الدوري الإنجليزي | الدرجة الأولى"); the link map and the published tables
+    # know the competition by its one display name, which competition_display owns. Without this the Championship's
+    # cross-check collapsed to "no table" and hid 57 disagreements with the published table.
+    shown = competition_display.display_ar(name)
+    info = lmap.get(name) or lmap.get(shown) or {}
     lid = info.get('league_id')
     if lid and lid in published_by_league:
         cand = published_by_league[lid]
     elif name in published_by_name:
         cand = published_by_name[name]
+    elif shown in published_by_name:
+        cand = published_by_name[shown]
     if not cand:
         return {'league_id': lid, 'published': False,
                 'note': 'no table for this competition in match_table.json'}
@@ -1241,11 +1247,14 @@ def fold_level_keys(doc):
     return sum(len(v) for v in folded.values())
 
 
-def nonnull(o):
+def nonnull(o, top=True):
+    # write_attempt is the record of this guard's own last attempt. It is left out of the count on both sides, so a
+    # refusal can never make the next build look thinner than the file it is replacing (found 2026-12-08: the record
+    # added 3 leaves to the stored file, every later build was 3 short and was refused again, forever).
     if isinstance(o, dict):
-        return sum(nonnull(v) for v in o.values())
+        return sum(nonnull(v, False) for k, v in o.items() if not (top and k == 'write_attempt'))
     if isinstance(o, list):
-        return sum(nonnull(v) for v in o)
+        return sum(nonnull(v, False) for v in o)
     return 0 if o is None else 1
 
 

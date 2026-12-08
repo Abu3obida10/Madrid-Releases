@@ -430,11 +430,25 @@ def main():
     days = 8
     limit = None
     only = None
+    # Owner 2026-12-08 (parent 16:53): ten fixtures a cycle against a queue of 260 is not a rate, it is a drip.
+    # Measured on the source: 30 real pages, 30x HTTP 200, 0.48s mean, ~1s per fixture with the 0.5s gap, no 429
+    # and no 403, so the whole queue is four to five minutes of one run. The cap is now a number the caller sets,
+    # the window reaches the fixtures the 30-day floor could not see, and a time budget stops the step before the
+    # workflow's own limit instead of leaving the read half-done.
+    backfill_limit = 400
+    backfill_days = 400
+    backfill_seconds = 900
     for i, a in enumerate(sys.argv):
         if a == '--days':
             days = int(sys.argv[i + 1])
         if a == '--limit':
             limit = int(sys.argv[i + 1])
+        if a == '--backfill-limit':
+            backfill_limit = int(sys.argv[i + 1])
+        if a == '--backfill-days':
+            backfill_days = int(sys.argv[i + 1])
+        if a == '--backfill-seconds':
+            backfill_seconds = int(sys.argv[i + 1])
         if a == '--only-match':
             only = sys.argv[i + 1]
 
@@ -464,7 +478,7 @@ def main():
     # kickoff has left the forward window never gets read, so it published no h2h and nothing said why. The
     # backfill reads the oldest first and stops at a cap, and a fixture it fills is in `kept` next cycle and is
     # never read twice.
-    back_floor = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 30 * 86400))
+    back_floor = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - backfill_days * 86400))
     backfill = [r for r in centre
                 if ids.get(r['match_key']) and r['match_key'] not in kept
                 and back_floor <= (r.get('kickoff_utc') or '') < floor
@@ -472,8 +486,9 @@ def main():
     backfill.sort(key=lambda r: r.get('kickoff_utc') or '')
     if backfill:
         print('H2H_BACKFILL %d fixture(s) with a proved id and no h2h yet, reading %d'
-              % (len(backfill), min(len(backfill), 10)))
-        todo = todo + backfill[:10]
+              % (len(backfill), min(len(backfill), backfill_limit)))
+        todo = todo + backfill[:backfill_limit]
+    backfill_keys = {r['match_key'] for r in backfill[:backfill_limit]}
     # fixtures still to be played first: the screen is read before kickoff, and a run that spends its
     # reads on last week's matches leaves tonight's block empty
     nowz = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
@@ -486,8 +501,13 @@ def main():
     built, counts = {}, {'fixtures_read': 0, 'ok': 0, 'no_rows': 0, 'unreadable': 0,
                          'kept_previous': 0, 'no_fotmob_id_in_window': 0,
                          'rows': 0, 'dropped_rows': 0}
+    t0 = time.time()
     for rec in todo:
         key, mid = rec['match_key'], ids[rec['match_key']]
+        if key in backfill_keys and time.time() - t0 > backfill_seconds:
+            # the budget is spent: the rest keeps its state and is read by the next run, never invented
+            counts['backfill_deferred'] = counts.get('backfill_deferred', 0) + 1
+            continue
         if key in page_h2h:
             rows, dropped = rows_of({'matches': [_page_row(r) for r in page_h2h[key].get('last5') or []]},
                                     ar_names, comps)

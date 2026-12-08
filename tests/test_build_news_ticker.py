@@ -390,8 +390,16 @@ class ServedSourceHealth(unittest.TestCase):
         self.assertEqual(sorted(r['name'] for r in failed if r.get('kind') != 'feed'),
                          sorted(s['name'] for s in self.doc['sources'] if not s.get('ok')))
         if 'feed_sources' in self.doc:
+            # Owner 2026-12-08 (parent): a desk that is not published is named in `off`, never in `failed` -
+            # that is exactly what took alaraby_sport out of the verdict. So the two lists agree over the
+            # PUBLISHED desks, and every desk that is off is accounted for by name in `off` instead.
             self.assertEqual(sorted(r['name'] for r in failed if r.get('kind') == 'feed'),
-                             sorted(s['name'] for s in self.doc['feed_sources'] if not s.get('ok')))
+                             sorted(s['name'] for s in self.doc['feed_sources']
+                                    if s.get('publish', True) and not s.get('ok')))
+            if 'off' in self.doc['source_health']:
+                self.assertEqual(
+                    sorted(s['name'] for s in self.doc['feed_sources'] if not s.get('publish', True)),
+                    sorted(r['name'] for r in self.doc['source_health']['off']))
 
 
 class HealthOneVerdict(unittest.TestCase):

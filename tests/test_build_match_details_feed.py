@@ -1366,3 +1366,75 @@ class OneComputationForCoverage(unittest.TestCase):
         states = b.coverage_states(b.coverage_from_has({'venue': 'X'}, ['nonsense']))
         self.assertEqual(states['venue'], 'present')
         self.assertEqual(states['referee'], 'missing')
+
+class AGhostRowIsNamedBeforeItIsTouched(unittest.TestCase):
+    """Owner 2026-12-08 (parent 13:40): the index published ريال أفيلا x ريال مدريد on 2026-12-15 while the centre
+    keys the same two teams on 2026-12-17. A wrong date on the screen for the user's own team is worse than the
+    match not being there, so a carried row whose pair the centre has on another date is removed; a carried row
+    whose pair the centre has nowhere is kept and marked, because a real match is not deleted for a short centre.
+    """
+
+    def _row(self, date, home='ريال أفيلا', away='ريال مدريد'):
+        return {'home_ar': home, 'away_ar': away, 'date': date, 'kickoff_utc': date + 'T17:00:00Z',
+                'has': {'venue': True}}
+
+    def test_a_carried_row_the_centre_keys_on_another_date_is_removed_and_named(self):
+        index_rows = {'2026-12-15|17:00|ys:1|ys:2': self._row('2026-12-15')}
+        centre = [{'home_ar': 'ريال أفيلا', 'away_ar': 'ريال مدريد', 'date': '2026-12-17'}]
+        dropped, missing = b.settle_ghosts(centre, index_rows, ['2026-12-15|17:00|ys:1|ys:2'])
+        self.assertNotIn('2026-12-15|17:00|ys:1|ys:2', index_rows)
+        self.assertEqual(dropped['2026-12-15|17:00|ys:1|ys:2']['centre_dates'], ['2026-12-17'])
+        self.assertEqual(missing, {})
+
+    def test_a_carried_row_the_centre_does_not_carry_at_all_is_kept_and_marked(self):
+        index_rows = {'2027-01-17|14:00|ys:9|ys:8': self._row('2027-01-17', 'ملقا', 'ريال مدريد')}
+        dropped, missing = b.settle_ghosts([], index_rows, ['2027-01-17|14:00|ys:9|ys:8'])
+        self.assertIn('2027-01-17|14:00|ys:9|ys:8', index_rows)
+        self.assertIn('centre_missing', index_rows['2027-01-17|14:00|ys:9|ys:8'])
+        self.assertEqual(dropped, {})
+
+    def test_a_carried_row_on_its_own_date_is_left_alone(self):
+        index_rows = {'2026-12-17|20:00|ys:1|ys:2': self._row('2026-12-17')}
+        centre = [{'home_ar': 'ريال أفيلا', 'away_ar': 'ريال مدريد', 'date': '2026-12-17'}]
+        dropped, missing = b.settle_ghosts(centre, index_rows, ['2026-12-17|20:00|ys:1|ys:2'])
+        self.assertEqual((dropped, missing), ({}, {}))
+        self.assertNotIn('centre_missing', index_rows['2026-12-17|20:00|ys:1|ys:2'])
+
+
+class AGoalWithNoPageIsMarkedNotRemoved(unittest.TestCase):
+    """Owner 2026-12-08 (parent 13:40): a goal with no witness is better than no goal, because the goal is what
+    the screen is for. The block stays and the row says it is unwitnessed.
+    """
+
+    def test_a_block_whose_rows_name_no_page_is_marked(self):
+        doc = {'goals': [{'minute': 21, 'team': 'home', 'source_urls': []}]}
+        self.assertEqual(b.mark_unwitnessed_goals(doc), 'none')
+        self.assertEqual(doc['goals_witness']['state'], 'none')
+
+    def test_a_block_that_names_a_page_is_not_marked(self):
+        doc = {'goals': [{'minute': 21, 'source_urls': ['https://example.test/match/1']}]}
+        self.assertIsNone(b.mark_unwitnessed_goals(doc))
+        self.assertNotIn('goals_witness', doc)
+
+    def test_a_row_that_loses_its_goals_loses_the_mark_too(self):
+        doc = {'goals_witness': {'state': 'none'}}
+        self.assertIsNone(b.mark_unwitnessed_goals(doc))
+        self.assertNotIn('goals_witness', doc)
+
+
+class ARemovalRecordIsNotAValue(unittest.TestCase):
+    """Owner 2026-12-08 (parent 13:40): `absent_dropped` says a field was removed and why. Read as a value it made
+    the next build write a reason for its loss at a path that was never a field, which is how the index came to
+    carry `absent["absent_dropped.referee.name_latin"]` while the document carried the same fact as
+    `absent_dropped: {referee.name_latin: reason}`.
+    """
+
+    def test_the_record_is_not_a_published_value(self):
+        values = b.field_values({'absent_dropped': {'referee.name_latin': 'x'}, 'referee': {'name_latin': 'y'}})
+        self.assertNotIn('absent_dropped.referee.name_latin', values)
+        self.assertIn('referee.name_latin', values)
+
+    def test_a_vanished_record_is_not_a_lost_field(self):
+        doc = {'absent': {}}
+        b.note_nested(doc, {'absent_dropped': {'goals': 'removed_unwitnessed'}})
+        self.assertEqual(doc['absent'], {})

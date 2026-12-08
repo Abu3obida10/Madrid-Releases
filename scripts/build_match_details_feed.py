@@ -693,7 +693,14 @@ def carry_h2h_labels(doc, prev_doc):
 
 
 NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'renderings', 'has', 'coverage',
-               'probed', 'stats_filed_under', 'carried_forward')
+               'probed', 'stats_filed_under', 'carried_forward',
+               # Owner 2026-12-08 (parent 13:40): a removal record is not a value. `absent_dropped` says a field
+               # was removed and why; `field_values` read it as a published value, so the next build saw it gone
+               # and wrote a reason for the loss at a path that was never a field - which is how the index came
+               # to carry `absent["absent_dropped.referee.name_latin"]` while the document carried the same fact
+               # as `absent_dropped: {referee.name_latin: reason}`. One fact, two shapes, because one function
+               # was reading a record as a value.
+               'absent_dropped', 'stats_withheld', 'unwitnessed_return_refused')
 NESTED_NOT_A_VALUE = ('provenance', 'sources', 'source', 'source_url', 'read_at_utc', 'source_key',
                       'name_ar_source', 'name_ar_alternate', 'name_ar_absent', 'name_ar_generated', 'note',
                       'reason', 'reasons', 'allowed', 'fields')
@@ -982,6 +989,62 @@ def carry_forward(prev_index, index_rows):
         index_rows[mk] = dict(prev_index[mk],
                               carried_forward='this cycle did not rebuild this entry; the last published row is kept')
     return carried
+
+
+def settle_ghosts(centre_rows, index_rows, carried):
+    """A carried row the centre does not have on its own date: removed when the centre keys the pair on another
+    date, kept and marked when the centre has no such pair at all.
+
+    Owner 2026-12-08 (parent 13:40): the index published ريال أفيلا x ريال مدريد on 2026-12-15 while the centre
+    carries the same two teams on 2026-12-17. A wrong date on the screen for the user's own team is worse than the
+    match not being there, so a carried row whose pair the centre keys on another date leaves the index, its file
+    goes with it, and both dates are written down. A carried row whose pair the centre does not carry at all is a
+    match the centre is short of: it stays and says `centre_missing`. Nothing is removed on a count - every key
+    is named in the index under `ghosts`.
+    """
+    pairs = {}
+    for rec in centre_rows or []:
+        pairs.setdefault((rec.get('home_ar'), rec.get('away_ar')), set()).add(str(rec.get('date') or ''))
+    dropped, missing = {}, {}
+    for mk in carried or []:
+        row = index_rows.get(mk) or {}
+        pair = (row.get('home_ar'), row.get('away_ar'))
+        dates = {d for d in (pairs.get(pair) or set()) if d}
+        own = str(row.get('date') or str(row.get('kickoff_utc') or '')[:10] or str(mk).split('|')[0])
+        if dates and own not in dates:
+            dropped[mk] = {
+                'fixture': '%s x %s' % pair, 'index_date': own, 'centre_dates': sorted(dates),
+                'rule': 'the centre carries these two teams on another date, so this row is not that fixture and '
+                        'the date it carries would be shown for a match that is not on that day'}
+            index_rows.pop(mk, None)
+        elif not dates:
+            row['centre_missing'] = {
+                'fixture': '%s x %s' % pair,
+                'rule': 'the centre carries no row for these two teams; the last published row is kept and marked '
+                        'rather than deleting a match the centre is short of'}
+            missing[mk] = row['centre_missing']
+    return dropped, missing
+
+
+def mark_unwitnessed_goals(doc):
+    """A goals block whose every row names no page is published, and the row says so.
+
+    Owner 2026-12-08 (parent 13:40): nine rows carry a goals block whose every row has `source_urls: []`. The
+    witness gate refuses a field that RETURNS without a witness; it does not refuse a block that was already
+    published, and a goal with no witness is better than no goal, because the goal is what the screen is for. So
+    the block stays and the row says it is unwitnessed - marked, never removed.
+    """
+    block = doc.get('goals')
+    if not block:
+        doc.pop('goals_witness', None)
+        return None
+    if block_witness(block):
+        doc.pop('goals_witness', None)
+        return None
+    doc['goals_witness'] = {'state': 'none',
+                            'rule': 'no row in this block names a page it was read from; the block is published '
+                                    'because a goal without a witness is worth more to the screen than no goal'}
+    return 'none'
 
 
 
@@ -3076,6 +3139,7 @@ def main():
         print('stopped %d of %d rows that lost a published field: %s'
               % (len(stopped_rows), len(index_rows), ', '.join(sorted(stopped_rows)[:5])))
     carried = carry_forward(prev_index, index_rows)
+    ghosts_dropped, ghosts_missing = settle_ghosts(rows, index_rows, carried)
     for mk in carried:
         if mk not in stats_id_flags:
             continue
@@ -3135,7 +3199,13 @@ def main():
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         stamps_dropped_from_docs += strip_build_stamps(_doc)
         stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
-        _w = _doc.get('stats_withheld')
+        # Owner 2026-12-08 (parent 13:44): the mark is recorded on every block that names no page - measured 203 of
+        # the 331 goals blocks on the 11:34:08Z file - and it is a record of the gap, not a warning to a reader:
+        # the screen draws the goals as they are and shows nothing, because a mark on two thirds of the goals is
+        # noise and not safety. What it buys is that nobody deletes a goal by comparison while it was never
+        # witnessed, which is the failure it exists for.
+        if mark_unwitnessed_goals(_doc) and isinstance(index_rows.get(_mk), dict):
+            index_rows[_mk]['goals_witness'] = 'none'
         _r = index_rows.get(_mk)
         if not _w or not isinstance(_r, dict):
             continue
@@ -3340,6 +3410,13 @@ def main():
         for _f, _pv in _pc.items():
             _nv = _nc.get(_f) or {}
             _p, _n = int(_pv.get('present') or 0), int(_nv.get('present') or 0)
+            # Owner 2026-12-08 (parent 13:40): a row removed on purpose is not coverage lost. A ghost whose pair
+            # the centre keys on another date leaves the index by a written rule and its fields leave with it;
+            # that is a smaller population, not a fact gone missing. The guard subtracts exactly the rows this
+            # build removed, and nothing else.
+            _removed = sum(1 for _mk in (ghosts_dropped or {})
+                           if (((_prev_idx.get(_mk) or {}).get('has') or {}).get(_f)))
+            _p = max(0, _p - _removed)
             if _n < _p:
                 _acc = int(_nv.get('checked_absent') or 0) - int(_pv.get('checked_absent') or 0)
                 if _acc < (_p - _n):
@@ -3484,6 +3561,23 @@ def main():
         if _refused:
             print('refused to write %d document(s) whose key disagrees with their own kickoff_utc: %s'
                   % (len(_refused), json.dumps(_refused[:3], ensure_ascii=False)))
+        # Owner 2026-12-08 (parent 13:40): a ghost row that leaves the index takes its file with it. Leaving the
+        # file behind would keep serving a match the index no longer carries - a served file the listing cannot
+        # account for is exactly the shape the gate reads as a shadow.
+        _deleted = []
+        for _mk in sorted(ghosts_dropped or {}):
+            _gp = os.path.join(out, slug(_mk) + '.json')
+            if os.path.exists(_gp):
+                os.remove(_gp)
+                _deleted.append(os.path.relpath(_gp, ROOT))
+        if _deleted:
+            print('removed %d ghost file(s) the index no longer carries: %s'
+                  % (len(_deleted), json.dumps(_deleted, ensure_ascii=False)))
+        if ghosts_dropped or ghosts_missing:
+            index['ghosts'] = {
+                'dropped': ghosts_dropped, 'centre_missing': ghosts_missing,
+                'rule': 'a carried row whose two teams the centre keys on another date is removed with its file; '
+                        'a carried row whose two teams the centre does not carry at all is kept and marked'}
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))

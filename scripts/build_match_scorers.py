@@ -574,7 +574,7 @@ def seed_from_centre(doc, nows=None, centre=None):
     return doc, added
 
 
-def repair_from_centre(doc, centre=None, live=None):
+def repair_from_centre(doc, centre=None, live=None, fetch=None):
     """Fill the rows the file already carries from the centre, and drop a team id that was written as a match id.
 
     Owner 2026-12-07: seed_from_centre never touches a row that exists, so the 342 rows already published stayed
@@ -584,13 +584,19 @@ def repair_from_centre(doc, centre=None, live=None):
 
     It also clears the ys_match_id that the old seed filled with the home team's id: 340 of the 342 carried one, and
     /ar/match/<team id>/x answers 404, which read as a dead source when the id was simply the wrong kind of id.
+
+    Owner 2026-12-08 (main): the replacement id came from match_live and was written without ever opening its page,
+    and two of the ids it wrote answer 404 today (4638377, 4795531). A repair that writes an unverified id turns a
+    known-unknown into a confident wrong value, so the replacement is now read first: the page has to answer before
+    the id is written, and a page that does not answer leaves the field empty with a note saying the repair did not
+    confirm, rather than carrying an id nobody checked.
     """
     if centre is None:
         try:
             centre = json.load(open(CENTRE, encoding='utf-8'))
         except Exception:                  # noqa: BLE001 - no centre, nothing to repair
             return doc, {'parsed': 0, 'needs_review': 0, 'team_id_cleared': 0, 'match_id_recovered': 0,
-                         'untouched': 0}
+                         'match_id_unconfirmed': 0, 'untouched': 0}
     if live is None:
         try:
             live = json.load(open(LIVE, encoding='utf-8'))
@@ -604,7 +610,8 @@ def repair_from_centre(doc, centre=None, live=None):
     for m in (live.get('matches') or live.get('rows') or []):
         if m.get('match_key') and m.get('ys_match_id'):
             live_ids[m['match_key']] = str(m['ys_match_id'])
-    counts = {'parsed': 0, 'needs_review': 0, 'team_id_cleared': 0, 'match_id_recovered': 0, 'untouched': 0}
+    counts = {'parsed': 0, 'needs_review': 0, 'team_id_cleared': 0, 'match_id_recovered': 0,
+              'match_id_unconfirmed': 0, 'untouched': 0}
     for row in doc.get('rows') or []:
         key = row.get('match_key')
         team_ids = set()
@@ -614,15 +621,28 @@ def repair_from_centre(doc, centre=None, live=None):
                 team_ids.add(v[3:])
         if row.get('ys_match_id') and str(row['ys_match_id']) in team_ids:
             real = live_ids.get(key)
-            row['ys_match_id'] = real
-            row['ys_match_id_note'] = (
-                '2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: '
-                'part of the match key, and match_live.json records that same number as ys_home_team_id. '
-                + ('It is replaced with the match id match_live carries for this fixture' if real else
-                   'match_live carries no match id for this fixture either, so the field is empty rather than wrong'))
             counts['team_id_cleared'] += 1
-            if real:
-                counts['match_id_recovered'] += 1
+            head = ('2026-12-07: the value here was the home team id, not a match id - the old seed took the first '
+                    'ys: part of the match key, and match_live.json records that same number as ys_home_team_id. ')
+            if not real:
+                row['ys_match_id'] = None
+                row['ys_match_id_note'] = head + ('match_live carries no match id for this fixture either, so the '
+                                                  'field is empty rather than wrong')
+                continue
+            # 2026-12-08: the id is written only when its page answers. This is the read the old repair skipped, and
+            # it is why 4638377 and 4795531 sat in the file pointing at pages that do not exist.
+            page = (fetch or (lambda u: get(u, 2.0, 300)))(PAGE % real)
+            if not page:
+                row['ys_match_id'] = None
+                row['ys_match_id_note'] = head + ('match_live carries %s for this fixture, but its page did not '
+                                                  'answer, so the repair did not confirm and the field is empty '
+                                                  'rather than carrying an id nobody checked' % real)
+                counts['match_id_unconfirmed'] += 1
+                continue
+            row['ys_match_id'] = real
+            row['ys_match_id_note'] = head + ('It is replaced with the match id match_live carries for this '
+                                              'fixture, and that page answered')
+            counts['match_id_recovered'] += 1
         if row.get('scorers_state') == 'parsed':
             continue
         m = by.get(key)
@@ -946,6 +966,266 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
 
 
 
+
+
+TEAM_PAGE = 'https://www.ysscores.com/ar/team/%s'
+DATE_SPAN = re.compile(r'<span class="date">\s*([^<]+?)\s*</span>')
+MATCH_A = re.compile(r'<a\b[^>]*href="https://www\.ysscores\.com/ar/match/(\d+)/[^"]*"[^>]*>', re.S)
+TITLE_RE = re.compile(r'<title>(.*?)</title>', re.S)
+
+
+def _attr(tag, name):
+    m = re.search(r'\b%s="([^"]*)"' % name, tag)
+    return m.group(1) if m else None
+
+
+def _team_id(link):
+    m = re.search(r'/ar/team/(\d+)/', link or '')
+    return m.group(1) if m else None
+
+
+def page_fixtures(html):
+    """Every fixture a page lists, each with the date heading above it when the page has one."""
+    marks = [(m.start(), 'date', m) for m in DATE_SPAN.finditer(html or '')]
+    marks += [(m.start(), 'match', m) for m in MATCH_A.finditer(html or '')]
+    marks.sort(key=lambda x: x[0])
+    out, cur = [], None
+    for _, kind, m in marks:
+        if kind == 'date':
+            cur = m.group(1)
+            continue
+        tag = m.group(0)
+        out.append({'id': m.group(1), 'home': _attr(tag, 'home_name'), 'away': _attr(tag, 'away_name'),
+                    'home_id': _team_id(_attr(tag, 'home_link')), 'away_id': _team_id(_attr(tag, 'away_link')),
+                    'date_label': cur})
+    return out
+
+
+def label_date(label):
+    """'<weekday> 06-12-2026' -> '2026-12-06'."""
+    m = re.search(r'(\d{2})-(\d{2})-(\d{4})', label or '')
+    return '%s-%s-%s' % (m.group(3), m.group(2), m.group(1)) if m else None
+
+
+LD_JSON = re.compile(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', re.S)
+
+
+def page_event(html):
+    """What the match page itself says the fixture is: its own home/away team ids and kickoff.
+
+    Owner 2026-12-08: the page's JSON-LD names both sides by team id, so the confirmation no longer depends on the
+    Arabic spelling of a club ("غوزتيبه" in our row, "جوزتيبي" on the page; "شباب الأهلي دبي" against "شباب الأهلي").
+    A spelling can differ and the id cannot.
+    """
+    for block in LD_JSON.findall(html or ''):
+        try:
+            data = json.loads(block)
+        except Exception:
+            continue
+        for item in (data if isinstance(data, list) else [data]):
+            if isinstance(item, dict) and item.get('@type') == 'SportsEvent':
+                home = item.get('homeTeam') or {}
+                away = item.get('awayTeam') or {}
+                return {'home_id': _team_id(home.get('url')), 'away_id': _team_id(away.get('url')),
+                        'home': home.get('name'), 'away': away.get('name'),
+                        'start': (item.get('startDate') or '')[:19], 'name': item.get('name') or ''}
+    return None
+
+
+def _same(a, b):
+    """Two spellings of one club name, close enough to be the same side."""
+    a, b = norm(a), norm(b)
+    if not a or not b:
+        return False
+    return a == b or a in b or b in a
+
+
+def _same_name_in(title, name):
+    t = norm(title)
+    n = norm(name)
+    if not n:
+        return False
+    return n in t or any(part in t for part in re.split(r'\s+', n) if len(part) > 3)
+
+
+def resolve_match_id(row, fetch):
+    """The ysscores match id for a row no file in the repo has an id for, or (None, why not).
+
+    Owner 2026-12-08: 15 rows carry a real score and no id anywhere, so the job drops them before it opens a page.
+    This reads the team's own page - the team id is already in the match key - and picks the fixture on the row's
+    date by team id, so a different Arabic spelling of a club cannot break the match. Only when the key carries no
+    team id does it fall back to names. The candidate is then opened and its title must name both teams and carry the
+    row's score. Three facts have to agree; anything less writes no id and says why, because a guessed id sends the
+    next run to the wrong match and nothing downstream can notice.
+    """
+    home, away = row.get('home_name_ar'), row.get('away_name_ar')
+    want = row.get('date') or (row.get('match_key') or '')[:10]
+    if not want:
+        return None, 'the row carries no date to match a fixture against'
+    teams = []
+    for side in ('home_slug', 'away_slug'):
+        v = row.get(side) or ''
+        if v.startswith('ys:') and v[3:].isdigit():
+            teams.append((side.split('_')[0], v[3:]))
+    if not teams:
+        return None, 'no ysscores team id in the match key, so there is no team page to read'
+    tried, seen_total = [], 0
+    for side, team in teams:
+        html = fetch(TEAM_PAGE % team)
+        if not html:
+            tried.append('the team page %s did not answer' % team)
+            continue
+        seen = page_fixtures(html)
+        seen_total += len(seen)
+        on_date = [f for f in seen if label_date(f['date_label']) == want]
+        hits = []
+        if len(teams) == 2:
+            other = teams[1][1] if side == 'home' else teams[0][1]
+            for f in on_date:
+                pair = (f['home_id'], f['away_id'])
+                if (side == 'home' and pair == (team, other)) or (side == 'away' and pair == (other, team)):
+                    hits.append(f)
+        if not hits:
+            hits = [f for f in on_date if _same(f['home'], home) and _same(f['away'], away)]
+        if not hits:
+            tried.append('team page %s lists %d fixture(s), %d of them on %s, none is %s vs %s'
+                         % (team, len(seen), len(on_date), want, home, away))
+            continue
+        if len(hits) > 1:
+            return None, ('%d fixtures on %s match (%s) - not choosing between them'
+                          % (len(hits), want, ', '.join(h['id'] for h in hits)))
+        mid = hits[0]['id']
+        page = fetch(PAGE % mid)
+        if not page:
+            return None, 'the match page %s did not answer' % mid
+        fs = row.get('final_score')
+        score = '%d-%d' % (fs[0], fs[1]) if isinstance(fs, list) and len(fs) == 2 else None
+        ev = page_event(page)
+        if ev and ev.get('home_id') and ev.get('away_id'):
+            ids = dict(teams)
+            wrong = [side for side in ('home', 'away') if ids.get(side) and ids[side] != ev[side + '_id']]
+            if wrong:
+                return None, ('the page at %s is %s %s vs %s, not this fixture'
+                              % (mid, ev['home'], ev['home_id'], ev['away_id']))
+            if not (ev.get('start') or '').startswith(want):
+                return None, 'the page at %s kicks off %s, not %s' % (mid, ev.get('start') or '?', want)
+            kick = row.get('kickoff_utc') or ''
+            if kick and ev.get('start') and ev['start'][:16] != kick[:16]:
+                return None, 'the page at %s kicks off %s, the row says %s' % (mid, ev['start'], kick)
+            if score and score not in page:
+                return None, 'the page at %s does not carry the row score %s' % (mid, score)
+            return mid, ('team page %s lists it on %s; the match page names team %s vs %s, kicks off %s, '
+                         'and carries %s' % (team, want, ev['home_id'], ev['away_id'], ev.get('start') or '?',
+                                             score or 'the row score'))
+        t = TITLE_RE.search(page)
+        title = t.group(1) if t else ''
+        if not (_same_name_in(title, home) and _same_name_in(title, away)):
+            return None, 'the page at %s does not name both teams (%r)' % (mid, title[:80])
+        if score and score not in title:
+            return None, 'the page at %s does not carry the row score %s (%r)' % (mid, score, title[-14:])
+        return mid, ('team page %s lists it on %s, and the match page names both teams and carries the row score'
+                     % (team, want))
+    return None, '; '.join(tried) or 'no team page could be read'
+
+
+def resolve_missing_ids(doc, fetch=None, pace=2.0, budget=600, limit=None, stats=None):
+    """Give the rows with no id anywhere a proven one, and record why the others cannot be resolved."""
+    counts = {'resolved': 0, 'no_source': 0}
+    done = 0
+    for row in doc.get('rows') or []:
+        if row.get('scorers_state') != 'not_parsed' or row.get('ys_match_id'):
+            continue
+        if limit and done >= limit:
+            break
+        done += 1
+        mid, why = resolve_match_id(row, fetch or (lambda u: get(u, pace, budget, stats=stats)))
+        if mid:
+            row['ys_match_id'] = mid
+            row['ys_match_id_source'] = 'resolver: ysscores team page + match page'
+            row['ys_match_id_note'] = '2026-12-08: resolved - %s' % why
+            counts['resolved'] += 1
+        else:
+            row['ys_match_id_note'] = ('2026-12-08: no_source - %s. No id is written: the row stays not_parsed '
+                                       'rather than carry a guess.' % why)
+            counts['no_source'] += 1
+    return doc, counts
+
+TITLE_SCORE = re.compile(r'(\d+)\s*-\s*(\d+)\s*\|')
+
+
+def page_score(page):
+    """The score the page prints in its own title, or None when the title carries no score."""
+    t = TITLE_RE.search(page or '')
+    m = TITLE_SCORE.search(t.group(1)) if t else None
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def heal_review_rows(doc, fetch=None, pace=2.0, budget=600, limit=None, stats=None):
+    """A row held for review goes back to its page, and is published only when the page agrees with the row's score.
+
+    Owner 2026-12-08 (main): a held row that publishes nothing is right, but a held row whose page carries the whole
+    list is a row we could have published, and three of them had no mark at all. The rule here is one sentence: the
+    page's own goal list and the page's own title score must both equal the row's score, and only then does the list
+    get published from the page. A page that disagrees with the row's score keeps the row held and says so in its
+    note, because a list that adds up to a different score is a new disagreement, not a fix. A stored id that answers
+    404 is replaced only by the resolver's proven id, never by the number that failed.
+    """
+    counts = {'healed': 0, 'still_held': 0, 'no_page': 0}
+    done = 0
+    fetch = fetch or (lambda u: get(u, pace, budget, stats=stats))
+    for row in doc.get('rows') or []:
+        if row.get('scorers_state') != 'needs_review':
+            continue
+        if limit and done >= limit:
+            break
+        done += 1
+        fs = row.get('final_score')
+        if not (isinstance(fs, list) and len(fs) == 2):
+            counts['still_held'] += 1
+            continue
+        mid = row.get('ys_match_id')
+        page = fetch(PAGE % mid) if mid else None
+        proven = None
+        if not page:
+            proven, why = resolve_match_id(row, fetch)
+            if proven:
+                page = fetch(PAGE % proven)
+        if not page:
+            row['note'] = ('%s | 2026-12-08: the page %s did not answer and no proven id was found, so the row stays '
+                           'held for review' % ((row.get('note') or '').rstrip(), mid or 'none'))
+            counts['no_page'] += 1
+            continue
+        ps = page_score(page)
+        gl = goals(page)
+        got = (goal_count(gl, 'home'), goal_count(gl, 'away'))
+        if ps == tuple(fs) and got == tuple(fs):
+            out, rep = merge_row(row, gl)
+            out['scorers_state'] = 'parsed'
+            out['note'] = ('%s | 2026-12-08: healed from the page - its title score is %d-%d and its own goal list '
+                           'is %d-%d, both equal to this row, so the list is published from the page'
+                           % ((row.get('note') or '').rstrip(), ps[0], ps[1], got[0], got[1]))
+            if proven:
+                out['ys_match_id'] = proven
+                out['ys_match_id_source'] = 'resolver: ysscores team page + match page'
+                out['ys_match_id_note'] = ('2026-12-08: the stored id %s answers 404 on ysscores; this is the id the '
+                                           'resolver proved from the team page and the match page' % mid)
+            row.clear()
+            row.update(out)
+            counts['healed'] += 1
+            continue
+        row['note'] = ('%s | 2026-12-08: the page says %s with a goal list of %d-%d against this row\'s %d-%d, so '
+                       'the row stays held: publishing it would print a list that does not add up'
+                       % ((row.get('note') or '').rstrip(),
+                          ('%d-%d' % ps) if ps else 'no score', got[0], got[1], fs[0], fs[1]))
+        if proven:
+            row['ys_match_id'] = proven
+            row['ys_match_id_source'] = 'resolver: ysscores team page + match page'
+            row['ys_match_id_note'] = ('2026-12-08: the stored id %s answers 404 on ysscores; this is the id the '
+                                       'resolver proved from the team page and the match page' % mid)
+        counts['still_held'] += 1
+    return doc, counts
+
+
 def write_feed(doc, path=None):
     """Write this feed through save_feed, and refuse to publish a body whose marker did not move with it.
 
@@ -975,6 +1255,14 @@ def main():
     ap.add_argument('--skip-done', action='store_true', help='skip rows that already agree with their score and are named')
     ap.add_argument('--pace', type=float, default=2.0)
     ap.add_argument('--budget', type=float, default=1800)
+    ap.add_argument('--resolve-ids', action='store_true',
+                    help='resolve the rows with no ysscores match id anywhere in the repo (team page + match page, '
+                         'three facts must agree)')
+    ap.add_argument('--resolve-limit', type=int, help='resolve at most this many rows this run')
+    ap.add_argument('--heal-review', action='store_true',
+                    help='re-read the page of every needs_review row and publish its list only when the page\'s own '
+                         'score and its own goal list both equal the row\'s score')
+    ap.add_argument('--heal-limit', type=int, help='heal at most this many held rows this run')
     a = ap.parse_args()
     doc = json.load(open(OUT, encoding='utf-8'))
     doc['schema'] = SCHEMA
@@ -1001,6 +1289,16 @@ def main():
         print('repo ids: %d not_parsed row(s) given the match id another file in the repo already carries, '
               '%d held for review (two ids disagree), %d left without any id for the resolver'
               % (idrep['filled'], idrep['needs_review'], idrep['unresolved']))
+    if a.resolve_ids:
+        doc, idres = resolve_missing_ids(doc, pace=a.pace, budget=a.budget, limit=a.resolve_limit)
+        if any(idres.values()):
+            print('resolver: %d row(s) given an id proven by their team page and match page, %d left with no_source'
+                  % (idres['resolved'], idres['no_source']))
+    if a.heal_review:
+        doc, hres = heal_review_rows(doc, pace=a.pace, budget=a.budget, limit=a.heal_limit)
+        if any(hres.values()):
+            print('review heal: %d held row(s) published from their page, %d still held, %d with no page'
+                  % (hres['healed'], hres['still_held'], hres['no_page']))
     doc, seeded = seed_from_centre(doc)
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)

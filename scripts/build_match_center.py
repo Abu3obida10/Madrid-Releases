@@ -887,6 +887,9 @@ GOALS_ABSENT_REASON = {
     'not_parsed': "no source has parsed this match's goals yet",
     'parsed': 'the goal list the scorer lane parsed names no goal on this side, though the score says there were some',
     'no_source': 'no scorer source covers this fixture',
+    # Owner 2026-12-08 (parent): a fixture with no FilGoal page is absence with a name, not a hole. It reads
+    # not_recorded with the reason on the row instead of sitting in the missing count nobody wrote.
+    'no_filgoal_page': 'no FilGoal match page exists for this fixture, so its goals cannot be read from it',
 }
 
 
@@ -912,6 +915,15 @@ def mark_absent_goals(rec, sc_row):
     """
     sc = rec.get('scorers')
     if not isinstance(sc, dict):
+        # the row carries no list at all, and the lane may still know why: a reason is not the same thing as a
+        # list, and a row that says nothing is the debt goals_state calls missing.
+        state = str((sc_row or {}).get('scorers_state') or '').strip()
+        scored = (row_score(rec, 'home') or 0) + (row_score(rec, 'away') or 0)
+        if state in GOALS_ABSENT_REASON and scored > 0:
+            absent = dict(rec.get('absent') or {})
+            absent['goals'] = '%s: %s' % (state, GOALS_ABSENT_REASON[state])
+            rec['absent'] = absent
+            return 1
         return 0
     named = any(e.get('player') for side in ('home', 'away') for e in (sc.get(side) or []))
     sides = [side for side in ('home', 'away')
@@ -1850,7 +1862,24 @@ def annotate_score_source_state(rows):
 GOALS_STATES = ('recorded', 'not_recorded', 'zero_zero', 'missing')
 
 
-def annotate_goals_state(rows):
+def load_filgoal_page_keys():
+    """The fixtures that have a FilGoal match page, or None when the index is not in the tree."""
+    path = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding='utf-8') as f:
+            matches = (json.load(f) or {}).get('matches') or {}
+        # only a page that was actually attached counts: the index also carries a row for every fixture it tried
+        # and failed to match, and treating that as a page would call a fixture readable when nothing was read
+        return {k for k, v in matches.items()
+                if (v or {}).get('filgoal_match_id') and not (v or {}).get('error')}
+    except Exception as e:  # noqa: BLE001 - an unreadable index must not invent an absence
+        print('goals_state: filgoal page index unreadable (%s) - no row is marked no_filgoal_page' % e)
+        return None
+
+
+def annotate_goals_state(rows, page_keys=None):
     """goals_state on every finished row that carries a result: the difference between "no goals" and "not known".
 
     A published score with an empty goal list said nothing at all, and a reader could not tell a 0-0 from a list
@@ -1874,6 +1903,13 @@ def annotate_goals_state(rows):
             state = 'recorded'
         elif rec.get('score_home') == 0 and rec.get('score_away') == 0:
             state = 'zero_zero'
+        elif page_keys is not None and rec.get('match_key') and rec['match_key'] not in page_keys:
+            # no page exists for this fixture: absence with a name, written on the row with the date it was checked
+            absent = dict(rec.get('absent') or {})
+            absent['goals'] = ('no_filgoal_page: no FilGoal match page exists for this fixture, so its goals '
+                               'cannot be read from it (checked %s)' % now_utc())
+            rec['absent'] = absent
+            state = 'not_recorded'
         else:
             state = 'missing'
         rec['goals_state'] = state
@@ -2805,7 +2841,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             _final_score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
             rec['scorers'] = cap_scorers_to_score(rec['scorers'], _final_score, label=rec.get('match_key') or '')
     annotate_score_read(out)
-    annotate_goals_state(out)
+    annotate_goals_state(out, page_keys=load_filgoal_page_keys())
     annotate_score_verification(out)
     annotate_score_source_state(out)
 

@@ -61,7 +61,12 @@ def fids_needed(scorers_doc, pages_doc):
     for row in (scorers_doc or {}).get('rows') or []:
         only_ys = [s for s in (row.get('scorers') or [])
                    if s.get('state') == 'single_source_ysscores']
-        if not only_ys:
+        named = [s for s in (row.get('scorers') or [])
+                 if isinstance(s, dict) and (s.get('player') or s.get('player_name_ar'))]
+        # two kinds of fixture are worth reading: one whose goal only ysscores named (the page can confirm it), and
+        # one with no goal list at all (the page is the only source that could name its goals). The second kind was
+        # missed at first, and it is exactly the two rows that sat not_parsed with a page in hand.
+        if not only_ys and named:
             continue
         page = None
         for key in [row.get('match_key')] + list(row.get('legacy_keys') or []):
@@ -126,8 +131,10 @@ def main(argv=None):
                           'goals_only_ys': sum(v[1] for v in need.values())}, ensure_ascii=False))
         return 0
 
+    # the previous read is always kept: a refresh re-reads every page but a page that fails this time keeps the
+    # goals it gave last time, so a transient 429 cannot empty a good entry
     prev = {}
-    if os.path.exists(args.out) and not args.refresh:
+    if os.path.exists(args.out):
         prev = load(args.out).get('matches') or {}
     failed = {}
     if os.path.exists(args.failed) and not args.refresh:

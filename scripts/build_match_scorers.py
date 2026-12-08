@@ -379,6 +379,66 @@ def _other_script(a, b):
     return bool(ARABIC.search(a)) != bool(ARABIC.search(b))
 
 
+def seed_from_page(row, fg_goals):
+    """A goal list for a fixture only FilGoal has listed, taken from its own match page.
+
+    Owner 2026-12-08 (parent): two finished rows sat as not_parsed with a FilGoal page in hand - a page is work we
+    can do, not a reason. The goals are published as single_source_filgoal_only because that is what they are: one
+    source names them. The page is refused unless its goals add up to the score, the same guard the merge applies,
+    and a page with no goal on it seeds nothing.
+    """
+    goals = [g for g in (fg_goals or []) if g.get('type') == 'goal' and g.get('player') and g.get('side')]
+    if not goals:
+        return None
+    fs = row.get('final_score')
+    if isinstance(fs, list) and len(fs) == 2 and all(isinstance(x, int) for x in fs):
+        counted = [0, 0]
+        for g in goals:
+            counted[0 if g['side'] == 'home' else 1] += 1
+        if counted != [fs[0], fs[1]]:
+            return None
+    out = dict(row)
+    out['scorers'] = [{'player_name_ar': g['player'], 'side': g['side'], 'minute': g.get('minute'),
+                       'state': 'single_source_filgoal_only', 'source': 'filgoal_page'} for g in goals]
+    out['scorers_state'] = 'parsed'
+    out['scorers_source'] = 'filgoal_page'
+    out['note'] = ('goals read off the FilGoal match page at %s: no other source lists this fixture, and the page '
+                   'names %d goal(s) that add up to the published score' % (now_utc(), len(goals)))
+    return out
+
+
+def mark_no_page(rows, page_keys, at_utc=None):
+    """A finished row nobody can read is absence with a name, not a hole.
+
+    Owner 2026-12-08 (parent): five finished rows carried a result, no goal list and no reason, so they counted as
+    `missing` - "we are short" - when the truth is that no FilGoal page exists for the fixture at all. The reason is
+    written on the row, with the date it was established, so the count stays honest and the row stops being debt.
+    """
+    at = at_utc or now_utc()
+    marked = 0
+    for row in rows:
+        if str(row.get('status') or '').lower() != 'finished':
+            continue
+        fs = row.get('final_score')
+        if not (isinstance(fs, list) and len(fs) == 2 and any(isinstance(x, int) and x > 0 for x in fs)):
+            continue
+        sc = row.get('scorers')
+        # a name is a name under either key the two files use: this file's own entries carry player_name_ar, and
+        # reading only `player` marked rows that name every goal as if they named none (the test caught it).
+        if isinstance(sc, dict):
+            entries = [e for side in ('home', 'away') for e in (sc.get(side) or []) if isinstance(e, dict)]
+        else:
+            entries = [e for e in (sc or []) if isinstance(e, dict)]
+        named = any(e.get('player') or e.get('player_name_ar') for e in entries)
+        if named or row.get('match_key') in page_keys:
+            continue
+        row['scorers_state'] = 'no_filgoal_page'
+        row['no_filgoal_page'] = {'reason': 'no FilGoal match page exists for this fixture',
+                                  'read_at_utc': at}
+        marked += 1
+    return marked
+
+
 def agree_from_filgoal(scorers, fg_goals):
     """The other direction: a goal the file carries from ysscores alone, named again by FilGoal's own page.
 
@@ -1301,6 +1361,25 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
             continue
         if not gs:
             stats['no_events'] += 1
+            page = fg_index.get(row.get('match_key'))
+            already = [e for e in (row.get('scorers') or [])
+                       if isinstance(e, dict) and (e.get('player') or e.get('player_name_ar'))]
+            if page and not already:
+                # only a row that names nothing can be seeded: a list under review is a person's decision, not a
+                # hole for another source to fill behind it
+                seeded = seed_from_page(row, page)
+                if seeded:
+                    out.append(seeded)
+                    stats['named'] += 1
+                    continue
+            elif page is not None:
+                # the FilGoal page was read and names no goal: the source being empty, said out loud
+                absent = dict(row)
+                absent['scorers_absence'] = 'absent_at_source'
+                absent['note'] = ('the FilGoal match page was read at %s and carries no goal event for this '
+                                  'fixture' % now_utc())
+                out.append(absent)
+                continue
             # the page was read and it carries no goal event at all: that is the source being empty, not a row
             # nobody read. It is marked so it stops sitting in the not_parsed queue, and the two are different words.
             if verified_id:
@@ -1491,6 +1570,9 @@ def main():
     ap.add_argument('--skip-done', action='store_true', help='skip rows that already agree with their score and are named')
     ap.add_argument('--pace', type=float, default=2.0)
     ap.add_argument('--budget', type=float, default=1800)
+    ap.add_argument('--filgoal-pages', default=os.path.join(ROOT, 'data', 'filgoal_match_pages.json'),
+                    help='the fixture -> FilGoal page index. A finished row whose fixture has no page there is '
+                         'marked not_recorded with the reason written on it, instead of counting as missing.')
     ap.add_argument('--filgoal-goals',
                     help='data/filgoal_goals.json from fetch_filgoal_goals.py: lets a FilGoal page confirm a goal '
                          'that only ysscores named. Omit it and the merge reads one source as it always did.')
@@ -1580,6 +1662,15 @@ def main():
     if corr_stats['applied']:
         print('scores corrected from data/score_corrections.json: %d row(s) (superseded values kept on the row), '
               '%d held for review because the list no longer adds up' % (corr_stats['applied'], corr_stats['held']))
+    # Owner 2026-12-08 (parent): five finished rows carried a result, no list and no reason, so they read as
+    # `missing` - a debt - when no FilGoal page exists for the fixture at all. The reason goes on the row with the
+    # date it was established, and the count stops calling absence a hole.
+    if a.filgoal_pages and os.path.exists(a.filgoal_pages):
+        page_keys = set((json.load(open(a.filgoal_pages, encoding='utf-8')).get('matches') or {}).keys())
+        marked = mark_no_page(doc2['rows'], page_keys)
+        if marked:
+            print('no FilGoal page: %d finished row(s) marked not_recorded with the reason and the read date'
+                  % marked)
     annotate_score_verification(doc2)
 
     if content_signature(doc2) == before:

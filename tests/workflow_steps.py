@@ -51,3 +51,79 @@ def step_script(path, name):
     while body and not body[-1]:
         body.pop()
     return '\n'.join(body) + '\n'
+
+
+def steps(path):
+    """Every step of every job in the workflow at `path`, with the keys that decide whether it runs.
+
+    Owner 2026-12-08 (parent): step_script() can find a step it is told the name of, which is not the same as
+    knowing that it can find every step. A reader that quietly stops matching one step is the failure this module
+    exists to prevent, so this returns the whole list and test_workflow_steps_execute.py compares it against the
+    file. Each entry: job, line, name, id, uses, if_ (the condition as written), run (the shell body or None).
+    """
+    with open(path, encoding='utf-8') as fh:
+        lines = fh.read().splitlines()
+
+    def ind(ln):
+        return len(ln) - len(ln.lstrip())
+
+    out, job, in_jobs = [], None, False
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        s = ln.strip()
+        if s == 'jobs:':
+            in_jobs = True
+            i += 1
+            continue
+        if in_jobs and ind(ln) == 0 and s and not s.startswith('#'):
+            in_jobs = False
+        if in_jobs and ind(ln) == 2 and s.endswith(':') and not s.startswith('-'):
+            job = s[:-1]
+            i += 1
+            continue
+        if job and ind(ln) >= 6 and s.startswith('- ') and ('name:' in s or 'uses:' in s or 'run:' in s
+                                                            or 'id:' in s or s == '-'):
+            step = {'job': job, 'line': i + 1, 'name': None, 'id': None, 'uses': None, 'if_': None, 'run': None}
+            out.append(step)
+            head = s[2:].strip()
+            for key in ('name', 'uses', 'id'):
+                if head.startswith(key + ':'):
+                    step[key] = head[len(key) + 1:].strip().strip('"\'')
+            i += 1
+            continue
+        if out and job and ind(ln) >= 8 and s:
+            cur = out[-1]
+            if s.startswith('name:') and cur['name'] is None:
+                cur['name'] = s[5:].strip().strip('"\'')
+            elif s.startswith('id:') and cur['id'] is None:
+                cur['id'] = s[3:].strip()
+            elif s.startswith('if:') and cur['if_'] is None:
+                cur['if_'] = s[3:].strip()
+            elif s.startswith('uses:') and cur['uses'] is None:
+                cur['uses'] = s[5:].strip()
+            elif s in ('run: |', 'run: >'):
+                body, j, base = [], i + 1, None
+                while j < len(lines):
+                    b = lines[j]
+                    if not b.strip():
+                        body.append('')
+                        j += 1
+                        continue
+                    if base is None:
+                        if ind(b) <= ind(ln):
+                            break
+                        base = ind(b)
+                    if ind(b) < base:
+                        break
+                    body.append(b[base:])
+                    j += 1
+                while body and not body[-1]:
+                    body.pop()
+                cur['run'] = '\n'.join(body)
+                i = j
+                continue
+            elif s.startswith('run:') and cur['run'] is None:
+                cur['run'] = s[4:].strip()
+        i += 1
+    return out

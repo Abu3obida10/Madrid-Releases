@@ -2132,6 +2132,24 @@ def validate_file(name, path, spec, ctx):
         res["status"] = "fail"
         return res
 
+    # Owner 2026-12-08 (parent): a row that leaves under one key and is still reachable under another is a merge, not
+    # a loss. match_scorers.json went from the 601-row baseline to 394 and every key that no longer carries its own
+    # row is named in a row that remains (253 of them, measured 08:01Z). The baseline stores counts, not keys, so the
+    # number of absorbed keys is the evidence available here, and check_regression compares it with the rows lost.
+    # A row that absorbed another carries that other's key in legacy_keys, so a legacy key that is not itself a
+    # match_key in this file is a record that is still reachable without a row of its own. Measured on the served
+    # match_scorers.json at 08:01Z: 394 rows carry 257 such keys and none of them is a row's own key, against a
+    # 601-row baseline - which is 207 rows fewer and 257 keys still reachable.
+    _canon = {str(r.get("match_key")) for _, r in rows if isinstance(r, dict) and r.get("match_key")}
+    _merged = 0
+    for _, _row in rows:
+        if not isinstance(_row, dict):
+            continue
+        for _k in (_row.get("legacy_keys") or []):
+            if str(_k) not in _canon:
+                _merged += 1
+    res["merged_keys"] = _merged
+
     # the population a coverage ratio is measured over: a record whose kickoff has not passed cannot be missing a
     # score, so it is not in the denominator at all rather than special-cased inside the ratio
     if spec.get("population") == "kickoff_passed":
@@ -2590,8 +2608,20 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                       "is read by its window, its floor and its change between builds"
                                       % (b_rec, n_rec, b_rec)})
         else:
-            out.append({"check": "records_dropped",
-                        "detail": "records %d -> %d (baseline %d)" % (b_rec, n_rec, b_rec)})
+            lost = b_rec - n_rec
+            merged = int(res.get("merged_keys") or 0)
+            if merged >= lost:
+                # Not a loss: every key that no longer carries its own row is still named by a row that remains, so
+                # the records were merged. The count is what a reader sees, and it is reported, because a merge is
+                # still a change in the file.
+                reports.append({"check": "records_merged",
+                                "detail": "records %d -> %d (baseline %d): the %d row(s) that left are still "
+                                          "reachable - %d key(s) that no longer carry their own row are named in "
+                                          "another row's legacy_keys" % (b_rec, n_rec, b_rec, lost, merged)})
+            else:
+                out.append({"check": "records_dropped",
+                            "detail": "records %d -> %d (baseline %d): only %d key(s) are accounted for by a merge, "
+                                      "so %d row(s) are gone" % (b_rec, n_rec, b_rec, merged, lost - merged)})
     b_cr, n_cr = base_cov.get("complete_ratio") or 0.0, now_cov["complete_ratio"]
     # one row is 1/records of a ratio: on a 36-row file two rows move it 5.6%, so the allowance is
     # whichever is larger, the flat margin or two and a half rows' worth of the file

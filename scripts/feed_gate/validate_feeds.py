@@ -285,6 +285,33 @@ def now_utc():
     return dt.datetime.now(dt.timezone.utc)
 
 
+def kickoff_has_passed(row):
+    """True when this fixture's kickoff is behind us.
+
+    Owner 2026-12-09 (parent): final_score_missing counted every row without a score, so a fixture that has not
+    started was counted beside a fixture that finished and lost its score, and the number moved with the fixture
+    list. A missing score before kickoff is what the file is supposed to say; a missing score after kickoff is the
+    defect. kickoff_utc is used when the row carries it, and the date alone (midnight, so the whole day counts as
+    still to come) when it does not.
+    """
+    k = str(row.get("kickoff_utc") or "").strip()
+    if k:
+        try:
+            t = dt.datetime.fromisoformat(k.replace("Z", "+00:00"))
+            if t.tzinfo is None:
+                t = t.replace(tzinfo=dt.timezone.utc)
+            return t <= now_utc()
+        except ValueError:
+            pass
+    d = str(row.get("date") or "").strip()
+    if len(d) == 10:
+        try:
+            return dt.date.fromisoformat(d) < now_utc().date()
+        except ValueError:
+            return False
+    return False
+
+
 def parse_iso(value):
     """An ISO-8601 timestamp, or None. Accepts Z, offsets and a bare date."""
     if not isinstance(value, str) or not value.strip():
@@ -530,7 +557,8 @@ REPORTING_CHECKS = frozenset({
     "per_match_state_contradiction", "per_match_unreadable", "id_corrected_not_reverified",
     "per_match_no_stamp", "per_match_stamp_from_mtime", "shadowed_but_served", "key_matches_content",
     "duplicate_title", "empty_stats_section", "empty_string", "field_dropped",
-    "field_dropped_explained", "file_absent", "final_score_missing", "final_score_shape",
+    "field_dropped_explained", "file_absent", "final_score_missing",
+    "final_score_missing_before_kickoff", "final_score_shape",
     "form_missing", "frequency_channel_unknown", "frequency_missing", "frequency_not_in_file",
     "frequency_on_other_channel", "frequency_precision_drift", "frequency_range",
     "frequency_withheld_on_publishable_channel", "frequency_wrong_satellite", "frequency_zero",
@@ -2051,8 +2079,17 @@ def check_match_scorers(res, rows, ctx):
     add_metric(res, "scorer_name_ar_missing", len(no_ar), max(1, len(goals)),
                "goals whose scorer carries no Arabic name, so the screen has nothing to draw", no_ar)
     add_error(res, "final_score_shape", len(bad_score), "final_score is not [home, away]", bad_score)
-    add_metric(res, "final_score_missing", len(no_score), len(rows),
-               "row carries no final score (expected only before kickoff)", no_score)
+    # a row with no score is judged by its kickoff: before kickoff it is what the file should say, after it it is a
+    # defect. The two are counted apart so the number cannot move just because the fixture list turned over.
+    by_key = dict(rows)
+    no_score_past = [k for k in no_score if kickoff_has_passed(by_key.get(k) or {})]
+    past_keys = set(no_score_past)
+    no_score_ahead = [k for k in no_score if k not in past_keys]
+    past_rows = [k for k, r in rows if kickoff_has_passed(r)]
+    add_metric(res, "final_score_missing", len(no_score_past), max(1, len(past_rows)),
+               "kickoff has passed and the row carries no final score", no_score_past)
+    add_metric(res, "final_score_missing_before_kickoff", len(no_score_ahead), max(1, len(rows)),
+               "no final score yet because the kickoff is still ahead - expected, not a defect", no_score_ahead)
 
 
 def check_scorers_empty_reason(res, rows, ctx):

@@ -685,7 +685,8 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
     # `stats_flagged_fields_dropped.#`, a list that simply came back shorter.
     gone = sorted(f for f in prev
                   if f not in now and '#' not in f
-                  and f.split('.')[0] not in (allow or ()) and f.split('.')[0] not in named)
+                  and f.split('.')[0] not in (allow or ()) and f.split('.')[0] not in named
+                  and f.split('.')[0] not in BUILD_METADATA)
     if not gone:
         return []
     # Owner 2026-12-08 (parent): a nested value that disappears needs a state at its own path, exactly as a
@@ -763,7 +764,11 @@ def mismatch_keys(doc):
 # lineage, `written_at` differed on nearly every row and 466 of 471 rows were stopped for it - a stop signal with
 # 466 false alarms buries the one that is real. The list is explicit so a new stamp has to be named here, and the
 # guard below refuses a write that lets one through.
-BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built_at_utc')
+BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built_at_utc',
+                  # Owner 2026-12-08 (parent 11:21): flags this build writes about its own work, not values a
+                  # page states. `stats_corrected_on_stopped_row` was published inside `stopped.fields` as if it
+                  # were a field name, and a stop that names a flag says nothing about the fixture.
+                  'stats_corrected_on_stopped_row', 'stats_flagged_fields_dropped')
 
 
 def note_dropped(doc, prev_row, allow=()):
@@ -877,6 +882,21 @@ def flag_stats_on_published(mk, published, flags, stamp=None):
     out['stats_corrected_on_stopped_row'] = True
     out['stats_flagged_fields_dropped'] = wrong_page_fields(out, fl.get('cited_id'))
     return out
+
+
+def keep_stop_on_corrected_doc(fixed, kept):
+    """The corrected document is the last published file, so it is the stopped row's document - and it says so.
+
+    Owner 2026-12-08 (parent 11:21): on `2026-12-02|20:15|ys:10261|ys:10260` the index carried a stop block naming
+    three fields and the document it points at carried `stopped: null` and a shorter `absent` map - the one row
+    where the two copies of the row disagreed. The stop and the absence map are copied onto the corrected document
+    so a reader of either file sees the same row.
+    """
+    for k in ('stopped', 'absent'):
+        v = (kept or {}).get(k)
+        if v:
+            fixed[k] = v
+    return fixed
 
 
 def carry_forward(prev_index, index_rows):
@@ -1723,12 +1743,119 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
 
 
+def block_witness(value):
+    """Whether a block names at least one page it was read from.
+
+    Owner 2026-12-08 (parent 11:21): a block whose every row carries an empty `source_urls` is a value with no
+    page behind it. `goals` was the one block type that could publish that way - venue, referee and coaches carry
+    `provenance.<field>.source_url`, h2h and stats carry `sources[]` - so ten rows whose goals had been removed
+    for want of a witness came back on the next cycle carrying a block that named no page at all.
+    """
+    stack = [value]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ('source_url', 'url') and isinstance(v, str) and v.strip():
+                    return True
+                if k == 'source_urls' and isinstance(v, list) and any(str(x).strip() for x in v):
+                    return True
+                if k == 'sources' and isinstance(v, list) and any(
+                        isinstance(x, dict) and str(x.get('url') or x.get('source_url') or '').strip()
+                        for x in v):
+                    return True
+                stack.append(v)
+        elif isinstance(node, list):
+            stack.extend(node)
+    return False
+
+
+def field_path_resolves(doc, path):
+    """Whether a dotted path names a value the document carries."""
+    node = doc
+    for part in str(path).split('.'):
+        if isinstance(node, dict):
+            if part not in node:
+                return False
+            node = node[part]
+        elif isinstance(node, list):
+            try:
+                node = node[int(part)]
+            except (ValueError, IndexError, TypeError):
+                return False
+        else:
+            return False
+    return node is not None
+
+
+def reject_non_field_names(doc, prev_doc):
+    """`stopped.fields` may name only a path that carries a value. A build flag is not a field.
+
+    Owner 2026-12-08 (parent 11:21): `stats_corrected_on_stopped_row` is a boolean this build writes about its own
+    work, and the stop rule reads every leaf of the previous document as a field - so the flag was published
+    inside `stopped.fields` as though a source had failed to state it, with a written reason beside it. A name
+    that is a build flag, or that resolves to nothing in the document the stop is about, is rejected here, out
+    loud, and its reason with it.
+    """
+    st = doc.get('stopped')
+    if not isinstance(st, dict):
+        return []
+    named = list(st.get('fields') or [])
+    bad = [f for f in named if f.split('.')[0] in BUILD_METADATA]
+    if isinstance(prev_doc, dict) and prev_doc:
+        bad += [f for f in named if f not in bad and not field_path_resolves(prev_doc, f)]
+    if not bad:
+        return []
+    kept = [f for f in named if f not in bad]
+    if kept:
+        st['fields'] = kept
+        if isinstance(st.get('reasons'), dict):
+            st['reasons'] = {k: v for k, v in st['reasons'].items() if k not in bad}
+    else:
+        doc.pop('stopped', None)
+    for f in bad:
+        (doc.get('absent') or {}).pop(f, None)
+    doc['rejected_stop_names'] = list(bad)
+    return bad
+
+
+def refuse_unwitnessed_return(doc, prev_row, prev_doc):
+    """A field removed for want of a witness may not come back without one.
+
+    Owner 2026-12-08 (parent 11:21): ten rows whose goals were removed as `removed_unwitnessed` came back on the
+    next cycle carrying a goals block whose every row had `source_urls: []`, and the reason went with it - so the
+    removal meant nothing and a row travels between two states every cycle. The gate reads the reason from the row
+    this build replaces, and a block only restores the field when it names a page: `goals` is the one block type
+    that could publish without one (venue, referee and coaches carry `provenance.<field>.source_url`, h2h and
+    stats carry `sources[]`). A block the previous published document already carried is not a return.
+    """
+    refused = {}
+    prev_absent = (prev_row or {}).get('absent') or {}
+    for f in HAS_FIELDS:
+        if prev_absent.get(f) != 'removed_unwitnessed' or not doc.get(f):
+            continue
+        if (prev_doc or {}).get(f) or block_witness(doc.get(f)):
+            continue
+        rows = len(doc.get(f) or [])
+        doc.pop(f, None)
+        doc.setdefault('absent', {})[f] = 'removed_unwitnessed'
+        refused[f] = ('this field was removed for want of a witness and the block this build would publish names '
+                      'no page (%d row(s)); the block is not published and the reason stands' % rows)
+    if refused:
+        doc['unwitnessed_return_refused'] = dict(doc.get('unwitnessed_return_refused') or {}, **refused)
+    return refused
+
+
 def stale_absent_dropped(doc, absent):
     """Remove a missing-reason for a field that carries a value, and say on the row that it went.
 
     A value and a reason it is missing cannot both be true. The value is what a page said; the reason is what an
     older read said, and it is the one that has to go - with the reason kept in `absent_dropped` so the removal
     is auditable rather than silent.
+
+    A field removed for want of a witness is the one exception, and it is settled before this runs:
+    `refuse_unwitnessed_return` drops a block that would restore such a field with no page behind it, so by the
+    time this loop sees the row there is no value and the reason stays.
     """
     gone = {}
     for f in HAS_FIELDS:
@@ -2109,6 +2236,8 @@ def main():
     stamps_dropped_from_stops = 0
     stamps_dropped_from_absent = 0
     stamps_dropped_from_docs = 0
+    stop_names_rejected = 0
+    unwitnessed_refused = 0
     probed_unread_examples = []
     unread_indexed = 0
     id_proved_unread = []
@@ -2713,6 +2842,7 @@ def main():
             if len(probed_unread_examples) < 5:
                 probed_unread_examples.append('%s %s' % (mk, ','.join(_fpr)))
         not_probed_on_probed += reconcile_probed_reasons(doc, probed)
+        refuse_unwitnessed_return(doc, prev_row, published_doc(mk))
         stale_absent_dropped(doc, doc.get('absent'))
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
         # Owner 2026-12-08 (parent): a proven id earns the row a read, but a read that comes back with nothing at
@@ -2801,6 +2931,7 @@ def main():
                             fn_rel, True)
             # the has map is read off what the row now serves, not off the previous file: the index said venue
             # false while the file carried the ground this build read
+            refuse_unwitnessed_return(_kept, prev_row, _base)
             stale_absent_dropped(_kept, _row.get('absent') or _absent_eff)
             _row['has'] = {f: bool(_kept.get(f)) for f in HAS_FIELDS}
             _row['has_city'] = bool((_kept.get('venue') or {}).get('city'))
@@ -2830,6 +2961,7 @@ def main():
                                                 (stats_id_flags_doc or {}).get('checked_at_utc'))
                 if fixed:
                     fixed.update(centre_facts)
+                    keep_stop_on_corrected_doc(fixed, _kept)
                     docs[mk] = fixed
                     index_rows[mk]['stats_flagged'] = {
                         'cited_id': (doc['stats']['flagged'] or {}).get('cited_id'),
@@ -2908,6 +3040,7 @@ def main():
     for _mk, _doc in docs.items():
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         stamps_dropped_from_docs += strip_build_stamps(_doc)
+        stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
         _w = _doc.get('stats_withheld')
         _r = index_rows.get(_mk)
         if not _w or not isinstance(_r, dict):
@@ -3131,8 +3264,10 @@ def main():
     for _mk, _doc in docs.items():
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         strip_build_stamps(_doc)
+        stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
         reverify_corrected_block(_doc)
         stale_absent_dropped(_doc, _doc.get('absent'))
+        unwitnessed_refused += len(_doc.get('unwitnessed_return_refused') or {})
     if write:
         out = os.path.join(ROOT, OUT_DIR)
         os.makedirs(out, exist_ok=True)
@@ -3266,6 +3401,8 @@ def main():
     print('stops that named a build stamp: %d field(s) dropped' % stamps_dropped_from_stops)
     print('build stamps removed from absent maps: %d reason(s) dropped' % stamps_dropped_from_absent)
     print('build stamps removed from match documents: %d name(s) dropped' % stamps_dropped_from_docs)
+    print('stop blocks naming a value no document carries: %d name(s) rejected' % stop_names_rejected)
+    print('blocks refused for returning without a witness: %d field(s) not published' % unwitnessed_refused)
     print('probed rows saying not_probed: %d built this cycle (guard refuses the write above 0) · '
           '%d carried rows reclassified to not_read_this_cycle' % (probed_unread_built, probed_unread_carried))
     if unread:

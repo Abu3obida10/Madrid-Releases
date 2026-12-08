@@ -1121,3 +1121,98 @@ class AStampIsNotInTheMatchDocumentEither(unittest.TestCase):
         bad = [p for p in files
                if 'written_at' in (((json.load(open(p, encoding='utf-8')).get('stopped') or {}).get('fields')) or [])]
         self.assertEqual(bad[:3], [], '%d of %d match documents still name a build stamp' % (len(bad), len(files)))
+
+
+class ABlockRemovedForWantOfAWitnessMayNotComeBackWithoutOne(unittest.TestCase):
+    """Owner 2026-12-08 (parent 11:21): ten rows whose goals were removed as `removed_unwitnessed` came back on the
+    next cycle carrying a goals block whose every row had `source_urls: []`, and the reason went with it.
+    """
+
+    def test_an_unsourced_block_does_not_restore_the_field(self):
+        prev_row = {'absent': {'goals': 'removed_unwitnessed'}}
+        doc = {'goals': [{'minute': 4, 'source_urls': []}], 'absent': {}}
+        refused = b.refuse_unwitnessed_return(doc, prev_row, {})
+        self.assertIn('goals', refused)
+        self.assertNotIn('goals', doc)
+        self.assertEqual(doc['absent']['goals'], 'removed_unwitnessed')
+
+    def test_a_block_that_names_a_page_restores_it(self):
+        prev_row = {'absent': {'goals': 'removed_unwitnessed'}}
+        doc = {'goals': [{'minute': 4, 'source_urls': ['https://example.test/match/1']}], 'absent': {}}
+        self.assertEqual(b.refuse_unwitnessed_return(doc, prev_row, {}), {})
+        self.assertIn('goals', doc)
+        self.assertNotIn('goals', doc['absent'])
+
+    def test_a_block_the_previous_document_already_carried_is_not_a_return(self):
+        prev_row = {'absent': {'goals': 'removed_unwitnessed'}}
+        prev_doc = {'goals': [{'minute': 4, 'source_urls': []}]}
+        doc = {'goals': [{'minute': 4, 'source_urls': []}], 'absent': {}}
+        self.assertEqual(b.refuse_unwitnessed_return(doc, prev_row, prev_doc), {})
+        self.assertIn('goals', doc)
+
+    def test_a_row_with_no_unwitnessed_reason_is_left_alone(self):
+        doc = {'goals': [{'minute': 4, 'source_urls': []}], 'absent': {'goals': 'probed_empty'}}
+        self.assertEqual(b.refuse_unwitnessed_return(doc, {'absent': {}}, {}), {})
+        self.assertIn('goals', doc)
+
+    def test_goals_is_the_block_that_could_publish_without_a_page(self):
+        self.assertFalse(b.block_witness([{'minute': 4, 'source_urls': []}]))
+        self.assertTrue(b.block_witness({'provenance': {'name_latin': {'source_url': 'https://x.test/1'}}}))
+        self.assertTrue(b.block_witness({'rows': [{'sources': [{'url': 'https://x.test/1'}]}]}))
+
+
+class AStopNamesAFieldOrItDoesNotStand(unittest.TestCase):
+    """Owner 2026-12-08 (parent 11:21): `stats_corrected_on_stopped_row` is a flag this build writes about its own
+    work, and it was published inside `stopped.fields` as though a source had failed to state it.
+    """
+
+    def test_a_build_flag_is_not_a_field_name(self):
+        prev = {'stats_corrected_on_stopped_row': True, 'venue': {'city': 'Cairo'}}
+        doc = {'stopped': {'fields': ['stats_corrected_on_stopped_row', 'venue.city'],
+                           'reasons': {'stats_corrected_on_stopped_row': 'x', 'venue.city': 'y'}},
+               'absent': {'stats_corrected_on_stopped_row': 'z'}}
+        bad = b.reject_non_field_names(doc, prev)
+        self.assertEqual(bad, ['stats_corrected_on_stopped_row'])
+        self.assertEqual(doc['stopped']['fields'], ['venue.city'])
+        self.assertNotIn('stats_corrected_on_stopped_row', doc['stopped']['reasons'])
+        self.assertNotIn('stats_corrected_on_stopped_row', doc['absent'])
+
+    def test_a_stop_that_names_only_a_flag_goes_with_it(self):
+        doc = {'stopped': {'fields': ['stats_corrected_on_stopped_row']}}
+        b.reject_non_field_names(doc, {'stats_corrected_on_stopped_row': True})
+        self.assertNotIn('stopped', doc)
+        self.assertEqual(doc['rejected_stop_names'], ['stats_corrected_on_stopped_row'])
+
+    def test_no_previous_document_rejects_nothing(self):
+        doc = {'stopped': {'fields': ['venue']}}
+        self.assertEqual(b.reject_non_field_names(doc, None), [])
+        self.assertEqual(doc['stopped']['fields'], ['venue'])
+
+    def test_a_name_that_resolves_to_nothing_is_rejected(self):
+        self.assertFalse(b.field_path_resolves({'venue': {'city': 'Cairo'}}, 'venue.capacity'))
+        self.assertTrue(b.field_path_resolves({'venue': {'city': 'Cairo'}}, 'venue.city'))
+        self.assertFalse(b.field_path_resolves({'stats': {'rows': []}}, 'stats.rows.0'))
+
+    def test_a_flag_never_enters_the_stop_list_from_the_nested_walk(self):
+        prev = {'stats_corrected_on_stopped_row': True, 'venue': {'city': 'Cairo'}}
+        doc = {'venue': {'city': 'Cairo'}}
+        self.assertEqual(b.note_nested(doc, prev, allow=(), reads=['x']), [])
+
+
+class AStoppedDocumentSaysItIsStopped(unittest.TestCase):
+    """Owner 2026-12-08 (parent 11:21): on `2026-12-02|20:15|ys:10261|ys:10260` the index carried a stop block
+    naming three fields and the document it points at carried `stopped: null` and a shorter `absent` map.
+    """
+
+    def test_the_corrected_document_carries_the_stop_and_the_absences(self):
+        kept = {'stopped': {'fields': ['round'], 'reasons': {'round': 'x'}},
+                'absent': {'round': 'probed_empty', 'venue.city': 'probed_empty'}}
+        fixed = {'stats': {'rows': []}}
+        b.keep_stop_on_corrected_doc(fixed, kept)
+        self.assertEqual(fixed['stopped'], kept['stopped'])
+        self.assertEqual(fixed['absent'], kept['absent'])
+
+    def test_a_row_that_is_not_stopped_changes_nothing(self):
+        fixed = {'stats': {}}
+        b.keep_stop_on_corrected_doc(fixed, {'absent': {}})
+        self.assertEqual(fixed, {'stats': {}})

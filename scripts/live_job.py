@@ -186,6 +186,10 @@ def lane_utc(s):
 
 
 TICKS = os.path.join(ROOT, 'live_ticks.json')
+# Owner 2026-12-08 (parent): a tick is keyed by the fixture and nothing else. The published file carried `k1` and
+# `k3` - development keys that are not matches - and merging rows into the file kept them and their header alive.
+# Anything that is not date|time|ys:x|ys:y never enters the map, and the keys already in it are filtered on read.
+TICK_KEY = re.compile(r'^\d{4}-\d{2}-\d{2}\|\d{1,2}:\d{2}\|ys:\d+\|ys:\d+$')
 TICK_STATUS = {'finished': 'FT', 'live': 'LIVE', 'not_started': 'NS', 'postponed': 'POSTPONED'}
 TICK_TEXT = {'FT': 'Ended', 'LIVE': 'Live', 'NS': 'Not started', 'POSTPONED': 'Postponed'}
 
@@ -201,11 +205,11 @@ def write_ticks(rows, now):
     """
     prev = load(TICKS) if os.path.exists(TICKS) else {}
     stamp = now.strftime('%Y-%m-%dT%H:%M:%S.') + '%03dZ' % (now.microsecond // 1000)
-    matches = dict(prev.get('matches') or {})
+    matches = {k: v for k, v in (prev.get('matches') or {}).items() if TICK_KEY.match(str(k))}
     touched = 0
     for r in rows:
         key = r.get('canon') or r.get('match_key')
-        if not key:
+        if not key or not TICK_KEY.match(str(key)):
             continue
         e = dict(matches.get(key) or {})
         status = TICK_STATUS.get((r.get('status') or '').strip().lower())

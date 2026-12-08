@@ -197,5 +197,34 @@ class WriteTicksNeverDeclaresAnAge(unittest.TestCase):
         self.assertEqual(on_disk['lane_state'], 'stale')
 
 
+class OnlyFixtureKeys(unittest.TestCase):
+    """A tick is keyed by the fixture and nothing else.
+
+    Owner 2026-12-08 (parent): the published live_ticks.json carried `k1` and `k3` - development keys, not
+    matches - and merging rows into the file kept them and their header alive. The guard is on read and on write:
+    a key that is not date|time|ys:x|ys:y is dropped from what was published and refused from what a run brings.
+    """
+
+    def test_a_key_that_is_not_a_fixture_never_enters_the_map(self):
+        import live_job as L
+        tmp = tempfile.mkdtemp()
+        path = os.path.join(tmp, 'live_ticks.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'matches': {'k1': {'status': 'FT'}, 'k3': {'status': 'NS'},
+                                   '2026-12-08|15:00|ys:1|ys:2': {'status': 'FT'}}}, f)
+        old = L.TICKS
+        L.TICKS = path
+        try:
+            L.write_ticks([{'canon': 'k1', 'status': 'live', 'minute': '10'},
+                           {'canon': '2026-12-08|18:00|ys:3|ys:4', 'status': 'live', 'minute': '22'}],
+                          dt.datetime(2026, 12, 8, 13, 0, tzinfo=dt.timezone.utc))
+        finally:
+            L.TICKS = old
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+        self.assertEqual(sorted(doc['matches']), ['2026-12-08|15:00|ys:1|ys:2', '2026-12-08|18:00|ys:3|ys:4'])
+        self.assertEqual(doc['matches']['2026-12-08|18:00|ys:3|ys:4']['minute'], '22')
+
+
 if __name__ == '__main__':
     unittest.main()

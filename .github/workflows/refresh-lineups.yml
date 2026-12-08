@@ -43,6 +43,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/lineups_near_kickoff.py --hours 3 --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
+      - name: Cache period
+        id: cache_period
+        run: echo "hour=$(date -u +%Y%m%d%H)" >> "$GITHUB_OUTPUT"
+        # Owner 2026-12-08 (parent): a cache key is immutable, so a key that never changes can never be refreshed,
+        # and a key carrying the run id can never be hit - every run saves a new entry and restores only through
+        # the prefix fallback, which is why player-stats held 8 entries of 0.3 MB and evicted its own state. The
+        # period key is hit by every run inside the hour and refreshed once an hour. Do not put the run id back.
       - name: The page cache this lane reuses between fires
         # LOAD-BEARING: this cache step is the whole reason the page cache saves anything. Without it
         # the runner's workspace is empty on every fire, MATCH_PAGE_TTL has nothing to reuse and the
@@ -50,7 +57,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .match_page_cache
-          key: match-pages-${{ github.run_id }}
+          key: match-pages-${{ steps.cache_period.outputs.hour }}
           restore-keys: match-pages-
       - name: Unit tests
         if: steps.gate.outputs.count != '0'

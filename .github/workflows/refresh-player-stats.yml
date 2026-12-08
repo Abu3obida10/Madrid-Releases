@@ -21,13 +21,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Cache period
+        id: cache_period
+        run: echo "hour=$(date -u +%Y%m%d%H)" >> "$GITHUB_OUTPUT"
+        # Owner 2026-12-08 (parent): a cache key is immutable, so a key that never changes can never be refreshed,
+        # and a key carrying the run id can never be hit - every run saves a new entry and restores only through
+        # the prefix fallback, which is why player-stats held 8 entries of 0.3 MB and evicted its own state. The
+        # period key is hit by every run inside the hour and refreshed once an hour. Do not put the run id back.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/cache@v4
         with:
           path: .stats_cache/player_*.json
-          key: player-stats-${{ github.run_id }}
+          key: player-stats-${{ steps.cache_period.outputs.hour }}
           restore-keys: player-stats-
       - name: build
         env:

@@ -26,6 +26,7 @@ usage:
 Exit 0 when every check passes, 1 when one fails, 2 on a usage or fetch error (which is not a pass either).
 """
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -38,13 +39,32 @@ import apk_version_code
 
 REPO = 'Abu3obida10/Madrid-Releases'
 BRANCH = 'apk'
-VERSIONED = re.compile(r'^arda-v(\d+)\.(\d+)\.(\d+)[-.][0-9a-f]+\.apk$')
+# Owner 2026-12-08 (parent 17:02): "الـregex يقبل (-minified)? قبل .apk". Every build since 0.1.46 is published as
+# arda-v<version>-<hash>-minified.apk, and the pattern required the name to end right after the hash - so the newest
+# APK this check could see was 0.1.45, the last build without the suffix, and it reported "update.json says 0.1.71 and
+# the newest APK is 0.1.45" against a channel that was in fact correct.
+VERSIONED = re.compile(r'^arda-v(\d+)\.(\d+)\.(\d+)[-.][0-9a-f]+(-minified)?\.apk$')
 
 
 def fetch(url, timeout=90):
     req = urllib.request.Request(url, headers={'User-Agent': 'MadridTV-personal-app', 'Cache-Control': 'no-cache'})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
+
+
+def manifest_from_api(api, branch):
+    """update.json from the API, not from raw.githubusercontent.
+
+    Owner 2026-12-08 (parent 17:02): "واقرا update.json من الـAPI مش من raw". raw is a CDN with a cache measured in
+    minutes: at 15:01Z it still served 0.1.70 while the branch already carried 0.1.71, so this check compared a
+    manifest nobody could see any more against a listing that was current, and called the difference a defect in
+    the channel.
+    """
+    doc = json.loads(fetch('%s/repos/%s/contents/update.json?ref=%s' % (api, REPO, branch)))
+    content = doc.get('content') if isinstance(doc, dict) else None
+    if not content:
+        raise ValueError('the API returned no content for update.json on %s' % branch)
+    return json.loads(base64.b64decode(content).decode('utf-8'))
 
 
 def listing(api, branch):
@@ -69,7 +89,7 @@ def newest_apk(names):
     for name in names:
         m = VERSIONED.match(name)
         if m:
-            key = tuple(int(x) for x in m.groups())
+            key = tuple(int(x) for x in m.groups()[:3])   # groups() carries the optional -minified group
             if best is None or key > best[0]:
                 best = (key, name, '%d.%d.%d' % key)
     return (best[1], best[2]) if best else (None, None)
@@ -139,7 +159,7 @@ def main(argv=None):
                 files = json.load(fh)
             apk_bytes = open(a.apk, 'rb').read() if a.apk else None
         else:
-            manifest = json.loads(fetch('%s/%s/%s/%s/update.json' % (a.raw, REPO, a.branch, '')))
+            manifest = manifest_from_api(a.api, a.branch)
             files = listing(a.api, a.branch)
             apk_bytes = fetch('%s/%s/%s/%s/%s' % (a.raw, REPO, a.branch, '',
                                                   str(manifest.get('apkUrl')).rsplit('/', 1)[-1]))

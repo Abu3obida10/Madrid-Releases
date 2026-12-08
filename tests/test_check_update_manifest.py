@@ -165,3 +165,40 @@ class TheCommandLineFailsLoudly(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheNewestBuildIsTheMinifiedOne(unittest.TestCase):
+    """Owner 2026-12-08 (parent 17:02): every build since 0.1.46 is published as arda-v<version>-<hash>-minified.apk,
+    and the pattern required the name to end right after the hash. So the newest APK this check could see was 0.1.45
+    - the last build without the suffix - and it reported a correct channel as a defect for two days.
+    """
+
+    def test_a_minified_apk_is_read_as_a_build(self):
+        newest, version = U.newest_apk(files(**{'arda-v0.1.71-39e6aeb9-minified.apk': 3156855}))
+        self.assertEqual(version, '0.1.71')
+        self.assertEqual(newest, 'arda-v0.1.71-39e6aeb9-minified.apk')
+
+    def test_a_manifest_that_matches_the_minified_build_passes(self):
+        f = files(**{'arda-v0.1.71-39e6aeb9-minified.apk': 3156855})
+        m = manifest(versionCode=171, versionName='0.1.71',
+                     apkUrl='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/'
+                            'arda-v0.1.71-39e6aeb9-minified.apk', sizeBytes=3156855)
+        self.assertEqual(U.check(m, f), [])
+
+    def test_the_manifest_is_read_from_the_api_and_not_from_raw(self):
+        payload = json.dumps({'versionName': '0.1.71', 'versionCode': 171}).encode()
+        seen = {}
+
+        def fake(url, timeout=90):
+            seen['url'] = url
+            return json.dumps({'content': base64.b64encode(payload).decode()}).encode()
+
+        original = U.fetch
+        U.fetch = fake
+        try:
+            got = U.manifest_from_api('https://api.github.com', 'apk')
+        finally:
+            U.fetch = original
+        self.assertEqual(got['versionName'], '0.1.71')
+        self.assertIn('/contents/update.json', seen['url'])
+        self.assertIn('ref=apk', seen['url'])

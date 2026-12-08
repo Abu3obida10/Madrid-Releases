@@ -604,9 +604,23 @@ def repair_from_centre(doc, centre=None, live=None):
     for m in (live.get('matches') or live.get('rows') or []):
         if m.get('match_key') and m.get('ys_match_id'):
             live_ids[m['match_key']] = str(m['ys_match_id'])
-    counts = {'parsed': 0, 'needs_review': 0, 'team_id_cleared': 0, 'match_id_recovered': 0, 'untouched': 0}
+    counts = {'parsed': 0, 'needs_review': 0, 'team_id_cleared': 0, 'match_id_recovered': 0, 'untouched': 0,
+              'date_from_centre': 0}
     for row in doc.get('rows') or []:
         key = row.get('match_key')
+        # Owner 2026-12-08 (parent 06:40Z): the centre owns a fixture's key, its date and its kickoff. A row that
+        # keeps its own copy of them drifts: this file carried 2026-12-03 for 2026-12-02|23:00|ys:10077|ys:10089
+        # while the centre's key, canon and kickoff all said 2026-12-02, and the gate's date_disagrees_with_kickoff
+        # check named it. Same rule build_match_stats.py applies at :1120-1123, so the two files cannot disagree.
+        # This runs before the parsed-row skip: a row with goals is exactly the row that keeps a stale date longest.
+        _c = by.get(key)
+        if _c and (str(_c.get('date') or '')[:10] != str(row.get('date') or '')[:10]
+                   or _c.get('kickoff_utc') != row.get('kickoff_utc')):
+            if _c.get('date'):
+                row['date_from_centre'] = {'was': row.get('date'), 'at_utc': now_utc()}
+                row['date'] = _c.get('date')
+            row['kickoff_utc'] = _c.get('kickoff_utc')
+            counts['date_from_centre'] += 1
         team_ids = set()
         for side in ('home_slug', 'away_slug'):
             v = row.get(side) or ''

@@ -13,6 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import channel_merge as M  # noqa: E402
 import build_broadcasts as B  # noqa: E402
+import build_match_sat_verified as V  # noqa: E402
 
 
 def aliases():
@@ -55,6 +56,33 @@ class TheAliasTableKeepsIdsAndPlatformsApart(unittest.TestCase):
         bad = [a.get('app_name') for a in aliases()
                if a.get('status') == 'platform' and a.get('channel_id')]
         self.assertEqual(bad, [], 'a platform label carries a channel id: %r' % (bad[:20],))
+
+
+    def test_every_platform_id_is_a_registry_key(self):
+        """The fourth test guards channel_id and let the platform_id through: a dead platform id is the same
+        defect one field over, and the served file carried two of them."""
+        ids = registry_ids()
+        bad = [(a.get('app_name'), a.get('platform_id')) for a in aliases()
+               if a.get('platform_id') and a['platform_id'] not in ids]
+        self.assertEqual(bad, [], 'a platform label names a channel the registry does not carry: %r' % (bad[:20],))
+
+
+class TheWriterNamesOnlyLiveIds(unittest.TestCase):
+    """The table above is rebuilt from this writer, so the ids are checked where they are written, not only in
+    the file the last build left behind."""
+
+    def test_every_platform_in_the_writer_is_a_registry_key(self):
+        ids = registry_ids()
+        bad = {lab: cid for lab, cid in V.PLATFORMS.items() if cid not in ids}
+        self.assertEqual(bad, {}, 'the writer would put a dead platform id on the row: %r' % (bad,))
+
+    def test_the_app_label_is_not_a_name_rule(self):
+        """A name rule returns a channel id and the row is written as mapped/tv, so an app label resolved by a
+        rule would claim a transponder it does not have."""
+        ids = {c['channel_id']: c for c in json.load(open(os.path.join(ROOT, 'channels_frequencies.json'),
+                                                          encoding='utf-8')).get('channels') or []}
+        self.assertIsNone(V.resolve('تطبيق ثمانية', ids)[0])
+        self.assertEqual(V.PLATFORMS.get('تطبيق ثمانية'), 'thmanyahapp')
 
 
 if __name__ == '__main__':

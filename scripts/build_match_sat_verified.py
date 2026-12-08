@@ -69,7 +69,10 @@ def resolve(name, ids):
         (r'^دبي الرياضية$', lambda m: 'dubaisports1'),
         (r'^دبي الرياضية ?1$', lambda m: 'dubaisports1'),
         (r'^دبي الرياضية ?2$', lambda m: 'dubaisports2'),
-        (r'^تطبيق ثمانية$', lambda m: 'thmanyah'),
+        # «تطبيق ثمانية» is not a name rule: the label names the app channel, and a name rule would write it as a
+        # mapped row with channel_kind 'tv' on a channel that carries no transponder. It stays a platform label,
+        # with the live id (owner 2026-12-09: the registry renamed thmanyah-app -> thmanyah2 for the tv channel and
+        # kept thmanyahapp for the app; this rule and the table below still named the old ids).
         (r'^الشارقة الرياضية$', lambda m: 'sharjahsport'),
         (r'^الشارقة الرياضية ?2$', lambda m: 'sharjahsport2'),
         (r'^العراقية الرياضية$', lambda m: 'iraqiasport'),
@@ -95,9 +98,12 @@ PLATFORMS = {
     'mbc شاهد رياضة': 'shahid', 'mbc شاهد': 'shahid', 'شاهد': 'shahid',
     'stc tv / starzplay': 'starzplay-admn', 'starz play sports 1': 'starzplay-admn', 'starzplay': 'starzplay-admn',
     'stc tv': 'starzplay-admn', 'منصة شاشا': 'shasha', 'شاشا': 'shasha', 'shasha': 'shasha',
-    'تطبيق ثمانية': 'thmanyah-app', 'ثمانية': 'thmanyah-app',
-    'ثمانية 2': 'thmanyah-app', 'apple tv': 'appletv',
+    'تطبيق ثمانية': 'thmanyahapp', 'ثمانية': 'thmanyahapp',
+    'apple tv': 'appletv',
 }
+# «ثمانية 2» is deliberately absent: it is the registry channel thmanyah2, and the name rule above already ties it
+# to that id. Listing it here would make a channel name a platform the moment thmanyah2 left the registry - which
+# is exactly the row this table wrote on 2026-12-06, when the tv channel still carried the id thmanyah-app.
 
 
 def mapped_row(lab, cid, rule, seen, ids):

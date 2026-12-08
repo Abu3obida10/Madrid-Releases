@@ -39,6 +39,10 @@ jobs:
           python3 scripts/refresh_channels.py
           # sides, keys and canon tags come from the centre row for the same fixture (see the script docstring)
           python3 scripts/channels_side_order.py --write
+          # NOT THE LIVE WORKFLOW. This file has no schedule and nothing calls it. The lane that actually
+          # refreshes channels is refresh-channels-live.yml, which runs the same scripts inline and is where the
+          # kickoff contract is wired (owner 2026-12-08). A fix wired in here never runs - that already happened
+          # once to this step. It stays for the day this file is revived.
           # Owner 2026-12-08 (parent): a channels row published a kickoff time for five fixtures the centre says
           # are not announced, so a screen reading this file rendered 17:00 as confirmed. The centre is the
           # authority and carries the whole contract; this copies it by team ids and withholds the time.

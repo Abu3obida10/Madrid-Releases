@@ -36,17 +36,35 @@ def ids_of(row):
     return (h, a) if h and a else (None, None)
 
 
+def keys_of(row):
+    """Every key the row answers to: its own, then the ones it used to have."""
+    out = []
+    for k in [row.get('match_key')] + list(row.get('legacy_keys') or []):
+        if k and k not in out:
+            out.append(k)
+    return out
+
+
 def apply_contract(channels, centre):
-    """Return (withheld, carried, matched, unmatched). Mutates the channels rows in place."""
+    """Return (withheld, carried, matched, unmatched). Mutates the channels rows in place.
+
+    A row is found by its key first and by team ids second. The key is id-shaped too - it carries ys: ids, and a
+    placeholder only where the source had no id - so matching on it is id matching, never name matching. Ids alone
+    miss the rows where one side has no ysscores id at all (canon `n:<name>|ys:<id>`), which is how two real
+    fixtures were reported as having no centre row when the centre held them under the same key.
+    """
     by_ids = {}
+    by_key = {}
     for m in centre.get('matches') or []:
         pair = ids_of(m)
         if pair[0] and pair[1]:
             by_ids.setdefault(pair, m)
+        for k in keys_of(m):
+            by_key.setdefault(k, m)
     withheld = carried = matched = 0
     unmatched = []
     for r in channels.get('matches') or []:
-        m = by_ids.get(ids_of(r))
+        m = next((by_key[k] for k in keys_of(r) if k in by_key), None) or by_ids.get(ids_of(r))
         if not m:
             unmatched.append(r.get('match_key'))
             continue

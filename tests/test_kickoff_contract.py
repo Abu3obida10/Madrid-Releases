@@ -57,6 +57,22 @@ class KickoffContract(unittest.TestCase):
         self.assertEqual((withheld, carried, matched), (0, 0, 1))
         self.assertEqual(doc['matches'][0], before)
 
+    def test_a_row_with_one_id_per_side_is_found_by_its_key(self):
+        # canon carries n:<name> on a side with no ysscores id, so the id pair is not two ys: ids. The key still
+        # identifies the row, and it is the key both files carry.
+        doc = {'matches': [{'match_key': '2026-11-30|15:30|h3aa82c0e|h94b11d17',
+                            'canon': '2026-11-30T15:30:00Z|h3aa82c0e|h94b11d17',
+                            'kickoff_utc': '2026-11-30T15:30:00Z', 'kickoff_gmt': '15:30',
+                            'home': 'تشيلي', 'away': 'المغرب'}]}
+        centre = {'matches': [{'match_key': '2026-11-30|15:30|h3aa82c0e|h94b11d17',
+                               'canon': '2026-11-30T15:30:00Z|n:تشيلي|ys:482938',
+                               'kickoff_utc': None, 'kickoff_time_unknown': True,
+                               'kickoff_state': 'not_announced', 'kickoff_reason_ar': 'لم يعلن'}]}
+        withheld, carried, matched, unmatched = K.apply_contract(doc, centre)
+        self.assertEqual((withheld, matched, unmatched), (1, 1, []))
+        self.assertIsNone(doc['matches'][0]['kickoff_utc'])
+        self.assertEqual(doc['matches'][0]['kickoff_state'], 'not_announced')
+
     def test_rows_match_on_ids_and_never_on_names(self):
         # same two names, two different fixtures: only the id pair the centre knows may change
         doc = {'matches': [channels_row('2027-01-08|NA|ys:102049|ys:101745', ('102049', '101745')),

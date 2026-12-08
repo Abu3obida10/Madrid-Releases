@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T19:40:08Z",
+ "updated_at": "2026-12-08T19:46:21Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21402,7 +21402,7 @@
     "away": []
    },
    "source_url": "https://www.ysscores.com/ar/match/6106292/Manchester-United-vs-RB-Leipzig",
-   "read_at_utc": "2026-12-08T19:37:35Z",
+   "read_at_utc": "2026-12-08T19:40:40Z",
    "note": "Man Utd fixture after Coventry: Champions League v RB Leipzig, 22:00 Cairo per 3altrack.com and cairomubasher.com/259906.",
    "commentators": [
     {
@@ -49885,7 +49885,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-08T19:37:12Z",
+    "as_of": "2026-12-08T19:40:10Z",
     "source": "live-lane/unstated"
    },
    "channel_ar": "أون سبورت ماكس",
@@ -49929,7 +49929,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 97,
+   "score_read_minutes": 100,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -49943,7 +49943,7 @@
    },
    "stadium_ar_previous": "ستاد هيئة قناة السويس",
    "source_url": "https://www.ysscores.com/ar/match/5996775/Cleopatra-FC-vs-El-Mokawloon-SC",
-   "read_at_utc": "2026-12-08T19:37:12Z",
+   "read_at_utc": "2026-12-08T19:40:10Z",
    "kickoff_source": "https://www.ysscores.com/ar/match/5996775/Cleopatra-FC-vs-El-Mokawloon-SC",
    "kickoff_source_read_at": "2026-12-08T13:58:43Z",
    "commentators": [
@@ -51443,16 +51443,16 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:06Z",
+   "read_at_utc": "2026-12-08T19:40:06Z",
    "referee_ar": "أندريا كولومبو",
    "round_ar": null,
    "score": {
     "home": 3,
-    "away": 3,
-    "as_of": "2026-12-08T19:37:06Z",
+    "away": 2,
+    "as_of": "2026-12-08T19:40:06Z",
     "source": "live-lane/unstated"
    },
-   "score_away": 3,
+   "score_away": 2,
    "score_home": 3,
    "scorers": null,
    "side_correction": null,
@@ -51461,7 +51461,7 @@
    "stadium_ar": "ليسي أرينا",
    "state": "single_source_ys",
    "stats": null,
-   "status": "live",
+   "status": "finished",
    "status_note": 3,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -51490,8 +51490,8 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 112,
-   "score_read_before_end": null,
+   "score_read_minutes": 115,
+   "score_read_before_end": false,
    "away_ar_renamed_from": "فيينورد",
    "name_correction_notes": [
     {
@@ -51516,7 +51516,8 @@
    "kickoff_source_read_at": "2026-12-08T13:58:39Z",
    "absent": {
     "goals": "no_source: no scorer source covers this fixture"
-   }
+   },
+   "goals_state": "not_recorded"
   },
   {
    "alias_patch": null,
@@ -51565,17 +51566,17 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:09Z",
+   "read_at_utc": "2026-12-08T19:40:08Z",
    "referee_ar": "عرفان بيليتو",
    "round_ar": null,
    "score": {
-    "home": 3,
+    "home": 4,
     "away": 2,
-    "as_of": "2026-12-08T19:37:09Z",
+    "as_of": "2026-12-08T19:40:08Z",
     "source": "live-lane/unstated"
    },
    "score_away": 2,
-   "score_home": 3,
+   "score_home": 4,
    "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
@@ -51612,7 +51613,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 112,
+   "score_read_minutes": 115,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -51677,13 +51678,13 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:14Z",
+   "read_at_utc": "2026-12-08T19:40:13Z",
    "referee_ar": "السيد منير",
    "round_ar": null,
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-08T19:37:14Z",
+    "as_of": "2026-12-08T19:40:13Z",
     "source": "live-lane/unstated"
    },
    "score_away": 2,
@@ -51725,7 +51726,7 @@
     "source": "365scores"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 97,
+   "score_read_minutes": 100,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -51784,7 +51785,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:37Z",
+   "read_at_utc": "2026-12-08T19:40:42Z",
    "referee_ar": "لويس سميث",
    "round_ar": null,
    "score": null,
@@ -51800,7 +51801,7 @@
    "stadium_ar": "ملعب ستوك كاي راس",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -51812,8 +51813,8 @@
     "maps_to": "دوري الدرجة الأولى الإنجليزي",
     "matched_by": "exact entry"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
@@ -51835,7 +51836,8 @@
     "read_at_utc": "2026-12-08T06:05:09Z"
    },
    "stadium_ar_previous": "مضمار السباق",
-   "kickoff_source_read_at": "2026-12-08T13:58:50Z"
+   "kickoff_source_read_at": "2026-12-08T13:58:50Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -51895,7 +51897,7 @@
    "stadium_ar": "لوفتس رود",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -51907,8 +51909,8 @@
     "maps_to": "دوري الدرجة الأولى الإنجليزي",
     "matched_by": "exact entry"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها",
    "kickoff_source_agreement": "single_source",
    "score_read_minutes": null,
    "score_read_before_end": null,
@@ -51939,7 +51941,8 @@
     "source": "live_lane",
     "source_label": "match_live.json"
    },
-   "kickoff_source_read_at": "2026-12-08T13:58:52Z"
+   "kickoff_source_read_at": "2026-12-08T13:58:52Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -51999,7 +52002,7 @@
    "stadium_ar": "سوانزي دوت كوم",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52011,8 +52014,8 @@
     "maps_to": "دوري الدرجة الأولى الإنجليزي",
     "matched_by": "exact entry"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
@@ -52034,7 +52037,8 @@
     "read_at_utc": "2026-12-08T06:05:29Z"
    },
    "stadium_ar_previous": "ملعب سوان سي دوت كوم",
-   "kickoff_source_read_at": "2026-12-08T13:58:54Z"
+   "kickoff_source_read_at": "2026-12-08T13:58:54Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -52094,7 +52098,7 @@
    "stadium_ar": "استاد ذا دان",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52106,8 +52110,8 @@
     "maps_to": "دوري الدرجة الأولى الإنجليزي",
     "matched_by": "exact entry"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
@@ -52129,7 +52133,8 @@
     "read_at_utc": "2026-12-08T06:05:39Z"
    },
    "stadium_ar_previous": "العرين",
-   "kickoff_source_read_at": "2026-12-08T13:58:56Z"
+   "kickoff_source_read_at": "2026-12-08T13:58:56Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -52173,7 +52178,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:34:41Z",
+   "read_at_utc": "2026-12-08T19:40:17Z",
    "referee_ar": "إدوارد داكويرث",
    "round_ar": null,
    "score": null,
@@ -52189,7 +52194,7 @@
    "stadium_ar": "ذا هاوثورنس",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52201,8 +52206,8 @@
     "maps_to": "دوري الدرجة الأولى الإنجليزي",
     "matched_by": "exact entry"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
@@ -52224,7 +52229,8 @@
     "read_at_utc": "2026-12-08T06:05:49Z"
    },
    "stadium_ar_previous": "اوثورنس",
-   "kickoff_source_read_at": "2026-12-08T13:58:58Z"
+   "kickoff_source_read_at": "2026-12-08T13:58:58Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -52268,7 +52274,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:34:45Z",
+   "read_at_utc": "2026-12-08T19:40:22Z",
    "referee_ar": "غافين وارد",
    "round_ar": null,
    "score": null,
@@ -52368,7 +52374,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:19Z",
+   "read_at_utc": "2026-12-08T19:40:24Z",
    "referee_ar": "توماس كيرك",
    "round_ar": null,
    "score": null,
@@ -52485,7 +52491,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:21Z",
+   "read_at_utc": "2026-12-08T19:40:26Z",
    "referee_ar": "أليخاندرو هرنانديز",
    "round_ar": null,
    "score": null,
@@ -52588,7 +52594,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:23Z",
+   "read_at_utc": "2026-12-08T19:40:29Z",
    "referee_ar": "إستفان كوفاتش",
    "round_ar": null,
    "score": null,
@@ -52701,7 +52707,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:25Z",
+   "read_at_utc": "2026-12-08T19:40:31Z",
    "referee_ar": "جوجا كيكاتشيشفيلي",
    "round_ar": null,
    "score": null,
@@ -52819,7 +52825,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:28Z",
+   "read_at_utc": "2026-12-08T19:40:33Z",
    "referee_ar": "ساندرو شيرر",
    "round_ar": null,
    "score": null,
@@ -52937,7 +52943,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:30Z",
+   "read_at_utc": "2026-12-08T19:40:36Z",
    "referee_ar": "كليمان توربان",
    "round_ar": null,
    "score": null,
@@ -53042,7 +53048,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:32Z",
+   "read_at_utc": "2026-12-08T19:40:38Z",
    "referee_ar": "فيليكس تسفاير",
    "round_ar": null,
    "score": null,
@@ -56910,14 +56916,14 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:37:16Z",
+   "read_at_utc": "2026-12-08T19:40:15Z",
    "referee_ar": "عبدالرحمن الجاسم",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-08T19:37:16Z",
+    "as_of": "2026-12-08T19:40:15Z",
     "source": "live-lane/unstated"
    },
    "score_away": 0,
@@ -56962,7 +56968,7 @@
     "source": "جريدة الراية القطرية"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 82,
+   "score_read_minutes": 85,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -58120,7 +58126,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T19:34:43Z",
+   "read_at_utc": "2026-12-08T19:40:20Z",
    "referee_ar": "فارع حلام",
    "rekeyed_from": null,
    "round_ar": null,
@@ -58138,7 +58144,7 @@
    "state": "single_source_ys",
    "stats": null,
    "stats_gap": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
@@ -58150,8 +58156,8 @@
     "maps_to": "دوري الدرجة الأولى الإنجليزي",
     "matched_by": "exact entry"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
@@ -58186,7 +58192,8 @@
     }
    ],
    "kickoff_source_read_at": "2026-12-07T11:47:15Z",
-   "stadium_ar_previous": "ايوود بارك"
+   "stadium_ar_previous": "ايوود بارك",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -144336,10 +144343,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T19:40:08Z",
+ "updated": "2026-12-08T19:46:21Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T19:40:08Z",
+  "decided_at": "2026-12-08T19:46:20Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,

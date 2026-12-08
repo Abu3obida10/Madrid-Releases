@@ -109,6 +109,11 @@ jobs:
             # refuses and lets the rest of the file go out; it exits non-zero when the failure is not row-shaped.
             python3 scripts/quarantine_centre_rows.py
             python3 scripts/run_tests.py tests.test_center_status_vocabulary
+            # 2026-12-08 (parent): every finished row's score against the committed ysscores read, offline. It exits 1
+            # on any disagreement, so a centre that contradicts the page is not committed; a row the cache cannot
+            # judge is reported as unjudged and never stops the publish. Not in a `|| echo`: a check that only
+            # prints is a check nobody reads.
+            python3 scripts/audit/score_vs_ys.py
             # 2026-12-08 (parent): sources.json, the one file the sources screen reads. A failure here never stops the
             # centre: the previous sources.json stands and the line below says so.
             python3 scripts/build_sources.py || echo "sources: build failed, the published sources.json stands"

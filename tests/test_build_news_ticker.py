@@ -962,6 +962,73 @@ class BodyIsThePost(unittest.TestCase):
         self.assertIn('3-1', body)
 
 
+class GraphicLineup(unittest.TestCase):
+    """Owner 2026-12-08 (parent): the caption points at a picture and the picture holds the news.
+
+    The Arabic names come from the app's own map (player_names_ar.json), never from a transliteration: a name
+    the map does not carry is served exactly as the graphic spelled it.
+    """
+
+    NAMES = {'Eric Garcia': {'ar': 'إريك جارسيا'}, 'Jules Kounde': {'ar': 'جوليس كوندي'},
+             'Luis Garcia': {'ar': 'لويس جارسيا'}}
+
+    def test_the_map_is_used_for_the_name_it_carries(self):
+        self.assertEqual(B.player_ar('Eric Garcia', self.NAMES), 'إريك جارسيا')
+
+    def test_the_accent_the_graphic_drops_still_matches(self):
+        self.assertEqual(B.player_ar('Koundé', self.NAMES), 'جوليس كوندي')
+
+    def test_an_unknown_name_is_served_as_the_graphic_spelled_it(self):
+        self.assertEqual(B.player_ar('Nobody Here', self.NAMES), 'Nobody Here')
+
+    def test_two_players_with_one_surname_keep_the_latin(self):
+        self.assertEqual(B.player_ar('Garcia', self.NAMES), 'Garcia')
+
+    def test_the_emoji_are_not_the_picture(self):
+        html = ("<i style=\"background-image:url('//telegram.org/img/emoji/40/AAA.png')\"></i>"
+                "<a style=\"background-image:url('https://cdn4.telesco.pe/file/photo.jpg')\"></a>")
+        self.assertEqual(B.post_image_url(html), 'https://cdn4.telesco.pe/file/photo.jpg')
+
+    def test_no_tesseract_is_a_quiet_no_op_and_not_a_failure(self):
+        counter, old = {}, B.TESS
+        B.TESS = None
+        try:
+            self.assertEqual(B.graphic_lineup('mercato077/1', {}, counter), [])
+        finally:
+            B.TESS = old
+        self.assertEqual(counter.get('skipped_no_tool'), 1)
+        self.assertEqual(counter.get('attempted', 0), 0)
+
+
+class FixtureRowIsNotNews(unittest.TestCase):
+    """Owner 2026-12-08 (parent): "مباراة X و Y" is a match page, not a headline, and it was on the strip."""
+
+    def test_the_match_page_title_is_dropped(self):
+        for title in ('مباراة كارتاخينا و اشبيلية', 'مباراة ريوس ديبورتيو و ريال سوسيداد',
+                      'مباراة سانت اندرو و فالنسيا'):
+            self.assertTrue(B.is_fixture_row(title), title)
+
+    def test_a_headline_that_mentions_a_match_is_kept(self):
+        for title in ('برشلونة ضد الاندية الإنجليزية داخل ارضه: 38 مباراة',
+                      'مفاضلة بين محمود بسيونى ومعروف وناجى لإدارة مباراة الزمالك وبيراميدز',
+                      'مباراة الأهلي والزمالك تنتهي بفوز الأحمر'):
+            self.assertFalse(B.is_fixture_row(title), title)
+
+
+class LeftoverNameCard(unittest.TestCase):
+    """Owner 2026-12-08 (parent): the channel's name card survives the tag and Latin strips as a bare "ال"."""
+
+    POST = ('• 🚨 🚨 #بــرنــامــج °» الـ CHTV 📰 - يُعد مايكل أوليسي الصفقة التي يحلم بها ريال مدريد.')
+
+    def test_the_leftover_is_not_part_of_the_headline(self):
+        head = B.headline(B.clean(self.POST))
+        self.assertTrue(head.startswith('يُعد'), head)
+
+    def test_a_word_that_starts_with_al_is_untouched(self):
+        head = B.headline(B.clean('الزمالك يعلن جدول أعمال الجمعية العمومية'))
+        self.assertTrue(head.startswith('الزمالك'), head)
+
+
 class FeedDateFormats(unittest.TestCase):
     """Owner 2026-12-08 (parent): every date shape the desks actually emit, one test each, plus the shape none
     of them sends yet.

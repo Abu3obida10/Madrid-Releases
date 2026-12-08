@@ -30,10 +30,15 @@ Usage: build_news_ticker.py [--write] [--now ISO] [--dump]
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -585,6 +590,303 @@ def body_text(text, source=None):
     return t[:BODY_MAX].strip().rstrip(' \u060c,;\u2022*\u2605')
 
 
+# ---- a picture that carries the news (Owner 2026-12-08, parent) ----
+# Measured on the served file 2026-12-08 07:57Z: 34 of 34 Telegram items are photo posts, so the picture is not
+# the fault - the caption is, when it is a label pointing at the picture ("صحيفة الماركا، تشكيلة برشلونة
+# المتوقعة اليوم."). Four items had a caption under 90 characters with the news inside the graphic. This reads
+# that graphic, and only that case: a caption with the story in it is served as it always was.
+GRAPHIC_TITLE_MAX = 90        # a caption shorter than this is not the story, the picture is
+GRAPHIC_MAX_PER_BUILD = 6     # 4 in a normal file; a cap so a busy hour cannot stall a build
+GRAPHIC_RING_MIN = 0.75       # how much of a circle must be team colour before it counts as a shirt number
+GRAPHIC_MIN_PLAYERS = 6       # fewer names than this is not a lineup, it is noise
+GRAPHIC_DIGIT_MAX = 99        # a shirt number, not a scoreline
+TESS = shutil.which('tesseract')
+
+
+def _graphic_tools():
+    """(Image, ImageOps) when Pillow is importable, else (None, None).
+
+    Owner 2026-12-08 (parent): the crop and the zoom are the whole reason the shirt numbers read at all - the
+    number sits inside a coloured circle and tesseract's own segmentation turns that circle into a "©". The
+    builder has no dependencies today, so the feature is switched off, not failed, when Pillow is missing.
+    """
+    try:
+        from PIL import Image, ImageOps
+        return Image, ImageOps
+    except Exception:
+        return None, None
+
+
+def load_names_ar(path=None):
+    """Latin player name -> Arabic, from the map the app already reads.
+
+    Owner 2026-12-08 (parent): nothing here is transliterated and no name is guessed. The map is the app's own
+    approved names (player_names_ar.json, 3907 entries, every one of them taken from 365scores); a name that is
+    not in it is served exactly as the graphic spelled it.
+    """
+    try:
+        with open(path or os.path.join(ROOT, 'player_names_ar.json'), encoding='utf-8') as f:
+            return (json.load(f) or {}).get('names') or {}
+    except Exception:
+        return {}
+
+
+def _fold_name(s):
+    s = unicodedata.normalize('NFKD', s or '')
+    s = ''.join(c for c in s if not unicodedata.combining(c))
+    return re.sub(r'[^a-z ]+', ' ', s.lower()).strip()
+
+
+def player_ar(latin, names_ar):
+    """The Arabic name from the app's own map, or the Latin name as the graphic spelled it."""
+    if not latin:
+        return None
+    row = names_ar.get(latin)
+    if row and row.get('ar'):
+        return row['ar']
+    key = _fold_name(latin)
+    if not key:
+        return latin
+    hits = {v['ar'] for k, v in names_ar.items() if _fold_name(k) == key and v.get('ar')}
+    if len(hits) == 1:
+        return hits.pop()
+    # a graphic prints the short form - "Koundé" for "Jules Koundé" - and the surname is enough only when
+    # exactly one player in the map carries it. Two is a different player, and then the Latin stands.
+    last = key.split()[-1]
+    hits = {v['ar'] for k, v in names_ar.items()
+            if _fold_name(k).split()[-1:] == [last] and v.get('ar')}
+    if len(hits) == 1:
+        return hits.pop()
+    return latin
+
+
+def get_bytes(url):
+    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    return urllib.request.urlopen(req, timeout=25).read()
+
+
+def post_image_url(html):
+    """The picture a post's caption points at, from the post's own embed page.
+
+    Owner 2026-12-08: the emoji are background images too, so they are skipped by their own host
+    (telegram.org/img/emoji) and the first file left is the post's picture.
+    """
+    for u in re.findall(r"background-image:url\('([^']+)'\)", html or ''):
+        if 'telegram.org/img/emoji' in u:
+            continue
+        if u.startswith('//'):
+            u = 'https:' + u
+        if u.startswith('http'):
+            return u
+    return None
+
+
+def _ocr_tsv(image_path, psm, workdir):
+    """tesseract's own word boxes: [(left, top, width, height, conf, text)] for one page-segmentation mode."""
+    base = os.path.join(workdir, 'ocr%d' % psm)
+    try:
+        subprocess.run([TESS, image_path, base, '-l', 'eng', '--psm', str(psm), 'tsv'],
+                       capture_output=True, text=True, timeout=90)
+        with open(base + '.tsv', encoding='utf-8') as f:
+            lines = f.read().splitlines()[1:]
+    except Exception:
+        return []
+    rows = []
+    for line in lines:
+        f2 = line.split('\t')
+        if len(f2) < 12 or not f2[11].strip():
+            continue
+        try:
+            rows.append({'l': int(f2[6]), 't': int(f2[7]), 'w': int(f2[8]), 'h': int(f2[9]),
+                         'conf': float(f2[10]), 'text': f2[11].strip()})
+        except ValueError:
+            continue
+    return rows
+
+
+def _ring_score(px, W, H, cx, cy, r=26):
+    """How much of a circle at this centre is team colour - the shirt number sits in that circle."""
+    hit = seen = 0
+    for a in range(0, 360, 10):
+        x = int(cx + r * math.cos(math.radians(a)))
+        y = int(cy + r * math.sin(math.radians(a)))
+        if not (0 <= x < W and 0 <= y < H):
+            continue
+        rr, gg, bb = px[x, y]
+        seen += 1
+        if (rr > 120 and rr - gg > 60) or (bb > 95 and bb - rr > 45):
+            hit += 1
+    return hit / float(seen or 1)
+
+
+def _find_disc(px, W, H, box, r=26):
+    """The circle directly above a name: the number is over the player, the name is under it."""
+    cx0 = box['l'] + box['w'] // 2
+    best = (0.0, None)
+    for cy in range(max(0, box['t'] - 66), max(1, box['t'] - 4)):
+        for cx in range(max(0, cx0 - 16), min(W, cx0 + 17)):
+            score = _ring_score(px, W, H, cx, cy, r)
+            if score > best[0]:
+                best = (score, (cx, cy))
+    return best
+
+
+def _read_one(im, ImageOps, cx, cy, workdir, r):
+    Image, _unused = _graphic_tools()
+    crop = im.crop((cx - r, cy - r, cx + r, cy + r)).convert('L')
+    crop = crop.resize((crop.width * 10, crop.height * 10), Image.LANCZOS)
+    crop = ImageOps.expand(crop, border=40, fill=255)
+    path = os.path.join(workdir, 'digit%d.png' % r)
+    crop.save(path)
+    try:
+        out = subprocess.run([TESS, path, 'stdout', '-l', 'eng', '--psm', '7',
+                              '-c', 'tessedit_char_whitelist=0123456789'],
+                             capture_output=True, text=True, timeout=30).stdout.strip()
+    except Exception:
+        return None
+    return int(out) if re.fullmatch(r'\d{1,2}', out) and 1 <= int(out) <= GRAPHIC_DIGIT_MAX else None
+
+
+def _read_digit(im, cx, cy, workdir):
+    """The number inside a circle, read from three zooms and published only when two of them agree.
+
+    Measured 2026-12-08 on the mercato077 lineup, 20 circles, ground truth read off the picture by eye: a single
+    zoom answered 18 of 20 correctly and answered "1" for both 11s, because at that crop the second stroke is
+    clipped. Requiring two of three zooms (r=15, 17, 19) to agree kept 7 of the 20 and every one of the 7 was
+    right. A wrong shirt number on the strip is worse than a name without one, so the two-read rule stands.
+    """
+    Image, ImageOps = _graphic_tools()
+    reads = [_read_one(im, ImageOps, cx, cy, workdir, r) for r in (15, 17, 19)]
+    for value in set(v for v in reads if v is not None):
+        if reads.count(value) >= 2:
+            return value
+    return None
+
+
+def graphic_players(image_path, names_ar, workdir=None):
+    """[(number, latin, arabic)] off a lineup graphic, by coordinates - never by reading a line.
+
+    Owner 2026-12-08 (parent): two page-segmentation passes, because they miss different words (psm 11 reads
+    "Gerard Martin" and misses "O'Reilly", psm 6 the other way round), and the boxes are what pair a number to
+    the name under it. A name with no circle above it is not a player on the pitch - that is what keeps the
+    coaches and the bench list out.
+    """
+    Image, ImageOps = _graphic_tools()
+    if not TESS or Image is None:
+        return []
+    workdir = workdir or tempfile.mkdtemp(prefix='news-graphic-')
+    toks = _ocr_tsv(image_path, 11, workdir) + _ocr_tsv(image_path, 6, workdir)
+    im = Image.open(image_path).convert('RGB')
+    W, H = im.size
+    px = im.load()
+    # two passes read the same word twice at slightly different boxes: one word, one entry, the surest read
+    best = {}
+    for t in toks:
+        if not re.search(r'[A-Za-z]{2,}', t['text']) or t['conf'] < 40 or t['h'] > 40:
+            continue
+        if t['t'] < H * 0.08:
+            continue
+        key = t['text'].lower()
+        if key not in best or t['conf'] > best[key]['conf']:
+            best[key] = t
+    words = sorted(best.values(), key=lambda t: t['w'] * t['h'], reverse=True)
+    kept = []
+    for t in words:
+        area = max(1, t['w'] * t['h'])
+        clash = False
+        for k in kept:
+            ox = max(0, min(t['l'] + t['w'], k['l'] + k['w']) - max(t['l'], k['l']))
+            oy = max(0, min(t['t'] + t['h'], k['t'] + k['h']) - max(t['t'], k['t']))
+            if ox * oy > 0.5 * area:
+                clash = True
+                break
+        if not clash:
+            kept.append(t)
+    words = kept
+    rows = {}
+    for t in words:
+        rows.setdefault(round(t['t'] / 9), []).append(t)
+    groups = []
+    for k in sorted(rows):
+        line = sorted(rows[k], key=lambda t: t['l'])
+        cur = [line[0]]
+        for t in line[1:]:
+            if t['l'] - (cur[-1]['l'] + cur[-1]['w']) < 25:
+                cur.append(t)
+            else:
+                groups.append(cur)
+                cur = [t]
+        groups.append(cur)
+    out, taken = [], set()
+    for grp in groups:
+        text = ' '.join(t['text'] for t in grp).strip()
+        if not re.search(r'[a-z]', text) or not re.search(r'[A-Z]', text) or text.lower() in taken:
+            continue
+        box = {'l': min(t['l'] for t in grp), 't': min(t['t'] for t in grp)}
+        box['w'] = max(t['l'] + t['w'] for t in grp) - box['l']
+        score, pos = _find_disc(px, W, H, box)
+        if not pos or score < GRAPHIC_RING_MIN:
+            continue
+        taken.add(text.lower())
+        out.append({'num': _read_digit(im, pos[0], pos[1], workdir),
+                    'latin': text, 'ar': player_ar(text, names_ar)})
+    return out
+
+
+def graphic_lineup(post, names_ar, counter=None):
+    """The lineup inside a post's picture, as lines the ticker can print, or [] when there is nothing to read.
+
+    Owner 2026-12-08 (parent): the Arabic names come from the app's map and a name the map does not carry is
+    printed as the graphic spelled it, Latin - a made-up transliteration is worse than a correct Latin one.
+    """
+    c = counter if counter is not None else {}
+    if not TESS or _graphic_tools()[0] is None:
+        c['skipped_no_tool'] = c.get('skipped_no_tool', 0) + 1
+        return []
+    c['attempted'] = c.get('attempted', 0) + 1
+    workdir = tempfile.mkdtemp(prefix='news-graphic-')
+    try:
+        url = post_image_url(get('https://t.me/%s?embed=1' % post))
+        if not url:
+            c['no_image'] = c.get('no_image', 0) + 1
+            return []
+        path = os.path.join(workdir, 'post.jpg')
+        with open(path, 'wb') as f:
+            f.write(get_bytes(url))
+        players = graphic_players(path, names_ar, workdir)
+    except Exception:
+        c['errors'] = c.get('errors', 0) + 1
+        return []
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+    if len(players) < GRAPHIC_MIN_PLAYERS:
+        c['too_few'] = c.get('too_few', 0) + 1
+        return []
+    c['players'] = c.get('players', 0) + len(players)
+    c['numbers'] = c.get('numbers', 0) + sum(1 for p in players if p['num'])
+    c['mapped_ar'] = c.get('mapped_ar', 0) + sum(1 for p in players if p['ar'] != p['latin'])
+    return ['%s (%d)' % (p['ar'], p['num']) if p['num'] else p['ar'] for p in players]
+
+
+# Owner 2026-12-08 (parent): "مباراة X و Y" is a match page, not a headline. Measured 2026-12-08 on the served
+# file: five yallakora rows were exactly that, and the row's own <title> is that short at the source - nothing was
+# cut. The rule is deliberately narrow: it fires only when the title OPENS with "مباراة" and carries the " و "
+# between the two sides early on, so a headline that merely mentions a match is untouched.
+FIXTURE_ROW = re.compile(r'^\u0645\u0628\u0627\u0631\u0627\u0629\s+[^\s]+(?:\s+[^\s]+){0,4}\s+\u0648\s+')
+
+
+def is_fixture_row(title):
+    """Whether this title is a fixture listing ("مباراة سانت اندرو و فالنسيا") rather than a report."""
+    t = (title or '').strip()
+    return bool(FIXTURE_ROW.match(t)) and len(t) < 70
+
+
+# Owner 2026-12-08 (parent): the channel's own name card ("°» الـ CHTV") survives the tag and the Latin strip as a
+# bare "ال" glued to the front of the story. Measured on RealMadRIdArabic18 2026-12-08: three served headlines
+# opened with it ("ال ريال مدريد يُتابع…"). Arabic has no standalone "ال", so a leading one is a leftover.
+LEFTOVER_AL = re.compile(r'^\u0627\u0644[\u0640]*\s+')
+
+
 def cap_title(title):
     """One line, cut at a clause boundary when it has to end early - never mid-word and never on a connector.
 
@@ -646,7 +948,10 @@ def headline(text):
     cleaned = strip_teasers(title)
     if cleaned != title and not reads_as_sentence(cleaned):
         return ''
-    return cap_title(drop_empty_brackets(safe_separators(latin_clean(strip_video_tag(cleaned))[0])))
+    line = drop_empty_brackets(safe_separators(latin_clean(strip_video_tag(cleaned))[0]))
+    # Owner 2026-12-08 (parent): the name card left "ال" glued to the front of the story - see LEFTOVER_AL.
+    line = LEFTOVER_AL.sub('', line).strip()
+    return cap_title(line)
 
 
 # Owner 2026-12-07 (parent): matching a sport word as a substring let a maritime-port story into the ticker
@@ -1189,7 +1494,7 @@ def feed_source_row(src, h, stats=None):
 
 
 def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
-          videos=None, stats=None):
+          videos=None, stats=None, graphic=None, names_ar=None):
     """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}.
 
     feeds: [{'name', 'publish', 'rows': [(published_at, text, url)]}] - the second layer, already fetched.
@@ -1269,6 +1574,19 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             body = body_text(text, name)
             if len(body) > len(title) + 20:
                 item['body_ar'] = body
+            # Owner 2026-12-08 (parent): the caption points at a picture and the picture holds the news. Only
+            # for a caption too short to be the story, only when the tool is on the machine, and only up to
+            # GRAPHIC_MAX_PER_BUILD pictures a build - 4 items in the file that day, not 34 requests.
+            if post and graphic is not None and len(title) < GRAPHIC_TITLE_MAX \
+                    and graphic.get('attempted', 0) < GRAPHIC_MAX_PER_BUILD:
+                lineup = graphic_lineup(post, names_ar or {}, graphic)
+                if lineup:
+                    graphic['with_lineup'] = graphic.get('with_lineup', 0) + 1
+                    item['lineup_ar'] = lineup
+                    # the app draws body_ar: a lineup that lived only in a list nobody reads is not served
+                    item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + \
+                                      'التشكيلة من الرسم: ' + '، '.join(lineup)
+                    item['body_ar'] = item['body_ar'][:900]
             items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
     # the second layer: a feed's title is already a headline, so it skips the Telegram-only filters (a Youm7
@@ -1298,6 +1616,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if src.get('filter_sport') and not is_sport(text, strict=True):
                 continue
             title = headline(text)
+            if is_fixture_row(title):
+                if clips is not None:
+                    clips[name] = clips.get(name, 0) + 1
+                _count_reason(stats, name, 'fixture')
+                continue
             raw_reason = _raw_pointer_reason(text)
             reason = clip_reason(title) or raw_reason
             if reason:
@@ -1525,6 +1848,10 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
                       'stale': len(stale_rows), 'redirected': len(redirect_rows)},
             'throttled': throttled_feeds, 'throttle_alert': len(throttled_feeds) >= 4,
             'carried': sum(1 for it in items if it.get('carried_at')),
+            # Owner 2026-12-08 (parent): a feature that silently does nothing looks exactly like a quiet hour.
+            # attempted/skipped_no_tool say whether it ran at all, players/numbers/mapped_ar say how much of a
+            # graphic was actually read.
+            'graphic': (stats or {}).get('graphic') or {},
             # Owner 2026-12-07 (parent): what the clip filter removed this run, and the category it removed
             # it under, so a file that got thinner has a stated reason instead of a quiet one. A drop inside
             # the carry-forward counts here too.
@@ -1608,12 +1935,15 @@ def main(argv):
     failed_sources = [n for n, v in per.items() if not v.get('ok')] + \
                      [n for n, v in feed_health.items() if not v.get('ok')]
     clips, videos, stats = {}, {}, {}
+    graphic = {}
+    stats['graphic'] = graphic
+    names_ar = load_names_ar()
     prev_items, carried_videos = drop_carried_videos(prev_items, video_cache)
     for name, n in carried_videos.items():
         videos[name] = videos.get(name, 0) + n
     save_video_cache(video_cache)
     items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources,
-                             clips=clips, videos=videos, stats=stats)
+                             clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
         per[name]['clips_dropped'] = clips.get(name, 0)

@@ -83,29 +83,8 @@ def verify(mid, home_fid, away_fid):
     return ok, (h, a), {'home': ht.get('name') or '', 'away': at.get('name') or ''}
 
 
-def norm(s):
-    import unicodedata
-    s = unicodedata.normalize('NFKD', (s or '')).encode('ascii', 'ignore').decode().lower()
-    return re.sub(r'[^a-z0-9]+', ' ', s).strip()
-
-
-def tokens(s):
-    return {t for t in norm(s).split() if len(t) > 2}
-
-
-def same_name(a, b):
-    """Same club, allowing a short/long form of one word."""
-    na, nb = norm(a), norm(b)
-    if not na or not nb:
-        return False
-    if na == nb:
-        return True
-    ta, tb = tokens(a), tokens(b)
-    return bool(ta and tb) and len(ta & tb) / float(min(len(ta), len(tb))) >= 0.6
-
-
 def load_maps():
-    """A FotMob team id per centre team, from pages we already read, and a name index over those pages."""
+    """A FotMob team id per centre team, from pages we already read. No name index: a name never decides an id."""
     canon = {}
     try:
         for t in json.load(open(os.path.join(ROOT, 'team_canon.json'), encoding='utf-8'))['teams']:
@@ -113,15 +92,11 @@ def load_maps():
     except Exception:  # noqa: BLE001
         pass
     blocks = json.load(open(os.path.join(ROOT, 'team_blocks_index.json'), encoding='utf-8'))
-    by_name = {}
-    for tid, v in (blocks.get('teams') or {}).items():
-        if v.get('name_latin'):
-            by_name.setdefault(norm(v['name_latin']), tid)
-    return canon, blocks, by_name
+    return canon, blocks
 
 
-def side_info(row, canon, blocks, by_name):
-    """(team id, names) per side. The id comes from a page we read, never from the YS number."""
+def side_info(row, canon, blocks):
+    """(team id, names) per side. The id comes from a page we read, never from the YS number or a name."""
     ids, names = {}, {}
     for side in ('home', 'away'):
         nm = []
@@ -135,13 +110,11 @@ def side_info(row, canon, blocks, by_name):
         for x in rec.get('names_latin') or []:
             if x:
                 nm.append(x)
-            if side not in ids and by_name.get(norm(x)):
-                ids[side] = by_name[norm(x)]
         parts = row['match_key'].split('|')
         slug = (parts[2] if side == 'home' else parts[3]).replace('-', ' ')
         nm.append(slug)
-        if side not in ids and by_name.get(norm(slug)):
-            ids[side] = by_name[norm(slug)]
+        # A missing team id stays missing: a name is not an id, and an id invented from one is how a
+        # wrong fixture gets cited for the rest of its life. The fixture then reports "no id".
         names[side] = nm
     return ids, names
 
@@ -169,13 +142,9 @@ def one(row, ctx):
                 if f['home'] != str(hf) or f['away'] != str(af):
                     continue
             else:
-                # only one id is known: the fixture must carry it, and the opponent must be the same team
+                # Only one id is known: the fixture row from that team's page must carry it, at this
+                # kickoff. The other side's id comes from that row - a page we read - never from a name.
                 if str(tid) not in (f['home'], f['away']):
-                    continue
-                opp = 'away' if f['home'] == str(tid) else 'home'
-                opp_name = f['aname'] if opp == 'away' else f['hname']
-                if not any(same_name(opp_name, nm) for nm in names.get(opp) or []):
-                    tried.append('%s: opponent "%s" is not %s' % (side, opp_name, names.get(opp)))
                     continue
             ok, got, parsed = verify(f['id'], f['home'], f['away'])
             return k, {'status': 'found' if ok else 'unverified', 'new_id': str(f['id']),

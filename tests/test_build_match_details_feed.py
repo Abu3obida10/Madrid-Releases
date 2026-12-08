@@ -798,3 +798,64 @@ class AWrongPageRemovalKeepsItsOwnReason(unittest.TestCase):
         b.note_dropped(doc, {'has': {'venue': True}})
         self.assertIn('no source read this cycle states them', doc['dropped']['reason'])
         self.assertNotIn('wrong_page', doc['dropped'])
+
+
+class CoverageSaysWhichOfThreeItIs(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a counter that adds "no source can ever state this" to "we read the page and
+    did not fill it" stops meaning "we have a defect" and becomes "some rows are what they are"."""
+
+    def test_a_value_is_present(self):
+        self.assertEqual(b.field_state(True, None), 'present')
+        self.assertEqual(b.field_state(True, 'probed_empty'), 'present')
+
+    def test_a_source_grounded_absence_is_checked_absent(self):
+        for why in ('probed_empty', 'no_source', 'removed_unwitnessed', 'not_played'):
+            self.assertEqual(b.field_state(False, why), 'checked_absent', why)
+
+    def test_a_page_nobody_read_is_missing(self):
+        self.assertEqual(b.field_state(False, 'not_probed'), 'missing')
+
+    def test_a_value_this_build_proved_and_did_not_publish_is_missing(self):
+        # a stopped row republishes the previous file, so a venue this build read from its own match page can be
+        # withheld; that is a defect to fix, not a coverage statement
+        self.assertEqual(b.field_state(False, 'held_by_stop'), 'missing')
+
+    def test_a_wrong_page_is_missing_because_the_right_page_was_not_found(self):
+        self.assertEqual(b.field_state(False, 'source_wrong_match'), 'missing')
+
+    def test_no_reason_at_all_is_missing(self):
+        self.assertEqual(b.field_state(False, None), 'missing')
+        self.assertEqual(b.field_state(False, 'a sentence the build wrote'), 'missing')
+
+
+class CoverageNamesTheSourcesItRead(unittest.TestCase):
+    def test_the_sources_are_written_only_for_a_field_that_is_not_present(self):
+        cov = b.field_coverage(
+            {'venue': {'name_latin': 'X'}, 'absent': {'referee': 'probed_empty'}},
+            {'venue': [b.source_read('filgoal match page', 'k', 'u', 't', True)],
+             'referee': [b.source_read('filgoal match page', 'k', 'u', 't', False)]},
+            {'referee': ['ysscores match page']})
+        self.assertEqual(cov['venue'], {'state': 'present'})
+        self.assertEqual(cov['referee']['state'], 'checked_absent')
+        self.assertFalse(cov['referee']['sources'][0]['had'])
+        self.assertEqual(cov['referee']['not_read'], ['ysscores match page'])
+        self.assertEqual(cov['referee']['reason'], 'probed_empty')
+
+    def test_a_block_with_no_value_and_no_reason_is_missing(self):
+        cov = b.field_coverage({'absent': {}}, None, None)
+        self.assertEqual(cov['stats'], {'state': 'missing'})
+
+    def test_the_index_form_is_one_word_per_block(self):
+        cov = b.field_coverage({'venue': {'name_latin': 'X'}, 'absent': {'referee': 'no_source'}})
+        states = b.coverage_states(cov)
+        self.assertEqual(states['venue'], 'present')
+        self.assertEqual(states['referee'], 'checked_absent')
+        self.assertEqual(len(states), 8)
+
+    def test_the_coverage_block_is_not_a_published_value(self):
+        # a rebuild compares every published value with the previous file; a meta block counted as a value stops
+        # every row on the next cycle (measured: 436 of 436 rows stopped when coverage was not in NESTED_META)
+        self.assertIn('coverage', b.NESTED_META)
+        self.assertEqual(b.field_values({'coverage': {'venue': {'state': 'present'}},
+                                        'venue': {'name_latin': 'X'}}),
+                         {'venue.name_latin': 'X'})

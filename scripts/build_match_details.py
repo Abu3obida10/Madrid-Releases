@@ -475,6 +475,15 @@ def cache_report():
 
 
 # ---------------------------------------------------------------- fetching
+class _PermanentRead(Exception):
+    """A 4xx that a retry cannot fix: a dead id, or a read the source refused. Carries the code it was refused
+    with, so the caller records `_PermanentRead: 404` rather than a bare exception name."""
+
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
+
+
 def get_json(url, tries=3):
     last = None
     for _ in range(tries):
@@ -483,6 +492,11 @@ def get_json(url, tries=3):
             try:
                 html = urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
             except urllib.error.HTTPError as e:
+                if 400 <= int(getattr(e, 'code', 0) or 0) < 500 and e.code not in (408, 425, 429):
+                    # Owner 2026-12-08 (parent): a dead match id (404) or a refused read (403) answers the same
+                    # way three times, and retrying it only adds requests to a source that has already said no.
+                    # 429 is the one 4xx that is genuinely transient, so it keeps its retries and gets room.
+                    raise _PermanentRead('%s %s' % (e.code, url), e.code)
                 if e.code in (301, 302, 307, 308):
                     loc = e.headers.get('location') or ''
                     if loc.startswith('/'):
@@ -494,9 +508,12 @@ def get_json(url, tries=3):
             if not m:
                 return None
             return json.loads(m.group(1))['props']['pageProps']
+        except _PermanentRead:
+            raise
         except Exception as e:  # noqa: BLE001 - one retry loop, the error is recorded by the caller
             last = e
-            time.sleep(1)
+            # a source that answers 429 is asking for room; one second is not room
+            time.sleep(10 if getattr(e, 'code', None) == 429 else 1)
     raise last
 
 

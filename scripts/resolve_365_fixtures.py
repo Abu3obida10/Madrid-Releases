@@ -207,18 +207,20 @@ def resolve_all(rows, refresh=False, workers=6):
     retry = [r for r in rows if out.get(r['match_key'], {}).get('state') != 'resolved']
     if retry:
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            fetched = list(ex.map(lambda r: club_games(r.get('home_ar'), refresh), retry))
-        for rec, (games, err, cands) in zip(retry, fetched):
+            fetched = list(ex.map(lambda r: club_games_for(r, refresh), retry))
+        for rec, (games, err, cands, tries) in zip(retry, fetched):
             mk = rec['match_key']
             first = out.get(mk) or {}
+            first['club_route_sides'] = [{k: v for k, v in t.items() if k != 'candidates'} for t in tries]
             if not games:
-                first.setdefault('club_route', err or 'no_club_games')
+                first['club_route'] = err or 'no_club_games'
                 out[mk] = first
                 continue
             second = match_one(rec, None, None, None, games, err)
             if second.get('state') == 'resolved':
                 second['via'] = 'club page forward and backward walk'
                 second['evidence']['club_candidates'] = cands
+                second['club_route_sides'] = first['club_route_sides']
                 out[mk] = second
             else:
                 first['club_route'] = second.get('state')
@@ -230,6 +232,10 @@ def resolve_all(rows, refresh=False, workers=6):
 
 CLUB_SEARCH = SEARCH
 CLUB_GAMES = BASE + '/web/games/results/?' + Q + '&competitors=%s&sportTypeId=1'
+# The club route read only the results card, and the results card never carries a game that has not been played -
+# the same fact this file's header already records for the competition route. A club's upcoming fixture was
+# therefore invisible on the fallback route: 12 of the 24 `no_competition_named` fixtures are that shape.
+CLUB_FIXTURES = BASE + '/web/games/fixtures/?' + Q + '&competitors=%s&sportTypeId=1'
 
 
 def club_games(name, refresh=False):
@@ -257,14 +263,20 @@ def club_games(name, refresh=False):
     if len(cands) > 1 and abs(cands[0]['sim'] - cands[1]['sim']) < 0.02:
         return None, 'ambiguous_club', cands[:4]
     cid = cands[0]['id']
-    games, seen = [], set()
-    try:
-        doc = get(CLUB_GAMES % cid, refresh)
-    except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
-        return None, 'club_games_failed: %s' % getattr(e, 'code', type(e).__name__), cands[:2]
-    for g in doc.get('games') or []:
-        seen.add(g.get('id'))
-        games.append(g)
+    games, seen, card_errors = [], set(), []
+    for url in (CLUB_FIXTURES, CLUB_GAMES):
+        try:
+            doc = get(url % cid, refresh)
+        except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
+            card_errors.append('%s: %s' % ('fixtures' if url is CLUB_FIXTURES else 'results',
+                                           getattr(e, 'code', type(e).__name__)))
+            continue
+        for g in doc.get('games') or []:
+            if g.get('id') not in seen:
+                seen.add(g.get('id'))
+                games.append(g)
+    if not games:
+        return None, 'club_games_failed: %s' % (', '.join(card_errors) or 'both cards empty'), cands[:2]
     paging = doc.get('paging') or {}
     for direction in ('nextPage', 'previousPage'):
         nxt = paging.get(direction)
@@ -284,18 +296,59 @@ def club_games(name, refresh=False):
     return games, None, cands[:2]
 
 
+def club_games_for(rec, refresh=False):
+    """The fixture's club pages, home then away.
+
+    A club name is only a locator here - the fixture still has to match on both names and the kickoff - but a
+    home name that matches no 365 club was ending the route, and 10 of the 24 `no_competition_named` fixtures
+    were that shape: the away club's page was never asked. Where neither side can be named, that is the finding.
+    """
+    tries = []
+    for side in ('home_ar', 'away_ar'):
+        name = rec.get(side)
+        if not name:
+            continue
+        games, err, cands = club_games(name, refresh)
+        tries.append({'side': side, 'name': name, 'error': err,
+                      'games': len(games or []), 'candidates': (cands or [])[:2]})
+        if games:
+            return games, None, cands, tries
+    first = tries[0] if tries else {'error': 'empty_club_name', 'candidates': []}
+    return None, first.get('error') or 'no_club_games', first.get('candidates') or [], tries
+
+
+def kickoff_of(rec):
+    """(utc, where it came from). A row with no kickoff_utc still states its kickoff in the match_key.
+
+    The key's `date|HH:MM` is UTC, not local: on all 480 centre rows that carry a kickoff_utc, the key's two
+    fields equal its first sixteen characters. So a row whose kickoff_utc is missing is not a row without a
+    kickoff, and `no_kickoff` was the wrong answer for it.
+    """
+    k = to_utc(rec.get('kickoff_utc') or '')
+    if k:
+        return k, 'kickoff_utc'
+    parts = (rec.get('match_key') or '').split('|')
+    if len(parts) >= 2 and re.match(r'^\d{4}-\d{2}-\d{2}$', parts[0]) and re.match(r'^\d{2}:\d{2}$', parts[1]):
+        k = to_utc('%sT%s:00Z' % (parts[0], parts[1]))
+        if k:
+            return k, 'match_key (date|HH:MM in the key is UTC, as kickoff_utc is on every row that carries one)'
+    return None, None
+
+
 def match_one(rec, cid, via, cerr, games, gerr):
     mk = rec['match_key']
     out = {'match_key': mk, 'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
     if not cid and not games:
         out.update({'state': cerr or 'no_competition'})
         return out
-    kick = to_utc(rec.get('kickoff_utc') or '')
+    kick, kick_from = kickoff_of(rec)
     if not kick:
         out.update({'state': 'no_kickoff'})
         if cid:
             out['competition_365_id'] = cid
         return out
+    if kick_from != 'kickoff_utc':
+        out['kickoff_from'] = kick_from
     cands = []
     for g in games:
         gs = to_utc(g.get('startTime') or '')

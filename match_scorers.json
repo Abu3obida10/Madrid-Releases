@@ -1,6 +1,6 @@
 {
  "schema": 3,
- "updated": "2026-12-07T23:39:09Z",
+ "updated": "2026-12-08T05:55:56Z",
  "note": "SHAPE: scorers is a FLAT LIST on every row and is never null (match_center.json uses an object {home:[],away:[]} instead). The list does not say why it is empty, scorers_state does: scorers_state=parsed with scorers [] means the match was parsed and has no goals; scorers_state=not_parsed with scorers [] means no source has parsed this match yet and final_score may still show goals, so a match nobody has parsed is not a match that lost its scorers. Goal scorers per finished match for the selected clubs (the favourites are always included). Merged from ysscores + FilGoal events, assists via kooora pass. Nothing is guessed: an unnamed scorer is null, an unparsed match is scorers_state not_parsed. photo is a source-hosted URL. state per scorer: two_source_agree | single_source_ysscores | single_source_filgoal_only. Join by match_key or ys_match_id/filgoal_id. | 2026-12-06: empty scorer lists backfilled from the live feed (live_ticks.json?detail=1, 365 game detail); entries added this way carry state=live_ticks_365. | 2026-12-07: 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed, and the field is a list on every row. | 2026-12-07 (schema 3): scorers_state takes a third value, needs_review - the source disagrees with itself (the centre's goal list does not add up to its own score), so the row is held for a person instead of published. The three values are parsed | not_parsed | needs_review, and no other value is written.",
  "rows": [
   {
@@ -2378,82 +2378,12 @@
     3,
     0
    ],
-   "scorers": [
-    {
-     "player_name_ar": "بيتر كوركيس",
-     "side": "home",
-     "minute": 13,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17937226596189.png",
-     "assist_ar": null,
-     "state": "official_confirmed",
-     "unverified": false,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "محمد المغربي",
-     "side": "home",
-     "minute": 37,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/2791722410718.png",
-     "assist_ar": null,
-     "state": "official_confirmed",
-     "unverified": false,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "محمد المغربي",
-     "side": "home",
-     "minute": 39,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/2791722410718.png",
-     "assist_ar": null,
-     "state": "single_source_ysscores",
-     "unverified": false
-    },
-    {
-     "player_name_ar": "بيتر جورجيس",
-     "side": "home",
-     "minute": 45,
-     "added": null,
-     "type": "disallowed",
-     "photo": null,
-     "assist_ar": null,
-     "state": "single_source_ysscores",
-     "unverified": true,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "صديق أوجولا",
-     "side": "home",
-     "minute": 45,
-     "added": null,
-     "type": "disallowed",
-     "photo": "https://imgs.ysscores.com/player/48/17875539112173.png",
-     "assist_ar": null,
-     "state": "single_source_ysscores",
-     "unverified": false
-    },
-    {
-     "player_name_ar": "نيتس جراديشار",
-     "side": "home",
-     "minute": 87,
-     "added": null,
-     "type": "penalty",
-     "photo": "https://imgs.ysscores.com/player/48/17947155482884.png",
-     "assist_ar": null,
-     "state": "single_source_ysscores",
-     "unverified": false
-    }
-   ],
+   "scorers": [],
    "audit_source": "youm7.com",
-   "note": "goals parsed from the ysscores match page at 2026-12-07T03:25:13Z; 3 added, 0 named",
+   "note": "held for review at 2026-12-08T05:28:09Z: the page lists 4 home and 0 away goals against a 3-0 score, so its list does not add up (more goals than the score) and none of it is published",
    "game_365_state": "no_crosswalk",
    "game_365_via": "allscores",
-   "scorers_state": "parsed"
+   "scorers_state": "needs_review"
   },
   {
    "match_key": "2026-12-02|15:00|el-gouna-fc|el-sharkia-enppi",
@@ -5983,35 +5913,11 @@
     2,
     2
    ],
-   "scorers": [
-    {
-     "player_name_ar": "شريف الفقي",
-     "side": "away",
-     "minute": 10,
-     "added": null,
-     "type": "normal",
-     "photo": null,
-     "assist_ar": null,
-     "state": "two_source_agree",
-     "unverified": false,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "كريم أسامة",
-     "side": "away",
-     "minute": 16,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17647951075557.png",
-     "assist_ar": null,
-     "state": "two_source_agree",
-     "unverified": false,
-     "audit_possible_flattened": false
-    }
-   ],
+   "scorers": [],
    "scorers_complete": true,
    "audit_source": "filgoal.com/matches/380194 event log: 2 home (الداخلية) + 2 away (طنطا); ys lists four away goals in a 2-2 and is wrong on this match (read 2026-12-05 13:18 EET)",
-   "scorers_state": "parsed"
+   "scorers_state": "needs_review",
+   "note": "held for review at 2026-12-08T05:28:20Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published"
   },
   {
    "match_key": "2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club",
@@ -8232,69 +8138,9 @@
     2,
     4
    ],
-   "scorers": [
-    {
-     "player_name_ar": "جوشوا كيتولانو",
-     "side": "away",
-     "minute": 3,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17888751881868.png",
-     "assist_ar": "فريديريك سوفولد",
-     "state": "single_source_ysscores",
-     "unverified": true,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "بول نغونغو",
-     "side": "home",
-     "minute": 12,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17918162285129.png",
-     "assist_ar": "E. Osenbroch",
-     "state": "single_source_ysscores",
-     "unverified": true,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "أندرياس هلميرسن",
-     "side": "away",
-     "minute": 82,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17888752664004.png",
-     "assist_ar": "ينس بيتر هاوجي",
-     "state": "single_source_ysscores",
-     "unverified": true,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "ينز بيتر هاوغي",
-     "side": "away",
-     "minute": 85,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17814567754609.png",
-     "assist_ar": "أندرياس كلاوسن هيلميرسن",
-     "state": "single_source_ysscores",
-     "unverified": true,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "باتريك بيرغ",
-     "side": "away",
-     "minute": 88,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17836959739217.png",
-     "assist_ar": null,
-     "state": "single_source_ysscores",
-     "unverified": true,
-     "audit_possible_flattened": false
-    }
-   ],
-   "scorers_state": "parsed"
+   "scorers": [],
+   "scorers_state": "needs_review",
+   "note": "held for review at 2026-12-08T05:28:32Z: the page lists 1 home and 4 away goals against a 2-4 score, so its list does not add up (fewer goals than the score) and none of it is published"
   },
   {
    "match_key": "2026-12-05|15:00|afc-bournemouth|hull-city",
@@ -20636,7 +20482,7 @@
     2
    ],
    "scorers": [],
-   "note": "held for review at 2026-12-07T19:02:19Z: the centre lists 0 home and 2 away goals against a 2-2 score, so its list disagrees with its own score and none of it is published",
+   "note": "held for review at 2026-12-08T05:41:56Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published",
    "scorers_state": "needs_review",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture"
   },
@@ -25863,7 +25709,7 @@
     4
    ],
    "scorers": [],
-   "note": "held for review at 2026-12-07T19:02:19Z: the centre lists 1 home and 4 away goals against a 2-4 score, so its list disagrees with its own score and none of it is published",
+   "note": "held for review at 2026-12-08T05:42:08Z: the page lists 1 home and 4 away goals against a 2-4 score, so its list does not add up (fewer goals than the score) and none of it is published",
    "scorers_state": "needs_review",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture"
   },
@@ -28263,15 +28109,61 @@
    "home_slug": "ys:281467",
    "away_slug": "ys:1569",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5904829",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "فلوريان آيي",
+     "side": "away",
+     "minute": 53,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4891721375484.png",
+     "assist_ar": "بيركان كوتلو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إيرين توزلو",
+     "side": "home",
+     "minute": 79,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17684751006054.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أمار جيرتشاليو",
+     "side": "home",
+     "minute": 83,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17869779922559.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ميتيهان ألتونباش",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/311754638996.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_center.json"
   },
   {
    "match_key": "2026-12-06|13:00|ys:7800|ys:4681",
@@ -28581,15 +28473,61 @@
    "home_slug": "ys:7841",
    "away_slug": "ys:212821",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5887696",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "سباستيان بيريز",
+     "side": "away",
+     "minute": 13,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/1231691584923.png",
+     "assist_ar": "جيريمي ليفولانت",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "سيلفي كلوا أويا",
+     "side": "home",
+     "minute": 21,
+     "added": null,
+     "type": "own",
+     "photo": "https://imgs.ysscores.com/player/48/271723727035.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "تامبل مونتيرو",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5621707164562.png",
+     "assist_ar": "فرانسيسكو بيتراسو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ديفيد سوزا",
+     "side": "away",
+     "minute": 77,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2821693822940.png",
+     "assist_ar": "جيريمي ليفولانت",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_center.json"
   },
   {
    "match_key": "2026-12-06|15:30|ys:1074320|ys:9764",
@@ -28694,15 +28632,61 @@
    "home_slug": "ys:1323940",
    "away_slug": "ys:722265",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6833961",
    "final_score": [
     3,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "آلان سانت ماكسيمين",
+     "side": "home",
+     "minute": 64,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7011690117564.png",
+     "assist_ar": "ليل أبادا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رودولفو ألوكو",
+     "side": "home",
+     "minute": 74,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/6301757094387.png",
+     "assist_ar": "موريسون أجيمان",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "بيب بيل",
+     "side": "home",
+     "minute": 89,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5511695301856.png",
+     "assist_ar": "آلان سانت ماكسيمين",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "كيفين دينكي",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7381696128649.png",
+     "assist_ar": "أيوب الجباري",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-06|18:00|ys:101630|ys:1531341",
@@ -29305,15 +29289,72 @@
    "home_slug": "ys:867280",
    "away_slug": "ys:1427963",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6580844",
    "final_score": [
     4,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "هيونغ مين سون",
+     "side": "home",
+     "minute": 7,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17886528261880.png",
+     "assist_ar": "دينيس بوانجا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "دينيس بوانجا",
+     "side": "home",
+     "minute": 20,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/641693980557.png",
+     "assist_ar": "يفجين تشيبيركو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "هيونغ مين سون",
+     "side": "home",
+     "minute": 22,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17886528261880.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "داميون لامار داونز",
+     "side": "away",
+     "minute": 80,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/6671695496278.png",
+     "assist_ar": "سيمون بيشر",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ليو والتا",
+     "side": "home",
+     "minute": 85,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4541717524501.png",
+     "assist_ar": "ماثيو شوينيير",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|03:45|ys:307690|ys:6399",
@@ -29326,15 +29367,61 @@
    "home_slug": "ys:307690",
    "away_slug": "ys:6399",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6580846",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "بيتار موسى",
+     "side": "away",
+     "minute": 12,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17810468551666.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ران بنيامين",
+     "side": "away",
+     "minute": 76,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17716824687653.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "خوسيه كايسيدو",
+     "side": "home",
+     "minute": 79,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3051722768189.png",
+     "assist_ar": "دافيد بيريرا دا كوستا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جاجي غيرا",
+     "side": "home",
+     "minute": 85,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/501759657716.png",
+     "assist_ar": "ألكسندر أرافينا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|11:15|ys:10217|ys:9908",
@@ -29347,15 +29434,94 @@
    "home_slug": "ys:10217",
    "away_slug": "ys:9908",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5781821",
    "final_score": [
     3,
     4
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "نور الدين أمرابط",
+     "side": "away",
+     "minute": 6,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17724040162418.png",
+     "assist_ar": "يوريس فان أوفريم",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "يانيك إدواردو",
+     "side": "home",
+     "minute": 7,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3871719909970.png",
+     "assist_ar": "يوهو كيلو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أرتيم ستيبانوف",
+     "side": "away",
+     "minute": 42,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8851732368861.png",
+     "assist_ar": "يوهان كاثلين",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "يوهان كاثلين",
+     "side": "away",
+     "minute": 48,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7281690285556.png",
+     "assist_ar": "داني دي ويت",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إيفان روتيير",
+     "side": "home",
+     "minute": 52,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17864995746198.png",
+     "assist_ar": "يوهو كيلو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أرتيم ستيبانوف",
+     "side": "away",
+     "minute": 54,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8851732368861.png",
+     "assist_ar": "بير كلوستربر",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "يانيك إدواردو",
+     "side": "home",
+     "minute": 66,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3871719909970.png",
+     "assist_ar": "كاميرون بيوبيون",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 7 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_center.json"
   },
   {
    "match_key": "2026-11-29|11:30|ys:8600|ys:8535",
@@ -29368,15 +29534,28 @@
    "home_slug": "ys:8600",
    "away_slug": "ys:8535",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5749768",
    "final_score": [
     1,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ساندي لوفريك",
+     "side": "home",
+     "minute": 8,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3131690283187.png",
+     "assist_ar": "نيكولو زانيولو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 1 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|12:00|ys:8668|ys:8650",
@@ -29389,15 +29568,39 @@
    "home_slug": "ys:8668",
    "away_slug": "ys:8650",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5795528",
    "final_score": [
     1,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "دومينيك سوبوسلاي",
+     "side": "away",
+     "minute": 5,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2901756650982.png",
+     "assist_ar": "فلوريان فيرتز",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جيريمي فريمبونغ",
+     "side": "home",
+     "minute": 25,
+     "added": null,
+     "type": "own",
+     "photo": "https://imgs.ysscores.com/player/48/1211690491393.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|12:30|ys:582823|ys:67810243",
@@ -29410,15 +29613,72 @@
    "home_slug": "ys:582823",
    "away_slug": "ys:67810243",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "85740088",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "فيوكس أبلاي",
+     "side": "away",
+     "minute": 33,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17822277492253.png",
+     "assist_ar": "ذعار العتيبي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "مورلاي سيلا",
+     "side": "home",
+     "minute": 47,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4211691586105.png",
+     "assist_ar": "عبدالعزيز الشهراني",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فريج ثامر الجيزاني",
+     "side": "home",
+     "minute": 52,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/17816441791585.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فيوكس أبلاي",
+     "side": "away",
+     "minute": 82,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17822277492253.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فريج ثامر الجيزاني",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17816441791585.png",
+     "assist_ar": "عبدالعزيز الشهراني",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|13:00|ys:101904|ys:101898",
@@ -29431,15 +29691,61 @@
    "home_slug": "ys:101904",
    "away_slug": "ys:101898",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5952309",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ألكسندر ميتروفيتش",
+     "side": "away",
+     "minute": 10,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8531690117474.png",
+     "assist_ar": "ديفيد غارسيا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رياض محرز",
+     "side": "home",
+     "minute": 37,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17771108132091.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "روجر غيديس",
+     "side": "away",
+     "minute": 53,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17872860304694.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رياض محرز",
+     "side": "home",
+     "minute": 89,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17771108132091.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|13:00|ys:10267|ys:8371",
@@ -29452,15 +29758,50 @@
    "home_slug": "ys:10267",
    "away_slug": "ys:8371",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5868150",
    "final_score": [
     1,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "روبين غارسيا",
+     "side": "away",
+     "minute": 63,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9141690286977.png",
+     "assist_ar": "راؤول مورو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "هوغو دورو",
+     "side": "home",
+     "minute": 74,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17656374256304.png",
+     "assist_ar": "ديفيد أوتوربي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أسير أوسامبيلا",
+     "side": "away",
+     "minute": 88,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/2591710600397.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|13:00|ys:164856|ys:1171766",
@@ -29473,15 +29814,39 @@
    "home_slug": "ys:164856",
    "away_slug": "ys:1171766",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "29702177",
    "final_score": [
     2,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "إدوارد أباتاكي",
+     "side": "home",
+     "minute": 39,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17693698261625.png",
+     "assist_ar": "أونويا سانجانا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "بني نامبوكا",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17699449624697.png",
+     "assist_ar": "عبيد مبالا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|13:00|ys:165086|ys:7866",
@@ -29494,15 +29859,61 @@
    "home_slug": "ys:165086",
    "away_slug": "ys:7866",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "14607463",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ليباس غاي",
+     "side": "home",
+     "minute": 10,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17699478101682.png",
+     "assist_ar": "أنيسيت أورا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أنتوني ريتشارد مليجو",
+     "side": "home",
+     "minute": 42,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17639031069996.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "تشيبانغ موريمي",
+     "side": "away",
+     "minute": 53,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17810414892535.png",
+     "assist_ar": "سيمفيوي ماسيليلا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "سيمفيوا سيليبي",
+     "side": "away",
+     "minute": 63,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17959579842354.png",
+     "assist_ar": "أوزوين أبوليس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|13:30|ys:6422|ys:10228",
@@ -29515,15 +29926,50 @@
    "home_slug": "ys:6422",
    "away_slug": "ys:10228",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5781814",
    "final_score": [
     1,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "جاستن هوبنر",
+     "side": "home",
+     "minute": 48,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17865057166178.png",
+     "assist_ar": "شيلوه تزاند",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رودريغو جوث",
+     "side": "away",
+     "minute": 89,
+     "added": null,
+     "type": "own",
+     "photo": "https://imgs.ysscores.com/player/48/7321690995871.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "لوكا أوين",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17865020034473.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_center.json"
   },
   {
    "match_key": "2026-11-29|13:30|ys:10235|ys:8593",
@@ -29536,15 +29982,39 @@
    "home_slug": "ys:10235",
    "away_slug": "ys:8593",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5781817",
    "final_score": [
     1,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "جوليان براندت",
+     "side": "away",
+     "minute": 4,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7851690489871.png",
+     "assist_ar": "ستيفن بيرغويس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "لوتشيانو فالينتي",
+     "side": "home",
+     "minute": 8,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3971720275465.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|14:00|ys:7943|ys:9875",
@@ -29579,15 +30049,39 @@
    "home_slug": "ys:8583",
    "away_slug": "ys:8592",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5803001",
    "final_score": [
     0,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "أمين غويري",
+     "side": "away",
+     "minute": 5,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885016305862.png",
+     "assist_ar": "أمين حارث",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إيغور بايشاو",
+     "side": "away",
+     "minute": 45,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/9401690996028.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|14:05|ys:10204|ys:10261",
@@ -29600,15 +30094,28 @@
    "home_slug": "ys:10204",
    "away_slug": "ys:10261",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5795526",
    "final_score": [
     0,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "هارفي بارنز",
+     "side": "away",
+     "minute": 8,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/6801692624289.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 1 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|14:05|ys:8472|ys:8586",
@@ -29621,15 +30128,39 @@
    "home_slug": "ys:8472",
    "away_slug": "ys:8586",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5795534",
    "final_score": [
     0,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "جيمس ماديسون",
+     "side": "away",
+     "minute": 35,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7391729338982.png",
+     "assist_ar": "أندرو روبرتسون",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جيمس ماديسون",
+     "side": "away",
+     "minute": 70,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7391729338982.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|14:05|ys:9826|ys:8667",
@@ -29642,15 +30173,16 @@
    "home_slug": "ys:9826",
    "away_slug": "ys:8667",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5795527",
    "final_score": [
     2,
     3
    ],
    "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "note": "held for review at 2026-12-08T05:45:56Z: the page lists 1 home and 3 away goals against a 2-3 score, so its list does not add up (fewer goals than the score) and none of it is published",
+   "scorers_state": "needs_review",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|14:05|ys:9879|ys:8678",
@@ -29663,15 +30195,61 @@
    "home_slug": "ys:9879",
    "away_slug": "ys:8678",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5795529",
    "final_score": [
     1,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ماركوس تافيرنييه",
+     "side": "away",
+     "minute": 21,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3991690117443.png",
+     "assist_ar": "إيفانيلسون",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رودريغو مونيز",
+     "side": "home",
+     "minute": 28,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/7901690117477.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جونيور كروبي",
+     "side": "away",
+     "minute": 50,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/17792184019290.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جاستن كلويفرت",
+     "side": "away",
+     "minute": 62,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17818734359607.png",
+     "assist_ar": "أليكس سكوت",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|14:20|ys:479157|ys:150412",
@@ -29684,15 +30262,39 @@
    "home_slug": "ys:479157",
    "away_slug": "ys:150412",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6141489",
    "final_score": [
     1,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ماركوس مارتينيلي",
+     "side": "away",
+     "minute": 25,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ألان باوليستا",
+     "side": "home",
+     "minute": 48,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17878506187038.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|14:30|ys:8358|ys:178475",
@@ -29705,15 +30307,61 @@
    "home_slug": "ys:8358",
    "away_slug": "ys:178475",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5881235",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "إيغور ماتانوفيتش",
+     "side": "home",
+     "minute": 11,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17810468084697.png",
+     "assist_ar": "ديري شيرانت",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ماكسيميليانو أيغيستين",
+     "side": "home",
+     "minute": 43,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/4731690288981.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "كريستوفر نكونكو",
+     "side": "away",
+     "minute": 53,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17885563848285.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "كريستوف بومغارتنر",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4411690289137.png",
+     "assist_ar": "تيديام غوميز",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_center.json"
   },
   {
    "match_key": "2026-11-29|14:50|ys:59613672|ys:463259",
@@ -29726,15 +30374,28 @@
    "home_slug": "ys:59613672",
    "away_slug": "ys:463259",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "72992552",
    "final_score": [
     0,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "عبدالله أبالخيل",
+     "side": "away",
+     "minute": 85,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17874189666990.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 1 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|15:00|ys:9860|ys:9925",
@@ -29747,15 +30408,61 @@
    "home_slug": "ys:9860",
    "away_slug": "ys:9925",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5793984",
    "final_score": [
     3,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "كاميلو دوران",
+     "side": "away",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5971758045066.png",
+     "assist_ar": "يانغ هيون جون",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "بيير لاندري كابوري",
+     "side": "home",
+     "minute": 59,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3791756466260.png",
+     "assist_ar": "صباح كرجوتا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "كلاوديو براغا",
+     "side": "home",
+     "minute": 67,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3971758901134.png",
+     "assist_ar": "جوش ماكبيك",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جوش ماكبيك",
+     "side": "home",
+     "minute": 75,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5951723024238.png",
+     "assist_ar": "كلاوديو براغا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|15:15|ys:9783|ys:8634",
@@ -29768,15 +30475,94 @@
    "home_slug": "ys:9783",
    "away_slug": "ys:8634",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5868143",
    "final_score": [
     1,
     5
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "لامين يامال",
+     "side": "away",
+     "minute": 2,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17965168604090.png",
+     "assist_ar": "بيدري",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "بيير إيميريك أوباميانغ",
+     "side": "home",
+     "minute": 9,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5851753980965.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "داني أولمو",
+     "side": "away",
+     "minute": 21,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17882009464509.png",
+     "assist_ar": "أنتوني جوردون",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رافينيا",
+     "side": "away",
+     "minute": 50,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2741762683273.png",
+     "assist_ar": "لامين يامال",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "لامين يامال",
+     "side": "away",
+     "minute": 58,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/17965168604090.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رافينيا",
+     "side": "away",
+     "minute": 83,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2741762683273.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رافينيا",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2741762683273.png",
+     "assist_ar": "لامين يامال",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 7 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|15:30|ys:101900|ys:568590",
@@ -29789,15 +30575,61 @@
    "home_slug": "ys:101900",
    "away_slug": "ys:568590",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5952312",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "جواو بيدرو",
+     "side": "home",
+     "minute": 34,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7431693986150.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "سعيد براهيمي",
+     "side": "home",
+     "minute": 67,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17872884239464.png",
+     "assist_ar": "جواو بيدرو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "سفين فان بيك",
+     "side": "away",
+     "minute": 71,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/1431690996006.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "عبد الله تراوري",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/2991753544538.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|15:45|ys:102117|ys:102119",
@@ -29810,15 +30642,61 @@
    "home_slug": "ys:102117",
    "away_slug": "ys:102119",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "41682154",
    "final_score": [
     2,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "حسين رحيمي",
+     "side": "home",
+     "minute": 9,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17827494921718.png",
+     "assist_ar": "كاكو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "سعيد عزت اللهي",
+     "side": "away",
+     "minute": 13,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3851692776626.png",
+     "assist_ar": "برينو كاسكاردو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رافا رودريغيز",
+     "side": "home",
+     "minute": 54,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17827494137311.png",
+     "assist_ar": "رامي ربيعة",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رامي ربيعة",
+     "side": "home",
+     "minute": 73,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/17955741203725.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|15:45|ys:6413|ys:10229",
@@ -29831,15 +30709,39 @@
    "home_slug": "ys:6413",
    "away_slug": "ys:10229",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5781813",
    "final_score": [
     1,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "سيدني فان هويدونك",
+     "side": "home",
+     "minute": 44,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/1681690761774.png",
+     "assist_ar": "داميان فان دير هار",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جوردي كلاسي",
+     "side": "away",
+     "minute": 81,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17865002713471.png",
+     "assist_ar": "بنديجوز كوفاتش",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|16:00|ys:101668|ys:1111245",
@@ -29895,15 +30797,50 @@
    "home_slug": "ys:8695",
    "away_slug": "ys:281467",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5904818",
    "final_score": [
     3,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "أوغوز أيدين",
+     "side": "home",
+     "minute": 53,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/221690927752.png",
+     "assist_ar": "مايسون غرينوود",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ميلان شكرينيار",
+     "side": "home",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2051696991376.png",
+     "assist_ar": "مايسون غرينوود",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "مايسون غرينوود",
+     "side": "home",
+     "minute": 88,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17869368199785.png",
+     "assist_ar": "عرفان قهوجي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|16:15|ys:9941|ys:9851",
@@ -29916,15 +30853,72 @@
    "home_slug": "ys:9941",
    "away_slug": "ys:9851",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5803008",
    "final_score": [
     3,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "سيون أوبونغ",
+     "side": "home",
+     "minute": 2,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885267008524.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "كاسبر تينجستيد",
+     "side": "home",
+     "minute": 21,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/4251690384537.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "توماس يورجنسن",
+     "side": "home",
+     "minute": 63,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885264872603.png",
+     "assist_ar": "كاسبر تينجستيد",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "استيبان ليبول",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17885257688596.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "استيبان ليبول",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885257688596.png",
+     "assist_ar": "فالنتين رونجيه",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|16:30|ys:101650|ys:165214",
@@ -29937,15 +30931,83 @@
    "home_slug": "ys:101650",
    "away_slug": "ys:165214",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "28044710",
    "final_score": [
     4,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ذو الفقار يونس العماري",
+     "side": "away",
+     "minute": 5,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8711733234154.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "محمود المواس",
+     "side": "home",
+     "minute": 33,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17767124622913.png",
+     "assist_ar": "صفاء هادي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إيغور هنريكي",
+     "side": "home",
+     "minute": 55,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17869163227876.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "يونس حمود",
+     "side": "home",
+     "minute": 65,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/17949264508859.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "حسن عماد",
+     "side": "home",
+     "minute": 74,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17897668805364.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "مصطفى نواف",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17869162324389.png",
+     "assist_ar": "ريوان أمين",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 6 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|16:30|ys:191820|ys:101655",
@@ -29980,15 +31042,61 @@
    "home_slug": "ys:8226",
    "away_slug": "ys:8406",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5881237",
    "final_score": [
     0,
     4
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "يانيك كيتيل",
+     "side": "away",
+     "minute": 12,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5661690547082.png",
+     "assist_ar": "فابيان ريدر",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فابيان ريدر",
+     "side": "away",
+     "minute": 23,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/6191693478751.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ماريوس وولف",
+     "side": "away",
+     "minute": 34,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/6591690489929.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جما باه",
+     "side": "away",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885327381910.png",
+     "assist_ar": "ألكسيس كلود موريس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|16:30|ys:9825|ys:8456",
@@ -30001,15 +31109,72 @@
    "home_slug": "ys:9825",
    "away_slug": "ys:8456",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5795525",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "كاي هافرتز",
+     "side": "home",
+     "minute": 10,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/4251721340604.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إيرلينغ هالاند",
+     "side": "away",
+     "minute": 35,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9721758467326.png",
+     "assist_ar": "يوشكو جفارديول",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "كاي هافرتز",
+     "side": "home",
+     "minute": 40,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4251721340604.png",
+     "assist_ar": "ميكيل ميرينو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إنزو فيرنانديز",
+     "side": "away",
+     "minute": 48,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17789367802023.png",
+     "assist_ar": "أيوب بوعدي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "يوريان تيمبر",
+     "side": "home",
+     "minute": 83,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2651724686312.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|16:35|ys:101710|ys:101712",
@@ -30022,15 +31187,50 @@
    "home_slug": "ys:101710",
    "away_slug": "ys:101712",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6018589",
    "final_score": [
     3,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "سلمان بورمية",
+     "side": "home",
+     "minute": 32,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17822311212405.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أيمن يسعد لقجع",
+     "side": "home",
+     "minute": 55,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2551756487911.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "مسفر العدواني",
+     "side": "home",
+     "minute": 81,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7321756661950.png",
+     "assist_ar": "ناصر خضر العنزي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|17:00|ys:8686|ys:6504",
@@ -30043,15 +31243,72 @@
    "home_slug": "ys:8686",
    "away_slug": "ys:6504",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5749760",
    "final_score": [
     4,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ماتياس سولي",
+     "side": "home",
+     "minute": 8,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/17888656679703.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "دونيايل مالين",
+     "side": "home",
+     "minute": 12,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17818736457408.png",
+     "assist_ar": "رودريجو مورا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ماتياس سولي",
+     "side": "home",
+     "minute": 24,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17888656679703.png",
+     "assist_ar": "دونيايل مالين",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ماتياس سولي",
+     "side": "home",
+     "minute": 36,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17888656679703.png",
+     "assist_ar": "مانو كونيه",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "سانتياغو كاسترو",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17888658265996.png",
+     "assist_ar": "دانييلي جيلاردي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|17:30|ys:9910|ys:10205",
@@ -30064,15 +31321,50 @@
    "home_slug": "ys:9910",
    "away_slug": "ys:10205",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5868142",
    "final_score": [
     1,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "جيورج ميكوتادزي",
+     "side": "away",
+     "minute": 3,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/3191690285511.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فيران جوتجلا",
+     "side": "home",
+     "minute": 30,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2831692797374.png",
+     "assist_ar": "فيليوت سفيدبيرغ",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جيورج ميكوتادزي",
+     "side": "away",
+     "minute": 54,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3191690285511.png",
+     "assist_ar": "سانتي كوميسانيا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|18:30|ys:9789|ys:8178",
@@ -30085,15 +31377,61 @@
    "home_slug": "ys:9789",
    "away_slug": "ys:8178",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5881233",
    "final_score": [
     1,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "فيليكس نيميشا",
+     "side": "home",
+     "minute": 9,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5261690489901.png",
+     "assist_ar": "كونستانتينوس كاريتساس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "نيكو شلوتيربيك",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/17819805851370.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "باتريك شيك",
+     "side": "away",
+     "minute": 69,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4501690288844.png",
+     "assist_ar": "أليكس غارسيا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ايزيكيل فرنانديز",
+     "side": "away",
+     "minute": 80,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885314499687.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|19:00|ys:8464|ys:8611",
@@ -30106,15 +31444,28 @@
    "home_slug": "ys:8464",
    "away_slug": "ys:8611",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5781818",
    "final_score": [
     0,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "سوندر أورجاسايتر",
+     "side": "away",
+     "minute": 43,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17865040364776.png",
+     "assist_ar": "فوتر فيغورست",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 1 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_center.json"
   },
   {
    "match_key": "2026-11-29|19:00|ys:102769|ys:164919",
@@ -30170,15 +31521,50 @@
    "home_slug": "ys:10171",
    "away_slug": "ys:9885",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5749762",
    "final_score": [
     3,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "نيكو باز",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17810510457984.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أناستاسيوس دوفيكاس",
+     "side": "home",
+     "minute": 64,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17938298565884.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أناستاسيوس دوفيكاس",
+     "side": "home",
+     "minute": 80,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17938298565884.png",
+     "assist_ar": "نيكو باز",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|19:45|ys:9748|ys:9829",
@@ -30191,15 +31577,72 @@
    "home_slug": "ys:9748",
    "away_slug": "ys:9829",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5803005",
    "final_score": [
     1,
     3
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "كايتو ناكامورا",
+     "side": "home",
+     "minute": 15,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885071979587.png",
+     "assist_ar": "أبنير فينيسيوس دا سيلفا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ماتيس أبلين",
+     "side": "away",
+     "minute": 23,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4221690605779.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فاندرسون",
+     "side": "away",
+     "minute": 71,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/571690606394.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فولارين بالوغون",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9681690117457.png",
+     "assist_ar": "فلافيو نازينيو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "نيكولاس تاليافيكو",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/17885070133659.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|20:00|ys:8560|ys:8302",
@@ -30212,15 +31655,94 @@
    "home_slug": "ys:8560",
    "away_slug": "ys:8302",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5868149",
    "final_score": [
     2,
     4
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "فيليكس كوريا",
+     "side": "away",
+     "minute": 2,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/601694476376.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "روبن فارجاس",
+     "side": "away",
+     "minute": 37,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3831690288994.png",
+     "assist_ar": "خوان إغليسياس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "لوكا سوتشيتش",
+     "side": "home",
+     "minute": 49,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17868229951904.png",
+     "assist_ar": "ميكيل أويارزابال",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "خوان إغليسياس",
+     "side": "away",
+     "minute": 64,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/9471690196798.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "يوسف فوفانا",
+     "side": "away",
+     "minute": 84,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/1291690285598.png",
+     "assist_ar": "لوسيان آغومي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إسحاق روميرو",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2231723740552.png",
+     "assist_ar": "بيكيه فرنانديز",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "داني دياز",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3771743249964.png",
+     "assist_ar": "ميكيل أويارزابال",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 7 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-29|20:30|ys:9773|ys:9768",
@@ -30233,15 +31755,50 @@
    "home_slug": "ys:9773",
    "away_slug": "ys:9768",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5887687",
    "final_score": [
     2,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "غابرييل فيغا",
+     "side": "home",
+     "minute": 13,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/1271690285426.png",
+     "assist_ar": "فيكتور فروهولدت",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "صامويل أوموروديون",
+     "side": "home",
+     "minute": 17,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17888777698065.png",
+     "assist_ar": "ألبرتو كوستا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "بورخا ساينز",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/7181695428121.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|12:05|ys:1896040|ys:1699506",
@@ -30254,15 +31811,28 @@
    "home_slug": "ys:1896040",
    "away_slug": "ys:1699506",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "54434840",
    "final_score": [
     0,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ماجد مدني",
+     "side": "away",
+     "minute": 70,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2141761066308.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 1 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|12:30|ys:5941|ys:5796",
@@ -30275,15 +31845,61 @@
    "home_slug": "ys:5941",
    "away_slug": "ys:5796",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6831635",
    "final_score": [
     2,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "جونا بينكوتش",
+     "side": "home",
+     "minute": 41,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17951888588775.png",
+     "assist_ar": "لوكا بوسافيتش",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فاكوندو رودريغيز",
+     "side": "away",
+     "minute": 47,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17950931351666.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "بابلو باريرو",
+     "side": "away",
+     "minute": 67,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17950929464066.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جونا بينكوتش",
+     "side": "home",
+     "minute": 81,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17951888588775.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 4 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|12:30|ys:5936|ys:5898",
@@ -30296,15 +31912,50 @@
    "home_slug": "ys:5936",
    "away_slug": "ys:5898",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6831634",
    "final_score": [
     3,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "دافيدي ريغو",
+     "side": "home",
+     "minute": 22,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17951824277655.png",
+     "assist_ar": "توماس كوريليانو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "دييغو بيريلو",
+     "side": "home",
+     "minute": 28,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17951823808020.png",
+     "assist_ar": "فرانشيسكو غاسباريلو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جاكوبو لاندي",
+     "side": "home",
+     "minute": 73,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17951823777296.png",
+     "assist_ar": "لودوفيكو فارالي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|12:35|ys:582759|ys:272869",
@@ -30317,15 +31968,72 @@
    "home_slug": "ys:582759",
    "away_slug": "ys:272869",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "32691662",
    "final_score": [
     3,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "زينهو جانو",
+     "side": "home",
+     "minute": 4,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/6221694097281.png",
+     "assist_ar": "أجاي ديمبلي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "زينهو جانو",
+     "side": "home",
+     "minute": 17,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/6221694097281.png",
+     "assist_ar": "روي بيدرو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ألبرت أمواه",
+     "side": "away",
+     "minute": 20,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17875009917419.png",
+     "assist_ar": "حمد الحربي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "عبدالرحمن الحريب",
+     "side": "away",
+     "minute": 37,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8201724512264.png",
+     "assist_ar": "وضاح زيدي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "روي بيدرو",
+     "side": "home",
+     "minute": 48,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4521695217831.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|13:00|ys:5977|ys:5965",
@@ -30338,15 +32046,72 @@
    "home_slug": "ys:5977",
    "away_slug": "ys:5965",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6831636",
    "final_score": [
     5,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "رودريجو جونيور",
+     "side": "home",
+     "minute": 52,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17952696138246.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جواو كوتو",
+     "side": "home",
+     "minute": 64,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17952696457322.png",
+     "assist_ar": "رودريجو جونيور",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "كاوي فوركيم",
+     "side": "home",
+     "minute": 70,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7851758751451.png",
+     "assist_ar": "جواو كوتو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "لوكاس إيمانويل",
+     "side": "home",
+     "minute": 85,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17842394209724.png",
+     "assist_ar": "ريكالمه",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "لوكاس إيمانويل",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17842394209724.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|13:30|ys:6589|ys:7795",
@@ -30359,15 +32124,39 @@
    "home_slug": "ys:6589",
    "away_slug": "ys:7795",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6831637",
    "final_score": [
     2,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ييلي دريسن",
+     "side": "home",
+     "minute": 34,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17951808712135.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "زاندر ديريكس",
+     "side": "home",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8471762102256.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|14:20|ys:178837|ys:101714",
@@ -30380,15 +32169,83 @@
    "home_slug": "ys:178837",
    "away_slug": "ys:101714",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6141490",
    "final_score": [
     2,
     4
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "عبدالله العوضي",
+     "side": "home",
+     "minute": 29,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17822277663003.png",
+     "assist_ar": "ويلفز سانتوس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "عبد العزيز وادي",
+     "side": "away",
+     "minute": 43,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17822282919451.png",
+     "assist_ar": "عيد الرشيدي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "خالد الخرقاوي",
+     "side": "away",
+     "minute": 58,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17935525706577.png",
+     "assist_ar": "معاذ الظفيري",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ناصر الرواحي",
+     "side": "away",
+     "minute": 72,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/1461725548808.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "لوكاس شالون",
+     "side": "home",
+     "minute": 84,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17841393534454.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "خالد الخرقاوي",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17935525706577.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 6 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|14:30|ys:120233|ys:6709",
@@ -30423,15 +32280,72 @@
    "home_slug": "ys:6710",
    "away_slug": "ys:78789",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6831639",
    "final_score": [
     1,
     4
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "جوفاني باروني",
+     "side": "away",
+     "minute": 6,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9671752275843.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "آدان سانشيز",
+     "side": "home",
+     "minute": 43,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17952738642655.png",
+     "assist_ar": "دافيان كيمبرو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "آلان ألكاراز",
+     "side": "away",
+     "minute": 63,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17848454277309.png",
+     "assist_ar": "خوان كروز بوليسيلا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "سيمون اسكوبار",
+     "side": "away",
+     "minute": 73,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17691321102617.png",
+     "assist_ar": "آلان ألكاراز",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "توبياس جويتيا",
+     "side": "away",
+     "minute": 89,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17950996852935.png",
+     "assist_ar": "آلان ألكاراز",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|15:15|ys:6354|ys:1523707",
@@ -30444,15 +32358,39 @@
    "home_slug": "ys:6354",
    "away_slug": "ys:1523707",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "45683522",
    "final_score": [
     1,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ماركوس أندريه",
+     "side": "away",
+     "minute": 3,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9181721321293.png",
+     "assist_ar": "جواو نيفيز",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "يحيى خرمي",
+     "side": "home",
+     "minute": 56,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8901758642368.png",
+     "assist_ar": "داروين غونزاليس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|15:30|ys:6585|ys:8700",
@@ -30465,15 +32403,72 @@
    "home_slug": "ys:6585",
    "away_slug": "ys:8700",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6831640",
    "final_score": [
     4,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "إبريما تونكارا",
+     "side": "home",
+     "minute": 19,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17849274387437.png",
+     "assist_ar": "جوردي بيسكير",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رافا كروز",
+     "side": "home",
+     "minute": 35,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17951858493987.png",
+     "assist_ar": "إيو مارتينيز",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "محمد حكيموف",
+     "side": "away",
+     "minute": 41,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17902646487750.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إبريما تونكارا",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17849274387437.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "غييرمو تروخيانو",
+     "side": "home",
+     "minute": 83,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17951848605996.png",
+     "assist_ar": "أوين إميكا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|15:30|h3aa82c0e|h94b11d17",
@@ -30486,14 +32481,72 @@
    "home_slug": "h3aa82c0e",
    "away_slug": "h94b11d17",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6831641",
    "final_score": [
     1,
     4
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed"
+   "scorers": [
+    {
+     "player_name_ar": "أمارو بيريز",
+     "side": "home",
+     "minute": 8,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17865023354008.png",
+     "assist_ar": "بايرون باريرا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رامي لقماني",
+     "side": "away",
+     "minute": 22,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17951910764266.png",
+     "assist_ar": "آدم سودي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أنس خزري",
+     "side": "away",
+     "minute": 44,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17960530197789.png",
+     "assist_ar": "آدم سودي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إسماعيل العود",
+     "side": "away",
+     "minute": 68,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8351762282257.png",
+     "assist_ar": "مهدي لحمادي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "إبراهيم الرباج",
+     "side": "away",
+     "minute": 76,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17803226304646.png",
+     "assist_ar": "نسيم العارج",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_source": "match_channels.json",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch"
   },
   {
    "match_key": "2026-11-30|16:00|ys:1925|ys:9752",
@@ -30527,15 +32580,72 @@
    "home_slug": "ys:101718",
    "away_slug": "ys:479160",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6018591",
    "final_score": [
     4,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "تورليس كنول",
+     "side": "home",
+     "minute": 18,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7611758552806.png",
+     "assist_ar": "عبدالله الفهد",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "سلطان العنزي",
+     "side": "home",
+     "minute": 54,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17822289849829.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "محمود همام",
+     "side": "away",
+     "minute": 60,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17917292092866.png",
+     "assist_ar": "فيتور فييرا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "عثمان الشمري",
+     "side": "home",
+     "minute": 79,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17822289322678.png",
+     "assist_ar": "تورليس كنول",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "تورليس كنول",
+     "side": "home",
+     "minute": 87,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7611758552806.png",
+     "assist_ar": "بندر البرازي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|17:30|ys:9888|ys:8524",
@@ -30548,15 +32658,50 @@
    "home_slug": "ys:9888",
    "away_slug": "ys:8524",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5749765",
    "final_score": [
     1,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "إليف إلماس",
+     "side": "away",
+     "minute": 5,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17888586519794.png",
+     "assist_ar": "نيكولا زاليفسكي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "نيكولا كرستوفيتش",
+     "side": "away",
+     "minute": 6,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7931692628856.png",
+     "assist_ar": "نيكولا زاليفسكي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ميدون بيريشا",
+     "side": "home",
+     "minute": 9,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17888668773935.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|18:00|ys:10188|ys:8637",
@@ -30569,15 +32714,39 @@
    "home_slug": "ys:10188",
    "away_slug": "ys:8637",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5904819",
    "final_score": [
     1,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "باريش ألبير يلماز",
+     "side": "away",
+     "minute": 17,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5861691232404.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "دوشان فلاهوفيتش",
+     "side": "home",
+     "minute": 31,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3141726570929.png",
+     "assist_ar": "أوركون كوكو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|19:45|ys:8529|ys:8564",
@@ -30590,15 +32759,28 @@
    "home_slug": "ys:8529",
    "away_slug": "ys:8564",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5749761",
    "final_score": [
     0,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "أدريان رابيو",
+     "side": "away",
+     "minute": 9,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17888704372913.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 1 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-11-30|20:00|ys:8558|ys:8305",
@@ -30633,15 +32815,39 @@
    "home_slug": "ys:212821",
    "away_slug": "ys:10264",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5887683",
    "final_score": [
     1,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "محمد البوكاميري",
+     "side": "home",
+     "minute": 41,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17790258683309.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "غوستاف لاغربييلكه",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17819355079496.png",
+     "assist_ar": "فلينتو كوستا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_center.json"
   },
   {
    "match_key": "2026-11-30|20:15|ys:9772|ys:1634",
@@ -30654,15 +32860,72 @@
    "home_slug": "ys:9772",
    "away_slug": "ys:1634",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5887688",
    "final_score": [
     4,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "كلاوديو إتشيفيري",
+     "side": "home",
+     "minute": 7,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9661714805859.png",
+     "assist_ar": "أندرياس شييلديروب",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "هيورهي سوداكوف",
+     "side": "home",
+     "minute": 39,
+     "added": null,
+     "type": "disallowed",
+     "photo": "https://imgs.ysscores.com/player/48/7871695086934.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فانجيليس بافليديس",
+     "side": "home",
+     "minute": 71,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/311691424111.png",
+     "assist_ar": "فريدريك أورسنيس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فانجيليس بافليديس",
+     "side": "home",
+     "minute": 75,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/311691424111.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رافا سيلفا",
+     "side": "home",
+     "minute": 78,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9601691516502.png",
+     "assist_ar": "فانجيليس بافليديس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-04|12:45|h2dd7acbe|h5ec90146",
@@ -30884,15 +33147,28 @@
    "home_slug": "ys:101714",
    "away_slug": "ys:101718",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6018594",
    "final_score": [
     1,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "عبدالرحمن المشيفري",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/1561759943111.png",
+     "assist_ar": "أيوب لخضر",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 1 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-05|14:15|ys:101662|ys:191820",
@@ -30905,15 +33181,39 @@
    "home_slug": "ys:101662",
    "away_slug": "ys:191820",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "34157189",
    "final_score": [
     1,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "حسين نعيم",
+     "side": "home",
+     "minute": 47,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17869152904585.png",
+     "assist_ar": "أحمد عايد",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "علي لطيف محمد",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17825776723344.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-05|14:20|ys:150412|ys:101713",
@@ -30926,15 +33226,39 @@
    "home_slug": "ys:150412",
    "away_slug": "ys:101713",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6018595",
    "final_score": [
     0,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "محمد الفريح",
+     "side": "away",
+     "minute": 51,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17822294115372.png",
+     "assist_ar": "يوسف ناصر",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "مهدي برحمة",
+     "side": "away",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17822293883341.png",
+     "assist_ar": "ابراهيم كميل",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-05|15:00|ys:8485|ys:9938",
@@ -30947,15 +33271,50 @@
    "home_slug": "ys:8485",
    "away_slug": "ys:9938",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5793994",
    "final_score": [
     1,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "أنتي بالافيرسا",
+     "side": "home",
+     "minute": 19,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/2941724591547.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "زيدان إقبال",
+     "side": "away",
+     "minute": 81,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17901326736618.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ليال كاميرون",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3201722984181.png",
+     "assist_ar": "بانوتش كامارا",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9927|ys:8597",
@@ -30968,15 +33327,28 @@
    "home_slug": "ys:9927",
    "away_slug": "ys:8597",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "5793998",
    "final_score": [
     0,
     1
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "جريج كيلتي",
+     "side": "away",
+     "minute": 42,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7561721606858.png",
+     "assist_ar": "إيوان أوين",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 1 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-05|15:30|ys:1803049|ys:101898",
@@ -30989,15 +33361,50 @@
    "home_slug": "ys:1803049",
    "away_slug": "ys:101898",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "39071212",
    "final_score": [
     1,
     2
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ألكسندر ميتروفيتش",
+     "side": "away",
+     "minute": 4,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8531690117474.png",
+     "assist_ar": "أحمد الجانحي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ألكسندر ميتروفيتش",
+     "side": "away",
+     "minute": 19,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/8531690117474.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "رودريغو مورينو",
+     "side": "home",
+     "minute": 33,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4671694776968.png",
+     "assist_ar": "أمين بيلالي",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 3 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-05|15:30|ys:53920209|ys:101645",
@@ -31010,15 +33417,28 @@
    "home_slug": "ys:53920209",
    "away_slug": "ys:101645",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "69868134",
    "final_score": [
     1,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "رضا فاضل",
+     "side": "home",
+     "minute": 55,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/181721765454.png",
+     "assist_ar": "عبدالمهيمن عبدالله",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 1 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-05|16:30|ys:101661|ys:1298364",
@@ -31053,15 +33473,39 @@
    "home_slug": "ys:101711",
    "away_slug": "ys:479157",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6141491",
    "final_score": [
     2,
     0
    ],
-   "scorers": [],
-   "note": "seeded from match_center at 2026-12-07T15:04:20Z: the centre had this fixture finished and the file had no row, so the job could never reach it",
-   "scorers_state": "not_parsed",
-   "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. match_live carries no match id for this fixture either, so the field is empty rather than wrong"
+   "scorers": [
+    {
+     "player_name_ar": "ماليكو ماركيني",
+     "side": "home",
+     "minute": 56,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17957135736983.png",
+     "assist_ar": "بندر السلامة",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "بندر السلامة",
+     "side": "home",
+     "minute": 62,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17822301869861.png",
+     "assist_ar": null,
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 2 added, 0 named",
+   "scorers_state": "parsed",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_channels.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch",
+   "ys_match_id_source": "match_channels.json"
   },
   {
    "match_key": "2026-12-06|13:00|ys:1585|ys:4493",
@@ -31372,14 +33816,72 @@
    "home_slug": "ys:102141",
    "away_slug": "ys:176352",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6050104",
    "final_score": [
     3,
     2
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-07T19:02:19Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "ستيفن تشينيدو",
+     "side": "home",
+     "minute": 12,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17893953934372.png",
+     "assist_ar": "ابراهيم ابراهيموف",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أويبك بوزوروف",
+     "side": "home",
+     "minute": 15,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4041695062555.png",
+     "assist_ar": "ديور إيرمانوف",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "شهريار موغانلو",
+     "side": "away",
+     "minute": 33,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17827519786775.png",
+     "assist_ar": "تيبور خليلوفيتش",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "ميلاد زكيبور",
+     "side": "away",
+     "minute": 66,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8731695195701.png",
+     "assist_ar": "شهريار موغانلو",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "أويبك بوزوروف",
+     "side": "home",
+     "minute": 77,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4041695062555.png",
+     "assist_ar": "فلاماريون",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals parsed from the ysscores match page at 2026-12-08T05:28:08Z; 5 added, 0 named",
+   "ys_match_id_source": "channel_ys_layer.json",
+   "ys_match_id_note": "2026-12-07: id confirmed from channel_ys_layer.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch"
   },
   {
    "match_key": "2026-12-07|16:00|ys:101919|ys:101904",
@@ -31995,6 +34497,110 @@
    "note": "seeded from match_center at 2026-12-07T23:24:56Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre lists 0 home and 0 away goals against a 1-2 score, so its list disagrees with its own score and none of it is published"
   }
  ],
- "updated_at": "2026-12-07T23:39:09Z",
- "refresh_note": "2026-12-07 (gate): 19 goal entries dropped because no source named the player; a minute with nothing after it is not printed.\n2026-12-07 (shape): 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed. The field is a list on every row and the gate refuses a null."
+ "updated_at": "2026-12-08T05:55:56Z",
+ "refresh_note": "2026-12-07 (gate): 19 goal entries dropped because no source named the player; a minute with nothing after it is not printed.\n2026-12-07 (shape): 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed. The field is a list on every row and the gate refuses a null.",
+ "build": {
+  "rows": 623,
+  "reached": 140,
+  "added": 229,
+  "named": 0,
+  "deduped": 0,
+  "no_page": 38,
+  "no_events": 32,
+  "refused": 6,
+  "refused_total": 6,
+  "refused_rows": [
+   {
+    "match_key": "2026-12-02|15:00|cleopatra-fc|ghazl-el-mahalla",
+    "before": {
+     "home": 4,
+     "away": 0
+    },
+    "after": {
+     "home": 4,
+     "away": 0
+    },
+    "final_score": [
+     3,
+     0
+    ]
+   },
+   {
+    "match_key": "2026-12-04|12:30|el-dakhlia-sc|tanta-sc",
+    "before": {
+     "home": 0,
+     "away": 2
+    },
+    "after": {
+     "home": 0,
+     "away": 2
+    },
+    "final_score": [
+     2,
+     2
+    ]
+   },
+   {
+    "match_key": "2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt",
+    "before": {
+     "home": 1,
+     "away": 4
+    },
+    "after": {
+     "home": 1,
+     "away": 4
+    },
+    "final_score": [
+     2,
+     4
+    ]
+   },
+   {
+    "match_key": "2026-12-04|12:30|ys:289696|ys:316494",
+    "before": {
+     "home": 0,
+     "away": 0
+    },
+    "after": {
+     "home": 0,
+     "away": 2
+    },
+    "final_score": [
+     2,
+     2
+    ]
+   },
+   {
+    "match_key": "2026-12-05|15:00|ys:8404|ys:8402",
+    "before": {
+     "home": 0,
+     "away": 0
+    },
+    "after": {
+     "home": 1,
+     "away": 4
+    },
+    "final_score": [
+     2,
+     4
+    ]
+   },
+   {
+    "match_key": "2026-11-29|14:05|ys:9826|ys:8667",
+    "before": {
+     "home": 0,
+     "away": 0
+    },
+    "after": {
+     "home": 1,
+     "away": 3
+    },
+    "final_score": [
+     2,
+     3
+    ]
+   }
+  ],
+  "stop": 404
+ }
 }

@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-08T06:34:50Z",
- "commit": "0a090dcf6ab1484120e613c0cef644b85d458e75",
+ "generated_at": "2026-12-08T06:37:47Z",
+ "commit": "296e28c07b09d708b6d117fdb89310495ce10b8e",
  "ref": "main",
  "ok": true,
  "summary": {
@@ -12,7 +12,7 @@
   "errors": 0,
   "warnings": 21,
   "regressions": 1,
-  "reports": 33,
+  "reports": 35,
   "blocking": 0,
   "reporting": 1,
   "unclassified": []
@@ -118,13 +118,23 @@
    "file": "news.json"
   },
   {
+   "check": "metric_dropped_explained",
+   "detail": "stats_missing 29.9% -> 34.9%: the same record(s) left a field the row says cannot exist there: 2026-12-07|15:00|ys:685307|ys:1068865, 2026-12-07|16:00|ys:101919|ys:101904, 2026-12-07|16:00|ys:102111|ys:8577 - a correction, counted once",
+   "file": "match_details/index.json"
+  },
+  {
+   "check": "metric_diluted",
+   "detail": "stats_missing 29.9% -> 34.9% with records 432 -> 476: no record lost the field, 44 record(s) are new and arrive without it; 10 came back",
+   "file": "match_details/index.json"
+  },
+  {
    "check": "metric_no_baseline",
    "detail": "status_null is counted now (1 record(s)) and the baseline carries no entry for it: reported, not compared, until a green run re-baselines",
    "file": "match_details/index.json"
   },
   {
    "check": "field_dropped_explained",
-   "detail": "25 field(s) left a row and the row records both what happened and why: removed_unwitnessed 9 (2026-12-07|16:00|ys:101919|ys:101904 lost venue.city: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|16:00|ys:102111|ys:8577 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the previous build published this field and this cycle read no source that states it 10 (2026-12-07|16:00|ys:101919|ys:101904 lost stats_flagged_fields_dropped.#: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats_flagged_fields_dropped.#: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (lineup file) state venue but not this value, so the block is published without it 6 (2026-12-07|13:00|ys:78792|ys:74659 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|13:00|ys:78792|ys:74659 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it)",
+   "detail": "26 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 1 (2026-12-07|16:00|ys:102111|ys:8577 lost stats: this build rebuilt stats and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | removed_unwitnessed 9 (2026-12-07|16:00|ys:101919|ys:101904 lost venue.city: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|16:00|ys:102111|ys:8577 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the previous build published this field and this cycle read no source that states it 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats_flagged_fields_dropped.#: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats_flagged_fields_dropped.#: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it 2 (2026-12-08|16:00|ys:101897|ys:101918 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-08|16:00|ys:101897|ys:101918 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all 2 (2026-12-07|18:15|ys:101895|ys:101656 lost status_365.status_id: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|18:15|ys:101895|ys:101656 lost status_365.value: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:2529|ys:102117 lost referee.country: this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:101895|ys:101656 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (lineup file) state venue but not this value, so the block is published without it 6 (2026-12-07|13:00|ys:78792|ys:74659 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|13:00|ys:78792|ys:74659 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|15:00|ys:685307|ys:1068865 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it)",
    "file": "match_details/index.json"
   },
   {
@@ -135,7 +145,7 @@
   {
    "file": "match_details/index.json",
    "check": "match_details_baseline",
-   "detail": "match_details baseline: 26 drop(s) - 0 live, 0 upcoming, 26 finished, 0 unknown; 3 new entr(ies); result warn"
+   "detail": "match_details baseline: 30 drop(s) - 0 live, 0 upcoming, 30 finished, 0 unknown; 40 new entr(ies); result warn"
   },
   {
    "file": "match_details/index.json",
@@ -190,12 +200,12 @@
   {
    "file": "match_details/index.json",
    "check": "match_details_baseline",
-   "detail": "match_details baseline: 16 more drops not named here"
+   "detail": "match_details baseline: 20 more drops not named here"
   },
   {
    "file": "match_details/index.json",
    "check": "match_details_baseline",
-   "detail": "match_details baseline: not_probed 9 of 439 rows now (baseline 8)"
+   "detail": "match_details baseline: not_probed 9 of 476 rows now (baseline 8)"
   },
   {
    "file": "match_details/index.json",
@@ -207,8 +217,8 @@
   "check": "match_details_baseline",
   "baseline": "data/match_details_baseline_2026-12-07.json",
   "baseline_sha256": "f7e28b4f49d4af4f7afd1040f0ce5f51adab733bea2418d5b49d04c777aa1686",
-  "served_sha256": "d1eaec720126aee1dc0b494f0bd8b46c348ae468a240cac22ad48763479b81ea",
-  "served_updated_at": "2026-12-08T06:04:46Z",
+  "served_sha256": "4d4a16b0f7c86c388df2ac668683773349a282f284be7644684686c0643c4d32",
+  "served_updated_at": "2026-12-08T06:34:10Z",
   "down": {
    "goals": [
     {
@@ -365,6 +375,20 @@
      "window": "finished"
     },
     {
+     "key": "2026-12-07|15:00|ys:685307|ys:1068865",
+     "fixture": "مالي x السنغال",
+     "kickoff_utc": "2026-12-07T15:00Z",
+     "kickoff_cairo": "2026-12-07T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|16:00|ys:101919|ys:101904",
+     "fixture": "القادسية x الشمال",
+     "kickoff_utc": "2026-12-07T16:00Z",
+     "kickoff_cairo": "2026-12-07T18:00",
+     "window": "finished"
+    },
+    {
      "key": "2026-12-07|16:00|ys:101919|ys:101904",
      "fixture": "القادسية x الشمال",
      "kickoff_utc": "2026-12-07T16:00Z",
@@ -376,6 +400,20 @@
      "fixture": "الوصل x الاتحاد",
      "kickoff_utc": "2026-12-07T16:00Z",
      "kickoff_cairo": "2026-12-07T18:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|16:00|ys:102111|ys:8577",
+     "fixture": "الوصل x الاتحاد",
+     "kickoff_utc": "2026-12-07T16:00Z",
+     "kickoff_cairo": "2026-12-07T18:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|18:15|ys:101895|ys:101656",
+     "fixture": "السد x القوة الجوية",
+     "kickoff_utc": "2026-12-07T18:15Z",
+     "kickoff_cairo": "2026-12-07T20:15",
      "window": "finished"
     },
     {
@@ -868,6 +906,13 @@
      "kickoff_utc": "2026-12-07T20:15Z",
      "kickoff_cairo": "2026-12-07T22:15",
      "window": "finished"
+    },
+    {
+     "key": "2026-12-09|19:00|ys:8370|ys:8315",
+     "fixture": "رايو فاليكانو x أتلتيك بلباو",
+     "kickoff_utc": "2026-12-09T19:00Z",
+     "kickoff_cairo": "2026-12-09T21:00",
+     "window": "upcoming"
     }
    ],
    "goals": [
@@ -1469,10 +1514,52 @@
      "window": "live"
     },
     {
+     "key": "2026-12-08|19:45|ys:10004|ys:8657",
+     "fixture": "ميلوول x شيفيلد يونايتد",
+     "kickoff_utc": "2026-12-08T19:45Z",
+     "kickoff_cairo": "2026-12-08T21:45",
+     "window": "live"
+    },
+    {
+     "key": "2026-12-08|19:45|ys:9841|ys:8451",
+     "fixture": "ريكسهام x تشارلتون أتليتك",
+     "kickoff_utc": "2026-12-08T19:45Z",
+     "kickoff_cairo": "2026-12-08T21:45",
+     "window": "live"
+    },
+    {
+     "key": "2026-12-08|20:00|ys:8658|ys:9817",
+     "fixture": "برمنجام سيتي x واتفورد",
+     "kickoff_utc": "2026-12-08T20:00Z",
+     "kickoff_cairo": "2026-12-08T22:00",
+     "window": "live"
+    },
+    {
+     "key": "2026-12-09|19:00|ys:8370|ys:8315",
+     "fixture": "رايو فاليكانو x أتلتيك بلباو",
+     "kickoff_utc": "2026-12-09T19:00Z",
+     "kickoff_cairo": "2026-12-09T21:00",
+     "window": "upcoming"
+    },
+    {
+     "key": "2026-12-09|19:45|ys:8411|ys:8462",
+     "fixture": "بريستون x بورتسموث",
+     "kickoff_utc": "2026-12-09T19:45Z",
+     "kickoff_cairo": "2026-12-09T21:45",
+     "window": "upcoming"
+    },
+    {
      "key": "2026-12-09|20:00|ys:8466|ys:8191",
      "fixture": "ساوثامبتون x بيرنلي",
      "kickoff_utc": "2026-12-09T20:00Z",
      "kickoff_cairo": "2026-12-09T22:00",
+     "window": "upcoming"
+    },
+    {
+     "key": "2026-12-13|19:00|ys:9826|ys:10260",
+     "fixture": "كريستال بالاس x مان يونايتد",
+     "kickoff_utc": "2026-12-13T19:00Z",
+     "kickoff_cairo": "2026-12-13T21:00",
      "window": "upcoming"
     }
    ],
@@ -1604,6 +1691,13 @@
      "window": "finished"
     },
     {
+     "key": "2026-12-03|17:30|ys:2529|ys:1787233",
+     "fixture": "الهلال x الدرعية",
+     "kickoff_utc": "2026-12-03T17:30Z",
+     "kickoff_cairo": "2026-12-03T19:30",
+     "window": "finished"
+    },
+    {
      "key": "2026-12-03|20:00|ys:189624|ys:8371",
      "fixture": "أموريبييتا x أوساسونا",
      "kickoff_utc": "2026-12-03T20:00Z",
@@ -1646,6 +1740,13 @@
      "window": "finished"
     },
     {
+     "key": "2026-12-04|16:00|ys:149599|ys:165091",
+     "fixture": "ديربان سيتي x عزام يونايتد",
+     "kickoff_utc": "2026-12-04T16:00Z",
+     "kickoff_cairo": "2026-12-04T18:00",
+     "window": "finished"
+    },
+    {
      "key": "2026-12-04|16:00|ys:78792|ys:78797",
      "fixture": "اليابان x كولومبيا",
      "kickoff_utc": "2026-12-04T16:00Z",
@@ -1667,6 +1768,13 @@
      "window": "finished"
     },
     {
+     "key": "2026-12-05|13:00|ys:102134|ys:164856",
+     "fixture": "ريد أروز x مانيما",
+     "kickoff_utc": "2026-12-05T13:00Z",
+     "kickoff_cairo": "2026-12-05T15:00",
+     "window": "finished"
+    },
+    {
      "key": "2026-12-05|13:00|ys:1171766|ys:101633",
      "fixture": "سينجيدا x شباب بلوزداد",
      "kickoff_utc": "2026-12-05T13:00Z",
@@ -1678,6 +1786,41 @@
      "fixture": "أورلاندو بيراتس x نهضة بركان",
      "kickoff_utc": "2026-12-05T13:00Z",
      "kickoff_cairo": "2026-12-05T15:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|14:40|ys:582739|ys:101911",
+     "fixture": "الرياض x الحزم",
+     "kickoff_utc": "2026-12-05T14:40Z",
+     "kickoff_cairo": "2026-12-05T16:40",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|16:00|ys:102102|ys:165084",
+     "fixture": "الإفريقي x يانغ أفريكانز",
+     "kickoff_utc": "2026-12-05T16:00Z",
+     "kickoff_cairo": "2026-12-05T18:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|17:15|ys:4454|ys:8197",
+     "fixture": "دوفر x ليستر سيتي",
+     "kickoff_utc": "2026-12-05T17:15Z",
+     "kickoff_cairo": "2026-12-05T19:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|19:00|ys:102043|ys:102769",
+     "fixture": "المغرب الفاسي x الهلال",
+     "kickoff_utc": "2026-12-05T19:00Z",
+     "kickoff_cairo": "2026-12-05T21:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|19:00|ys:102199|ys:102035",
+     "fixture": "الأهلي طرابلس x الجيش الملكي",
+     "kickoff_utc": "2026-12-05T19:00Z",
+     "kickoff_cairo": "2026-12-05T21:00",
      "window": "finished"
     },
     {
@@ -1709,8 +1852,22 @@
      "window": "finished"
     },
     {
+     "key": "2026-12-06|12:15|ys:1114695|ys:8483",
+     "fixture": "سالزبري x بلاكبول",
+     "kickoff_utc": "2026-12-06T12:15Z",
+     "kickoff_cairo": "2026-12-06T14:15",
+     "window": "finished"
+    },
+    {
      "key": "2026-12-06|13:00|ys:10188|ys:9750",
      "fixture": "بشكتاش x سامسون سبور",
+     "kickoff_utc": "2026-12-06T13:00Z",
+     "kickoff_cairo": "2026-12-06T15:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|13:00|ys:1379116|ys:101628",
+     "fixture": "بلاك بولز x اتحاد العاصمة",
      "kickoff_utc": "2026-12-06T13:00Z",
      "kickoff_cairo": "2026-12-06T15:00",
      "window": "finished"
@@ -1786,6 +1943,13 @@
      "window": "finished"
     },
     {
+     "key": "2026-12-06|14:30|ys:282396|ys:8346",
+     "fixture": "فايلد x لوتون تاون",
+     "kickoff_utc": "2026-12-06T14:30Z",
+     "kickoff_cairo": "2026-12-06T16:30",
+     "window": "finished"
+    },
+    {
      "key": "2026-12-06|15:15|ys:9784|ys:8401",
      "fixture": "كرو ألكساندرا x بليموث أرجايل",
      "kickoff_utc": "2026-12-06T15:15Z",
@@ -1807,6 +1971,13 @@
      "window": "finished"
     },
     {
+     "key": "2026-12-06|16:00|ys:165110|ys:101745",
+     "fixture": "أسكو كارا x الأهلي",
+     "kickoff_utc": "2026-12-06T16:00Z",
+     "kickoff_cairo": "2026-12-06T18:00",
+     "window": "finished"
+    },
+    {
      "key": "2026-12-06|16:00|ys:9752|ys:357274",
      "fixture": "طرابزون سبور x تشوروم",
      "kickoff_utc": "2026-12-06T16:00Z",
@@ -1818,6 +1989,13 @@
      "fixture": "رين x بريست",
      "kickoff_utc": "2026-12-06T16:15Z",
      "kickoff_cairo": "2026-12-06T18:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|16:30|ys:8232|ys:10269",
+     "fixture": "إلفيرسبيرج x شتوتجارت",
+     "kickoff_utc": "2026-12-06T16:30Z",
+     "kickoff_cairo": "2026-12-06T18:30",
      "window": "finished"
     },
     {
@@ -1910,6 +2088,13 @@
      "kickoff_utc": null,
      "kickoff_cairo": null,
      "window": "unknown"
+    },
+    {
+     "key": "2027-01-27|20:00|ys:9728|ys:8633",
+     "fixture": "شاختار دونيتسك x ريال مدريد",
+     "kickoff_utc": "2027-01-27T20:00Z",
+     "kickoff_cairo": "2027-01-27T22:00",
+     "window": "upcoming"
     }
    ],
    "stats": [
@@ -1998,6 +2183,34 @@
      "kickoff_utc": "2026-12-07T19:30Z",
      "kickoff_cairo": "2026-12-07T21:30",
      "window": "finished"
+    },
+    {
+     "key": "2026-12-09|13:00|ys:6366|ys:102102",
+     "fixture": "النجم الساحلي x الإفريقي",
+     "kickoff_utc": "2026-12-09T13:00Z",
+     "kickoff_cairo": "2026-12-09T15:00",
+     "window": "live"
+    },
+    {
+     "key": "2026-12-09|19:00|ys:8370|ys:8315",
+     "fixture": "رايو فاليكانو x أتلتيك بلباو",
+     "kickoff_utc": "2026-12-09T19:00Z",
+     "kickoff_cairo": "2026-12-09T21:00",
+     "window": "upcoming"
+    },
+    {
+     "key": "2026-12-10|13:00|ys:102105|ys:102106",
+     "fixture": "المرسى x الصفاقسي",
+     "kickoff_utc": "2026-12-10T13:00Z",
+     "kickoff_cairo": "2026-12-10T15:00",
+     "window": "upcoming"
+    },
+    {
+     "key": "2026-12-20|16:00|ys:101745|ys:102049",
+     "fixture": "الأهلي x الرجاء الرياضي",
+     "kickoff_utc": "2026-12-20T16:00Z",
+     "kickoff_cairo": "2026-12-20T18:00",
+     "window": "upcoming"
     }
    ],
    "referee.country": [
@@ -2012,8 +2225,45 @@
   },
   "missing_entries": [],
   "new_entries": [
+   "2026-12-07|17:00|ys:10162|ys:175388",
+   "2026-12-07|17:00|ys:162386|ys:10187",
+   "2026-12-08|12:15|ys:150413|ys:1017726",
+   "2026-12-08|12:20|ys:1115133|ys:1652183",
+   "2026-12-08|14:00|ys:101718|ys:101915",
+   "2026-12-08|14:50|ys:1523707|ys:582816",
+   "2026-12-08|15:30|ys:101649|ys:149994",
+   "2026-12-08|16:00|ys:101655|ys:165184",
+   "2026-12-08|16:00|ys:101688|ys:101759",
+   "2026-12-08|18:00|ys:101766|ys:101754",
+   "2026-12-08|18:15|ys:2530|ys:102119",
+   "2026-12-08|19:45|ys:10003|ys:8559",
+   "2026-12-08|19:45|ys:8655|ys:9850",
+   "2026-12-08|19:45|ys:8659|ys:8344",
+   "2026-12-08|20:00|ys:10252|ys:9847",
+   "2026-12-08|20:00|ys:9823|ys:7787",
+   "2026-12-09|13:00|ys:8153|ys:2015789",
+   "2026-12-09|13:45|ys:1689659|ys:102101",
+   "2026-12-09|13:45|ys:389880|ys:101598",
+   "2026-12-09|14:15|ys:101599|ys:102123",
+   "2026-12-09|16:00|ys:101748|ys:101665",
+   "2026-12-09|16:00|ys:101898|ys:205686",
+   "2026-12-09|16:00|ys:102122|ys:102153",
+   "2026-12-09|16:00|ys:1288463|ys:101713",
+   "2026-12-09|17:00|ys:10283|ys:6618",
+   "2026-12-09|17:45|ys:6019|ys:9728",
+   "2026-12-09|19:45|ys:10170|ys:8427",
+   "2026-12-09|19:45|ys:8430|ys:10194",
+   "2026-12-09|20:00|ys:316652|ys:102035",
+   "2026-12-10|14:30|ys:79312219|ys:101645",
    "2026-12-10|15:00|ys:103017|ys:517894",
+   "2026-12-10|15:00|ys:139526|ys:585662",
+   "2026-12-10|18:00|ys:316504|ys:205189",
    "2026-12-17|20:00|ys:189689|ys:8633",
+   "2026-12-24|15:00|ys:101766|ys:585662",
+   "2026-12-27|18:00|ys:101754|ys:687954",
+   "2026-12-27|18:00|ys:797212|ys:101762",
+   "2026-12-28|18:00|ys:517894|ys:80591",
+   "2026-12-29|18:00|ys:101747|ys:608449",
    "2027-01-03|15:15|ys:8633|ys:8305"
   ],
   "not_probed": {
@@ -2034,18 +2284,18 @@
   "key_mismatch": [],
   "counts_delta": {
    "city": -3,
-   "coaches": 67,
+   "coaches": 87,
    "conflicts": 0,
    "form": 1,
    "goals": 58,
-   "h2h": 63,
-   "matches": 3,
-   "probed": 2,
-   "referee": 16,
+   "h2h": 77,
+   "matches": 40,
+   "probed": 39,
+   "referee": 35,
    "renderings": 6,
-   "round": 2,
-   "stats": 6,
-   "venue": 8
+   "round": 6,
+   "stats": 2,
+   "venue": 49
   },
   "result": "warn",
   "baseline_reason": ""
@@ -2240,7 +2490,7 @@
    "content": "f19eade7d160c88d2f955e0fac26e8d6b949b27388cf2de7df838c435363444e",
    "stamp": "2026-12-08T05:58:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 36.6,
+   "age_minutes": 39.5,
    "content_records": 380,
    "content_fields": {
     "channel_ar": 277,
@@ -2381,7 +2631,7 @@
    "content": "ae1df10ce7e058aa77c7fede717544f02b032a4004660fbe952be0e0e616a226",
    "stamp": "2026-12-08T06:17:28Z",
    "stamp_field": "updated_at",
-   "age_minutes": 17.3,
+   "age_minutes": 20.3,
    "content_records": 376,
    "content_fields": {
     "stats": 310,
@@ -2493,15 +2743,15 @@
     }
    ],
    "bytes": 716065,
-   "sha256": "bbf19c8e42385c23c5cf9471e7ec682d2bb1403bc4a296007338263347fe0087",
-   "canon": "0d445730dabd9a0c25f4be84a1b1c32180d6144c0042b7d8a5c7d116be0f4ab2",
+   "sha256": "e843470f96685bb570f1eb653a806c438765f909d4a1e9e40245783d8adcbb96",
+   "canon": "9478eac2ddf37d0d08b7f5dbe34720cbf610430d9517dd3df004e8589027cc0a",
    "stamps": {
-    "generated_at": "2026-12-08T06:19:02+00:00"
+    "generated_at": "2026-12-08T06:35:33+00:00"
    },
    "content": "10eb01f761c027ee8a5879725686e9f985e5a91a0edab0de5ee732fb5afab7a5",
-   "stamp": "2026-12-08T06:19:02+00:00",
+   "stamp": "2026-12-08T06:35:33+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 15.8,
+   "age_minutes": 2.2,
    "content_records": 328,
    "content_fields": {
     "broadcasts": 328,
@@ -2554,7 +2804,7 @@
    "content": "a9219b2f3733244ce23f7d2c6d44cee38f8778861ea30dd67a66f18b21026c70",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 1271.2,
+   "age_minutes": 1274.2,
    "content_records": 495,
    "content_fields": {
     "crest": 495,
@@ -2604,7 +2854,7 @@
    "content": "6bf1460f5be1b622e18b7882824521ce9a31e6b15e87472cafa8d3aefd1c3e09",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2119.9,
+   "age_minutes": 2122.9,
    "content_records": 742,
    "content_fields": {
     "crest": 699,
@@ -2659,14 +2909,14 @@
    "errors": [],
    "warnings": [],
    "bytes": 2280552,
-   "sha256": "9e7cb33a4202253b14e29db0001690bc2baf110f72ac592686235a466a7de5d5",
-   "canon": "082d6461c75348dd885569dc707c0234aa90c9a80e1c4d0c774ee25cb7dcda9c",
+   "sha256": "b3265412877f2658b0edb5696a3f293a0f33ab1b0bf0e577929ff08251cfb3c6",
+   "canon": "e0431f877eaacb0201ada552659468349ce619578a319b35ef16deab541cb822",
    "stamps": {
-    "updated_at": "2026-12-08T06:34:04Z",
-    "generated_utc": "2026-12-08T06:34:04.087Z"
+    "updated_at": "2026-12-08T06:37:04Z",
+    "generated_utc": "2026-12-08T06:37:04.578Z"
    },
-   "content": "61f90464216e6871668798e62f474f73fb1092c938dba2cf54674035354a2e38",
-   "stamp": "2026-12-08T06:34:04Z",
+   "content": "ee2c0ccf7c7634495e49023ee6528b92ef1d9b9a7ef7203d0608e0e74bf0289f",
+   "stamp": "2026-12-08T06:37:04Z",
    "stamp_field": "updated_at",
    "age_minutes": 0.7,
    "content_records": 175,
@@ -2733,18 +2983,18 @@
      ]
     }
    ],
-   "bytes": 31663,
-   "sha256": "5cd54f12d29201d6cdc883df00ac4513ec269e11520d79531bd98dc130c6968f",
-   "canon": "f5dff5a83954528bd6d61ee1a4dfa5badf75593e78b49b50f58dbe263873f09e",
+   "bytes": 36406,
+   "sha256": "6312fc3ace086b8edd2a53fe6cee8c8325efba98369fb10bc7ea748ce5fe2a8c",
+   "canon": "53c564cc6cc86a9a8405c85752aad5e285c71a2c8733b5dc7643443c05a0b244",
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-08T06:33:03Z",
-    "refreshed_at": "2026-12-08T06:33:03Z"
+    "updated_at": "2026-12-08T06:35:53Z",
+    "refreshed_at": "2026-12-08T06:35:53Z"
    },
-   "content": "aa0012fefb57e6505d9fb2f5d475709ae53b5f7df454fb945497016e65974325",
-   "stamp": "2026-12-08T06:33:03Z",
+   "content": "9e9da370984686a196ddbb10343e58e643790e434c69a9df4da5984c4291e7c4",
+   "stamp": "2026-12-08T06:35:53Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.8,
+   "age_minutes": 1.9,
    "content_records": 42,
    "content_fields": {
     "title_ar": 42,
@@ -2794,7 +3044,7 @@
    "content": "8c9b779e28f745070d192aba2528f55a03be04114ba3b125d70d9103b40bd034",
    "stamp": "2026-12-07T19:39:24Z",
    "stamp_field": "updated_at",
-   "age_minutes": 655.4,
+   "age_minutes": 658.3,
    "content_records": 3907,
    "content_fields": {
     "ar": 3907,
@@ -2846,7 +3096,7 @@
    "content": "de658236d76f921c5abf4cac2032e67e86644b61e2a1371a0c165f0dd1c24302",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 572.1,
+   "age_minutes": 575.0,
    "content_records": 66,
    "content_fields": {
     "satellites": 54,
@@ -2894,8 +3144,8 @@
    "content": "835629d5be7521b37dca81001e458990f724042e27945fc8e9d23a9316b258a0",
    "stamp": "2026-12-07T20:41:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 593.6,
-   "age_unproven": 594,
+   "age_minutes": 596.5,
+   "age_unproven": 597,
    "content_records": 55,
    "content_fields": {
     "home.starters": 55,
@@ -2915,28 +3165,28 @@
   "match_details/index.json": {
    "file": "match_details/index.json",
    "status": "ok",
-   "records": 439,
-   "complete": 439,
+   "records": 476,
+   "complete": 476,
    "partial": 3,
    "empty": 0,
    "fields": {
     "competition_ar": {
-     "present": 439,
+     "present": 476,
      "ratio": 1.0
     },
     "has": {
-     "present": 439,
+     "present": 476,
      "ratio": 1.0
     },
     "absent": {
-     "present": 394,
-     "ratio": 0.8975
+     "present": 428,
+     "ratio": 0.8992
     }
    },
    "metrics": {
     "not_probed": {
      "count": 9,
-     "ratio": 0.0205,
+     "ratio": 0.0189,
      "detail": "no source page was ever read for this match",
      "rows": [
       "2026-11-29|16:00|ys:101745|ys:101667",
@@ -2947,8 +3197,8 @@
      ]
     },
     "venue_missing": {
-     "count": 15,
-     "ratio": 0.0342,
+     "count": 11,
+     "ratio": 0.0231,
      "detail": "details screen has no venue",
      "rows": [
       "2026-12-02|18:00|ys:585662|ys:205190",
@@ -2959,20 +3209,20 @@
      ]
     },
     "referee_missing": {
-     "count": 65,
-     "ratio": 0.1481,
+     "count": 83,
+     "ratio": 0.1744,
      "detail": "details screen has no referee",
      "rows": [
       "2026-12-10|18:00|ys:101752|ys:101745",
-      "2026-12-13|19:00|ys:9826|ys:10260",
       "2026-12-13|20:00|ys:8633|ys:8371",
       "2026-12-14|18:00|ys:101745|ys:139526",
-      "2026-12-17|20:00|ys:189689|ys:8633"
+      "2026-12-17|20:00|ys:189689|ys:8633",
+      "2026-12-20|16:30|ys:9825|ys:10260"
      ]
     },
     "stats_missing": {
-     "count": 125,
-     "ratio": 0.2847,
+     "count": 166,
+     "ratio": 0.3487,
      "detail": "details screen has no stats",
      "rows": [
       "2026-12-08|20:00|ys:10260|ys:178475",
@@ -2984,7 +3234,7 @@
     },
     "status_null": {
      "count": 1,
-     "ratio": 0.0023,
+     "ratio": 0.0021,
      "detail": "row carries no status at all, so the details screen cannot say what state the match is in",
      "rows": [
       "2026-12-06|13:30|ys:90073|ys:149599"
@@ -3022,7 +3272,7 @@
     },
     {
      "check": "venue_missing",
-     "count": 15,
+     "count": 11,
      "detail": "details screen has no venue",
      "sample": [
       [
@@ -3049,15 +3299,11 @@
     },
     {
      "check": "referee_missing",
-     "count": 65,
+     "count": 83,
      "detail": "details screen has no referee",
      "sample": [
       [
        "2026-12-10|18:00|ys:101752|ys:101745",
-       "probed_empty"
-      ],
-      [
-       "2026-12-13|19:00|ys:9826|ys:10260",
        "probed_empty"
       ],
       [
@@ -3071,12 +3317,16 @@
       [
        "2026-12-17|20:00|ys:189689|ys:8633",
        "probed_empty"
+      ],
+      [
+       "2026-12-20|16:30|ys:9825|ys:10260",
+       "probed_empty"
       ]
      ]
     },
     {
      "check": "stats_missing",
-     "count": 125,
+     "count": 166,
      "detail": "details screen has no stats",
      "sample": [
       [
@@ -3121,23 +3371,23 @@
      ]
     }
    ],
-   "bytes": 497699,
-   "sha256": "d1eaec720126aee1dc0b494f0bd8b46c348ae468a240cac22ad48763479b81ea",
-   "canon": "d060c4029f7b6b7f4695acec08cd8e0dcf7fdd62a0ed65d489c1eac0376e0f76",
+   "bytes": 557298,
+   "sha256": "4d4a16b0f7c86c388df2ac668683773349a282f284be7644684686c0643c4d32",
+   "canon": "cab49fb8fa126e5dbec4c8e540a87106a0729b791d0f372e6c6312ed3785eb22",
    "stamps": {
-    "updated_at": "2026-12-08T06:04:46Z"
+    "updated_at": "2026-12-08T06:34:10Z"
    },
-   "content": "bb335e4904d989d08960abcff1075e9efda7e9973f0d964f9161b721f20fa94e",
-   "stamp": "2026-12-08T06:04:46Z",
+   "content": "480a8e2214e0e2156b33e27d28fb1a3a7e0efbf0f9a22c9931149dd6f02446ce",
+   "stamp": "2026-12-08T06:34:10Z",
    "stamp_field": "updated_at",
-   "age_minutes": 30.0,
-   "content_records": 439,
+   "age_minutes": 3.6,
+   "content_records": 476,
    "content_fields": {
-    "competition_ar": 439,
-    "has": 439,
-    "absent": 394
+    "competition_ar": 476,
+    "has": 476,
+    "absent": 428
    },
-   "complete_ratio": 0.9932,
+   "complete_ratio": 0.9937,
    "photos": {
     "checked": 0,
     "bad": 0
@@ -3150,7 +3400,7 @@
    "reports": [
     {
      "check": "field_dropped_explained",
-     "detail": "25 field(s) left a row and the row records both what happened and why: removed_unwitnessed 9 (2026-12-07|16:00|ys:101919|ys:101904 lost venue.city: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|16:00|ys:102111|ys:8577 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the previous build published this field and this cycle read no source that states it 10 (2026-12-07|16:00|ys:101919|ys:101904 lost stats_flagged_fields_dropped.#: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats_flagged_fields_dropped.#: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (lineup file) state venue but not this value, so the block is published without it 6 (2026-12-07|13:00|ys:78792|ys:74659 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|13:00|ys:78792|ys:74659 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it)",
+     "detail": "26 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 1 (2026-12-07|16:00|ys:102111|ys:8577 lost stats: this build rebuilt stats and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | removed_unwitnessed 9 (2026-12-07|16:00|ys:101919|ys:101904 lost venue.city: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|16:00|ys:102111|ys:8577 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the previous build published this field and this cycle read no source that states it 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats_flagged_fields_dropped.#: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats_flagged_fields_dropped.#: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | the sources read this cycle (filgoal page) state venue but not this value, so the block is published without it 2 (2026-12-08|16:00|ys:101897|ys:101918 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it; 2026-12-08|16:00|ys:101897|ys:101918 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all 2 (2026-12-07|18:15|ys:101895|ys:101656 lost status_365.status_id: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it; 2026-12-07|18:15|ys:101895|ys:101656 lost status_365.value: this build rebuilt status_365 and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:2529|ys:102117 lost referee.country: this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|18:15|ys:101895|ys:101656 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it) | the sources read this cycle (lineup file) state venue but not this value, so the block is published without it 6 (2026-12-07|13:00|ys:78792|ys:74659 lost venue.capacity: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it; 2026-12-07|13:00|ys:78792|ys:74659 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it) | the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it 1 (2026-12-07|15:00|ys:685307|ys:1068865 lost venue.country_code: this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it)",
      "file": "match_details/index.json"
     }
    ]
@@ -3209,7 +3459,7 @@
    "content": "fc82ce78e621057f17d75dd62def9be10f331970c168c76fd70ee7bd34a4bfc6",
    "stamp": "2026-12-08T03:58:52Z",
    "stamp_field": "updated_at",
-   "age_minutes": 155.9,
+   "age_minutes": 158.9,
    "content_records": 56,
    "content_fields": {
     "tables": 53,
@@ -3274,8 +3524,8 @@
    "content": "a85644fe9988555e9b14f7babf87a6390531a0e3c447b3c9944a11e612f15a81",
    "stamp": "2026-12-07T19:40:54Z",
    "stamp_field": "updated_at",
-   "age_minutes": 653.9,
-   "age_unproven": 654,
+   "age_minutes": 656.8,
+   "age_unproven": 657,
    "content_records": 45,
    "content_fields": {
     "scorers": 45,
@@ -3327,7 +3577,7 @@
    "content": "818ce2224b123a5e4a80838eaef632ad2470ed483c0df9f17c5b0608e1fda08f",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2119.9,
+   "age_minutes": 2122.9,
    "content_records": 35,
    "content_fields": {
     "position": 35,
@@ -3436,7 +3686,7 @@
    "content": "fbb4803c665c607f192bbe277b23000aadd2a70fa3be7a51b0863aceab24f4d9",
    "stamp": "2026-12-08T05:55:56Z",
    "stamp_field": "updated_at",
-   "age_minutes": 38.9,
+   "age_minutes": 41.8,
    "content_records": 592,
    "content_fields": {
     "scorers": 533,

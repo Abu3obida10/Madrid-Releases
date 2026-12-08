@@ -364,12 +364,48 @@ def match_one(rec, cid, via, cerr, games, gerr):
             cands.append({'game_365_id': g.get('id'), 'kickoff_delta_s': int(delta),
                           'home_365': gh, 'away_365': ga,
                           'home_sim': round(sh, 3), 'away_sim': round(sa, 3)})
+    if not cands:
+        # Owner 2026-12-08 (parent 16:36): the competition page carries the game and the name floor still refused
+        # it, because 365 writes "أولمبيك مارسيليا" where the centre writes "مارسيليا" - 140 of the followed
+        # fixtures that had no address came back `not_found` with the game sitting on the page. A club cannot play
+        # two matches at the same instant, so at the fixture's own kickoff one side matching exactly names the same
+        # game; the other side still has to be recognisable, and two candidates is still a refusal.
+        loose = []
+        for g in games:
+            gs = to_utc(g.get('startTime') or '')
+            if not gs:
+                continue
+            delta = abs((gs - kick).total_seconds())
+            if delta > KICKOFF_SLACK:
+                continue
+            gh = ((g.get('homeCompetitor') or {}).get('name') or '')
+            ga = ((g.get('awayCompetitor') or {}).get('name') or '')
+            sh, sa = sim(rec.get('home_ar') or '', gh), sim(rec.get('away_ar') or '', ga)
+            if max(sh, sa) >= 0.999 and min(sh, sa) >= 0.45:
+                loose.append({'game_365_id': g.get('id'), 'kickoff_delta_s': int(delta),
+                              'home_365': gh, 'away_365': ga,
+                              'home_sim': round(sh, 3), 'away_sim': round(sa, 3)})
+        if len(loose) == 1:
+            c = loose[0]
+            out.update({'state': 'resolved', 'game_365_id': c['game_365_id'],
+                        'via': '%s + one side named exactly at the fixture kickoff' % (via or 'competition search'),
+                        'evidence': {k: c[k] for k in ('home_365', 'away_365', 'home_sim',
+                                                       'away_sim', 'kickoff_delta_s')},
+                        'identity': 'the same kickoff and one competitor named exactly name the same game, '
+                                    'because a club cannot play two matches at the same instant'})
+            cands = [c]
+        elif len(loose) > 1:
+            out.update({'state': 'ambiguous', 'candidates': loose[:4]})
+            if cid:
+                out['competition_365_id'] = cid
+            return out
     if len(cands) == 1:
-        c = cands[0]
-        out.update({'state': 'resolved', 'game_365_id': c['game_365_id'],
-                    'via': via or 'competition search',
-                    'evidence': {k: c[k] for k in ('home_365', 'away_365', 'home_sim',
-                                                   'away_sim', 'kickoff_delta_s')}})
+        if out.get('state') != 'resolved':
+            c = cands[0]
+            out.update({'state': 'resolved', 'game_365_id': c['game_365_id'],
+                        'via': via or 'competition search',
+                        'evidence': {k: c[k] for k in ('home_365', 'away_365', 'home_sim',
+                                                       'away_sim', 'kickoff_delta_s')}})
     elif not cands:
         out.update({'state': 'not_found',
                     'note': gerr or 'no game matched both club names and the kickoff'})

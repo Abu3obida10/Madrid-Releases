@@ -41,6 +41,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: OCR tooling
+        # 2026-12-08 (parent): without tesseract and pillow the graphic-lineup reader closes silently
+        # (graphic: {skipped_no_tool: 4}). Checked after the run: source_health.graphic must not say skipped_no_tool.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr
+          pip install pillow
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en
       - name: Build the ticker

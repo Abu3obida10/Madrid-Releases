@@ -694,3 +694,23 @@ class AYsscoresCitationStandsOnARead(unittest.TestCase):
         out, r = b.apply_ys_citation_reads(self._block(), {})
         self.assertIsNone(r)
         self.assertEqual(len(out['rows'][0]['sources']), 2)
+
+
+class AnAbsentReasonBelongsToTheFieldNotTheFixture(unittest.TestCase):
+    """Owner 2026-12-08 (parent): not_probed is a promise to read, no_source is a fact about the fixture."""
+
+    def test_a_page_that_was_read_and_carried_nothing_says_probed_empty(self):
+        self.assertEqual(b.absent_reason(True, True), 'probed_empty')
+
+    def test_a_page_not_read_yet_says_not_probed(self):
+        self.assertEqual(b.absent_reason(False, True), 'not_probed')
+
+    def test_a_field_no_source_can_state_says_no_source(self):
+        self.assertEqual(b.absent_reason(False, False), 'no_source')
+
+    def test_an_unknown_source_never_claims_no_source(self):
+        self.assertEqual(b.absent_reason(False, None), 'not_probed')
+
+    def test_a_previous_probed_empty_is_not_evidence_for_this_cycle(self):
+        # the field is recomputed from its own page every build; nothing carries the old claim forward
+        self.assertEqual(b.absent_reason(False, True), 'not_probed')

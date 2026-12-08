@@ -1136,6 +1136,21 @@ def apply_ys_citation_reads(block, reads):
     return block, {'proven': proven, 'dropped': dropped}
 
 
+def absent_reason(read_now, can_state=True):
+    """Why a field is absent, told by the source that owns the field rather than by the fixture.
+
+    Owner 2026-12-08 (parent): `probed_empty` used to mean "some page for this fixture was read", so a fixture
+    with a lineup and no team page said its form page had been read and carried nothing. Three facts, apart:
+      probed_empty - the page that states this field was read for this fixture, and it did not carry the field
+      not_probed   - that page has not been read; a promise to read it
+      no_source    - no source can state this field for this fixture at all (a fixture with no team id has no
+                     team page to read, so its form can never arrive from there)
+    """
+    if read_now:
+        return 'probed_empty'
+    return 'not_probed' if can_state is None or can_state else 'no_source'
+
+
 def main():
     write = '--write' in sys.argv
     limit = None
@@ -1440,19 +1455,34 @@ def main():
                                        'rule': 'one goal reported by two feeds is one goal; a cluster counts as '
                                                'the most any single feed reported in it'}
 
-        # ---- absence, with the reason
+        # ---- absence, with the reason the source that owns the field can give
+        # Owner 2026-12-08 (parent): one `probed` flag for the whole fixture let a row say a page had been read
+        # when the page that states the field had never been fetched. Each field now answers for its own source.
+        _hid, _aid = str(rec.get('home_fotmob_id') or ''), str(rec.get('away_fotmob_id') or '')
+        _team_page = bool(team_blocks.get(_hid) or team_blocks.get(_aid))
+        field_reads = {
+            'venue': bool(lu or vr or fg or pr),
+            'referee': bool(lu or vr or fg or yp),
+            'round': bool(vr or fg or yp or pr or rec.get('round_ar')),
+            'coaches': bool(fg or _team_page),
+            'form': _team_page,
+            'h2h': bool(h2h.get(mk) or page_h2h.get(mk) or lu),
+            'stats': bool(stats.get(mk) or live.get(mk)),
+            'goals': bool(events.get(mk) or live.get(mk) or rec.get('scorers')),
+        }
+        field_can = {'coaches': bool(fg or _team_page), 'form': _team_page}
         for fname in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals'):
             pub.setdefault(fname, {'pages_read': 0, 'pages_with': 0})
-            if probed:
+            if field_reads[fname]:
                 pub[fname]['pages_read'] += 1
             if doc.get(fname):
                 pub[fname]['pages_with'] += 1
             else:
-                doc['absent'][fname] = 'probed_empty' if probed else 'not_probed'
+                doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname))
         if goals_absent_reason:
             doc['absent']['goals'] = goals_absent_reason
         if not doc.get('h2h'):
-            doc['absent']['h2h'] = h2h_absent_reason(probed, bool(page_h2h_doc), False)
+            doc['absent']['h2h'] = h2h_absent_reason(field_reads['h2h'], bool(page_h2h_doc), False)
         city = (doc.get('venue') or {}).get('city')
         pub.setdefault('venue.city', {'pages_read': 0, 'pages_with': 0})
         if probed:

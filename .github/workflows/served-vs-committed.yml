@@ -1,0 +1,24 @@
+name: served-vs-committed
+# The body the worker serves must equal the file we committed. Seven failures in one night had that shape and
+# none of them was visible from inside the publisher: a publish block that discarded a generated file, an
+# endpoint that served today instead of the date asked for, a served index 5.6 MB behind main, a news file two
+# minutes behind a fix. A check that lives inside the publish cannot see a publish that never happened, so this
+# runs on its own schedule, takes its path list from the worker's own route table (worker/madrid-live.deployed,
+# committed byte-exact) rather than a hand-kept list, and exits non-zero on any difference.
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: served-vs-committed
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare every served path to the committed file
+        run: python3 scripts/check_served_matches_committed.py

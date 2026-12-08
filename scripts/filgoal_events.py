@@ -30,8 +30,12 @@ import json
 import re
 import sys
 
-GOAL_TYPES = {'هدف': 'goal', 'هدف عكسي': 'own_goal'}
-OTHER_TYPES = {'بطاقة صفراء': 'yellow', 'بطاقة حمراء': 'red'}
+# 2026-12-08: a penalty goal was an unknown alt until the fetch read 54 pages and found it 10 times
+# (إحراز ركلة جزاء, "scoring a penalty kick"). إهدار ركلة جزاء - missing one - has not been seen and stays unknown,
+# so the two are not folded together: only the scoring one is a goal.
+GOAL_TYPES = {'هدف': 'goal', 'هدف عكسي': 'own_goal', 'إحراز ركلة جزاء': 'goal'}
+# طرد بإنذارين is a dismissal for two yellows: a red card by another name, and still not a goal.
+OTHER_TYPES = {'بطاقة صفراء': 'yellow', 'بطاقة حمراء': 'red', 'طرد بإنذارين': 'red'}
 KNOWN_ALTS = dict(GOAL_TYPES, **OTHER_TYPES)
 SIDE = {'r': 'home', 'l': 'away'}
 

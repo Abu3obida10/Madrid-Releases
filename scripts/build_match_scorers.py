@@ -1214,9 +1214,15 @@ def content_signature(doc):
 
 
 def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=0, keys=None, skip_done=False,
-          reason_ids=None):
-    """Fill both sides of every row this run reaches. Returns (doc, stats)."""
+          reason_ids=None, filgoal_goals=None):
+    """Fill both sides of every row this run reaches. Returns (doc, stats).
+
+    filgoal_goals maps a match_key to the goals FilGoal prints on that fixture's own page, as
+    scripts/fetch_filgoal_goals.py writes them. It is optional and offline: without it the merge behaves exactly as
+    before, and the page fetch never happens inside this lane.
+    """
     rows = doc.get('rows') or []
+    fg_index = filgoal_goals or {}
     nows = now_utc()
     stats = {'rows': len(rows), 'reached': 0, 'added': 0, 'named': 0, 'deduped': 0, 'no_page': 0,
              'no_events': 0, 'refused': [], 'requests': 0, 'budget_stop': False, 'seconds': 0.0,
@@ -1309,7 +1315,7 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
         if verified_id and not ok_score:
             refuse('the page lists %d-%d against our %s' % (counted[0], counted[1], fs_want))
             continue
-        new, rep = merge_row(row, gs)
+        new, rep = merge_row(row, gs, fg_goals=fg_index.get(row.get('match_key')))
         fs = row.get('final_score')
         finished = isinstance(fs, list) and len(fs) == 2
         if finished and (rep['after']['home'] != fs[0] or rep['after']['away'] != fs[1]):
@@ -1485,6 +1491,9 @@ def main():
     ap.add_argument('--skip-done', action='store_true', help='skip rows that already agree with their score and are named')
     ap.add_argument('--pace', type=float, default=2.0)
     ap.add_argument('--budget', type=float, default=1800)
+    ap.add_argument('--filgoal-goals',
+                    help='data/filgoal_goals.json from fetch_filgoal_goals.py: lets a FilGoal page confirm a goal '
+                         'that only ysscores named. Omit it and the merge reads one source as it always did.')
     a = ap.parse_args()
     doc = json.load(open(OUT, encoding='utf-8'))
     doc['schema'] = SCHEMA
@@ -1536,7 +1545,14 @@ def main():
               % (prev_n, len(doc['rows']), merged_dup, key_sources(doc)[0], key_sources(doc)[1],
                  dup_report['exact'], dup_report['withheld'], dup_report['score_conflict'],
                  dup_report['no_score'], dup_report.get('keys_kept_in_legacy', 0)))
-    doc2, st = build(doc, a.only, a.limit, a.pace, a.budget, offset=a.offset, keys=keys, skip_done=a.skip_done)
+    fg_goals = None
+    if a.filgoal_goals:
+        fg_doc = json.load(open(a.filgoal_goals, encoding='utf-8'))
+        fg_goals = {k: (v or {}).get('goals') or [] for k, v in (fg_doc.get('matches') or {}).items()}
+        print('filgoal goals: %d fixture(s) read from %s (generated %s)'
+              % (len(fg_goals), a.filgoal_goals, fg_doc.get('generated_at')))
+    doc2, st = build(doc, a.only, a.limit, a.pace, a.budget, offset=a.offset, keys=keys, skip_done=a.skip_done,
+                     filgoal_goals=fg_goals)
     # 2026-12-08: 261 rows were keyed by team name and 229 of them were the same fixture already in the file under
     # the centre's key. The rekey moves them onto that key and merges the duplicate into the canonical row, which
     # wins on every field they share; the old row still contributes the fields it alone carries (filgoal_id).

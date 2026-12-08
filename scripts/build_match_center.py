@@ -3022,6 +3022,73 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     return doc, summary
 
 
+def _as_of(rec):
+    """The newest read a row stands on: its score's as_of, or its own read_at_utc when the score is silent."""
+    s = rec.get('score')
+    if isinstance(s, dict) and s.get('as_of'):
+        return str(s['as_of'])
+    return str(rec.get('read_at_utc') or '') or None
+
+
+def _ts(value):
+    if not value:
+        return None
+    try:
+        return dt.datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+    except (TypeError, ValueError):
+        return None
+
+
+def newest_read(rows):
+    """The newest as_of in a file, compared as a time when it parses and as a string when it does not."""
+    best = None
+    for rec in rows or []:
+        raw = _as_of(rec)
+        if not raw:
+            continue
+        got = _ts(raw)
+        if best is None:
+            best = (got, raw)
+        elif got is not None and best[0] is not None and got > best[0]:
+            best = (got, raw)
+        elif got is None and best[0] is None and raw > best[1]:
+            best = (got, raw)
+    return best[1] if best else None
+
+
+def rows_older_than_published(new_rows, published_rows):
+    """Rows whose read went backwards against the file this build would replace, by match_key."""
+    old = {}
+    for rec in published_rows or []:
+        key = rec.get('match_key')
+        if key:
+            old[key] = _ts(_as_of(rec))
+    older = []
+    for rec in new_rows or []:
+        key = rec.get('match_key')
+        was = old.get(key)
+        now = _ts(_as_of(rec))
+        if was is not None and now is not None and now < was:
+            older.append((key, _as_of(rec), was.isoformat().replace('+00:00', 'Z')))
+    return older
+
+
+def refuses_older_read(new_rows, published_rows):
+    """Owner 2026-12-09 (parent): a rebuild may not publish reads older than the file it replaces.
+
+    updated_at moves on every build even when the data went backwards, which is how the centre lost twelve
+    finished rows at 22:22Z on 2026-12-08 - a lane rebuilt from a read it had taken minutes earlier and wrote it
+    over a newer published file. The marker is not the comparison; the newest read is.
+    """
+    new_max = newest_read(new_rows)
+    old_max = newest_read(published_rows)
+    if new_max and old_max and _ts(new_max) is not None and _ts(old_max) is not None and _ts(new_max) < _ts(old_max):
+        return True, 'REFUSED: the newest read in this build is %s and the published file carries %s; nothing ' \
+                     'written, the published file stays' % (new_max, old_max)
+    return False, 'reads: newest as_of %s, the file it replaces %s | rows whose read went backwards: %d' % (
+        new_max or '-', old_max or '-', len(rows_older_than_published(new_rows, published_rows)))
+
+
 def load(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
@@ -3217,6 +3284,14 @@ def main(argv=None):
     if before == after:
         print('no content change: file left alone')
         return 0
+
+    # Owner 2026-12-09 (parent): a rebuild may not publish reads older than the file it replaces, and every build
+    # says how many rows went backwards against it. updated_at is not the comparison: it moves on every build,
+    # including the builds that wrote an older read over a newer one (22:22Z and 23:26Z on 2026-12-08).
+    _refused, _line = refuses_older_read(doc.get('matches'), prev_doc.get('matches'))
+    print(_line)
+    if _refused:
+        return 1
 
     try:
         from feed_stamp import save_feed

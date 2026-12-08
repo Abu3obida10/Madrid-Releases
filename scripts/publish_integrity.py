@@ -50,6 +50,26 @@ def rows_of(doc):
     return None
 
 
+def state_path(path, failed):
+    """Where this run's record goes.
+
+    Owner 2026-12-08 (parent): a failing run wrote the counts it had just judged, and only then returned 1. So the
+    drop it had just found became the reference the next run measured against - the guard cleared its own doubt,
+    and a file that lost a quarter of its rows twice running passed the second time. A failed run now writes
+    beside the reference: health/publish_integrity.json keeps the last state that passed, and the failure keeps
+    its own file so the counts that failed are still readable.
+    """
+    return path + '.failed.json' if failed else path
+
+
+def write_state(path, doc, failed):
+    out = state_path(path, failed)
+    os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
+    with open(out, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, indent=1, sort_keys=True)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', default=DEFAULT_BASE)
@@ -102,13 +122,16 @@ def main():
     for name in gone:
         print('  GONE     %-28s served yesterday, not today' % name)
 
+    failed = bool(bad or dropped or gone)
     if not a.no_write:
-        os.makedirs(os.path.dirname(a.state) or '.', exist_ok=True)
-        json.dump({'checked_at': stamp, 'base': a.base, 'max_drop': a.max_drop, 'files': now},
-                  open(a.state, 'w'), indent=1, sort_keys=True)
-        print('publish_integrity: wrote %s' % a.state)
+        written = write_state(a.state,
+                              {'checked_at': stamp, 'base': a.base, 'max_drop': a.max_drop, 'files': now},
+                              failed)
+        print('publish_integrity: wrote %s%s'
+              % (written, ' - this run failed, so the reference it compares against is still the last run that '
+                          'passed' if failed else ''))
 
-    return 1 if (bad or dropped or gone) else 0
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

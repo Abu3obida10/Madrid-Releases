@@ -38,7 +38,9 @@ class Merge(unittest.TestCase):
         self.assertEqual((res["appended"], res["skipped"]), (1, 0), res["problems"])
         r = feed["matches"][0]
         self.assertEqual(r["match_key"], "2026-12-08|18:00|ys:101766|ys:101754")
-        self.assertEqual(r["canon"], "2026-12-08T18:00:00|ys:101766|ys:101754")
+        # Owner 2026-12-08: the canon states the kickoff the row publishes. It used to drop the Z here, so an
+        # appended row's canon disagreed with its own kickoff_utc and the canon-time guard refused the file.
+        self.assertEqual(r["canon"], "2026-12-08T18:00:00Z|ys:101766|ys:101754")
         self.assertEqual((r["pairs"], r["broadcasts"]), ([], []), "a new fixture carries no channel claim")
         self.assertEqual(r["channel_state"], "not_yet")
         self.assertIn("fixture_layer.json", r["added_by"])

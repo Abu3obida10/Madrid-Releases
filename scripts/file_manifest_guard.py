@@ -58,7 +58,16 @@ def main():
     print('file_manifest_guard: repo files %d | served %d | not served %d'
           % (len(repo_files), len(registered), len(missing)))
     if missing:
-        print('  FAIL not served by the worker (add to __LV_FILES in worker.js): %s' % ', '.join(missing))
+        # 2026-12-08 (parent): a count with no list cannot be checked, and this guard told the reader to "add to
+        # __LV_FILES" two files that had been in it for hours - the worker's own list was stale, not the repo
+        # (run 47988421290, cycle_decisions.json and ys_lineups.json, 04:41Z; both served again by 06:10Z with no
+        # change to either). Printing what was compared is what makes the wrong side visible.
+        print('  FAIL not served by the worker: %s' % ', '.join(missing))
+        print('  the worker reports %d servable files: %s' % (len(registered), ', '.join(sorted(registered))))
+        rm = set(served.get('repo_missing') or [])
+        for f in missing:
+            print('  %s: %s' % (f, 'the worker already lists it as repo_missing'
+                                if f in rm else 'the worker does not name it at all'))
         return 1
     print('  OK: every repo data file is served')
     return 0

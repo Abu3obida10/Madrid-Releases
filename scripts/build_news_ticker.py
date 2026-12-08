@@ -156,16 +156,19 @@ FEEDS = [
     {'name': 'aljazeera_sport', 'name_ar': 'الجزيرة - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:aljazeera.net/sport&hl=ar&gl=EG&ceid=EG:ar',
      'lang': 'ar', 'publish': True, 'host': 'aljazeera.net', 'strip_suffix': True, 'filter_sport': True},
-    # Owner 2026-12-08 (parent): العربي الجديد is dropped, not fixed, and this is why. The URL is right: asked
-    # from an ordinary address at 06:02Z it answered 200 with 27 dated rows, and every variant of it - with a
-    # trailing slash, over http, with a query string - answered 200 too. The runner's address is what gets
-    # refused: urllib reports 301 "redirect error that would lead to an infinite redirect loop", which is the
-    # outlet bouncing our egress back to the URL it was asked for. That is not a moved feed and there is no
-    # other URL to point at, so the desk cannot be fixed from here. It failed four of the last five builds and
-    # its newest item was 21:46Z, so it was also contributing nothing. Restore this entry if the runner ever
-    # gets through again; nothing else about it needs to change.
-    # {'name': 'alaraby_sport', 'name_ar': 'العربي الجديد - رياضة',
-    #  'url': 'https://www.alaraby.co.uk/rss/sport', 'lang': 'ar', 'publish': True},
+    # Owner 2026-12-08 (parent): the desk stays in FEEDS as stale, not deleted, and the UA below is deliberate.
+    # Measured 2026-12-08 06:28Z from one address, one second, 8 UA values on the same URL:
+    #   no UA / Python-urllib/3.11 / curl/8.5.0  -> 200, 157,842 bytes, 27 dated rows
+    #   Chrome 131 full, Chrome without a version, Firefox 133, Googlebot, madrid-launcher/1 -> 403
+    # Akamai on the origin refuses browser UAs and accepts non-browser ones (the 403s carry
+    # akamai-cache-status: "Error from child"). So do not "fix" this by looking like a browser: that is the one
+    # change measured to break it. The runner's own failure is a 301 redirect loop that does not reproduce from
+    # this address with the same default UA, so the remaining variable is the runner's egress country (this
+    # address reports country-code: US). Open question for whoever can run it inside Actions.
+    # Content: newest item on the wire 2026-12-07T21:46:23Z and zero items inside the 6h display window, so the
+    # desk contributes nothing today. That is why its row reads stale, not ok and not failed.
+    {'name': 'alaraby_sport', 'name_ar': 'العربي الجديد - رياضة',
+     'url': 'https://www.alaraby.co.uk/rss/sport', 'lang': 'ar', 'publish': True},
     # الشرق الأوسط: its sport-section feed is stale (newest 26 November), the paper's own feed is live, so the
     # paper is read whole and only a row that names the sport is published.
     {'name': 'aawsat_sport', 'name_ar': 'الشرق الأوسط - رياضة',
@@ -183,6 +186,18 @@ FEEDS = [
 # a feed is read for at most this many rows a run: the desks above are mirrors of busy sites, and one of them
 # must not fill the ticker while another sits at zero.
 FEED_CAP = 30
+
+# Owner 2026-12-08 (parent): a desk taken out of FEEDS is a decision, and a decision with no record is a number
+# that quietly improves. `feeds.total` follows this list, so deleting an entry turns 14/15 into 14/14 and a
+# reader sees a repair where there was a deletion. Every desk removed from FEEDS is listed here with the date and
+# the measured reason, and it is published in the served file.
+DESKS_REMOVED = [
+    {'name': 'bbc_arabic_sport', 'name_ar': '\u0628\u064a \u0628\u064a \u0633\u064a \u0639\u0631\u0628\u064a - \u0631\u064a\u0627\u0636\u0629',
+     'decided': '2026-12-07',
+     'reason': 'the address serves the general Arabic feed, not a sport section: 23 rows and the first was a '
+               'story about oil tankers in Hormuz. With filter_sport on it published nothing run after run '
+               'while the health block said ok.'},
+]
 # Owner 2026-12-07 (parent): the cap was the limit, not the sources. Measured live: 232 unique Arabic
 # items a day from 19 of 26 channels, one every six minutes. At 40 the file reached 116 minutes
 # back; at 120 it reached 135 minutes once the six Arabic RSS desks joined, and it evicted 28 items that
@@ -1008,6 +1023,72 @@ def item_id(title):
     return hashlib.sha1(norm(title).encode('utf-8')).hexdigest()[:12]
 
 
+def _count_reason(stats, name, reason):
+    """Count a dropped item globally and per source.
+
+    The file already said how much the filter took and never said from where, so "which desk lost the 46
+    listings" could not be answered from the served file and every diagnosis needed a fresh measurement.
+    """
+    if stats is None:
+        return
+    stats.setdefault('reasons', {})
+    stats['reasons'][reason] = stats['reasons'].get(reason, 0) + 1
+    src = name or '?'
+    by_src = stats.setdefault('reasons_by_source', {}).setdefault(src, {})
+    by_src[reason] = by_src.get(reason, 0) + 1
+
+
+def display_count(log_items, name, now):
+    """How many of a desk's kept items sit inside the window the screen actually shows.
+
+    items_kept counts the build window (WINDOW_H = 24h) and the strip shows DISPLAY_MINUTES (6h), so the two
+    numbers answer different questions. Measured on 2026-12-08: kooora read items 28 with zero lines on the
+    strip, and the row looked healthy.
+    """
+    return sum(1 for l in log_items
+               if l['channel'] == name and age_minutes(l['published_at'], now) <= DISPLAY_MINUTES)
+
+
+def feed_state(h):
+    """One word per desk: ok, stale or failed.
+
+    A desk that answered the fetch but put nothing on the screen today is stale. It is not failed, because the
+    connection is fine, and it is not ok, because the row would then claim a contribution it did not make.
+    """
+    if not h:
+        return 'failed'
+    if not h.get('ok'):
+        return 'failed'
+    if h.get('stale') or not h.get('items_display'):
+        return 'stale'
+    return 'ok'
+
+
+def feed_source_row(src, h, stats=None):
+    """One served row per feed, with the two invariants the row kept breaking.
+
+    A desk with nothing on the screen has no `newest` - the old field was read before any filter, so three desks
+    served items 0 beside a newest 15 minutes old. And a desk that is switched off says off, instead of reading ok
+    beside items 0 as if it had contributed something. `newest_on_wire` keeps the unfiltered timestamp for the
+    reader who needs to tell a quiet desk from a broken one.
+    """
+    h = h or {}
+    row = {'name': src['name'], 'name_ar': src.get('name_ar'), 'url': src['url'],
+           'lang': src.get('lang'), 'publish': bool(src.get('publish', True)),
+           'ok': bool(h.get('ok')),
+           'state': 'off' if not src.get('publish', True) else feed_state(h),
+           'items': h.get('items_kept'), 'items_display': h.get('items_display'),
+           'videos_dropped': h.get('videos_dropped'), 'clips_dropped': h.get('clips_dropped'),
+           'dropped_by_reason': (stats or {}).get('reasons_by_source', {}).get(src['name'], {}),
+           'newest': h.get('newest_display') if h.get('items_display') else None,
+           'newest_on_wire': h.get('newest'),
+           'error': h.get('error')}
+    # set only when the desk needed the retry, so a normal row keeps its shape
+    if h.get('retried'):
+        row['retried'] = True
+    return row
+
+
 def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
           videos=None, stats=None):
     """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}.
@@ -1072,9 +1153,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 # without saying so looks exactly like a quiet afternoon on the screen below.
                 if clips is not None:
                     clips[name] = clips.get(name, 0) + 1
-                if stats is not None:
-                    stats.setdefault('reasons', {})
-                    stats['reasons'][reason] = stats['reasons'].get(reason, 0) + 1
+                _count_reason(stats, name, reason)
                 continue
             key = norm(title)
             if len(key) < 12 or key in seen:
@@ -1121,9 +1200,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                     raw_dropped.add(item_id(title))
                 if clips is not None:
                     clips[name] = clips.get(name, 0) + 1
-                if stats is not None:
-                    stats.setdefault('reasons', {})
-                    stats['reasons'][reason] = stats['reasons'].get(reason, 0) + 1
+                _count_reason(stats, name, reason)
                 continue
             key = norm(title)
             if len(key) < 12:
@@ -1166,21 +1243,19 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             old['title_ar'] = strip_video_tag(old['title_ar'])
         reason = clip_reason(old.get('title_ar') or '')
         if reason:
+            # name is resolved before the clips guard: the drop is counted per source whether or not a clip
+            # counter was passed, and a name read inside the guard is a name that is missing when it is not.
+            name = old.get('source') or '?'
             if clips is not None:
-                name = old.get('source') or '?'
                 clips[name] = clips.get(name, 0) + 1
-            if stats is not None:
-                stats.setdefault('reasons', {})
-                stats['reasons'][reason] = stats['reasons'].get(reason, 0) + 1
+            _count_reason(stats, name, reason)
             continue
         if (old.get('source') in strict_sources
                 and not is_sport(old.get('title_ar') or '', strict=True)):
+            name = old.get('source') or '?'
             if clips is not None:
-                name = old.get('source') or '?'
                 clips[name] = clips.get(name, 0) + 1
-            if stats is not None:
-                stats.setdefault('reasons', {})
-                stats['reasons']['not_sport'] = stats['reasons'].get('not_sport', 0) + 1
+            _count_reason(stats, name, 'not_sport')
             continue
         key = norm(old.get('title_ar') or '')
         if key and key in seen_keys:
@@ -1315,11 +1390,22 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
     channels_failed = [r['name'] for r in failed_rows if r['kind'] == 'channel']
     feeds_failed = [r['name'] for r in failed_rows if r['kind'] == 'feed']
     throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
+    stale_rows = [{'name': name, 'kind': 'feed', 'state': 'stale',
+                   'newest_on_wire': row.get('newest'), 'newest_on_screen': row.get('newest_display'),
+                   'items_kept': row.get('items_kept'), 'items_display': row.get('items_display'),
+                   'error': row.get('error')}
+                  for name, row in sorted(feed_health.items()) if row.get('stale')]
+    publishing = sum(1 for f in FEEDS if f.get('publish', True))
     return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
             'ok': not failed_rows,
             'failed': failed_rows,
+            'stale': stale_rows,
             'channels': {'read': len(per) - len(channels_failed), 'total': len(CHANNELS)},
-            'feeds': {'read': len(feed_health) - len(feeds_failed), 'total': len(FEEDS)},
+            # the denominator follows FEEDS, so it states how many of those can publish at all: 14 total with
+            # 11 publishing and 3 off by design is a different sentence from a clean 14/14.
+            'feeds': {'read': len(feed_health) - len(feeds_failed), 'total': len(FEEDS),
+                      'publishing': publishing, 'off_by_design': len(FEEDS) - publishing,
+                      'stale': len(stale_rows)},
             'throttled': throttled_feeds, 'throttle_alert': len(throttled_feeds) >= 4,
             'carried': sum(1 for it in items if it.get('carried_at')),
             # Owner 2026-12-07 (parent): what the clip filter removed this run, and the category it removed
@@ -1408,8 +1494,21 @@ def main(argv):
         per[name]['videos_dropped'] = videos.get(name, 0)
     for name in feed_health:
         feed_health[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
+        # Owner 2026-12-08 (parent): two windows, two numbers. items_kept counts the build window (24h) and the
+        # screen shows DISPLAY_MINUTES (6h), so a desk could read items 28 and put zero lines on the strip. The
+        # verdict follows items_display, and items_kept stays as the wider count it always was.
+        feed_health[name]['items_display'] = display_count(log_items, name, now)
+        # Owner 2026-12-08 (parent): a row with zero items must not carry a timestamp. `newest` is read at fetch
+        # time, before any filter, so three desks read items 0 with a newest 15 minutes old - a row that
+        # contradicts itself. newest_display is the newest line that actually survived, and it is None when the
+        # desk put nothing on the screen.
+        feed_health[name]['newest_display'] = max(
+            (l['published_at'] for l in log_items
+             if l['channel'] == name and age_minutes(l['published_at'], now) <= DISPLAY_MINUTES), default=None)
         feed_health[name]['clips_dropped'] = clips.get(name, 0)
         feed_health[name]['videos_dropped'] = videos.get(name, 0)
+        feed_health[name]['entered'] = [{'id': l['id'], 'published_at': l['published_at']}
+                                        for l in log_items if l['channel'] == name][:10]
     # Owner 2026-12-07 (parent): a source that answered with rows and published nothing said ok:true with
     # items:0, and the owner called that a lying source_health. A publishable desk that kept no item is
     # named here as failed with the reason, so the diagnostics screen shows an empty desk as empty.
@@ -1417,12 +1516,13 @@ def main(argv):
         h = feed_health.get(src['name'])
         if not h or not h.get('ok') or not src.get('publish', True):
             continue
-        if not h.get('items_kept'):
-            h['ok'] = False
-            h['empty'] = True
-            h['error'] = 'answered with %d rows and no item survived the filters' % (h.get('rows') or 0)
-        feed_health[name]['entered'] = [{'id': l['id'], 'published_at': l['published_at']}
-                                        for l in log_items if l['channel'] == name][:10]
+        if not h.get('items_display'):
+            # Owner 2026-12-08 (parent): stale, not failed. ok stays a statement about the fetch, and a desk that
+            # answered but shows nothing is named in the stale list with both counts instead of turning the
+            # gate red every quiet night - a gate that cries wolf daily stops being read.
+            h['stale'] = True
+            h['error'] = ('answered with %d rows, kept %d in %dh, none inside the %d-minute display window'
+                          % (h.get('rows') or 0, h.get('items_kept') or 0, WINDOW_H, DISPLAY_MINUTES))
     # Owner 2026-12-07: two different questions, two different fields. refreshed_at is when this build ran and it is
     # what the app reads to decide the strip is stale; newest_item_at is the newest headline and only feeds the item
     # display window. A file refreshed two minutes ago whose newest headline is three hours old is a healthy feed in a
@@ -1441,21 +1541,12 @@ def main(argv):
                 'error': v.get('error')}
                for n, v in sorted(per.items())]
     sources += []  # feeds ride in their own list: the served 'sources' array stays one row per channel
-    feed_sources = [{'name': s['name'], 'name_ar': s['name_ar'], 'url': s['url'],
-                     'lang': s.get('lang'), 'publish': bool(s.get('publish')),
-                     'ok': bool(feed_health.get(s['name'], {}).get('ok')),
-                     'items': feed_health.get(s['name'], {}).get('items_kept'),
-                     'videos_dropped': feed_health.get(s['name'], {}).get('videos_dropped'),
-                     'clips_dropped': feed_health.get(s['name'], {}).get('clips_dropped'),
-                     'newest': feed_health.get(s['name'], {}).get('newest'),
-                     'error': feed_health.get(s['name'], {}).get('error'),
-                     # set only when the desk needed the retry, so a normal row keeps its shape
-                     'retried': feed_health.get(s['name'], {}).get('retried')}
-                    for s in FEEDS]
+    feed_sources = [feed_source_row(s, feed_health.get(s['name']), stats) for s in FEEDS]
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'newest_item_at': newest,
            'max_age_minutes': DISPLAY_MINUTES,
+           'desks_removed': DESKS_REMOVED,
            'note': NOTE,
            'source_health': source_health_block(now, per, feed_health, items, clips, videos, stats),
            'sources': sources,

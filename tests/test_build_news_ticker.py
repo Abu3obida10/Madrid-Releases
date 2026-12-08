@@ -414,7 +414,13 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertFalse(h['ok'])
         self.assertEqual([(r['name'], r['kind'], r['state']) for r in h['failed']],
                          [('elwatannews', 'feed', 'empty')])
-        self.assertEqual(h['feeds'], {'read': 0, 'total': len(B.FEEDS)})
+        # Owner 2026-12-08 (parent): the denominator states how many of the list can publish at all, so a
+        # clean total never hides a desk that is off by design.
+        self.assertEqual(h['feeds']['read'], 0)
+        self.assertEqual(h['feeds']['total'], len(B.FEEDS))
+        self.assertEqual(h['feeds']['publishing'] + h['feeds']['off_by_design'], len(B.FEEDS))
+        self.assertEqual(h['feeds']['off_by_design'],
+                         sum(1 for f in B.FEEDS if not f.get('publish', True)))
 
     def test_the_only_true_ok_is_everything_reading(self):
         h = self.block({'a': {'ok': True}}, {'f': {'ok': True}})
@@ -430,6 +436,78 @@ class HealthOneVerdict(unittest.TestCase):
     def test_a_throttled_feed_is_named_a_throttle(self):
         h = self.block({}, {'kooora': {'ok': False, 'throttled': True, 'error': 'throttled: 429'}})
         self.assertEqual(h['failed'][0]['state'], 'throttled')
+
+    def test_a_desk_that_kept_nothing_on_screen_is_stale_not_failed(self):
+        # the measured shape: 28 rows kept in the 24h build window, zero lines inside the 6h display window, and
+        # the file said ok:true with items:28 while the strip carried nothing from it.
+        h = self.block({'a': {'ok': True}},
+                       {'kooora': {'ok': True, 'stale': True, 'items_kept': 28, 'items_display': 0,
+                                   'newest': '2026-12-08T03:02:26Z'}})
+        self.assertTrue(h['ok'])
+        self.assertEqual(h['failed'], [])
+        self.assertEqual([(r['name'], r['state'], r['items_kept'], r['items_display']) for r in h['stale']],
+                         [('kooora', 'stale', 28, 0)])
+        self.assertEqual(h['feeds']['stale'], 1)
+
+    def test_feed_state_says_one_of_three_words(self):
+        self.assertEqual(B.feed_state({'ok': True, 'items_display': 4}), 'ok')
+        self.assertEqual(B.feed_state({'ok': True, 'items_display': 0}), 'stale')
+        self.assertEqual(B.feed_state({'ok': True, 'stale': True, 'items_display': 4}), 'stale')
+        self.assertEqual(B.feed_state({'ok': False, 'error': 'HTTPError: 301'}), 'failed')
+        self.assertEqual(B.feed_state({}), 'failed')
+
+    def test_a_row_with_nothing_on_screen_has_no_newest(self):
+        # the measured row: kicker served items 0 beside a newest 15 minutes old, which cannot both be true
+        row = B.feed_source_row({'name': 'kicker', 'url': 'u', 'publish': True},
+                                {'ok': True, 'items_kept': 3, 'items_display': 0,
+                                 'newest': '2026-12-08T06:15:36Z'})
+        self.assertIsNone(row['newest'])
+        self.assertEqual(row['newest_on_wire'], '2026-12-08T06:15:36Z')
+        self.assertEqual(row['state'], 'stale')
+
+    def test_a_switched_off_desk_says_off_not_ok(self):
+        row = B.feed_source_row({'name': 'sky_sports', 'url': 'u', 'publish': False},
+                                {'ok': True, 'items_kept': 0, 'items_display': 0})
+        self.assertEqual(row['state'], 'off')
+        self.assertIsNone(row['newest'])
+
+    def test_a_desk_with_lines_on_screen_carries_its_newest_line(self):
+        row = B.feed_source_row({'name': 'kooora', 'url': 'u', 'publish': True},
+                                {'ok': True, 'items_kept': 28, 'items_display': 1, 'newest': 'wire',
+                                 'newest_display': '2026-12-08T03:02:26Z'})
+        self.assertEqual(row['newest'], '2026-12-08T03:02:26Z')
+        self.assertEqual(row['state'], 'ok')
+        self.assertNotIn('retried', row)
+
+    def test_display_count_uses_the_display_window_not_the_build_window(self):
+        now = B.dt.datetime(2026, 12, 8, 6, 30, tzinfo=B.dt.timezone.utc)
+        log_items = [
+            {'channel': 'kooora', 'published_at': '2026-12-08T03:02:26Z'},   # 3.5h  -> on the strip
+            {'channel': 'kooora', 'published_at': '2026-12-07T23:00:00Z'},   # 7.5h  -> built, not shown
+            {'channel': 'kooora', 'published_at': '2026-12-07T21:46:23Z'},   # 8.7h  -> built, not shown
+            {'channel': 'filgoal', 'published_at': '2026-12-08T06:00:00Z'},
+        ]
+        self.assertEqual(B.display_count(log_items, 'kooora', now), 1)
+        self.assertEqual(B.display_count(log_items, 'filgoal', now), 1)
+        self.assertEqual(B.display_count(log_items, 'nobody', now), 0)
+
+    def test_a_dropped_item_is_counted_per_source_as_well_as_globally(self):
+        # "which desk lost the 46 listings" has to be answerable from the file, not from a fresh measurement
+        stats = {}
+        B._count_reason(stats, 'kooora', 'watch')
+        B._count_reason(stats, 'kooora', 'watch')
+        B._count_reason(stats, 'filgoal', 'listing')
+        B._count_reason(stats, None, 'listing')
+        self.assertEqual(stats['reasons'], {'watch': 2, 'listing': 2})
+        self.assertEqual(stats['reasons_by_source'],
+                         {'kooora': {'watch': 2}, 'filgoal': {'listing': 1}, '?': {'listing': 1}})
+        B._count_reason(None, 'kooora', 'watch')  # a caller without a stats dict must not raise
+
+    def test_every_removed_desk_is_recorded_with_a_date_and_a_reason(self):
+        self.assertTrue(B.DESKS_REMOVED)
+        for row in B.DESKS_REMOVED:
+            self.assertTrue(row['name'] and row['decided'] and row['reason'])
+            self.assertNotIn(row['name'], [f['name'] for f in B.FEEDS])
 
     def test_the_two_booleans_and_the_flat_counts_are_gone(self):
         h = self.block({}, {})
@@ -713,10 +791,15 @@ class GeneralDeskSignal(unittest.TestCase):
     def test_a_match_report_carries_its_own_signal(self):
         self.assertTrue(B.is_sport('الحكم يلغي هدفا قاتلا في الوقت بدل الضائع', strict=True))
 
-    def test_the_desk_that_redirects_in_a_loop_is_dropped(self):
-        # العربي الجديد answers 200 from an ordinary address and 301-loops from the runner's, four builds in
-        # five. There is no other URL to point at, so the desk is out rather than noisy.
-        self.assertNotIn('alaraby_sport', [f['name'] for f in B.FEEDS])
+    def test_the_desk_that_refuses_browser_uas_is_kept_and_its_ua_is_deliberate(self):
+        # Owner 2026-12-08 (parent): measured from one address in one second on the same URL - no UA,
+        # Python-urllib and curl get 200 with 27 dated rows, and Chrome, Firefox, Googlebot and
+        # madrid-launcher/1 get 403. The UA is not the fault and changing it to look like a browser is the one
+        # change measured to break the desk, so the entry stays and its row reads stale rather than gone.
+        names = [f['name'] for f in B.FEEDS]
+        self.assertIn('alaraby_sport', names)
+        self.assertIn('bbc_arabic_sport', [r['name'] for r in B.DESKS_REMOVED])
+        self.assertNotIn('bbc_arabic_sport', names)
 
 
 class FeedDateFormats(unittest.TestCase):

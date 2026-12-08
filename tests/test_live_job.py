@@ -245,3 +245,61 @@ class TeamPairKey(unittest.TestCase):
         ticks = json.load(open(os.path.join(self.d, 'live_ticks.json')))
         e = ticks['matches']['2026-12-01|10:00|ys:101747|ys:205190']
         self.assertEqual((e['status'], e['home_goals'], e['away_goals']), ('LIVE', 1, 0))
+
+
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures')
+
+
+def saved(name):
+    with open(os.path.join(FIXTURES, name), encoding='utf-8') as f:
+        return f.read()
+
+
+class SavedPages(unittest.TestCase):
+    """Owner 2026-12-08 (parent): one saved page per state, read from the repo, so the reader cannot go blind again.
+
+    The pages under tests/fixtures/ys_match_* are the real pages as served on 2026-12-08: a finished match, a
+    match live at 25 minutes, and one decided on penalties. They are saved because the defect was a shape the
+    old reader had never seen: the finished page prints its score with no id, so `id="home-score-<mid>"` found
+    nothing and the row kept saying not_started with no score.
+    """
+
+    def test_finished_page_prints_its_score_and_its_state(self):
+        p = L.parse(saved('ys_match_18883390_finished.html'), '18883390')
+        self.assertEqual((p['score_home'], p['score_away']), ('1', '0'))
+        self.assertEqual(p['status_code'], '4')
+        self.assertEqual(p['status_text'], '\u0627\u0646\u062a\u0647\u062a \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629')
+        self.assertEqual(L.status_of(p, L.parse_iso(p['start_utc']), dt.datetime(2026, 12, 8, 14, 30, tzinfo=dt.timezone.utc)), 'finished')
+
+    def test_live_page_keeps_its_score_and_says_live(self):
+        p = L.parse(saved('ys_match_77093782_live.html'), '77093782')
+        self.assertEqual((p['score_home'], p['score_away']), ('0', '0'))
+        self.assertEqual(p['status_code'], '1')
+        self.assertEqual(L.status_of(p, L.parse_iso(p['start_utc']), dt.datetime(2026, 12, 8, 14, 30, tzinfo=dt.timezone.utc)), 'live')
+
+    def test_shootout_keeps_the_penalties_apart_from_the_score(self):
+        p = L.parse(saved('ys_match_6844532_shootout.html'), '6844532')
+        self.assertEqual((p['score_home'], p['score_away']), ('2', '2'))
+        self.assertEqual((p.get('pen_home'), p.get('pen_away')), ('5', '6'))
+        self.assertEqual(L.status_of(p, L.parse_iso(p['start_utc']), dt.datetime(2026, 12, 8, 14, 30, tzinfo=dt.timezone.utc)), 'finished')
+
+    def test_the_pages_own_code_carries_the_state_when_no_words_are_printed(self):
+        for code, want in (('0', 'not_started'), ('14', 'postponed')):
+            p = L.parse('<input id="match_status" hidden type="text" value="%s">' % code, '5781825')
+            self.assertIsNone(p['score_home'])
+            self.assertEqual(L.status_of(p, None, NOW), want)
+
+    def test_a_score_is_not_a_status(self):
+        p = L.parse('<div class="main-result"><b>2</b><span></span><b>1</b></div>', '9')
+        self.assertEqual((p['score_home'], p['score_away']), ('2', '1'))
+        start = dt.datetime(2026, 12, 1, 10, tzinfo=dt.timezone.utc)
+        self.assertEqual(L.status_of(p, start, NOW), 'live')
+        self.assertEqual(L.status_of(p, start, start + dt.timedelta(hours=4)), 'finished')
+
+    def test_two_signals_that_disagree_write_no_score(self):
+        h = ('<title>\u0646\u062a\u064a\u062c\u0629 \u0645\u0628\u0627\u0631\u0627\u0629 \u0623 \u0648 \u0628 3-1 | \u0628\u0637\u0648\u0644\u0629</title>'
+             '<div class="main-result"><b>2</b><span>\u0627\u0646\u062a\u0647\u062a \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629</span><b>1</b></div>')
+        p = L.parse(h, '9')
+        self.assertIsNone(p['score_home'])
+        self.assertIsNone(p['score_away'])
+        self.assertEqual(p['score_disagreement'], {'page': ['2', '1'], 'title': ['3', '1']})

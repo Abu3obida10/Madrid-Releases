@@ -103,13 +103,70 @@ def match_id_of(url, fallback):
     return m.group(1) if m else fallback
 
 
+def result_block(h, cls):
+    """The page's result block for one class, cut where the next block starts.
+
+    Owner 2026-12-08 (parent): the page prints the same result in two shapes, and only one of them carries ids.
+    A finished match prints `<div class="main-result"><b>1</b><span>انتهت المباراة</span><b>0</b></div>` with no
+    id at all, so reading `id="home-score-<mid>"` alone found nothing on every finished page and the row kept
+    saying not_started with no score. A live match prints `<b id="home-score-<mid>">`. The block is cut at the
+    next team/result block because a non-greedy `</div>` stops early on the live shape, which nests a div.
+    """
+    i = h.find('class="%s"' % cls)
+    if i < 0:
+        return None
+    j = len(h)
+    for stop in ('class="left-team', 'class="right-team', 'class="other-result"'):
+        k = h.find(stop, i + 10)
+        if k >= 0:
+            j = min(j, k)
+    return h[i:j]
+
+
+def block_numbers(block):
+    """The two numbers a result block prints, in order, as text ('' never matches a number)."""
+    return [T(x) for x in re.findall(r'<b[^>]*>\s*(\d+)\s*</b>', block or '', re.S)]
+
+
+def block_status_text(block):
+    """The block's own status words: «انتهت المباراة» on a finished page, «الشوط الأول» on a live one."""
+    for m in re.finditer(r'<span[^>]*>(.*?)</span>', block or '', re.S):
+        t = T(m.group(1))
+        if t and re.search(r'[\u0600-\u06FF]', t):
+            return t
+    return ''
+
+
+def title_score(h):
+    """The score the page's own title/description states, as a last signal behind the visible block."""
+    m = re.search(r'<title>[^<]*?(\d+)\s*-\s*(\d+)[^<]*</title>', h, re.S) or \
+        re.search(r'<meta name="description"[^>]*content="[^"]*?\u0628\u0646\u062a\u064a\u062c\u0629\s*(\d+)\s*-\s*(\d+)', h)
+    return (m.group(1), m.group(2)) if m else None
+
+
 def parse(h, mid):
     g = lambda p, f=re.S: (re.search(p, h, f) or [None, None])[1]
     r = {}
     r['start_utc'] = g(r'"startDate":"([^"]+)"')
-    r['score_home'] = g(r'id="home-score-%s"[^>]*>(\d+)<' % mid)
-    r['score_away'] = g(r'id="away-score-%s"[^>]*>(\d+)<' % mid)
-    r['status_text'] = T(g(r'id="between-time-%s"[^>]*>(.*?)</span>' % mid) or g(r'id="match-detail-status-end-%s"[^>]*>(.*?)</span>' % mid) or '')
+    # the visible score first: the result block prints it in both shapes
+    main = result_block(h, 'main-result')
+    nums = block_numbers(main)
+    r['score_home'] = nums[0] if len(nums) >= 2 else g(r'id="home-score-%s"[^>]*>(\d+)<' % mid)
+    r['score_away'] = nums[1] if len(nums) >= 2 else g(r'id="away-score-%s"[^>]*>(\d+)<' % mid)
+    # then the title/description; a disagreement is recorded and no score is written, never one side picked
+    ts = title_score(h)
+    if r['score_home'] is not None and ts and (r['score_home'], r['score_away']) != ts:
+        r['score_disagreement'] = {'page': [r['score_home'], r['score_away']], 'title': [ts[0], ts[1]]}
+        r['score_home'] = r['score_away'] = None
+    elif r['score_home'] is None and ts:
+        r['score_home'], r['score_away'] = ts
+    # the penalties are a second result, not the score: kept apart so 2-2 never becomes 7-8
+    other = result_block(h, 'other-result')
+    pn = block_numbers(other)
+    if len(pn) >= 2 and '\u062a\u0631\u062c\u064a\u062d' in (other or ''):
+        r['pen_home'], r['pen_away'] = pn[0], pn[1]
+    r['status_code'] = g(r'id="match_status"[^>]*value="(\d+)"')
+    r['status_text'] = block_status_text(main) or T(g(r'id="between-time-%s"[^>]*>(.*?)</span>' % mid) or g(r'id="match-detail-status-end-%s"[^>]*>(.*?)</span>' % mid) or '')
     r['stadium_ar'] = T(g(r'<div class="title">ملعب المباراة</div>\s*<div class="content"><a[^>]*>(.*?)</a>') or '') or None
     r['referee_ar'] = T(g(r'class="match-info-referees__name"[^>]*>(.*?)</a>') or '') or None
     r['league_ar'] = T(g(r'<div class="title">البطولة</div>\s*<div class="content"><a[^>]*>(.*?)</a>') or '') or None
@@ -117,18 +174,30 @@ def parse(h, mid):
     return r
 
 
+# The page's own hidden status code, read off five pages of different states on 2026-12-08:
+# 0 not started, 1 live, 4 finished, 14 postponed. Any other code is not mapped here and falls through to the
+# clock, so an unseen code cannot label a match on its own.
+RESULT_CODE_STATUS = {'0': 'not_started', '1': 'live', '4': 'finished', '14': 'postponed'}
+
+
 def status_of(p, start, now):
-    """not_started | live | finished from what the page prints; null scores while before kickoff = not_started."""
+    """not_started | live | finished | postponed from what the page says, never from whether a score exists.
+
+    Owner 2026-12-08 (parent): a score is not a status. The words first, then the page's own code, then the
+    clock, so a finished page that prints 1-0 can no longer be read as not_started and a postponed one is not
+    mistaken for a match that has not kicked off yet.
+    """
     txt = p.get('status_text') or ''
-    sh = p.get('score_home')
     if any(w in txt for w in FINISHED):
         return 'finished'
     if any(w in txt for w in LIVE):
         return 'live'
-    if sh is None or (start and now < start):
+    code = RESULT_CODE_STATUS.get(str(p.get('status_code') or ''))
+    if code:
+        return code
+    if start is None or now < start:
         return 'not_started'
-    # a score with no recognised text: live inside the usual match length, finished after it
-    return 'live' if (start and now < start + dt.timedelta(minutes=165)) else 'finished'
+    return 'live' if now < start + dt.timedelta(minutes=165) else 'finished'
 
 
 def to_int(v):

@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T14:01:48Z",
+ "updated_at": "2026-12-08T14:04:35Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -57884,25 +57884,31 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T13:58:06Z",
+   "read_at_utc": "2026-12-08T14:04:34Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
-   "scorers": {
-    "home": [],
-    "away": []
+   "score": {
+    "home": 1,
+    "away": 0,
+    "source": "ysscores",
+    "side_basis": "page_side_order",
+    "as_of": "2026-12-08T14:04:34Z",
+    "verified_url": "https://www.ysscores.com/ar/match/18883390/x",
+    "verified_at": "2026-12-08T14:04:34Z",
+    "ticks_agree": null
    },
+   "score_away": 0,
+   "score_home": 1,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
-   "source_url": "https://www.ysscores.com/ar/match/18883390/Naft-Al-Basra-SC-vs-Al-Nasiriyah-FC",
+   "source_url": "https://www.ysscores.com/ar/match/18883390/x",
    "stadium_ar": "ملعب المدينة الرياضية C",
-   "state": "single_source_ys",
+   "state": "single_source_ysscores",
    "stats": null,
    "stats_gap": null,
-   "status": null,
+   "status": "finished",
    "status_note": "delayed",
    "status_raw": null,
    "team_id_note": null,
@@ -57916,10 +57922,10 @@
    "channel_state": "no_broadcaster_named",
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
-   "score_read_before_end": null,
-   "score_source_state": null,
-   "kickoff_slot_state": "no_table",
+   "score_read_minutes": 185,
+   "score_read_before_end": false,
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "listing_read",
    "commentator_absent_reason": "outside_the_34",
    "kickoff_sources": [
@@ -57936,11 +57942,11 @@
     }
    ],
    "kickoff_source_read_at": "2026-12-07T11:47:15Z",
-   "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
-   }
+   },
+   "goals_state": "missing"
   },
   {
    "alias_patch": null,
@@ -57986,25 +57992,31 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T13:58:08Z",
+   "read_at_utc": "2026-12-08T14:04:34Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
-   "scorers": {
-    "home": [],
-    "away": []
+   "score": {
+    "home": 0,
+    "away": 0,
+    "source": "ysscores",
+    "side_basis": "page_side_order",
+    "as_of": "2026-12-08T14:04:34Z",
+    "verified_url": "https://www.ysscores.com/ar/match/85853254/x",
+    "verified_at": "2026-12-08T14:04:34Z",
+    "ticks_agree": null
    },
+   "score_away": 0,
+   "score_home": 0,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
-   "source_url": "https://www.ysscores.com/ar/match/85853254/Amanat-Baghdad-vs-Al-Ramadi-SC",
+   "source_url": "https://www.ysscores.com/ar/match/85853254/x",
    "stadium_ar": "استاد نادي أمانة بغداد",
-   "state": "single_source_ys",
+   "state": "single_source_ysscores",
    "stats": null,
    "stats_gap": null,
-   "status": null,
+   "status": "finished",
    "status_note": "delayed",
    "status_raw": null,
    "team_id_note": null,
@@ -58018,10 +58030,10 @@
    "channel_state": "no_broadcaster_named",
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
-   "score_read_before_end": null,
-   "score_source_state": null,
-   "kickoff_slot_state": "no_table",
+   "score_read_minutes": 185,
+   "score_read_before_end": false,
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "listing_read",
    "commentator_absent_reason": "outside_the_34",
    "kickoff_sources": [
@@ -58038,11 +58050,11 @@
     }
    ],
    "kickoff_source_read_at": "2026-12-07T11:47:15Z",
-   "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
-   }
+   },
+   "goals_state": "zero_zero"
   },
   {
    "alias_patch": null,
@@ -58088,25 +58100,31 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T13:58:10Z",
+   "read_at_utc": "2026-12-08T14:04:34Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
-   "scorers": {
-    "home": [],
-    "away": []
+   "score": {
+    "home": 0,
+    "away": 3,
+    "source": "ysscores",
+    "side_basis": "page_side_order",
+    "as_of": "2026-12-08T14:04:34Z",
+    "verified_url": "https://www.ysscores.com/ar/match/94293153/x",
+    "verified_at": "2026-12-08T14:04:34Z",
+    "ticks_agree": null
    },
+   "score_away": 3,
+   "score_home": 0,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
-   "source_url": "https://www.ysscores.com/ar/match/94293153/Al-Qasim-SC-vs-Al-Jaish-SC-(Iraq)",
+   "source_url": "https://www.ysscores.com/ar/match/94293153/x",
    "stadium_ar": "استاد الكفل الأولمبي",
-   "state": "single_source_ys",
+   "state": "single_source_ysscores",
    "stats": null,
    "stats_gap": null,
-   "status": null,
+   "status": "finished",
    "status_note": "delayed",
    "status_raw": null,
    "team_id_note": null,
@@ -58120,10 +58138,10 @@
    "channel_state": "no_broadcaster_named",
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
-   "score_read_before_end": null,
-   "score_source_state": null,
-   "kickoff_slot_state": "no_table",
+   "score_read_minutes": 185,
+   "score_read_before_end": false,
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "listing_read",
    "commentator_absent_reason": "outside_the_34",
    "kickoff_sources": [
@@ -58140,7 +58158,6 @@
     }
    ],
    "kickoff_source_read_at": "2026-12-07T11:47:15Z",
-   "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
    "away_ar_qualified_from": "الجيش",
    "away_ar_qualified_reason": "the club page prints this qualified name (العراق)",
    "name_correction_notes": [
@@ -58155,7 +58172,8 @@
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
-   }
+   },
+   "goals_state": "missing"
   },
   {
    "alias_patch": null,
@@ -58201,25 +58219,31 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T13:58:12Z",
+   "read_at_utc": "2026-12-08T14:04:34Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
-   "scorers": {
-    "home": [],
-    "away": []
+   "score": {
+    "home": 0,
+    "away": 1,
+    "source": "ysscores",
+    "side_basis": "page_side_order",
+    "as_of": "2026-12-08T14:04:34Z",
+    "verified_url": "https://www.ysscores.com/ar/match/26297036/x",
+    "verified_at": "2026-12-08T14:04:34Z",
+    "ticks_agree": null
    },
+   "score_away": 1,
+   "score_home": 0,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
-   "source_url": "https://www.ysscores.com/ar/match/26297036/Al-Kadhimiya-SC-vs-Peshmerga-Sulaymaniya-SC",
+   "source_url": "https://www.ysscores.com/ar/match/26297036/x",
    "stadium_ar": "استاد الكاظمية",
-   "state": "single_source_ys",
+   "state": "single_source_ysscores",
    "stats": null,
    "stats_gap": null,
-   "status": null,
+   "status": "finished",
    "status_note": "delayed",
    "status_raw": null,
    "team_id_note": null,
@@ -58233,10 +58257,10 @@
    "channel_state": "no_broadcaster_named",
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
-   "score_read_before_end": null,
-   "score_source_state": null,
-   "kickoff_slot_state": "no_table",
+   "score_read_minutes": 185,
+   "score_read_before_end": false,
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "listing_read",
    "commentator_absent_reason": "outside_the_34",
    "kickoff_sources": [
@@ -58253,11 +58277,11 @@
     }
    ],
    "kickoff_source_read_at": "2026-12-07T11:47:15Z",
-   "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
-   }
+   },
+   "goals_state": "missing"
   },
   {
    "alias_patch": null,
@@ -58303,25 +58327,31 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T13:58:15Z",
+   "read_at_utc": "2026-12-08T14:04:34Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
-   "scorers": {
-    "home": [],
-    "away": []
+   "score": {
+    "home": 1,
+    "away": 1,
+    "source": "ysscores",
+    "side_basis": "page_side_order",
+    "as_of": "2026-12-08T14:04:34Z",
+    "verified_url": "https://www.ysscores.com/ar/match/56124906/x",
+    "verified_at": "2026-12-08T14:04:34Z",
+    "ticks_agree": null
    },
+   "score_away": 1,
+   "score_home": 1,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
-   "source_url": "https://www.ysscores.com/ar/match/56124906/Al-Hashd-Al-Shaabi-vs-Al-Najaf-FC",
+   "source_url": "https://www.ysscores.com/ar/match/56124906/x",
    "stadium_ar": "ملعب النفط",
-   "state": "single_source_ys",
+   "state": "single_source_ysscores",
    "stats": null,
    "stats_gap": null,
-   "status": null,
+   "status": "finished",
    "status_note": "delayed",
    "status_raw": null,
    "team_id_note": null,
@@ -58335,10 +58365,10 @@
    "channel_state": "no_broadcaster_named",
    "channel_state_note_ar": "لم يذكر أي مصدر ناقلاً لهذه المباراة",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
-   "score_read_before_end": null,
-   "score_source_state": null,
-   "kickoff_slot_state": "no_table",
+   "score_read_minutes": 185,
+   "score_read_before_end": false,
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "listing_read",
    "commentator_absent_reason": "outside_the_34",
    "kickoff_sources": [
@@ -58355,11 +58385,11 @@
     }
    ],
    "kickoff_source_read_at": "2026-12-07T11:47:15Z",
-   "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
-   }
+   },
+   "goals_state": "missing"
   },
   {
    "alias_patch": null,
@@ -143797,10 +143827,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T14:01:48Z",
+ "updated": "2026-12-08T14:04:35Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T14:01:48Z",
+  "decided_at": "2026-12-08T14:04:35Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,

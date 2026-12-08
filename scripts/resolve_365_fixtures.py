@@ -335,6 +335,50 @@ def kickoff_of(rec):
     return None, None
 
 
+CROSSWALK = 'ys_365_crosswalk.json'
+_CW = {}
+
+
+def crosswalk_map():
+    """ys team id -> the 365 competitor id the crosswalk proved, and nothing for an id it proved two of.
+
+    Owner 2026-12-08 (parent 16:41): a club's Arabic spelling is not an identity, and the name gate refused games
+    the competition page was already carrying ("سيلتا فيغو" against 365's "سيلتا فيجو"). The crosswalk is the
+    identity: ys team id -> 365 competitor id, built from pairs whose names matched exactly one competitor at a
+    kickoff within a minute and never conflicted. An id the crosswalk maps to two competitors proves neither, so
+    it maps to nothing and the fixture stays unresolved instead of being guessed.
+    """
+    if _CW:
+        return _CW
+    pairs = []
+    try:
+        with open(os.path.join(ROOT, CROSSWALK), encoding='utf-8') as f:
+            pairs = (json.load(f) or {}).get('pairs') or []
+    except (OSError, ValueError):
+        pairs = []
+    for p in pairs:
+        if not isinstance(p, dict):
+            continue
+        ys = str(p.get('ys_id') or '')
+        c365 = str(p.get('c365') or '')
+        if not ys or not c365.isdigit():
+            continue
+        if ys in _CW and _CW[ys] != c365:
+            _CW[ys] = None
+            continue
+        _CW.setdefault(ys, c365)
+    return _CW
+
+
+def crosswalk_competitors(rec):
+    """The two 365 competitor ids this fixture's own team ids map to, or (None, None)."""
+    cw = crosswalk_map()
+    home, away = rec.get('home_team_id'), rec.get('away_team_id')
+    if not home or not away:
+        return None, None
+    return cw.get('ys:%s' % home), cw.get('ys:%s' % away)
+
+
 def match_one(rec, cid, via, cerr, games, gerr):
     mk = rec['match_key']
     out = {'match_key': mk, 'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
@@ -349,6 +393,38 @@ def match_one(rec, cid, via, cerr, games, gerr):
         return out
     if kick_from != 'kickoff_utc':
         out['kickoff_from'] = kick_from
+    cw_home, cw_away = crosswalk_competitors(rec)
+    if cw_home and cw_away:
+        hits = []
+        for g in games:
+            gs = to_utc(g.get('startTime') or '')
+            if not gs or abs((gs - kick).total_seconds()) > KICKOFF_SLACK:
+                continue
+            gh = str((g.get('homeCompetitor') or {}).get('id') or '')
+            ga = str((g.get('awayCompetitor') or {}).get('id') or '')
+            if gh == cw_home and ga == cw_away:
+                hits.append((g, int(abs((gs - kick).total_seconds()))))
+        if len(hits) == 1:
+            g, delta = hits[0]
+            out.update({'state': 'resolved', 'game_365_id': g.get('id'),
+                        'via': 'crosswalk (ys team id -> 365 competitor id) at the fixture kickoff',
+                        'identity': 'crosswalk',
+                        'identity_ids': {'ys_home': rec.get('home_team_id'),
+                                         'ys_away': rec.get('away_team_id'),
+                                         'competitor_365_home': cw_home,
+                                         'competitor_365_away': cw_away},
+                        'evidence': {'home_365': (g.get('homeCompetitor') or {}).get('name'),
+                                     'away_365': (g.get('awayCompetitor') or {}).get('name'),
+                                     'kickoff_delta_s': delta}})
+            if cid:
+                out['competition_365_id'] = cid
+            return out
+        if len(hits) > 1:
+            out.update({'state': 'ambiguous', 'identity': 'crosswalk',
+                        'candidates': [{'game_365_id': g.get('id'), 'kickoff_delta_s': d} for g, d in hits[:4]]})
+            if cid:
+                out['competition_365_id'] = cid
+            return out
     cands = []
     for g in games:
         gs = to_utc(g.get('startTime') or '')

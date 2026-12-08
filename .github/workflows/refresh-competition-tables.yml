@@ -58,6 +58,18 @@ jobs:
             echo "$f last committed $(( AGE / 60 )) minute(s) ago"
             if [ "$OLDEST" -eq 0 ] || [ "$AGE" -gt "$OLDEST" ]; then OLDEST=$AGE; fi
           done
+          # 2026-12-08 (parent): the commit date is not the read date. At 08:30Z a commit re-saved the standings with
+          # the source read still at 03:58-04:00Z, so "committed 22 minutes ago" skipped every run for hours while
+          # the file said it had last read its source 4.9 hours earlier. The age that matters is the newest
+          # fetched_at inside the standings; it is read from the bytes, and the oldest of the two ages decides.
+          CA=$(python3 -c "import json,datetime as D;d=json.load(open('competition_standings.json'));v=[c.get('fetched_at') for c in (d.get('competitions') or {}).values() if isinstance(c,dict) and c.get('fetched_at')];t=max(D.datetime.strptime(x,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=D.timezone.utc) for x in v);print(int((D.datetime.now(D.timezone.utc)-t).total_seconds()))" 2>/dev/null || true)
+          if [ -n "$CA" ]; then
+            echo "competition_standings.json: newest source read $(( CA / 60 )) minute(s) ago"
+            if [ "$CA" -gt "$OLDEST" ]; then OLDEST=$CA; fi
+          else
+            echo "competition_standings.json: source read time unreadable, build will run"
+            OLDEST=2400
+          fi
           if [ "$OLDEST" -lt 2400 ]; then
             echo "skip=1" >> "$GITHUB_OUTPUT"
           else

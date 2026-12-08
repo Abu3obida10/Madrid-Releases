@@ -1,25 +1,24 @@
 {
  "schema": 1,
- "generated_at": "2026-12-08T12:13:34Z",
- "commit": "4fcf27330e9e07b4b81c55f1e30ca76ae8be46e3",
+ "generated_at": "2026-12-08T12:19:49Z",
+ "commit": "bf4490e47b8f654431b398c3de7af34759a38777",
  "ref": "main",
- "ok": false,
+ "ok": true,
  "summary": {
   "files": 18,
-  "files_ok": 11,
-  "files_failed": 7,
+  "files_ok": 12,
+  "files_failed": 6,
   "files_absent": 0,
-  "errors": 13,
+  "errors": 12,
   "warnings": 24,
   "regressions": 0,
   "reports": 22,
-  "blocking": 8,
+  "blocking": 0,
   "reporting": 217,
   "unclassified": []
  },
  "reasons": [
-  "competition_scorers.json: ok_but_empty - 8 (a record says status ok and carries no scorer or assist row)",
-  "match_center.json: placeholder - 22 (placeholder string where a value belongs)",
+  "match_center.json: placeholder - 23 (placeholder string where a value belongs)",
   "match_center.json: photo - 3 (player photo is not a real http(s) URL or null)",
   "match_stats.json: stats_kickoff_not_the_centre_kickoff - 3 (match_stats kickoff differs from match_center for the same key)",
   "news.json: dash - 1 (em/en dash used as a value in a rendered field)",
@@ -28,28 +27,20 @@
   "expected_lineups.json: empty_string - 1 (empty string instead of null)",
   "match_details/index.json: field_dropped - 47 (a field the previous build published is gone and the row does not account for it (it needs a state that is not an unknown one, and a written reason), by field: referee.country 1 (2026-12-07|16:00|ys:101919|ys:101904: no state recorded) | referee.name_latin 2 (2026-12-07|13:40|ys:150414|ys:1523706: no state recorded; 2026-12-07|20:00|ys:10251|ys:8548: no state recorded) | status_365.status_id 8 (2026-12-05|14:15|ys:101662|ys:191820: no state recorded; 2026-12-05|16:30|ys:101661|ys:1298364: no state recorded) | status_365.value 8 (2026-12-05|14:15|ys:101662|ys:191820: no state recorded; 2026-12-05|16:30|ys:101661|ys:1298364: no state recorded) | venue.capacity 3 (2026-12-07|13:00|ys:78792|ys:74659: no state recorded; 2026-12-07|14:00|ys:5936|ys:5977: no state recorded) | venue.country_code 5 (2026-12-07|18:15|ys:101895|ys:101656: no state recorded; 2026-12-07|13:00|ys:78792|ys:74659: no state recorded) | venue.name_ar 1 (2026-12-07|14:30|ys:272869|ys:6354: no state recorded) | venue.name_latin 5 (2026-12-07|18:15|ys:101614|ys:102145: no state recorded; 2026-12-07|19:30|ys:4096|ys:9819: no state recorded) | venue.source_kind 5 (2026-12-07|18:15|ys:101614|ys:102145: no state recorded; 2026-12-07|19:30|ys:4096|ys:9819: no state recorded) | written_at 9 (2026-12-07|20:00|ys:8302|ys:9864: no state recorded; 2026-12-08|16:00|ys:101688|ys:101759: no state recorded))",
   "match_details/index.json: shadowed_but_served - 6 (file(s) carry shadowed_by and their own key is still one the app can reach: the losing key is being served while the file says it lost)",
+  "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-08T11:34:08Z and match_center.json says 2026-12-08T12:16:25Z, so the index is 42 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)",
   "match_details/index.json: key_matches_content - 1 (per-match file(s) whose key claims one kickoff and whose kickoff_utc claims another: the file contradicts itself (1 file(s) across 1 key(s)))",
-  "competition_scorers.json: scorer_rank_sequence - 2 (rank is not 1..n by value (ties share a rank))",
   "match_scorers.json: photo - 3 (player photo is not a real http(s) URL or null)",
   "match_details/index.json: live_fixture_field_dropped - 44 (طلائع الجيش x وادي دجلة lost absent_dropped.referee.name_latin (kickoff 2026-12-08T15:00Z); البنك الأهلي x الجونة lost absent_dropped.referee.name_latin (kickoff 2026-12-08T15:00Z); الغرافة x النصر السعودي lost absent_dropped.referee.name_latin (kickoff 2026-12-08T16:00Z); سيراميكا كليوباترا x المقاولون العرب lost absent_dropped.referee.name_latin (kickoff 2026-12-08T18:00Z); ميلوول x شيفيلد يوناي)",
   "match_details/index.json: match_details_baseline - match_details baseline: 219 drop(s) - 44 live, 12 upcoming, 163 finished, 0 unknown; 41 new entr(ies); result fail"
  ],
  "reason_fields": [
   {
-   "file": "competition_scorers.json",
-   "check": "ok_but_empty",
-   "count": 8,
-   "blocking": true,
-   "detail": "a record says status ok and carries no scorer or assist row",
-   "text": "competition_scorers.json: ok_but_empty - 8 (a record says status ok and carries no scorer or assist row)"
-  },
-  {
    "file": "match_center.json",
    "check": "placeholder",
-   "count": 22,
+   "count": 23,
    "blocking": false,
    "detail": "placeholder string where a value belongs",
-   "text": "match_center.json: placeholder - 22 (placeholder string where a value belongs)"
+   "text": "match_center.json: placeholder - 23 (placeholder string where a value belongs)"
   },
   {
    "file": "match_center.json",
@@ -117,19 +108,19 @@
   },
   {
    "file": "match_details/index.json",
+   "check": "details_index_behind_centre",
+   "count": 1,
+   "blocking": false,
+   "detail": "the details index says 2026-12-08T11:34:08Z and match_center.json says 2026-12-08T12:16:25Z, so the index is 42 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
+   "text": "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-08T11:34:08Z and match_center.json says 2026-12-08T12:16:25Z, so the index is 42 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)"
+  },
+  {
+   "file": "match_details/index.json",
    "check": "key_matches_content",
    "count": 1,
    "blocking": false,
    "detail": "per-match file(s) whose key claims one kickoff and whose kickoff_utc claims another: the file contradicts itself (1 file(s) across 1 key(s))",
    "text": "match_details/index.json: key_matches_content - 1 (per-match file(s) whose key claims one kickoff and whose kickoff_utc claims another: the file contradicts itself (1 file(s) across 1 key(s)))"
-  },
-  {
-   "file": "competition_scorers.json",
-   "check": "scorer_rank_sequence",
-   "count": 2,
-   "blocking": false,
-   "detail": "rank is not 1..n by value (ties share a rank)",
-   "text": "competition_scorers.json: scorer_rank_sequence - 2 (rank is not 1..n by value (ties share a rank))"
   },
   {
    "file": "match_scorers.json",
@@ -160,7 +151,7 @@
  "reports": [
   {
    "check": "crest_inventory_grew",
-   "detail": "10 team id(s) are new to the file with no crest yet (101643, 101646, 1034621, 1087313); 0 missing crest(s) resolved",
+   "detail": "12 team id(s) are new to the file with no crest yet (101643, 101646, 1017726, 1034621); 0 missing crest(s) resolved",
    "file": "match_center.json"
   },
   {
@@ -185,17 +176,17 @@
   },
   {
    "check": "field_lost_folded",
-   "detail": "scorers carried by 45 -> 36: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more)), so no row left the file",
+   "detail": "scorers carried by 45 -> 39: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, الدوري الدنماركي الممتاز, الدوري الكرواتي - الدرجة الأولى, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا (+5 more)), so no row left the file",
    "file": "competition_scorers.json"
   },
   {
    "check": "field_lost_folded",
-   "detail": "assists carried by 45 -> 36: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more)), so no row left the file",
+   "detail": "assists carried by 45 -> 39: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, الدوري الدنماركي الممتاز, الدوري الكرواتي - الدرجة الأولى, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا (+5 more)), so no row left the file",
    "file": "competition_scorers.json"
   },
   {
    "check": "field_lost_folded",
-   "detail": "names_ar carried by 44 -> 35: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, تشامبيونز شيب, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا, دوري روشن السعودي (+3 more)), so no row left the file",
+   "detail": "names_ar carried by 44 -> 39: the row(s) that no longer carry it were folded into the entry that publishes their rows (CAF Confederation Cup, الدوري الإنجليزي | الدرجة الأولى, الدوري الدنماركي الممتاز, الدوري الكرواتي - الدرجة الأولى, تصفيات كأس الأمم الأفريقية, دوري أبطال إفريقيا (+5 more)), so no row left the file",
    "file": "competition_scorers.json"
   },
   {
@@ -3936,35 +3927,35 @@
   "match_center.json": {
    "file": "match_center.json",
    "status": "fail",
-   "records": 386,
+   "records": 387,
    "complete": 364,
-   "partial": 22,
+   "partial": 23,
    "empty": 0,
    "fields": {
     "channel_ar": {
-     "present": 277,
-     "ratio": 0.7176
+     "present": 278,
+     "ratio": 0.7183
     },
     "score_home": {
      "present": 364,
-     "ratio": 0.943
+     "ratio": 0.9406
     },
     "scorers": {
-     "present": 367,
-     "ratio": 0.9508
+     "present": 368,
+     "ratio": 0.9509
     }
    },
    "metrics": {
     "past_match_without_score": {
-     "count": 7,
-     "ratio": 0.0189,
+     "count": 8,
+     "ratio": 0.0215,
      "detail": "kickoff has passed and the row carries no score",
      "rows": [
       "2026-12-06|13:30|ys:90073|ys:149599",
       "2026-12-07|13:00|ys:56022114|ys:28835706",
+      "2026-12-08|12:15|ys:150413|ys:1017726",
       "2026-12-08|11:00|ys:101646|ys:1034621",
-      "2026-12-08|11:00|ys:165215|ys:4654618",
-      "2026-12-08|11:00|ys:1087313|ys:41311812"
+      "2026-12-08|11:00|ys:165215|ys:4654618"
      ]
     },
     "status_stale": {
@@ -3975,7 +3966,7 @@
     },
     "past_match_without_channel": {
      "count": 95,
-     "ratio": 0.2561,
+     "ratio": 0.2554,
      "detail": "kickoff has passed and no channel is carried (null = not announced)",
      "rows": [
       "2026-12-01|18:30|ys:96925|ys:7732",
@@ -3986,15 +3977,15 @@
      ]
     },
     "status_null": {
-     "count": 7,
-     "ratio": 0.0181,
+     "count": 8,
+     "ratio": 0.0207,
      "detail": "row carries no status at all, so nothing downstream can say what state the match is in",
      "rows": [
       "2026-12-06|13:30|ys:90073|ys:149599",
       "2026-12-07|13:00|ys:56022114|ys:28835706",
+      "2026-12-08|12:15|ys:150413|ys:1017726",
       "2026-12-08|11:00|ys:101646|ys:1034621",
-      "2026-12-08|11:00|ys:165215|ys:4654618",
-      "2026-12-08|11:00|ys:1087313|ys:41311812"
+      "2026-12-08|11:00|ys:165215|ys:4654618"
      ]
     },
     "score_read_before_end": {
@@ -4010,7 +4001,7 @@
     },
     "goals_state": {
      "count": 364,
-     "ratio": 0.943,
+     "ratio": 0.9406,
      "detail": "finished rows carrying a result and a goals_state, with the missing count unchanged against the recorded ceiling",
      "rows": [
       "2026-12-06|15:30|ys:1146|ys:1141",
@@ -4019,8 +4010,8 @@
      ]
     },
     "crest_missing_for_team_id": {
-     "count": 71,
-     "ratio": 0.1268,
+     "count": 73,
+     "ratio": 0.1299,
      "detail": "team id appears in match_center with no crest row in crests_by_id.json",
      "rows": [
       "10014",
@@ -4034,7 +4025,7 @@
    "errors": [
     {
      "check": "placeholder",
-     "count": 22,
+     "count": 23,
      "detail": "placeholder string where a value belongs",
      "sample": [
       [
@@ -4122,7 +4113,7 @@
     },
     {
      "check": "past_match_without_score",
-     "count": 7,
+     "count": 8,
      "detail": "kickoff has passed and the row carries no score",
      "sample": [
       [
@@ -4134,15 +4125,15 @@
        null
       ],
       [
+       "2026-12-08|12:15|ys:150413|ys:1017726",
+       null
+      ],
+      [
        "2026-12-08|11:00|ys:101646|ys:1034621",
        null
       ],
       [
        "2026-12-08|11:00|ys:165215|ys:4654618",
-       null
-      ],
-      [
-       "2026-12-08|11:00|ys:1087313|ys:41311812",
        null
       ]
      ]
@@ -4176,7 +4167,7 @@
     },
     {
      "check": "status_null",
-     "count": 7,
+     "count": 8,
      "detail": "row carries no status at all, so nothing downstream can say what state the match is in",
      "sample": [
       [
@@ -4188,15 +4179,15 @@
        null
       ],
       [
+       "2026-12-08|12:15|ys:150413|ys:1017726",
+       null
+      ],
+      [
        "2026-12-08|11:00|ys:101646|ys:1034621",
        null
       ],
       [
        "2026-12-08|11:00|ys:165215|ys:4654618",
-       null
-      ],
-      [
-       "2026-12-08|11:00|ys:1087313|ys:41311812",
        null
       ]
      ]
@@ -4256,7 +4247,7 @@
     },
     {
      "check": "crest_missing_for_team_id",
-     "count": 71,
+     "count": 73,
      "detail": "team id appears in match_center with no crest row in crests_by_id.json",
      "sample": [
       "10014",
@@ -4267,31 +4258,31 @@
      ]
     }
    ],
-   "bytes": 1840648,
-   "sha256": "15c12fc3a371875956eb823a6faa0d3913f0df3416726374ba2aa526419a365d",
-   "canon": "1a143f69349246b84b137ee9e9aba6b5db490f7db1be2db8b6074ab5482b309d",
-   "source_stamp": "2026-12-08T12:01:42Z",
+   "bytes": 1840787,
+   "sha256": "0617d738f2701a5ba9cb1a27dbf04b40696cb2632117f8b25544b236b491b8c1",
+   "canon": "5ba804949b924c8339b2a4dee1efd13aca42b9f902af439bfbb2910cf8e912f8",
+   "source_stamp": "2026-12-08T12:16:25Z",
    "merged_keys": 557,
    "population": {
     "rule": "kickoff_passed",
-    "kept": 386,
-    "dropped": 109
+    "kept": 387,
+    "dropped": 108
    },
    "stamps": {
-    "updated_at": "2026-12-08T12:01:42Z"
+    "updated_at": "2026-12-08T12:16:25Z"
    },
-   "content": "4dcf554d174d4c59ff2f2b756085edf7edac46c812b2dcfc0ccd3d919a550f7a",
-   "stamp": "2026-12-08T12:01:42Z",
+   "content": "09a26ff52529d7479e7f636aadd2bcd92b7b98b69344e4da01cc1e1ff05415fc",
+   "stamp": "2026-12-08T12:16:25Z",
    "stamp_field": "updated_at",
-   "age_minutes": 11.8,
-   "coverage_records": 386,
-   "content_records": 385,
+   "age_minutes": 3.4,
+   "coverage_records": 387,
+   "content_records": 386,
    "content_fields": {
-    "channel_ar": 277,
+    "channel_ar": 278,
     "score_home": 364,
-    "scorers": 367
+    "scorers": 368
    },
-   "complete_ratio": 0.943,
+   "complete_ratio": 0.9406,
    "photos": {
     "checked": 994,
     "bad": 3
@@ -4301,8 +4292,8 @@
     "ok": 0,
     "note": "skipped"
    },
-   "past_matches": 371,
-   "team_ids": 560
+   "past_matches": 372,
+   "team_ids": 562
   },
   "match_stats.json": {
    "file": "match_stats.json",
@@ -4450,7 +4441,7 @@
    "content": "280a5dadf09fccb709833451b8d5295436791d05e8f662731f8537af0930a02e",
    "stamp": "2026-12-08T10:59:54Z",
    "stamp_field": "updated_at",
-   "age_minutes": 73.6,
+   "age_minutes": 79.9,
    "coverage_records": 381,
    "content_records": 381,
    "content_fields": {
@@ -4563,17 +4554,17 @@
     }
    ],
    "bytes": 716065,
-   "sha256": "6d1749e61071076c0dd78dee6f352ea4f02ee60a8508201669a0b297e0caeec2",
-   "canon": "f711056b8b01f7f6e332ea2cb97739c3f434933574fe362f959fd5f65afa085e",
-   "source_stamp": "2026-12-08T11:33:20+00:00",
+   "sha256": "7c9225c8a2b0cc166505cfc64f1ef125182f3bcfb403517de8d5499c9fa0a5f4",
+   "canon": "163b73171ebddb9c0712da4c73d2523c90ae27bcd51b54169e41b44ce20a2fdc",
+   "source_stamp": "2026-12-08T12:15:32+00:00",
    "merged_keys": 0,
    "stamps": {
-    "generated_at": "2026-12-08T11:33:20+00:00"
+    "generated_at": "2026-12-08T12:15:32+00:00"
    },
    "content": "56a785e60ee82efddb140c6687f4fd44fa6e02750bffd05a2cd83312cf6f22bc",
-   "stamp": "2026-12-08T11:33:20+00:00",
+   "stamp": "2026-12-08T12:15:32+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 40.2,
+   "age_minutes": 4.3,
    "coverage_records": 328,
    "content_records": 328,
    "content_fields": {
@@ -4629,8 +4620,8 @@
    "content": "a9219b2f3733244ce23f7d2c6d44cee38f8778861ea30dd67a66f18b21026c70",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 1610.0,
-   "age_unproven": 1610,
+   "age_minutes": 1616.2,
+   "age_unproven": 1616,
    "coverage_records": 495,
    "content_records": 495,
    "content_fields": {
@@ -4683,7 +4674,7 @@
    "content": "6bf1460f5be1b622e18b7882824521ce9a31e6b15e87472cafa8d3aefd1c3e09",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2458.7,
+   "age_minutes": 2464.9,
    "coverage_records": 742,
    "content_records": 742,
    "content_fields": {
@@ -4750,7 +4741,7 @@
    "content": "6b13d640c6dc2acd1b238e552220996f9ebde548688d3e5674cd24e145b3eae6",
    "stamp": "2026-12-08T11:07:35Z",
    "stamp_field": "updated_at",
-   "age_minutes": 66.0,
+   "age_minutes": 72.2,
    "coverage_records": 180,
    "content_records": 175,
    "content_fields": {
@@ -4789,15 +4780,15 @@
    },
    "metrics": {
     "title_truncated": {
-     "count": 19,
-     "ratio": 0.0792,
+     "count": 21,
+     "ratio": 0.0875,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "rows": [
-      "f200a33b5146",
+      "456de9ed2233",
+      "bcfd2579a465",
       "4eee5af87d5c",
       "3b18dca7067b",
-      "9df47a6fd5ae",
-      "d4345681cdc7"
+      "f200a33b5146"
      ]
     }
    },
@@ -4830,12 +4821,16 @@
     },
     {
      "check": "title_truncated",
-     "count": 19,
+     "count": 21,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "sample": [
       [
-       "f200a33b5146",
-       "يناير بفارغ الصبر، علشان انضمام محمد عبد الناصر..."
+       "456de9ed2233",
+       "د يضع مايكل أوليسي على رأس أولوياته في صيف 2027..."
+      ],
+      [
+       "bcfd2579a465",
+       " جمع الكابتن محمود الخطيب، والأستاذ ياسين منصور..."
       ],
       [
        "4eee5af87d5c",
@@ -4846,30 +4841,26 @@
        "اخل النادي الأهلي في استمرار الكابتن سامي قمصان..."
       ],
       [
-       "9df47a6fd5ae",
-       "كرة، ولو اتحسن من دور البرد الشديد اللي تعرض له..."
-      ],
-      [
-       "d4345681cdc7",
-       " مورينيو على برناردو سيلفا أساسياً في المباريات..."
+       "f200a33b5146",
+       "يناير بفارغ الصبر، علشان انضمام محمد عبد الناصر..."
       ]
      ]
     }
    ],
-   "bytes": 234983,
-   "sha256": "6aeba1918127643d4ca92872b84eba7b466a4aff9cd1e131b7bbaefd5080a289",
-   "canon": "2bf082ccca3f231bfd79990aa1a73c386545a635b9a150d7d777ae5a55acb12c",
-   "source_stamp": "2026-12-08T12:10:40Z",
+   "bytes": 236183,
+   "sha256": "be0376fa1dacac9b8e9261088550bb1aa77fb479d02428e6eaa59cb2de7468ae",
+   "canon": "1fe0f6d32d364537bd47454f27ad61e8d7366983b954119ab237e6a0a9955088",
+   "source_stamp": "2026-12-08T12:16:45Z",
    "merged_keys": 0,
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-08T12:10:40Z",
-    "refreshed_at": "2026-12-08T12:10:40Z"
+    "updated_at": "2026-12-08T12:16:45Z",
+    "refreshed_at": "2026-12-08T12:16:45Z"
    },
-   "content": "23f7f74f01e0b00f7871357f70699034b312f93ed80aa90d0cbde0eb16161227",
-   "stamp": "2026-12-08T12:10:40Z",
+   "content": "401b80257aaa503d739a33a094744407ef1146b6fc7ee3c82bf1c40a5134dd9f",
+   "stamp": "2026-12-08T12:16:45Z",
    "stamp_field": "updated_at",
-   "age_minutes": 2.9,
+   "age_minutes": 3.0,
    "coverage_records": 240,
    "content_records": 240,
    "content_fields": {
@@ -4912,17 +4903,17 @@
    "errors": [],
    "warnings": [],
    "bytes": 996322,
-   "sha256": "2ca1b6b418397200fcab90b2cc2956891e014c06e099ca0f4103b957643bfc9a",
-   "canon": "395c113a43870f8db31848ce106606efe18a7fc0c0e07ee626f9c67ff8502a09",
-   "source_stamp": "2026-12-08T11:32:21Z",
+   "sha256": "4e02436e53d0929ac4cbd67d6b1e499546dbe83681a46a218a5d021a603aea37",
+   "canon": "8faea89027aca7d604058eb5a7b11a839b32ca7f889ba1e4c6ce49b4f9aa688d",
+   "source_stamp": "2026-12-08T12:17:28Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T11:32:21Z"
+    "updated_at": "2026-12-08T12:17:28Z"
    },
-   "content": "abc9b6e2390d8a045530d35c5c88225fe05b066ccd135824889d054630b9f83b",
-   "stamp": "2026-12-08T11:32:21Z",
+   "content": "619007699603426065bb7ca170c7ca9704eb7ed742840c0519d027dbd1af2eea",
+   "stamp": "2026-12-08T12:17:28Z",
    "stamp_field": "updated_at",
-   "age_minutes": 41.2,
+   "age_minutes": 2.3,
    "coverage_records": 3908,
    "content_records": 3908,
    "content_fields": {
@@ -4977,7 +4968,7 @@
    "content": "de658236d76f921c5abf4cac2032e67e86644b61e2a1371a0c165f0dd1c24302",
    "stamp": "2026-12-07T21:02:44Z",
    "stamp_field": "updated_at",
-   "age_minutes": 910.8,
+   "age_minutes": 917.1,
    "coverage_records": 70,
    "content_records": 66,
    "content_fields": {
@@ -5099,7 +5090,7 @@
    "content": "cb9624c59d482db75d06eddab023adfa8f3b82e3cfb5206d87a3ade87ff3b137",
    "stamp": "2026-12-08T12:12:46Z",
    "stamp_field": "updated_at",
-   "age_minutes": 0.8,
+   "age_minutes": 7.0,
    "coverage_records": 70,
    "content_records": 38,
    "content_fields": {
@@ -5228,6 +5219,15 @@
        "2026-12-07|13:40|ys:150414|ys:1523706",
        "referee.name_latin"
       ]
+     ]
+    },
+    {
+     "check": "details_index_behind_centre",
+     "count": 1,
+     "detail": "the details index says 2026-12-08T11:34:08Z and match_center.json says 2026-12-08T12:16:25Z, so the index is 42 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
+     "sample": [
+      "2026-12-08T11:34:08Z",
+      "2026-12-08T12:16:25Z"
      ]
     },
     {
@@ -5415,7 +5415,7 @@
    "content": "2d99de23babecdf983c7c9687ca50c876cf684208e7ebd26826074b7b9f7c03b",
    "stamp": "2026-12-08T11:34:08Z",
    "stamp_field": "updated_at",
-   "age_minutes": 39.4,
+   "age_minutes": 45.7,
    "coverage_records": 477,
    "content_records": 477,
    "content_fields": {
@@ -5444,28 +5444,28 @@
   "competition_standings.json": {
    "file": "competition_standings.json",
    "status": "ok",
-   "records": 85,
-   "complete": 85,
+   "records": 86,
+   "complete": 86,
    "partial": 0,
    "empty": 0,
    "fields": {
     "tables": {
-     "present": 53,
-     "ratio": 0.6235
+     "present": 62,
+     "ratio": 0.7209
     },
     "published_table": {
-     "present": 53,
-     "ratio": 0.6235
+     "present": 62,
+     "ratio": 0.7209
     },
     "row_count": {
-     "present": 56,
-     "ratio": 0.6588
+     "present": 65,
+     "ratio": 0.7558
     }
    },
    "metrics": {
     "competition_without_table": {
      "count": 1,
-     "ratio": 0.0118,
+     "ratio": 0.0116,
      "detail": "competition published no table and no reason it should have",
      "rows": [
       "كأس عاصمة مصر"
@@ -5486,24 +5486,24 @@
      ]
     }
    ],
-   "bytes": 698862,
-   "sha256": "ea225a0361fccf306749bde0193612e83555a2d4b3bdb4a491d3a12f5678d5e4",
-   "canon": "dec23c15553bf4b7e2041c0581b751dfb2f5f345944b6690ba4a2b97873321b5",
-   "source_stamp": "2026-12-08T11:32:22Z",
+   "bytes": 782001,
+   "sha256": "10508a35c05a31b9351ba76aa1f9d10e605317a315eaf4b2c7942017e77d94f3",
+   "canon": "c22e7552801736d5912ef4fe6696222f99b73842c0389c5ecd7bc79a7354be40",
+   "source_stamp": "2026-12-08T12:17:28Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T11:32:22Z"
+    "updated_at": "2026-12-08T12:17:28Z"
    },
-   "content": "6376e42ba25f0c88814137629c1d8e2b5603d9b9fb00031c7db9eac74bc2561a",
-   "stamp": "2026-12-08T11:32:22Z",
+   "content": "fbf47782b5b17ee49e68c75f4060e242243922a8b11ef1625dcff6282f719e2e",
+   "stamp": "2026-12-08T12:17:28Z",
    "stamp_field": "updated_at",
-   "age_minutes": 41.2,
-   "coverage_records": 85,
-   "content_records": 56,
+   "age_minutes": 2.3,
+   "coverage_records": 86,
+   "content_records": 65,
    "content_fields": {
-    "tables": 53,
-    "published_table": 53,
-    "row_count": 56
+    "tables": 62,
+    "published_table": 62,
+    "row_count": 65
    },
    "complete_ratio": 1.0,
    "photos": {
@@ -5514,113 +5514,38 @@
     "checked": 10,
     "ok": 10
    },
-   "standing_rows": 1239
+   "standing_rows": 1386
   },
   "competition_scorers.json": {
    "file": "competition_scorers.json",
-   "status": "fail",
-   "records": 48,
-   "complete": 36,
-   "partial": 3,
+   "status": "ok",
+   "records": 54,
+   "complete": 39,
+   "partial": 4,
    "empty": 0,
    "fields": {
     "scorers": {
-     "present": 36,
-     "ratio": 0.9231
+     "present": 39,
+     "ratio": 0.907
     },
     "assists": {
-     "present": 36,
-     "ratio": 0.9231
+     "present": 39,
+     "ratio": 0.907
     },
     "names_ar": {
-     "present": 39,
+     "present": 43,
      "ratio": 1.0
     }
    },
    "metrics": {
     "scorer_photo_missing": {
      "count": 650,
-     "ratio": 0.4973,
+     "ratio": 0.4555,
      "detail": "scorer row carries no photo (the list draws a blank)",
      "rows": []
     }
    },
-   "errors": [
-    {
-     "check": "scorer_rank_sequence",
-     "count": 2,
-     "detail": "rank is not 1..n by value (ties share a rank)",
-     "sample": [
-      [
-       "تصفيات كأس أمم أفريقيا",
-       "scorers",
-       [
-        1,
-        2,
-        2,
-        2,
-        2,
-        2
-       ],
-       [
-        1,
-        2,
-        2,
-        2,
-        2,
-        2
-       ]
-      ],
-      [
-       "تصفيات كأس أمم أفريقيا",
-       "assists",
-       [
-        1,
-        2,
-        2,
-        2,
-        2,
-        2
-       ],
-       [
-        1,
-        3,
-        3,
-        3,
-        3,
-        3
-       ]
-      ]
-     ]
-    },
-    {
-     "check": "ok_but_empty",
-     "count": 8,
-     "detail": "a record says status ok and carries no scorer or assist row",
-     "sample": [
-      [
-       "CAF Confederation Cup",
-       "كأس الكونفدرالية الإفريقية"
-      ],
-      [
-       "تشامبيونز شيب",
-       "دوري الدرجة الأولى الإنجليزي"
-      ],
-      [
-       "تصفيات كأس الأمم الأفريقية",
-       "تصفيات كأس أمم أفريقيا"
-      ],
-      [
-       "دوري أبطال إفريقيا",
-       "دوري أبطال أفريقيا"
-      ],
-      [
-       "دوري روشن السعودي",
-       "الدوري السعودي"
-      ]
-     ]
-    }
-   ],
+   "errors": [],
    "warnings": [
     {
      "check": "scorer_photo_missing",
@@ -5629,28 +5554,28 @@
      "sample": []
     }
    ],
-   "bytes": 499332,
-   "sha256": "a220c112fdaa21c932b764c5e9184fd848415afbc64169326581db983bd9580c",
-   "canon": "bdee72b947919cc88ac2f7aa852a82986f45d758da7743d3e60e87d19193b224",
-   "source_stamp": "2026-12-08T11:33:43Z",
+   "bytes": 579266,
+   "sha256": "31888a75f893891244fab9703eda1463f558d95b68f8a429f825d4a88efb5270",
+   "canon": "60f896d1a70b2e3872bfdbe444385424ca9c139f2c0fb72d5eacc609c8153148",
+   "source_stamp": "2026-12-08T12:19:09Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-08T11:33:43Z"
+    "updated_at": "2026-12-08T12:19:09Z"
    },
-   "content": "d635cc8584998687ef5e836e3e209658b30e517f41d975c931bc6a2398762b72",
-   "stamp": "2026-12-08T11:33:43Z",
+   "content": "e4b7a08ca22b432e3d15bfc30990f7e990d8158960d847d112bc07225c8e2d71",
+   "stamp": "2026-12-08T12:19:09Z",
    "stamp_field": "updated_at",
-   "age_minutes": 39.8,
-   "coverage_records": 39,
-   "content_records": 36,
+   "age_minutes": 0.6,
+   "coverage_records": 43,
+   "content_records": 40,
    "content_fields": {
-    "scorers": 36,
-    "assists": 36,
-    "names_ar": 35
+    "scorers": 39,
+    "assists": 39,
+    "names_ar": 39
    },
-   "complete_ratio": 0.9231,
+   "complete_ratio": 0.907,
    "photos": {
-    "checked": 657,
+    "checked": 777,
     "bad": 0
    },
    "crest_sample": {
@@ -5658,7 +5583,7 @@
     "ok": 0,
     "note": "skipped"
    },
-   "scorer_lists": 72
+   "scorer_lists": 78
   },
   "satellites.json": {
    "file": "satellites.json",
@@ -5695,7 +5620,7 @@
    "content": "818ce2224b123a5e4a80838eaef632ad2470ed483c0df9f17c5b0608e1fda08f",
    "stamp": "2026-12-06T19:14:53Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2458.7,
+   "age_minutes": 2464.9,
    "coverage_records": 35,
    "content_records": 35,
    "content_fields": {
@@ -5830,7 +5755,7 @@
    "content": "1771214861b56255cf9493726f7fc5f60e5ed708540ec56d3e2f226b26bb1d50",
    "stamp": "2026-12-08T11:29:25Z",
    "stamp_field": "updated_at",
-   "age_minutes": 44.1,
+   "age_minutes": 50.4,
    "coverage_records": 394,
    "content_records": 364,
    "content_fields": {

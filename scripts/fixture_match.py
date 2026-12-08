@@ -122,7 +122,10 @@ def competition_index(path=None):
     return out
 
 
-STAGE_SUFFIX = re.compile(r'\s*[-–—]\s*(المجموعات|مجموعات|الدور|دور|ربع|نصف|النهائي|نهائي|الملحق|تصفيات|التصفيات).*$')
+# A stage is a part of one competition: its group phase, its round of sixteen, its final. A QUALIFIER is a
+# different competition - «دوري أبطال أفريقيا - التصفيات» is not the group stage - so the qualifier words are
+# deliberately absent from this list and the label keeps them (owner 2026-12-09).
+STAGE_SUFFIX = re.compile(r'\s*[-–—]\s*(المجموعات|مجموعات|الدور|دور|ربع|نصف|النهائي|نهائي|الملحق).*$')
 
 
 def competition_of(label, index):

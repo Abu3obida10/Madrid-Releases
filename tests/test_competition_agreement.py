@@ -78,6 +78,12 @@ class AnUnknownLabelIsMissingCoverageNotADisagreement(unittest.TestCase):
         self.assertTrue(plain)
         self.assertEqual(staged, plain)
 
+    def test_a_qualifier_is_not_a_stage_of_the_competition(self):
+        """«- التصفيات» is a different competition from the group stage, so the qualifier word is never stripped."""
+        plain = F.competition_of('دوري أبطال أفريقيا', INDEX)[0]
+        self.assertTrue(plain)
+        self.assertIsNone(F.competition_of('دوري أبطال أفريقيا - التصفيات', INDEX)[0])
+
     def test_two_unknown_labels_with_different_spellings_still_refuse(self):
         ok, _reason, note = F.competitions_agree('مسابقة مش موجودة', 'مسابقة تانية خالص', INDEX)
         self.assertFalse(ok)

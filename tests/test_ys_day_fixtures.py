@@ -18,6 +18,7 @@ import json
 import os
 import sys
 import unittest
+import urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -285,3 +286,58 @@ class Exclusions(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RateLimitTest(unittest.TestCase):
+    """A 429 is an instruction to slow down, not an empty answer. Owner 2026-12-08 (parent)."""
+
+    def _opener(self, failures, body=b'{"ok":1}'):
+        calls = {'n': 0}
+
+        class Resp(object):
+            def read(self):
+                return body
+
+        class Opener(object):
+            def open(self, req, timeout=None):
+                calls['n'] += 1
+                if calls['n'] <= failures:
+                    raise urllib.error.HTTPError(req.full_url, 429, 'Too Many Requests', {}, None)
+                return Resp()
+
+        return Opener(), calls
+
+    def test_a_429_is_retried_rather_than_read_as_an_empty_page(self):
+        opener, calls = self._opener(2)
+        waits = []
+        out = Y.fetch('https://example.invalid/x', opener=opener, sleep=waits.append)
+        self.assertEqual(out, '{"ok":1}')
+        self.assertEqual(calls['n'], 3, 'two 429s then the answer: three attempts')
+        self.assertEqual(waits, [1.5, 3.0], 'the wait grows instead of hammering')
+
+    def test_a_404_is_not_retried(self):
+        class Opener(object):
+            def __init__(self):
+                self.n = 0
+
+            def open(self, req, timeout=None):
+                self.n += 1
+                raise urllib.error.HTTPError(req.full_url, 404, 'Not Found', {}, None)
+
+        o = Opener()
+        with self.assertRaises(urllib.error.HTTPError):
+            Y.fetch('https://example.invalid/x', opener=o, sleep=lambda s: None)
+        self.assertEqual(o.n, 1, 'a page that is not there is not a rate limit')
+
+    def test_it_gives_up_and_says_so_after_the_last_attempt(self):
+        opener, calls = self._opener(99)
+        with self.assertRaises(urllib.error.HTTPError):
+            Y.fetch('https://example.invalid/x', opener=opener, sleep=lambda s: None)
+        self.assertEqual(calls['n'], 4, 'attempts are bounded')
+
+    def test_the_default_pace_is_at_least_two_seconds(self):
+        ap = Y.main
+        import inspect
+        src = inspect.getsource(ap)
+        self.assertIn("'--pace'", src)
+        self.assertIn('default=2.5', src)

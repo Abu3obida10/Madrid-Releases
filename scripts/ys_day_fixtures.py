@@ -44,6 +44,7 @@ Usage:
     ys_day_fixtures.py --page tests/fixtures/ys_day_2026-12-08.html --day 2026-12-08   # replay, no network
 """
 import argparse
+import time
 import datetime as dt
 import hashlib
 import json
@@ -51,6 +52,7 @@ import os
 import re
 import sys
 import urllib.parse
+import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
@@ -76,15 +78,35 @@ def now_utc():
     return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-def fetch(url, data=None, opener=None):
-    """One GET (or POST) with the UA the site already answers, and the cookie the POST needs."""
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
-    if data is not None:
-        req.data = urllib.parse.urlencode(data).encode()
-        req.add_header('X-Requested-With', 'XMLHttpRequest')
-        req.add_header('Referer', FIXTURES_URL)
-    r = opener.open(req, timeout=30) if opener else urllib.request.urlopen(req, timeout=30)
-    return r.read().decode('utf-8', 'replace')
+def fetch(url, data=None, opener=None, attempts=4, backoff=1.5, sleep=None):
+    """One GET (or POST) with the UA the site already answers, and the cookie the POST needs.
+
+    Owner 2026-12-08 (parent): ysscores rate-limits hard. At pace 1.0 the resolver finished and the build stage
+    after it came back no_rate_page on 429s; at pace 2.5 everything returned. A 429 is an instruction to slow
+    down, not an empty answer, so it is retried with a growing wait instead of surfacing as no_page. A run that
+    returns empty because it was too fast is the failure mode that looks green, and it is the one this whole
+    night has been about.
+    """
+    sleeper = sleep or time.sleep
+    last = None
+    for n in range(attempts):
+        req = urllib.request.Request(url, headers={'User-Agent': UA})
+        if data is not None:
+            req.data = urllib.parse.urlencode(data).encode()
+            req.add_header('X-Requested-With', 'XMLHttpRequest')
+            req.add_header('Referer', FIXTURES_URL)
+        try:
+            r = opener.open(req, timeout=30) if opener else urllib.request.urlopen(req, timeout=30)
+            return r.read().decode('utf-8', 'replace')
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504):
+                raise
+            last = e
+        except Exception as e:  # noqa: BLE001 - a dropped connection is retried like a 429
+            last = e
+        if n < attempts - 1:
+            sleeper(backoff * (2 ** n))
+    raise last
 
 
 def locale_date(day):
@@ -262,6 +284,9 @@ def main(argv=None):
     ap.add_argument('--page', help='replay a saved listing instead of fetching')
     ap.add_argument('--day', help='the day a replayed listing is for, YYYY-MM-DD')
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--pace', type=float, default=2.5,
+                    help='seconds between day fetches (default 2.5): ysscores 429s below about 2, and a 429 that '
+                         'becomes no_page is a green run that read nothing')
     args = ap.parse_args(argv)
 
     feed = json.load(open(CHANNELS, encoding='utf-8'))
@@ -296,6 +321,8 @@ def main(argv=None):
             except Exception as e:  # noqa: BLE001
                 print('day %s did not answer: %s' % (day, e)); return 2
             fetched.append((day, html, DATE_URL + '?' + locale_date(day)))
+            if n < args.days - 1 and args.pace > 0:
+                time.sleep(args.pace)
             sources[str(day)] = {'url': DATE_URL, 'get_date': locale_date(day),
                                  'sha256': hashlib.sha256(html.encode('utf-8')).hexdigest(),
                                  'fetched_at': now_utc()}

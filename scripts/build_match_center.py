@@ -1663,6 +1663,20 @@ def load_venue_fill():
     return {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
 
 
+def _fill_provenance(rec, field, vf):
+    """Name where a filled value came from: the row's own page read when it carries one, else the file itself."""
+    key = field + '_provenance'
+    prov = vf.get(field[:-3] + '_provenance')
+    if isinstance(prov, dict) and prov.get('source'):
+        rec[key] = {k: prov[k] for k in ('source', 'source_label', 'source_url', 'read_at_utc') if prov.get(k)}
+        # The source's own id for the thing it named, when the read carried one: a referee is identified by the
+        # ysscores id the block gives, and a provenance without it cannot be re-checked against the page.
+        if prov.get('referee_id_ys'):
+            rec[key]['referee_id_ys'] = prov['referee_id_ys']
+    else:
+        rec.setdefault(key, {'source': 'venue_fill', 'source_label': 'pipeline/venue_fill.json'})
+
+
 def apply_venue_fill(rec, vf):
     """Stadium and referee from the lane's page read: fills an empty field and never overwrites one.
 
@@ -1670,18 +1684,25 @@ def apply_venue_fill(rec, vf):
     each fixture's own page. The rule is one line - fill what is empty, touch nothing that is already there - so a
     value another lane published wins even where this one disagrees, because a wrong stadium on the card is worse
     than a missing one. A Latin string is never written into an Arabic field.
+
+    Owner 2026-12-08 (parent): the value goes out with its source named - source, source_label, source_url,
+    read_at_utc. So a row that already holds this file's own value coming back around has its provenance lifted from
+    the file pointer to the page read that produced it; a row holding anybody else's value is left alone entirely.
     """
     if not vf:
         return 0
     n = 0
     for field in ('stadium_ar', 'referee_ar'):
-        if (rec.get(field) or '').strip():
-            continue
         value = (vf.get(field) or '').strip()
+        cur = (rec.get(field) or '').strip()
+        if cur:
+            if cur == value:
+                _fill_provenance(rec, field, vf)
+            continue
         if not value or not ARABIC_RE.search(value):
             continue
         rec[field] = value
-        rec[field + '_provenance'] = {'source': 'venue_fill', 'source_label': 'pipeline/venue_fill.json'}
+        _fill_provenance(rec, field, vf)
         n += 1
     return n
 

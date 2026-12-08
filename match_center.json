@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T04:38:23Z",
+ "updated_at": "2026-12-08T05:01:42Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -19307,12 +19307,10 @@
     "source_label": "match_channels.json"
    },
    "stadium_ar_provenance": {
-    "source": "venue_ref",
-    "source_label": "data/match_venue_ref.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_ref",
-    "source_label": "data/match_venue_ref.json"
+    "source": "365scores"
    },
    "followed": true,
    "follow_reason": "favourite",
@@ -19387,8 +19385,7 @@
     "club": "ريال مدريد"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -41204,8 +41201,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -41257,8 +41253,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -41310,8 +41305,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -41434,8 +41428,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -41487,8 +41480,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -42569,8 +42561,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -42653,8 +42644,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -42739,8 +42729,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -42817,8 +42806,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -42969,8 +42957,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43047,8 +43034,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43125,8 +43111,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43203,8 +43188,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43287,8 +43271,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43371,12 +43354,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43459,12 +43440,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43522,7 +43501,7 @@
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
-   "stadium_ar": null,
+   "stadium_ar": "أليانز أرينا",
    "state": "not_started",
    "stats": null,
    "status": "not_started",
@@ -43545,6 +43524,12 @@
     "competition_ar": "دوري أبطال أوروبا",
     "maps_to": "دوري أبطال أوروبا",
     "matched_by": "exact entry"
+   },
+   "stadium_ar_provenance": {
+    "source": "page_summary",
+    "source_label": "ysscores match summary sentence",
+    "source_url": "https://www.ysscores.com/ar/match/6106241/FC-Bayern-Munich-vs-SK-Slavia-Prague",
+    "read_at_utc": "2026-12-08T04:48:08Z"
    }
   },
   {
@@ -43602,7 +43587,7 @@
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
-   "stadium_ar": null,
+   "stadium_ar": "ألوين أرينا",
    "state": "not_started",
    "stats": null,
    "status": "not_started",
@@ -43625,6 +43610,12 @@
     "competition_ar": "دوري أبطال أوروبا",
     "maps_to": "دوري أبطال أوروبا",
     "matched_by": "exact entry"
+   },
+   "stadium_ar_provenance": {
+    "source": "page_summary",
+    "source_label": "ysscores match summary sentence",
+    "source_url": "https://www.ysscores.com/ar/match/6106403/AEK-Athens-vs-Galatasaray",
+    "read_at_utc": "2026-12-08T04:49:59Z"
    }
   },
   {
@@ -43707,12 +43698,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43795,12 +43784,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43883,8 +43870,7 @@
     "matched_by": "exact entry"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -43961,8 +43947,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -44039,8 +44024,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -44117,8 +44101,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -44276,8 +44259,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -44360,12 +44342,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -44448,12 +44428,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -44536,8 +44514,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -44620,12 +44597,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -44708,12 +44683,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -45562,7 +45535,7 @@
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": "https://webws.365scores.com/web/game/?gameId=4906212",
-   "stadium_ar": null,
+   "stadium_ar": "ملاعب أكاديمية أسباير",
    "state": "appended_by_mirror",
    "stats": null,
    "status": "finished",
@@ -45585,6 +45558,12 @@
     "competition_ar": "كأس العالم تحت 17 سنة",
     "maps_to": "كأس العالم تحت 17 سنة",
     "matched_by": "exact entry"
+   },
+   "stadium_ar_provenance": {
+    "source": "page_summary",
+    "source_label": "ysscores match summary sentence",
+    "source_url": "https://www.ysscores.com/ar/match/6844531/Japan-U17-vs-France-U17",
+    "read_at_utc": "2026-12-08T04:49:59Z"
    }
   },
   {
@@ -45648,7 +45627,7 @@
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
-   "stadium_ar": null,
+   "stadium_ar": "ملاعب أكاديمية أسباير",
    "state": "appended_by_mirror",
    "stats": null,
    "status": "finished",
@@ -45678,7 +45657,13 @@
     "source": "livescore_trp",
     "phase": "pens"
    },
-   "shootout_refused": "refused a shootout from the lane: shootout names no source. A shootout is carried only when the lane names the source that published the kicks, never when it is derived from another field."
+   "shootout_refused": "refused a shootout from the lane: shootout names no source. A shootout is carried only when the lane names the source that published the kicks, never when it is derived from another field.",
+   "stadium_ar_provenance": {
+    "source": "page_summary",
+    "source_label": "ysscores match summary sentence",
+    "source_url": "https://www.ysscores.com/ar/match/6842910/Italy-U17-vs-Brazil-U17",
+    "read_at_utc": "2026-12-08T04:52:05Z"
+   }
   },
   {
    "alias_patch": null,
@@ -45888,7 +45873,7 @@
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
-   "stadium_ar": null,
+   "stadium_ar": "ملاعب أكاديمية أسباير",
    "state": "appended_by_mirror",
    "stats": null,
    "status": "finished",
@@ -45918,7 +45903,13 @@
     "source": "livescore_trp",
     "phase": "pens"
    },
-   "shootout_refused": "refused a shootout from the lane: shootout names no source. A shootout is carried only when the lane names the source that published the kicks, never when it is derived from another field."
+   "shootout_refused": "refused a shootout from the lane: shootout names no source. A shootout is carried only when the lane names the source that published the kicks, never when it is derived from another field.",
+   "stadium_ar_provenance": {
+    "source": "page_summary",
+    "source_label": "ysscores match summary sentence",
+    "source_url": "https://www.ysscores.com/ar/match/6842911/Spain-U17-vs-Argentina-U17",
+    "read_at_utc": "2026-12-08T04:52:05Z"
+   }
   },
   {
    "alias_patch": null,
@@ -46061,7 +46052,7 @@
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
-   "stadium_ar": null,
+   "stadium_ar": "إيستر رود",
    "state": "appended_by_mirror",
    "stats": null,
    "status": "finished",
@@ -46088,6 +46079,12 @@
    },
    "absent": {
     "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
+   },
+   "stadium_ar_provenance": {
+    "source": "page_summary",
+    "source_label": "ysscores match summary sentence",
+    "source_url": "https://www.ysscores.com/ar/match/5793997/Hibernian-FC-vs-Rangers-FC",
+    "read_at_utc": "2026-12-08T04:52:05Z"
    }
   },
   {
@@ -46732,8 +46729,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -46824,12 +46820,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "جريدة الراية القطرية"
    }
   },
   {
@@ -46916,8 +46910,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -47004,8 +46997,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -47584,8 +47576,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -48057,12 +48048,10 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    },
    "referee_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -48149,8 +48138,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -48318,8 +48306,7 @@
     "competition_ar": "كأس الإنتركونتيننتال للأندية"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -48465,7 +48452,7 @@
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
-   "stadium_ar": null,
+   "stadium_ar": "هيسور المركزي",
    "state": "not_started",
    "stats": null,
    "stats_gap": null,
@@ -48488,6 +48475,12 @@
     "competition_ar": "دوري أبطال آسيا 2",
     "maps_to": "دوري أبطال آسيا 2",
     "matched_by": "exact entry"
+   },
+   "stadium_ar_provenance": {
+    "source": "page_summary",
+    "source_label": "ysscores match summary sentence",
+    "source_url": "https://www.ysscores.com/ar/match/6054601/Gol-Gohar-Sirjan-FC-vs-Muharraq-SC",
+    "read_at_utc": "2026-12-08T04:55:22Z"
    }
   },
   {
@@ -48574,8 +48567,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -48746,8 +48738,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -48834,8 +48825,7 @@
     "matched_by": "exact entry"
    },
    "stadium_ar_provenance": {
-    "source": "venue_fill",
-    "source_label": "pipeline/venue_fill.json"
+    "source": "365scores"
    }
   },
   {
@@ -49874,10 +49864,10 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-08T04:38:23Z",
+ "updated": "2026-12-08T05:01:42Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T04:38:23Z",
+  "decided_at": "2026-12-08T05:01:42Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "629a8c8ab884bb7537c1f2eac70eaa281587bc6e8026aafe786a51c49be1d123",
   "alias_table_competitions_followed": 34,

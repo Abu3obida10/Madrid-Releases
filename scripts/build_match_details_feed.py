@@ -11,6 +11,8 @@ Rules this builder keeps, because a wrong value on this screen is worse than an 
 * A field no source published is written as absent with the reason it is absent:
     not_probed   - no source page has been read for this fixture
     probed_empty - a page was read for this fixture and it did not carry the field
+    removed_unwitnessed - the previous build published the field, this build has no value for it, and no page
+                    read this cycle states it: the row is stopped and says the removal was not witnessed
 * Two sources that disagree are both written, with both sources, in `conflicts`. Nothing picks a
   winner. A difference that is only a spelling of the same name, where one side was built by rule,
   goes in `renderings` instead and says so.
@@ -272,6 +274,9 @@ def stop_reason(field, absent, reads):
     read_txt = ', '.join(reads) if reads else 'no source at all'
     if state == 'no_source':
         return 'no source can state %s for this fixture this cycle (read: %s)' % (field, read_txt)
+    if state == 'removed_unwitnessed':
+        return ('an earlier build published %s; no page read this cycle states it (read: %s), and this build '
+                'did not witness the removal' % (field, read_txt))
     if state == 'probed_empty':
         return 'the page that states %s was read this cycle and did not carry it (read: %s)' % (field, read_txt)
     if state == 'not_probed':
@@ -1671,11 +1676,37 @@ def main():
             _base = published_doc(mk) or {}
             _kept = dict(_base) if _base else {k: v for k, v in doc.items() if k not in ('dropped', 'stopped')}
             _kept.update(centre_facts)
+            # Owner 2026-12-08 (parent): a removal this build did not witness must say so. The stopped row used
+            # to inherit the previous index row's absent map, so a venue the last build published and this one
+            # cannot restate still read `probed_empty` - a claim that a page was read and carried nothing, which
+            # this build cannot make about a value it never saw go. The field now says the removal was not
+            # witnessed, and the row carries the drop it is stopped for instead of only naming the stop.
+            _absent_eff = dict(prev_row.get('absent') or {})
+            _absent_eff.update(doc.get('absent') or {})
+            # a field this build has no value for, that a page was said to have read and not carried, is the
+            # false claim: nothing here saw it go. It keeps its place in the map and changes what it says.
+            _unwitnessed = sorted(f for f, st in _absent_eff.items()
+                                  if st == 'probed_empty' and not _kept.get(str(f).split('.')[0]))
+            for _f in _unwitnessed:
+                _absent_eff[_f] = 'removed_unwitnessed'
             _kept['stopped'] = dict(doc.get('stopped') or {},
-                                    reasons={f: stop_reason(f, doc.get('absent'), reads) for f in stopped})
+                                    reasons={f: stop_reason(f, _absent_eff, reads) for f in stopped})
+            _kept['absent'] = _absent_eff
             docs[mk] = _kept
-            index_rows[mk] = row_file(stopped_row(prev_row, _kept['stopped'], doc.get('absent'), centre_facts,
+            index_rows[mk] = row_file(stopped_row(prev_row, _kept['stopped'], _absent_eff, centre_facts,
                                                   reads), fn_rel, True)
+            if _unwitnessed:
+                _prior = doc.get('dropped') or {}
+                index_rows[mk]['dropped'] = {
+                    'fields': sorted(set(_prior.get('fields') or []) | set(_unwitnessed)),
+                    'allowed': list(_prior.get('allowed') or []),
+                    'reason': _prior.get('reason') or (
+                        'no source read this cycle states these and this build has no value for them; it did '
+                        'not witness the removal, so the row says that instead of naming a page it never saw '
+                        'carry them')}
+                if _prior.get('wrong_page'):
+                    index_rows[mk]['dropped']['wrong_page'] = _prior['wrong_page']
+                index_rows[mk]['absent'] = _absent_eff
             # The stopped row is the last published one, so its foreign keys are the ones that build recorded. A row
             # published before this field existed says null - "not recorded" - rather than a false "none".
             index_rows[mk].setdefault('key_mismatch', None)

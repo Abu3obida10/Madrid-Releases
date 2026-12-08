@@ -1402,6 +1402,35 @@ class AGhostRowIsNamedBeforeItIsTouched(unittest.TestCase):
         self.assertNotIn('centre_missing', index_rows['2026-12-17|20:00|ys:1|ys:2'])
 
 
+    def test_a_carried_row_on_the_same_date_at_another_kickoff_is_removed_and_named(self):
+        """Owner 2026-12-08 (parent 16:15): ريال مدريد x خيتافي sat in the served index twice on 2027-01-03, at
+        14:00 and at 15:15, while the centre keys the pair once. Both rows share a date, so a date rule cannot
+        see it; the pair is matched by team id and the carried key that is not the centre's key leaves."""
+        index_rows = {'2027-01-03|14:00|ys:8633|ys:8305': self._row('2027-01-03', 'ريال مدريد', 'خيتافي')}
+        centre = [{'home_team_id': 8633, 'away_team_id': 8305, 'home_ar': 'ريال مدريد',
+                   'away_ar': 'خيتافي', 'date': '2027-01-03',
+                   'match_key': '2027-01-03|15:15|ys:8633|ys:8305'}]
+        dropped, missing = b.settle_ghosts(centre, index_rows, ['2027-01-03|14:00|ys:8633|ys:8305'])
+        self.assertNotIn('2027-01-03|14:00|ys:8633|ys:8305', index_rows)
+        self.assertEqual(dropped['2027-01-03|14:00|ys:8633|ys:8305']['centre_keys'],
+                         ['2027-01-03|15:15|ys:8633|ys:8305'])
+        self.assertEqual(missing, {})
+
+    def test_a_carried_row_whose_club_is_spelled_another_way_is_matched_by_id(self):
+        """Owner 2026-12-08 (parent 16:15): the carried row spells the club منتخب السويس بتروجت and the centre
+        spells it السويس بتروجيت, so the two rows never met by name and the same fixture stood on two dates.
+        A club's display name is not an identity; the two team ids are."""
+        index_rows = {'2026-12-09|15:00|ys:103017|ys:517894': self._row('2026-12-09', 'منتخب السويس بتروجت',
+                                                                      'بيراميدز')}
+        centre = [{'home_team_id': 103017, 'away_team_id': 517894, 'home_ar': 'السويس بتروجيت',
+                   'away_ar': 'بيراميدز', 'date': '2026-12-10',
+                   'match_key': '2026-12-10|15:00|ys:103017|ys:517894'}]
+        dropped, missing = b.settle_ghosts(centre, index_rows, ['2026-12-09|15:00|ys:103017|ys:517894'])
+        self.assertNotIn('2026-12-09|15:00|ys:103017|ys:517894', index_rows)
+        self.assertIn('2026-12-09|15:00|ys:103017|ys:517894', dropped)
+        self.assertEqual(missing, {})
+
+
 class AGoalWithNoPageIsMarkedNotRemoved(unittest.TestCase):
     """Owner 2026-12-08 (parent 13:40): a goal with no witness is better than no goal, because the goal is what
     the screen is for. The block stays and the row says it is unwitnessed.

@@ -995,9 +995,25 @@ def carry_forward(prev_index, index_rows):
     return carried
 
 
+def _ids_from_key(match_key):
+    """The two team ids a match_key names, as `ys:` tokens, or None when the key is not that shape."""
+    parts = str(match_key or '').split('|')
+    if len(parts) >= 4 and parts[2].startswith('ys:') and parts[3].startswith('ys:'):
+        return (parts[2], parts[3])
+    return None
+
+
+def _ids_of_centre_row(rec):
+    """The pair a centre row keys, by id: the row's own team ids, or the ids its match_key names."""
+    home, away = rec.get('home_team_id'), rec.get('away_team_id')
+    if home and away:
+        return ('ys:%s' % home, 'ys:%s' % away)
+    return _ids_from_key(rec.get('match_key'))
+
+
 def settle_ghosts(centre_rows, index_rows, carried):
-    """A carried row the centre does not have on its own date: removed when the centre keys the pair on another
-    date, kept and marked when the centre has no such pair at all.
+    """A carried row the centre keys on another kickoff is removed when the centre keys the pair on another
+    kickoff; a carried row whose pair the centre does not carry at all is kept and marked.
 
     Owner 2026-12-08 (parent 13:40): the index published ريال أفيلا x ريال مدريد on 2026-12-15 while the centre
     carries the same two teams on 2026-12-17. A wrong date on the screen for the user's own team is worse than the
@@ -1005,25 +1021,49 @@ def settle_ghosts(centre_rows, index_rows, carried):
     goes with it, and both dates are written down. A carried row whose pair the centre does not carry at all is a
     match the centre is short of: it stays and says `centre_missing`. Nothing is removed on a count - every key
     is named in the index under `ghosts`.
+
+    Owner 2026-12-08 (parent 16:15): the served index carried two more pairs twice - ريال مدريد x خيتافي on
+    2027-01-03 at both 14:00 and 15:15, and السويس بتروجيت x بيراميدز on 2026-12-09 and 2026-12-10 - while the
+    centre carries each pair once. The date rule above could not see either: the first pair shares one date, so
+    the carried row looked like it was on its own date, and the second pair's carried row spells the club
+    `منتخب السويس بتروجت`, so the two rows never met by name. So the pair is matched by team id - the ids the
+    centre row keys and the ids the carried key names - and a carried row whose pair the centre keys on a
+    different key than its own is removed whatever the date says. A club's display name is not an identity; a
+    team id is.
     """
-    pairs = {}
+    by_ids, by_names = {}, {}
     for rec in centre_rows or []:
-        pairs.setdefault((rec.get('home_ar'), rec.get('away_ar')), set()).add(str(rec.get('date') or ''))
+        ids = _ids_of_centre_row(rec)
+        if ids:
+            by_ids.setdefault(ids, set()).add(str(rec.get('match_key') or ''))
+        by_names.setdefault((rec.get('home_ar'), rec.get('away_ar')), set()).add(str(rec.get('date') or ''))
     dropped, missing = {}, {}
     for mk in carried or []:
         row = index_rows.get(mk) or {}
-        pair = (row.get('home_ar'), row.get('away_ar'))
-        dates = {d for d in (pairs.get(pair) or set()) if d}
+        fixture = '%s x %s' % (row.get('home_ar'), row.get('away_ar'))
         own = str(row.get('date') or str(row.get('kickoff_utc') or '')[:10] or str(mk).split('|')[0])
+        ids = _ids_from_key(mk)
+        centre_keys = {k for k in (by_ids.get(ids) or set()) if k} if ids else set()
+        if centre_keys:
+            if mk in centre_keys:
+                continue
+            dropped[mk] = {
+                'fixture': fixture, 'index_date': own, 'centre_keys': sorted(centre_keys),
+                'centre_dates': sorted({k.split('|')[0] for k in centre_keys}),
+                'rule': 'the centre keys these two teams on another kickoff, so this row is not that fixture and '
+                        'the kickoff it carries would be shown for a match that is not at that time'}
+            index_rows.pop(mk, None)
+            continue
+        dates = {d for d in (by_names.get((row.get('home_ar'), row.get('away_ar'))) or set()) if d}
         if dates and own not in dates:
             dropped[mk] = {
-                'fixture': '%s x %s' % pair, 'index_date': own, 'centre_dates': sorted(dates),
+                'fixture': fixture, 'index_date': own, 'centre_dates': sorted(dates),
                 'rule': 'the centre carries these two teams on another date, so this row is not that fixture and '
                         'the date it carries would be shown for a match that is not on that day'}
             index_rows.pop(mk, None)
         elif not dates:
             row['centre_missing'] = {
-                'fixture': '%s x %s' % pair,
+                'fixture': fixture,
                 'rule': 'the centre carries no row for these two teams; the last published row is kept and marked '
                         'rather than deleting a match the centre is short of'}
             missing[mk] = row['centre_missing']
@@ -3599,8 +3639,9 @@ def main():
             # the centre keys on another date leaves the index by a written rule and its fields leave with it;
             # that is a smaller population, not a fact gone missing. The guard subtracts exactly the rows this
             # build removed, and nothing else.
+            _prev_rows = (_prev_idx.get('matches') or {}) if isinstance(_prev_idx, dict) else {}
             _removed = sum(1 for _mk in (ghosts_dropped or {})
-                           if (((_prev_idx.get(_mk) or {}).get('has') or {}).get(_f)))
+                           if (((_prev_rows.get(_mk) or {}).get('has') or {}).get(_f)))
             _p = max(0, _p - _removed)
             if _n < _p:
                 _acc = int(_nv.get('checked_absent') or 0) - int(_pv.get('checked_absent') or 0)

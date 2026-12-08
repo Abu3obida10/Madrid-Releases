@@ -40,3 +40,34 @@ class GuardReadsTheClockNotTheFile(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class InPlayComesFromStatusNotFromTheFilesOwnFlag(unittest.TestCase):
+    """Owner 2026-12-08: the first guard asked the file's `paused` flag, so a five-hour-old snapshot that still said
+    `paused: false` made a quiet Tuesday morning read as a match in play. The flag is reported, never used."""
+
+    def test_a_quiet_tree_with_a_stale_paused_false_is_not_in_play(self):
+        import json, tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, 'live_ticks.json'), 'w', encoding='utf8') as f:
+            json.dump({'paused': False, 'age_s': 1,
+                       'matches': {'a': {'status': 'FT'}, 'b': {'status': 'POSTPONED'}}}, f)
+        with open(os.path.join(d, 'match_center.json'), 'w', encoding='utf8') as f:
+            json.dump({'matches': [{'match_key': 'a', 'status': 'not_started'},
+                                   {'match_key': 'c', 'status': 'finished'}]}, f)
+        self.assertEqual(G.in_play(d), [])
+
+    def test_a_row_whose_status_says_live_is_in_play(self):
+        import json, tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, 'match_center.json'), 'w', encoding='utf8') as f:
+            json.dump({'matches': [{'match_key': 'x', 'status': 'live'},
+                                   {'match_key': 'y', 'status': 'HT'}]}, f)
+        self.assertEqual(G.in_play(d), ['x', 'y'])
+
+    def test_the_in_play_test_never_reads_the_paused_flag(self):
+        src = open(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'live_lane_guard.py'),
+                   encoding='utf8').read()
+        body = src.split('def in_play', 1)[1].split('def main', 1)[0]
+        self.assertNotIn("'paused'", body)
+        self.assertNotIn('"paused"', body)

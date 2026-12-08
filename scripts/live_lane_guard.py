@@ -57,6 +57,32 @@ def verdict(age_s, in_play, tolerance=TOLERANCE_S):
     return True, 'a match is in play and live_ticks.json was written %.0f s ago' % age_s
 
 
+LIVE_STATUSES = ('LIVE', 'HT', 'live', 'ht', 'live_et', 'live_pens')
+
+
+def in_play(root):
+    """The match keys whose own status says a match is being played right now.
+
+    Owner 2026-12-08 (parent): the first version of this guard asked the file's `paused` flag whether a match was in
+    play, which is the same mistake one level up - `paused: false` is a field the document writes about itself, and a
+    five-hour-old snapshot carries it forever. A quiet Tuesday morning then reads as "a match is in play" and the
+    guard cries wolf. In play is decided by a row's status, in the centre or in the ticks, and by nothing else.
+    """
+    keys = []
+    for name in ('match_center.json', 'live_ticks.json'):
+        try:
+            with open(os.path.join(root, name), encoding='utf8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            continue
+        rows = doc.get('matches') or {}
+        items = [(r.get('match_key'), r) for r in rows] if isinstance(rows, list) else list(rows.items())
+        for k, m in items:
+            if isinstance(m, dict) and str(m.get('status') or '') in LIVE_STATUSES:
+                keys.append(k or m.get('match_key'))
+    return keys
+
+
 def main(argv=None):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     path = os.path.join(root, 'live_ticks.json')
@@ -67,11 +93,10 @@ def main(argv=None):
     except (OSError, ValueError) as e:
         print('::error::live_lane_guard cannot read live_ticks.json (%s)' % e)
         return 1
-    playing = [k for k, m in (doc.get('matches') or {}).items()
-               if str(m.get('status') or '').upper() in ('LIVE', 'HT')]
-    # a lane that says paused is not in play, and a lane carrying LIVE rows is, whatever the paused flag says
-    in_play = bool(playing) or doc.get('paused') is False
-    ok, msg = verdict(age_seconds(path), in_play)
+    playing = in_play(root)
+    ok, msg = verdict(age_seconds(path), bool(playing))
+    if playing:
+        print('  in play by status: %s' % ', '.join(str(k) for k in playing[:6]))
     print('%s: %s' % ('live-lane' if ok else '::error::live-lane', msg))
     print('  reported, not used: %s' % ', '.join('%s=%s' % (k, doc.get(k)) for k in REPORTED_ONLY if k in doc))
     return 0 if ok else 1

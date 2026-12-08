@@ -237,6 +237,19 @@ def record_source(rec):
     if not rec.get('kickoff_utc'):
         rec['kickoff_source_kind'] = None       # no time to source; kickoff_state says why there is none
         return None
+    # 2026-12-08 (parent 10:45): kickoff_source may not carry prose. Two served rows came in with a sentence in it
+    # that described where the time had been checked ("Al Tai official site + ysscores 19378686 + 365scores
+    # 4795534"), while the field is the page. The sentence is a note; the field keeps the page the row actually read.
+    src = rec.get('kickoff_source')
+    if src and not str(src).strip().lower().startswith('http'):
+        text = str(src).strip()
+        note = str(rec.get('kickoff_source_note') or '').strip()
+        if note and note in text:
+            rec['kickoff_source_note'] = text
+        else:
+            rec['kickoff_source_note'] = (text + ' | ' + note) if note else text
+        rec['kickoff_source'] = None
+
     url = rec.get('source_url')
     read = rec.get('read_at_utc')
     if url and read:
@@ -248,6 +261,33 @@ def record_source(rec):
         return KIND_OWN_READ
     rec['kickoff_source_kind'] = KIND_UNRECORDED
     return KIND_UNRECORDED
+
+
+def source_kind_conflicts(rows):
+    """Every row whose kickoff_source does not match its kickoff_source_kind.
+
+    Owner 2026-12-08 (parent 10:45): a field named for a page may not carry prose, and a kind that says "this row
+    was read" may not sit on a row with no page to show for it. `own_read` needs a URL, `unrecorded` must not carry
+    one, and a value that is not a URL is never a source. The count is published with the file, so the rule is
+    visible to a reader and not only to whoever opens the build log.
+    """
+    out = []
+    for r in rows or []:
+        kind = r.get('kickoff_source_kind')
+        if not kind:
+            continue
+        src = r.get('kickoff_source')
+        is_url = bool(src) and str(src).strip().lower().startswith('http')
+        if kind == KIND_OWN_READ and not is_url:
+            out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                        'why': 'own_read with no page in kickoff_source'})
+        elif kind == KIND_UNRECORDED and is_url:
+            out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                        'why': 'unrecorded carrying a page'})
+        elif src and not is_url:
+            out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                        'why': 'kickoff_source is not a page'})
+    return out
 
 
 def apply(rows, slots=None, pins=None, now=None):

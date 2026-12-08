@@ -54,6 +54,8 @@ CHANNELS = os.path.join(ROOT, 'match_channels.json')
 VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 # the commentators/details lane's own read of each fixture's page: a build input read from the tree
 VENUE_FILL = os.path.join(ROOT, 'pipeline', 'venue_fill.json')
+REFEREE_FILL = os.path.join(ROOT, 'pipeline', 'referee_fill.json')
+COMMENTATOR_ABSENT = os.path.join(ROOT, 'pipeline', 'commentator_absent.json')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 SCORE_BACKFILL = os.path.join(ROOT, 'data', 'score_backfill.json')
@@ -1889,6 +1891,72 @@ def set_venue_name(rec, field, value, source, source_label):
     return 1
 
 
+def load_referee_fill():
+    """match_key -> the referee the referee lane read off the fixture's own page, or {} when the file is absent."""
+    try:
+        with open(REFEREE_FILL, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
+
+
+def apply_referee_fill(rec, rf):
+    """A referee read off the fixture's own page, written with the page it came from and the page's referee id.
+
+    Owner 2026-12-08 (parent): a referee named wrong is worse than a referee absent, because nobody can tell it is
+    wrong. So three limits, and no fourth: it fills an empty referee_ar and never replaces a name that is already
+    there, it never writes a Latin string into an Arabic field, and it writes the provenance only on a row it
+    actually filled, so a row nobody could source keeps a null referee and no provenance claiming one.
+    """
+    if not rf:
+        return 0
+    value = (rf.get('referee_ar') or '').strip()
+    if not value or not ARABIC_RE.search(value):
+        return 0
+    if (rec.get('referee_ar') or '').strip():
+        return 0
+    prov = rf.get('referee_provenance') or {}
+    rec['referee_ar'] = value
+    rec['referee_ar_provenance'] = {k: prov[k] for k in ('source', 'source_label', 'source_url', 'read_at_utc')
+                                   if prov.get(k)}
+    if prov.get('referee_id_ys'):
+        rec['referee_ar_provenance']['referee_id_ys'] = prov['referee_id_ys']
+    return 1
+
+
+def load_commentator_absent():
+    """match_key -> the recorded reason a fixture carries no commentator, or {} when the file is absent."""
+    try:
+        with open(COMMENTATOR_ABSENT, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
+
+
+def apply_commentator_absent(rec, ca):
+    """Why there is no commentator, written on the row as a decision instead of left as a blank.
+
+    Owner 2026-12-08 (parent): an empty commentator is a decision that has to be readable, not a hole. The reason is
+    written only where commentator_ar is empty - a reason beside a name is a contradiction, and the contradiction
+    would be believed. 'no source read' and 'confirmed there is none' stay different words.
+    """
+    if not ca:
+        return 0
+    if (rec.get('commentator_ar') or '').strip():
+        return 0
+    reason = (ca.get('reason') or '').strip()
+    if not reason:
+        return 0
+    rec['commentator_absent_reason'] = reason
+    prov = ca.get('provenance') or {}
+    if prov:
+        rec['commentator_absent_provenance'] = {k: prov[k] for k in ('source', 'source_url', 'read_at_utc')
+                                                if prov.get(k)}
+    return 1
+
+
 def apply_ys_ref(rec, ys_ref):
     """The referee the ysscores match page carries, read by the channel lane. It may replace its own older name."""
     return set_venue_name(rec, 'referee_ar', ys_ref, 'ysscores_ref', 'channel_ys_layer.json')
@@ -2295,6 +2363,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     prev_rows = prev_doc.get('matches') or []
     idx = Index(prev_rows)
     vf_by_key = load_venue_fill()
+    rf_by_key = load_referee_fill()
+    ca_by_key = load_commentator_absent()
 
     ch_for = {}
     added_from_channels = []
@@ -2386,6 +2456,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
+        apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
+        apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         goals_absent[0] += mark_absent_goals(rec, sc_for.get(id(old)))
@@ -2431,6 +2503,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['legacy_keys'] = [a for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])) if a] or None
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
+        apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
+        apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         out.append(rec)
@@ -2629,6 +2703,12 @@ def main(argv=None):
     vf_by_key = load_venue_fill()
     sources['pipeline/venue_fill.json'] = (('ok %d rows' % len(vf_by_key)) if vf_by_key
                                            else 'absent (stadium/referee not filled from the lane read)')
+    rf_by_key = load_referee_fill()
+    sources['pipeline/referee_fill.json'] = (('ok %d rows' % len(rf_by_key)) if rf_by_key
+                                             else 'absent (no referee fill lane)')
+    ca_by_key = load_commentator_absent()
+    sources['pipeline/commentator_absent.json'] = (('ok %d rows' % len(ca_by_key)) if ca_by_key
+                                                   else 'absent (no absent-reason lane)')
     vr_n = len(load_venue_ref())
     sources['data/match_venue_ref.json'] = ('ok %d rows' % vr_n) if vr_n else 'absent (stadium/referee Arabic not filled)'
 
@@ -2686,6 +2766,16 @@ def main(argv=None):
           'unchecked %d (no table %d), pins that matched no row %d, source unrecorded %d'
           % (_kp['corrected'], _kp['pinned_not_announced'], _kp['impossible_slot'], _kp['kept'],
              _kp['unchecked'], _kp.get('no_table', 0), _kp['unmatched_pins'], _kp.get('unrecorded', 0)))
+
+    # 2026-12-08 (parent 10:45): the source field and the kind that describes it are checked together on every row,
+    # and the count goes into the file. Two rows were served with a sentence where a page belongs; a rule that only
+    # prints a warning is a rule nobody reads.
+    _src_conflicts = kickoff_policy.source_kind_conflicts(doc['matches'])
+    doc['kickoff_source_conflicts'] = {'count': len(_src_conflicts), 'first': _src_conflicts[:5]}
+    print('kickoff_source vs kickoff_source_kind: %d row(s) break the rule%s'
+          % (len(_src_conflicts),
+             (' - ' + '; '.join('%s %s' % (c['match_key'], c['why']) for c in _src_conflicts[:5]))
+             if _src_conflicts else ''))
 
     # Every row carries `followed` and the reason, and the centre stamps the two inputs that decided it. A build
     # that cannot decide them fails here rather than publishing unflagged rows: the flag is part of the contract

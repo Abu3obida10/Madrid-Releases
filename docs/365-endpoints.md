@@ -68,3 +68,40 @@ A right name on the wrong match is worse than a gap. In this order:
 Step 3 is what makes this safe: on 2026-12-07 it closed 26 team-sides / 64 missing goals / 18 matches with
 zero wrong names, and it is why the two own goals in that set came out typed `own` instead of as the
 opponent scoring.
+
+## The day list: the date must be `DD/MM/YYYY`, and an ISO date fails silently
+
+Checked 2026-12-08 by the FotMob-id lane while mapping fixtures that have no FotMob page.
+
+`/web/games/?sports=1&startDate=<date>&endDate=<date>` **ignores an ISO date and serves today instead**. Ask
+for `2026-11-29` and you get 139 games, all of them today's; ask for `2026-12-15` and you get the same 139
+games again. No error, no warning, no empty result — a plausible payload that is simply the wrong day.
+
+The date it honours is `DD/MM/YYYY`:
+
+```
+/web/games/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&sports=1&startDate=09/12/2026&endDate=09/12/2026
+```
+
+That call returned 136 games for 2026-12-09. Verified against three different dates on the same day. If a
+lookup "finds nothing" on this endpoint, check the date format before believing the competition is missing:
+a night was lost to it, and every fixture looked like it had no page.
+
+The other params are worth knowing too: `competitions=<id>` filters the day list, and past days can come
+back with far more games than today (2026-12-06 returned 448 games, 2026-12-07 returned 136), so do not
+treat the size of a payload as a sign the call worked.
+
+## There is no stable per-game URL on the 365 website
+
+`https://www.365scores.com/ar/football/match/<gameId>` redirects (301) to
+`https://www.365scores.com/ar/football/league/<gameId>` — a generic league page, not the match, and
+`https://www.365scores.com/ar/match/<gameId>` answers 410. Checked 2026-12-08 with two different ids; both
+redirects landed on the same 73 KB league page.
+
+So the citation for a 365 game id is the endpoint the app itself reads:
+
+```
+https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=<id>
+```
+
+Do not build a `www.365scores.com` match link from an id. It looks like a citation and is not one.

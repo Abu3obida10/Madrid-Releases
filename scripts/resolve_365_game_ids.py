@@ -1,308 +1,276 @@
 #!/usr/bin/env python3
-"""Give each fixture the 365scores game id its events can be read from, or say why it has none.
+"""Map the fixtures that have no FotMob page onto 365scores gameIds.
 
-Owner 2026-12-07 (parent): "Teams plus date to a 365 game id is the right route. If the resolver cannot find the id
-with confidence, leave reason_ar absent rather than attach a reason to the wrong fixture. A wrong reason on a good
-goal is worse than no reason at all. And record the resolved id on the fixture so the next pass does not re-resolve."
-
-Evidence, strongest first. Every step is a proof and none of them picks a best guess:
-  1. `crosswalk` - ys_365_crosswalk.json proved this fixture's own two ys team ids against one 365 game, and both
-     sides name the same game id. No request needed.
-  2. `source_url` - match_center's source_url for this fixture is a 365 game-detail URL carrying `gameId=`.
-  3. `allscores` - the day's fixture list holds one game whose two competitor ids are this fixture's two teams (each
-     mapped by the crosswalk) and whose kickoff is within 60 seconds of the fixture's. Two candidates, a missing
-     mapping or a kickoff that does not line up is a rejection, never a pick.
-
-The answer goes on the row as `game_365_id` plus `game_365_state` (resolved / not_found / ambiguous / no_crosswalk)
-and `game_365_via`. A row already resolved is never re-resolved. A row that cannot be resolved keeps no id, and
-build_match_scorers then writes no reason for it: an absent reason is the truth about what we know, a wrong one is a
-lie on a good goal.
-
-usage: resolve_365_game_ids.py [--write] [--only KEY] [--limit N] [--with-disallowed]
+A gameId is proven only when the 365 game page names the same two teams and the same kickoff minute as
+the fixture row. Club names are compared after folding Arabic letter variants (ج/غ, ه/ح, س/ص, ت/ط, ك/ق)
+and with club-type words ignored, so مولودية وهران never matches مولودية البيض. When the teams agree but
+the time or date does not, the row is recorded as verified_teams_time_differs with both times, never as
+verified. No candidate is recorded as no_source, never guessed.
 """
-import argparse
-import datetime as dt
-import json
-import os
-import sys
-import re
-import unicodedata
-import urllib.request
+import difflib, json, os, re, sys, time, unicodedata, urllib.request
+from collections import Counter
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCORERS = os.path.join(ROOT, 'match_scorers.json')
-CENTRE = os.path.join(ROOT, 'match_center.json')
-CROSSWALK = os.path.join(ROOT, 'ys_365_crosswalk.json')
-UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
-P = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1'
-ALLSCORES = 'https://webws.365scores.com/web/games/allscores/?' + P + '&startDate=%s&endDate=%s'
-KICKOFF_SLACK = 60      # seconds: a team name alone is not evidence, and neither is a loose kickoff
+ROOT = '/tmp/mr'
+CACHE = '/tmp/s365'
+API = 'https://webws.365scores.com/web/'
+QS = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63'
+os.makedirs(CACHE, exist_ok=True)
 
 
-def norm(s):
-    """Arabic-normalised name for comparison only: a name never becomes an identity, it only narrows candidates."""
+def get(url, tries=2):
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+            return json.loads(urllib.request.urlopen(req, timeout=25).read().decode('utf-8'))
+        except Exception:
+            time.sleep(0.8 * (i + 1))
+    return None
+
+
+def day(date):
+    """One day of 365 games.
+
+    THE DATE MUST BE DD/MM/YYYY. `/web/games/?startDate=2026-11-29&endDate=2026-11-29` does not fail: it
+    silently ignores the date and serves today (139 games, every one of them today). Ask for any ISO date and
+    you get that same payload back, which reads as "this competition has no games" for every fixture. With
+    `startDate=29/11/2026` the same call returns that day's games (136-448 of them depending on the day).
+    Checked 2026-12-08 against three dates. Written up in docs/365-endpoints.md.
+    """
+    p = os.path.join(CACHE, 'day_%s.json' % date)
+    if os.path.exists(p):
+        try:
+            return json.load(open(p, encoding='utf-8'))
+        except Exception:
+            pass
+    y, m, d = date.split('-')
+    q = '%s/%s/%s' % (d, m, y)
+    data = get(API + 'games/?' + QS + '&sports=1&startDate=%s&endDate=%s' % (q, q))
+    if data:
+        json.dump(data, open(p, 'w'), ensure_ascii=False)
+    return data
+
+
+def game(gid):
+    p = os.path.join(CACHE, 'game_%s.json' % gid)
+    if os.path.exists(p):
+        try:
+            return json.load(open(p, encoding='utf-8'))
+        except Exception:
+            pass
+    data = get(API + 'game/?' + QS + '&gameId=%s' % gid)
+    if data:
+        json.dump(data, open(p, 'w'), ensure_ascii=False)
+    return data
+
+
+def utc_minute(st):
+    import datetime
+    try:
+        return datetime.datetime.fromisoformat(st).astimezone(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M')
+    except Exception:
+        return ''
+
+
+AR_DIAC = re.compile(r'[\u0617-\u061A\u064B-\u0652]')
+FOLD = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ة': 'ه', 'ى': 'ي', 'ؤ': 'و', 'ئ': 'ي',
+                      'غ': 'ج', 'ح': 'ه', 'ص': 'س', 'ط': 'ت', 'ق': 'ك', 'ظ': 'ز', 'ض': 'د', 'ذ': 'ز'})
+GENERIC = set()
+
+
+def norm(s, keep_generic=False):
     if not s:
         return ''
     s = unicodedata.normalize('NFKC', str(s))
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = re.sub(r'[\u0623\u0625\u0622]', '\u0627', s)
-    s = s.replace('\u0649', '\u064a').replace('\u0629', '\u0647').replace('\u0624', '\u0648').replace('\u0626', '\u064a')
-    s = re.sub(r'\s+', ' ', s).strip()
-    return s.casefold()
-
-
-AGE_TOKEN = re.compile(r'\b(u\s?1[5-9]|u\s?2[0-3]|\u062a\u062d\u062a\s?\d{2}|\d{2}\s?\u0633\u0646\u0629)\b', re.I)
-
-
-def strip_age(s):
-    """The name with an age-group qualifier removed: "Italy U17" and "إيطاليا" are the same team.
-
-    Owner 2026-12-07 (parent): "when the competition matches and the team names differ only by an age-group qualifier,
-    treat it as the same team". 365 writes "Italy U17" where our fixture says "إيطاليا", so an exact-name comparison
-    rejected the right game and the fixture read as absent. The qualifier is stripped from both sides; the kickoff
-    match and the single-candidate rule are what still accept the game, so this narrows nothing that was previously
-    proven - it stops a suffix from rejecting a fixture that is otherwise identical.
-    """
-    return re.sub(r'\s+', ' ', AGE_TOKEN.sub('', norm(s))).strip()
-
-
-def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode('utf-8', 'replace'))
-
-
-def centre_index(centre=None):
-    """{(date, home_ar, away_ar): row} and {ys_match_id: row} over the centre, so a scorer row finds its own fixture."""
-    if centre is None:
-        centre = json.load(open(CENTRE, encoding='utf-8'))
-    by_name, by_ys = {}, {}
-    for m in centre.get('matches') or []:
-        key = (m.get('date'), m.get('home_ar'), m.get('away_ar'))
-        if all(key):
-            by_name.setdefault(key, m)
-        if m.get('ys_match_id'):
-            by_ys.setdefault(str(m['ys_match_id']), m)
-    return by_name, by_ys
-
-
-def crosswalk_pairs(doc=None):
-    """({ys team id: '365 competitor id'}, {match_key: {'game_id', 'sides'}}) from the proven pairs."""
-    if doc is None:
-        doc = json.load(open(CROSSWALK, encoding='utf-8'))
-    comp, by_match = {}, {}
-    for p in doc.get('pairs') or []:
-        ys, c365 = p.get('ys_id'), p.get('c365')
-        if ys and c365:
-            comp[ys] = str(c365)
-        ev = p.get('evidence') or {}
-        key, gid = ev.get('match_key'), ev.get('game_id')
-        if key and gid:
-            slot = by_match.setdefault(key, {'game_id': str(gid), 'sides': set()})
-            slot['sides'].add(ev.get('side'))
-    return comp, by_match
-
-
-def game_id_in_url(url):
-    i = (url or '').find('gameId=')
-    if i < 0:
-        return None
-    digits = ''
-    for ch in (url or '')[i + len('gameId='):]:
-        if ch.isdigit():
-            digits += ch
-        else:
-            break
-    return digits or None
-
-
-def ys_ids_of(match):
-    """('ys:1', 'ys:2') for a centre row, or (None, None)."""
-    h, a = match.get('home_team_id'), match.get('away_team_id')
-    if h is None or a is None:
-        # Owner 2026-12-07 (parent): a postponed fixture is keyed `postponed|ys:HOME|ys:AWAY` - three parts, not
-        # four - so the pair sat where this never looked and the fixture lost both ids. The ids are the parts that
-        # name them, wherever the key puts them.
-        ids = [x for x in (match.get('match_key') or '').split('|') if str(x).startswith('ys:')]
-        if len(ids) >= 2:
-            return ids[0], ids[1]
-        return None, None
-    return 'ys:%s' % h, 'ys:%s' % a
-
-
-def kickoff_matches(row, start_time):
-    """True when a 365 startTime is this fixture's kickoff.
-
-    Two clocks disagree in this build and both are in use: a match key carries HH:MM in Cairo local time while its
-    kickoff_utc is written with a Z, and 365 states startTime with a +02:00 offset. Comparing only the instants
-    therefore rejects the right game by exactly the offset - which is what made 8 fixtures read as not_found. So a
-    kickoff matches when either the instant is within the minute, or the wall clock in Cairo is the same minute.
-    """
-    want = None
-    parts = (row.get('match_key') or '').split('|')
-    if len(parts) > 1 and len(parts[1]) == 5:
-        want = parts[1]
-    try:
-        gk = dt.datetime.fromisoformat(str(start_time).replace('Z', '+00:00'))
-    except Exception:
-        return False
-    if want:
-        cairo = gk.astimezone(dt.timezone(dt.timedelta(hours=2)))
-        if cairo.strftime('%H:%M') == want:
-            return True
-    kick = kickoff_of(row)
-    return bool(kick is not None and abs((gk - kick).total_seconds()) <= KICKOFF_SLACK)
-
-
-def kickoff_of(row):
-    s = row.get('kickoff_utc')
-    if s:
-        try:
-            return dt.datetime.fromisoformat(str(s).replace('Z', '+00:00'))
-        except Exception:
-            pass
-    try:
-        return dt.datetime.fromisoformat('%sT%s:00+00:00' % ((row.get('match_key') or '').split('|')[0],
-                                                             (row.get('match_key') or '').split('|')[1]))
-    except Exception:
-        return None
-
-
-def from_allscores(row, match, comp, cache):
-    """(game_id, via) for the one game that day whose two competitor ids are this fixture's teams."""
-    home, away = ys_ids_of(match or {})
-    h, a = comp.get(home), comp.get(away)
-    # no early return here any more: a team missing from the crosswalk is exactly the case the name pass exists for, and
-    # returning 'no_crosswalk' before it ran made that pass unreachable for every fixture that needed it
-    if not h or not a:
-        h = a = None
-    day = (row.get('date') or (row.get('match_key') or '')[:10])[:10]
-    kick = kickoff_of(row)
-    # the day before and after too: the fixture list is cut on Cairo midnight, so a late kickoff can sit on either
-    # side of it, and a window that misses the game reads exactly like a game that does not exist
-    if day not in cache:
-        d = dt.date.fromisoformat(day)
-        games, names = [], {}
-        for delta in (-1, 0, 1):
-            day_i = (d + dt.timedelta(days=delta)).isoformat()
-            body = get(ALLSCORES % (day_i, day_i)) or {}
-            games.extend(body.get('games') or [])
-            for c in body.get('competitors') or []:
-                if c.get('id') is not None:
-                    names[str(c['id'])] = c.get('name')
-        cache[day] = (games, names)
-    games, names = cache[day]
-    hits = []
-    for g in games:
-        if not (h and a):
-            break
-        ids = set()
-        for side in ('homeCompetitor', 'awayCompetitor'):
-            cid = (g.get(side) or {}).get('id')
-            if cid is not None:
-                ids.add(str(cid))
-        if ids != {h, a}:
-            continue
-        if not kickoff_matches(row, g.get('startTime')):
-            continue
-        hits.append(g)
-    if len(hits) == 1:
-        return str(hits[0].get('id')), 'allscores'
-    if hits:
-        return None, 'ambiguous'
-    # second pass, only when the ids did not line up: both team names on one game, kickoff within the same minute, and
-    # exactly one such game. The names narrow the candidates; the kickoff and the uniqueness are what accept them.
-    want = {strip_age(row.get('home_name_ar')), strip_age(row.get('away_name_ar'))}
-    if '' in want or len(want) != 2:
-        return None, 'no_crosswalk' if not (h and a) else 'not_found'
-    named = []
-    for g in games:
-        got = {strip_age(names.get(str((g.get(side) or {}).get('id'))))
-               for side in ('homeCompetitor', 'awayCompetitor')}
-        if got != want:
-            continue
-        if not kickoff_matches(row, g.get('startTime')):
-            continue
-        named.append(g)
-    if len(named) == 1:
-        return str(named[0].get('id')), 'allscores_names'
-    return None, ('ambiguous' if named else ('no_crosswalk' if not (h and a) else 'not_found'))
-
-
-def resolve_row(row, by_name, by_ys, comp, by_match, cache):
-    """(row, state, via). Never attaches an id it cannot prove."""
-    key = row.get('match_key')
-    match = by_ys.get(str(row.get('ys_match_id'))) or by_name.get(
-        (row.get('date'), row.get('home_name_ar'), row.get('away_name_ar')))
-    if match:
-        slot = by_match.get(match.get('match_key')) or {}
-        if slot.get('game_id') and slot.get('sides') == {'home', 'away'}:
-            return row, 'resolved', 'crosswalk', slot['game_id']
-    gid = game_id_in_url((match or {}).get('source_url'))
-    if gid:
-        return row, 'resolved', 'source_url', gid
-    gid, why = from_allscores(row, match, comp, cache)
-    if gid:
-        return row, 'resolved', 'allscores', gid
-    return row, why, 'allscores', None
-
-
-def resolve(rows, centre=None, cross=None, cache=None, only=None, limit=None, with_disallowed=False):
-    by_name, by_ys = centre_index(centre)
-    comp, by_match = crosswalk_pairs(cross)
-    cache = {} if cache is None else cache
-    stats = {'rows': 0, 'already': 0, 'resolved': 0, 'not_found': 0, 'ambiguous': 0, 'no_crosswalk': 0}
+    s = AR_DIAC.sub('', s).replace('ـ', '')
+    s = s.lower().replace('&', ' and ')
+    s = re.sub(r'[^\w\u0600-\u06FF ]+', ' ', s)
     out = []
-    for row in rows:
-        key = row.get('match_key')
-        wanted = (not only or key == only) and (
-            not with_disallowed or any((e.get('type') or '') == 'disallowed' for e in row.get('scorers') or []))
-        if not wanted:
-            out.append(row)
+    for t in s.split():
+        if t.startswith('ال') and len(t) > 4:
+            t = t[2:]
+        t = t.translate(FOLD)
+        if t and (keep_generic or t not in GENERIC):
+            out.append(t)
+    return ' '.join(out)
+
+
+def toks(s):
+    return set(norm(s).split())
+
+
+GENERIC.update({norm(w) for w in (
+    'مولودية', 'شباب', 'اتحاد', 'وفاق', 'سريع', 'رائد', 'أمل', 'هلال', 'نصر', 'أهلي', 'جيش', 'ترجي', 'مستقبل',
+    'أولمبي', 'وداد', 'نهضة', 'رياضي', 'نادي', 'فريق', 'نجم', 'صفاقسي', 'مغرب', 'شبيبة', 'اتحاديه', 'كوكب',
+    'sc', 'fc', 'cf', 'club', 'united', 'city', 'sport', 'sports', 'the', 'ss', 'asc', 'cr', 'mc', 'js', 'usm',
+    'as', 'es', 'cs', 'ac', 'ca')} - {''})
+
+
+def fuzzy_eq(a, b):
+    """Short tokens are compared exactly: ميس and ميسان are two different clubs."""
+    if a == b:
+        return True
+    if len(a) < 4 or len(b) < 4:
+        return False
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.72
+
+
+def raw_toks(s):
+    return set(norm(s, keep_generic=True).split())
+
+
+def name_match(repo, other):
+    rt, ot = toks(repo), toks(other)
+    if not rt or not ot:
+        # a name made only of club-type words (الشباب, النفط) keeps them for the comparison
+        rt, ot = raw_toks(repo), raw_toks(other)
+    if not rt or not ot:
+        return False
+    if rt == ot:
+        return True
+    if any(fuzzy_eq(x, y) for x in rt for y in ot):
+        return True
+    short, long_ = (rt, ot) if len(rt) <= len(ot) else (ot, rt)
+    return all(any(fuzzy_eq(x, y) for y in long_) for x in short)
+
+
+def side_match(aliases, name):
+    return any(name_match(a, name) for a in aliases if a)
+
+
+def pair_match(ha, aa, hn, an):
+    return (side_match(ha, hn) and side_match(aa, an)) or (side_match(ha, an) and side_match(aa, hn))
+
+
+def main():
+    doc = json.load(open(os.path.join(ROOT, 'data/fotmob_match_ids.json'), encoding='utf-8'))
+    center = {x['match_key']: x for x in json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']}
+    canon = {t['cid']: t for t in json.load(open(os.path.join(ROOT, 'team_canon.json'), encoding='utf-8'))['teams']}
+    blocks = json.load(open(os.path.join(ROOT, 'team_blocks_index.json'), encoding='utf-8')).get('teams') or {}
+
+    def aliases(ys, ar):
+        out = [ar] if ar else []
+        c = canon.get('ys:' + str(ys)) or {}
+        out += [x for x in (c.get('names_ar') or []) if x] + [x for x in (c.get('names_latin') or []) if x]
+        b = blocks.get(str(ys)) or {}
+        out += [b[k] for k in ('name_latin', 'name_ar', 'name') if b.get(k)]
+        return list(dict.fromkeys(out))
+
+    def nominal(k):
+        r = center[k]
+        kk = (r.get('kickoff_utc') or '')
+        if kk:
+            return kk[:16]
+        parts = k.split('|')
+        for i in range(len(parts) - 1):
+            if re.match(r'^\d{4}-\d\d-\d\d$', parts[i]) and re.match(r'^\d\d:\d\d$', parts[i + 1]):
+                return parts[i] + 'T' + parts[i + 1]
+        return (r.get('date') or '') + 'T00:00'
+
+    targets = list(doc['dead']) + list(doc['unresolved'])
+    NOM = {k: nominal(k) for k in targets}
+    import datetime as _dt
+    win = set()
+    for d in sorted({NOM[k][:10] for k in targets}):
+        base = _dt.date.fromisoformat(d)
+        for off in range(-3, 22):
+            win.add((base + _dt.timedelta(days=off)).isoformat())
+    days = {}
+    for d in sorted(win):
+        days[d] = day(d) or {}
+    print('days read', len(days), '| games', sum(len(v.get('games') or []) for v in days.values()), flush=True)
+
+    res = {}
+    for k in targets:
+        row = center[k]
+        kick = NOM[k]
+        strict = bool(row.get('kickoff_utc'))
+        ha = aliases(row.get('home_team_id'), row.get('home_ar'))
+        aa = aliases(row.get('away_team_id'), row.get('away_ar'))
+        entry = {'match_key': k, 'fixture_home_ar': row.get('home_ar'), 'fixture_away_ar': row.get('away_ar'),
+                 'fixture_kickoff_utc': row.get('kickoff_utc'), 'nominal_kickoff_utc': kick,
+                 'competition_ar': row.get('competition_ar'), 'strict_minute': strict,
+                 'fotmob': 'no page'}
+        repo_gid = re.findall(r'gameId=(\d+)', json.dumps(row, ensure_ascii=False))
+        if repo_gid:
+            entry['repo_game_id'] = repo_gid[0]
+        same, loose = [], []
+        for d, dd in days.items():
+            for g in (dd.get('games') or []):
+                hn = (g.get('homeCompetitor') or {}).get('name')
+                an = (g.get('awayCompetitor') or {}).get('name')
+                if not pair_match(ha, aa, hn, an):
+                    continue
+                rec = {'id': str(g['id']), 'utc': utc_minute(g.get('startTime')), 'home': hn, 'away': an,
+                       'comp': g.get('competitionDisplayName'), 'status': g.get('statusText'),
+                       'hs': (g.get('homeCompetitor') or {}).get('score'), 'as': (g.get('awayCompetitor') or {}).get('score')}
+                (same if rec['utc'] == kick else loose).append(rec)
+        pick = None
+        if len(same) == 1:
+            pick, kind = same[0], 'verified'
+        elif len(same) > 1:
+            entry['status'] = 'ambiguous'
+            entry['why'] = '%d games between these two names at that kickoff minute' % len(same)
+            entry['candidates'] = same[:5]
+        elif len(loose) >= 1:
+            same_day = [c for c in loose if c['utc'][:10] == kick[:10]]
+            if len(same_day) == 1:
+                pick, kind = same_day[0], 'verified_teams_time_differs'
+            elif len(same_day) > 1:
+                entry['status'] = 'ambiguous'
+                entry['why'] = '%d games between these two names on the fixture date, none at its kickoff minute' % len(same_day)
+                entry['candidates'] = same_day[:5]
+            elif len(loose) == 1:
+                pick, kind = loose[0], 'verified_teams_time_differs'
+            else:
+                entry['status'] = 'ambiguous'
+                entry['why'] = '%d games between these two names in the window, none on the fixture date' % len(loose)
+                entry['candidates'] = loose[:5]
+        if pick is None:
+            if 'status' not in entry:
+                entry['status'] = 'no_source'
+                entry['why'] = ('365scores carries no game between these two teams in %s..%s'
+                                % (min(win), max(win)))
+            res[k] = entry
+            print(entry['status'].ljust(26), k, '|', row.get('home_ar'), '/', row.get('away_ar'), flush=True)
             continue
-        if row.get('game_365_state') == 'resolved' and row.get('game_365_id'):
-            stats['already'] += 1
-            out.append(row)
-            continue
-        if limit and stats['rows'] >= limit:
-            out.append(row)
-            continue
-        stats['rows'] += 1
-        row, state, via, gid = resolve_row(row, by_name, by_ys, comp, by_match, cache)
-        new = dict(row)
-        if gid:
-            new['game_365_id'] = str(gid)
-            new['game_365_state'] = 'resolved'
-            new['game_365_via'] = via
-            stats['resolved'] += 1
+        gd = game(pick['id'])
+        g = (gd or {}).get('game') or {}
+        hn = (g.get('homeCompetitor') or {}).get('name') if g else pick['home']
+        an = (g.get('awayCompetitor') or {}).get('name') if g else pick['away']
+        sm = utc_minute(g.get('startTime')) if g else pick['utc']
+        # page_url is the endpoint the 365 app itself reads. There is no stable per-game URL on
+        # www.365scores.com: /ar/football/match/<id> 301s to a generic league page and /ar/match/<id> answers
+        # 410 (checked 2026-12-08 with two ids). Never build a site link from a game id.
+        entry.update({'game_id': pick['id'], 'page_url': API + 'game/?' + QS + '&gameId=%s' % pick['id'],
+                      'page_home': hn, 'page_away': an, 'page_start_utc': sm,
+                      'page_competition': (g.get('competitionDisplayName') if g else pick['comp']),
+                      'page_status': (g.get('statusText') if g else pick['status']),
+                      'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
+        if g:
+            entry['page_home_score'] = (g.get('homeCompetitor') or {}).get('score')
+            entry['page_away_score'] = (g.get('awayCompetitor') or {}).get('score')
+        if sm == kick and pair_match(ha, aa, hn, an):
+            entry['status'] = 'verified'
+            entry['proof'] = 'the 365 game page names the same two teams and the same kickoff minute as the fixture row'
         else:
-            new.pop('game_365_id', None)
-            new['game_365_state'] = state
-            new['game_365_via'] = via
-            stats[state] = stats.get(state, 0) + 1
-        out.append(new)
-    return out, stats
+            entry['status'] = 'verified_teams_time_differs'
+            entry['proof'] = 'the 365 game page names the same two teams; the kickoff does not match the fixture row'
+            entry['why'] = 'the only game between these two teams in the window is at %s; the fixture row says %s' % (sm, kick)
+            if sm[:10] != kick[:10]:
+                entry['date_differs'] = True
+        res[k] = entry
+        print(entry['status'].ljust(26), k, '|', row.get('home_ar'), '/', row.get('away_ar'), '|',
+              pick['id'], hn, '/', an, sm, '|', entry.get('why', '')[:60], flush=True)
 
-
-def main(argv=None):
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--write', action='store_true')
-    ap.add_argument('--only')
-    ap.add_argument('--limit', type=int)
-    ap.add_argument('--with-disallowed', action='store_true', help='only rows carrying a disallowed goal')
-    a = ap.parse_args(argv)
-    doc = json.load(open(SCORERS, encoding='utf-8'))
-    done, st = resolve(doc.get('rows') or [], only=a.only, limit=a.limit, with_disallowed=a.with_disallowed)
-    doc = dict(doc)
-    doc['rows'] = done
-    print(json.dumps(st, ensure_ascii=False))
-    if a.write:
-        sys.path.insert(0, os.path.join(ROOT, 'scripts'))
-        import feed_stamp
-        changed, marker = feed_stamp.save_feed(SCORERS, doc)
-        print('written %s | changed %s | marker %s' % (SCORERS, changed, marker))
-    return 0
+    out = {'schema': 'fotmob-365-game-ids/1', 'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+           'rule': ('a 365scores gameId is proven only when the game page names the same two teams and the same '
+                    'kickoff minute as the fixture row; teams that agree with a different time are kept apart as '
+                    'verified_teams_time_differs, and no_source means 365 has no such game'),
+           'source': 'webws.365scores.com/web/game/ (the endpoint the 365scores app reads), Arabic names',
+           'counts': dict(Counter(v['status'] for v in res.values())), 'games': res}
+    json.dump(out, open(os.path.join(ROOT, 'data/fotmob_365_game_ids.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print(out['counts'])
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    main()

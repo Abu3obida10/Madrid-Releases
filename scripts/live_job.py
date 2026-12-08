@@ -169,6 +169,22 @@ def guard_shrink(new_count, old_count, allow=False, published_stamp=None, run=No
     return None
 
 
+# The worker's own serve-time stamper and the mirror (scripts/live_from_lane.py) both call 300 s the line between
+# live and stale. This writer uses the same number so three writers cannot disagree about one document.
+LANE_STALE_S = 300
+
+
+def lane_utc(s):
+    """An ISO instant from a published header, or None. The lane writes both '...Z' and '...123Z'."""
+    if not s:
+        return None
+    try:
+        d = dt.datetime.fromisoformat(str(s).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+
+
 TICKS = os.path.join(ROOT, 'live_ticks.json')
 TICK_STATUS = {'finished': 'FT', 'live': 'LIVE', 'not_started': 'NS', 'postponed': 'POSTPONED'}
 TICK_TEXT = {'FT': 'Ended', 'LIVE': 'Live', 'NS': 'Not started', 'POSTPONED': 'Postponed'}
@@ -217,15 +233,25 @@ def write_ticks(rows, now):
         matches[key] = e
     keys = dict(prev.get('ticks_keys') or {})
     keys['total'] = len(matches)
+    # Owner 2026-12-08 (parent): age_s and stale_ms were written as 0 on every publish, and last_poll_utc as the
+    # run's own instant, whatever the map actually held. A merged map keeps rows from earlier polls, so a document
+    # that says "polled just now, age 0" lies about every row it did not touch. The poll time is this run's instant
+    # only when this run read rows; otherwise the published one is carried, and the age is measured from it.
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=dt.timezone.utc)
+    polled = stamp if rows else prev.get('last_poll_utc')
+    polled_at = lane_utc(polled)
+    age = None if polled_at is None else max(0, int((now - polled_at).total_seconds()))
     doc = {'schema': prev.get('schema') or 1,
            'build': prev.get('build') or 'live_job',
            'generated_utc': stamp,
            'served_at_utc': stamp,
            'served_from': 'repo',
-           'age_s': 0,
-           'stale_ms': 0,
-           'last_poll_utc': stamp,
+           'age_s': age,
+           'stale_ms': None if age is None else age * 1000,
+           'last_poll_utc': polled,
            'paused': False,
+           'lane_state': 'stale' if (age is None or age > LANE_STALE_S) else 'live',
            'source_degraded': [],
            'matches': matches,
            'ticks_keys': keys,

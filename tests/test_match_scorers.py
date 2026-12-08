@@ -116,7 +116,11 @@ class Merge(unittest.TestCase):
                 'player_a="أ" min="10"></div>')
         out, st = M.build(doc, fetch=lambda url: page)
         self.assertEqual(st['refused'], [])               # nothing was lost: one goal in, one goal out
-        self.assertEqual(out['rows'][0]['scorers'], sc)
+        self.assertEqual([(e['player_name_ar'], e['side'], e['minute']) for e in out['rows'][0]['scorers']],
+                         [('أ', 'home', 10)])
+        # Owner 2026-12-08 (parent): the page named the same goal the file named, so the row now says so. The old
+        # assertion compared the whole dict and pinned a row that could never carry two_source_agree.
+        self.assertEqual(out['rows'][0]['scorers'][0]['state'], 'two_source_agree')
         dup = [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'},
                {'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'}]
         out, st = M.build({'rows': [row(dup, (2, 0))]}, fetch=lambda url: page)

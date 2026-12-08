@@ -21,6 +21,11 @@ STAMP_FIELDS = ("updated", "updated_at")
 # a mirror of the marker in a file that carries a second name for the same fact (lineups carry both); it is not a
 # marker of its own, so it is stripped from the body too and never audited as one
 MIRROR_FIELDS = ("generated_at",)
+# Owner 2026-12-08 (parent): the live lane's served header carries the instant the write happened and the age it
+# measured (served_at_utc, age_s, stale_ms, lane_state). They describe the write, not the rows, so they are
+# stripped from the body like a marker: a re-stamp is not a content change, and without this every mirror run
+# would commit a file whose rows are identical.
+SERVE_FIELDS = ("served_at_utc", "age_s", "stale_ms", "lane_state")
 
 
 def now_z():
@@ -32,7 +37,7 @@ def body(doc):
     """The document without its version markers: what the marker is supposed to describe."""
     if not isinstance(doc, dict):
         return doc
-    return {k: v for k, v in doc.items() if k not in STAMP_FIELDS + MIRROR_FIELDS}
+    return {k: v for k, v in doc.items() if k not in STAMP_FIELDS + MIRROR_FIELDS + SERVE_FIELDS}
 
 
 def _load(path):

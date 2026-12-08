@@ -387,6 +387,7 @@ def merge_row(row, page_goals):
     used = set()
     for g in page_goals:
         hit = None
+        agreed = False
         # 1. the same goal, named the same way: allow a minute either side (the two sources disagree by one)
         for i, e in enumerate(scorers):
             et = e.get('type') or 'normal'
@@ -397,6 +398,7 @@ def merge_row(row, page_goals):
             em = e.get('minute')
             if em is None or abs(em - g['minute']) <= 1:
                 hit = i
+                agreed = True
                 break
         # 2. the same goal under another spelling (Arabic here, Latin there): one unused entry at that minute
         if hit is None:
@@ -420,6 +422,15 @@ def merge_row(row, page_goals):
         e = scorers[hit]
         if (e.get('type') or 'normal') == 'normal' and g['type'] != 'normal':
             e['type'] = g['type']   # the page knows a penalty or an own goal; a tick goal event does not
+        # Owner 2026-12-08 (parent): two sources naming the same goal is the agreement this label exists for, and it
+        # was only ever written when the file could not name the goal at all - so all 1108 goals in the published
+        # lane read single_source_*, and not one read two_source_agree. Rule 1 above is that agreement: same side,
+        # same name, a minute either way. Reaching it is what makes the state two_source_agree. Rule 2 is a
+        # same-minute match under another spelling, which is not two sources naming one goal, so it leaves the
+        # state exactly as the file published it rather than upgrading a guess.
+        if agreed and g.get('player') and e.get('player_name_ar'):
+            e['state'] = 'two_source_agree'
+            e['unverified'] = False
         if not e.get('player_name_ar') and g['player']:
             e['player_name_ar'] = g['player']
             e['photo'] = e.get('photo') or g['photo']

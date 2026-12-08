@@ -15,7 +15,7 @@ it - the paused snapshot is the published state); 3 when the lane could not be r
 unreadable lane: this sentence said it did, live-lane-mirror.yml believed it, and that is how a run that never
 read the lane went green. scripts/mirror_exit.py owns what each code means for the run.
 """
-import argparse, datetime as dt, json, os, re, sys, time, urllib.request
+import argparse, datetime as dt, io, json, os, re, sys, time, urllib.request
 
 from feed_stamp import save_feed
 from live_identity import rekey_rows, row_canon, row_ids, row_key
@@ -35,6 +35,118 @@ MAX_DETAIL_FETCHES = 80
 # printed minus one. The lane is copied byte for byte here, so this is the last writer that can refuse it.
 POSTPONED_WORDS = ('postponed', 'postponement', 'مؤجل', 'مؤجلة', 'تأجيل', 'تأجلت', 'تم التأجيل')
 CANCELLED_WORDS = ('cancelled', 'canceled', 'abandoned', 'ملغاة', 'ملغي', 'ألغيت', 'إلغاء')
+
+
+# Owner 2026-12-08 (parent): a served live file must not report an age it never measured. The worker's own
+# serve-time stamper uses 300 s as the line between live and stale; this writer uses the same number so the two
+# cannot disagree about the same document.
+LANE_STALE_S = 300
+# A live file whose rows did not change is still rewritten now and then, because a header left untouched for hours
+# is the same lie in slower motion. Thirty minutes bounds it without turning an idle lane into a commit every run.
+HEADER_MAX_DRIFT_S = 1800
+
+
+def parse_utc(s):
+    """An ISO instant from the lane, or None. The lane writes both '...Z' and '...123Z'."""
+    if not s:
+        return None
+    try:
+        d = dt.datetime.fromisoformat(str(s).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d
+
+
+def stamp_served(lane, now=None, state=None):
+    """State the real write time and the real age of the data, on every write of live_ticks.json.
+
+    Owner 2026-12-08 (parent): the served file carried generated_utc 2026-12-01T11:00:00.000Z, served_at_utc the
+    same instant, age_s 0 and stale_ms 0, because this mirror republishes whatever document it read and never
+    measured it. A file that reports its own age as zero while its data is seven days old is worse than one with
+    no age at all: every reader that asks the file how fresh it is gets a false answer.
+
+    generated_utc keeps the meaning it has for every other reader - when the lane built these bytes - so it is
+    left exactly as the lane said. served_at_utc is when this write happened. age_s and stale_ms are measured
+    between the two, and are null rather than 0 when the lane carries no build time. last_poll_utc is the lane's
+    own poll time and is never moved to the write time: a write is not a poll.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    built = parse_utc(lane.get('generated_utc'))
+    age = None if built is None else max(0, int(round((now - built).total_seconds())))
+    lane['served_at_utc'] = now.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    lane['age_s'] = age
+    lane['stale_ms'] = None if age is None else age * 1000
+    if state:
+        # only the failed-read path passes this: the file must say it is old even when the age it can measure
+        # looks young, because nothing was read this run.
+        lane['lane_state'] = state
+    elif age is None or age > LANE_STALE_S:
+        lane['lane_state'] = 'stale'
+    elif lane.get('paused'):
+        lane['lane_state'] = 'paused'
+    else:
+        lane['lane_state'] = 'live'
+    if age is None or age > LANE_STALE_S:
+        print('lane document: %s old (generated_utc %s) - published as %s, not live'
+              % ('unknown age' if age is None else '%d s' % age, lane.get('generated_utc'), lane['lane_state']))
+    return lane
+
+
+# The lane's own build stamp is a marker, not content: a poll that produced the same rows is not a change to the
+# file, and treating it as one is what made an idle lane commit every five minutes. The rows are the body.
+LANE_MARKER_FIELDS = ('updated', 'updated_at', 'generated_at', 'generated_utc', 'served_at_utc', 'age_s',
+                      'stale_ms', 'lane_state')
+
+
+def lane_body(doc):
+    if not isinstance(doc, dict):
+        return doc
+    return {k: v for k, v in doc.items() if k not in LANE_MARKER_FIELDS}
+
+
+def publish_lane(root, lane, now=None, state=None):
+    """Write live_ticks.json with an honest header, and stay quiet when only the clock moved.
+
+    The header is stamped on every write. A run whose rows are identical to the file's writes nothing while the
+    stored header is still close enough to the truth (under HEADER_MAX_DRIFT_S) and still names the same state,
+    so an idle lane does not commit every five minutes; it writes as soon as either would be wrong. Returns the
+    same (changed, stamp) save_feed does, with (False, None) when the file was left alone.
+    """
+    p = os.path.join(root, 'live_ticks.json')
+    prev = None
+    try:
+        with io.open(p, encoding='utf-8') as f:
+            prev = json.load(f)
+    except (IOError, OSError, ValueError):
+        prev = None
+    stamp_served(lane, now, state=state)
+    if isinstance(prev, dict) and lane_body(prev) == lane_body(lane):
+        at = parse_utc(prev.get('served_at_utc'))
+        drift = None if at is None else (now or dt.datetime.now(dt.timezone.utc)) - at
+        if prev.get('lane_state') == lane.get('lane_state') and drift is not None \
+                and drift.total_seconds() <= HEADER_MAX_DRIFT_S:
+            return False, None
+    return save_feed(p, lane)
+
+
+def publish_stale_header(root, reason):
+    """Republish the file already on disk with a measured age, after a read that failed."""
+    p = os.path.join(root, 'live_ticks.json')
+    try:
+        with io.open(p, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (IOError, OSError, ValueError):
+        print('stale header: no published live_ticks.json to restamp (%s)' % reason)
+        return None
+    if not isinstance(doc, dict):
+        print('stale header: published live_ticks.json is not an object (%s)' % reason)
+        return None
+    doc['served_from'] = 'repo'
+    ch, stamp = publish_lane(root, doc, state='stale')
+    print('stale header published (%s) | changed %s | marker %s' % (reason, ch, stamp))
+    return stamp
 
 
 def void_state(t):
@@ -728,6 +840,11 @@ def main():
             raw = urllib.request.urlopen(req, timeout=30).read()
         lane = json.loads(raw)
     except Exception as e:
+        # Owner 2026-12-08 (parent): a failed read used to leave the published file exactly as it was, so the served
+        # document froze with whatever header it already had - a week-old file that still said age_s 0 and live. A
+        # run that cannot read the lane republishes the file it has with a measured age and lane_state stale, and
+        # still exits 3 so the run itself fails: the header tells the truth and the failure still shows.
+        publish_stale_header(a.root, 'lane unreadable: %s' % e)
         print('lane unreadable:', e); return RC_UNREADABLE
     # Owner 2026-12-08 (parent): the sanitiser runs once, here, in front of both publish paths. It used to sit
     # after the paused branch, so a paused run published the raw lane and a source's -1 goal reached the served
@@ -749,7 +866,7 @@ def main():
         if lane.get('matches'):
             lane['paused'] = True
             lane['generated_utc'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-            ch2, stamp2 = save_feed(os.path.join(a.root, 'live_ticks.json'), lane)
+            ch2, stamp2 = publish_lane(a.root, lane)
             print('lane paused: live_ticks published as paused with %d row(s) carried | changed %s | marker %s'
                   % (len(lane.get('matches') or {}), ch2, stamp2))
         else:
@@ -805,8 +922,10 @@ def main():
     finish_rows(live, a.root)
     ch, stamp = save_feed(p, live)
     print('match_live changed:', ch, '| marker', stamp)
-    # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file
-    ch2, stamp2 = save_feed(os.path.join(a.root, 'live_ticks.json'), lane)
+    # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served
+    # header is stamped here, at the one place both publish paths reach, so a document that came from a repo copy
+    # cannot keep claiming the age the copy was written with.
+    ch2, stamp2 = publish_lane(a.root, lane)
     print('live_ticks changed:', ch2, '| marker', stamp2)
     print('rows changed:', n, 'lane generated', lane.get('generated_utc'))
     return 0

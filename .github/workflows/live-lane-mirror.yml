@@ -103,20 +103,25 @@ jobs:
                 # showed a failing run and the repo looked fine. The line above says which case it was: "lane paused:
                 # ... published as paused" or "lane unreadable:". Paused is 2 and accepted; unreadable is 3 and stops the
                 # step here, which is the only code that means nothing could be read.
-                python3 scripts/live_from_lane.py --url "$RAW_LANE" || { rc=$?; [ "$rc" -eq 2 ] || exit "$rc"; }
+                # Owner 2026-12-08 (parent): rc 3 means the lane could not be read. It used to exit the step on the
+                # spot, and the reset above had just thrown away the stale header the failed read publishes, so the
+                # served file stayed frozen with an old header that still called itself live. The code is kept and
+                # the step still ends on it, but only after the honest header has been committed.
+                python3 scripts/live_from_lane.py --url "$RAW_LANE" || rc=$?
+                if [ "${rc:-0}" -eq 3 ]; then LANE_RC=3; elif [ "${rc:-0}" -ne 0 ] && [ "${rc:-0}" -ne 2 ]; then exit "$rc"; fi
               fi
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # named files, never -A: this lane publishes these three and must not sweep up another lane's work
             git add match_live.json live_ticks.json state.json
-            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi
             cp match_live.json live_ticks.json "$KEEP"/
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"
             if git push origin HEAD:main > /tmp/push.out 2>&1; then
               cat /tmp/push.out
               python3 scripts/push_verify.py --files match_live.json live_ticks.json state.json
-              exit 0
+              exit "${LANE_RC:-0}"
             fi
             echo "push raced; keeping this build and retrying it on the new base"
             echo "   the last push said: $(tail -3 /tmp/push.out | tr '\n' ' ')"

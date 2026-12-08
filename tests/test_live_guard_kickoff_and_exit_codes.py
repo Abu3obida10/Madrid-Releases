@@ -65,9 +65,14 @@ class ExitCodes(unittest.TestCase):
         finally:
             sys.argv = old
 
-    def test_the_retry_loop_accepts_the_paused_code_and_stops_on_the_unreadable_one(self):
+    def test_the_retry_loop_accepts_the_paused_code_and_keeps_the_unreadable_one_for_the_end(self):
+        """Owner 2026-12-08 (parent): rc 3 used to end the step on the spot, and the reset just before it had thrown
+        away the stale header the failed read publishes, so the served file stayed frozen with a header that still
+        called itself live. The loop now carries 3 and the step ends on it after the header is committed, so the
+        run is still red and the file still tells the truth."""
         text = open(os.path.join(ROOT, '.github', 'workflows', 'live-lane-mirror.yml'), encoding='utf8').read()
-        self.assertIn('[ "$rc" -eq 2 ] || exit "$rc"', text)
+        self.assertIn('if [ "${rc:-0}" -eq 3 ]; then LANE_RC=3;', text)
+        self.assertIn('exit "${LANE_RC:-0}"', text)
         self.assertNotIn('[ "$rc" -eq 3 ] || exit "$rc"', text)
 
 

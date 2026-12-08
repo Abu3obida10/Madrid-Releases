@@ -496,7 +496,6 @@ FAILING_CHECKS = frozenset({
     # the blocking set - but the run must not publish a record that claims a table and shows nothing, and a reader
     # cannot tell it from a competition whose source returned nothing.
     "ok_but_empty",
-    "stats_conflict_up",              # more disagreeing stat fields than the recorded baseline: a decision nobody made
     # Owner 2026-12-08 (parent 16:44): "verified من غير verified_url = مرفوض في البوابة. القيمة اللي بتقول «متحقّق» من
     # غير صفحة اتقرأت مش متحقّقة." Reads 0 on the served centre at 14:42:27Z (181 rows carry verified_url, 76 name a
     # verified_source, and no row names a source without the page it was read on), so it starts blocking rather than
@@ -565,9 +564,13 @@ REPORTING_CHECKS = frozenset({
     # and the ceiling comes down to the number that is true that evening.
     "goals_missing_up",
     "goals_missing_ceiling_stale",
-    # Owner 2026-12-08 (parent 16:44): the same shape for the stat conflict ceiling, decided the same evening. Only
-    # the falling half moves to reporting; `stats_conflict_up` stays in FAILING_CHECKS, so a rise above the dated
-    # baseline of 58 still stops the run.
+    # Owner 2026-12-08 (parent 16:54 EET): "stats_conflict_up ينتقل لـREPORTING_CHECKS - مابيمنعش نشر خلاص. سبب القرار:
+    # ده عدّاد خلاف بين مصدرين على حقل واحد، مش عيب في المنتج. لما حقل واحد عليه خلاف بين FotMob وYscores يوقف اللين
+    # كله، مصطفى بيشوف بيانات قديمة على التلفزيون - وده أسوأ من الخلاف نفسه. والعدّاد بيقول الرقم، وده اللي عايزه."
+    # So both halves of this ceiling report: the count and the dated baseline are the reading, and neither direction
+    # decides a publish. What still blocks is a missing required field, a `verified` claim with no page, and
+    # anything that would show the user a wrong fact.
+    "stats_conflict_up",
     "stats_conflict_ceiling_stale",
     # Owner 2026-12-08 (parent 16:44): "٧٣ قايمة هدافين منشورة فاضية ومفيش ولا صف مكتوب عليه «مصدر ناقص». اعمل القاعدة
     # اللي اتفقنا عليها: القايمة الفاضية تتنشر بسببها المكتوب، مش فاضية وخلاص." Reads 30 on the served file at
@@ -625,8 +628,11 @@ def unclassified_of(results, regressions):
 # 58 -> 59 at 2026-12-08T16:54 EET, in this commit alone, with the row that moved it: the first rise after the
 # baseline was set was one field on one card - row 2026-12-07|20:00|ys:10251|ys:8548, field yellow_cards, FotMob
 # 4-0 against YSscores 4-1, both read at 14:48:42Z. Nothing left the count (58 -> 59, zero gone), so it is a new
-# read and not a regression. The two directions stay as they were for now: the rise still fails until the owner's
-# word on it, which is the commit after this one.
+# read and not a regression.
+#
+# Both directions report now (owner 2026-12-08 16:54): a disagreement between two sites on one stat field is a
+# counter, not a product defect, and the TV showing a slightly old table is worse than the disagreement itself.
+# The baseline stays here as the number a reader compares against; it no longer decides a publish.
 STATS_CONFLICT_CEILING = 59
 
 # Owner 2026-12-08 (parent 08:43): two finished rows published a score read while the match was still being played,

@@ -36,10 +36,14 @@ class ConflictCeiling(unittest.TestCase):
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["metrics"]["stats_conflict_fields"]["count"], g.STATS_CONFLICT_CEILING)
 
-    def test_one_more_than_the_ceiling_fails(self):
+    def test_one_more_than_the_baseline_is_named_and_does_not_stop_the_run(self):
+        # Owner 2026-12-08 (parent 16:54): the count reports in both directions. One new disagreement between two
+        # sites on one field is not a reason for the TV to keep showing yesterday's table.
         r = res()
         g.check_match_stats(r, rows_with(g.STATS_CONFLICT_CEILING + 1), {})
         self.assertEqual([e["check"] for e in r["errors"]], ["stats_conflict_up"])
+        self.assertFalse(g.is_blocking("stats_conflict_up"))
+        self.assertEqual(g.gate_verdict({"match_stats.json": r}, [])["ok"], True)
 
     def test_a_drop_reports_and_does_not_stop_the_run(self):
         # Owner 2026-12-08 (parent 16:44): the falling half reports. It still names itself so the constant comes

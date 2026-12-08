@@ -100,11 +100,14 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # the ceiling dated at today's measured 58; the rising half stays, so a jump above the recorded baseline
         # still stops the run. `verified_without_page` joins it: a row that claims a second read and names no page is
         # refused, and it reads zero on the served centre, so there is no debt to hold a publish open for.
-        self.assertEqual(set(V.FAILING_CHECKS), {'stats_conflict_up', 'verified_without_page',
+        # Owner 2026-12-08 (parent 16:54): the rising half of the stat conflict ceiling left this set too - a
+        # disagreement between two sites on one field is a counter, not a product defect. What stays here is a
+        # missing required field, a claim with no page behind it, and anything that shows a wrong fact.
+        self.assertEqual(set(V.FAILING_CHECKS), {'verified_without_page',
                                                 'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
                                                 'goals_state_absent', 'ok_but_empty'})
-        for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_ceiling_stale',
-                      'scorers_empty_no_reason'):
+        for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
+                      'stats_conflict_ceiling_stale', 'scorers_empty_no_reason'):
             self.assertIn(check, V.REPORTING_CHECKS)
             self.assertFalse(V.is_blocking(check), check)
         for check in sorted(V.FAILING_CHECKS):

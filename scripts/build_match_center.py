@@ -1590,6 +1590,30 @@ def apply_score_corrections(rec, corr):
     # with two goalscorers under it, which is the short list this lane already treats as a defect - so the row says
     # out loud which score its list belongs to, and goals_state reads not_recorded instead of recorded.
     sc = rec.get('scorers') if isinstance(rec.get('scorers'), dict) else {}
+    # The "short list" marks apply_scorers wrote were measured against the score that was just replaced, because the
+    # corrections run later in the build. A row whose list now matches its corrected score said the list was short
+    # (Aalesund 1-4 carried goals_incomplete expected 2, found 1 under a complete 1-4 list). They are measured again
+    # against the corrected score, so a list that is really short keeps its mark and a complete one loses it.
+    stale = [k for k in (rec.get('absent') or {}) if str(k).startswith('goals_incomplete')]
+    if stale:
+        absent = dict(rec['absent'])
+        for k in stale:
+            absent.pop(k)
+        short = []
+        for side in ('home', 'away'):
+            goals = corr[side]
+            have = len([e for e in (sc.get(side) or []) if e.get('player')])
+            if goals > 0 and have < goals:
+                short.append((side, goals, have))
+        if len(short) == 1:
+            absent['goals_incomplete.' + short[0][0]] = {'expected': short[0][1], 'found': short[0][2]}
+        elif short:
+            absent['goals_incomplete'] = {'expected': sum(g for _s, g, _h in short),
+                                          'found': sum(h for _s, _g, h in short)}
+        if absent:
+            rec['absent'] = absent
+        else:
+            rec.pop('absent', None)
     if (len(sc.get('home') or []), len(sc.get('away') or [])) != (corr['home'], corr['away']):
         absent = rec.get('absent') if isinstance(rec.get('absent'), dict) else {}
         absent['goals'] = ('the published score was corrected to %d-%d from %d-%d: the goal list on this row belongs '

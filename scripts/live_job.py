@@ -247,9 +247,22 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     # Owner 2026-12-08 (parent): the centre prints a qualified name where two ids share one (الأهلي المصري against
     # الأهلي السعودي). A file that stops at the two tables prints the bare name and the card says two different
     # things for the same club, so the qualifier is applied here too, last, on the name those two decided.
-    _centre_rows = (load(os.path.join(ROOT, 'match_center.json')) or {}).get('matches') or []
+    # Owner 2026-12-08 (parent): a centre that is not there is not a centre with no collisions. `shared_ids([])`
+    # returns nothing, the file then reports zero shared names, and a card prints the bare name in this lane and the
+    # qualified one in the other - the defect this call exists to stop, reported as a clean result. So the read is
+    # guarded and the report says which file it read, or that it read none.
+    _centre_path = os.path.join(ROOT, 'match_center.json')
+    if os.path.exists(_centre_path):
+        _centre_rows = (load(_centre_path) or {}).get('matches') or []
+        _shared_from = 'match_center.json, %d row(s)' % len(_centre_rows)
+    else:
+        _centre_rows = []
+        _shared_from = ('match_center.json is not beside this file, so the shared-name set was NOT read: no name '
+                        'was qualified by a shared name this run, which is not a report that there are none')
+        print('REFUSED to report no shared names: %s' % _shared_from)
     _qualified = team_display_names.apply(
         list(rows.values()), shared=team_display_names.shared_ids(_centre_rows))
+    _qualified['shared_from'] = _shared_from
     if _qualified['changed'] or _qualified['conflicts']:
         print('team names qualified where two ids share a name: %d written (%d ids, %d still shared)'
               % (_qualified['changed'], _qualified['qualified'], len(_qualified['conflicts'])))

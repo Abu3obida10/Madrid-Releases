@@ -62,7 +62,7 @@ class TwoClubsOneName(unittest.TestCase):
         assert 'generated_at' not in table
 
 
-class TheLiveLaneAndTheSecondRun:
+class TheLiveLaneAndTheSecondRun(unittest.TestCase):
     """`match_live.json` keys the same names on home_id/away_id and shows one club without the other."""
 
     def test_the_live_lane_ids_are_read(self):

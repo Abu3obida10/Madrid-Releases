@@ -86,7 +86,7 @@ jobs:
           git reset -q --hard FETCH_HEAD
       - name: Guard tests
         if: steps.fresh.outputs.skip != '1'
-        run: python3 scripts/run_tests.py tests.test_competition_tables_guard
+        run: python3 scripts/run_tests.py tests.test_competition_tables_guard tests.test_build_cup_panels
       # The name map is built first: the tables build reads it to put the Arabic name on a scorer row in
       # the same cycle, instead of a Latin name sitting in an Arabic row until the next hour. The map reads
       # competition_scorers.json from the checkout, so a Latin name that appears for the first time in this
@@ -109,6 +109,20 @@ jobs:
             echo "::warning::the tables build refused at least one file (exit $rc); the files it did write are still published"
           fi
           exit 0
+      # 2026-12-08 (parent): the cup panels are their own lane inside this job and never take the tables down with
+      # them. The builder reads every number it publishes at build time (13 competitions, at most 15 GETs), so the
+      # file's generated_at is a real read time and nothing is carried from a branch. A failed build leaves the
+      # previous panels published and warns; it does not stop the standings. Its own guard keeps it to one build
+      # every six hours, because the cup numbers move in weeks while this job wakes every ten minutes.
+      - name: Cup panels, six-hourly and never fatal
+        continue-on-error: true
+        run: |
+          SKIP=$(python3 -c "import json,datetime as D;d=json.load(open('cup_panels_rendered.json'));t=D.datetime.strptime(d['generated_at'],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=D.timezone.utc);print(1 if (D.datetime.now(D.timezone.utc)-t).total_seconds()<21600 else 0)" 2>/dev/null || echo 0)
+          if [ "$SKIP" = "1" ]; then
+            echo "cup panels read their source under six hours ago, nothing to do"
+            exit 0
+          fi
+          python3 scripts/build_cup_panels.py --write
       - name: State, check, commit, push
         if: steps.fresh.outputs.skip != '1'
         run: |
@@ -123,7 +137,17 @@ jobs:
           # this lane's own files: keep the built files, and on a lost race reset to the new base and put them back.
           # No merge of a generated file happens at any point, and the window between fetch and push is seconds.
           # A race this lane cannot win in five tries is not quiet: it ends the step with an error annotation.
-          BUILT="competition_standings.json competition_scorers.json player_names_ar.json"
+          # 2026-12-08 (main): the cup panels are built by a step that is allowed to fail, so their file may not exist
+          # on this run. A cp of a file nobody produced fails this step and takes the standings down with it, and a
+          # silent skip leaves the feed on old panels with nobody told. It joins the list only when it exists, and
+          # the run says so in an annotation that names the consequence.
+          CUP_FILE=""
+          if [ -f cup_panels_rendered.json ]; then
+            CUP_FILE="cup_panels_rendered.json"
+          else
+            echo "::warning::cup_panels_rendered.json was not produced this run; the cup panels on the feed stay at their previous read time"
+          fi
+          BUILT="competition_standings.json competition_scorers.json player_names_ar.json $CUP_FILE"
           rm -rf /tmp/built && mkdir -p /tmp/built
           cp $BUILT /tmp/built/
           for i in 1 2 3 4 5; do
@@ -139,7 +163,7 @@ jobs:
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "tables: competition standings (groups kept) and scorers/assists per competition"
             if git push origin HEAD:main; then
-              python3 scripts/push_verify.py --files competition_standings.json competition_scorers.json league_scorers.json league_scorers_ar.json league_scorers_eg.json league_table_map.json player_names_ar.json state.json
+              python3 scripts/push_verify.py --files competition_standings.json competition_scorers.json league_scorers.json league_scorers_ar.json league_scorers_eg.json league_table_map.json player_names_ar.json $CUP_FILE state.json
               exit 0
             fi
           done

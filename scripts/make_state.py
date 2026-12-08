@@ -11,6 +11,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = {
     "sources.json": "sources",
     "competition_ids_canonical_map.json": "competitions", "competition_standings_dedup.json": "competitions",
+    # tables lane 2026-12-08: the cup panels (scorers, assists and the path for the competitions where a league table
+    # was never the panel) and the config that says which panel each of them gets. The rendered file is built on main
+    # by the tables workflow and never carried in from a branch, so its updated_at is the minute it read its source.
+    "cup_panels_rendered.json": "panels", "cup_panels.json": "competitions",
     "ys_match_page.json": "pages",  # file -> (path of the collection, kind)
     "ds_cards.json": "matches", "ds_history.json": "days", "ds_tables.json": "matches", "frequencies.json": "rows",
     "leagues.json": "leagues", "match_channels.json": "matches", "match_live.json": "rows", "match_scorers.json": "rows", "sat_feeds.json": "matches",

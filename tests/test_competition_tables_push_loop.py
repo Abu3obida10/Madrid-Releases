@@ -71,6 +71,11 @@ class CompetitionTablesPushLoop(unittest.TestCase):
         subprocess.run(['pkill', '-f', os.path.join(self.tmp, 'racer')], capture_output=True)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def write_cup(self):
+        """The cup-panel step ran and produced its file, as it does when the source answers."""
+        with open(os.path.join(self.work, 'cup_panels_rendered.json'), 'w', encoding='utf-8') as fh:
+            fh.write('{"panels": [], "built": "cup_panels_rendered.json"}\n')
+
     def racer_commits(self, count, gap=0.2):
         """Another lane pushing to main while this step runs, as happened three times at 11:28-11:34Z."""
         cmd = ('i=0; while [ "$i" -lt %d ]; do i=$((i+1)); '
@@ -81,6 +86,7 @@ class CompetitionTablesPushLoop(unittest.TestCase):
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def test_the_step_publishes_through_a_remote_that_keeps_moving(self):
+        self.write_cup()
         racer = self.racer_commits(12)
         try:
             run = subprocess.run(['bash', '-c', step_script()], cwd=self.work, capture_output=True, text=True,
@@ -93,11 +99,27 @@ class CompetitionTablesPushLoop(unittest.TestCase):
         subprocess.run(['git', 'clone', '-q', '-b', 'main', self.origin, os.path.join(self.tmp, 'check')],
                        check=True, capture_output=True)
         check = os.path.join(self.tmp, 'check')
-        for name in BUILT:
+        for name in BUILT + ('cup_panels_rendered.json',):
             body = open(os.path.join(check, name), encoding='utf-8').read()
             self.assertIn('"built": "%s"' % name, body, '%s did not survive the race' % name)
         races = [f for f in os.listdir(check) if f.startswith('race-')]
         self.assertTrue(races, 'the test proved nothing: the racer never landed a commit')
+
+    def test_the_step_publishes_when_the_cup_panels_were_not_built(self):
+        """The cup-panel step is allowed to fail, so its file may be missing. The tables must still publish, and the
+        run must say the panels are missing instead of failing quietly."""
+        run = subprocess.run(['bash', '-c', step_script()], cwd=self.work, capture_output=True, text=True,
+                             timeout=180)
+        self.assertEqual(run.returncode, 0, 'a missing cup-panel file took the tables down:\n%s\n%s'
+                         % (run.stdout[-3000:], run.stderr[-3000:]))
+        self.assertIn('cup_panels_rendered.json was not produced this run', run.stdout + run.stderr)
+        subprocess.run(['git', 'clone', '-q', '-b', 'main', self.origin, os.path.join(self.tmp, 'check2')],
+                       check=True, capture_output=True)
+        check = os.path.join(self.tmp, 'check2')
+        self.assertFalse(os.path.exists(os.path.join(check, 'cup_panels_rendered.json')),
+                         'a file nobody built must not appear in the published tree')
+        for name in BUILT:
+            self.assertTrue(os.path.exists(os.path.join(check, name)), '%s was not published' % name)
 
     def test_the_loop_does_not_rebuild_the_files_it_is_racing_to_publish(self):
         body = step_script()

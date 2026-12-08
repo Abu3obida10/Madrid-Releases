@@ -18,6 +18,19 @@ on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
+    # Owner 2026-12-08 (parent): a dispatch may widen the window and the cap. The gate is a cost gate - read only
+    # the fixtures whose XI can change in the next quarter of an hour - and it skipped the cycle while XIs were
+    # already sitting in the source. A scheduled fire sees neither input and keeps the 3-hour window and the
+    # 12-fixture cap exactly as they were.
+    inputs:
+      hours:
+        description: 'How far around now a kickoff counts as near (scheduled runs use 3)'
+        required: false
+        default: '3'
+      max:
+        description: 'Most fixtures one run may read (scheduled runs use 12)'
+        required: false
+        default: '12'
   # Owner 2026-12-07: this file landed at 13:00Z with a */15 cron and by 13:34Z GitHub had created zero runs for
   # it, while every other scheduled lane in the repo kept firing. A schedule is not a schedule until it has run,
   # and the credential we hold cannot dispatch it (403, no Actions write). A push is a lever we do hold, so a push
@@ -42,7 +55,9 @@ jobs:
         id: gate
         run: |
           set -euo pipefail
-          python3 scripts/lineups_near_kickoff.py --hours 3 --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
+          python3 scripts/lineups_near_kickoff.py --hours "${{ github.event.inputs.hours || '3' }}" \
+            --max "${{ github.event.inputs.max || '12' }}" \
+            --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
       - name: Cache period
         id: cache_period
         run: echo "hour=$(date -u +%Y%m%d%H)" >> "$GITHUB_OUTPUT"

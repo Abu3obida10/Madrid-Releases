@@ -1468,3 +1468,54 @@ class ARemovalRecordIsNotAValue(unittest.TestCase):
         doc = {'absent': {}}
         b.note_nested(doc, {'absent_dropped': {'goals': 'removed_unwitnessed'}})
         self.assertEqual(doc['absent'], {})
+
+
+class AFieldThatReportsCoverageReportsWhy(unittest.TestCase):
+    """Owner 2026-12-08 (parent 16:32): only venue, referee and stats summed their reasons, so 142 rows said
+    `missing` for round, coaches, form, h2h, goals, teams and players with nothing under
+    `coverage_missing_reasons`. A `missing` count with no reason is a defect of ours, not missing data, so every
+    field that reports a coverage state reports why, and a row with no reason at all says so.
+    """
+
+    def test_every_field_with_a_missing_row_names_its_reason(self):
+        rows = {
+            'a|1|ys:1|ys:2': {'coverage': {'round': 'missing', 'teams': 'missing', 'venue': 'present'},
+                              'absent': {'round': 'not_probed', 'teams': 'no_source'}},
+            'b|1|ys:3|ys:4': {'coverage': {'round': 'missing', 'players': 'missing', 'venue': 'missing'},
+                              'absent': {}},
+        }
+        cov_reasons, cov_missing = b.coverage_reason_maps(rows, {'venue': {'present': 1}})
+        self.assertEqual(cov_missing['round'], {'not_probed': 1, 'no written reason': 1})
+        self.assertEqual(cov_missing['teams'], {'no_source': 1, 'no written reason': 1})
+        self.assertEqual(cov_missing['players'], {'no written reason': 2})
+        self.assertEqual(cov_missing['venue'], {'no written reason': 1})
+        for field, reasons in cov_missing.items():
+            if reasons:
+                self.assertTrue(all(isinstance(k, str) and k for k in reasons), field)
+
+    def test_a_checked_absent_row_keeps_its_own_reason(self):
+        rows = {'a|1|ys:1|ys:2': {'coverage': {'referee': 'checked_absent'}, 'absent': {'referee': 'probed_empty'}}}
+        cov_reasons, cov_missing = b.coverage_reason_maps(rows, {})
+        self.assertEqual(cov_reasons['referee'], {'probed_empty': 1})
+        self.assertEqual(cov_missing['referee'], {})
+
+
+class AFixtureWithNoPageSaysWhichKindOfFixtureItIs(unittest.TestCase):
+    """Owner 2026-12-08 (parent 16:32): `not_indexed` named all 136 with one sentence. The five finished ones are
+    the real defect - a played match the user can open nothing for - so each class states its own reason instead
+    of borrowing the sentence written for a fixture nobody has read yet.
+    """
+
+    def test_each_class_of_omission_states_its_own_reason(self):
+        centre = [{'match_key': '2026-12-08|11:00|ys:1|ys:2', 'status': 'finished'},
+                  {'match_key': 'postponed|ys:3|ys:4', 'status': 'postponed'},
+                  {'match_key': '2026-12-09|15:00|ys:5|ys:6', 'status': 'not_started'},
+                  {'match_key': '2026-12-09|18:00|ys:7|ys:8', 'status': 'not_started'}]
+        block = b.not_indexed_block(centre, {'2026-12-09|18:00|ys:7|ys:8': {}}, {})
+        self.assertEqual(block['count'], 3)
+        self.assertEqual(block['reasons']['the fixture is finished and no source page has been read for it'],
+                         ['2026-12-08|11:00|ys:1|ys:2'])
+        self.assertEqual(block['reasons']['the fixture is postponed and no new date has been announced'],
+                         ['postponed|ys:3|ys:4'])
+        self.assertEqual(block['reasons']['no source page has been read for this fixture'],
+                         ['2026-12-09|15:00|ys:5|ys:6'])

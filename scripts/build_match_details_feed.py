@@ -2167,6 +2167,40 @@ def coverage_states(coverage):
     return {f: (e or {}).get('state') for f, e in (coverage or {}).items()}
 
 
+def coverage_reason_maps(index_rows, cov_counts):
+    """Why every field that reports a coverage state is in the state it is in, for every field.
+
+    Owner 2026-12-08 (parent 16:32): only venue, referee and stats summed their reasons, so 142 rows reported
+    `missing` for round, coaches, form, h2h, goals, teams and players with no entry under
+    `coverage_missing_reasons` at all. A `missing` count with no reason reads as unexplained loss, and the
+    project rule is that a row with no written reason is a defect of ours rather than missing data. The reason a
+    row already carries in `absent` is now summed for every field the row reports coverage for, teams and players
+    included, and a row that truly has none says `no written reason` so the defect stays visible instead of
+    disappearing into a field the summary never looked at.
+    """
+    fields = list(cov_counts or {})
+    for field in ('teams', 'players'):
+        if field not in fields:
+            fields.append(field)
+    for row in (index_rows or {}).values():
+        for field in (row.get('coverage') or {}):
+            if field not in fields:
+                fields.append(field)
+    reasons, missing = {}, {}
+    for field in fields:
+        absent_map, missing_map = {}, {}
+        for row in (index_rows or {}).values():
+            state = ((row.get('coverage') or {}).get(field) or 'missing')
+            why = str((row.get('absent') or {}).get(field) or 'no written reason')
+            if state == 'checked_absent':
+                absent_map[why] = absent_map.get(why, 0) + 1
+            elif state == 'missing':
+                missing_map[why] = missing_map.get(why, 0) + 1
+        reasons[field] = absent_map
+        missing[field] = missing_map
+    return reasons, missing
+
+
 def not_indexed_block(centre_rows, index_rows, held):
     """Every centre fixture the index does not carry, with the reason it is not there.
 
@@ -2178,11 +2212,20 @@ def not_indexed_block(centre_rows, index_rows, held):
     """
     indexed = set(index_rows or {})
     held_keys = set(held or {})
-    missing = sorted(r['match_key'] for r in (centre_rows or [])
-                     if r.get('match_key') and r['match_key'] not in indexed
-                     and r['match_key'] not in held_keys)
-    return {'count': len(missing),
-            'reasons': ({'no source page has been read for this fixture': missing} if missing else {})}
+    reasons = {}
+    for rec in sorted(centre_rows or [], key=lambda r: str(r.get('match_key'))):
+        mk = rec.get('match_key')
+        if not mk or mk in indexed or mk in held_keys:
+            continue
+        status = str(rec.get('status') or '')
+        if status == 'postponed':
+            why = 'the fixture is postponed and no new date has been announced'
+        elif status == 'finished':
+            why = 'the fixture is finished and no source page has been read for it'
+        else:
+            why = 'no source page has been read for this fixture'
+        reasons.setdefault(why, []).append(mk)
+    return {'count': sum(len(v) for v in reasons.values()), 'reasons': reasons}
 
 
 def unread_followed_row(rec, comp):
@@ -3570,19 +3613,7 @@ def main():
             _st = ((_r.get('coverage') or {}).get(_f) or 'missing')
             _c[_st] = _c.get(_st, 0) + 1
         cov_counts[_f] = _c
-    cov_reasons = {}
-    cov_missing = {}
-    for _f in ('venue', 'referee', 'stats'):
-        _d, _m = {}, {}
-        for _r in index_rows.values():
-            _st = ((_r.get('coverage') or {}).get(_f) or 'missing')
-            _why = str((_r.get('absent') or {}).get(_f) or 'no written reason')
-            if _st == 'checked_absent':
-                _d[_why] = _d.get(_why, 0) + 1
-            elif _st == 'missing':
-                _m[_why] = _m.get(_why, 0) + 1
-        cov_reasons[_f] = _d
-        cov_missing[_f] = _m
+    cov_reasons, cov_missing = coverage_reason_maps(index_rows, cov_counts)
     index = {
         'schema': 'match-details-index/3',
         'block': 'match_details',

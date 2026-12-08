@@ -2,8 +2,8 @@
  "generated_at": "2026-12-07T05:58:32Z",
  "source": "ysscores team pages, one request per distinct ys id (every id bound in match_center plus every id its canon names), plain UA Mozilla/5.0 (Windows NT 10.0; Win64; x64), read 2026-12-07T05:45-05:58Z, one request a second, no parallelism; 2026-12-07: 32 ids harvested by the day-listing lane (scripts/ys_day_fixtures.py needs_country), one GET per page, same h1 rule",
  "rule": "country is the text after ' - ' in the page h1, which reads '<club>  - <country>'. h1 and url are kept on every entry so the value can be re-checked against the page it came from.",
- "count": 826,
- "with_country": 795,
+ "count": 828,
+ "with_country": 797,
  "without_country": 31,
  "teams": {
   "1567": {
@@ -5861,10 +5861,30 @@
    "h1": "سيركل بروج  - بلجيكا",
    "url": "https://www.ysscores.com/ar/team/9984/x",
    "http": "200"
+  },
+  "6713": {
+   "country": "أمريكا",
+   "club": "أمريكا",
+   "h1": "أمريكا",
+   "url": "https://www.ysscores.com/ar/team/6713/United-States",
+   "http": "200",
+   "method": "national team page: the h1 is the country name itself, with no club - country suffix, and the URL slug names the same country",
+   "read_at": "2026-12-08T04:00:00Z",
+   "added_by": "day layer, for the friendly it appends"
+  },
+  "5806": {
+   "country": "جاميكا",
+   "club": "جاميكا",
+   "h1": "جاميكا",
+   "url": "https://www.ysscores.com/ar/team/5806/Jamaica",
+   "http": "200",
+   "method": "national team page: the h1 is the country name itself, with no club - country suffix, and the URL slug names the same country",
+   "read_at": "2026-12-08T04:00:00Z",
+   "added_by": "day layer, for the friendly it appends"
   }
  },
  "amended_at": "2026-12-08T04:10:00Z",
- "amended_note": "Four ids added by the publisher at 2026-12-07 (101655, 102123, 6354, 1523707), each read live from its own team page with the plain browser user agent, h1 naming the country. The harvest generated_at is unchanged because it describes the harvest; these carry their own read_at and added_by. One more id added by the publisher at 2026-12-07 06:35Z: 582823 (ضمك), read from its own team page h1 because the 12:15Z fixture added today bound it and the gate refused the row as unknown. One more id at 2026-12-07 06:54Z: 102145 (نيفتشي فيرغانا), read from its own team page h1, because the away side of the 18:15Z fixture had only a name canon and no id, which left the centre key on a hash pair while the canon named a ys id. 2026-12-07 10:31Z: 17 ids added from the matcher patch, each country read from the club's own ysscores page h1 (h1, url, http and read_at kept on every entry); the gate baseline was NOT touched. 2026-12-08: 229 ids added by the day-listing lane's country harvest (scripts/ys_day_fixtures.py needs_country), each country read from the club's own ysscores page h1 and the page kept on the entry as url+h1+http. No existing entry was changed: where main already had an id, main's entry stands.",
+ "amended_note": "Four ids added by the publisher at 2026-12-07 (101655, 102123, 6354, 1523707), each read live from its own team page with the plain browser user agent, h1 naming the country. The harvest generated_at is unchanged because it describes the harvest; these carry their own read_at and added_by. One more id added by the publisher at 2026-12-07 06:35Z: 582823 (ضمك), read from its own team page h1 because the 12:15Z fixture added today bound it and the gate refused the row as unknown. One more id at 2026-12-07 06:54Z: 102145 (نيفتشي فيرغانا), read from its own team page h1, because the away side of the 18:15Z fixture had only a name canon and no id, which left the centre key on a hash pair while the canon named a ys id. 2026-12-07 10:31Z: 17 ids added from the matcher patch, each country read from the club's own ysscores page h1 (h1, url, http and read_at kept on every entry); the gate baseline was NOT touched. 2026-12-08: 229 ids added by the day-listing lane's country harvest (scripts/ys_day_fixtures.py needs_country), each country read from the club's own ysscores page h1 and the page kept on the entry as url+h1+http. No existing entry was changed: where main already had an id, main's entry stands. 2026-12-08 04:00Z: 6713 (أمريكا) and 5806 (جاميكا) added by the day layer from their own team pages, whose h1 is the country itself - a national team has no club-country suffix to read - because the friendly on 13 December has those two sides and his list follows friendlies.",
  "methods": {
   "competitor_record": "Owner 2026-12-07: ysscores serves no club page for these five ids (404 on /ar/team/<id>), so the country comes from the same provider's competitor record, whose countryId is resolved to a name by its own countries endpoint, and whose mainCompetitionId is the competition the fixture is in. The h1 harvest stays the default method."
  }

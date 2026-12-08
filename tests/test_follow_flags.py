@@ -34,10 +34,12 @@ class Inputs(unittest.TestCase):
     def test_the_two_inputs_are_the_pair_main_named(self):
         # The pin is provenance, not a constant: main delivered the alias table as 85eb8d2b2d9a on 2026-12-07
         # 16:02, and it became d615c48be61b at 16:07 when he told us to join الدوري البرتغالي to الدوري البرتغالي
-        # الممتاز in this table rather than in the box list. Anyone who edits the table moves this number on
-        # purpose, with the reason in the commit; nobody edits it to make a failing test pass.
+        # الممتاز in this table rather than in the box list. It became 629a8c8ab884 on 2026-12-08 when the fold and the
+        # round-suffix rule went in and every string the built centre carries was recorded in fold_resolutions.
+        # Anyone who edits the table moves this number on purpose, with the reason in the commit; nobody edits it
+        # to make a failing test pass.
         with open(ALIAS, "rb") as f:
-            self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "d615c48be61b")
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "629a8c8ab884")
         with open(CLUBS, "rb") as f:
             self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "1490c31b199a")
 
@@ -128,7 +130,7 @@ class Stamp(unittest.TestCase):
     def test_the_stamp_names_both_inputs_and_reconciles(self):
         d = doc(row("k", "الدوري الإنجليزي"), row("j", "دوري غير متابع"))
         stamp = ff.apply(d, ALIAS, CLUBS)
-        self.assertEqual(stamp["alias_table_sha256"][:12], "d615c48be61b")
+        self.assertEqual(stamp["alias_table_sha256"][:12], "629a8c8ab884")
         self.assertEqual(stamp["clubs_sha256"][:12], "1490c31b199a")
         self.assertEqual(stamp["counts"]["followed"] + stamp["counts"]["not_followed"], stamp["counts"]["rows"])
         self.assertEqual(stamp["counts"]["unclassified"], 0)
@@ -140,6 +142,96 @@ class Stamp(unittest.TestCase):
             self.assertIsInstance(r["followed"], bool)
             self.assertTrue(r["follow_reason"])
             self.assertIn("competition_ar", r["follow_evidence"])
+
+
+class Fold(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a spelling is not a competition.
+
+    The filter compared the centre's string with his list byte for byte, so a hamza or a round label hid a
+    competition he follows with nothing on screen to say why. Both sides are folded and a trailing round or stage
+    is dropped. The negatives below are the half that matters: folding must not become a substring match, must not
+    cut a name in half at a dash that belongs to it, must not overrule an entry that hides a string on purpose, and
+    must refuse when two competitions fold onto one string.
+    """
+
+    def table(self, followed, entries):
+        import tempfile
+        tmp = tempfile.mkdtemp()
+        path = os.path.join(tmp, "alias.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"schema": "competition-alias-table/5", "followed": followed, "entries": entries}, f,
+                      ensure_ascii=False)
+        return path
+
+    def reason(self, comp, path):
+        d = doc(row("k", comp))
+        ff.apply(d, path, CLUBS)
+        return d["matches"][0]
+
+    def test_a_hamza_spelling_finds_his_competition(self):
+        m = self.reason("دوري أبطال إفريقيا", ALIAS)          # his list writes أفريقيا
+        self.assertEqual(m["follow_reason"], ff.COMPETITION)
+        self.assertEqual(m["follow_evidence"]["maps_to"], "دوري أبطال أفريقيا")
+        self.assertIn("folded", m["follow_evidence"]["matched_by"])
+
+    def test_the_dless_spelling_of_the_confederation_cup_resolves(self):
+        # folding cannot bridge a letter that one spelling carries and the other does not, so this one is written
+        # down in the table as a spelling of the same competition
+        m = self.reason("كأس الكونفدرالية", ALIAS)
+        self.assertEqual(m["follow_reason"], ff.COMPETITION)
+        self.assertEqual(m["follow_evidence"]["maps_to"], "كأس الكونفيدرالية")
+
+    def test_a_round_suffix_is_dropped(self):
+        m = self.reason("كأس ملك إسبانيا - دور الـ 32", ALIAS)
+        self.assertEqual(m["follow_reason"], ff.COMPETITION)
+        self.assertEqual(m["follow_evidence"]["maps_to"], "كأس ملك إسبانيا")
+
+    def test_a_stage_suffix_is_dropped(self):
+        m = self.reason("الدوري الأوروبي - الجولة 6", ALIAS)
+        self.assertEqual(m["follow_reason"], ff.COMPETITION)
+        self.assertEqual(m["follow_evidence"]["maps_to"], "الدوري الأوروبي")
+
+    def test_a_taa_marbuta_and_a_ya_fold_too(self):
+        self.assertEqual(ff.fold_ar("دورى أبطال آسيا"), ff.fold_ar("دوري أبطال اسيا"))
+        self.assertEqual(ff.fold_ar("كأســـاً"), ff.fold_ar("كأسا"))
+
+    def test_a_name_that_only_starts_with_a_followed_one_does_not_match(self):
+        m = self.reason("الدوري الإنجليزي للهواة", ALIAS)
+        self.assertFalse(m["followed"])
+
+    def test_a_dash_that_belongs_to_the_name_is_not_a_suffix(self):
+        path = self.table(["دوري كأس"], [{"centre_string": "دوري كأس - دوري آخر", "maps_to": None,
+                                          "rule": "unknown", "render": "hide"}])
+        self.assertFalse(self.reason("دوري كأس - دوري آخر", path)["followed"])
+
+    def test_an_entry_that_hides_a_string_beats_the_fold(self):
+        path = self.table(["دوري أبطال أفريقيا"],
+                          [{"centre_string": "دوري أبطال إفريقيا", "maps_to": None, "rule": "unknown",
+                            "render": "hide"}])
+        m = self.reason("دوري أبطال إفريقيا", path)
+        self.assertFalse(m["followed"])
+        self.assertIn("hides this string", m["follow_evidence"]["why"])
+
+    def test_two_competitions_that_fold_onto_one_string_are_refused(self):
+        path = self.table(["كأس آسيا", "كاس اسيا"], [])
+        m = self.reason("كاس آسيا", path)
+        self.assertFalse(m["followed"])
+        self.assertIn("ambiguous", m["follow_evidence"]["why"])
+
+    def test_the_recorded_resolutions_are_what_the_resolver_says(self):
+        # the table's fold_resolutions is the list a reader trusts instead of re-deriving the fold: it has to be
+        # exactly what the code produces, for every string in it
+        table = ff.load(ALIAS)
+        followed, comp_map, hidden = ({ff.norm(c) for c in table["followed"]},
+                                      {ff.norm(e.get("centre_string")): e.get("maps_to")
+                                       for e in table["entries"] if e.get("centre_string") and e.get("maps_to")},
+                                      {ff.norm(e.get("centre_string")) for e in table["entries"]
+                                       if e.get("centre_string") and not e.get("maps_to")})
+        self.assertTrue(table.get("fold_resolutions"), "the table records no resolutions")
+        for s, rec in table["fold_resolutions"].items():
+            target, how = ff.resolve(s, followed, comp_map, hidden)
+            self.assertEqual(rec.get("maps_to"), target, s)
+            self.assertEqual(rec.get("by"), how, s)
 
 
 if __name__ == "__main__":

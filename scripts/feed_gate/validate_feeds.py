@@ -2125,6 +2125,7 @@ def validate_file(name, path, spec, ctx):
     res["bytes"] = len(raw)
     res["sha256"] = hashlib.sha256(raw).hexdigest()
     res["canon"] = canonical_digest(doc)
+    res["source_stamp"] = source_stamp_of(doc)
     rows = rows_of(doc, spec)
     if rows is None:
         add_error(res, "shape", 1, "no '%s' collection in the file" % spec["records"], [])
@@ -2529,6 +2530,25 @@ def write_history(path, health, keep=50):
     return len(runs)
 
 
+def source_stamp_of(doc):
+    """The time the file itself says its content was written, or '' when it says nothing.
+
+    Owner 2026-12-08 (parent): a baseline taken from a file that was frozen or rebuilt is a baseline of the wrong
+    state, and the regressions it then reports are false ones. expected_lineups.json sat frozen for sixteen hours,
+    the baseline was taken from that frozen copy, and the first build after it unfroze reported 99 -> 70 rows and
+    100% -> 51.4% complete as regressions against a state that no longer existed. The baseline now records the
+    stamp of the file it was taken from, beside the numbers, so the next reader can see whether the reference was
+    a fresh file or an old one.
+    """
+    if not isinstance(doc, dict):
+        return ""
+    for key in ("updated_at", "generated_at", "cycle_at", "written_at", "updated"):
+        v = doc.get(key)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return ""
+
+
 def coverage_of(res):
     def _kept(v):
         """A field or metric entry, with its absolute count when the check measured one.
@@ -2555,6 +2575,64 @@ def coverage_of(res):
             # truncated baseline behind, which is why the writer is now total).
             "fields": {k: _kept(v) for k, v in (res.get("fields") or {}).items()},
             "metrics": {k: _kept(v) for k, v in (res.get("metrics") or {}).items()}}
+
+
+def superseded_of(old, new_files):
+    """The numbers this baseline replaces, and the date the replaced one was taken, or None.
+
+    Owner 2026-12-08 (parent): a baseline overwritten in place left no trace of what it said, so the next
+    reader who sees 100% become 51.4% has to reconstruct why. The replaced baseline's date and the numbers
+    that moved are written into the new file beside the new numbers, and the note says the same sentence.
+    """
+    if not isinstance(old, dict):
+        return None
+    old_files = old.get("files")
+    if not isinstance(old_files, dict):
+        return None
+    moved, gone = {}, []
+    for name, entry in sorted(old_files.items()):
+        if not isinstance(entry, dict):
+            continue
+        cur = new_files.get(name)
+        if not isinstance(cur, dict):
+            gone.append(name)
+            continue
+        if any(entry.get(k) != cur.get(k) for k in ("records", "content_records", "complete_ratio")):
+            moved[name] = {"records": entry.get("records", 0),
+                           "content_records": entry.get("content_records", 0),
+                           "complete_ratio": entry.get("complete_ratio", 0.0),
+                           "baseline_from_ts": entry.get("baseline_from_ts") or ""}
+    if not moved and not gone:
+        return None
+    out = {"accepted_at": old.get("accepted_at") or "",
+           "accepted_commit": old.get("accepted_commit") or "",
+           "files": moved}
+    if gone:
+        out["files_dropped"] = gone
+    return out
+
+
+def superseded_note(sup, new_files, limit=4):
+    """One sentence for the note: when the replaced baseline was taken, and the numbers that moved."""
+    if not sup:
+        return ""
+    parts = []
+    names = sorted(sup.get("files") or {})
+    for name in names[:limit]:
+        entry = sup["files"][name]
+        cur = new_files.get(name) or {}
+        parts.append("%s records %s -> %s, complete %.1f%% -> %.1f%%"
+                     % (name, entry.get("records"), cur.get("records", 0),
+                        float(entry.get("complete_ratio") or 0.0) * 100.0,
+                        float(cur.get("complete_ratio") or 0.0) * 100.0))
+    if len(names) > limit:
+        parts.append("and %d more file(s)" % (len(names) - limit))
+    if sup.get("files_dropped"):
+        parts.append("left the baseline: %s" % ", ".join(sup["files_dropped"]))
+    text = "supersedes the baseline accepted at %s" % (sup.get("accepted_at") or "an unrecorded time")
+    if parts:
+        text += ": " + "; ".join(parts)
+    return text
 
 
 def _ratio_of(v):
@@ -3687,9 +3765,16 @@ def main(argv=None):
                     help="why the reference is moving, and which rows changed - recorded inside the baseline file")
     ap.add_argument("--update-baseline", action="store_true",
                     help="accept this run's coverage as the new baseline")
+    # Owner 2026-12-08 (parent): --force-baseline is for a baseline that was taken from a file that was
+    # not fresh. There the FILE was wrong, so the numbers it set are not a reference and replacing them
+    # fixes the record. It is not for a build that produced bad numbers: there the CODE is wrong, and
+    # forcing the baseline moves the reference onto the defect and files it as accepted. The difference
+    # is which side is wrong, and the baseline note plus superseded_baseline record which case this was.
     ap.add_argument("--force-baseline", action="store_true",
-                    help="write the baseline even when this run is not green: only for a defect that "
-                         "has been accepted on purpose, and the baseline note records that it was")
+                    help="write the baseline even when this run is not green: for a baseline taken from a "
+                         "file that was not fresh (the file was wrong), or for a defect accepted on purpose. "
+                         "Not for a build that produced bad numbers - there the code is wrong and the "
+                         "baseline must not move onto it")
     ap.add_argument("--baseline-note", default="",
                     help="why this baseline was accepted, recorded in its note: a forced acceptance has "
                          "to carry its reason into the file, not only into the commit that made it")
@@ -4014,15 +4099,31 @@ def main(argv=None):
                        "" if ok else " - accepted with --force-baseline on a run that was not green"))
             if a.baseline_note:
                 note += "; reason: " + a.baseline_note
+            # Owner 2026-12-08 (parent): the file being replaced is read first, so its date and the numbers
+            # that moved go into the new baseline instead of being lost with it. A truncated or unreadable
+            # old baseline is not an error - it just leaves nothing to record.
+            old = None
+            if os.path.exists(a.baseline):
+                try:
+                    with open(a.baseline, encoding="utf-8") as fh:
+                        old = json.load(fh)
+                except (ValueError, OSError):
+                    old = None
+            new_files = {n: dict(coverage_of(r), baseline_from_ts=r.get("source_stamp") or "")
+                         for n, r in results.items() if r["status"] != "absent"}
+            sup = superseded_of(old, new_files)
+            if sup:
+                note += "; " + superseded_note(sup, new_files)
+            doc = {"schema": 1,
+                   "accepted_at": health["generated_at"],
+                   "accepted_commit": health["commit"],
+                   "note": note,
+                   "files": new_files}
+            if sup:
+                doc["superseded_baseline"] = sup
             os.makedirs(os.path.dirname(os.path.abspath(a.baseline)), exist_ok=True)
             with open(a.baseline, "w", encoding="utf-8") as fh:
-                json.dump({"schema": 1,
-                           "accepted_at": health["generated_at"],
-                           "accepted_commit": health["commit"],
-                           "note": note,
-                           "files": {n: coverage_of(r) for n, r in results.items()
-                                     if r["status"] != "absent"}},
-                          fh, ensure_ascii=False, indent=1)
+                json.dump(doc, fh, ensure_ascii=False, indent=1)
                 fh.write("\n")
 
     if not a.quiet:

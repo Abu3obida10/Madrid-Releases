@@ -162,6 +162,13 @@ def priority(m, row, now):
     read = parse_iso(row.get('read_at_utc'))
     if ko <= now <= ko + dt.timedelta(minutes=165):
         return (0, ko)
+    # Owner 2026-12-08 (parent): a fixture that has kicked off and still says not_started has not been read since
+    # the whistle, whatever its last read time was. 34 of today's 36 fixtures were read once before kickoff - the
+    # preseed - and then ranked below everything else, so they waited out a whole cycle while they were being
+    # played. This ranks them with the live rows. It cannot loop forever: the candidate window already stops
+    # offering a fixture three hours after its kickoff.
+    if ko and ko <= now and str(row.get('status') or '').strip().lower() == 'not_started':
+        return (0, ko)
     hole = not row.get('stadium_ar') or not row.get('referee_ar') or read is None
     stale = read is None or now - read > dt.timedelta(hours=6)
     if hole or stale:

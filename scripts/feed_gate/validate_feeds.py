@@ -550,6 +550,22 @@ REPORTING_CHECKS = frozenset({
     "channel_name_not_centre_name",
     # Same ordering for the kickoff_map rule: report first, block when the count is zero.
     "kickoff_corroborated_one_source",
+    # Owner 2026-12-08 (parent): "أي فحص بيشتغل لازم يكون له severity مكتوب، وإلا بيبان كأنه ناجح وهو مش شغال."
+    # These are emitted by the baseline comparison and by the window and stamp checks and were in neither set, so
+    # a green run still listed them in summary.unclassified. Every one of them is non-blocking today - an
+    # unclassified check already fell through to reporting in is_blocking - so this writes down the severity that
+    # is already in force and changes no run's verdict. Promoting any one of them is its own decision and its own
+    # commit, in the order the parent set for the name rule: report until the count reads zero, then block.
+    "absence_map_narrowed", "clock_field_out_of_play", "complete_ratio_diluted",
+    "complete_ratio_dropped", "crest_inventory_grew", "crest_lost",
+    "empty_rows_removed", "field_coverage_diluted", "field_lost_by_departed_rows",
+    "field_lost_explained", "field_lost_folded", "field_lost_one",
+    "field_lost_records", "field_no_baseline", "field_unjudged",
+    "kickoff_map_not_compared", "metric_diluted", "metric_dropped_explained",
+    "metric_dropped_field", "metric_no_baseline", "metric_ratio_up",
+    "record_became_empty", "records_dropped", "records_merged",
+    "records_moved_in_window", "stamp_unread", "window_change_unchecked",
+    "window_not_declared",
 })
 
 

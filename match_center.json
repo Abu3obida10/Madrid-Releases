@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T12:46:26Z",
+ "updated_at": "2026-12-08T12:52:10Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -47890,7 +47890,7 @@
       "minute": 16,
       "type": "goal",
       "photo": null,
-      "state": "carried_from_previous_centre"
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -51031,7 +51031,7 @@
       "minute": 7,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v20/Athletes/82615",
-      "state": "carried_from_previous_centre"
+      "state": "live_ticks_365"
      }
     ],
     "away": []
@@ -55158,7 +55158,7 @@
       "minute": 40,
       "type": "goal",
       "photo": null,
-      "state": "carried_from_previous_centre"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -55167,14 +55167,14 @@
       "minute": 46,
       "type": "goal",
       "photo": null,
-      "state": "carried_from_previous_centre"
+      "state": "live_ticks_365"
      },
      {
       "player": "S. Mbodji",
       "minute": 90,
       "type": "goal",
       "photo": null,
-      "state": "carried_from_previous_centre"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -55317,14 +55317,14 @@
       "minute": 81,
       "type": "goal",
       "photo": null,
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Holmes Zamorano",
       "minute": 88,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/245083",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ],
     "away": [
@@ -55333,14 +55333,14 @@
       "minute": 30,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v4/Athletes/236744",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      },
      {
       "player": "Alan Alcaraz",
       "minute": 52,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v4/Athletes/236746",
-      "state": "single_source_filgoal_only"
+      "state": "live_ticks_365"
      }
     ]
    },
@@ -95772,6 +95772,12 @@
    "status_raw": null,
    "team_id_note": null,
    "team_id_sources": null,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-13|NA|ys:8430|ys:9850",
+     "why": "kickoff 2026-12-13 NA is not the row's 2026-12-13 14:00"
+    }
+   ],
    "kickoff_state": "not_announced",
    "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
@@ -128584,6 +128590,12 @@
    "status_raw": null,
    "team_id_note": null,
    "team_id_sources": null,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-29|NA|ys:8668|ys:8456",
+     "why": "kickoff 2026-12-29 NA is not the row's 2026-12-29 20:15"
+    }
+   ],
    "kickoff_state": "not_announced",
    "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
@@ -128731,6 +128743,12 @@
    "status_raw": null,
    "team_id_note": null,
    "team_id_sources": null,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-29|NA|ys:9841|ys:8655",
+     "why": "kickoff 2026-12-29 NA is not the row's 2026-12-29 18:00"
+    }
+   ],
    "kickoff_state": "not_announced",
    "kickoff_reason_ar": "الوقت المعلن من المصدر (18:00 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
@@ -130328,6 +130346,12 @@
    "status_raw": null,
    "team_id_note": null,
    "team_id_sources": null,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-29|NA|ys:8466|ys:8654",
+     "why": "kickoff 2026-12-29 NA is not the row's 2026-12-29 20:15"
+    }
+   ],
    "kickoff_state": "not_announced",
    "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
@@ -131055,6 +131079,12 @@
    "status_raw": null,
    "team_id_note": null,
    "team_id_sources": null,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-30|NA|ys:10252|ys:8650",
+     "why": "kickoff 2026-12-30 NA is not the row's 2026-12-30 20:15"
+    }
+   ],
    "kickoff_state": "not_announced",
    "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
@@ -131202,6 +131232,12 @@
    "status_raw": null,
    "team_id_note": null,
    "team_id_sources": null,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-30|NA|ys:9902|ys:8455",
+     "why": "kickoff 2026-12-30 NA is not the row's 2026-12-30 20:15"
+    }
+   ],
    "kickoff_state": "not_announced",
    "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
@@ -140851,6 +140887,12 @@
    "status_raw": null,
    "team_id_note": null,
    "team_id_sources": null,
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-05|NA|ys:8472|ys:8650",
+     "why": "kickoff 2027-01-05 NA is not the row's 2027-01-05 20:15"
+    }
+   ],
    "kickoff_state": "not_announced",
    "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
@@ -142158,6 +142200,12 @@
    "status_raw": null,
    "team_id_note": null,
    "team_id_sources": null,
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-06|NA|ys:8463|ys:8456",
+     "why": "kickoff 2027-01-06 NA is not the row's 2027-01-06 20:15"
+    }
+   ],
    "kickoff_state": "not_announced",
    "kickoff_reason_ar": "الوقت المعلن من المصدر (20:15 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
   },
@@ -143574,10 +143622,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T12:46:26Z",
+ "updated": "2026-12-08T12:52:10Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T12:46:26Z",
+  "decided_at": "2026-12-08T12:52:10Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,

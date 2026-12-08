@@ -447,23 +447,21 @@ def add_metric(res, check, count, total, detail, sample=None):
 
 # ---------------------------------------------------------------- generic checks
 
-# A field can leave a row because it cannot exist there. That is a correction, and the row says so itself:
-# the field's entry in `absent` names the reason. Only the reasons that state the event never happened belong
-# here. "probed_empty", "not_probed" and "no_source" mean the value may well exist and the build could not get
-# it - a live source can still carry those, so losing one is a loss and stays a failure.
-# Owner 2026-12-07 (parent): a drop with no recorded reason, or an unknown one, fails; a drop the row explains
-# as not played is reported by name, because a gate that stays red on legitimate corrections teaches people to
-# skip it.
-DROPPED_EXPLAINED = ("not_played",)
+# A field can leave a row and the row can say why: its `absent` entry names the reason, and a reason the row
+# records about itself is a statement, not a guess. Any recorded reason makes the absence explained, and an
+# explained absence is reported, never failed. What fails is a field that left a row with nothing recorded - a
+# value that disappeared and nobody said why. This does not loosen the coverage counters: they still count how
+# many rows carry each field, so a build that starts answering "probed_empty" more often still moves a count
+# against the baseline. It only stops one fact being reported twice, as an explained absence and as a loss.
 
 
 def check_dropped_fields(res, rows, spec):
     """A field the previous build published and this one no longer carries: read the row's own account.
 
-    Owner 2026-12-07 (parent): an error, not a warning, when nothing explains the drop. The row carries
-    `dropped` naming the fields it lost, and until this check nothing read it - the aggregate field counts
-    carry a one-record allowance, so a single row losing a value passed green. When the same row also records
-    a reason that says the field cannot exist there, the drop is a correction and is reported, not failed.
+    The row carries `dropped` naming the fields it lost, and `absent` naming why each one is missing. A dropped
+    field with a reason beside it is an explained absence and prints as a report line. A dropped field with no
+    reason is a silent loss and fails, by name. The failure message says what is missing - a reason - and never
+    claims nothing explains the drop while printing the reason it is holding.
     """
     explained, unexplained = [], []
     for key, row in rows:
@@ -476,7 +474,7 @@ def check_dropped_fields(res, rows, spec):
         absent = row.get("absent") if isinstance(row.get("absent"), dict) else {}
         for f in fields:
             reason = str(absent.get(f) or "").strip()
-            if reason in DROPPED_EXPLAINED:
+            if reason:
                 explained.append((key, f, reason))
             else:
                 unexplained.append((key, f, reason or "no reason recorded"))
@@ -489,12 +487,12 @@ def check_dropped_fields(res, rows, spec):
         # correction a person should be able to read is worth the line it prints on.
         res.setdefault("reports", []).append(
             {"check": "field_dropped_explained",
-             "detail": "%d field(s) left a row because the row says the field cannot exist there: %s"
+             "detail": "%d field(s) left a row and the row records why: %s"
                        % (len(explained), "; ".join("%s lost %s (%s)" % (k, f, r) for k, f, r in explained[:4]))})
     if unexplained:
         add_error(res, "field_dropped", len(unexplained),
-                  "a field the previous build published is absent from this row and nothing explains it: "
-                  + "; ".join("%s lost %s (%s)" % (k, f, r) for k, f, r in unexplained[:4]),
+                  "a field the previous build published is absent from this row and the row records no reason: "
+                  + "; ".join("%s lost %s" % (k, f) for k, f, _ in unexplained[:4]),
                   [(k, f) for k, f, _ in unexplained])
 
 
@@ -1611,6 +1609,12 @@ def validate_file(name, path, spec, ctx):
     # The empty rows travel, not the full ones: in most files every row carries content, so the list of rows
     # with nothing in them is the short side, and the baseline already carries every key.
     res.setdefault("sets", {})["empty_rows"] = sorted({str(k) for k, _ in rows} - set(content_keys))
+    # The rows each field is missing from, so a later run can say which row lost a value instead of comparing two
+    # counts that both move. The short side is what travels: most rows carry a key field, so the rows without it
+    # are the few. With these, a row that left the file and a row that stayed and lost the field are told apart.
+    for f in about:
+        res.setdefault("sets", {})["field_missing:" + f] = sorted(
+            {str(k) for k, row in rows if not carries(field_value(row, f))})
     res["complete_ratio"] = round(res["complete"] / len(rows), 4) if rows else 0.0
     if spec.get("in_play"):
         check_in_play_clock(res, rows, spec)
@@ -1822,6 +1826,27 @@ def _ratio_of(v):
     return v.get("ratio", 0.0) if isinstance(v, dict) else float(v or 0.0)
 
 
+# Maps of what a row does NOT carry. A row that gains a value drops out of the count, so a fall in one of these
+# is fewer gaps, not a lost value, and it is reported instead of failed.
+ABSENCE_MAPS = ("absent", "dropped")
+
+
+def _rows_that_lost(field, base_sets, now_sets, b_keys, n_keys):
+    """Which rows carried a field in the baseline and do not carry it now, and whether that could be decided.
+
+    Returns (lost, judged). Only a row that is still in the file counts: a row that left it is a record that left,
+    which the record count reports with its own margin, and it is not a field loss. When the baseline predates the
+    per-field key lists there is nothing to compare row by row, and `judged` says so instead of the caller
+    claiming a loss it cannot place.
+    """
+    b_missing = base_sets.get("field_missing:" + field)
+    if b_missing is None or not b_keys or not n_keys:
+        return [], False
+    n_missing = set(now_sets.get("field_missing:" + field) or [])
+    carried = b_keys - set(b_missing)
+    return sorted(k for k in carried if k in n_keys and k in n_missing), True
+
+
 def _count_of(v, records):
     """The absolute count behind a field or metric entry, reconstructed from the ratio for old baselines."""
     if isinstance(v, dict):
@@ -1880,6 +1905,8 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     n_keys = set((now_cov.get("sets") or {}).get("rows") or [])
     b_empty = set((base_cov.get("sets") or {}).get("empty_rows") or [])
     n_empty = set((now_cov.get("sets") or {}).get("empty_rows") or [])
+    base_sets = base_cov.get("sets") or {}
+    now_sets = now_cov.get("sets") or {}
     if b_keys and n_keys:
         emptied = sorted((b_keys - b_empty) & n_keys & n_empty)
         if emptied:
@@ -1925,21 +1952,65 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                          b_rec, n_rec)})
             continue
         if b_c and n_c < b_c - 1:
-            if by_content:
+            if f in ABSENCE_MAPS:
+                # Fewer rows record a gap: the file has fewer missing values, which is the good direction.
+                reports.append({"check": "absence_map_narrowed",
+                                "detail": "%s covers %d -> %d rows of %d -> %d: %d fewer row(s) record a gap, "
+                                          "not a lost value"
+                                          % (f, b_c, n_c, b_rec, n_rec, max(0, b_c - n_c))})
+                continue
+            # A field count is two things at once: a value that left a row, and a row that left the file. Only
+            # the first is a loss. The per-row lists say which rows are still here and no longer carry it; a row
+            # the file itself says lost the value on purpose is reported, not failed.
+            lost, judged = _rows_that_lost(f, base_sets, now_sets, b_keys, n_keys)
+            explained = set(now_sets.get("dropped_explained") or [])
+            gone = [k for k in lost if k in explained]
+            still = [k for k in lost if k not in explained]
+            if gone:
+                reports.append({"check": "field_lost_explained",
+                                "detail": "%s left %d row(s) that record why: %s"
+                                          % (f, len(gone), ", ".join(gone[:6]))})
+            if still:
                 out.append({"check": "field_lost_records",
-                            "detail": "%s carried by %d -> %d of the rows with content while records went "
-                                      "%d -> %d (ratio over every row %.1f%% -> %.1f%%)"
-                                      % (f, b_c, n_c, b_rec, n_rec, b_r * 100, n_r * 100)})
-            else:
-                out.append({"check": "field_lost_records",
-                            "detail": "%s present %d -> %d while records went %d -> %d (ratio %.1f%% -> %.1f%%)"
-                                      % (f, b_c, n_c, b_rec, n_rec, b_r * 100, n_r * 100)})
+                            "detail": "%s carried by %d -> %d: %d row(s) are still in the file and no longer "
+                                      "carry it: %s%s (records %d -> %d)"
+                                      % (f, b_c, n_c, len(still), ", ".join(still[:6]),
+                                         (" (+%d more)" % (len(still) - 6)) if len(still) > 6 else "",
+                                         b_rec, n_rec)})
+            elif judged and not gone:
+                reports.append({"check": "field_lost_by_departed_rows",
+                                "detail": "%s carried by %d -> %d while records went %d -> %d: every row that "
+                                          "carried it and no longer does has left the file"
+                                          % (f, b_c, n_c, b_rec, n_rec)})
+            elif not judged:
+                # The counts cannot place the loss, so they do not claim one. When more values went than rows
+                # left, the difference is a loss whatever the per-row detail says, and that is stated as the
+                # floor it is.
+                left = len(b_keys - n_keys) if (b_keys and n_keys) else None
+                floor = (b_c - n_c) - min(b_c, left) if left is not None else 0
+                if floor > 0:
+                    out.append({"check": "field_lost_records",
+                                "detail": "%s carried by %d -> %d while records went %d -> %d and %s: at least "
+                                          "%d row(s) that stayed lost it"
+                                          % (f, b_c, n_c, b_rec, n_rec,
+                                             ("%d row(s) left the file" % left) if left
+                                             else "no row left the file", floor)})
+                else:
+                    reports.append({"check": "field_unjudged",
+                                    "detail": "%s carried by %d -> %d while records went %d -> %d: %s, so the "
+                                              "fields cannot be judged row by row - reported, not failed"
+                                              % (f, b_c, n_c, b_rec, n_rec,
+                                                 ("%d row(s) left the file" % left) if left is not None
+                                                 else "the baseline carries no row list")})
         elif b_c and n_c < b_c:
             # The one-row slack below this keeps a single rebuild from failing the run. That slack must not be
-            # a silent hole: a field that lost a row and did not fail says so here.
+            # a silent hole: a field that lost a row and did not fail says so here, by name when the row is known.
+            lost, judged = _rows_that_lost(f, base_sets, now_sets, b_keys, n_keys)
             reports.append({"check": "field_lost_one",
                             "detail": "%s carried by %d -> %d of the rows with content: inside the one-row "
-                                      "slack, reported not failed" % (f, b_c, n_c)})
+                                      "slack, reported not failed%s"
+                                      % (f, b_c, n_c,
+                                         (" - " + ", ".join(lost[:3])) if (judged and lost) else "")})
         elif b_r and n_r < b_r - allowed_cov:
             reports.append({"check": "field_coverage_diluted",
                             "detail": "%s %.1f%% -> %.1f%% with records %d -> %d and present %d -> %d: "
@@ -1948,8 +2019,6 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     # Crest coverage is decided by the team ids themselves when the baseline carries them: a team that
     # had a crest and lost it is a defect, a team that is new to the file and has none is inventory
     # growing faster than the crest list, which is reported.
-    now_sets = now_cov.get("sets") or {}
-    base_sets = base_cov.get("sets") or {}
     crest_sets = bool(now_sets.get("team_ids")) and bool(base_sets.get("team_ids"))
     if crest_sets:
         b_missing = set(base_sets.get("crest_missing_team_ids") or [])

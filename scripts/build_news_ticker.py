@@ -172,8 +172,17 @@ FEEDS = [
     # address reports country-code: US). Open question for whoever can run it inside Actions.
     # Content: newest item on the wire 2026-12-07T21:46:23Z and zero items inside the 6h display window, so the
     # desk contributes nothing today. That is why its row reads stale, not ok and not failed.
+    # Owner 2026-12-08 (parent): decided today - off the published list, still on the sources screen saying
+    # why. The site refuses access (403 Access Denied from Akamai from this address, a 301 redirect loop on the
+    # runner) and every /rss path on it answers the same way, so there is no address to fix. A Google News
+    # mirror is not the same desk: site:alaraby.co.uk answers with general news (Gaza camps, Ebola), and the
+    # /sport query answers with diffah.alaraby.co.uk rows from another section. So: not published, not fetched,
+    # and not silent - `off` and its `feed_sources` row both carry the refusal and the address that refused.
     {'name': 'alaraby_sport', 'name_ar': 'العربي الجديد - رياضة',
-     'url': 'https://www.alaraby.co.uk/rss/sport', 'lang': 'ar', 'publish': True},
+     'url': 'https://www.alaraby.co.uk/rss/sport', 'lang': 'ar', 'publish': False, 'fetch': False,
+     'off_reason': 'source_refuses_access', 'decided': '2026-12-08',
+     'reason': 'المصدر رافض الوصول: 403 Access Denied (Akamai) على /rss/sport و/rss و/feed و/sport/rss، '
+               'و301 redirect loop عند الرنر. الرابط اللي اتجرب: https://www.alaraby.co.uk/rss/sport'},
     # الشرق الأوسط: its sport-section feed is stale (newest 26 November), the paper's own feed is live, so the
     # paper is read whole and only a row that names the sport is published.
     {'name': 'aawsat_sport', 'name_ar': 'الشرق الأوسط - رياضة',
@@ -1461,6 +1470,9 @@ def display_count(log_items, name, now):
                if l['channel'] == name and age_minutes(l['published_at'], now) <= DISPLAY_MINUTES)
 
 
+OFF_STATE_AR = {'source_refuses_access': 'المصدر رافض الوصول'}
+
+
 def feed_state(h):
     """One word per desk: ok, stale or failed.
 
@@ -1490,13 +1502,20 @@ def feed_source_row(src, h, stats=None):
     row = {'name': src['name'], 'name_ar': src.get('name_ar'), 'url': src['url'],
            'lang': src.get('lang'), 'publish': bool(src.get('publish', True)),
            'ok': bool(h.get('ok')),
-           'state': 'off' if not src.get('publish', True) else feed_state(h),
+           'state': ('refused' if src.get('off_reason') == 'source_refuses_access'
+                     else 'off') if not src.get('publish', True) else feed_state(h),
            'items': h.get('items_kept'), 'items_display': h.get('items_display'),
            'videos_dropped': h.get('videos_dropped'), 'clips_dropped': h.get('clips_dropped'),
            'dropped_by_reason': (stats or {}).get('reasons_by_source', {}).get(src['name'], {}),
            'newest': h.get('newest_display') if h.get('items_display') else None,
            'newest_on_wire': h.get('newest'),
            'error': h.get('error')}
+    # Owner 2026-12-08 (parent): "the source that was not verified shows, with its reason written next to
+    # it". `state` stays a machine word; `state_ar` is what the screen prints, so the row reads «المصدر رافض
+    # الوصول» and never a bare Latin token.
+    label = OFF_STATE_AR.get(src.get('off_reason') or '')
+    if label:
+        row['state_ar'] = label
     # set only when the desk needed the retry, so a normal row keeps its shape
     if h.get('retried'):
         row['retried'] = True
@@ -1811,7 +1830,9 @@ NOTE = ('Home-screen news ticker. One line per item, Arabic, newest first, no du
         'shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post '
         'itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every '
         'channel and every feed answered and kept at least one item; source_health.failed names each one that '
-        'did not, with its kind and state. sources and feed_sources carry one row per desk. refreshed_at is when '
+        'did not, with its kind and state. source_health.off names every desk that is not published, with its '
+        'reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry '
+        'one row per desk. refreshed_at is when '
         'this build ran, newest_item_at is the newest headline.')
 
 
@@ -1823,33 +1844,56 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
     when every enabled channel and every feed answered and kept an item, and `failed` names each one that did
     not, with its kind and state, so a reader never has to combine two booleans to learn whether all is well.
     """
+    # Owner 2026-12-08 (parent): `ok` was computed from "is the failed list empty", so a desk that moved from
+    # one bucket to another turned the gate green without being fixed. Measured on the served file at 09:44Z:
+    # alaraby_sport sat in `redirected` with items_kept 0 and newest_on_wire null, and the same block said
+    # ok:true and feeds.failed:0. So the verdict is now stated positively - every PUBLISHED feed kept at least
+    # one item this build - and a published feed that kept none is named in `failed` with its reason, whatever
+    # bucket it came from. A desk that is off by design is named in `off`, never in `failed`.
+    published = [f['name'] for f in FEEDS if f.get('publish', True)]
     failed_rows = []
     for name, row in sorted(per.items()):
         if not row.get('ok'):
             failed_rows.append({'name': name, 'kind': 'channel', 'state': 'fetch',
                                 'error': row.get('error')})
     for name, row in sorted(feed_health.items()):
-        if row.get('ok'):
+        if name not in published:
             continue
-        state = 'throttled' if row.get('throttled') else ('empty' if row.get('empty') else 'fetch')
-        failed_rows.append({'name': name, 'kind': 'feed', 'state': state, 'error': row.get('error')})
+        if not row.get('ok'):
+            state = 'throttled' if row.get('throttled') else ('empty' if row.get('empty') else 'fetch')
+            failed_rows.append({'name': name, 'kind': 'feed', 'state': state, 'error': row.get('error')})
+        elif row.get('redirect'):
+            failed_rows.append({'name': name, 'kind': 'feed', 'state': 'redirect',
+                                'error': row.get('error') or 'redirect loop: nothing read this cycle'})
+        elif not row.get('items_kept'):
+            failed_rows.append({'name': name, 'kind': 'feed', 'state': 'empty',
+                                'error': row.get('error') or 'answered but kept 0 items this build'})
     channels_failed = [r['name'] for r in failed_rows if r['kind'] == 'channel']
     feeds_failed = [r['name'] for r in failed_rows if r['kind'] == 'feed']
     throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
     # Owner 2026-12-08 (parent): "could not read it" and "read it and there was nothing new" are two faults
-    # with two fixes, so they get two lists and two counters. A redirect loop lands in `redirected` - it read
-    # nothing, it was not retried, and it did not turn the gate red.
-    stale_rows = [{'name': name, 'kind': 'feed',
-                   'state': 'redirect' if row.get('redirect') else 'stale',
-                   'newest_on_wire': row.get('newest'), 'newest_on_screen': row.get('newest_display'),
-                   'items_kept': row.get('items_kept'), 'items_display': row.get('items_display'),
-                   'error': row.get('error')}
-                  for name, row in sorted(feed_health.items()) if row.get('stale')]
-    redirect_rows = [r for r in stale_rows if r['state'] == 'redirect']
-    stale_rows = [r for r in stale_rows if r['state'] != 'redirect']
+    # with two fixes, so they keep two lists and two counters. A redirect loop is named in BOTH: `redirected`
+    # says why the desk is dark, `failed` says the gate is red. Naming it only here is what let it read as fine.
+    def _row(name, row, state):
+        return {'name': name, 'kind': 'feed', 'state': state,
+                'newest_on_wire': row.get('newest'), 'newest_on_screen': row.get('newest_display'),
+                'items_kept': row.get('items_kept'), 'items_display': row.get('items_display'),
+                'error': row.get('error')}
+    redirect_rows = [_row(n, r, 'redirect') for n, r in sorted(feed_health.items()) if r.get('redirect')]
+    stale_rows = [_row(n, r, 'stale') for n, r in sorted(feed_health.items())
+                  if r.get('stale') and not r.get('redirect')]
     publishing = sum(1 for f in FEEDS if f.get('publish', True))
+    # every published feed has to have put at least one item in the build, counted directly rather than
+    # inferred from the failed list: the two cannot drift apart if only one of them decides the verdict
+    feeds_with_items = [n for n in published if (feed_health.get(n) or {}).get('items_kept')]
+    # Owner 2026-12-08 (parent): a desk that is off is off for a reason someone wrote down, and the reader
+    # gets the reason, the detail and the address - not a bare 'off'.
+    off_rows = [{'name': f['name'], 'name_ar': f.get('name_ar'),
+                 'reason': f.get('off_reason') or 'not published by design',
+                 'url': f.get('url'), 'detail': f.get('reason')}
+                for f in FEEDS if not f.get('publish', True)]
     return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
-            'ok': not failed_rows,
+            'ok': not failed_rows and len(feeds_with_items) == len(published),
             'failed': failed_rows,
             'stale': stale_rows,
             'redirected': redirect_rows,
@@ -1860,10 +1904,11 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
             # say both. "Could not reach it" and "reached it and there was nothing new" used to share one block
             # with only the second one counted, so a reader looking at the counters could not tell a dead desk
             # from a quiet one - and the zero, which is the number that means all is well, was not printed.
-            'feeds': {'read': len(feed_health) - len(feeds_failed) - len(redirect_rows), 'total': len(FEEDS),
+            'feeds': {'read': len(feeds_with_items), 'total': len(FEEDS),
                       'publishing': publishing, 'off_by_design': len(FEEDS) - publishing,
                       'failed': len(feeds_failed),
                       'stale': len(stale_rows), 'redirected': len(redirect_rows)},
+            'off': off_rows,
             'throttled': throttled_feeds, 'throttle_alert': len(throttled_feeds) >= 4,
             'carried': sum(1 for it in items if it.get('carried_at')),
             # Owner 2026-12-08 (parent): a feature that silently does nothing looks exactly like a quiet hour.
@@ -1908,6 +1953,12 @@ def main(argv):
                      'newest': parsed[0][0] if parsed else None}
     feeds, feed_health = [], {}
     for src in FEEDS:
+        if src.get('fetch') is False:
+            # Owner 2026-12-08 (parent): a desk the site refuses is not fetched again. A 301 loop every cycle
+            # buys nothing and buries the reason; the row keeps the refusal and the evidence instead.
+            feed_health[src['name']] = {'ok': False, 'skipped': True, 'rows': 0,
+                                        'error': src.get('reason') or 'not fetched: the source refuses access'}
+            continue
         started = time.time()
         retried = False
         diag = {}

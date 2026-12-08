@@ -407,6 +407,18 @@ class HealthOneVerdict(unittest.TestCase):
         return B.source_health_block(self.NOW, per, feed_health, list(items), clips or {}, videos or {},
                                      stats or {})
 
+    def feeds(self, **over):
+        """Every published desk reading normally, with the named ones overridden.
+
+        Owner 2026-12-08 (parent): the verdict is now "every published feed kept an item", so a test that hands
+        the block one feed row describes a build where the other desks were never read - which is itself a
+        failure. The map has to be the whole published list.
+        """
+        rows = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
+                for f in B.FEEDS if f.get('publish', True)}
+        rows.update(over)
+        return rows
+
     def test_one_feed_down_makes_ok_false_and_names_it(self):
         h = self.block({'a': {'ok': True}},
                        {'elwatannews': {'ok': False, 'empty': True,
@@ -423,26 +435,26 @@ class HealthOneVerdict(unittest.TestCase):
                          sum(1 for f in B.FEEDS if not f.get('publish', True)))
 
     def test_the_only_true_ok_is_everything_reading(self):
-        h = self.block({'a': {'ok': True}}, {'f': {'ok': True}})
+        h = self.block({'a': {'ok': True}}, self.feeds())
         self.assertTrue(h['ok'])
         self.assertEqual(h['failed'], [])
 
     def test_a_channel_and_a_feed_are_both_named_with_their_kind(self):
         h = self.block({'a': {'ok': False, 'error': 'HTTPError: 500'}},
-                       {'f': {'ok': False, 'error': 'timeout'}})
+                       self.feeds(yallakora={'ok': False, 'error': 'timeout'}))
         self.assertEqual(sorted((r['name'], r['kind'], r['state']) for r in h['failed']),
-                         [('a', 'channel', 'fetch'), ('f', 'feed', 'fetch')])
+                         [('a', 'channel', 'fetch'), ('yallakora', 'feed', 'fetch')])
 
     def test_a_throttled_feed_is_named_a_throttle(self):
-        h = self.block({}, {'kooora': {'ok': False, 'throttled': True, 'error': 'throttled: 429'}})
-        self.assertEqual(h['failed'][0]['state'], 'throttled')
+        h = self.block({}, self.feeds(kooora={'ok': False, 'throttled': True, 'error': 'throttled: 429'}))
+        self.assertEqual([r['state'] for r in h['failed']], ['throttled'])
 
     def test_a_desk_that_kept_nothing_on_screen_is_stale_not_failed(self):
         # the measured shape: 28 rows kept in the 24h build window, zero lines inside the 6h display window, and
         # the file said ok:true with items:28 while the strip carried nothing from it.
         h = self.block({'a': {'ok': True}},
-                       {'kooora': {'ok': True, 'stale': True, 'items_kept': 28, 'items_display': 0,
-                                   'newest': '2026-12-08T03:02:26Z'}})
+                       self.feeds(kooora={'ok': True, 'stale': True, 'items_kept': 28, 'items_display': 0,
+                                          'newest': '2026-12-08T03:02:26Z'}))
         self.assertTrue(h['ok'])
         self.assertEqual(h['failed'], [])
         self.assertEqual([(r['name'], r['state'], r['items_kept'], r['items_display']) for r in h['stale']],
@@ -454,9 +466,9 @@ class HealthOneVerdict(unittest.TestCase):
         # counters must be able to tell a desk that could not be reached from a desk that answered with nothing
         # new: different faults, different fixes, and before this only the second one was counted.
         h = self.block({'a': {'ok': True}},
-                       {'kooora': {'ok': False, 'error': 'HTTPError: 301'},
-                        'filgoal': {'ok': True, 'stale': True, 'items_kept': 15, 'items_display': 0,
-                                    'newest': '2026-12-07T22:38:12Z'}})
+                       self.feeds(kooora={'ok': False, 'error': 'HTTPError: 301'},
+                                  filgoal={'ok': True, 'stale': True, 'items_kept': 15, 'items_display': 0,
+                                           'newest': '2026-12-07T22:38:12Z'}))
         self.assertEqual(h['feeds']['failed'], 1)
         self.assertEqual(h['feeds']['stale'], 1)
         # the counts agree with the lists they count
@@ -465,30 +477,37 @@ class HealthOneVerdict(unittest.TestCase):
 
     def test_a_clean_block_prints_the_zero(self):
         # the zero is the number that says all is well, so it has to be present, not absent
-        h = self.block({'a': {'ok': True}}, {'f': {'ok': True}})
+        h = self.block({'a': {'ok': True}}, self.feeds())
         self.assertEqual(h['feeds']['failed'], 0)
         self.assertEqual(h['feeds']['stale'], 0)
 
-    def test_a_redirect_loop_is_named_apart_from_a_quiet_desk(self):
-        # Owner 2026-12-08 (parent): "could not read it" and "read it and there was nothing new" are different
-        # faults. A redirect loop read nothing, was not retried, and must not turn the gate red - but it must
-        # also not hide inside the quiet desks, or a desk redirecting for a week looks like a quiet morning.
+    def test_a_redirect_loop_is_a_failure_and_still_named_on_its_own(self):
+        # Owner 2026-12-08 (parent), reversing this morning's ruling: a redirect read nothing, so it is a
+        # failure and it turns the gate red. It also stays named in `redirected`, because "could not reach it"
+        # and "reached it and there was nothing new" are still two faults with two fixes - but neither of them
+        # may read as fine. Measured on the served file at 09:44Z: alaraby_sport was here with items_kept 0 and
+        # the same block said ok:true. That desk is off the published list as of c20, so the rule is exercised
+        # on a desk that is still published - the rule is about any published desk, not about that one.
         h = self.block({'a': {'ok': True}},
-                       {'alaraby_sport': {'ok': True, 'redirect': True, 'stale': True, 'rows': 0,
+                       self.feeds(kooora={'ok': True, 'redirect': True, 'stale': True, 'rows': 0,
                                           'items_kept': 0, 'items_display': 0,
-                                          'error': 'redirect loop: HTTP Error 301 - nothing read this cycle'},
-                        'filgoal': {'ok': True, 'stale': True, 'items_kept': 15, 'items_display': 0,
-                                    'newest': '2026-12-07T22:38:12Z'}})
-        self.assertTrue(h['ok'])
-        self.assertEqual(h['failed'], [])
-        self.assertEqual([(r['name'], r['state']) for r in h['redirected']], [('alaraby_sport', 'redirect')])
+                                          'error': 'redirect loop: HTTP Error 301 - nothing read'},
+                                  filgoal={'ok': True, 'stale': True, 'items_kept': 15, 'items_display': 0,
+                                           'newest': '2026-12-07T22:38:12Z'}))
+        self.assertFalse(h['ok'])
+        self.assertEqual([(r['name'], r['state']) for r in h['failed']], [('kooora', 'redirect')])
+        self.assertEqual([(r['name'], r['state']) for r in h['redirected']], [('kooora', 'redirect')])
         self.assertEqual([r['name'] for r in h['stale']], ['filgoal'])
         self.assertEqual(h['feeds']['redirected'], 1)
         self.assertEqual(h['feeds']['stale'], 1)
-        self.assertEqual(h['feeds']['failed'], 0)
-        # every row in the block is counted exactly once, so a redirect cannot pass as a read
-        self.assertEqual(h['feeds']['read'], 1)
-        self.assertEqual(h['feeds']['read'] + h['feeds']['failed'] + h['feeds']['redirected'], 2)
+        self.assertEqual(h['feeds']['failed'], 1)
+        # the desk that redirected is not counted as read
+        self.assertEqual(h['feeds']['read'],
+                         len([f for f in B.FEEDS if f.get('publish', True)]) - 1)
+        # a redirect is counted in `failed` and again in `redirected` on purpose: one says the gate is red,
+        # the other says why. `read` stays the number of desks that actually put an item on the file.
+        self.assertEqual(h['feeds']['read'] + h['feeds']['failed'], len([f for f in B.FEEDS
+                                                                        if f.get('publish', True)]))
 
     def test_feed_state_says_one_of_three_words(self):
         self.assertEqual(B.feed_state({'ok': True, 'items_display': 4}), 'ok')
@@ -1065,6 +1084,114 @@ class GraphicMustBeALineup(unittest.TestCase):
         lines = self._run(real)
         self.assertEqual(len(lines), 6)
         self.assertIn('إريك جارسيا (5)', lines[0])
+
+
+class HealthCannotLie(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a desk that kept nothing is a failure, whatever bucket it moved to.
+
+    Measured on the served file at 09:44Z: alaraby_sport was in `redirected` with items_kept 0 and
+    newest_on_wire null, and the same block said ok:true with feeds.failed:0.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 8, 8, 40, tzinfo=B.dt.timezone.utc)
+
+    def setUp(self):
+        self.published = [f['name'] for f in B.FEEDS if f.get('publish', True)][:3]
+        self.off = [f['name'] for f in B.FEEDS if not f.get('publish', True)][:1]
+
+    def health(self, rows, per=None):
+        return B.source_health_block(self.NOW, per or {}, rows, [], {}, {}, {})
+
+    def rows(self, **over):
+        rows = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
+                for f in B.FEEDS if f.get('publish', True)}
+        rows.update(over)
+        return rows
+
+    def test_a_refused_desk_is_off_the_published_list_with_the_refusal_written_down(self):
+        # Owner 2026-12-08 (parent): alaraby_sport refuses access, so it comes off the published list - and the
+        # refusal is written where a reader can find it, with the address that refused, not left as a bare off.
+        entry = [f for f in B.FEEDS if f['name'] == 'alaraby_sport'][0]
+        self.assertFalse(entry.get('publish', True))
+        self.assertIs(entry.get('fetch'), False)
+        self.assertEqual(entry.get('off_reason'), 'source_refuses_access')
+        block = self.health(self.rows())
+        row = [r for r in block['off'] if r['name'] == 'alaraby_sport'][0]
+        self.assertEqual(row['reason'], 'source_refuses_access')
+        self.assertEqual(row['url'], 'https://www.alaraby.co.uk/rss/sport')
+        self.assertIn('403', row['detail'])
+        self.assertIn('301', row['detail'])
+        # and it is not on the published list, so it cannot be counted as read or as failed
+        self.assertNotIn('alaraby_sport', [f['name'] for f in B.FEEDS if f.get('publish', True)])
+        self.assertEqual(block['failed'], [])
+        self.assertTrue(block['ok'])
+        self.assertEqual(block['feeds']['read'], block['feeds']['publishing'])
+
+    def test_its_sources_row_says_refused_in_words(self):
+        entry = [f for f in B.FEEDS if f['name'] == 'alaraby_sport'][0]
+        row = B.feed_source_row(entry, {'ok': False, 'skipped': True, 'error': entry['reason']})
+        self.assertFalse(row['publish'])
+        self.assertEqual(row['state'], 'refused')
+        self.assertEqual(row['state_ar'], 'المصدر رافض الوصول')
+        self.assertIn('المصدر رافض الوصول', row['error'])
+
+    def test_a_desk_off_by_design_keeps_the_plain_off_and_no_arabic_label(self):
+        entry = [f for f in B.FEEDS if not f.get('publish', True) and not f.get('off_reason')][0]
+        row = B.feed_source_row(entry, {'ok': True, 'items_kept': 3, 'items_display': 2})
+        self.assertEqual(row['state'], 'off')
+        self.assertNotIn('state_ar', row)
+
+    def test_a_working_set_is_green(self):
+        block = self.health(self.rows())
+        self.assertTrue(block['ok'])
+        self.assertEqual(block['failed'], [])
+        self.assertEqual(block['feeds']['read'], len([f for f in B.FEEDS if f.get('publish', True)]))
+
+    def test_a_published_feed_that_kept_nothing_is_a_failure(self):
+        name = self.published[0]
+        block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 0}}))
+        self.assertFalse(block['ok'])
+        row = [r for r in block['failed'] if r['name'] == name][0]
+        self.assertEqual(row['state'], 'empty')
+
+    def test_a_redirect_is_not_a_success(self):
+        name = self.published[1]
+        block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 0, 'redirect': True,
+                                                'stale': True, 'error': 'redirect loop: 301'}}))
+        self.assertFalse(block['ok'])
+        row = [r for r in block['failed'] if r['name'] == name][0]
+        self.assertEqual(row['state'], 'redirect')
+        # named in both lists: `failed` is why the gate is red, `redirected` is why the desk is dark. A desk
+        # that appears in only one of them is a desk that moved house instead of getting fixed.
+        self.assertEqual([r['name'] for r in block['redirected']], [name])
+
+    def test_a_redirect_without_the_stale_flag_is_still_named_redirected(self):
+        # the served row for a redirecting desk does not always carry `stale`, and the list must not depend on
+        # a second flag being present: a redirect is a redirect.
+        name = self.published[2]
+        block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 0, 'redirect': True}}))
+        self.assertFalse(block['ok'])
+        self.assertEqual([(r['name'], r['state']) for r in block['redirected']], [(name, 'redirect')])
+        self.assertEqual([(r['name'], r['state']) for r in block['failed']], [(name, 'redirect')])
+        self.assertEqual(block['feeds']['stale'], 0)
+
+    def test_a_feed_that_is_off_by_design_is_named_in_off_not_failed(self):
+        if not self.off:
+            self.skipTest('no desk is off by design today')
+        name = self.off[0]
+        rows = self.rows()
+        rows[name] = {'ok': True, 'items_kept': 0}
+        block = self.health(rows)
+        self.assertTrue(block['ok'])
+        self.assertNotIn(name, [r['name'] for r in block['failed']])
+        self.assertIn(name, [r['name'] for r in block['off']])
+
+    def test_a_quiet_desk_with_items_kept_is_stale_and_not_a_failure(self):
+        name = self.published[2]
+        block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 12, 'items_display': 0,
+                                                'stale': True}}))
+        self.assertTrue(block['ok'])
+        self.assertIn(name, [r['name'] for r in block['stale']])
 
 
 class FeedDateFormats(unittest.TestCase):

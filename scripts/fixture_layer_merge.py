@@ -110,7 +110,9 @@ def to_row(r):
         'status_ar': 'الموعد من مصدر واحد' if single else 'الموعد مؤكد من مصدرين',
         'state_default': 'not_started', 'pairs': [], 'broadcasts': [], 'channel_state': 'not_yet',
         'channel_kind': None,
-        'canon': '%s|ys:%s|ys:%s' % (ko.replace('Z', ''), r['home_team_id'], r['away_team_id']),
+        # Owner 2026-12-08: the canon states the kickoff the row publishes. Stripping the Z made appended rows
+        # disagree with their own kickoff_utc and the canon-time guard refuses that; the Z stays.
+        'canon': '%s|ys:%s|ys:%s' % (ko, r['home_team_id'], r['away_team_id']),
         'kickoff_state': r.get('kickoff_state'), 'country_source': r.get('country_source'),
         'fixture_layer_source': r.get('source'),
         # a layer that carries its own provenance names its own file; the forward walk's rows keep the default

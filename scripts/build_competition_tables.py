@@ -113,6 +113,28 @@ LINK = [
     ('كأس السوبر الإسباني', '15', 'كأس السوبر الإسباني', 'knockout'),
     ('كأس خادم الحرمين الشريفين', '5501', 'كأس الملك', 'knockout; 365 names it كأس الملك'),
     ('كأس السوبر السعودي', '6164', 'كأس السوبر السعودي', 'knockout'),
+    # Owner 2026-12-08 (the competition-id table): four spellings on his list are competitions this build already
+    # publishes under another name, and four are competitions with no entry yet but a verified 365 id. The three the
+    # owner left alone - the Iraqi First Division (a different 20-club competition, not id 6822), the Intercontinental
+    # Cup and the UAE Super Cup (no competition by those names on 365) - keep no id and stay name-only.
+    ('الدوري المغربي', '557', 'الدوري المغربي',
+     'alias: same competition as البطولة المغربية الاحترافية إنوي (owner 2026-12-08); 365 names id 557 الدوري المغربي'),
+    ('الدوري التركي الممتاز', '78', 'الدوري التركي',
+     'alias: same competition as الدوري التركي (owner 2026-12-08); 18 rows'),
+    ('الرابطة المحترفة الجزائرية الأولى', '560', 'الدوري الجزائري',
+     'alias: same competition as الرابطة الجزائرية المحترفة لكرة القدم (owner 2026-12-08); 16 rows'),
+    ('دوري أبطال الخليج', '8400', 'دوري أبطال الخليج للأندية',
+     'the spelling his list uses for id 8400 (owner 2026-12-08); 12 rows in 3 groups'),
+    ('دوري أبطال الخليج للأندية', '8400', 'دوري أبطال الخليج للأندية',
+     'alias: the same competition under the longer feed spelling (owner 2026-12-08); 12 rows'),
+    ('الدوري البولندي الممتاز', '153', 'الدوري البولندي الممتاز',
+     'verified 2026-12-08: 365 answers id 153 with the same name, 18 rows'),
+    ('الدوري السوداني الممتاز', '5481', 'الدوري السوداني',
+     'verified 2026-12-08: 365 answers id 5481 as الدوري السوداني, 33 rows'),
+    ('الدوري الكرواتي الممتاز', '158', 'الدوري الكرواتي - الدرجة الأولى',
+     'verified 2026-12-08: 365 answers id 158 as الدوري الكرواتي - الدرجة الأولى, 10 rows'),
+    ('دوري السوبر الدنماركي', '119', 'الدوري الدنماركي الممتاز',
+     'verified 2026-12-08: 365 answers id 119 as الدوري الدنماركي الممتاز, 12 rows'),
 ]
 
 # Owner 2026-12-07: every id below was verified one at a time against 365scores' own competition record and standings

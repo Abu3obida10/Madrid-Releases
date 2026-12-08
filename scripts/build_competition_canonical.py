@@ -39,6 +39,28 @@ OWNER_VARIANTS = [
              '(دوري الدرجة الأولى الإنجليزي and الدوري الإنجليزي | الدرجة الأولى) and neither is preferred. 12 live '
              'matches carry the pipe spelling, and with no entry here the standings and scorers lookups found nothing '
              'under it while the same competition was served under the other two spellings')},
+    # Owner 2026-12-08 (the competition-id table he settled): four spellings on his list are competitions already
+    # published under another name. They are aliases, not new keys - the id column of that table names one competition
+    # for each pair, and a second key would split one competition's table in two.
+    {'keys': ['البطولة المغربية الاحترافية إنوي', 'الدوري المغربي'], 'canonical': 'البطولة المغربية الاحترافية إنوي',
+     'why': ('owner 2026-12-08: الدوري المغربي is the same competition as البطولة المغربية الاحترافية إنوي - 365 '
+             'answers id 557 with that name and 16 rows - so it is an alias, not a new key')},
+    {'keys': ['الدوري التركي', 'الدوري التركي الممتاز'], 'canonical': 'الدوري التركي',
+     'why': ('owner 2026-12-08: one competition under two spellings, 365 id 78, 18 rows; الممتاز is not a second key')},
+    {'keys': ['الرابطة الجزائرية المحترفة لكرة القدم', 'الرابطة المحترفة الجزائرية الأولى'],
+     'canonical': 'الرابطة الجزائرية المحترفة لكرة القدم',
+     'why': ('owner 2026-12-08: one competition under two spellings, 365 id 560, 16 rows')},
+    {'keys': ['دوري أبطال الخليج', 'دوري أبطال الخليج للأندية'], 'canonical': 'دوري أبطال الخليج',
+     'why': ('owner 2026-12-08: one competition under two spellings, 365 id 8400, 12 rows in 3 groups; the shorter '
+             'spelling is the one his list uses')},
+    # The four competitions the same table gave an id to are spelled differently by 365 and by his list. Recording the
+    # source's own spelling as an alias is what lets a lane that reads a 365 name resolve it back to this one entry.
+    {'keys': ['الدوري السوداني الممتاز', 'الدوري السوداني'], 'canonical': 'الدوري السوداني الممتاز',
+     'why': 'owner 2026-12-08: 365 answers id 5481 as الدوري السوداني; his list writes الممتاز'},
+    {'keys': ['الدوري الكرواتي الممتاز', 'الدوري الكرواتي - الدرجة الأولى'], 'canonical': 'الدوري الكرواتي الممتاز',
+     'why': 'owner 2026-12-08: 365 answers id 158 as الدوري الكرواتي - الدرجة الأولى; his list writes الممتاز'},
+    {'keys': ['دوري السوبر الدنماركي', 'الدوري الدنماركي الممتاز'], 'canonical': 'دوري السوبر الدنماركي',
+     'why': 'owner 2026-12-08: 365 answers id 119 as الدوري الدنماركي الممتاز; his list writes دوري السوبر الدنماركي'},
 ]
 
 
@@ -188,7 +210,10 @@ def build():
         if _v and (not _e.get('c365_id') or _e.get('pinned')):
             _e['c365_id'] = str(_v['competition_id'])
             _e['id'] = 'c365:%s' % _e['c365_id']
-            _e['identity_source'] = '365scores id verified by hand 2026-12-07 against 365 own competition record'
+            # Owner 2026-12-08: the sentence carries the date the id was checked, read from the entry (or the file)
+            # rather than frozen in the code - a row verified today must not claim it was verified on 12-07.
+            _when = (_v.get('verified_at') or _ver.get('verified_at') or '2026-12-07T00:00:00Z')[:10]
+            _e['identity_source'] = '365scores id verified by hand %s against 365 own competition record' % _when
     # Owner 2026-12-07 (parent): a pinned competition with no id in the verified file would sit in the file as a
     # name-only entry that no source confirmed, which is the one thing this file must never do. Fail the build instead.
     _noid = [e['name_ar'] for e in comps.values() if e.get('pinned') and not e.get('c365_id')]

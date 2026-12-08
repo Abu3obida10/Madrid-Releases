@@ -189,3 +189,59 @@ class TicksHeader(unittest.TestCase):
         L.write_ticks([{'canon': '2026-12-08T15:00:00Z|ys:1|ys:2'}],
                       dt.datetime(2026, 12, 8, 13, 40, 4, tzinfo=dt.timezone.utc))
         self.assertEqual(sorted(L.load(L.TICKS)['matches']), ['2026-12-08|11:00|ys:1|ys:2'])
+
+
+ANCHOR = ('<a href="https://www.ysscores.com/ar/match/5996772/T-vs-W" home_name="T" away_name="W" '
+          'match_id="5996772" home_link="https://www.ysscores.com/ar/team/101747/T" '
+          'away_link="https://www.ysscores.com/ar/team/205190/W">x</a>')
+PAGE_PAIR = ('<script type="application/ld+json">{"startDate":"2026-12-01T10:00:00+00:00"}</script>'
+             '<b id="home-score-5996772" class="x">1</b><b id="away-score-5996772">0</b>'
+             '<span id="between-time-5996772" class="t">45</span>')
+
+
+class TeamPairKey(unittest.TestCase):
+    """2026-12-08 (owner): a row keyed on the two TEAM ids is read through the pair the fixtures page prints.
+
+    Talaea El Gaish v Wadi Degla is published as 2026-12-08|15:00|ys:101747|ys:205190, where 101747 is the team id;
+    the ys match id is 5996772. urls.get('101747') found nothing, so the page was never read and the tick row sat at
+    NS with read_at_utc null. 35 of today's 354 published rows carry a team id in ys_match_id, none with a url.
+    """
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(); L.ROOT = self.d
+        self._ticks = L.TICKS
+        L.TICKS = os.path.join(self.d, 'live_ticks.json')
+        feed = {'matches': [{'match_key': '2026-12-01|10:00|ys:101747|ys:205190', 'ys_match_id': '101747',
+                             'date': '2026-12-01', 'kickoff_utc': '2026-12-01T10:00:00Z',
+                             'home_name_ar': 'T', 'away_name_ar': 'W', 'competition': 'C', 'pairs': []}]}
+        json.dump(feed, open(os.path.join(self.d, 'match_channels.json'), 'w'))
+        json.dump({'source': 'YSscores', 'generated_at': 'old', 'rows': []},
+                  open(os.path.join(self.d, 'ys_cards.json'), 'w'))
+
+    def tearDown(self):
+        L.TICKS = self._ticks
+        shutil.rmtree(self.d)
+
+    def test_the_pair_map_and_the_match_id_helpers(self):
+        self.assertEqual(L.list_page_pairs(ANCHOR), {('101747', '205190'):
+                         'https://www.ysscores.com/ar/match/5996772/T-vs-W'})
+        self.assertEqual(L.ys_pair({'match_key': '2026-12-01|10:00|ys:101747|ys:205190'}), ('101747', '205190'))
+        self.assertIsNone(L.ys_pair({'match_key': 'k1'}))
+        self.assertEqual(L.match_id_of('https://www.ysscores.com/ar/match/5996772/T-vs-W', '101747'), '5996772')
+        self.assertEqual(L.match_id_of(None, '101747'), '101747')
+
+    def test_a_row_keyed_on_team_ids_is_read_and_scored(self):
+        calls = []
+        def fetch(u):
+            calls.append(u); return ANCHOR if '/fixtures' in u else PAGE_PAIR
+        r = L.run(NOW, 40, 0, False, fetch=fetch, sleep=lambda s: None)
+        self.assertEqual(r['fetched'], 1)
+        self.assertEqual(len(calls), 2)
+        live = json.load(open(os.path.join(self.d, 'match_live.json')))
+        row = live['rows'][0]
+        self.assertEqual((row['status'], row['score_home'], row['score_away']), ('live', 1, 0))
+        self.assertTrue(row['read_at_utc'])
+        self.assertIn('/match/5996772/', row['source_url'])
+        ticks = json.load(open(os.path.join(self.d, 'live_ticks.json')))
+        e = ticks['matches']['2026-12-01|10:00|ys:101747|ys:205190']
+        self.assertEqual((e['status'], e['home_goals'], e['away_goals']), ('LIVE', 1, 0))

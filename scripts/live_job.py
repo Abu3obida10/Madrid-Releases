@@ -76,6 +76,33 @@ def list_page(h):
     return out
 
 
+def list_page_pairs(h):
+    """(home_team_id, away_team_id) -> match url, from the same anchors list_page reads.
+
+    2026-12-08 (owner): a channel row that never carried a ys match id keys its fixture on the two TEAM ids
+    (2026-12-08|15:00|ys:101747|ys:205190 is Talaea El Gaish v Wadi Degla, whose real ys match id is 5996772), so
+    urls.get('101747') found nothing, the page was never read and read_at_utc stayed null while the tick row sat
+    there saying NS. The fixtures page prints both team links on the same anchor as the match url, so the pair
+    resolves what the single id cannot.
+    """
+    out = {}
+    for m in re.finditer(r'<a\s+href="(https://www.ysscores.com/ar/match/(\d+)/[^"]+)"[^>]*?home_link="[^"]*?/team/(\d+)/[^"]*"[^>]*?away_link="[^"]*?/team/(\d+)/[^"]*"', h, re.S):
+        out.setdefault((m.group(3), m.group(4)), m.group(1))
+    return out
+
+
+def ys_pair(m):
+    """The two team ids a fixture key carries in its ys: slots, or None when the key is not that shape."""
+    parts = [p[3:] for p in str(m.get('match_key') or '').split('|') if p.startswith('ys:')]
+    return (parts[0], parts[1]) if len(parts) == 2 else None
+
+
+def match_id_of(url, fallback):
+    """The ys match id a page url carries; the row's own id is not one when the row is keyed on team ids."""
+    m = re.search(r'/match/(\d+)/', str(url or ''))
+    return m.group(1) if m else fallback
+
+
 def parse(h, mid):
     g = lambda p, f=re.S: (re.search(p, h, f) or [None, None])[1]
     r = {}
@@ -317,14 +344,17 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         order = sorted(win, key=lambda m: priority(m, rows[str(m['ys_match_id'])], now))
         targets = order[:max_pages]
         urls = {str(r['ys_match_id']): r['source_url'] for r in rows.values() if r.get('source_url')}
+        pair_urls = {}
         # published urls first; the fixtures page (today's list) is read once, only when a target has no url yet
         need_list = any(str(m['ys_match_id']) not in urls for m in targets)
         dates = ['fixtures'] if need_list else []
         try:
             if need_list:
                 try:
-                    for k, v in list_page(fetch(LIST_URL)).items():
+                    page = fetch(LIST_URL)
+                    for k, v in list_page(page).items():
                         urls.setdefault(k, v)
+                    pair_urls = list_page_pairs(page)
                 except Skip as e:
                     skipped.append(str(e))
             budget = max_pages - len(dates)
@@ -332,7 +362,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 if fetched >= budget:
                     break
                 mid = str(m['ys_match_id'])
-                url = urls.get(mid)
+                url = urls.get(mid) or pair_urls.get(ys_pair(m))
                 if not url:
                     continue   # the list page did not print it: no guessed URL
                 sleep(pause)
@@ -343,7 +373,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                     fetched += 1
                     continue
                 fetched += 1
-                p = parse(h, mid)
+                p = parse(h, match_id_of(url, mid))
                 start = parse_iso(p.get('start_utc')) or parse_iso(m.get('kickoff_utc'))
                 r = rows[mid]
                 st = status_of(p, start, now)

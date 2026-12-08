@@ -62,13 +62,21 @@ class TheFiles(unittest.TestCase):
         # file carry a canon (and a match_key) that name a time while kickoff_utc is empty, and the centre spells
         # the same hole `NA`. Whether the canon's time or the empty kickoff_utc is the wrong one needs the source,
         # so the count is stated here rather than the data being bent to satisfy a check.
+        # Owner 2026-12-08 (parent): the walk used to take the canon's first field as a time on truthiness alone,
+        # and the centre writes `NA` there for a fixture with no announced kickoff, so thirteen centre rows were
+        # counted as if they stated a time and the centre read 22. `M.canon_time` already answers that `NA` is not
+        # a time, so the walk asks it instead of guessing. The two files then part: the channels keep their
+        # fourteen, and the centre states a time on nine of them - the same five fixtures (2027-01-08 .. 01-24,
+        # whose own match_key says `NA`) carry a canon time in the channels and `NA` in the centre, which is the
+        # disagreement this test pins and does not settle. Both numbers are stated, so neither file can grow
+        # unseen and the five-row split stays visible instead of hiding inside a total.
         counts = {}
         for name, key in FILES:
             doc = json.load(open(os.path.join(ROOT, name), encoding='utf-8'))
             counts[name] = sum(1 for row in doc.get(key) or []
                                if row.get('canon') and not row.get('kickoff_utc')
-                               and (row.get('canon') or '').split('|')[0])
-        self.assertEqual(counts, {'match_channels.json': 14, 'match_center.json': 14, 'match_live.json': 0})
+                               and M.canon_time((row.get('canon') or '').split('|')[0]))
+        self.assertEqual(counts, {'match_channels.json': 14, 'match_center.json': 9, 'match_live.json': 0})
 
 
 class RetimingKeepsTheIdentity(unittest.TestCase):

@@ -103,13 +103,15 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # Owner 2026-12-08 (parent 16:54): the rising half of the stat conflict ceiling left this set too - a
         # disagreement between two sites on one field is a counter, not a product defect. What stays here is a
         # missing required field, a claim with no page behind it, and anything that shows a wrong fact.
-        # Owner 2026-12-08 (parent 16:57): goals_missing_up came back as blocking on its return date - it read zero
-        # at 2026-12-08T22:20Z - and the falling half stays a report.
+        # Owner 2026-12-09 (parent, after 20:00): the 16:57 return is reversed - goals_missing_up reports, the
+        # ceiling stays 2, and the block for a real outage is goals_missing_broken (patch 0017). A late source must
+        # not stop the feed publish.
         self.assertEqual(set(V.FAILING_CHECKS), {'verified_without_page',
                                                 'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
-                                                'goals_state_absent', 'ok_but_empty', 'goals_missing_up'})
-        for check in ('goals_missing_ceiling_stale', 'stats_conflict_up',
-                      'stats_conflict_ceiling_stale', 'scorers_empty_no_reason'):
+                                                'goals_state_absent', 'ok_but_empty'})
+        for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
+                      'stats_conflict_ceiling_stale', 'scorers_empty_no_reason',
+                      'channel_entry_no_id_allowed'):
             self.assertIn(check, V.REPORTING_CHECKS)
             self.assertFalse(V.is_blocking(check), check)
         for check in sorted(V.FAILING_CHECKS):

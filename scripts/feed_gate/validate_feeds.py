@@ -504,13 +504,6 @@ FAILING_CHECKS = frozenset({
     "score_read_before_end_up",       # a finished row whose score was read before the final whistle: a new one
     "score_read_before_end_ceiling_stale",  # fewer than the recorded number: the ceiling has to come down
     "goals_state_absent",             # a finished row that does not say which kind of absence it carries
-    # Owner 2026-12-08 (parent 16:57): "أكيد: goals_missing_up يرجع بيمنع، و_ceiling_stale يفضل تقارير. نفس القاعدة
-    # لكل الزوجين: _up على حقل مطلوب = حجب، _stale على عدّاد نازل = تقرير." The return date written into this file
-    # at 16:10 was "the first cycle goals_missing_up reads zero, or 20:00 Africa/Cairo on 2026-12-08". It read zero
-    # at 2026-12-08T22:20Z (00:20 Cairo on 9 December), so the rising half comes back in its own commit and the
-    # ceiling comes down to the number that is true now (GOALS_MISSING_CEILING below). The falling half stays a
-    # report: it is a counter going down, and a counter going down does not decide a publish.
-    "goals_missing_up",
 })
 
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
@@ -518,6 +511,10 @@ FAILING_CHECKS = frozenset({
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
 REPORTING_CHECKS = frozenset({
+    # Owner 2026-12-09 (parent): a check that appeared with no classification - "ضيفه REPORTING. الافتراضي الآمن،
+    # والفحص يفضل بيبلّغ لحد ما حد يقرر غير كده." The name is a derived one: apply_allowances() turns a check with an
+    # acknowledged backlog into `<check>_allowed`, so this is channel_entry_no_id under an allowance.
+    "channel_entry_no_id_allowed",
     "baseline_not_committed", "baseline_without_reason", "details_index_behind_centre",
     "app_channel_with_frequency", "channel_entry_no_id", "channel_entry_no_platform",
     "channel_entry_no_platform_tv", "channel_id_drift", "channel_no_sourced_transponder",
@@ -566,11 +563,12 @@ REPORTING_CHECKS = frozenset({
     # goals_missing_up reporting, the moment the goals lane fixes the rows below GOALS_MISSING_CEILING the other
     # half (goals_missing_ceiling_stale) fires and blocks the same publish it was just unblocked for.
     #
-    # RETURN DATE, kept so the next reader can see it was honoured: the first cycle goals_missing_up reads zero, or
-    # 20:00 Africa/Cairo on 2026-12-08. It read zero at 2026-12-08T22:20Z, so goals_missing_up went back to
-    # FAILING_CHECKS in its own commit (parent 16:57) and the ceiling came down to 0. Only the falling half stays
-    # here: fewer finished rows with no goal list than the recorded number is a ceiling that has to come down, and
-    # that is a report, not a block.
+    # Owner 2026-12-09 (parent, after 20:00): the 16:57 ruling is reversed. "السقف يفضل 2 (سماحية)، وgoals_missing_up
+    # تحذير مش حجب ... لو up بيحجب عند أول صف فوق 2، مصدر بيتأخر نص ساعة في يوم مزدحم يوقف نشر الفيد كله - يعني
+    # التطبيق ميلاقيش سكورات عشان 3 أهداف ناقصة." A goal list a source is late with is not a product defect; the
+    # block belongs to a real outage, and that check is `goals_missing_broken` (missing greater than max(20 rows,
+    # 10% of finished rows)), which patch 0017 adds. Both halves here are reports.
+    "goals_missing_up",
     "goals_missing_ceiling_stale",
     # Owner 2026-12-08 (parent 16:54 EET): "stats_conflict_up ينتقل لـREPORTING_CHECKS - مابيمنعش نشر خلاص. سبب القرار:
     # ده عدّاد خلاف بين مصدرين على حقل واحد، مش عيب في المنتج. لما حقل واحد عليه خلاف بين FotMob وYscores يوقف اللين
@@ -653,12 +651,11 @@ SCORE_READ_BEFORE_END_CEILING = 4
 # carried 2 finished rows with a result and no goal list - سانت جالن × جراسهوبرز and عجمان × يونايتد إف سي -
 # so the ceiling comes down to the number the file carries, in the commit that publishes it. The ratchet only
 # ever moves down with the rows, never on its own.
-# Owner 2026-12-08 (parent 16:44 and 16:57): "ceiling updated to the measured number with date and reason, any
-# later rise is blocking". Measured 0 finished rows with no goal list and no reason in the centre at
-# 2026-12-08T22:20Z (00:20 Cairo, 9 December) - the gate's own reading of the same file that published 0 rows on
-# this check at 15:05Z and had fallen to 0 by tonight. The ceiling is the number that is true now, not a margin:
-# one more such row is a decision nobody made and it blocks.
-GOALS_MISSING_CEILING = 0
+# Owner 2026-12-09 (parent, after 20:00): the ceiling stays at 2 as tolerance, not at the measured 0. A source half
+# an hour late on a busy day would otherwise stop the whole feed publish over three missing goal lists, and the app
+# would show no scores at all. The block for a real outage is `goals_missing_broken` (missing greater than max(20
+# rows, 10% of finished rows)), added by patch 0017 - not this pair. Measured 0 at 2026-12-08T22:20Z.
+GOALS_MISSING_CEILING = 2
 # A ceiling is a statement about the full feed, so the "it came down" direction only applies to a file that carries
 # at least the number of finished rows it was measured on: a three-row fixture in a test cannot prove the ceiling
 # should fall, and failing it there would teach the next reader to ignore the check. A rise still fails on any size.

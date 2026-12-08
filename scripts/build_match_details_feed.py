@@ -10,6 +10,8 @@ Rules this builder keeps, because a wrong value on this screen is worse than an 
   and the time it was read, field by field - not only row by row.
 * A field no source published is written as absent with the reason it is absent:
     not_probed   - no source page has been read for this fixture
+    not_read_this_cycle - a page has been read for this fixture, but the page that states this field was not
+                    read this cycle: the row is probed and the field is waiting on a read, not unread
     probed_empty - a page was read for this fixture and it did not carry the field
     removed_unwitnessed - the previous build published the field, this build has no value for it, and no page
                     read this cycle states it: the row is stopped and says the removal was not witnessed
@@ -306,6 +308,35 @@ def proven_id_readable(g365_row, fotmob_row):
         return True
     return (isinstance(fotmob_row, dict) and fotmob_row.get('status') in ('verified', 'found')
             and str(fotmob_row.get('fotmob_id') or '').isdigit())
+
+
+def id_proved_but_unread(rec, g365, fotmob_map, mk, attempt):
+    """Whether this fixture had a page to read and this build still read nothing for it.
+
+    Owner 2026-12-08 (parent 08:19): proving an id and then not reading it is the defect the
+    `proved id but unread` counter exists for. `proven_id_readable` says the fixture had a page;
+    `attempt` is what the read came back with. Both facts, one answer.
+    Owner 2026-12-08 (parent 08:21): the case does not occur on today's data, so the counter reads 0
+    on every build. It is a function rather than three lines inside the row loop so a test can enter
+    the case artificially and watch the counter move, which is the only thing that tells a real 0
+    apart from a counter that never runs.
+    """
+    if attempt is not None:
+        return False
+    return proven_id_readable(pick(g365, rec), fotmob_map.get(mk))
+
+
+def report_id_proved_unread(id_proved_unread, unread, out=None):
+    """Print the `proved id but unread` line on every build, at 0 as well.
+
+    Owner 2026-12-08 (parent 08:21): the line used to sit inside `if id_proved_unread:`, so a real
+    zero and a counter that never ran produced the same log - nothing. That is the defect named in
+    `publish_integrity.py:64-68` (green by construction), in a counter built to catch a defect.
+    """
+    print('proved id but unread: %d of %d unread%s'
+          % (len(id_proved_unread), unread,
+             (' (%s)' % ', '.join(sorted(id_proved_unread)[:5])) if id_proved_unread else ''),
+          file=out or sys.stdout)
 
 
 def fill_from_match_page(doc, page, ground_only=False, coach_if_missing=False):
@@ -1205,19 +1236,26 @@ def h2h_block(h):
     return out
 
 
-def h2h_absent_reason(probed, page_published, has_h2h):
+def h2h_absent_reason(read_now, page_published, has_h2h, row_probed=False):
     """Why h2h has no value this cycle.
 
     Owner 2026-12-07 (parent): a page-h2h file the lineup lane has not published yet is not "these two have never
     met". Zero meetings and an unread source are different facts, and neither is shown as a number: no_source says
     there is no source at all this cycle, probed_empty says the page was read and carried nothing, not_probed says
     nothing read this fixture.
+    Owner 2026-12-08 (parent 08:19): the first parameter is named for what it is, a read in this cycle, not for
+    the row. The row's own fact is carried across cycles and arrives as `row_probed`; a row that says a page was
+    read for it may not say `not_probed` on its h2h. This path was the largest single source of that
+    contradiction - 149 of the 223 cells the landed chain carries - because it was the one reason function the
+    first fix did not reach.
     """
     if has_h2h:
         return None
     if not page_published:
         return 'no_source'
-    return 'probed_empty' if probed else 'not_probed'
+    if read_now:
+        return 'probed_empty'
+    return 'not_read_this_cycle' if row_probed else 'not_probed'
 
 
 def page_h2h_block(lu):
@@ -1597,25 +1635,36 @@ def apply_ys_citation_reads(block, reads):
     return block, {'proven': proven, 'dropped': dropped}
 
 
-def absent_reason(read_now, can_state=True):
+def absent_reason(read_now, can_state=True, probed=False):
     """Why a field is absent, told by the source that owns the field rather than by the fixture.
 
     Owner 2026-12-08 (parent): `probed_empty` used to mean "some page for this fixture was read", so a fixture
     with a lineup and no team page said its form page had been read and carried nothing. Three facts, apart:
       probed_empty - the page that states this field was read for this fixture, and it did not carry the field
       not_probed   - that page has not been read; a promise to read it
+      not_read_this_cycle - the fixture has been read, but not this field's page, in this cycle
       no_source    - no source can state this field for this fixture at all (a fixture with no team id has no
                      team page to read, so its form can never arrive from there)
+    Owner 2026-12-08 (parent 08:19): `probed: true` on a row and `not_probed` on one of its fields said opposite
+    things about the same fixture - the row said a page had been read for it, the field said none had. The
+    row-level fact is carried across cycles (see `probed` in main); this reason was rebuilt from this cycle's
+    reads alone, so a field read in an earlier cycle came back saying it had never been read. A probed row now
+    says `not_read_this_cycle` for a field whose page was not read now. A row that is not probed keeps saying
+    `not_probed`: there the word is true.
     """
     if read_now:
         return 'probed_empty'
-    return 'not_probed' if can_state is None or can_state else 'no_source'
+    if can_state is False:
+        return 'no_source'
+    if probed:
+        return 'not_read_this_cycle'
+    return 'not_probed'
 
 
 # checked_absent is a coverage statement: the row says a source-grounded reason the field cannot be shown.
 # held_by_stop is not one of these: this build proved the field and did not publish it, so it counts as missing.
 CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'not_played',
-                          'cited_page_is_another_match')
+                          'cited_page_is_another_match', 'not_read_this_cycle')
 
 
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
@@ -1644,7 +1693,8 @@ def field_state(has_value, absent_state):
     not fill it" stops meaning "we have a defect" and starts meaning "some rows are what they are", and then
     everyone learns to ignore it. The three states are the split: present carries a value; checked_absent means
     the row itself states a source was read and did not carry the field (probed_empty), that no source can state
-    it at all (no_source), or that a value the last build published was not witnessed leaving
+    it at all (no_source), that the fixture has been read but this field's page was not read this cycle
+    (not_read_this_cycle), or that a value the last build published was not witnessed leaving
     (removed_unwitnessed); missing is everything else, including a page that was never read (not_probed) and a
     value this build threw away (a list that contradicts the score). Only `missing` is a defect count;
     `checked_absent` is a coverage statement and it names the sources it read.
@@ -1660,6 +1710,39 @@ def source_read(name, key, url, read_at, had):
     """One source this build read for a field, and whether that source carried the field."""
     return {'source': name, 'key': key or None, 'url': url or None,
             'read_at_utc': read_at or None, 'had': bool(had)}
+
+
+def count_probed_unread(doc, row_probed):
+    """How many cells on a probed row say `not_probed`, and which fields.
+
+    Owner 2026-12-08 (parent 08:29): the rule has to be enforced by the builder, not only by a test in a test
+    file - a test proves a function, a guard proves every row the build produces. The builder refuses the write
+    when a row it built this cycle carries one, so the path that wrote it wrong gets fixed instead of masked.
+    """
+    if not row_probed:
+        return 0, []
+    bad = sorted(f for f, why in (doc.get('absent') or {}).items() if why == 'not_probed')
+    return len(bad), bad
+
+
+def reconcile_probed_reasons(doc, row_probed):
+    """Stop a row that says a page was read for it from saying, on a field, that none was.
+
+    Owner 2026-12-08 (parent 08:19): the contradiction was produced by three different paths - the field loop's
+    `absent_reason`, `h2h_absent_reason`, and a reason carried from the previous index on a row this cycle did
+    not read. Fixing one path left the other two: on the landed chain 223 cells on `probed: true` rows still say
+    `not_probed` (h2h 149, venue.city 16, goals 21, round 21, stats 11, venue 4, referee 1). This runs once, on
+    the assembled document, so every path goes through it, and returns how many cells it changed so the build can
+    print the number instead of the next audit re-deriving it.
+    """
+    if not row_probed:
+        return 0
+    fixed = 0
+    for f, why in list((doc.get('absent') or {}).items()):
+        if why == 'not_probed':
+            doc['absent'][f] = 'not_read_this_cycle'
+            fixed += 1
+    return fixed
 
 
 def field_coverage(doc, sources=None, not_read=None):
@@ -1967,6 +2050,10 @@ def main():
     prev_index = (load(INDEX) or {}).get('matches') or {}
     g365 = load_365_ids()
     unread = 0
+    not_probed_on_probed = 0
+    probed_unread_built = 0
+    probed_unread_carried = 0
+    probed_unread_examples = []
     unread_indexed = 0
     id_proved_unread = []
     docs, index_rows, publication = {}, {}, {}
@@ -2046,7 +2133,7 @@ def main():
                 # read; if the attempt still came back empty, the id was proved and the read failed, and that is
                 # a named loss, not an unread fixture. It is counted here and printed, so the next audit reads a
                 # number instead of re-deriving the case.
-                if proven_id_readable(pick(g365, rec), fotmob_map.get(mk)):
+                if id_proved_but_unread(rec, g365, fotmob_map, mk, attempt):
                     id_proved_unread.append(mk)
                 if rec.get('followed'):
                     _nd, _nr = unread_followed_row(rec, comp)
@@ -2332,11 +2419,11 @@ def main():
             if doc.get(fname):
                 pub[fname]['pages_with'] += 1
             else:
-                doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname))
+                doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname), probed)
         if goals_absent_reason:
             doc['absent']['goals'] = goals_absent_reason
         if not doc.get('h2h'):
-            doc['absent']['h2h'] = h2h_absent_reason(field_reads['h2h'], bool(page_h2h_doc), False)
+            doc['absent']['h2h'] = h2h_absent_reason(field_reads['h2h'], bool(page_h2h_doc), False, probed)
         # ---- coverage: which sources were read for venue and referee, and what each of them did not carry
         _att_page = (attempt or {}).get('page') or {}
         _fm_v = lu.get('venue') or vr or None
@@ -2564,6 +2651,12 @@ def main():
         # instead of adding "no source can state this" to "we failed to fill it". Computed last, because a field
         # can still change its state above (a value read from another fixture's page is removed and says so).
         # a value and a reason it is missing cannot both stand: the reason goes, with the removal recorded
+        _npr, _fpr = count_probed_unread(doc, probed)
+        if _npr:
+            probed_unread_built += _npr
+            if len(probed_unread_examples) < 5:
+                probed_unread_examples.append('%s %s' % (mk, ','.join(_fpr)))
+        not_probed_on_probed += reconcile_probed_reasons(doc, probed)
         stale_absent_dropped(doc, doc.get('absent'))
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
         # Owner 2026-12-08 (parent): a proven id earns the row a read, but a read that comes back with nothing at
@@ -2770,7 +2863,11 @@ def main():
     counts = {f: sum(1 for r in index_rows.values() if r['has'][f]) for f in
               ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
     counts['city'] = sum(1 for r in index_rows.values() if r['has_city'])
-    counts['probed'] = sum(1 for r in index_rows.values() if r['probed'])
+    # Owner 2026-12-08 (parent 08:33): a stopped row does not carry the key, and reading it with [] crashed the
+    # whole build on one row - the guard above never ran because the build died two lines earlier. A stopped row
+    # is not probed, and "not probed" is not "probed and false": `.get(..., False)` says the first, `r['probed']`
+    # assumed the second.
+    counts['probed'] = sum(1 for r in index_rows.values() if r.get('probed', False))
     # The states are read from the row as it will be served, not from the doc that was built for it: a stopped
     # row publishes the previous file, and its absent map is the one the gate will see. Computing the states here
     # is what keeps the two from disagreeing.
@@ -2830,8 +2927,25 @@ def main():
             _why = DROP_STATE_REASONS.get(_st) or (
                 'the previous build published this field and this build has no source that states it (%s)' % _st)
             _r.setdefault('absent_reason', {})[_f] = _why
+        # Owner 2026-12-08 (parent 08:19): the same rule as the document pass, for the rows carried from an earlier
+        # cycle and never rebuilt: a row that says a page was read for it may not say `not_probed` on a field. This
+        # is the last place every row passes through - rebuilt, carried, stopped - so the invariant lives here too
+        # rather than in each of the paths that build a row.
+        # A row carried or stopped from an earlier cycle is not this build's writing: it is reclassified and
+        # counted here, and the guard above does not refuse for it. The stopped-row path copies the previous
+        # row's absent map and never merges this cycle's, which is how the landed chain carries 9 of these
+        # (2026-12-15|17:00|ys:189689|ys:8633 and two others, h2h + venue + venue.city each).
+        probed_unread_carried += reconcile_probed_reasons(_r, _r.get('probed'))
         _r['coverage'] = {_f: field_state(bool((_r.get('has') or {}).get(_f)), (_r.get('absent') or {}).get(_f))
                           for _f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
+    # Owner 2026-12-08 (parent 08:29): the guard, in the builder. A row this build built may not say `not_probed`
+    # on a field while it says a page was read for it - the two are answers about the same fixture. The build
+    # refuses the write and names the cells, so the path that produced them is fixed instead of reclassified.
+    if probed_unread_built:
+        print('REFUSED write: %d cell(s) on probed rows say not_probed (built this cycle): %s'
+              % (probed_unread_built, '; '.join(probed_unread_examples)))
+        return 3
+
     # Owner 2026-12-08 (parent): the split the gate needs to keep `venue_missing` worth reading. present,
     # checked_absent and missing are three answers, and checked_absent says which source-grounded reason it is.
     cov_counts = {}
@@ -3053,9 +3167,10 @@ def main():
         print('wrote %d match files + %s' % (len(docs), INDEX))
     print('centre: updated_at %s, %s min old when this index was built'
           % (_centre_stamp, _centre_age if _centre_age is not None else 'unknown'))
-    if id_proved_unread:
-        print('proved id but unread: %d of %d unread (%s)'
-              % (len(id_proved_unread), unread, ', '.join(sorted(id_proved_unread)[:5])))
+    report_id_proved_unread(id_proved_unread, unread)
+    # Owner 2026-12-08 (parent 08:19): printed every build, at 0 as well - the same rule as the line above.
+    print('probed rows saying not_probed: %d built this cycle (guard refuses the write above 0) · '
+          '%d carried rows reclassified to not_read_this_cycle' % (probed_unread_built, probed_unread_carried))
     if unread:
         print('nothing read yet: %d fixtures, %d of them followed and now indexed as not_probed, '
               '%d still outside the index because the feed does not follow them'

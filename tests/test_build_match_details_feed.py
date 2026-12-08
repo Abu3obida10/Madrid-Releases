@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The rules the deep match file must keep: names that agree are not conflicts, names that do not
 agree are both kept, and a missing field always says why it is missing."""
+import io
 import os
 import sys
 import unittest
@@ -922,3 +923,103 @@ class GroundOnlyMatchPageRead(unittest.TestCase):
         doc = {'absent': {}}
         b.fill_from_match_page(doc, {'error': 'HTTPError: 404'}, ground_only=True)
         self.assertEqual(doc, {'absent': {}})
+
+class NotReadThisCycle(unittest.TestCase):
+    """A row that says a page was read for it may not say, on one of its fields, that none was.
+
+    Owner 2026-12-08 (parent 08:19): `probed: true` on the row and `not_probed` on the field said
+    opposite things about the same fixture, because the reason was rebuilt from this cycle's reads
+    alone while the row's fact is carried across cycles. Fails on the build before the change: there
+    `absent_reason(False, True)` returned `not_probed` for a probed row.
+    """
+
+    def test_a_probed_row_says_the_field_was_not_read_this_cycle(self):
+        self.assertEqual(b.absent_reason(False, True, True), 'not_read_this_cycle')
+
+    def test_an_unprobed_row_still_says_not_probed(self):
+        self.assertEqual(b.absent_reason(False, True, False), 'not_probed')
+
+    def test_a_fixture_no_source_can_state_still_says_no_source(self):
+        self.assertEqual(b.absent_reason(False, False, True), 'no_source')
+
+    def test_a_field_read_now_is_probed_empty(self):
+        self.assertEqual(b.absent_reason(True, True, True), 'probed_empty')
+
+    def test_the_reason_counts_as_checked_absent(self):
+        self.assertIn('not_read_this_cycle', b.CHECKED_ABSENT_REASONS)
+
+
+class ProvedIdButUnread(unittest.TestCase):
+    """The counter reads 0 on today's data, so the test enters the case rather than waiting for it.
+
+    Owner 2026-12-08 (parent 08:21): a count of 0 that nobody can make move is not evidence of
+    health. The case is built here by hand - a fixture whose id the resolver proved, and an attempt
+    that came back empty - and the counter has to move from 0 to 1.
+    """
+
+    KEY = '2026-12-07|16:00|ys:102111|ys:8577'
+
+    def test_the_injected_case_moves_the_counter_from_zero_to_one(self):
+        rec = {'match_key': self.KEY}
+        g365 = {self.KEY: 102111}          # the resolver proved an int id for this fixture
+        counted = []
+        self.assertEqual(len(counted), 0)
+        if b.id_proved_but_unread(rec, g365, {}, self.KEY, None):
+            counted.append(self.KEY)
+        self.assertEqual(len(counted), 1, 'a proved id with no read must reach the counter')
+
+    def test_a_read_that_came_back_is_not_counted(self):
+        rec = {'match_key': self.KEY}
+        g365 = {self.KEY: 102111}
+        self.assertFalse(b.id_proved_but_unread(rec, g365, {}, self.KEY, {'page': 'read'}))
+
+    def test_a_fixture_with_no_proved_id_is_not_counted(self):
+        rec = {'match_key': self.KEY}
+        self.assertFalse(b.id_proved_but_unread(rec, {}, {}, self.KEY, None))
+
+    def test_a_proved_fotmob_id_counts_the_same_way(self):
+        rec = {'match_key': self.KEY}
+        fotmob = {self.KEY: {'status': 'verified', 'fotmob_id': '987654'}}
+        self.assertTrue(b.id_proved_but_unread(rec, {}, fotmob, self.KEY, None))
+
+    def test_the_line_prints_at_zero(self):
+        buf = io.StringIO()
+        b.report_id_proved_unread([], 465, out=buf)
+        self.assertEqual(buf.getvalue().strip(), 'proved id but unread: 0 of 465 unread')
+
+    def test_the_line_names_the_key_when_there_is_one(self):
+        buf = io.StringIO()
+        b.report_id_proved_unread([self.KEY], 465, out=buf)
+        self.assertEqual(buf.getvalue().strip(),
+                         'proved id but unread: 1 of 465 unread (%s)' % self.KEY)
+
+class ProbedRowCannotSayUnread(unittest.TestCase):
+    """A row that says a page was read for it may not say, on any field, that none was.
+
+    Owner 2026-12-08 (parent 08:19): the contradiction came from three paths - the field loop,
+    `h2h_absent_reason`, and a reason carried from the previous index on a row this cycle did not
+    read. The landed chain carries 223 such cells; the h2h path alone is 149 of them.
+    """
+
+    def test_the_h2h_path_says_not_read_this_cycle_on_a_probed_row(self):
+        self.assertEqual(b.h2h_absent_reason(False, True, False, True), 'not_read_this_cycle')
+
+    def test_the_h2h_path_still_says_not_probed_on_an_unprobed_row(self):
+        self.assertEqual(b.h2h_absent_reason(False, True, False, False), 'not_probed')
+
+    def test_the_h2h_path_keeps_no_source_and_probed_empty(self):
+        self.assertEqual(b.h2h_absent_reason(False, False, False, True), 'no_source')
+        self.assertEqual(b.h2h_absent_reason(True, True, False, True), 'probed_empty')
+
+    def test_a_carried_not_probed_is_reclassified_on_a_probed_row(self):
+        doc = {'absent': {'venue': 'not_probed', 'venue.city': 'not_probed',
+                          'referee': 'probed_empty'}}
+        self.assertEqual(b.reconcile_probed_reasons(doc, True), 2)
+        self.assertEqual(doc['absent'], {'venue': 'not_read_this_cycle',
+                                         'venue.city': 'not_read_this_cycle',
+                                         'referee': 'probed_empty'})
+
+    def test_an_unprobed_row_is_left_alone(self):
+        doc = {'absent': {'venue': 'not_probed'}}
+        self.assertEqual(b.reconcile_probed_reasons(doc, False), 0)
+        self.assertEqual(doc['absent'], {'venue': 'not_probed'})

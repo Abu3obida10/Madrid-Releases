@@ -59,12 +59,15 @@ def verdict(age_s, in_play, tolerance=TOLERANCE_S):
 
 LIVE_STATUSES = ('LIVE', 'HT', 'live', 'ht', 'live_et', 'live_pens')
 OVER_STATUSES = ('finished', 'FT', 'ft', 'postponed', 'cancelled', 'canceled', 'abandoned')
-# a match that kicked off less than this long ago and is not over is in play, whatever its row says
+# A row is in play if its kickoff is inside this window around now and the row is not over: 150 minutes back for a
+# match being played, and 120 minutes ahead because a lane that has stopped writing that close to a kickoff is a lane
+# that will miss the match (owner 2026-12-08 12:35Z, case A: a four-hour-old file with a kickoff 30 minutes away is red).
 PLAY_WINDOW_MIN = 150
+KICKOFF_SOON_MIN = 120
 
 
 def _started_and_not_over(m, now):
-    """True for a row that states a kickoff in the past, inside the play window, and is not recorded as over.
+    """True for a row whose kickoff is inside the play window (behind) or the kickoff window (ahead), not over.
 
     Owner 2026-12-08 (parent 12:35Z): in_play() asked only the row's status. A preseeded row has no status and the
     centre carries no LIVE row until the lane ticks, so with the lane standing still the guard saw nothing in play
@@ -79,7 +82,8 @@ def _started_and_not_over(m, now):
         return False
     if k.tzinfo is None:
         return False
-    return 0 <= (now - k).total_seconds() < PLAY_WINDOW_MIN * 60
+    delta = (now - k).total_seconds()
+    return -KICKOFF_SOON_MIN * 60 <= delta < PLAY_WINDOW_MIN * 60
 
 
 def in_play(root, now=None):

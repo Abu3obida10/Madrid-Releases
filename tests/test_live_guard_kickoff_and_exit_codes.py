@@ -34,8 +34,11 @@ class InPlayByKickoff(unittest.TestCase):
     def test_a_statusless_row_that_kicked_off_thirty_minutes_ago_is_in_play(self):
         self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T15:00:00Z')]), NOW), ['a'])
 
-    def test_a_row_still_ahead_is_not_in_play(self):
-        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T16:00:00Z', 'not_started')]), NOW), [])
+    def test_a_row_kicking_off_within_two_hours_is_in_play(self):
+        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T16:00:00Z', 'not_started')]), NOW), ['a'])
+
+    def test_a_row_kicking_off_three_hours_ahead_is_not_in_play(self):
+        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T18:30:00Z', 'not_started')]), NOW), [])
 
     def test_a_row_recorded_as_over_is_not_in_play(self):
         self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T15:00:00Z', 'finished'),

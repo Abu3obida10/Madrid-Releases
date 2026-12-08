@@ -1029,12 +1029,18 @@ GRAPHIC_MIN_NAMED = 15       # a numberless Latin graphic: this many names the a
 PREDICTED_WORD = re.compile(r'متوقع')   # «المتوقعة» - a predicted XI is published, named as predicted
 
 
+_LATIN_CACHE = {}
+
+
 def _latin_lines(image_path, workdir=None):
     """The Latin lines on a graphic, by coordinates: (lines, image, pixels, width, height).
 
     Shared by the two Latin readers - the one that pairs a shirt number to a name and the one that matches the
-    name against the app's map - so the same graphic is never OCRd twice for the same two passes.
+    name against the app's map - so the same graphic is never OCRd twice for the same two passes. The result is
+    kept by path: one attempt writes one picture, and the run is a single process.
     """
+    if image_path in _LATIN_CACHE:
+        return _LATIN_CACHE[image_path]
     Image, ImageOps = _graphic_tools()
     if not TESS or Image is None:
         return [], None, None, 0, 0
@@ -1088,7 +1094,8 @@ def _latin_lines(image_path, workdir=None):
         box = {'l': min(t['l'] for t in grp), 't': min(t['t'] for t in grp)}
         box['w'] = max(t['l'] + t['w'] for t in grp) - box['l']
         lines.append({'text': text, 'box': box})
-    return lines, im, px, W, H
+    _LATIN_CACHE[image_path] = (lines, im, px, W, H)
+    return _LATIN_CACHE[image_path]
 
 
 def graphic_players(image_path, names_ar, workdir=None):
@@ -1174,6 +1181,16 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
             named = graphic_players_by_name(path, names_ar, workdir)
             if len(named) < GRAPHIC_MIN_NAMED:
                 arabic = graphic_players_ar(path, workdir)
+        # Owner 2026-12-08 (parent): «لكل صورة - الـURL اللي اتسحب وعدد الكلمات». Measured locally the numbered
+        # reader took 19 players off the Marca graphic while the runner took under six, and there are two
+        # suspects: the embed page hands over the post's FIRST picture, and the runner's tesseract may read less.
+        # This line tells the two apart on the first build instead of another guess.
+        try:
+            words = len(_latin_lines(path, workdir)[0])
+        except Exception:
+            words = 0
+        c.setdefault('tried', []).append({'post': post, 'image': url, 'words': words,
+                                          'players': len(players), 'named': len(named)})
     except Exception:
         c['errors'] = c.get('errors', 0) + 1
         return []

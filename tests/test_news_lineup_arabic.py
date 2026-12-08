@@ -237,6 +237,52 @@ class NumberlessGraphicTest(unittest.TestCase):
         self.assertEqual(B.graphic_lineup('x/1', {}, {}, caption='بوستر مانشستر سيتي'), [])
 
 
+class TriedLineTest(unittest.TestCase):
+    """Every picture the run tried says which URL it fetched and how much of it it read."""
+
+    def setUp(self):
+        self._players = B.graphic_players
+        self._by_name = B.graphic_players_by_name
+        self._players_ar = B.graphic_players_ar
+        self._lines = B._latin_lines
+        self._langs = B._tess_langs
+        self._get = B.get
+        self._get_bytes = B.get_bytes
+        B._tess_langs = lambda: {'eng'}
+        B.graphic_players = lambda path, names, workdir=None: []
+        B.graphic_players_by_name = lambda path, names, workdir=None: []
+        B.graphic_players_ar = lambda path, workdir=None: []
+        B._latin_lines = lambda path, workdir=None: ([{'text': 'a'}, {'text': 'b'}, {'text': 'c'}], None, None, 0, 0)
+        B.get = lambda url: "<i style=\"background-image:url('https://cdn.example/the-first-picture.jpg')\"></i>"
+        B.get_bytes = lambda url: b'x'
+
+    def tearDown(self):
+        B.graphic_players = self._players
+        B.graphic_players_by_name = self._by_name
+        B.graphic_players_ar = self._players_ar
+        B._latin_lines = self._lines
+        B._tess_langs = self._langs
+        B.get = self._get
+        B.get_bytes = self._get_bytes
+
+    def test_the_line_names_the_picture_and_the_words(self):
+        c = {}
+        B.graphic_lineup('mercato077/164794', {}, c, caption='تشكيلة برشلونة المتوقعة اليوم')
+        tried = c.get('tried') or []
+        self.assertEqual(len(tried), 1)
+        self.assertEqual(tried[0]['post'], 'mercato077/164794')
+        self.assertEqual(tried[0]['image'], 'https://cdn.example/the-first-picture.jpg')
+        self.assertEqual(tried[0]['words'], 3)
+        self.assertEqual(tried[0]['players'], 0)
+
+    def test_a_picture_that_could_not_be_fetched_says_so_and_adds_no_line(self):
+        B.get = lambda url: '<html>no picture here</html>'
+        c = {}
+        self.assertEqual(B.graphic_lineup('x/1', {}, c, caption='تشكيلة'), [])
+        self.assertEqual(c.get('no_image'), 1)
+        self.assertFalse(c.get('tried'))
+
+
 class PredictedLabelTest(unittest.TestCase):
     """A predicted XI is published and named as predicted - the parent's own words."""
 

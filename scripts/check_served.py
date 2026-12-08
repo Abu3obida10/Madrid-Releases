@@ -13,9 +13,13 @@ So a path counts as served only when all four hold:
   * the body is at least as big as that file could plausibly be (the catch-all is 11 bytes)
   * the body parses as JSON
 
-And one negative check: a path that does not exist must answer 404 with error unknown_file. That is
-what proves a catch-all has not moved in front of /v1/file/, which is the failure mode that would
-make every positive check pass while the app got junk.
+And one negative check: a path that does not exist must answer 404 with a JSON body whose ok is false
+and whose error is one of the two codes the worker uses for a name it does not serve. The 404 is what
+proves a catch-all has not moved in front of /v1/file/, which is the failure mode that would make every
+positive check pass while the app got junk. The error string is reported and not required: the worker
+picks between unknown_file and not_published per request, measured 6 and 2 across eight reads of the
+same absent URL, so requiring one of them failed this check four runs in a row on a path that does not
+exist while all sixteen real paths answered (owner 2026-12-08, parent).
 
 Exit 1 with one line per failure; exit 0 when everything answers. --base and --paths override the
 worker and the list, so this can be pointed at a staging worker or at a single file.
@@ -51,6 +55,7 @@ FEEDS = [
 ]
 
 # A path nobody publishes. It must 404. If it answers 200, something is answering for the worker.
+ABSENT_ERRORS = ('unknown_file', 'not_published')
 ABSENT = '__serve_check_absent__.json'
 ATTEMPTS = 2
 TIMEOUT = 25
@@ -121,10 +126,16 @@ def main():
                         % (ABSENT, status, body[:60]))
     else:
         try:
-            if (json.loads(body.decode('utf-8')) or {}).get('error') != 'unknown_file':
-                failures.append('%s: 404 but not the unknown_file body (%r)' % (ABSENT, body[:80]))
+            doc = json.loads(body.decode('utf-8')) or {}
         except Exception:                                       # noqa: BLE001
             failures.append('%s: 404 but the body is not JSON (%r)' % (ABSENT, body[:80]))
+        else:
+            err = doc.get('error')
+            if doc.get('ok') is not False or err not in ABSENT_ERRORS:
+                failures.append('%s: 404 but the body is not a refusal this worker writes (ok=%r error=%r, %r)'
+                                % (ABSENT, doc.get('ok'), err, body[:60]))
+            else:
+                print('a path that does not exist answers 404 with error %s' % err)
 
     print('%d paths checked against %s' % (len(feeds), base))
     for f in failures:

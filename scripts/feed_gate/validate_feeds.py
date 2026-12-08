@@ -3816,27 +3816,24 @@ def main(argv=None):
                        (before["sha"] or "")[:12], res["sha256"][:12]])
             res["status"] = "fail"
 
-    reasons = []
+    # Owner 2026-12-08 (parent): `reasons` and `reason_fields` are one list, not two. They were built in different
+    # orders - reason_fields sorted blocking-first, reasons in insertion order - so reason_fields[i] was not
+    # reasons[i]'s data, and a reader matching by index read another check's rows. Each entry now carries the line
+    # it prints, and `reasons` is derived from the sorted list at the end, so the two cannot drift apart.
+    reason_fields = []
     for name, res in results.items():
         for e in sorted(res["errors"], key=lambda x: -x["count"]):
-            reasons.append("%s: %s - %d (%s)" % (name, e["check"], e["count"], e["detail"]))
-    for r in regressions:
-        reasons.append("%s: REGRESSION %s - %s" % (r["file"], r["check"], r["detail"]))
-
-    verdict = gate_verdict(results, regressions)
-    ok = verdict["ok"]
-    # The same reasons as data, so a script can read the last twenty gate commits and answer "how often did
-    # venue_missing move" without a human opening health.json (owner 2026-12-08, parent). Blocking reasons come
-    # first, so the commit message names the one that stopped the publish when there is one.
-    reason_fields = sorted(
-        [{"file": name, "check": e["check"], "count": e["count"], "blocking": is_blocking(e["check"]),
-          "detail": e["detail"]}
-         for name, res in results.items() for e in res["errors"]],
-        key=lambda r: not r["blocking"])
+            reason_fields.append({"file": name, "check": e["check"], "count": e["count"],
+                                  "blocking": is_blocking(e["check"]), "detail": e["detail"],
+                                  "text": "%s: %s - %d (%s)" % (name, e["check"], e["count"], e["detail"])})
     for r in regressions:
         reason_fields.append({"file": r["file"], "check": "REGRESSION " + r["check"],
                               "count": r.get("count") or len(r.get("records") or []) or 0,
-                              "blocking": False, "detail": r["detail"]})
+                              "blocking": False, "detail": r["detail"],
+                              "text": "%s: REGRESSION %s - %s" % (r["file"], r["check"], r["detail"])})
+
+    verdict = gate_verdict(results, regressions)
+    ok = verdict["ok"]
     # A field that left a fixture which is on a screen tonight is a bug that reaches the screen, and it is still
     # not a reason to stop the publish: the row renders either way. It reports, under its own check name, so a
     # wake can watch for exactly that event (owner 2026-12-08, parent: "make it visible rather than merely
@@ -3851,9 +3848,9 @@ def main(argv=None):
                           for i in md_block["down"][f] if i.get("window") == "live")[:MD_MAX_NAMED * 40]
         reason_fields.append({"file": "match_details/index.json", "check": "live_fixture_field_dropped",
                               "count": len(md_live_drops), "blocking": False,
-                              "detail": "a field left a fixture inside the live window: " + _live})
-        reasons.append("match_details/index.json: live_fixture_field_dropped - %d (%s)"
-                       % (len(md_live_drops), _live))
+                              "detail": "a field left a fixture inside the live window: " + _live,
+                              "text": "match_details/index.json: live_fixture_field_dropped - %d (%s)"
+                                      % (len(md_live_drops), _live)})
     # A run that checked part of the tree, or skipped the network checks, has not passed every check, so it
     # cannot become the reference: a baseline is the state a full run vouched for.
     md_write_blocked = ("the run checked only part of the tree (--only)" if a.only else
@@ -3892,10 +3889,15 @@ def main(argv=None):
                         "detail": line})
     if md_failed:
         _line = md_lines[0] if md_lines else "a field dropped on a live fixture"
-        reasons.append("match_details/index.json: match_details_baseline - %s" % _line)
         # reporting: the details baseline is about fields leaving rows, and the app renders those rows either way
         reason_fields.append({"file": "match_details/index.json", "check": "match_details_baseline",
-                              "count": 1, "blocking": False, "detail": _line})
+                              "count": 1, "blocking": False, "detail": _line,
+                              "text": "match_details/index.json: match_details_baseline - %s" % _line})
+    # One list, one order: blocking reasons first, so the commit message names the check that stopped the publish
+    # when there is one, and `reasons` is that same list in that same order.
+    reason_fields.sort(key=lambda r: not r["blocking"])
+    reasons = [r["text"] for r in reason_fields]
+
     health = {
         "schema": 1,
         "generated_at": now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"),

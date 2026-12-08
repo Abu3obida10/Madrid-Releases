@@ -26,6 +26,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.mode == 'junk':
             body, code = b'madrid-live', 200
             ctype = 'application/json; charset=utf-8'
+        elif self.path.endswith('__serve_check_absent__.json') and self.mode == 'not_published':
+            body, code, ctype = b'{"ok":false,"error":"not_published"}', 404, 'application/json'
+        elif self.path.endswith('__serve_check_absent__.json') and self.mode == 'not_a_refusal':
+            body, code, ctype = b'{"ok":true,"error":"fine"}', 404, 'application/json'
         elif self.path.endswith('__serve_check_absent__.json'):
             body, code, ctype = b'{"ok":false,"error":"unknown_file"}', 404, 'application/json'
         else:
@@ -64,6 +68,19 @@ class CheckServedTest(unittest.TestCase):
     def test_a_worker_serving_real_json_passes(self):
         r = self.run_check('good')
         self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_a_missing_path_answering_not_published_also_passes(self):
+        # The worker picks between unknown_file and not_published per request for the same absent URL (measured 6
+        # and 2 across eight reads). The proof that no catch-all is in front is the 404, so both bodies pass, and
+        # the check says which one answered.
+        r = self.run_check('not_published')
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('404 with error not_published', r.stdout)
+
+    def test_a_404_that_is_not_a_refusal_fails(self):
+        r = self.run_check('not_a_refusal')
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn('not a refusal', r.stdout)
 
 
 if __name__ == '__main__':

@@ -271,7 +271,12 @@ class OneCorrectionsFileFeedsEveryScoreBuilder(unittest.TestCase):
 
     def test_the_centre_reads_through_the_shared_reader(self):
         self.assertEqual(C.load_score_corrections(), self.SC.load(C.SCORE_CORRECTIONS))
-        self.assertEqual(len(C.load_score_corrections()), 2)
+        # a hard count has to be edited on every correction and then guards nothing; the guard is that the
+        # centre's own reader returns the record with the value the record carries.
+        got = C.load_score_corrections()
+        self.assertIn('2026-12-05|15:00|ys:8404|ys:8402', got)
+        self.assertEqual((got['2026-12-05|15:00|ys:8404|ys:8402']['home'],
+                          got['2026-12-05|15:00|ys:8404|ys:8402']['away']), (1, 4))
 
     def test_the_scorers_builder_corrects_the_final_score_and_withholds_the_short_list(self):
         doc = {'rows': [{'match_key': '2026-12-06|11:15|ys:10228|ys:7788', 'final_score': [0, 1],

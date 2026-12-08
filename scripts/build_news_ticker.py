@@ -1099,6 +1099,51 @@ def drop_carried_videos(prev_items, cache, budget=None):
     return kept, dropped
 
 
+NOTE = ('Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the '
+        'last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen '
+        'shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post '
+        'itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every '
+        'channel and every feed answered and kept at least one item; source_health.failed names each one that '
+        'did not, with its kind and state. sources and feed_sources carry one row per desk. refreshed_at is when '
+        'this build ran, newest_item_at is the newest headline.')
+
+
+def source_health_block(now, per, feed_health, items, clips, videos, stats):
+    """The served health block: one verdict, and one list of what is wrong with it.
+
+    Owner 2026-12-08 (parent): `ok` used to mean channels only while feeds_ok sat beside it saying the
+    opposite, and a field named ok that can be true while a desk is down is a lie; so this one is true only
+    when every enabled channel and every feed answered and kept an item, and `failed` names each one that did
+    not, with its kind and state, so a reader never has to combine two booleans to learn whether all is well.
+    """
+    failed_rows = []
+    for name, row in sorted(per.items()):
+        if not row.get('ok'):
+            failed_rows.append({'name': name, 'kind': 'channel', 'state': 'fetch',
+                                'error': row.get('error')})
+    for name, row in sorted(feed_health.items()):
+        if row.get('ok'):
+            continue
+        state = 'throttled' if row.get('throttled') else ('empty' if row.get('empty') else 'fetch')
+        failed_rows.append({'name': name, 'kind': 'feed', 'state': state, 'error': row.get('error')})
+    channels_failed = [r['name'] for r in failed_rows if r['kind'] == 'channel']
+    feeds_failed = [r['name'] for r in failed_rows if r['kind'] == 'feed']
+    throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
+    return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'ok': not failed_rows,
+            'failed': failed_rows,
+            'channels': {'read': len(per) - len(channels_failed), 'total': len(CHANNELS)},
+            'feeds': {'read': len(feed_health) - len(feeds_failed), 'total': len(FEEDS)},
+            'throttled': throttled_feeds, 'throttle_alert': len(throttled_feeds) >= 4,
+            'carried': sum(1 for it in items if it.get('carried_at')),
+            # Owner 2026-12-07 (parent): what the clip filter removed this run, and the category it removed
+            # it under, so a file that got thinner has a stated reason instead of a quiet one. A drop inside
+            # the carry-forward counts here too.
+            'clips_dropped': sum(clips.values()), 'videos_dropped': sum(videos.values()),
+            'story_dupes': stats.get('story_dupes', 0),
+            'dropped_by_reason': stats.get('reasons', {})}
+
+
 def main(argv):
     args = set(argv[1:])
     now = now_utc()
@@ -1220,27 +1265,8 @@ def main(argv):
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'newest_item_at': newest,
            'max_age_minutes': DISPLAY_MINUTES,
-           'note': ('Home-screen news ticker. One line per item, Arabic, newest first, built from the last '
-                    '24 hours, no duplicates. title_ar is the line the ticker shows and max_age_minutes is the '
-                    'window the screen shows; published_at is UTC ISO. source is the channel handle the post came '
-                    'from and url is the post itself, kept in the record and never drawn on the ticker. '
-                    'source_health and sources say which channels this run read and which failed; feed_sources says '
-                    'the same for the outlet RSS desks the ticker also reads; refreshed_at is when this build ran, '
-                    'newest_item_at is the newest headline.'),
-           'source_health': {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
-                             'ok': not failed,
-                             'channels_read': len(per) - len(failed), 'channels_total': len(CHANNELS),
-                             'feeds_ok': not feeds_failed,
-                             'feeds_read': len(feed_health) - len(feeds_failed), 'feeds_total': len(FEEDS),
-                             'failed': failed, 'feeds_failed': feeds_failed,
-                             'throttled': throttled_feeds, 'throttle_alert': len(throttled_feeds) >= 4,
-                             'carried': sum(1 for it in items if it.get('carried_at')),
-                             # Owner 2026-12-07 (parent): what the clip filter removed this run, and the
-                             # category it removed it under, so a file that got thinner has a stated reason
-                             # instead of a quiet one. A drop inside the carry-forward counts here too.
-                             'clips_dropped': sum(clips.values()), 'videos_dropped': sum(videos.values()),
-                             'story_dupes': stats.get('story_dupes', 0),
-                             'dropped_by_reason': stats.get('reasons', {})},
+           'note': NOTE,
+           'source_health': source_health_block(now, per, feed_health, items, clips, videos, stats),
            'sources': sources,
            'feed_sources': feed_sources,
            'items': items}

@@ -52,6 +52,7 @@ BY_PAIR_AT_KICKOFF = 'crosswalk_pair_at_kickoff'  # the same, and the kickoff al
 BY_NAMES_AT_KICKOFF = 'names_at_kickoff'          # both names agree at that minute and the competition agrees
 BY_NAMES_COMP_OFF = 'names_at_kickoff_competition_differs'  # unique, strong names at that minute, other league label
 BY_ONE_SIDE_AT_KICKOFF = 'one_side_at_kickoff_in_same_competition'  # one name agrees, one minute, one league candidate
+BY_NAMES_SAME_DAY = 'names_same_day_kickoff_differs'  # both teams agree on the day, the source lists another minute
 
 
 def resolve(row, games, cross):
@@ -123,6 +124,35 @@ def resolve(row, games, cross):
     same_comp.sort(key=lambda x: (-x[0], -x[1]))
     if len(same_comp) == 1 and same_comp[0][0] >= 0.85:
         return same_comp[0][2], BY_ONE_SIDE_AT_KICKOFF
+    # Owner 2026-12-08 (parent 12:13): identity is the two teams and the day; the kickoff is an attribute of the
+    # fixture, not part of its identity. Every rule above asks for the minute, so a source that lists the same two
+    # clubs on the same day at another hour resolved to nothing at all - Rayo Vallecano v Athletic Club read 19:00Z
+    # on ys and 20:00Z on 365, one dissenting source, and the fixture lost its XI over a 60-minute gap while both
+    # names agreed perfectly. A time disagreement is something to record on the row, not a reason to drop a match
+    # that the teams and the day both identify. It runs last, so every rule that has a minute to agree on still wins,
+    # and it demands both names at 0.95 with one clear candidate so it cannot pair two different fixtures.
+    same_day = []
+    for g in games:
+        gu = b365.game_utc(g)
+        if not gu:
+            continue
+        if cairo_day(gu.isoformat()) != cairo_day(str(row.get('kickoff_utc') or '')):
+            continue
+        hn = (g.get('homeCompetitor') or {}).get('name')
+        an = (g.get('awayCompetitor') or {}).get('name')
+        lifted = max(min(sim(row.get('home_ar'), hn), sim(row.get('away_ar'), an)),
+                     min(sim(row.get('home_ar'), an), sim(row.get('away_ar'), hn)))
+        raw = max(min(b365.team_sim(row.get('home_ar'), hn), b365.team_sim(row.get('away_ar'), an)),
+                  min(b365.team_sim(row.get('home_ar'), an), b365.team_sim(row.get('away_ar'), hn)))
+        if lifted >= 0.95:
+            same_day.append((lifted, raw, gu, g))
+    same_day.sort(key=lambda x: (-x[0], -x[1]))
+    if same_day and (len(same_day) == 1 or same_day[0][0] - same_day[1][0] >= b365.NAME_MARGIN
+                     or same_day[0][1] - same_day[1][1] >= b365.NAME_MARGIN):
+        g = dict(same_day[0][3])
+        g['_kickoff_differs'] = (row.get('kickoff_utc'), same_day[0][2].isoformat().replace('+00:00', 'Z'),
+                                 same_day[0][0])
+        return g, BY_NAMES_SAME_DAY
     return None, why
 
 
@@ -180,6 +210,30 @@ def sim(ours, theirs):
     if recorded and fold(recorded) == fold(ours):
         return 1.0
     return max(b365.team_sim(fold(recorded or ours), fold(theirs)), b365.team_sim(fold(ours), fold(theirs)))
+
+
+def kickoff_conflict_sources(row, differs, day, now):
+    """Both times on one row, each with the page it came from and when that page was read.
+
+    Owner 2026-12-08 (parent 12:13): the row that keeps its XI says on itself that the two sources disagree about the
+    minute, and names both - ours from the record the centre already carries, the source's from the day listing this
+    run read. The shape is the one the centre publishes (`kickoff_sources`), so nothing new has to be learned to read
+    it. Our own side is written as `unrecorded` when the centre row has no record behind it, because a value with no
+    read is exactly that and must not borrow the other side's page.
+    """
+    ours = [x for x in (row.get('kickoff_sources') or []) if isinstance(x, dict) and x.get('value_utc')]
+    if ours:
+        mine = dict(ours[0])
+    else:
+        mine = {'kind': 'unrecorded', 'url': row.get('kickoff_source') or None,
+                'read_at_utc': row.get('kickoff_source_read_at') or None}
+        if not mine['url'] or not mine['read_at_utc']:
+            mine = {'kind': 'unrecorded'}
+        mine['value_utc'] = differs[0]
+    ds = '%s/%s/%s' % (day[8:10], day[5:7], day[0:4])
+    theirs = {'kind': 'listing_read', 'feed': '365_day', 'url': b365.ALLSCORES % (ds, ds),
+              'read_at_utc': now.isoformat(), 'value_utc': differs[1]}
+    return [mine, theirs]
 
 
 def load(path):
@@ -357,6 +411,11 @@ def main():
             continue
         game = resolved
         gid = game.get('id')
+        if game.get('_kickoff_differs'):
+            # the fixture is identified by its two teams and its day; the minute is a disagreement to record, and
+            # the row keeps both readings instead of dropping the match (owner 2026-12-08, parent 12:13).
+            base['kickoff_conflict'] = True
+            base['kickoff_sources'] = kickoff_conflict_sources(row, game['_kickoff_differs'], day, now)
         base.update({'game_365_id': gid, 'match_score': None, 'resolved_by': how,
                      'competition_match': {'source_competition': game.get('competitionDisplayName'),
                                            'ours': row.get('competition_ar')},

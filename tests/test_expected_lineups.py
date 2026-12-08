@@ -144,3 +144,73 @@ class Aliases(unittest.TestCase):
         doc = builder.json.load(open(builder.ALIAS_PATH, encoding='utf-8'))
         self.assertIn('under-17', doc.get('refused_on_purpose') or '')
         self.assertIn('youth', doc.get('refused_on_purpose') or '')
+
+
+import datetime as dt  # noqa: E402  (used by the conflict tests below)
+
+
+def game(gid, iso, home, away, comp='الدوري الإسباني'):
+    return {'id': gid, 'startTime': iso, 'competitionDisplayName': comp,
+            'homeCompetitor': {'id': 1, 'name': home}, 'awayCompetitor': {'id': 2, 'name': away}}
+
+
+class IdentityIsTheTeamsAndTheDay(unittest.TestCase):
+    """Owner 2026-12-08 (parent 12:13): the kickoff is an attribute of a fixture, not part of its identity.
+
+    Rayo Vallecano v Athletic Club read 19:00Z on ys and 20:00Z on 365, both names agreeing perfectly, and the
+    fixture resolved to nothing because every rule above this one asks for the minute. One dissenting source took a
+    whole match out of the file. These pin the rule that keeps it: the two teams and the day identify the match, the
+    minute is recorded as a disagreement, and a second candidate on the day still means no answer.
+    """
+    row = {'match_key': '2026-12-09|19:00|ys:8370|ys:8315', 'kickoff_utc': '2026-12-09T19:00:00Z',
+           'home_ar': 'رايو فاييكانو', 'away_ar': 'أتلتيك بلباو', 'competition_ar': 'الدوري الإسباني'}
+
+    def test_another_minute_on_the_same_day_is_the_same_match(self):
+        g, how = builder.resolve(self.row, [game(4750833, '2026-12-09T22:00:00+02:00',
+                                                 'رايو فاييكانو', 'أتلتيك بلباو')], {})
+        self.assertEqual(how, builder.BY_NAMES_SAME_DAY)
+        self.assertEqual(g['id'], 4750833)
+        self.assertEqual(g['_kickoff_differs'][0], '2026-12-09T19:00:00Z')
+        self.assertEqual(g['_kickoff_differs'][1], '2026-12-09T20:00:00Z')
+
+    def test_another_day_is_not_the_same_match(self):
+        g, _ = builder.resolve(self.row, [game(1, '2026-12-10T22:00:00+02:00',
+                                              'رايو فاييكانو', 'أتلتيك بلباو')], {})
+        self.assertIsNone(g)
+
+    def test_two_candidates_on_the_day_are_not_a_choice(self):
+        games = [game(1, '2026-12-09T15:00:00+02:00', 'رايو فاييكانو', 'أتلتيك بلباو'),
+                 game(2, '2026-12-09T22:00:00+02:00', 'رايو فاييكانو', 'أتلتيك بلباو')]
+        g, _ = builder.resolve(self.row, games, {})
+        self.assertIsNone(g)
+
+    def test_a_name_that_only_looks_close_is_not_the_match(self):
+        g, _ = builder.resolve(self.row, [game(3, '2026-12-09T22:00:00+02:00',
+                                               'رايو ماخاذاوندا', 'أتلتيك بلباو')], {})
+        self.assertIsNone(g)
+
+
+class TheConflictIsRecordedOnTheRow(unittest.TestCase):
+    """Both times, each with the page it came from and when that page was read."""
+
+    now = dt.datetime(2026, 12, 8, 10, 15, 24, tzinfo=dt.timezone.utc)
+    differs = ('2026-12-09T19:00:00Z', '2026-12-09T20:00:00Z', 1.0)
+
+    def test_ours_keeps_its_own_page_and_theirs_names_the_day_listing(self):
+        row = {'kickoff_utc': '2026-12-09T19:00:00Z',
+               'kickoff_sources': [{'kind': 'listing_read', 'url': 'https://www.ysscores.com/ar/match_date_to',
+                                    'read_at_utc': '2026-12-07T11:47:15Z', 'value_utc': '2026-12-09T19:00:00Z'}]}
+        s = builder.kickoff_conflict_sources(row, self.differs, '2026-12-09', self.now)
+        self.assertEqual(len(s), 2)
+        self.assertEqual(s[0]['url'], 'https://www.ysscores.com/ar/match_date_to')
+        self.assertEqual(s[0]['value_utc'], '2026-12-09T19:00:00Z')
+        self.assertEqual(s[1]['value_utc'], '2026-12-09T20:00:00Z')
+        self.assertIn('09/12/2026', s[1]['url'])
+        self.assertEqual(s[1]['read_at_utc'], self.now.isoformat())
+
+    def test_a_row_with_no_record_of_its_own_says_so_instead_of_borrowing_theirs(self):
+        s = builder.kickoff_conflict_sources({'kickoff_utc': '2026-12-09T19:00:00Z'}, self.differs,
+                                             '2026-12-09', self.now)
+        self.assertEqual(s[0]['kind'], 'unrecorded')
+        self.assertNotIn('url', s[0])
+        self.assertEqual(s[0]['value_utc'], '2026-12-09T19:00:00Z')

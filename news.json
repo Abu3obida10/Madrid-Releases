@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-08T07:55:59Z",
- "refreshed_at": "2026-12-08T07:55:59Z",
+ "updated_at": "2026-12-08T07:57:30Z",
+ "refreshed_at": "2026-12-08T07:57:30Z",
  "newest_item_at": "2026-12-08T07:53:00Z",
  "max_age_minutes": 360,
  "desks_removed": [
@@ -15,7 +15,7 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-08T07:55:59Z",
+  "checked_at": "2026-12-08T07:57:30Z",
   "ok": true,
   "failed": [],
   "stale": [
@@ -23,11 +23,11 @@
     "name": "aawsat_sport",
     "kind": "feed",
     "state": "stale",
-    "newest_on_wire": "2026-12-08T07:36:07Z",
+    "newest_on_wire": "2026-12-08T07:57:12Z",
     "newest_on_screen": null,
-    "items_kept": 4,
+    "items_kept": 3,
     "items_display": 0,
-    "error": "answered with 30 rows, kept 4 in 24h, none inside the 360-minute display window"
+    "error": "answered with 30 rows, kept 3 in 24h, none inside the 360-minute display window"
    },
    {
     "name": "alarabiya_sport",
@@ -38,16 +38,6 @@
     "items_kept": 26,
     "items_display": 0,
     "error": "answered with 30 rows, kept 26 in 24h, none inside the 360-minute display window"
-   },
-   {
-    "name": "alaraby_sport",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-07T21:46:23Z",
-    "newest_on_screen": null,
-    "items_kept": 24,
-    "items_display": 0,
-    "error": "answered with 24 rows, kept 24 in 24h, none inside the 360-minute display window"
    },
    {
     "name": "aljazeera_sport",
@@ -80,24 +70,35 @@
     "error": "answered with 30 rows, kept 15 in 24h, none inside the 360-minute display window"
    }
   ],
-  "redirected": [],
+  "redirected": [
+   {
+    "name": "alaraby_sport",
+    "kind": "feed",
+    "state": "redirect",
+    "newest_on_wire": null,
+    "newest_on_screen": null,
+    "items_kept": 0,
+    "items_display": 0,
+    "error": "redirect loop: HTTP Error 301: The HTTP server returned a redirect error that would lead to an  - nothing read this cycle, not retried"
+   }
+  ],
   "channels": {
    "read": 26,
    "total": 26
   },
   "feeds": {
-   "read": 15,
+   "read": 14,
    "total": 15,
    "publishing": 12,
    "off_by_design": 3,
    "failed": 0,
-   "stale": 6,
-   "redirected": 0
+   "stale": 5,
+   "redirected": 1
   },
   "throttled": [],
   "throttle_alert": false,
   "carried": 2,
-  "clips_dropped": 62,
+  "clips_dropped": 63,
   "videos_dropped": 25,
   "story_dupes": 2,
   "dropped_by_reason": {
@@ -105,7 +106,7 @@
    "phase": 4,
    "score": 5,
    "archive": 2,
-   "watch": 4
+   "watch": 5
   }
  },
  "sources": [
@@ -419,10 +420,12 @@
    "items": 1,
    "items_display": 1,
    "videos_dropped": 0,
-   "clips_dropped": 0,
-   "dropped_by_reason": {},
+   "clips_dropped": 1,
+   "dropped_by_reason": {
+    "watch": 1
+   },
    "newest": "2026-12-08T06:23:12Z",
-   "newest_on_wire": "2026-12-08T07:47:34Z",
+   "newest_on_wire": "2026-12-08T07:56:12Z",
    "error": null
   },
   {
@@ -489,14 +492,14 @@
    "ok": true,
    "state": "ok",
    "items": 28,
-   "items_display": 4,
+   "items_display": 5,
    "videos_dropped": 0,
    "clips_dropped": 2,
    "dropped_by_reason": {
     "watch": 2
    },
-   "newest": "2026-12-08T07:46:16Z",
-   "newest_on_wire": "2026-12-08T07:46:16Z",
+   "newest": "2026-12-08T07:52:25Z",
+   "newest_on_wire": "2026-12-08T07:52:25Z",
    "error": null
   },
   {
@@ -542,15 +545,15 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
-   "state": "stale",
-   "items": 24,
+   "state": "redirect",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-07T21:46:23Z",
-   "error": "answered with 24 rows, kept 24 in 24h, none inside the 360-minute display window"
+   "newest_on_wire": null,
+   "error": "redirect loop: HTTP Error 301: The HTTP server returned a redirect error that would lead to an  - nothing read this cycle, not retried"
   },
   {
    "name": "aawsat_sport",
@@ -560,14 +563,14 @@
    "publish": true,
    "ok": true,
    "state": "stale",
-   "items": 4,
+   "items": 3,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-08T07:36:07Z",
-   "error": "answered with 30 rows, kept 4 in 24h, none inside the 360-minute display window"
+   "newest_on_wire": "2026-12-08T07:57:12Z",
+   "error": "answered with 30 rows, kept 3 in 24h, none inside the 360-minute display window"
   },
   {
    "name": "almountakhab",
@@ -647,6 +650,13 @@
    "url": "https://www.youm7.com/story/2026/12/8/الأشعة-تحدد-حجم-إصابة-صلاح-محسن-واستبعاده-من-مواجهة-الزمالك/7647197"
   },
   {
+   "id": "01e2f2c73432",
+   "title_ar": "ماذا ينتظر بيريز قبل التحرك؟.. خطوة واحدة تتحكم في صفقة أوليسي!",
+   "published_at": "2026-12-08T07:52:25Z",
+   "source": "kooora",
+   "url": "https://news.google.com/rss/articles/CBMi0ARBVV95cUxQUVBPWGlLM1NabDJoSmNRV1JkNFJlQkJRbWpvOE04WXlEb0RjSi1ZVThqMElEbW1pekpjUzRpalFyZGo3bjlmbi1yam45eFpGSVE4djlfYl9vLXpQUVNxdW9QdUlTVWQ2SC14bTQtajJFREw3YnRLakExa3ZtVEdMUzg2Qk1Pa0RibHRqSk1zdmNnanAwZXlaWmotQk0yNVk5LXBpYVFnTGFFTW54cm1VMEhYU21GaW9teldLV2NfckpIYmE5ZEd3NXJJdnpDamVMaTlUQm5ORWlsM3BwU1JzZ0htSWlTbnp6R25fRHJaMXV4UWlTNnA4SzZvS1B5X3laRlM4VlRrZ1NaZDdhNXJiSXZfYV9nUTJSOHNFblNKLWd1VVlNY0dwN3pRbTBna1k1RFhaUldQbUhNekpkOU5lS1otTWE0a2E0WGNPaGhxTUlMaHphM0tEaWRNTnFLYUZGRWh1MHZ4MXV1WUFBd0x4cHdWSGYtTUdXQnJTRjdGWlFSSzRaMXJPeUgyTGZUb0FIZFpCN1AxTnc1NWxHSnBlVFJGbE81YUZjUDNzaEtjT0VHQkp5NDZtQWxYNmhmTC1RdEtFMHlsTTZEakpqblBlejl3aVJ3TmVIRmVMTG02UXNSTlpYTjE0SldKNm5PWi1LUHNjbThlZ2o3cE9xc1VMOXpQOTZnZlMwajBxRlQ0R2lHQXRWOUhvT0VVSVFKZXpfbnp5TUo0RlJGck91T1BnemJqRGRybWgyUllFSkctdjVwd05xMGQ4WVhDUGZEMUZs?oc=5"
+  },
+  {
    "id": "feace1895b9f",
    "title_ar": "لويس انريكي، لا أقلق بشأن التأهل إلى المراكز الثمانية الأولى في دوري أبطال أوروبا.",
    "published_at": "2026-12-08T07:49:21Z",
@@ -703,13 +713,6 @@
    "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE1VZlFYVTFCUURONklXcmZuVkNkUFdlbUZIRHhjRlBwZ081Rk8wYngxVVliTFdKc04weHZfdnZnR2hXazhNTlVmd0xRd055dTBieFdJbDJVZUt1UmtM?oc=5"
   },
   {
-   "id": "b71b72f4ed46",
-   "title_ar": "مصائب مانشستر سيتي فوائد لبرشلونة.. 7 نجوم على رادار لابورتا!",
-   "published_at": "2026-12-08T07:34:54Z",
-   "source": "kooora",
-   "url": "https://news.google.com/rss/articles/CBMi0ARBVV95cUxPb2tYaGhXcUtKZkxodmJ2dEVxSC1NMVBHeU9kdjBuWlpZbl93MVNEd2tfQ1NqT3FjOEdHYUFnRENpbGFwblVXcWdZUkVxcmFQdzJjTG5uQ1haUVc4dk0xXzlJMlV3Tk5YWmZfSzEtbENZMnlWTUpEY1laTlplY3A4bjl6RllZdjVnQ3VXZGpSZ0lxTkFFZE1Udm1HUGpwZnpqRkIyc0FVNUhLeUIzUkZrSWZ2SERZS2xJU0M1RngxbzFfVzJEVFhXZl9OS1pzTEl6YnRQZl9IWmpTTGhWTW9fZ3lvQ25PWTZPaFhMclpKWE1jVU5HMnBXRGlhZThNT1NVMEtCdzhqbE82ZkNKRUN4cDlYbGlKcU1CaGJCVXJRa1RtLXpTMjJZZEJBXzA2UF82WFJlV1ppREt3cUptZGNuckZuaUxBNG9iNEhXX0dic1loYjI0ZnB4ZzJXSGxfTERsVkdNNnJRS3hrbUwtQ1BRQ25XcFVtZ2N0TXJMclhNT2hFRXJVa05wcjdqaTc3ZWs0aERpNXJJbTVpTUlXUDdjN0VhcldvcFo5Q1Jvd05tdjZlRDF6NWswNVBtYTBFOENrTEotNnI2MGFJMFIyZERZMVRHd1A0b3BYVU5QZk5WTjI4TTg0Yml1VUFNd2M2NjIwdWdtanN1Uk1DZ0ZrMHJtRTl6M3dFRFlUc1NXbGhoRzgxRm1hZ1Z2R0pVU1czS0FtVFFGb0dqOEZwSFFMNWdnemNHM28xOEdmMnJ5MkhLcDh1RlVhWjVnc19GbTA0ckVJ?oc=5"
-  },
-  {
    "id": "1bdcd4e87211",
    "title_ar": "لم يشارك ترينت الكسندر ارنولد في أحد عشر مباراة هذا الموسم وكان ضمن التبديلات دون أن يشرك",
    "published_at": "2026-12-08T07:15:43Z",
@@ -736,6 +739,13 @@
    "published_at": "2026-12-08T07:36:02Z",
    "source": "mercato077",
    "url": "https://t.me/mercato077/164796"
+  },
+  {
+   "id": "b71b72f4ed46",
+   "title_ar": "مصائب مانشستر سيتي فوائد لبرشلونة.. 7 نجوم على رادار لابورتا!",
+   "published_at": "2026-12-08T07:34:54Z",
+   "source": "kooora",
+   "url": "https://news.google.com/rss/articles/CBMi0ARBVV95cUxPb2tYaGhXcUtKZkxodmJ2dEVxSC1NMVBHeU9kdjBuWlpZbl93MVNEd2tfQ1NqT3FjOEdHYUFnRENpbGFwblVXcWdZUkVxcmFQdzJjTG5uQ1haUVc4dk0xXzlJMlV3Tk5YWmZfSzEtbENZMnlWTUpEY1laTlplY3A4bjl6RllZdjVnQ3VXZGpSZ0lxTkFFZE1Udm1HUGpwZnpqRkIyc0FVNUhLeUIzUkZrSWZ2SERZS2xJU0M1RngxbzFfVzJEVFhXZl9OS1pzTEl6YnRQZl9IWmpTTGhWTW9fZ3lvQ25PWTZPaFhMclpKWE1jVU5HMnBXRGlhZThNT1NVMEtCdzhqbE82ZkNKRUN4cDlYbGlKcU1CaGJCVXJRa1RtLXpTMjJZZEJBXzA2UF82WFJlV1ppREt3cUptZGNuckZuaUxBNG9iNEhXX0dic1loYjI0ZnB4ZzJXSGxfTERsVkdNNnJRS3hrbUwtQ1BRQ25XcFVtZ2N0TXJMclhNT2hFRXJVa05wcjdqaTc3ZWs0aERpNXJJbTVpTUlXUDdjN0VhcldvcFo5Q1Jvd05tdjZlRDF6NWswNVBtYTBFOENrTEotNnI2MGFJMFIyZERZMVRHd1A0b3BYVU5QZk5WTjI4TTg0Yml1VUFNd2M2NjIwdWdtanN1Uk1DZ0ZrMHJtRTl6M3dFRFlUc1NXbGhoRzgxRm1hZ1Z2R0pVU1czS0FtVFFGb0dqOEZwSFFMNWdnemNHM28xOEdmMnJ5MkhLcDh1RlVhWjVnc19GbTA0ckVJ?oc=5"
   },
   {
    "id": "ea882137b2d7",
@@ -981,7 +991,7 @@
    "published_at": "2026-12-08T05:19:13Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOa21uZmdvQUFiMEs2WEl2UmhSWDZLZldoOGstLU92eXlmTU8yU0dORmJWajdSbTc0S1Uzd01sOUFhSk8xTzg5WGQwdnpvdmJQa0xNRk9BaVhacVBpSWxWVHVQZzVnMWtLMXZhRlVNZXBpejZqWm1kSVZrcWwzZ3JmaGVLOFVVSnlWZV9MTXgtYUdIdTB0LXlmRmwwd29RczNwdW1aMVlKVQ?oc=5",
-   "carried_at": "2026-12-08T07:55:59Z"
+   "carried_at": "2026-12-08T07:57:30Z"
   },
   {
    "id": "a57274d5dbc9",
@@ -1066,7 +1076,7 @@
    "published_at": "2026-12-08T02:48:25Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi2AJBVV95cUxQdWJ4TURkb3NyQ2Z5SUpIX01kQlZUTHRhRnQ2cnU0eVQ0UmFyRXBRcjBiZTZYdVExSkk4S2JMclc4ZE5NcUVDZS1DT0kzdzJnWmdDZm5la0FsVG50bGZPOFJXb2RwMU5mWGtXVndsRWl4N0xqa3F4YmdiUlZCaGNZbEMzajNWR1UwZlNIeFhzSEd3bC1CTDl0TnZjb2lxU05wOTBickEta2lFSUtVTjd6akNaUzYyUWdjN3h2UWZoMXUyNnp5dDhESmxaR1JtS19wN3V0NkxRaW9RMXFEY1V6N2pOZEtQX0lqY08yWm9uUjdrc3NhZzNmN2pCNERJOU85U25pSk05NDAwZlpjTGdjRWRubU5udEFDSnVyai1IT2hYS2F3d3hjY1V3S2VvZEFpdGhIcXRFOHlNS1J1YktQeUNLckxURHJiX29rVzY2azJDR25EdUFBWQ?oc=5",
-   "carried_at": "2026-12-08T07:55:59Z"
+   "carried_at": "2026-12-08T07:57:30Z"
   },
   {
    "id": "73bd4723d224",

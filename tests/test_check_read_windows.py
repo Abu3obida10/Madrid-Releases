@@ -1,0 +1,173 @@
+"""A reason for "no commentator" is judged by the read behind it, not by the reason's name.
+
+Owner 2026-12-09 (parent): on the 08 December file all eleven reads sat outside their windows - seven 13.6
+hours before kickoff, four 35 hours - so every verdict in it said nothing about the commentator, and one of
+them had the channel listing a commentator the page did not, a day and a half before the page could know.
+These cases pin the gate: an in-window read passes, an early or late one fails, a page-based reason with no
+read fails, and the two reasons that carry no read by design are not gated.
+"""
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import check_read_windows as G  # noqa: E402
+
+
+def centre(ko='2026-12-08T19:45:00Z'):
+    return {'matches': [{'match_key': 'K', 'kickoff_utc': ko}]}
+
+
+def doc(reason, read_at=None, url='https://www.ysscores.com/ar/match/1/x'):
+    r = {'match_key': 'K', 'reason': reason}
+    if read_at or url:
+        r['provenance'] = {'source': 'ysscores', 'source_url': url, 'read_at_utc': read_at}
+    return {'rows': [r]}
+
+
+class Window(unittest.TestCase):
+    def test_in_window_read_passes(self):
+        summary, failures = G.audit(doc('page_has_no_broadcast_block', '2026-12-08T19:25:00Z'), centre())
+        self.assertEqual(failures, [])
+        self.assertEqual(summary['reads_in_window'], 1)
+        self.assertEqual(summary['in_window_share'], 1.0)
+
+    def test_read_thirteen_hours_early_fails(self):
+        summary, failures = G.audit(doc('page_has_no_broadcast_block', '2026-12-08T06:05:00Z'), centre())
+        self.assertEqual(len(failures), 1)
+        self.assertEqual(failures[0]['minutes_before_kickoff'], 820)
+        self.assertEqual(summary['reads_in_window'], 0)
+
+    def test_read_after_kickoff_fails(self):
+        _, failures = G.audit(doc('page_has_no_broadcast_block', '2026-12-08T20:00:00Z'), centre())
+        self.assertEqual(len(failures), 1)
+
+    def test_read_ten_minutes_before_kickoff_passes(self):
+        _, failures = G.audit(doc('page_has_no_broadcast_block', '2026-12-08T19:35:00Z'), centre())
+        self.assertEqual(failures, [])
+
+    def test_read_thirty_one_minutes_before_kickoff_fails(self):
+        _, failures = G.audit(doc('page_has_no_broadcast_block', '2026-12-08T19:14:00Z'), centre())
+        self.assertEqual(len(failures), 1)
+
+
+class Reasons(unittest.TestCase):
+    def test_page_reason_without_a_read_fails(self):
+        _, failures = G.audit({'rows': [{'match_key': 'K', 'reason': 'page_has_no_broadcast_block'}]}, centre())
+        self.assertEqual(len(failures), 1)
+        self.assertIn('no read behind it', failures[0]['why'])
+
+    def test_not_read_in_window_needs_no_read(self):
+        _, failures = G.audit({'rows': [{'match_key': 'K', 'reason': 'not_read_in_window'}]}, centre())
+        self.assertEqual(failures, [])
+
+    def test_outside_the_34_needs_no_read(self):
+        _, failures = G.audit({'rows': [{'match_key': 'K', 'reason': 'outside_the_34'}]}, centre())
+        self.assertEqual(failures, [])
+
+    def test_unknown_reason_fails(self):
+        _, failures = G.audit({'rows': [{'match_key': 'K', 'reason': 'no_commentator_this_week'}]}, centre())
+        self.assertEqual(len(failures), 1)
+
+    def test_unknown_match_key_fails(self):
+        _, failures = G.audit(doc('page_has_no_broadcast_block', '2026-12-08T19:25:00Z'), {'matches': []})
+        self.assertEqual(len(failures), 1)
+        self.assertIn('no kickoff', failures[0]['why'])
+
+
+class PerDay(unittest.TestCase):
+    def test_by_day_counts(self):
+        d = {'rows': [
+            {'match_key': 'K', 'reason': 'page_has_no_broadcast_block',
+             'provenance': {'read_at_utc': '2026-12-08T19:25:00Z'}},
+            {'match_key': 'K', 'reason': 'page_has_no_broadcast_block',
+             'provenance': {'read_at_utc': '2026-12-08T06:05:00Z'}},
+        ]}
+        summary, failures = G.audit(d, centre())
+        self.assertEqual(summary['by_day']['2026-12-08'], {'reads': 2, 'in_window': 1})
+        self.assertEqual(len(failures), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+class UnsupportedReasons(unittest.TestCase):
+    """A reason with no in-window read behind it is counted, never passed as a success."""
+
+    def test_every_not_read_row_is_counted(self):
+        doc = {'rows': [{'match_key': 'K%d' % i, 'reason': 'not_read_in_window'} for i in range(7)]}
+        centre = {'matches': [{'match_key': 'K%d' % i, 'kickoff_utc': '2026-12-08T19:45:00Z'} for i in range(7)]}
+        summary, failures = G.audit(doc, centre)
+        self.assertEqual(failures, [])
+        self.assertEqual(summary['reason_rows_without_in_window_read'], 7)
+        self.assertEqual(summary['unsupported_by_reason'], {'not_read_in_window': 7})
+
+    def test_out_of_scope_is_not_counted_as_unsupported(self):
+        doc = {'rows': [{'match_key': 'K', 'reason': 'outside_the_34'}]}
+        summary, _ = G.audit(doc, {'matches': [{'match_key': 'K', 'kickoff_utc': '2026-12-08T19:45:00Z'}]})
+        self.assertEqual(summary['reason_rows_without_in_window_read'], 0)
+        self.assertEqual(summary['out_of_scope_rows'], 1)
+
+    def test_an_in_window_read_removes_a_row_from_the_count(self):
+        doc = {'rows': [{'match_key': 'K', 'reason': 'page_has_no_broadcast_block',
+                         'provenance': {'read_at_utc': '2026-12-08T19:25:00Z'}}]}
+        summary, failures = G.audit(doc, {'matches': [{'match_key': 'K', 'kickoff_utc': '2026-12-08T19:45:00Z'}]})
+        self.assertEqual(failures, [])
+        self.assertEqual(summary['reason_rows_without_in_window_read'], 0)
+
+
+class Regression(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.mkdtemp()
+        self.absent = os.path.join(self.dir, 'absent.json')
+        self.centre = os.path.join(self.dir, 'centre.json')
+        self.rec = os.path.join(self.dir, 'reads.json')
+        self.health = os.path.join(self.dir, 'health.json')
+        with open(self.centre, 'w', encoding='utf-8') as f:
+            json.dump({'matches': [{'match_key': 'K%d' % i, 'kickoff_utc': '2026-12-08T19:45:00Z'} for i in range(9)]}, f)
+        with open(self.health, 'w', encoding='utf-8') as f:
+            json.dump({'schema': 1, 'ok': True}, f)
+
+    def rows(self, n, reason='not_read_in_window'):
+        with open(self.absent, 'w', encoding='utf-8') as f:
+            json.dump({'rows': [{'match_key': 'K%d' % i, 'reason': reason} for i in range(n)]}, f)
+
+    def run_gate(self):
+        return G.main(['--absent', self.absent, '--centre', self.centre,
+                       '--reads-record', self.rec, '--health', self.health])
+
+    def test_first_run_sets_the_reference_and_passes(self):
+        self.rows(7)
+        self.assertEqual(self.run_gate(), 0)
+        rec = json.load(open(self.rec, encoding='utf-8'))
+        self.assertEqual(rec['reference'], 7)
+        self.assertEqual(rec['last_run']['reason_rows_without_in_window_read'], 7)
+
+    def test_a_rise_fails_the_run(self):
+        self.rows(7)
+        self.assertEqual(self.run_gate(), 0)
+        self.rows(8)
+        self.assertEqual(self.run_gate(), 1)
+
+    def test_the_same_count_passes(self):
+        self.rows(7)
+        self.run_gate()
+        self.assertEqual(self.run_gate(), 0)
+
+    def test_a_drop_moves_the_reference_down(self):
+        self.rows(7)
+        self.run_gate()
+        self.rows(5)
+        self.assertEqual(self.run_gate(), 0)
+        self.assertEqual(json.load(open(self.rec, encoding='utf-8'))['reference'], 5)
+
+    def test_the_numbers_reach_health_json(self):
+        self.rows(7)
+        self.run_gate()
+        h = json.load(open(self.health, encoding='utf-8'))
+        self.assertEqual(h['commentator_reads']['reason_rows_without_in_window_read'], 7)
+        self.assertEqual(h['commentator_reads']['reference'], 7)
+        self.assertTrue(h['ok'])

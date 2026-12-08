@@ -98,6 +98,13 @@ jobs:
             git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/backfill_scores.py || echo "score backfill: reader failed, the published scores stand"
             python3 scripts/build_match_center.py
+            # 2026-12-09 (parent): the reason a row carries for "no commentator" is gated on a read taken inside
+            # that fixture's own window, and the gate records how many reasons still stand without one. On 08
+            # December all eleven reads in pipeline/commentator_absent.json sat outside their windows - seven
+            # 13.6 hours early, four 35 hours - so every verdict in it said nothing about the commentator.
+            # It fails the run before the commit when a reason would publish without an in-window read, and it
+            # fails when the count of unsupported reasons goes UP against the last recorded run.
+            python3 scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json --by-day
             # Owner 2026-12-07: the app reads channel_ar / channel_alt / channel_others and never broadcasts[],
             # so a row whose channel lives under the wrong key, or whose channel_ar is empty while the match has
             # a channel, fails here and nothing is committed.
@@ -119,7 +126,7 @@ jobs:
             python3 scripts/build_sources.py || echo "sources: build failed, the published sources.json stands"
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add match_center.json state.json data/score_backfill.json
+            git add match_center.json state.json data/score_backfill.json health/commentator_reads.json
             if [ -e sources.json ]; then git add sources.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"

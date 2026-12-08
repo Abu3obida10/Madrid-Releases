@@ -10,6 +10,7 @@ Usage: commentator_job.py [--max-pages N] [--pause SECONDS] [--now ISO] [--back-
 import argparse, datetime as dt, json, os, re, sys, time, html, urllib.parse, urllib.request, urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import publish_guard as guard  # a published file is never written back older than the copy on disk
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 T = lambda s: html.unescape(re.sub(r'\s+', ' ', re.sub('<[^>]+>', '', s))).strip()
 
@@ -143,10 +144,15 @@ def main(argv=None, fetch=get, sleep=time.sleep):
     # A run that read pages says so even when every field already agreed. A stamp that only moves on a change
     # reads as «nobody has looked since the last change», which is not what happened.
     if changed or pages:
-        live['commentators_checked_at'] = stamp
-        center['commentators_checked_at'] = stamp
-        dump('match_live.json', live)
-        dump('match_center.json', center)
+        # Owner 2026-12-09 (parent): this run reads pages for up to an hour, so the two documents loaded at the
+        # top of it are stale by the time it writes. Commit a0eeae4f5 dumped those snapshots whole and put
+        # match_center.json's updated_at back from 22:19:12Z to 21:40:15Z, turning twelve finished fixtures back
+        # to live on the wire. So re-read both files here and write ONLY the fields this lane owns: the centre's
+        # scores, status and goals_state are somebody else's and are taken from the copy on disk, not from ours.
+        guard.merge_rows(os.path.join(ROOT, 'match_live.json'), live.get('rows') or [],
+                         ('commentator_ar', 'commentators'), top={'commentators_checked_at': stamp})
+        guard.merge_rows(os.path.join(ROOT, 'match_center.json'), center.get('matches') or [],
+                         ('commentator_ar', 'commentators'), top={'commentators_checked_at': stamp})
     json.dump({'run_at': stamp, 'pages_fetched': pages, 'candidates': len(todo),
                                   'fields_changed': changed, 'stopped': stopped, 'changes': log, 'channel_discrepancies_not_written': seen}, open(os.environ.get('COMMENTATOR_REPORT', '/tmp/commentator_run.json'), 'w'), ensure_ascii=False, indent=1)
     print('pages=%d candidates=%d changed=%d stopped=%s' % (pages, len(todo), changed, stopped))

@@ -32,6 +32,7 @@ Usage: build_competition_tables.py [--write] [--only NAME ...]   (default: repor
 """
 import json
 import competition_display  # one name per competition, one owner for the rule
+import name_corrections  # the Arabic name table and the rule that applies it, one owner for every lane
 import os
 import re
 import sys
@@ -672,6 +673,25 @@ GOALS_TABLE = ('الأهداف',)
 ASSISTS_TABLE = ('صناعة',)
 
 
+def team_name_table():
+    """data/name_corrections.json re-filed under `team_ar`: its home_ar and away_ar rows are both team names.
+
+    The table keeps one owner (name_corrections.py) and so does the rule that applies it; this only maps a scorer
+    row's field name onto the rows that carry a team name, so a stadium or a competition whose spelling happens to
+    equal a club's is never rewritten on a scorer row.
+    """
+    out = {}
+    for (field, key), c in name_corrections.load().items():
+        if field in ('home_ar', 'away_ar'):
+            out[('team_ar', key)] = c
+    return out
+
+
+def correct_team_names(rows):
+    """Apply the corrections table to `team_ar` before the row is built into the file. Returns how many changed."""
+    return name_corrections.apply(rows, table=team_name_table())
+
+
 def direct_rows(tables, names, comps, stat_type_id):
     """One table's rows as scorer rows, selected by the table's name and read by the stat's own type id.
 
@@ -700,6 +720,7 @@ def direct_rows(tables, names, comps, stat_type_id):
             out.append({'rank': i + 1, 'player_ar': ent.get('name'), 'player_en': ent.get('shortName'),
                         'team_ar': comps.get(ent.get('competitorId')), 'value': val, 'penalties': None,
                         'matches': None, 'photo': None})
+        correct_team_names(out)
         return out
     return []
 
@@ -788,6 +809,7 @@ def scorers_rows(rows, source, arabic=True):
             'source': source,
             'status': 'single_source',
         })
+    correct_team_names(out)
     return out
 
 

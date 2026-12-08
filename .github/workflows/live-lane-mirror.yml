@@ -41,6 +41,15 @@ jobs:
           # exit, because the paused path publishes a snapshot on purpose.
           # The rule is a function, not these lines: scripts/mirror_exit.py decides, exits with the code
           # live_from_lane.py returned (0 and 2 pass), and is under test. Editing it here is how it went wrong once.
+          # Owner 2026-12-08 (parent 14:31Z): decision (a). The worker lane is the first choice and stays it, but
+          # its daily free quota runs out (429, error code 1027) and then nothing writes match_live.json at all - the
+          # file the centre reads through LIVE_URL froze at 11:07Z today and the live score on the screen went with
+          # it. When the lane is unreadable this builds the same file from the ys path live_job already uses, so one
+          # writer keeps the file alive through either source instead of the file dying every day at the same hour.
+          if [ "$rc" = "3" ]; then
+            echo "::warning::worker lane unreadable - building match_live.json from the ys path instead"
+            python3 scripts/live_job.py --max-pages 20 || echo "::error::the fallback live_job also failed"
+          fi
           python3 scripts/mirror_exit.py "$rc"
       - name: A stale live_ticks.json fails the run, live match or not
         # Owner 2026-12-08 (parent 13:27Z): the guard ran only when the mirror's rc was non-zero, and it failed only

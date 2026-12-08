@@ -663,8 +663,12 @@ def pick_game(row, games, crosswalk):
           'kickoff_delta_minutes': decision.get('kickoff_delta_minutes'),
           'names': [(g.get('homeCompetitor') or {}).get('name'), (g.get('awayCompetitor') or {}).get('name')]}
     why = 'names at that kickoff (%.2f, %s)' % (decision['score'], decision['orientation'])
-    if decision.get('matched_by') == 'widened_window':
-        why += ' on a %+.0f min kickoff difference' % (decision.get('kickoff_delta_minutes') or 0)
+    if decision.get('matched_by') == 'widened_day':
+        why += ' on a %+.0f min kickoff difference (%s)' % (decision.get('kickoff_delta_minutes') or 0,
+                                                            decision.get('resolved_by'))
+    elif decision.get('matched_by') == 'one_side_at_kickoff':
+        why += ' on one name only (%s side, other at %.2f)' % (decision.get('matched_side'),
+                                                               decision.get('other_side_score') or 0)
     return g, why, ev
 
 

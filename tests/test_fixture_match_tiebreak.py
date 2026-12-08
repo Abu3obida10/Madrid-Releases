@@ -62,14 +62,14 @@ class TheCompetitionBreaksATie(unittest.TestCase):
                       start='2026-12-08T20:30:00Z')]
         g, d = F.pick(row(), games)
         self.assertEqual(g['id'], 1)
-        self.assertEqual(d['matched_by'], 'widened_window')
+        self.assertEqual(d['matched_by'], 'widened_day')
         self.assertEqual(d['kickoff_delta_minutes'], 30.0)
 
     def test_a_tight_match_is_never_upgraded_to_a_widened_one(self):
         games = [game(1, 'كايرات ألماتي', 'أونيفرسيتاتيا كرايوفا', 'دوري المؤتمر الأوروبي',
                       start='2026-12-08T20:01:00Z')]
         g, d = F.pick(row(), games)
-        self.assertEqual(d['matched_by'], 'tight_window')
+        self.assertEqual(d['matched_by'], 'exact_window')
         self.assertEqual(d['kickoff_delta_minutes'], 1.0)
 
     def test_two_games_in_the_wide_window_are_refused(self):

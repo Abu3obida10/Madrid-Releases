@@ -217,52 +217,176 @@ def candidates(row, games, window_min=None):
     return out
 
 
-def pick(row, games):
-    """(game, decision) for one fixture. `decision` is what a lane records instead of a bare yes/no.
+STRONG_MIN = 0.95           # a name this close, with nothing else in the window, is the same club
+ONE_SIDE_MIN = 0.95         # and one side this close at the same minute is the same fixture (owner 2026-12-09)
 
-    The tight window decides first. Only a fixture with nothing in it, and exactly one strong game in the wide
-    window, is matched on a widened one - and that decision carries the kickoff difference it was made on.
+
+def cairo_day(dt_obj):
+    """The Cairo calendar day of a UTC instant: the owner's day, which is the day a fixture belongs to."""
+    import datetime as dt
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo('Africa/Cairo')
+    except Exception:                                        # pragma: no cover - tz database absent
+        return dt_obj.date()
+    return dt_obj.astimezone(tz).date()
+
+
+def same_day_candidates(row, games):
+    """Games on the fixture's own Cairo day where both names are strong. A kickoff can move; a day does not."""
+    t = kickoff_of(row)
+    if not t:
+        return []
+    day = cairo_day(t)
+    out = []
+    for g in games or []:
+        gt = game_kickoff(g)
+        if not gt or cairo_day(gt) != day:
+            continue
+        home, away = names_of(g)
+        straight = min(team_sim(row.get('home_ar'), home), team_sim(row.get('away_ar'), away))
+        crossed = min(team_sim(row.get('home_ar'), away), team_sim(row.get('away_ar'), home))
+        score = max(straight, crossed)
+        if score < STRONG_MIN:
+            continue
+        comp, comp_known = competition_sim(row.get('competition_ar'), g.get('competitionDisplayName'))
+        out.append({'game': g, 'score': round(score, 3),
+                    'orientation': 'straight' if straight >= crossed else 'crossed',
+                    'comp': comp, 'comp_known': comp_known,
+                    'delta_minutes': round((gt - t).total_seconds() / 60.0, 1)})
+    out.sort(key=lambda c: -c['score'])
+    return out
+
+
+def one_side_at_kickoff(row, games):
+    """Games at the fixture's exact kickoff minute where ONE side is recognised and the other is not.
+
+    A source writes «إسبانيا تحت 17» for a side the centre writes «إسبانيا», or a club under a name the other
+    source has never used. Requiring both names refuses a fixture that is one call away; requiring only one name
+    matches anything, so this rule is fenced: the same start minute, exactly one candidate, one side strong, and
+    the competition has to agree. The decision records which side carried it.
     """
+    t = kickoff_of(row)
+    if not t:
+        return []
+    out = []
+    for g in games or []:
+        gt = game_kickoff(g)
+        # The same start MINUTE, not within a minute of it: a fixture one minute later is another kickoff, and this
+        # rule has only one name to go on, so the fence is the minute itself.
+        if not gt or gt.replace(second=0, microsecond=0) != t.replace(second=0, microsecond=0):
+            continue
+        home, away = names_of(g)
+        pairs = (('home', team_sim(row.get('home_ar'), home), team_sim(row.get('away_ar'), away)),
+                 ('home', team_sim(row.get('home_ar'), away), team_sim(row.get('away_ar'), home)))
+        for side, mine, theirs in pairs:
+            if mine >= ONE_SIDE_MIN and theirs < NAME_MIN:
+                comp, comp_known = competition_sim(row.get('competition_ar'), g.get('competitionDisplayName'))
+                out.append({'game': g, 'score': round(mine, 3), 'other_side_score': round(theirs, 3),
+                            'side': side, 'orientation': 'straight' if side == 'home' else 'crossed',
+                            'comp': comp, 'comp_known': comp_known,
+                            'delta_minutes': round((gt - t).total_seconds() / 60.0, 1)})
+                break
+    return out
+
+
+def pick(row, games, index=None):
+    """(game, decision) for one fixture, in the owner's four rules and nothing else.
+
+    1. `exact_window`  - both names at the fixture's own kickoff (5 minutes), the competition separating a tie.
+    2. `widened_day`   - nothing there: one game inside 45 minutes, or one strong game anywhere on the same Cairo
+                         day. The decision carries the kickoff difference it was made on.
+    3. `one_side_at_kickoff` - one name at the same minute, one candidate, and the competition agrees.
+    4. the competition gate - when an `index` is given, a game whose competition the registry puts elsewhere is
+       refused rather than resolved, and a resolution by two labels of one competition says so.
+
+    A tie is a refusal, never a pick. `decision` is what a lane records instead of a bare yes/no.
+    """
+    def gate(game, decision):
+        """Apply the competition gate when the caller supplied the registry."""
+        if index is None:
+            return game, decision
+        ours, theirs = row.get('competition_ar'), game.get('competitionDisplayName')
+        agree, reason, note = competitions_agree(ours, theirs, index)
+        decision['competition_label'] = theirs
+        if not agree:
+            decision.update({'state': 'competition_refused', 'reason': reason})
+            return None, decision
+        if note == 'label_resolved':
+            decision['competition_label_resolved'] = {'ours': ours, 'theirs': theirs}
+        elif note == 'spelling':
+            decision['competition_agrees_by_spelling'] = True
+        return game, decision
+
     cands = candidates(row, games, KICKOFF_TIGHT_MIN)
-    if not cands:
-        wide = candidates(row, games, KICKOFF_WIDE_MIN)
-        if len(wide) == 1:
-            best = wide[0]
-            return best['game'], {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
-                                  'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
-                                  'matched_by': 'widened_window',
-                                  'kickoff_delta_minutes': best['delta_minutes'],
-                                  'resolved_by': 'names_at_kickoff'}
-        if len(wide) > 1:
-            return None, {'state': TIE_UNRESOLVED,
-                          'reason': 'two games inside the wide window match equally well',
-                          'tie': [{'game_365_id': c['game'].get('id'), 'score': c['score'],
-                                   'comp': c['comp'], 'delta_minutes': c['delta_minutes']} for c in wide[:4]]}
-        return None, {'state': NOT_FOUND, 'reason': 'no game at that kickoff with both names matching'}
-    if not cands:
-        return None, {'state': NOT_FOUND, 'reason': 'no game at that kickoff with both names matching'}
-    best = cands[0]
-    decision = {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
-                'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
-                'matched_by': 'tight_window', 'kickoff_delta_minutes': best['delta_minutes'],
-                'resolved_by': 'names_at_kickoff'}
-    if len(cands) > 1 and (best['score'] - cands[1]['score']) < NAME_MARGIN:
-        # The names do not separate them, so the competition does - and only when it separates exactly one. A
-        # competition nobody could compare (comp_known False) is not evidence either way.
-        tied = [c for c in cands if (best['score'] - c['score']) < NAME_MARGIN]
-        if len(tied) > 1 and all(c['comp_known'] for c in tied):
-            top = max(c['comp'] for c in tied)
-            winners = [c for c in tied if c['comp'] == top]
-            if len(winners) == 1 and top > 0:
-                best = winners[0]
-                decision.update({'score': best['score'], 'comp': best['comp'],
-                                 'matched_by': 'tight_window',
-                                 'kickoff_delta_minutes': best['delta_minutes'],
-                                 'resolved_by': 'competition_tiebreak'})
-                return best['game'], decision
-        decision.update({'state': TIE_UNRESOLVED, 'reason': 'two games match equally well and the competition does '
-                                                           'not separate them', 'tie': [
-            {'game_365_id': c['game'].get('id'), 'score': c['score'], 'comp': c['comp'],
-             'comp_known': c['comp_known']} for c in tied[:4]]})
-        return None, decision
-    return best['game'], decision
+    if cands:
+        best = cands[0]
+        decision = {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
+                    'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
+                    'matched_by': 'exact_window', 'kickoff_delta_minutes': best['delta_minutes'],
+                    'resolved_by': 'names_at_kickoff'}
+        if len(cands) > 1 and (best['score'] - cands[1]['score']) < NAME_MARGIN:
+            tied = [c for c in cands if (best['score'] - c['score']) < NAME_MARGIN]
+            if len(tied) > 1 and all(c['comp_known'] for c in tied):
+                top = max(c['comp'] for c in tied)
+                winners = [c for c in tied if c['comp'] == top]
+                if len(winners) == 1 and top > 0:
+                    best = winners[0]
+                    decision.update({'score': best['score'], 'comp': best['comp'],
+                                     'kickoff_delta_minutes': best['delta_minutes'],
+                                     'resolved_by': 'competition_tiebreak'})
+                    return gate(best['game'], decision)
+            decision.update({'state': TIE_UNRESOLVED, 'reason': 'two games match equally well and the competition '
+                                                               'does not separate them', 'tie': [
+                {'game_365_id': c['game'].get('id'), 'score': c['score'], 'comp': c['comp'],
+                 'comp_known': c['comp_known']} for c in tied[:4]]})
+            return None, decision
+        return gate(best['game'], decision)
+
+    wide = candidates(row, games, KICKOFF_WIDE_MIN)
+    if len(wide) == 1:
+        best = wide[0]
+        return gate(best['game'], {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
+                                   'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
+                                   'matched_by': 'widened_day', 'resolved_by': 'window_45',
+                                   'kickoff_delta_minutes': best['delta_minutes']})
+    if len(wide) > 1:
+        return None, {'state': TIE_UNRESOLVED,
+                      'reason': 'two games inside the wide window match equally well',
+                      'tie': [{'game_365_id': c['game'].get('id'), 'score': c['score'],
+                               'comp': c['comp'], 'delta_minutes': c['delta_minutes']} for c in wide[:4]]}
+
+    day = same_day_candidates(row, games)
+    if len(day) == 1:
+        best = day[0]
+        return gate(best['game'], {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
+                                   'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
+                                   'matched_by': 'widened_day', 'resolved_by': 'same_cairo_day',
+                                   'kickoff_delta_minutes': best['delta_minutes']})
+    if len(day) > 1:
+        return None, {'state': TIE_UNRESOLVED, 'reason': 'two games on the same Cairo day match equally well',
+                      'tie': [{'game_365_id': c['game'].get('id'), 'score': c['score'],
+                               'delta_minutes': c['delta_minutes']} for c in day[:4]]}
+
+    one = one_side_at_kickoff(row, games)
+    if len(one) == 1:
+        best = one[0]
+        if index is not None:
+            agree, reason, note = competitions_agree(row.get('competition_ar'),
+                                                     best['game'].get('competitionDisplayName'), index)
+            if not agree:
+                return None, {'state': 'competition_refused',
+                              'reason': 'one side at the kickoff, but the competition does not agree: %s' % reason,
+                              'matched_by': 'one_side_at_kickoff', 'matched_side': best['side']}
+        return best['game'], {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
+                              'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
+                              'matched_by': 'one_side_at_kickoff', 'matched_side': best['side'],
+                              'other_side_score': best['other_side_score'],
+                              'kickoff_delta_minutes': best['delta_minutes'],
+                              'resolved_by': 'one_name_at_kickoff'}
+    if len(one) > 1:
+        return None, {'state': TIE_UNRESOLVED, 'reason': 'more than one game matches one side at that kickoff',
+                      'tie': [{'game_365_id': c['game'].get('id'), 'score': c['score'],
+                               'side': c['side']} for c in one[:4]]}
+    return None, {'state': NOT_FOUND, 'reason': 'no game at that kickoff with both names matching'}
+

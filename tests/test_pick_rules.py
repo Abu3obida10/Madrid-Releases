@@ -1,0 +1,104 @@
+"""The four rules, each one exercised on its own.
+
+On the 2026-12-08 sample every resolution came through `exact_window`, so the wider rules have no real sample:
+these are the only evidence they work, and each test pins the fence that keeps the rule from matching anything.
+"""
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import fixture_match as F  # noqa: E402
+
+INDEX = F.competition_index()
+
+
+def row(**kw):
+    r = {'match_key': '2026-12-08|18:00|ys:1|ys:2', 'home_ar': 'ريال مدريد', 'away_ar': 'برشلونة',
+         'competition_ar': 'الدوري الإسباني'}
+    r.update(kw)
+    return r
+
+
+def game(gid, home, away, start, comp='الدوري الإسباني'):
+    return {'id': gid, 'startTime': start, 'competitionDisplayName': comp,
+            'homeCompetitor': {'name': home}, 'awayCompetitor': {'name': away}}
+
+
+class TheWideWindowIsOneStepInsideTheWidenedDay(unittest.TestCase):
+    def test_one_game_inside_forty_five_minutes_is_the_same_game_and_carries_the_difference(self):
+        g, d = F.pick(row(), [game(7, 'ريال مدريد', 'برشلونة', '2026-12-08T18:30:00Z')], INDEX)
+        self.assertEqual(g['id'], 7)
+        self.assertEqual(d['matched_by'], 'widened_day')
+        self.assertEqual(d['resolved_by'], 'window_45')
+        self.assertEqual(d['kickoff_delta_minutes'], 30.0)
+
+    def test_two_games_inside_the_wide_window_are_a_refusal_not_a_pick(self):
+        games = [game(7, 'ريال مدريد', 'برشلونة', '2026-12-08T18:30:00Z'),
+                 game(8, 'ريال مدريد', 'برشلونة', '2026-12-08T18:20:00Z')]
+        g, d = F.pick(row(), games, INDEX)
+        self.assertIsNone(g)
+        self.assertEqual(d['state'], F.TIE_UNRESOLVED)
+
+
+class TheCairoDayIsTheOtherStep(unittest.TestCase):
+    def test_one_strong_game_two_hours_later_on_the_same_day_is_the_same_fixture(self):
+        """A kickoff moves by hours when a source reads a local time as UTC; the day does not move with it."""
+        g, d = F.pick(row(), [game(9, 'ريال مدريد', 'برشلونة', '2026-12-08T20:00:00Z')], INDEX)
+        self.assertEqual(g['id'], 9)
+        self.assertEqual(d['resolved_by'], 'same_cairo_day')
+        self.assertEqual(d['kickoff_delta_minutes'], 120.0)
+
+    def test_a_game_past_cairo_midnight_is_another_day_even_if_utc_says_same_day(self):
+        """22:00Z on the 8th is 00:00 on the 9th in Cairo, and the owner's day is the one that decides."""
+        g, d = F.pick(row(), [game(19, 'ريال مدريد', 'برشلونة', '2026-12-08T22:00:00Z')], INDEX)
+        self.assertIsNone(g)
+
+    def test_a_game_on_another_day_is_not_this_fixture(self):
+        g, d = F.pick(row(), [game(10, 'ريال مدريد', 'برشلونة', '2026-12-09T18:00:00Z')], INDEX)
+        self.assertIsNone(g)
+        self.assertEqual(d['state'], F.NOT_FOUND)
+
+
+class OneSideAtTheKickoffIsFenced(unittest.TestCase):
+    def test_one_recognised_side_at_the_same_minute_resolves_and_says_which_side(self):
+        g, d = F.pick(row(), [game(11, 'ريال مدريد', 'فريق مجهول تماما', '2026-12-08T18:00:00Z')], INDEX)
+        self.assertEqual(g['id'], 11)
+        self.assertEqual(d['matched_by'], 'one_side_at_kickoff')
+        self.assertEqual(d['matched_side'], 'home')
+
+    def test_the_same_one_sided_game_is_refused_when_the_competition_disagrees(self):
+        g, d = F.pick(row(), [game(12, 'ريال مدريد', 'فريق مجهول تماما', '2026-12-08T18:00:00Z',
+                                   comp='الدوري الإيطالي')], INDEX)
+        self.assertIsNone(g)
+        self.assertEqual(d['state'], 'competition_refused')
+
+    def test_a_minute_later_one_side_alone_is_not_enough(self):
+        g, d = F.pick(row(), [game(13, 'ريال مدريد', 'فريق مجهول تماما', '2026-12-08T18:01:00Z')], INDEX)
+        self.assertIsNone(g)
+
+
+class TheCompetitionGateIsARefusal(unittest.TestCase):
+    def test_a_game_in_another_competition_is_refused_even_when_both_names_agree(self):
+        g, d = F.pick(row(), [game(14, 'ريال مدريد', 'برشلونة', '2026-12-08T18:00:00Z',
+                                   comp='الدوري الإيطالي')], INDEX)
+        self.assertIsNone(g)
+        self.assertEqual(d['state'], 'competition_refused')
+
+    def test_two_labels_of_one_competition_resolve_and_record_it(self):
+        g, d = F.pick(row(competition_ar='دوري الدرجة الأولى الإنجليزي',
+                          home_ar='ليستر سيتي', away_ar='بلاكبيرن'),
+                      [game(15, 'ليستر سيتي', 'بلاكبيرن', '2026-12-08T18:00:00Z', comp='تشامبيونشيب')], INDEX)
+        self.assertEqual(g['id'], 15)
+        self.assertEqual(d['competition_label_resolved'],
+                         {'ours': 'دوري الدرجة الأولى الإنجليزي', 'theirs': 'تشامبيونشيب'})
+
+    def test_without_the_registry_no_gate_is_applied(self):
+        g, d = F.pick(row(), [game(16, 'ريال مدريد', 'برشلونة', '2026-12-08T18:00:00Z',
+                                   comp='الدوري الإيطالي')], None)
+        self.assertEqual(g['id'], 16)
+
+
+if __name__ == '__main__':
+    unittest.main()

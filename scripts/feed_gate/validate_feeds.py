@@ -511,6 +511,9 @@ FAILING_CHECKS = frozenset({
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
 REPORTING_CHECKS = frozenset({
+    # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
+    # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
+    "field_rewrite_skipped",
     "baseline_not_committed", "baseline_without_reason", "details_index_behind_centre",
     "app_channel_with_frequency", "channel_entry_no_id", "channel_entry_no_platform",
     "channel_entry_no_platform_tv", "channel_id_drift", "channel_no_sourced_transponder",
@@ -3511,6 +3514,31 @@ def md_row_snapshot(row):
             "conflicts": md_conflict_count(row)}
 
 
+def md_value_standing(directory, row, path):
+    """Whether the published per-match document still carries a value at `path`.
+
+    Owner 2026-12-09 (parent): 32 fields were reported as lost from fixtures inside the live window while all 32
+    values were standing in the published file. The build had declined to restate them this cycle and recorded that
+    in `stopped`, which is exactly what the stop mechanism is for - "the last published version stands". A report
+    that calls that a loss is a guard crying about a healthy row, and a guard nobody believes is worse than none. A
+    stop counts as a loss only when the value is not there.
+    """
+    rel = row.get("file")
+    if not rel:
+        return False
+    try:
+        with open(os.path.join(directory, rel), encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    cur = doc
+    for part in path.split("."):
+        if not isinstance(cur, dict) or part not in cur:
+            return False
+        cur = cur[part]
+    return cur not in (None, "", [], {})
+
+
 def compare_match_details(directory, now):
     """Compare the served details index against the newest data/match_details_baseline_*.json.
 
@@ -3577,6 +3605,7 @@ def compare_match_details(directory, now):
 
     base_rows = base.get("rows") if isinstance(base.get("rows"), dict) else {}
     down, up, missing, conflicts_up, key_mismatch = {}, {}, [], [], []
+    rewrite_skipped = {}
     no_probed, unknown_km = 0, 0
 
     def named(key, row):
@@ -3610,7 +3639,11 @@ def compare_match_details(directory, now):
                 up.setdefault(field, []).append(info)
         was_stopped, now_stopped = set(md_stopped(base_row)), set(md_stopped(row))
         for path in sorted(now_stopped - was_stopped):
-            down.setdefault(path, []).append(info)
+            # A field the build declined to restate is a loss only when the published value is gone with it.
+            if md_value_standing(directory, row, path):
+                rewrite_skipped.setdefault(path, []).append(info)
+            else:
+                down.setdefault(path, []).append(info)
         for path in sorted(was_stopped - now_stopped):
             up.setdefault(path, []).append(info)
         if base_row.get("file") and not row.get("file"):
@@ -3651,7 +3684,7 @@ def compare_match_details(directory, now):
             conflicts_up.append({"key": key, "fixture": info["fixture"],
                                  "from": was_conflicts, "to": now_conflicts})
 
-    block["down"], block["up"] = down, up
+    block["down"], block["up"], block["rewrite_skipped"] = down, up, rewrite_skipped
     block["missing_entries"] = missing
     block["new_entries"] = sorted(k for k in matches if k not in base_rows)
     block["conflicts_up"] = conflicts_up
@@ -4426,6 +4459,19 @@ def main(argv=None):
                               "detail": "a field left a fixture inside the live window: " + _live,
                               "text": "match_details/index.json: live_fixture_field_dropped - %d (%s)"
                                       % (len(md_live_drops), _live)})
+    md_skipped = [item for field in sorted(md_block.get("rewrite_skipped") or {})
+                  for item in md_block["rewrite_skipped"][field] if item.get("window") == "live"]
+    if md_skipped:
+        _kept = "; ".join("%s kept %s (kickoff %s)" % ((i.get("fixture") or i.get("key")), f,
+                                                       i.get("kickoff_utc") or "unknown")
+                          for f in sorted(md_block.get("rewrite_skipped") or {})
+                          for i in md_block["rewrite_skipped"][f] if i.get("window") == "live")[:MD_MAX_NAMED * 40]
+        reason_fields.append({"file": "match_details/index.json", "check": "field_rewrite_skipped",
+                              "count": len(md_skipped), "blocking": False,
+                              "detail": "the build declined to restate a field this cycle and the published value "
+                                        "stands: " + _kept,
+                              "text": "match_details/index.json: field_rewrite_skipped - %d (%s)"
+                                      % (len(md_skipped), _kept)})
     # A run that checked part of the tree, or skipped the network checks, has not passed every check, so it
     # cannot become the reference: a baseline is the state a full run vouched for.
     md_write_blocked = ("the run checked only part of the tree (--only)" if a.only else

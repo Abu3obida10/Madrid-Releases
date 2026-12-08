@@ -118,6 +118,54 @@ class ALiveFixtureLosingAFieldFails(unittest.TestCase):
             self.assertEqual(baselines(tmp), ['match_details_baseline_2026-12-07.json'])
 
 
+class AStopWithTheValueStillStandingIsNotALoss(unittest.TestCase):
+    """Owner 2026-12-09 (parent): 32 of 32 reported drops had their value standing in the published file.
+
+    The build declined to restate the field this cycle and recorded that in `stopped`; the last published version
+    stands. That is the stop mechanism working, and a report that calls it a loss teaches everyone to ignore the
+    report. It counts as a loss only when the value is not in the file, and the stops get their own counter.
+    """
+
+    def _row_with_standing_value(self, tmp, stopped_field='venue.capacity', doc=None):
+        key = '2026-12-08|20:00|ys:8654|ys:8549'
+        kickoff = NOW + dt.timedelta(hours=2)
+        build(tmp, {key: served_row(kickoff, stopped={'fields': [stopped_field]})},
+              {key: baseline_row(kickoff)})
+        if doc is not None:
+            with open(os.path.join(tmp, 'match_details', 'a.json'), 'w', encoding='utf-8') as fh:
+                json.dump(doc, fh, ensure_ascii=False)
+        return key, kickoff
+
+    def test_a_standing_value_is_not_a_drop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._row_with_standing_value(tmp, doc={'venue': {'capacity': 5000}})
+            block, lines = V.compare_match_details(tmp, NOW)
+            self.assertNotIn('venue.capacity', block['down'])
+            self.assertEqual([e['window'] for e in block['rewrite_skipped']['venue.capacity']], ['live'])
+            self.assertFalse(any('lost venue.capacity' in x for x in lines), lines)
+            rc, health = gate(tmp)
+            self.assertEqual(rc, 0)
+            self.assertFalse([r for r in health['reason_fields'] if r['check'] == 'live_fixture_field_dropped'])
+            skipped = [r for r in health['reason_fields'] if r['check'] == 'field_rewrite_skipped']
+            self.assertEqual(len(skipped), 1)
+            self.assertEqual(skipped[0]['count'], 1)
+            self.assertFalse(skipped[0]['blocking'])
+            self.assertIn('published value stands', skipped[0]['detail'])
+
+    def test_a_null_value_is_a_drop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._row_with_standing_value(tmp, doc={'venue': {'capacity': None}})
+            block, _lines = V.compare_match_details(tmp, NOW)
+            self.assertEqual([e['window'] for e in block['down']['venue.capacity']], ['live'])
+            self.assertNotIn('venue.capacity', block['rewrite_skipped'])
+
+    def test_a_missing_file_is_a_drop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._row_with_standing_value(tmp, doc=None)
+            block, _lines = V.compare_match_details(tmp, NOW)
+            self.assertEqual([e['window'] for e in block['down']['venue.capacity']], ['live'])
+
+
 class TheSameDropOnAFinishedFixtureOnlyWarns(unittest.TestCase):
     def test_it_is_named_and_the_run_stays_green(self):
         with tempfile.TemporaryDirectory() as tmp:

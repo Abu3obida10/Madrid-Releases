@@ -635,6 +635,48 @@ def read_allowed(ko_dt, horizon_past, horizon_future, backfill_ok, has_stats):
     return bool(backfill_ok) and not has_stats
 
 
+def drop_stats_on_unplayed(rows, now_dt):
+    """Take a stats block off a fixture that has not been played yet.
+
+    Owner 2026-12-08 (parent 15:00): the served file carried a `verified` possession block for
+    2027-01-07|20:00|ys:10260|ys:10261 - Manchester United x Newcastle, a fixture a month away - with two
+    sources cited, both read on 2026-12-04. The numbers were real; they were the 2026-12-02 meeting's, and
+    `twin_of` had moved that row onto the January key by team names alone. A stats block is a statement about a
+    match that has been played: on a row whose kickoff has not arrived it cannot be true of that row, whatever
+    the sources say. Nothing is deleted silently - the block moves to `stats_dropped_unplayed` with the urls it
+    cited and the reason, and the row stops saying `finished`.
+    """
+    dropped = []
+    for m in rows:
+        if not m.get('stats'):
+            continue
+        ko = m.get('kickoff_utc') or ''
+        try:
+            ko_dt = datetime.datetime.strptime(ko, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+        except Exception:
+            ko_dt = None
+        if ko_dt is not None and ko_dt <= now_dt:
+            continue
+        cited = []
+        for st in m['stats']:
+            for src in (st.get('sources') or []):
+                u = src.get('url')
+                if u and u not in cited:
+                    cited.append(u)
+        m['stats_dropped_unplayed'] = {
+            'kickoff_utc': ko,
+            'reason': ('the fixture has not been played, so a stats block on this row cannot be a statement about '
+                       'it; the numbers it carried were read for another meeting of the same two teams'),
+            'cited_urls': cited[:8],
+            'dropped_at': NOW,
+        }
+        m.pop('stats', None)
+        if m.get('state') == 'finished':
+            m['state'] = 'not_played'
+        dropped.append(m.get('match_key') or '')
+    return dropped
+
+
 def main():
     live_path = os.path.join(ROOT, 'match_live.json')
     out_path = os.path.join(ROOT, 'match_stats.json')
@@ -679,6 +721,14 @@ def main():
     except Exception as e:
         print('WARN fotmob_id_fixes.json unreadable (%s): verified ids not applied' % e)
     applied, conflicts = [], []
+    resolver_ids = {}
+    try:
+        _rid = json.load(open(os.path.join(ROOT, 'data', 'fotmob_match_ids.json'), encoding='utf-8'))
+        resolver_ids = _rid.get('ids') or {}
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        print('WARN fotmob_match_ids.json unreadable (%s): resolver ids not applied' % e)
     # 2026-12-08 (owner 01:47 EET): six finished fixtures from 2026-12-01/02 were never read by any
     # source - their kickoff left this file's three-day window before anything read them, and their
     # FotMob ids 404 - so the details screen would draw an empty stats tab on a match that finished.
@@ -727,6 +777,12 @@ def main():
         if h and a:
             hits = [ck for ck, cm in channels.items()
                     if h in json.dumps(cm, ensure_ascii=False) and a in json.dumps(cm, ensure_ascii=False)]
+            # Owner 2026-12-08 (parent 15:00): a name-only hit is not a fixture. The 2026-12-02 Manchester
+            # United x Newcastle row was rekeyed onto 2027-01-07|20:00 by these two names alone, and carried a
+            # verified possession block onto a fixture a month away. Two teams meet more than once, so a hit
+            # only counts when it falls on the row's own date; a row with no other twin stays where it is.
+            _row_date = str(ko or k or '')[:10]
+            hits = [ck for ck in hits if str(ck).split('|')[0] == _row_date]
             if len(hits) == 1:
                 return hits[0]
         return None
@@ -775,7 +831,30 @@ def main():
     horizon_past = NOW_DT - datetime.timedelta(days=3)
     horizon_future = NOW_DT + datetime.timedelta(hours=6)
     wanted = []
-    for r in live.get('rows') or []:
+    # Owner 2026-12-08 (parent 15:20): a fixture that has left match_live.json is still a row in this file, and
+    # the stats_backfill list could not reach it: the loop below is the only place a read happens, and it walked
+    # live rows only. 14 of the 43 finished fixtures carrying a verified FotMob match id are in exactly that
+    # state - the list bought nothing for them. A carried row is offered to the loop only when it has no stats
+    # and a backfill entry exists for it, so the list stays closed and no old match is picked up by this path.
+    live_rows = list(live.get('rows') or [])
+    _live_keys = set(r.get('match_key') for r in live_rows if r.get('match_key'))
+    carried_offered = []
+    for _ck in sorted(have):
+        if _ck in _live_keys or not backfill.get(_ck):
+            continue
+        _crow = have.get(_ck) or {}
+        if _crow.get('stats') or _crow.get('state') == 'id_unverified':
+            continue
+        live_rows.append({'match_key': _ck,
+                          'kickoff_utc': _crow.get('kickoff_utc'),
+                          'home_ar': _crow.get('home_name_ar'),
+                          'away_ar': _crow.get('away_name_ar'),
+                          'status': 'finished',
+                          'carried_from': 'match_stats.json (left match_live.json)'})
+        carried_offered.append(_ck)
+    if carried_offered:
+        print('CARRIED_OFFERED %d: %s' % (len(carried_offered), ', '.join(carried_offered[:6])))
+    for r in live_rows:
         key = r.get('match_key')
         if not key:
             continue
@@ -798,6 +877,7 @@ def main():
         old = have.get(key) or {}
         fix = fixes.get(key) or fixes.get(key_raw)
         from_fix = False
+        from_resolver = False
         if fix and str(fix.get('kickoff_utc') or '')[:16] not in ('', (channels.get(key) or {}).get('kickoff_utc', ko or '')[:16]):
             # the id was proven for another kickoff: the row's own schedule disagrees with the fixture
             # it was resolved against, so the id does not belong on this row
@@ -813,6 +893,19 @@ def main():
                 mid = new_id
             else:
                 conflicts.append((key, str(mid), new_id))
+        # Owner 2026-12-08 (parent 14:59): 43 finished fixtures had a verified FotMob match id in
+        # data/fotmob_match_ids.json and this file never looked at it - `mid` came from the channel row's
+        # ys_match_id and from the previous row only - so they sat on `no_fotmob_id` with the page one lookup
+        # away. The resolver's id is used only when the row has none, only when its status is `verified`, and
+        # only when the kickoff it was proved against is this row's own kickoff: an id proved for another
+        # kickoff is the trap, not the fix.
+        if not str(mid or '').strip():
+            _res = resolver_ids.get(key) or resolver_ids.get(key_raw) or {}
+            _res_ko = str(_res.get('fixture_kickoff_utc') or '')[:16]
+            if (_res.get('status') == 'verified' and str(_res.get('fotmob_id') or '').isdigit()
+                    and _res_ko and _res_ko == str(ko or '')[:16]):
+                mid = str(_res['fotmob_id'])
+                from_resolver = True
         entry = {
             'match_key': key,
             'kickoff_utc': ko or old.get('kickoff_utc'),
@@ -820,8 +913,9 @@ def main():
             'away_name_ar': r.get('away_ar') or old.get('away_name_ar'),
             'fotmob_match_id': mid or None,
             'coverage_window': ('past' if (ko_dt and ko_dt < NOW_DT) else 'future'),
-            'fotmob_id_source': ('verified_fix' if from_fix
-                                 else (old.get('fotmob_id_source') or ('ys_id_same_numbering' if mid else None))),
+            'fotmob_id_source': ('resolver_verified' if from_resolver else
+                                 ('verified_fix' if from_fix
+                                  else (old.get('fotmob_id_source') or ('ys_id_same_numbering' if mid else None)))),
             'state': old.get('state') or 'not_read',
         }
         if key != key_raw:
@@ -1243,12 +1337,17 @@ def main():
     for line in conflicts:
         print('IDS_CONFLICT %s | keeps %s | fix proposed %s' % line)
     # a field that covers fewer rows after a run means this build dropped something: publish nothing
+    unplayed_dropped = drop_stats_on_unplayed(list(kept.values()), NOW_DT)
+    if unplayed_dropped:
+        print('STATS_DROPPED_UNPLAYED %d: %s'
+              % (len(unplayed_dropped), ', '.join(sorted(unplayed_dropped)[:6])))
     prev_rows = prev.get('matches') or []
     id_unverified_rows = [m for m in kept.values() if m.get('state') == 'id_unverified']
     prev_stats_by_key = {m.get('match_key'): bool(m.get('stats')) for m in prev_rows}
     # a row taken off the wire for a wrong id is an accounted drop, not a shrinking file: the guard compares
     # against what the file carried plus what this build deliberately withdrew, and prints the number.
-    withdrawn_stats = sum(1 for m in id_unverified_rows if prev_stats_by_key.get(m.get('match_key')))
+    withdrawn_stats = (sum(1 for m in id_unverified_rows if prev_stats_by_key.get(m.get('match_key')))
+                       + len(unplayed_dropped))
     before_ids = sum(1 for m in prev_rows if m.get('fotmob_match_id'))
     after_ids = sum(1 for m in kept.values() if m.get('fotmob_match_id'))
     before_stats = sum(1 for m in prev_rows if m.get('stats'))

@@ -4,6 +4,7 @@ The point of these is the contract the details page depends on: a row that canno
 key/label/home/away makes StatsReader draw no stats at all, and a value shape that changes
 between runs would make the page flicker. Everything here is pure functions.
 """
+import datetime
 import os
 import sys
 import unittest
@@ -165,3 +166,34 @@ class OneTypePerKey(unittest.TestCase):
     def test_a_key_with_no_time_is_recognised(self):
         self.assertTrue(bms.key_has_time('2026-12-08|15:00|had607ef5|h7070a0d7'))
         self.assertFalse(bms.key_has_time('2026-12-08|NA|had607ef5|h7070a0d7'))
+
+
+class UnplayedStats(unittest.TestCase):
+    """A stats block is a statement about a match that has been played.
+
+    Owner 2026-12-08 (parent 15:00): the served file carried a `verified` possession block for a fixture a month
+    away, because the row had been rekeyed onto another meeting of the same two teams. These two cases are the
+    rule: unplayed drops and records, played keeps.
+    """
+
+    NOW = datetime.datetime(2026, 12, 8, 13, 5, tzinfo=datetime.timezone.utc)
+
+    def test_a_stats_block_on_an_unplayed_fixture_is_dropped_and_recorded(self):
+        row = {'match_key': '2027-01-07|20:00|ys:10260|ys:10261', 'kickoff_utc': '2027-01-07T20:00:00Z',
+               'state': 'finished',
+               'stats': [{'key': 'possession', 'home': 40, 'away': 60,
+                          'sources': [{'source': 'FotMob', 'url': 'https://www.fotmob.com/match/5795543',
+                                       'read_at_utc': '2026-12-04T07:07:38Z'}]}]}
+        dropped = bms.drop_stats_on_unplayed([row], self.NOW)
+        self.assertEqual(dropped, ['2027-01-07|20:00|ys:10260|ys:10261'])
+        self.assertNotIn('stats', row)
+        self.assertEqual(row['state'], 'not_played')
+        self.assertEqual(row['stats_dropped_unplayed']['cited_urls'], ['https://www.fotmob.com/match/5795543'])
+        self.assertIn('has not been played', row['stats_dropped_unplayed']['reason'])
+
+    def test_a_played_fixture_keeps_its_stats(self):
+        row = {'match_key': '2026-12-02|20:15|ys:1|ys:2', 'kickoff_utc': '2026-12-02T20:15:00Z',
+               'stats': [{'key': 'possession', 'home': 40, 'away': 60}]}
+        self.assertEqual(bms.drop_stats_on_unplayed([row], self.NOW), [])
+        self.assertIn('stats', row)
+        self.assertNotIn('stats_dropped_unplayed', row)

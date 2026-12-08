@@ -71,6 +71,10 @@ S_EVENTS = 'match_events.json'
 S_H2H = 'match_h2h.json'
 S_REF_TABLE = 'data/referee_names_ar.json (curated referee Arabic table)'
 S_365 = '365scores game endpoint'
+S_CLUB_PROFILE = 'club_profile/index.json (FotMob team page)'
+S_TEAM_PAGE = 'team_blocks/<team id>.json (FotMob team page)'
+S_CRESTS = 'team_crests.json (ysscores crest table)'
+S_PLAYER_NAMES = 'player_names_ar.json (curated Arabic player names)'
 G365_FILE = 'data/fixture_365_ids.json'
 G365_CACHE = '.365_cache'
 # Owner 2026-12-08 (parent): the id maps are a cache the build fills, not a source a person edits. The resolver's
@@ -1856,7 +1860,8 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
                           'no_team_id', 'no_team_page', 'team_page_without_form')
 
 
-HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
+HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
+              'teams', 'players')
 
 
 def block_witness(value):
@@ -2077,7 +2082,8 @@ def reconcile_probed_reasons(doc, row_probed):
     return fixed
 
 
-COVERAGE_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
+COVERAGE_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
+                   'teams', 'players')
 
 
 def coverage_from_has(has, absent=None, sources=None, not_read=None):
@@ -2322,6 +2328,154 @@ def first_read_attempt(rec, g365, fotmob_map, mk, game_reader=None, page_reader=
     return {'reads': reads, 'page': page}
 
 
+
+def team_page_for(tid, club_profile, team_blocks):
+    """The team page block for a fixture team id, only when the club profile for that same id names one club.
+
+    The club profile is keyed by the id the fixture row itself carries (`home_team_id`, its own note says so);
+    the team page block is keyed by the source's team id. Measured on the 1063 centre rows: the two exist
+    together for 1463 sides and agree on the club's Latin name on 1463 of them, and a team page never exists
+    without a club profile. This refuses the block where they disagree - a team page filed under another club's
+    id would put that club's stars and table on this screen, which is worse than an empty block.
+    """
+    tid = str(tid or '')
+    tb = (team_blocks or {}).get(tid)
+    if not tb:
+        return None
+    cp_name = ((club_profile or {}).get(tid) or {}).get('name_latin')
+    tb_name = tb.get('name_latin')
+    if not cp_name or not tb_name or not same_name(cp_name, tb_name):
+        return None
+    return tb
+
+
+def team_info_block(side, tid, club_profile, tb, crests):
+    """What a source states about one club, for the info half of the details screen.
+
+    Every value names the page it came from and when that page was read. Nothing is invented and nothing is
+    defaulted: a club with no profile entry and no team page gets no block, and the row says why in `absent`.
+    The club's own ground is deliberately NOT here - `venue` on the same document is the ground this match is
+    played at, which is a different fact and can be a different stadium (club_profile/index.json says so).
+    """
+    tid = str(tid or '')
+    cp = club_profile.get(tid) or {}
+    tb = tb or {}
+    out, prov = {}, {}
+    read = cp.get('read') or {}
+
+    def put(key, value, source, url, when):
+        if value in (None, '', [], {}):
+            return
+        out[key] = value
+        prov[key] = pv(source, url, when)
+
+    put('name_latin', cp.get('name_latin'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
+    put('country_code', cp.get('country_code'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
+    put('city', cp.get('city'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
+    put('colour', cp.get('colour'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
+    put('season', cp.get('season'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
+    lg = cp.get('league') or {}
+    if lg.get('name_latin'):
+        league = {}
+        for k in ('id', 'name_latin'):
+            if lg.get(k) is not None:
+                league[k] = lg[k]
+        put('league', league, S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
+    # the team page's own numbers: its season row, its scoring rate and its next fixture
+    tb_url, tb_read = tb.get('source_url'), tb.get('read_at_utc')
+    tbl = tb.get('table') or {}
+    if tbl:
+        row = {}
+        for k in ('position', 'points', 'played'):
+            if tbl.get(k) is not None:
+                row[k] = tbl[k]
+        put('table', row, S_TEAM_PAGE, tb_url, tb_read)
+    ss = tb.get('season_stats') or {}
+    if ss:
+        rate = {}
+        for k in ('goals_per_match', 'conceded_per_match', 'clean_sheets', 'yellow_cards', 'red_cards'):
+            if ss.get(k) is not None:
+                rate[k] = ss[k]
+        put('season_stats', rate, S_TEAM_PAGE, tb_url, tb_read)
+    sq = tb.get('squad') or {}
+    if sq:
+        squad = {}
+        for k in ('count', 'avg_age', 'market_value_total'):
+            if sq.get(k) is not None:
+                squad[k] = sq[k]
+        put('squad', squad, S_TEAM_PAGE, tb_url, tb_read)
+    nm = tb.get('next_match') or {}
+    if nm.get('date'):
+        nxt = {}
+        for k in ('date', 'competition', 'home', 'away', 'is_home', 'match_url'):
+            if nm.get(k) not in (None, ''):
+                nxt[k] = nm[k]
+        put('next_match', nxt, S_TEAM_PAGE, tb_url, tb_read)
+    crest = crests.get(tid) or {}
+    if crest.get('crest'):
+        put('crest', crest['crest'], S_CRESTS, crest.get('source_url'), crest.get('read_at_utc'))
+    if not out:
+        return None
+    out['provenance'] = prov
+    return out
+
+
+def player_entry(p, names, tb):
+    """One player: his Arabic name only when a source states it, his numbers only when the page carries them."""
+    pid = str(p.get('player_id') or '')
+    e = {}
+    exact, by_norm = names if isinstance(names, tuple) else (names or {}, {})
+    latin = str(p.get('name_latin') or '')
+    cur = exact.get(latin) or by_norm.get(norm(latin))
+    cur_ar = None
+    if isinstance(cur, dict):
+        cur_ar = cur.get('ar') or cur.get('name_ar')
+    elif isinstance(cur, str):
+        cur_ar = cur
+    if cur_ar:
+        e['name_ar'] = cur_ar
+        e['name_ar_source'] = 'source'
+        e['name_ar_source_url'] = (cur.get('source_url') if isinstance(cur, dict) else None) or None
+    elif p.get('name_ar') and p.get('name_ar_source') == 'curated':
+        e['name_ar'] = p['name_ar']
+        e['name_ar_source'] = 'curated'
+    elif p.get('name_ar'):
+        # a rule-built spelling is never shown as the name (the same rule the referee and coach blocks follow)
+        e['name_ar_generated'] = p['name_ar']
+        e['name_ar_absent'] = 'not_published'
+    for k in ('name_latin', 'shirt_number', 'position', 'photo', 'country'):
+        if p.get(k) not in (None, '', []):
+            e[k] = p[k]
+    if pid:
+        e['player_id'] = p.get('player_id')
+    nums = {}
+    for k in ('goals', 'assists', 'contributions', 'rating', 'appearances'):
+        if p.get(k) is not None:
+            nums[k] = p[k]
+    if nums:
+        e['numbers'] = nums
+    e['source'] = S_TEAM_PAGE
+    e['source_url'] = p.get('source_url') or tb.get('source_url')
+    e['read_at_utc'] = tb.get('read_at_utc')
+    return e
+
+
+def players_block(side, tb, names):
+    """The team page's own stars, with the numbers that page states for each of them.
+
+    Why the team page and not the fixture: the stars and their season numbers belong to the club and exist for a
+    fixture that has not kicked off, which is when the screen is most looked at. The lineup half (who starts) is
+    the lineup lane's file and is not repeated here.
+    """
+    tb = tb or {}
+    stars = [p for p in (tb.get('stars') or []) if p.get('name_latin')]
+    if not stars:
+        return None
+    out = [player_entry(p, names, tb) for p in stars[:3]]
+    return {'stars': out, 'source': S_TEAM_PAGE, 'source_url': tb.get('source_url'),
+            'read_at_utc': tb.get('read_at_utc')}
+
+
 def main():
     write = '--write' in sys.argv
     limit = None
@@ -2390,6 +2544,18 @@ def main():
         b = load(meta.get('file') or os.path.join('team_blocks', '%s.json' % tid))
         if b:
             team_blocks[str(tid)] = b
+    club_profile = (load('club_profile/index.json') or {}).get('teams') or {}
+    team_crests = {}
+    for _c in (load('team_crests.json') or {}).get('teams') or []:
+        if _c.get('ys_team_id') is not None:
+            team_crests[str(_c['ys_team_id'])] = _c
+    _pn = (load('player_names_ar.json') or {}).get('names') or {}
+    _pn_norm = {}
+    for _k, _v in _pn.items():
+        _n = norm(_k)
+        if _n:
+            _pn_norm.setdefault(_n, []).append(_v)
+    player_names_ar = (_pn, {k: v[0] for k, v in _pn_norm.items() if len(v) == 1})
     lineups = {}
     ldir = os.path.join(ROOT, 'lineups')
     if os.path.isdir(ldir):
@@ -2735,6 +2901,16 @@ def main():
                                        'rule': 'one goal reported by two feeds is one goal; a cluster counts as '
                                                'the most any single feed reported in it'}
 
+        # ---- teams and players: the info half of the screen (owner 2026-12-08, this lane)
+        for side, tid in (('home', rec.get('home_team_id')), ('away', rec.get('away_team_id'))):
+            tb = team_page_for(tid, club_profile, team_blocks)
+            info = team_info_block(side, tid, club_profile, tb, team_crests)
+            if info:
+                doc.setdefault('teams', {})[side] = info
+            pb = players_block(side, tb, player_names_ar)
+            if pb:
+                doc.setdefault('players', {})[side] = pb
+
         # ---- absence, with the reason the source that owns the field can give
         # Owner 2026-12-08 (parent): one `probed` flag for the whole fixture let a row say a page had been read
         # when the page that states the field had never been fetched. Each field now answers for its own source.
@@ -2750,8 +2926,15 @@ def main():
             'stats': bool(stats.get(mk) or live.get(mk)),
             'goals': bool(events.get(mk) or live.get(mk) or rec.get('scorers')),
         }
-        field_can = {'coaches': bool(fg or _team_page), 'form': _team_page}
-        for fname in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals'):
+        _tid_h, _tid_a = str(rec.get('home_team_id') or ''), str(rec.get('away_team_id') or '')
+        _cp_h, _cp_a = bool(club_profile.get(_tid_h)), bool(club_profile.get(_tid_a))
+        _tp_h = team_page_for(_tid_h, club_profile, team_blocks)
+        _tp_a = team_page_for(_tid_a, club_profile, team_blocks)
+        field_reads['teams'] = bool(_cp_h or _cp_a)
+        field_reads['players'] = bool(_tp_h or _tp_a)
+        field_can = {'coaches': bool(fg or _team_page), 'form': _team_page,
+                     'teams': bool(_cp_h or _cp_a), 'players': bool(_tp_h or _tp_a)}
+        for fname in HAS_FIELDS:
             pub.setdefault(fname, {'pages_read': 0, 'pages_with': 0})
             if field_reads[fname]:
                 pub[fname]['pages_read'] += 1
@@ -3050,8 +3233,7 @@ def main():
             # match page was thrown away because a different block (stats) could not be restated - and because the
             # published file never gained it, every later build threw it away again. A block this build proved
             # fills a gap the published row has, and never overwrites a value that row already carries.
-            _proved_here = {_f: doc[_f] for _f in
-                            ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
+            _proved_here = {_f: doc[_f] for _f in HAS_FIELDS
                             if doc.get(_f) and not _kept.get(_f)}
             _kept.update(_proved_here)
             # Owner 2026-12-08 (parent): a removal this build did not witness must say so. The stopped row used
@@ -3074,8 +3256,7 @@ def main():
             # published file never gained it, every later build threw it away again. It is not published here
             # (that is a change to what the screen shows and it gets its own patch), but the row now says so
             # instead of calling it a value nobody witnessed leaving.
-            _held_by_stop = {_f: 'held_by_stop' for _f in
-                             ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
+            _held_by_stop = {_f: 'held_by_stop' for _f in HAS_FIELDS
                              if doc.get(_f) and not _kept.get(_f)}
             _absent_eff.update(_held_by_stop)
             _kept['stopped'] = dict(doc.get('stopped') or {},
@@ -3206,7 +3387,12 @@ def main():
         # witnessed, which is the failure it exists for.
         if mark_unwitnessed_goals(_doc) and isinstance(index_rows.get(_mk), dict):
             index_rows[_mk]['goals_witness'] = 'none'
+        # Owner 2026-12-08 (this lane): `_w` was read here and assigned nowhere, so the build died with
+        # NameError on the first document and every cycle since the 13:44 edit was red. The pass writes the
+        # record onto the document (`stats_withheld`) and returns a count, so the record is read from the
+        # document: a row with no stats block and a withheld record is the row this index entry is about.
         _r = index_rows.get(_mk)
+        _w = (_doc.get('stats_withheld') or None) if not _doc.get('stats') else None
         if not _w or not isinstance(_r, dict):
             continue
         _r.setdefault('has', {})['stats'] = False
@@ -3214,8 +3400,7 @@ def main():
         _r['stats_withheld'] = {'cited_ids': _w.get('cited_ids'), 'proven_id': _w.get('proven_id'),
                                 'cited_pages': _w.get('cited_pages'),
                                 'rows_withheld': _w.get('rows_withheld')}
-    counts = {f: sum(1 for r in index_rows.values() if r['has'][f]) for f in
-              ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
+    counts = {f: sum(1 for r in index_rows.values() if (r.get('has') or {}).get(f)) for f in HAS_FIELDS}
     counts['city'] = sum(1 for r in index_rows.values() if r['has_city'])
     # Owner 2026-12-08 (parent 08:33): a stopped row does not carry the key, and reading it with [] crashed the
     # whole build on one row - the guard above never ran because the build died two lines earlier. A stopped row

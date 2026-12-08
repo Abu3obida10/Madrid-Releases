@@ -851,7 +851,8 @@ class CoverageNamesTheSourcesItRead(unittest.TestCase):
         states = b.coverage_states(cov)
         self.assertEqual(states['venue'], 'present')
         self.assertEqual(states['referee'], 'checked_absent')
-        self.assertEqual(len(states), 8)
+        # owner 2026-12-08: the two blocks this lane added (teams, players) are covered by the same rule
+        self.assertEqual(len(states), 10)
 
     def test_the_coverage_block_is_not_a_published_value(self):
         # a rebuild compares every published value with the previous file; a meta block counted as a value stops
@@ -1352,14 +1353,14 @@ class OneComputationForCoverage(unittest.TestCase):
         self.assertEqual(b.field_coverage(doc), b.coverage_from_has(doc, doc['absent']))
 
     def test_the_index_form_reproduces_the_rule_it_replaced(self):
-        everything = {f: True for f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
+        everything = {f: True for f in b.COVERAGE_FIELDS}
         for has, absent in (({'venue': True, 'referee': False}, {'referee': 'no_source'}),
                             ({}, {'round': 'the previous build published this field and this cycle read no '
                                             'source that states it'}),
                             (everything, None),
                             (None, None)):
             expected = {f: b.field_state(bool((has or {}).get(f)), (absent or {}).get(f))
-                        for f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')}
+                        for f in b.COVERAGE_FIELDS}
             self.assertEqual(b.coverage_states(b.coverage_from_has(has, absent)), expected)
 
     def test_an_absent_map_that_is_not_a_map_reads_as_missing_and_does_not_crash(self):

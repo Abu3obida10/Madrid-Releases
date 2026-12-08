@@ -25,6 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_match_details import existing_names, slug  # noqa: E402  the one naming rule under lineups/
+import lineup_order  # noqa: E402  display order and the photo fallback, shared with build_expected_lineups
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREDICTED = 'expected_lineups.json'
@@ -106,6 +107,10 @@ def plan(data, lineups_dir, named):
         doc = sheet_for(fixture)
         if doc is None:
             continue
+        # Owner 2026-12-09 00:10 Cairo: this document is served (lineups/ is a route the worker answers), so the
+        # eleven go out in display order and a player without a photo carries the fallback to draw. Normalised
+        # before the comparison below, so "current" is judged on what would actually be written.
+        lineup_order.normalise(doc)
         key = fixture.get('match_key')
         path = os.path.join(lineups_dir, (named.get(key) or slug(key)) + '.json')
         current = None

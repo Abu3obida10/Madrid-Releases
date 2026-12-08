@@ -493,6 +493,13 @@ def main():
     import centre_legacy_map as clm
     doc['fixtures'], doc['rekey'], doc['key_map'] = clm.apply_to_doc(
         doc['fixtures'], centre.get('matches') or [], id_fields=('game_365_id',))
+    # Owner 2026-12-09 00:09 Cairo: the eleven are stored in display order (goalkeeper first), and every player
+    # without a photo carries the fallback the screen draws instead. Measured on the 2026-12-08 22:00Z write: 120
+    # of 130 sides were out of order, including both sides of 2026-12-09|20:00|ys:9825|ys:8633 with the goalkeeper
+    # last. This is the document the app reads for a predicted XI, so the order has to be right here, not downstream.
+    import lineup_order
+    _seen, _reordered, _nophoto = lineup_order.normalise(doc['fixtures'])
+    print('display order: %d sides, %d reordered; players without a photo: %d' % (_seen, _reordered, _nophoto))
     with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
     print(json.dumps({'out': a.out, 'counts': doc['counts'], 'fill': doc['fill'],

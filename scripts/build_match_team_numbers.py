@@ -37,6 +37,9 @@ import sys
 import time
 import urllib.request
 
+import name_corrections  # the Arabic name table, one owner for every lane that prints a name
+import team_names  # one name per team id, decided once
+
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = 'match_team_numbers.json'
 UA = ('Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -352,6 +355,16 @@ def main():
         'seasons': seasons,
         'matches': matches,
     }
+
+    # Owner 2026-12-08 (parent): this file printed names straight from the source and called neither table, so a
+    # name corrected in every other file stayed wrong here - measured on the served rows, applying the two tables
+    # renames 99 values. Same order as the other lanes: the string table first, then one name per team id.
+    _names = name_corrections.apply(matches)
+    if _names:
+        print('name corrections applied: %d value(s)' % _names)
+    _team_names = team_names.apply(matches, centre=True)
+    if _team_names:
+        print('team names unified: %d value(s)' % _team_names)
 
     print(json.dumps(counts, ensure_ascii=False))
     if write:

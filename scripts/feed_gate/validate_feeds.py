@@ -310,8 +310,12 @@ STAMP_AHEAD_MINUTES = 10
 # These are WRITE stamps only. A date that describes the content rather than the write - published_at on a news
 # item, newest_item_at, commentators_checked_at on the centre - is allowed to stand still while other bytes
 # move, and watching it would fail every honest file. The set stays narrow on purpose.
+# `written_at` is the per-match file's own write time (owner 2026-12-08: "updated_at in the index means the data
+# moved; I want a separate field that means this file was written when. They are not the same thing, and mixing them
+# is what makes this story happen again"). It is listed last so that a file carrying both still reads its
+# `updated_at` as the headline, and a per-match file carrying only `written_at` becomes watchable.
 STAMP_KEYS = ("updated_at", "generated_utc", "generated_at", "refreshed_at", "built_at",
-              "checked_at", "cycle_at")
+              "checked_at", "cycle_at", "written_at")
 
 
 def stamp_values(doc):
@@ -508,6 +512,8 @@ REPORTING_CHECKS = frozenset({
     "channel_not_in_frequency_file", "coaches_missing", "competition_without_table",
     "counts_disagree", "crest_missing_for_team_id", "crest_unreachable", "crest_url", "dash",
     "dash_in_prose", "date_disagrees_with_kickoff", "detail_state_contradiction",
+    "per_match_state_contradiction", "per_match_unreadable", "id_corrected_not_reverified",
+    "per_match_no_stamp", "per_match_stamp_from_mtime", "shadowed_but_served", "key_matches_content",
     "duplicate_title", "empty_stats_section", "empty_string", "field_dropped",
     "field_dropped_explained", "file_absent", "final_score_missing", "final_score_shape",
     "form_missing", "frequency_channel_unknown", "frequency_missing", "frequency_not_in_file",
@@ -3297,6 +3303,205 @@ def stamp_frozen_findings(res, before):
     return out
 
 
+def _block_has_data(block):
+    """True when a per-match block carries anything a reader could see.
+
+    Deliberately generous: a block with one string, one row, or one true flag counts as data. The question this
+    answers is "does the file carry this block at all", not "is the block good" - the block's own checks answer
+    that. Being strict here would let a nearly-empty block pass as absent.
+    """
+    if isinstance(block, list):
+        return bool(block)
+    if isinstance(block, dict):
+        for value in block.values():
+            if value is True:
+                return True
+            if isinstance(value, (list, dict)):
+                if value:
+                    return True
+            elif isinstance(value, str) and value.strip():
+                return True
+            elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                return True
+        return False
+    return False
+
+
+def _stat_rows(doc):
+    """The stat rows a per-match file carries, whatever shape the block uses."""
+    block = doc.get('stats')
+    rows = block.get('rows') if isinstance(block, dict) else block
+    return [r for r in (rows or []) if isinstance(r, dict)]
+
+
+def _served_keys(directory):
+    """The match keys the app can reach: the details index and the centre."""
+    keys = set()
+    for rel in ('match_details/index.json', 'match_center.json'):
+        try:
+            with open(os.path.join(directory, rel), encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        rows = doc.get('matches') if isinstance(doc, dict) else None
+        if isinstance(rows, dict):
+            keys |= set(rows)
+        elif isinstance(rows, list):
+            keys |= {r.get('match_key') for r in rows if isinstance(r, dict) and r.get('match_key')}
+    return keys
+
+
+def _key_claim(key):
+    """The 'date|time' a match key claims, or None when it claims no time ('|NA|') or cannot be read."""
+    parts = str(key or '').split('|')
+    if len(parts) < 2:
+        return None
+    date, time = parts[0].strip(), parts[1].strip()
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', date) or not re.match(r'^\d{2}:\d{2}$', time):
+        return None
+    return '%s|%s' % (date, time)
+
+
+def check_per_match_files(res, directory):
+    """A per-match file must not explain a block as absent while carrying data for it.
+
+    Owner 2026-12-08 (parent): `detail_state_contradiction` compares `has` with `absent` inside one index row, and
+    nothing compared a per-match file's `absent` with the data in that same file. The index was cleaned, the gate
+    went green, and three per-match files still carried nine stat rows each beside the sentence "the sources read
+    this cycle state no stats for this fixture". A gate that sees half the picture is worse than no gate, because
+    it reassures about something it is not looking at.
+
+    Two things are reported and neither is softened:
+      - a block explained as absent while the same file carries data for it
+      - a per-match file that cannot be read at all: nothing in it was checked, and silence would read as clean
+    """
+    folder = os.path.join(directory, 'match_details')
+    try:
+        names = sorted(n for n in os.listdir(folder) if n.endswith('.json') and n != 'index.json')
+    except OSError:
+        return
+    unreadable, contradiction, not_reverified, unstamped = [], [], [], []
+    mtime_stamp, shadowed_served, citations_corrected, shadowed_ok = [], [], [], 0
+    key_disagrees = []
+    served = _served_keys(directory)
+    for name in names:
+        try:
+            with open(os.path.join(folder, name), encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError) as exc:
+            unreadable.append((name, str(exc)[:80]))
+            continue
+        if not isinstance(doc, dict):
+            continue
+        key = doc.get('match_key') or name[:-5]
+        # Owner 2026-12-08 (parent): "every per-match file written from today carries a write-time stamp. Not a
+        # deletion, not a decision - a stamp. A file that cannot say its age is a file lying by silence, even when
+        # it is new." All 773 per-match files carry no stamp at all today, so nothing can tell a file written an
+        # hour ago from one written a fortnight ago, and the stamp checks cannot see them.
+        if not stamp_values(doc):
+            unstamped.append((key, name))
+        elif str(doc.get('written_at_source') or '').lower() == 'mtime':
+            # Owner 2026-12-08: "written_at_source == build means the file is fresh; mtime means the content is old
+            # and only the file moved. Treat the two alike and the check says everything is new when it is not."
+            mtime_stamp.append((key, name, str(doc.get('written_at') or '')))
+        # Owner 2026-12-08 (parent): "a match file whose key says one date and whose kickoff_utc says another. The
+        # file contradicts itself, and no judgement is needed: I do not have to know which one is right, only that a
+        # file is claiming two dates." Not the same as the stamp checks - a stamp says when it was written, this says
+        # what it claims.
+        said = _key_claim(key)
+        if said and doc.get('kickoff_utc'):
+            got = parse_iso(doc.get('kickoff_utc'))
+            if got is not None:
+                got_utc = got.astimezone(dt.timezone.utc).strftime('%Y-%m-%d|%H:%M')
+                if said != got_utc:
+                    key_disagrees.append((key, said, got_utc))
+        shadowed_by = doc.get('shadowed_by')
+        if shadowed_by:
+            if key in served:
+                shadowed_served.append((key, str(shadowed_by), str(doc.get('shadowed_reason') or '')[:120]))
+            else:
+                shadowed_ok += 1
+        absent = doc.get('absent')
+        if not isinstance(absent, dict):
+            continue
+        for field, reason in absent.items():
+            if not isinstance(field, str) or '.' in field:
+                continue               # a sub-field (venue.city) is not the block itself
+            if _block_has_data(doc.get(field)):
+                contradiction.append((key, field, reason if isinstance(reason, str) else str(reason)))
+        # Owner 2026-12-08 (parent): "id_corrected_not_reverified - a row that carries id_corrected_from and whose
+        # state is still from the old id's time." The pipeline corrected the id, read the right page, and nothing
+        # went back to ask the corrected page: the row kept id_unverified, and the file kept the sentence refusing
+        # the stats, both from the old id. A field that records that we fixed something, with nothing acting on the
+        # fix, is the same defect as has.stats: true beside probed_empty.
+        corrected = []
+        for row in _stat_rows(doc):
+            froms = [src.get('id_corrected_from') for src in (row.get('sources') or [])
+                     if isinstance(src, dict) and src.get('id_corrected_from')]
+            if froms:
+                corrected.append((row, froms))
+        for field, block in doc.items():
+            if not isinstance(block, dict):
+                continue
+            cites = block.get('citations')
+            if isinstance(cites, dict) and cites.get('corrected'):
+                citations_corrected.append((key, field, str(cites.get('corrected'))[:120]))
+        for row, froms in corrected:
+            state = str(row.get('state') or '')
+            # Owner 2026-12-08 (parent): the five rows whose sources disagree after an id correction belong to the
+            # same finding. A corrected id whose sources now conflict is the same defect as a corrected id whose
+            # row still says unverified: the correction was recorded and nothing acted on it. One check name, with
+            # the state carried in the finding, so the number keeps one meaning.
+            if state in ('id_unverified', 'conflict'):
+                not_reverified.append((key, row.get('key'), state, ",".join(str(f) for f in froms)))
+        absent_stats = absent.get('stats') if isinstance(absent, dict) else None
+        if corrected and absent_stats:
+            not_reverified.append((key, 'stats', 'absent still explains stats as missing',
+                                   str(absent_stats)[:120]))
+    res.setdefault("metrics", {})["per_match_files"] = {"count": len(names)}
+    if shadowed_ok:
+        res["metrics"]["shadowed_not_served"] = {"count": shadowed_ok}
+    if unreadable:
+        add_error(res, "per_match_unreadable", len(unreadable),
+                  "%d per-match file(s) could not be read, so nothing in them was checked: %s"
+                  % (len(unreadable), ", ".join(n for n, _ in unreadable[:5])), unreadable[:50])
+    if key_disagrees:
+        add_error(res, "key_matches_content", len(key_disagrees),
+                  "per-match file(s) whose key claims one kickoff and whose kickoff_utc claims another: the file "
+                  "contradicts itself (%d file(s) across %d key(s))"
+                  % (len(key_disagrees), len({k for k, _a, _b in key_disagrees})), key_disagrees[:50])
+    if mtime_stamp:
+        add_error(res, "per_match_stamp_from_mtime", len(mtime_stamp),
+                  "per-match file(s) whose written_at came from mtime, not from the build: the content is as old as "
+                  "the build that wrote it, and only the file moved", mtime_stamp[:50])
+    if shadowed_served:
+        add_error(res, "shadowed_but_served", len(shadowed_served),
+                  "file(s) carry shadowed_by and their own key is still one the app can reach: the losing key is "
+                  "being served while the file says it lost", shadowed_served[:50])
+    if citations_corrected:
+        add_error(res, "id_corrected_not_reverified", len(citations_corrected),
+                  "block(s) carry citations.corrected: a citation was corrected and nothing says it was re-read "
+                  "(%d block(s) across %d match(es))"
+                  % (len(citations_corrected), len({k for k, _f, _c in citations_corrected})),
+                  citations_corrected[:50])
+    if unstamped:
+        add_error(res, "per_match_no_stamp", len(unstamped),
+                  "per-match file(s) carry no write-time stamp, so their age cannot be read at all (%d of %d files): "
+                  "the fix is in the writer, not here" % (len(unstamped), len(names)), unstamped[:50])
+    if not_reverified:
+        # Two counts on one line, because they answer two different questions: how many files say it, and how many
+        # matches a reader would see it on. Owner 2026-12-08: "I want both counts, not one."
+        add_error(res, "id_corrected_not_reverified", len(not_reverified),
+                  "a row carries id_corrected_from and its state is still the old id's: the correction was recorded "
+                  "and nothing acted on it (%d file-level finding(s) across %d match(es))"
+                  % (len(not_reverified), len({k for k, _a, _b, _c in not_reverified})), not_reverified[:50])
+    if contradiction:
+        add_error(res, "per_match_state_contradiction", len(contradiction),
+                  "a block is explained as absent while the same file carries data for it "
+                  "(%d file-level finding(s) across %d match(es))"
+                  % (len(contradiction), len({k for k, _f, _r in contradiction})), contradiction[:50])
+
+
 def md_change_summary(block):
     """What pinning this baseline changes, in the terms a reader needs: which fixtures and which fields moved."""
     bits = []
@@ -3570,6 +3775,7 @@ def main(argv=None):
     md_res = results.get("match_details/index.json")
     if md_res is not None:
         check_index_follows_centre(md_res, a.dir)
+        check_per_match_files(md_res, a.dir)
         if md_block.get("baseline") and not md_block.get("baseline_reason"):
             add_warning(md_res, "baseline_without_reason", 1,
                         "the pinned reference carries no written reason for why it was taken, so a reader cannot "

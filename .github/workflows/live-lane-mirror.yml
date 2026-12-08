@@ -62,7 +62,12 @@ jobs:
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
             if [ "$i" -gt 1 ]; then
               git fetch -q origin main && git reset -q --hard origin/main
-              python3 scripts/live_from_lane.py
+              # Owner 2026-12-08 (parent): the paused path exits 2 on purpose - it published a paused snapshot and
+              # nothing is live. Under `bash -e` that killed this step on the first retry, so any push race during a
+              # paused run aborted the publish and the served tick froze at 05:04Z for two hours while the run list
+              # showed a failing run and the repo looked fine. The line above says which case it was: "lane paused:
+              # ... published as paused" or "lane unreadable:". Only the unreadable case may stop the step.
+              python3 scripts/live_from_lane.py || { rc=$?; [ "$rc" -eq 2 ] || exit "$rc"; }
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check

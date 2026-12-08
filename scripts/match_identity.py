@@ -135,6 +135,29 @@ def identity_of(row, date_field='date', kickoff_field='kickoff_utc',
     return ('names',) + k if k else None
 
 
+CANON_TIME = re.compile(r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:?\d{2})?$')
+
+
+def canon_time(kickoff):
+    """The time half of a canon, in the one form every lane publishes: `YYYY-MM-DDTHH:MM:SSZ`.
+
+    Owner 2026-12-08 (parent): match_channels wrote `2026-11-29T16:35:00` while match_center wrote the same value
+    with a Z, so any canon comparison across the two files had to normalise first and a comparison that forgot
+    silently missed. The form is settled where it is written, not where it is read. A naive time is UTC, which is
+    what `kickoff_utc` means, and an offset is converted, so the instant never moves: only the spelling does.
+    """
+    m = CANON_TIME.match(str(kickoff or '').strip())
+    if not m:
+        return ''
+    y, mo, d, hh, mm, ss, off = m.groups()
+    stamp = datetime.datetime(int(y), int(mo), int(d), int(hh), int(mm), int(ss or 0))
+    if off and off != 'Z':
+        digits = off[1:].replace(':', '')
+        delta = datetime.timedelta(hours=int(digits[:2]), minutes=int(digits[2:]))
+        stamp = stamp - delta if off[0] == '+' else stamp + delta
+    return stamp.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
 def canon_key(kickoff_utc, home, away):
-    """The canon string the centre carries: the full kickoff, then the two side identities."""
-    return '%s|%s|%s' % (str(kickoff_utc or ''), home or '', away or '')
+    """The canon string every lane carries: the kickoff in its one published form, then the two side identities."""
+    return '%s|%s|%s' % (canon_time(kickoff_utc), home or '', away or '')

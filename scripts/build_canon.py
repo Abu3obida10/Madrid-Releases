@@ -196,7 +196,8 @@ def main():
         return (m.get('kickoff_utc') or '')[:19]
 
     def canon_of(k, h, a):
-        return '%s|%s|%s' % (k, h, a) if k and h and a else None
+        # one form for every lane: scripts/match_identity.py decides how the kickoff is spelled in a canon
+        return match_identity.canon_key(k, h, a) if k and h and a else None
 
     def mc_ids(m):
         return (cid(m.get('home_name_ar') or m.get('home'), m.get('home_en') or m.get('home_slug'),
@@ -214,10 +215,10 @@ def main():
     mc_by_ko = {}
     for m in mc['matches']:
         mc_by_ko.setdefault(ko(m), []).append(m)
-    mc_canon = {canon_of(ko(m), *mc_ids(m)) for m in mc['matches']}
+    mc_canon = {canon_of(m.get('kickoff_utc'), *mc_ids(m)) for m in mc['matches']}
     learned = 0
     for m in ce:
-        if canon_of(ko(m), *ce_ids(m)) in mc_canon:
+        if canon_of(m.get('kickoff_utc'), *ce_ids(m)) in mc_canon:
             continue
         best, bs = None, 0.0
         for o in mc_by_ko.get(ko(m), []):
@@ -248,11 +249,11 @@ def main():
     # pass 2: stamp canon
     got = 0
     for m in mc['matches']:
-        c = canon_of(ko(m), *mc_ids(m))
+        c = canon_of(m.get('kickoff_utc'), *mc_ids(m))
         if c:
             m['canon'] = c
             got += 1
-    ce_canon = {m['match_key']: canon_of(ko(m), *ce_ids(m)) for m in ce}
+    ce_canon = {m['match_key']: canon_of(m.get('kickoff_utc'), *ce_ids(m)) for m in ce}
     mc_canon = {m.get('canon') for m in mc['matches'] if m.get('canon')}
     joined = sum(1 for c in ce_canon.values() if c in mc_canon)
     print('channel rows with canon %d/%d | center rows joined to a channel row %d/%d'

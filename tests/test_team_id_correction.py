@@ -78,8 +78,9 @@ class CentreTest(unittest.TestCase):
         self.assertEqual(status, 'refused')
 
     def test_keeps_the_rows_own_kickoff_form(self):
-        # match_center writes the canon's kickoff with a trailing Z and match_channels does not: the correction
-        # is about the ids, so the row keeps the form it already had.
+        # The correction is about the ids, so a row keeps the kickoff form it already had. Every writer now spells
+        # that form the same way (match_identity.canon_time, 2026-12-08); this pins that the applier still passes
+        # through whatever form it is handed rather than rewriting the row's time.
         doc = centre_doc()
         doc['matches'][0]['canon'] = CORR['canon_from'].replace('19:00:00', '19:00:00Z')
         self.assertEqual(fix.apply_to_centre(doc, CORR)[0], 'ok')

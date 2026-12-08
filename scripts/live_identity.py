@@ -55,10 +55,11 @@ def row_canon(row, home_id, away_id):
     """
     if not (home_id and away_id):
         return None
-    m = _KO.match(str((row or {}).get('kickoff_utc') or (row or {}).get('kickoff') or ''))
-    if not m:
+    kickoff = str((row or {}).get('kickoff_utc') or (row or {}).get('kickoff') or '')
+    if not _KO.match(kickoff):
         return None
-    return '%s|%s|%s' % (m.group(1), home_id, away_id)
+    # the time half comes from match_identity, so a live row and a channel row spell the same kickoff the same way
+    return match_identity.canon_key(kickoff, home_id, away_id)
 
 
 def row_key(date, kickoff_utc, home_id, away_id, fallback=None):

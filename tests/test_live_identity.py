@@ -17,9 +17,11 @@ import live_identity as L  # noqa: E402
 
 class RowCanon(unittest.TestCase):
     def test_both_ids_and_a_kickoff_make_a_canon(self):
+        # 2026-12-08 (parent): the canon's time is the kickoff the row publishes, in the one form every lane
+        # writes. This test used to pin the Z being dropped here, which is exactly the divergence it now prevents.
         row = {"kickoff_utc": "2026-11-29T16:00:00Z"}
         self.assertEqual(L.row_canon(row, "ys:101745", "ys:101667"),
-                         "2026-11-29T16:00:00|ys:101745|ys:101667")
+                         "2026-11-29T16:00:00Z|ys:101745|ys:101667")
 
     def test_a_postponed_row_gets_no_canon(self):
         self.assertIsNone(L.row_canon({"kickoff_utc": None, "status": "postponed"}, "ys:7866", "ys:207873"))

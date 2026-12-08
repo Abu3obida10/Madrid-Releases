@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T03:52:08Z",
+ "updated_at": "2026-12-08T03:58:40Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -15513,7 +15513,10 @@
     "competition_ar": "دوري الدرجة الثانية المصري"
    },
    "channel_state": "box_overdue",
-   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها"
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها",
+   "absent": {
+    "goals.home": "parsed: the goal list the scorer lane parsed names no goal on this side, though the score says there were some"
+   }
   },
   {
    "match_key": "2026-12-04|12:30|ys:316492|ys:101765",
@@ -24449,42 +24452,54 @@
    "scorers": {
     "home": [
      {
-      "player": "Ollie Pearce",
+      "player": "أولي بيرس",
       "minute": 11,
       "type": "goal",
-      "photo": null
+      "photo": "https://imgs.ysscores.com/player/48/271721762154.png"
      },
      {
-      "player": "Harry Boyes",
+      "player": "هاري بويز",
       "minute": 17,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/94797"
+      "photo": "https://imgs.ysscores.com/player/48/4181719566563.png"
      },
      {
-      "player": "Joe Grey",
+      "player": "جوش ستونز",
+      "minute": 38,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/3631721727004.png"
+     },
+     {
+      "player": "جو جراي",
       "minute": 49,
       "type": "goal",
-      "photo": null
+      "photo": "https://imgs.ysscores.com/player/48/8171720888578.png"
      },
      {
-      "player": "Jovan Malcolm",
+      "player": "جوفان مالكولم",
       "minute": 55,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/101444"
+      "photo": "https://imgs.ysscores.com/player/48/5741720903490.png"
+     },
+     {
+      "player": "حيرام بواتينغ",
+      "minute": 76,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/6971695686673.png"
      }
     ],
     "away": [
      {
-      "player": "Josh Williams",
+      "player": "جوش ويليامز",
       "minute": 65,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v8/Athletes/116007"
+      "photo": "https://imgs.ysscores.com/player/48/9851716633517.png"
      },
      {
-      "player": "Elliot Embleton",
+      "player": "إليوت إمبلتون",
       "minute": 90,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/84108"
+      "photo": "https://imgs.ysscores.com/player/48/3941716618269.png"
      }
     ]
    },
@@ -24925,30 +24940,36 @@
    "scorers": {
     "home": [
      {
-      "player": "Will Boyle",
+      "player": "ويل بويل",
       "minute": 37,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/39573"
+      "photo": "https://imgs.ysscores.com/player/48/2411719647042.png"
      },
      {
-      "player": "Tom Sang",
+      "player": "توم سنغ",
       "minute": 60,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/88274"
+      "photo": "https://imgs.ysscores.com/player/48/4781695668787.png"
      },
      {
-      "player": "Tom Sang",
+      "player": "توم سنغ",
       "minute": 80,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/88274"
+      "photo": "https://imgs.ysscores.com/player/48/4781695668787.png"
      }
     ],
     "away": [
      {
-      "player": "Matthew Dennis",
+      "player": "ماثيو دينيس",
       "minute": 3,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/143582"
+      "photo": "https://imgs.ysscores.com/player/48/6231730562099.png"
+     },
+     {
+      "player": "إيميكا أدييل",
+      "minute": 67,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/17708370384232.png"
      }
     ]
    },
@@ -26956,30 +26977,36 @@
    "scorers": {
     "home": [
      {
-      "player": "Jack Stephens",
+      "player": "جاك ستيفنز",
       "minute": 15,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v64/Athletes/37869"
+      "type": "own_goal",
+      "photo": "https://imgs.ysscores.com/player/48/761695421125.png"
      },
      {
-      "player": "Mateus Mané",
+      "player": "ماتيوس ماني",
       "minute": 24,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/198793"
+      "photo": "https://imgs.ysscores.com/player/48/17871720633493.png"
      },
      {
-      "player": "Adam Armstrong",
+      "player": "آدم أرمسترونغ",
       "minute": 46,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v43/Athletes/1734"
+      "photo": "https://imgs.ysscores.com/player/48/7321695419217.png"
+     },
+     {
+      "player": "فير لوبيز",
+      "minute": 54,
+      "type": "goal",
+      "photo": "https://imgs.ysscores.com/player/48/3431730747316.png"
      }
     ],
     "away": [
      {
-      "player": "Finn Azaz",
+      "player": "فين عزاز",
       "minute": 90,
       "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/124338"
+      "photo": "https://imgs.ysscores.com/player/48/7041695422426.png"
      }
     ]
    },
@@ -39511,6 +39538,9 @@
    "follow_reason": "competition_not_followed",
    "follow_evidence": {
     "competition_ar": "الدوري الكويتي"
+   },
+   "absent": {
+    "goals.away": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    }
   },
   {
@@ -40186,9 +40216,9 @@
    "score_away": 1,
    "minute": 97,
    "status_note": "90+7'",
-   "scorers": {
-    "home": [],
-    "away": []
+   "scorers": null,
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    }
   },
   {
@@ -40269,9 +40299,9 @@
    "score_away": 1,
    "minute": 86,
    "status_note": "79'",
-   "scorers": {
-    "home": [],
-    "away": []
+   "scorers": null,
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    }
   },
   {
@@ -40343,13 +40373,13 @@
    "read_at_utc": "2026-12-07T23:13:54Z",
    "minute": 92,
    "status_note": "90+2'",
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "stadium_ar_provenance": {
     "source": "venue_ref",
     "source_label": "data/match_venue_ref.json"
+   },
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    }
   },
   {
@@ -40428,11 +40458,11 @@
    "read_at_utc": "2026-12-07T23:13:54Z",
    "minute": 94,
    "status_note": "90+4'",
-   "scorers": {
-    "home": [],
-    "away": []
-   },
-   "stadium_ar_previous": "صالة كينغدوم"
+   "scorers": null,
+   "stadium_ar_previous": "صالة كينغدوم",
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
+   }
   },
   {
    "match_key": "2026-12-07|19:45|ys:8535|ys:8529",
@@ -40509,9 +40539,9 @@
    "read_at_utc": "2026-12-07T23:13:54Z",
    "minute": 94,
    "status_note": "90+3'",
-   "scorers": {
-    "home": [],
-    "away": []
+   "scorers": null,
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    }
   },
   {
@@ -40586,9 +40616,9 @@
    "read_at_utc": "2026-12-07T23:13:54Z",
    "minute": 91,
    "status_note": "90+2'",
-   "scorers": {
-    "home": [],
-    "away": []
+   "scorers": null,
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    }
   },
   {
@@ -44199,10 +44229,7 @@
    },
    "score_away": 4,
    "score_home": 2,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
@@ -44222,7 +44249,10 @@
     "maps_to": "كأس الاتحاد الإنجليزي"
    },
    "channel_state": "box_overdue",
-   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها"
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها",
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
+   }
   },
   {
    "alias_patch": null,
@@ -44278,10 +44308,7 @@
    },
    "score_away": 1,
    "score_home": 1,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
@@ -44304,6 +44331,9 @@
    "follow_reason": "competition_not_followed",
    "follow_evidence": {
     "competition_ar": "الدوري التركي الممتاز"
+   },
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    }
   },
   {
@@ -44360,10 +44390,7 @@
    },
    "score_away": 2,
    "score_home": 4,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
@@ -44386,6 +44413,9 @@
    "referee_ar_provenance": {
     "source": "ysscores_ref",
     "source_label": "channel_ys_layer.json"
+   },
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    }
   },
   {
@@ -45389,10 +45419,7 @@
    },
    "score_away": 0,
    "score_home": 2,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
@@ -45415,7 +45442,10 @@
     "competition_ar": "دوري السوبر الدنماركي"
    },
    "channel_state": "box_overdue",
-   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها"
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها",
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
+   }
   },
   {
    "alias_patch": null,
@@ -45471,10 +45501,7 @@
    },
    "score_away": 2,
    "score_home": 1,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
@@ -45502,6 +45529,9 @@
     "ys_id": 8548,
     "club": "رينجرز",
     "competition_ar": "الدوري الإسكتلندي الممتاز"
+   },
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    }
   },
   {
@@ -45558,10 +45588,7 @@
    },
    "score_away": 1,
    "score_home": 2,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
@@ -45584,7 +45611,10 @@
     "competition_ar": "الدوري اليوناني"
    },
    "channel_state": "box_overdue",
-   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها"
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها",
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
+   }
   },
   {
    "alias_patch": null,
@@ -45640,10 +45670,7 @@
    },
    "score_away": 2,
    "score_home": 2,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
@@ -45666,7 +45693,10 @@
     "competition_ar": "الدوري الكرواتي الممتاز"
    },
    "channel_state": "box_overdue",
-   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها"
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها",
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
+   }
   },
   {
    "alias_patch": null,
@@ -45722,10 +45752,7 @@
    },
    "score_away": 0,
    "score_home": 1,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": null,
@@ -45748,7 +45775,10 @@
     "competition_ar": "الدوري البولندي الممتاز"
    },
    "channel_state": "box_overdue",
-   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها"
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها",
+   "absent": {
+    "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
+   }
   },
   {
    "alias_patch": null,
@@ -49244,10 +49274,10 @@
    "reason": "postponed with no announced kickoff: published with kickoff_time_unknown, the key still carries no time"
   }
  ],
- "updated": "2026-12-08T03:52:08Z",
+ "updated": "2026-12-08T03:58:40Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T03:52:08Z",
+  "decided_at": "2026-12-08T03:58:40Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "d615c48be61ba81ac147139e73ec9eadf353af734107c4440d7f41664b16ca11",
   "alias_table_competitions_followed": 34,

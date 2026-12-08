@@ -938,10 +938,37 @@ def build_scorers(only):
         print('  %-32s %-8s scorers=%-2d assists=%-2d names_ar=%s primary=%s' % (
             feed, rec['status'], n_sc, n_as, rec['names_ar'], primary))
     direct_365(doc, NMAP)
+    for rec in doc['competitions'].values():
+        mark_missing_teams(rec)
     return doc
 
 
 CONFLICT_365 = {'كأس مصر': '553'}
+
+
+def mark_missing_teams(rec):
+    """A row the source gives no team for says so, instead of looking broken.
+
+    2026-12-08 (main): 38 rows in competition_scorers.json carried an empty team and nothing else, so the app had a
+    player, a number, and a blank beside them. Part of that was our reader: the ysscores row prints its team and
+    parse_table never read it (fixed in build_league_scorers_eg.py the same day, 30 rows recovered). The rest is the
+    source saying nothing - 365scores answers competitorId -1 with isLeftClub true for a player who has left the
+    club, and the club in his athlete record is his current one, not the one he scored for. Filling that in would be
+    a confident wrong value, which is worse than a blank, so the row is marked and the competition counts them.
+    """
+    missing = 0
+    for key in ('scorers', 'assists'):
+        for r in (rec.get(key) or []):
+            if (r.get('team_ar') or '').strip():
+                r.pop('team_missing', None)
+                continue
+            r['team_missing'] = True
+            missing += 1
+    if missing:
+        rec['teams_missing'] = missing
+    else:
+        rec.pop('teams_missing', None)
+    return rec
 
 
 def mark_conflicts(doc):

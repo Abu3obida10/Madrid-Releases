@@ -82,6 +82,25 @@ class TheCommandLineStaysQuietWhenNothingIsNear(unittest.TestCase):
         self.assertEqual(open(keys, encoding='utf-8').read().split(), ['a', 'b'])
         self.assertIn('count=2', open(out, encoding='utf-8').read())
 
+    def test_a_run_that_dies_before_counting_leaves_the_gate_closed(self):
+        # the workflow opens the lane on `steps.gate.outputs.count != '0'`, and an output that was never written is
+        # the empty string, which is not '0'. A run that dies has to leave 0 behind, not nothing.
+        tmp = tempfile.mkdtemp()
+        out = os.path.join(tmp, 'gh_out.txt')
+        r = subprocess.run([sys.executable, SCRIPT, '--now', '2026-12-07T12:00:00Z',
+                            '--center', os.path.join(tmp, 'missing.json'),
+                            '--keys', os.path.join(tmp, 'near.txt'), '--github-output', out],
+                           capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0, 'a missing centre has to fail the step')
+        self.assertEqual(open(out, encoding='utf-8').read().strip(), 'count=0',
+                         'the gate reads != 0, and an empty output is not 0: a dying run must close it')
+
+    def test_the_real_count_is_the_last_thing_written(self):
+        r, _keys, out = self._run([row('a', '2026-12-07T13:00:00Z')])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(open(out, encoding='utf-8').read().split(), ['count=0', 'count=1'],
+                         'GitHub takes the last value; the zero is the floor, not the answer')
+
     def test_the_cap_bounds_how_many_pages_one_fire_reads(self):
         rows = [row('k%d' % i, '2026-12-07T12:%02d:00Z' % i) for i in range(1, 6)]
         r, keys, _out = self._run(rows, '--max', '2')

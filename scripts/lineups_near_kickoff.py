@@ -63,6 +63,13 @@ def main(argv):
     cap = int(arg(argv, '--max', 12))
     center = arg(argv, '--center', CENTER)
     now = parse_now(argv)
+    gh = arg(argv, '--github-output')
+    if gh:
+        # Owner 2026-12-08 (parent): the lineup lane opens on `steps.gate.outputs.count != '0'`, and an output this
+        # script never wrote is the empty string, which is not '0'. Zero goes in first and the real count overwrites
+        # it at the end, so every path that does not finish counting leaves the gate closed instead of open.
+        with open(gh, 'a', encoding='utf-8') as f:
+            f.write('count=0\n')
     rows = json.load(open(center, encoding='utf-8')).get('matches') or []
     near = near_kickoff(rows, now, hours)[:cap]
     keys = [k for _w, k, _d in near if k]
@@ -70,7 +77,6 @@ def main(argv):
     if path:
         with open(path, 'w', encoding='utf-8') as f:
             f.write('\n'.join(keys) + ('\n' if keys else ''))
-    gh = arg(argv, '--github-output')
     if gh:
         with open(gh, 'a', encoding='utf-8') as f:
             f.write('count=%d\n' % len(keys))

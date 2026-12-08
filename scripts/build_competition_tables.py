@@ -241,6 +241,10 @@ def crest_map():
 
 
 CREST_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Competitors/%s'
+# The athlete image is the same imagecache path with the athlete id, not the competitor id. A 365 row arrives with
+# player_365_id and no photo, so the photo is derived here as well as in the builder that writes the id - this way the
+# next tables build fills it without waiting for the scorers file to be rebuilt first.
+ATHLETE_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Athletes/%s'
 
 
 def crest_for(cid, name, crests):
@@ -696,7 +700,7 @@ def scorers_rows(rows, source, arabic=True):
             'value': r.get('value'),
             'penalties': r.get('penalties'),
             'matches': r.get('matches'),
-            'photo': r.get('photo'),
+            'photo': r.get('photo') or ((ATHLETE_365 % str(r['player_365_id'])) if r.get('player_365_id') else None),
             'source': source,
             'status': 'single_source',
         })

@@ -125,6 +125,17 @@ jobs:
           if [ -f data/expected_lineups_export.json ]; then
             python3 scripts/merge_lineups_export.py --export data/expected_lineups_export.json --write
           fi
+          # The build above is committed only when it carries at least as many XIs as the file on main in the
+          # window (scripts/guard_expected_lineups.py). A refused build leaves the published file in place, so the
+          # shards below read a good file and the run stays green. It is not in KEEP: this run's own accepted copy
+          # is held apart and put back on a retry, never a copy from an older base.
+          git show HEAD:expected_lineups.json > /tmp/expected_published.json 2>/dev/null || echo '{}' > /tmp/expected_published.json
+          rm -f /tmp/expected_ok.json
+          if python3 scripts/guard_expected_lineups.py --built expected_lineups.json --published /tmp/expected_published.json; then
+            cp expected_lineups.json /tmp/expected_ok.json
+          else
+            git checkout -q -- expected_lineups.json
+          fi
           python3 scripts/index_lineups_window.py --write --window 2
           python3 scripts/build_lineups_day.py --window 7
           # Owner 2026-12-07: lineups_index.json is deliberately NOT in KEEP. Restoring it after a reset put a
@@ -146,6 +157,7 @@ jobs:
               git fetch -q origin main
               git reset -q --hard FETCH_HEAD
               cp -r /tmp/keep/lineups /tmp/keep/data . 2>/dev/null || true
+              [ -f /tmp/expected_ok.json ] && cp /tmp/expected_ok.json expected_lineups.json
               # nothing generated is copied back: the index and the shards are rebuilt on this base, so the
               # publisher's entries, its aggregate fields and its checked_at values survive this lane's push
               python3 scripts/index_lineups_window.py --write --window 2
@@ -153,7 +165,7 @@ jobs:
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add lineups lineups_index.json lineups_*.json data/match_venue_ref.json data/fotmob_page_h2h.json state.json
+            git add lineups lineups_index.json lineups_*.json data/match_venue_ref.json data/fotmob_page_h2h.json expected_lineups.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
             if git push origin HEAD:main; then

@@ -33,6 +33,7 @@ check could not measure, and the two are printed in different words.
 Byte counts are printed as context, never as the verdict. Exit 1 only on a failure, so the run turns red for a
 served file that lost content, and stays quiet about a file that is merely newer.
 """
+import datetime
 import hashlib
 import json
 import os
@@ -72,8 +73,18 @@ def manifest():
     manifest carries the hash, so the comparison costs nothing. Only a hash that disagrees is worth a fetch.
     """
     doc = json.loads(get('%s/v1/files' % WORKER))
-    rows = doc.get('files') or []
-    return {r['file']: r for r in rows if isinstance(r, dict) and r.get('file')}
+    rows = {}
+    for r in doc.get('files') or []:
+        if isinstance(r, dict) and r.get('file'):
+            rows[r['file']] = r
+    # Owner 2026-12-09 (parent): the worker's own nested listing (`nested_files`, one row per file under
+    # match_details/, lineups/, player_stats/, keyed `path`) carries `sha256` for the copies it holds in KV, up to
+    # __LV_NESTED_HASH_LIMIT. Reading only `files` threw those hashes away and then asked /v1/file/<path> for all
+    # 1,804 nested paths, every run, forever. A hash that matches is proof and costs nothing.
+    for r in doc.get('nested_files') or []:
+        if isinstance(r, dict) and r.get('path'):
+            rows[r['path']] = r
+    return rows
 
 
 REPO_SERVED = ('repo', 'repo-fresh', 'repo-passthrough')
@@ -82,7 +93,7 @@ REPO_SERVED = ('repo', 'repo-fresh', 'repo-passthrough')
 def compare_known(pair, known):
     """(row or None, fetched) - decide from the manifest where it can, fetch only where it cannot."""
     path, rel = pair
-    row = known.get(path) if '/' not in path else None
+    row = known.get(path)
     if row is not None:
         if row.get('served') in REPO_SERVED:
             return None, False
@@ -178,39 +189,76 @@ def compare(pair):
     return (path, 'content differs', detail)
 
 
+NESTED_SAMPLE = 150
+
+
+def nested_slots(nested, size=NESTED_SAMPLE):
+    """How many runs it takes to compare every nested path at `size` paths a run (1 when they all fit)."""
+    return max(1, -(-len(nested) // size))
+
+
+def nested_sample(pairs, slot, size=NESTED_SAMPLE):
+    """The nested paths this run compares.
+
+    Owner 2026-12-09 (parent): "الـguard ميعملش طلب لكل مسار. قارن manifest واحد أو etag أو عيّنة ثابتة - مش 1,804
+    طلب." A fixed sample, rotating by the hour: one run costs `size` requests instead of 1,804, and every nested path
+    is still compared within `nested_slots()` runs. A path whose manifest hash matches never reaches this at all.
+    """
+    nested = sorted(p for p, _ in pairs if '/' in p)
+    k = nested_slots(nested, size)
+    if k == 1:
+        return set(nested)
+    return {p for i, p in enumerate(nested) if i % k == (slot % k)}
+
+
 def main():
     pairs, dirs = served_paths()
     print('route table: %d directory route(s) %s, %d root json files in the repo, %d paths to compare'
           % (len(dirs), dirs, len([p for p in pairs if '/' not in p[0]]), len(pairs)), flush=True)
     try:
         known = manifest()
-    except Exception as e:  # noqa: BLE001 - a manifest that cannot be read costs requests, not coverage
-        print('manifest: could not read %s/v1/files (%s) - every path will be fetched this run'
+    except Exception as e:  # noqa: BLE001 - a manifest that cannot be read costs one request, never 1,893
+        # Owner 2026-12-09 (parent): the wide fallback was the quota eating itself. /v1/files answered 429, this run
+        # then asked for all 1,893 paths one at a time, and those requests are what kept the route at 429 for the
+        # app. One request, then stop: nothing compared, nothing claimed.
+        print('manifest: could not read %s/v1/files (%s) - no path fetched, this run stops here'
               % (WORKER, str(e)[:100]), flush=True)
-        known = {}
+        return V.could_not_read('check_served_matches_committed', '%s/v1/files' % WORKER, str(e)[:100])
+    if not known:
+        print('manifest: %s/v1/files answered with no file rows - no path fetched, this run stops here'
+              % WORKER, flush=True)
+        return V.could_not_read('check_served_matches_committed', '%s/v1/files' % WORKER,
+                                'answered 200 with no file rows')
+    nested = [p for p, _ in pairs if '/' in p]
+    slots = nested_slots(nested)
+    slot = datetime.datetime.now(datetime.timezone.utc).hour % slots
+    sample = nested_sample(pairs, slot)
+    targets = [p for p in pairs if '/' not in p[0] or p[0] in sample]
+    print('nested sample: %d of %d directory paths this run (slot %d of %d), %d path(s) to compare'
+          % (len(sample), len(nested), slot, slots, len(targets)), flush=True)
     rows = []
     done = 0
     fetched = 0
     with ThreadPoolExecutor(max_workers=8) as pool:
-        for row, did_fetch in pool.map(lambda p: compare_known(p, known), pairs):
+        for row, did_fetch in pool.map(lambda p: compare_known(p, known), targets):
             done += 1
             fetched += 1 if did_fetch else 0
             if done % 200 == 0:
-                print('  ... %d/%d compared, %d fetched, %d differ' % (done, len(pairs), fetched, len(rows)),
+                print('  ... %d/%d compared, %d fetched, %d differ' % (done, len(targets), fetched, len(rows)),
                       flush=True)
             if row is not None:
                 rows.append(row)
-    print('manifest: %d file(s) known, %d of %d paths answered without a fetch'
-          % (len(known), len(pairs) - fetched, len(pairs)), flush=True)
+    print('manifest: %d file(s) known, %d of %d compared without a fetch, %d request(s) this run'
+          % (len(known), len(targets) - fetched, len(targets), 1 + fetched), flush=True)
     if not rows:
-        print('every served path matches the committed file (%d compared)' % len(pairs))
+        print('every served path compared matches the committed file (%d compared)' % len(targets))
         return 0
     failing = [r for r in rows if r[1] in FAILING]
     unmeasured = [r for r in rows if r[1] == UNMEASURED]
     for path, verdict, detail in sorted(rows):
         print('  %-46s %-16s %s' % (path, verdict, detail))
     print()
-    return V.counted('check_served_matches_committed', len(pairs) - len(unmeasured), len(pairs), failing,
+    return V.counted('check_served_matches_committed', len(targets) - len(unmeasured), len(targets), failing,
                      why='the worker did not answer')
 
 

@@ -8,8 +8,12 @@ name: served-vs-committed
 on:
   # Owner 2026-12-08 (parent 17:02): "نزّل التكرار من 13,43 لمرة كل ساعة لحد ما يتحل". Twice an hour at ~1,842
   # requests a run was ~88,000 a day against a worker plan of 100,000 - the guard was eating the quota it exists to
-  # watch. Once an hour is 24 runs and ~44,000; the rest waits on the worker reporting a hash per nested file, which
-  # only the publisher can deploy.
+  # watch.
+  # Owner 2026-12-09 (parent): "الـguard ميعملش طلب لكل مسار ... مش 1,804 طلب". One hourly run now costs one
+  # /v1/files request plus the root files the manifest cannot prove, plus a rotating sample of 150 nested paths
+  # (scripts/check_served_matches_committed.py, NESTED_SAMPLE). A 429 on the manifest stops the run at one request
+  # instead of falling back to a fetch per path. The sample goes to zero for a nested file once the worker reports
+  # its hash, which it already does for the copies it holds in KV.
   schedule:
     - cron: '13 * * * *'
   workflow_dispatch:

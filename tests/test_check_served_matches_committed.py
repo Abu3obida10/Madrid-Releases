@@ -29,11 +29,17 @@ class TheThirdState(unittest.TestCase):
     def setUp(self):
         self._get = C.get
         self._paths = C.served_paths
+        self._manifest = C.manifest
         self.addCleanup(self._restore)
 
     def _restore(self):
         C.get = self._get
         C.served_paths = self._paths
+        C.manifest = self._manifest
+
+    @staticmethod
+    def _known(*paths):
+        return {p: {'served': 'kv', 'sha256': ''} for p in paths}
 
     def test_a_429_is_not_content_lost(self):
         def boom(url, timeout=60):
@@ -53,11 +59,16 @@ class TheThirdState(unittest.TestCase):
         self.assertEqual(verdict, C.UNMEASURED)
         self.assertIn('nothing was compared', detail)
 
-    def test_a_run_that_could_not_read_anything_exits_2_and_says_so(self):
+    def test_a_manifest_that_cannot_be_read_costs_one_request(self):
+        # Owner 2026-12-09 (parent): the 429 on /v1/files used to send this run down 1,893 single-path fetches, and
+        # those fetches are what kept the route at 429 for the app. One request, then stop.
+        calls = []
+
         def boom(url, timeout=60):
+            calls.append(url)
             raise _http_error(429)
         C.get = boom
-        C.served_paths = lambda: ([('x.json', BIG)], [])
+        C.served_paths = lambda: ([('x.json', BIG), ('lineups/a.json', BIG)], [])
         out = io.StringIO()
         stdout, sys.stdout = sys.stdout, out
         try:
@@ -66,13 +77,31 @@ class TheThirdState(unittest.TestCase):
             sys.stdout = stdout
         text = out.getvalue()
         self.assertEqual(rc, 2, 'not being able to measure is not a failure of the file, and not a pass either')
-        self.assertIn('could not be read', text)
-        self.assertIn('not a pass', text)
-        # the summary says how many were compared out of how many, so nothing reads as "1434 failures" again
-        self.assertIn('0 of 1 compared, 1 could not be read', text)
+        self.assertEqual(len(calls), 1, 'one request only, got %r' % (calls,))
+        self.assertIn('no path fetched', text)
+        self.assertIn('could not read', text)
+        self.assertIn('NOT A PASS', text)
+
+    def test_a_manifest_with_no_rows_does_not_become_a_fetch_per_path(self):
+        calls = []
+
+        def empty(url, timeout=60):
+            calls.append(url)
+            return b'{"ok": true, "files": [], "nested_files": []}'
+        C.get = empty
+        C.served_paths = lambda: ([('x.json', BIG), ('lineups/a.json', BIG)], [])
+        out = io.StringIO()
+        stdout, sys.stdout = sys.stdout, out
+        try:
+            rc = C.main()
+        finally:
+            sys.stdout = stdout
+        self.assertEqual(rc, 2)
+        self.assertEqual(len(calls), 1, 'a listing with no rows is not a licence to fetch every path')
 
     def test_a_real_content_loss_still_exits_1(self):
         C.get = lambda url, timeout=60: b'{"one": 1}'
+        C.manifest = lambda: self._known('x.json')
         C.served_paths = lambda: ([('x.json', BIG)], [])
         out = io.StringIO()
         stdout, sys.stdout = sys.stdout, out
@@ -89,6 +118,7 @@ class TheThirdState(unittest.TestCase):
                 raise _http_error(429)
             return b'{"one": 1}'
         C.get = half
+        C.manifest = lambda: self._known('x.json', 'y.json')
         C.served_paths = lambda: ([('x.json', BIG), ('y.json', BIG)], [])
         out = io.StringIO()
         stdout, sys.stdout = sys.stdout, out
@@ -98,6 +128,44 @@ class TheThirdState(unittest.TestCase):
             sys.stdout = stdout
         self.assertEqual(rc, 1, 'a failure outranks an unmeasured path')
         self.assertIn('1 could not be read', out.getvalue())
+
+
+class TheNestedSample(unittest.TestCase):
+    """One run costs a fixed number of requests, and every nested path is still compared within a day."""
+
+    @staticmethod
+    def _pairs(n=1804):
+        return [('lineups/%d.json' % i, 'lineups/%d.json' % i) for i in range(n)]
+
+    def test_one_run_asks_for_a_sample_not_every_nested_path(self):
+        pairs = self._pairs()
+        got = C.nested_sample(pairs, 0)
+        self.assertGreater(len(got), 0)
+        self.assertLessEqual(len(got), C.NESTED_SAMPLE)
+
+    def test_every_nested_path_is_compared_within_the_slots(self):
+        pairs = self._pairs()
+        k = C.nested_slots([p for p, _ in pairs])
+        seen = set()
+        for slot in range(k):
+            seen |= C.nested_sample(pairs, slot)
+        self.assertEqual(seen, {p for p, _ in pairs})
+        self.assertLessEqual(k, 24, 'a day of hourly runs must cover the whole table')
+
+    def test_a_nested_hash_that_matches_costs_no_fetch(self):
+        rel = 'lineups/2026_11_29_01_30_ys_867280_ys_1427963.json'
+        local = open(os.path.join(ROOT, rel), 'rb').read()
+        sha = __import__('hashlib').sha256(local).hexdigest()
+        calls = []
+        saved = C.get
+        C.get = lambda url, timeout=60: calls.append(url) or b'{}'
+        try:
+            row, fetched = C.compare_known((rel, rel), {rel: {'path': rel, 'served': 'kv', 'sha256': sha}})
+        finally:
+            C.get = saved
+        self.assertIsNone(row)
+        self.assertFalse(fetched)
+        self.assertEqual(calls, [], 'the manifest hash is the proof; the file is not fetched again')
 
 
 if __name__ == '__main__':

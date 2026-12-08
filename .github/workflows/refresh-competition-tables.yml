@@ -141,3 +141,8 @@ jobs:
         run: |
           echo "::error::the tables build refused a file this run (exit ${TABLES_BUILD_RC}); what it did write is committed"
           exit 1
+      # 2026-12-08 (parent): runs even when the guard skipped, because a skipped build that leaves a dead file is the
+      # failure this catches. The limit is a number in scripts/feed_gate/limits.json.
+      - name: The standings must have read their source recently
+        if: always()
+        run: python3 scripts/check_layer_freshness.py --layer competition_standings.json

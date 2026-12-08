@@ -44,6 +44,12 @@ def check(layer_path, limits_path, now=None):
     except Exception as e:  # noqa: BLE001 - an unreadable layer is not fresh, it is unknown
         return False, '%s: unreadable (%s)' % (key, e)
     stamp = str(doc.get('source_read_at') or doc.get('generated_at') or '')
+    if not stamp.strip() and isinstance(doc.get('competitions'), dict):
+        # competition_standings.json: updated_at is a content stamp and does not move when nothing changed, so the
+        # read time is the newest per-competition fetched_at (2026-12-08, parent: it sat dead for six hours behind a
+        # green gate because the gate judged shape, not age).
+        stamp = max((str(v.get('fetched_at') or '') for v in doc['competitions'].values() if isinstance(v, dict)),
+                    default='')
     try:
         at = dt.datetime.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
     except ValueError:

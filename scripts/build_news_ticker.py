@@ -220,6 +220,11 @@ DECLARED_FEEDS = tuple(f['name'] for f in FEEDS if f['name'] not in OFF_BY_DESIG
 # gate is green because every declared source is accounted for, not because the denominator got shorter. If the
 # refusal changes or the desk starts answering, it leaves this list and shows up as a read desk or a failure.
 REFUSED_KNOWN_STATE = 'refused_known'
+# Owner 2026-12-08 (parent): a recorded state is not a permanent home. A desk that answers with nothing is
+# `empty` while that is new information, and after this many hours of the same answer it is `stale` - the same
+# desk with a longer silence, said out loud, instead of an "empty" that could sit there for a week looking
+# recorded. `ok` does not change with the label; the counters do, so the desk is never buried inside "fine".
+EMPTY_TO_STALE_HOURS = 6
 REFUSED_KNOWN = tuple((f['name'], f.get('reason') or '', f.get('decided') or '', f.get('url') or '')
                       for f in FEEDS if f.get('off_reason') == 'source_refuses_access')
 REFUSED_KNOWN_NAMES = tuple(r[0] for r in REFUSED_KNOWN)
@@ -1527,7 +1532,7 @@ def feed_state(h):
     return 'ok'
 
 
-def feed_source_row(src, h, stats=None):
+def feed_source_row(src, h, stats=None, known_row=None):
     """One served row per feed, with the two invariants the row kept breaking.
 
     A desk with nothing on the screen has no `newest` - the old field was read before any filter, so three desks
@@ -1550,6 +1555,13 @@ def feed_source_row(src, h, stats=None):
     # Owner 2026-12-08 (parent): "the source that was not verified shows, with its reason written next to
     # it". `state` stays a machine word; `state_ar` is what the screen prints, so the row reads «المصدر رافض
     # الوصول» and never a bare Latin token.
+    # Owner 2026-12-08 (parent): the row says exactly what the block says about this desk - refused_known,
+    # stale or empty - and since when, so the sources screen cannot tell a different story from source_health.
+    if known_row:
+        row['state'] = known_row.get('state')
+        row['since'] = known_row.get('since')
+        if known_row.get('stale_after_hours'):
+            row['stale_after_hours'] = known_row['stale_after_hours']
     label = OFF_STATE_AR.get(src.get('off_reason') or '')
     if label:
         row['state_ar'] = label
@@ -1874,7 +1886,7 @@ NOTE = ('Home-screen news ticker. One line per item, Arabic, newest first, no du
         'this build ran, newest_item_at is the newest headline.')
 
 
-def source_health_block(now, per, feed_health, items, clips, videos, stats):
+def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None):
     """The served health block: one verdict, and one list of what is wrong with it.
 
     Owner 2026-12-08 (parent): `ok` used to mean channels only while feeds_ok sat beside it saying the
@@ -1907,6 +1919,30 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
     # someone wrote down, or a desk that answered and had nothing new), or UNEXPLAINED (a fault nobody has
     # explained yet). A desk in KNOWN is named with its reason and is not a success; a desk in UNEXPLAINED is
     # what makes the gate red. No source may pass without saying which of the three it is.
+    # Owner 2026-12-08 (parent): every known state says since when. The start is carried from the previous
+    # served block when the state has not changed, so a desk that has been quiet for five hours reads as five
+    # hours, not as "quiet since the last build".
+    _prev_rows = {}
+    for _key in ('refused_known', 'known', 'stale', 'empty'):
+        for _r in ((prev_health or {}).get(_key) or []):
+            if isinstance(_r, dict) and _r.get('name'):
+                _prev_rows[_r['name']] = _r
+
+    def _hours_since(stamp):
+        try:
+            _t = dt.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+        except (TypeError, ValueError):
+            return 0.0
+        return max(0.0, (now - _t).total_seconds() / 3600.0)
+
+    def _since(name, state):
+        old = _prev_rows.get(name) or {}
+        if old.get('state') == state and old.get('since'):
+            return old['since']
+        if state == REFUSED_KNOWN_STATE and REFUSED_KNOWN_SINCE.get(name):
+            return REFUSED_KNOWN_SINCE[name]
+        return now.strftime('%Y-%m-%dT%H:%M:%SZ')
+
     read_rows, known_rows, refused_rows = [], [], []
     for name in published:
         row = feed_health.get(name) or {}
@@ -1915,7 +1951,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
             continue
         if name in REFUSED_KNOWN_NAMES:
             refused_rows.append({'name': name, 'kind': 'feed', 'state': REFUSED_KNOWN_STATE,
-                                 'since': REFUSED_KNOWN_SINCE.get(name), 'url': REFUSED_KNOWN_URL.get(name),
+                                 'since': _since(name, REFUSED_KNOWN_STATE),
+                                 'url': REFUSED_KNOWN_URL.get(name),
                                  'error': REFUSED_KNOWN_REASON.get(name) or 'the source refuses access'})
             continue
         if not row:
@@ -1931,8 +1968,20 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats):
             failed_rows.append({'name': name, 'kind': 'feed', 'state': state, 'error': row.get('error')})
             continue
         # it answered and has nothing on the strip: a quiet desk, recorded as such. Not a failure, and not a
-        # success either - which is why it is counted apart from `read`.
-        known_rows.append(_row(name, row, 'stale' if row.get('items_kept') else 'empty'))
+        # success either - which is why it is counted apart from `read`. A desk that kept rows and put none on
+        # the screen is already `stale`; one that kept nothing is `empty` until the same answer has stood for
+        # EMPTY_TO_STALE_HOURS, and then it says `stale` with the same start date.
+        if row.get('items_kept'):
+            _state = 'stale'
+            _since_stamp = _since(name, 'stale')
+        else:
+            _since_stamp = _since(name, 'empty')
+            _state = 'stale' if _hours_since(_since_stamp) >= EMPTY_TO_STALE_HOURS else 'empty'
+        _r = _row(name, row, _state)
+        _r['since'] = _since_stamp
+        if _state == 'stale' and not row.get('items_kept'):
+            _r['stale_after_hours'] = EMPTY_TO_STALE_HOURS
+        known_rows.append(_r)
 
     channels_failed = [r['name'] for r in failed_rows if r['kind'] == 'channel']
     feeds_failed = [r['name'] for r in failed_rows if r['kind'] == 'feed']
@@ -2005,11 +2054,15 @@ def main(argv):
         if a.startswith('--now='):
             now = dt.datetime.strptime(a.split('=', 1)[1], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
     prev_items = []
+    prev_health = {}
     try:
         with open(OUT, encoding='utf-8') as f:
-            prev_items = json.load(f).get('items') or []
+            _prev_doc = json.load(f)
+        prev_items = _prev_doc.get('items') or []
+        prev_health = _prev_doc.get('source_health') or {}
     except (OSError, ValueError):
         prev_items = []
+        prev_health = {}
     video_cache = load_video_cache()
     posts, per = {}, {}
     for name in CHANNELS:
@@ -2142,14 +2195,17 @@ def main(argv):
                 'error': v.get('error')}
                for n, v in sorted(per.items())]
     sources += []  # feeds ride in their own list: the served 'sources' array stays one row per channel
-    feed_sources = [feed_source_row(s, feed_health.get(s['name']), stats) for s in FEEDS]
+    health_block = source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health)
+    known_by_name = {r['name']: r for r in (health_block.get('known') or []) + (health_block.get('refused_known') or [])}
+    feed_sources = [feed_source_row(s, feed_health.get(s['name']), stats, known_by_name.get(s['name']))
+                    for s in FEEDS]
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'newest_item_at': newest,
            'max_age_minutes': DISPLAY_MINUTES,
            'desks_removed': DESKS_REMOVED,
            'note': NOTE,
-           'source_health': source_health_block(now, per, feed_health, items, clips, videos, stats),
+           'source_health': health_block,
            'sources': sources,
            'feed_sources': feed_sources,
            'items': items}

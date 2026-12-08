@@ -98,5 +98,75 @@ class TheDenominatorDoesNotShrink(unittest.TestCase):
             self.assertIn(key, f)
 
 
+class AKnownStateSaysSinceWhen(unittest.TestCase):
+    """Owner 2026-12-08 (parent): a recorded state is not a permanent home.
+
+    `empty` after the same answer for EMPTY_TO_STALE_HOURS becomes `stale` - the same desk with a longer silence,
+    said out loud - and every known state carries the moment it started, carried forward across builds so a desk
+    that has been quiet for five hours reads as five hours. `ok` does not change with the label: the desk is
+    accounted for either way, and it is never buried inside "fine".
+    """
+
+    NOW = B.dt.datetime(2026, 12, 8, 12, 0, tzinfo=B.dt.timezone.utc)
+
+    def block(self, rows, prev=None):
+        return B.source_health_block(self.NOW, {}, rows, [], {}, {}, {}, prev)
+
+    def rows(self, **over):
+        rows = {n: {'ok': True, 'items_kept': 4, 'items_display': 2} for n in B.DECLARED_FEEDS}
+        rows.update(over)
+        return rows
+
+    def known(self, h, name):
+        return [r for r in h['known'] if r['name'] == name][0]
+
+    def test_a_fresh_quiet_desk_starts_now(self):
+        h = self.block(self.rows(filgoal={'ok': True, 'items_kept': 0, 'items_display': 0}))
+        row = self.known(h, 'filgoal')
+        self.assertEqual(row['state'], 'empty')
+        self.assertEqual(row['since'], '2026-12-08T12:00:00Z')
+        self.assertTrue(h['ok'])
+        self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
+                         h['feeds']['declared'])
+
+    def test_the_same_state_keeps_the_moment_it_started(self):
+        prev = {'known': [{'name': 'filgoal', 'state': 'empty', 'since': '2026-12-08T09:30:00Z'}]}
+        h = self.block(self.rows(filgoal={'ok': True, 'items_kept': 0, 'items_display': 0}), prev)
+        row = self.known(h, 'filgoal')
+        self.assertEqual(row['state'], 'empty')
+        self.assertEqual(row['since'], '2026-12-08T09:30:00Z')
+
+    def test_an_empty_desk_past_the_hour_limit_is_stale_and_keeps_its_start(self):
+        prev = {'known': [{'name': 'filgoal', 'state': 'empty', 'since': '2026-12-08T05:00:00Z'}]}
+        h = self.block(self.rows(filgoal={'ok': True, 'items_kept': 0, 'items_display': 0}), prev)
+        row = self.known(h, 'filgoal')
+        self.assertEqual(row['state'], 'stale')
+        self.assertEqual(row['since'], '2026-12-08T05:00:00Z')
+        self.assertEqual(row['stale_after_hours'], B.EMPTY_TO_STALE_HOURS)
+        self.assertTrue(h['ok'])
+        self.assertEqual(h['feeds']['stale'], 1)
+        self.assertEqual(h['feeds']['empty'], 0)
+
+    def test_a_state_change_restarts_the_clock(self):
+        prev = {'known': [{'name': 'filgoal', 'state': 'stale', 'since': '2026-12-07T22:00:00Z'}]}
+        h = self.block(self.rows(filgoal={'ok': True, 'items_kept': 0, 'items_display': 0}), prev)
+        row = self.known(h, 'filgoal')
+        self.assertEqual(row['state'], 'empty')
+        self.assertEqual(row['since'], '2026-12-08T12:00:00Z')
+
+    def test_the_sources_row_says_the_state_and_since(self):
+        entry = [f for f in B.FEEDS if f['name'] == 'filgoal'][0]
+        h = self.block(self.rows(filgoal={'ok': True, 'items_kept': 0, 'items_display': 0}))
+        row = self.known(h, 'filgoal')
+        served = B.feed_source_row(entry, {'ok': True, 'items_kept': 0, 'items_display': 0}, None, row)
+        self.assertEqual(served['state'], 'empty')
+        self.assertEqual(served['since'], row['since'])
+
+    def test_refused_known_keeps_the_day_it_was_written_down(self):
+        h = self.block(self.rows(alaraby_sport={'ok': False, 'items_kept': 0}))
+        row = [r for r in h['refused_known'] if r['name'] == 'alaraby_sport'][0]
+        self.assertEqual(row['since'], '2026-12-08')
+
+
 if __name__ == '__main__':
     unittest.main()

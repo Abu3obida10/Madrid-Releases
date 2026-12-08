@@ -784,7 +784,10 @@ def article_body(url, title, counter=None):
         c['unknown_desk'] = c.get('unknown_desk', 0) + 1
         return None
     try:
-        page = get(url)
+        # Owner 2026-12-08: the publisher's link carries the headline in Arabic, unencoded, and urllib refuses
+        # a non-ASCII URL outright - measured in the runner at 10:56Z, the first build after this landed:
+        # articles {attempted: 10, errors: 10} and not one request left the machine. The link is quoted first.
+        page = get(urllib.parse.quote(url, safe=':/?&=%#'))
     except Exception:
         c['errors'] = c.get('errors', 0) + 1
         return None

@@ -88,6 +88,23 @@ class ArticleBodyTest(unittest.TestCase):
         body = B.article_body('https://www.youm7.com/story/2026/12/8/x/1', TITLE)
         self.assertEqual(body, P1)
 
+    def test_an_arabic_link_is_quoted_before_it_is_fetched(self):
+        # the real shape of a youm7 link, and the reason the first build after this landed read
+        # articles {attempted: 10, errors: 10}: urllib refuses a non-ASCII URL outright, so no request was made
+        url = 'https://www.youm7.com/story/2026/12/8/\u0645\u0649-\u062c\u0645\u0639\u0629-\u0623\u0641\u0636\u0644/7647507'
+        seen = []
+
+        def capture(u):
+            seen.append(u)
+            return YOUM7
+
+        B.get = capture
+        body = B.article_body(url, TITLE)
+        self.assertIn(P1, body)
+        self.assertEqual(len(seen), 1)
+        self.assertTrue(seen[0].isascii(), seen[0])
+        self.assertIn('%D9%85', seen[0])
+
     def test_the_four_desks_we_read_are_the_ones_with_a_publisher_link(self):
         hosts = [h for h, _ in B.ARTICLE_CONTAINERS]
         self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'youm7.com'])

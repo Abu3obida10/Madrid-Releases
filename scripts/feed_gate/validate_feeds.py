@@ -511,10 +511,6 @@ FAILING_CHECKS = frozenset({
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
 REPORTING_CHECKS = frozenset({
-    # Owner 2026-12-09 (parent): a check that appeared with no classification - "ضيفه REPORTING. الافتراضي الآمن،
-    # والفحص يفضل بيبلّغ لحد ما حد يقرر غير كده." The name is a derived one: apply_allowances() turns a check with an
-    # acknowledged backlog into `<check>_allowed`, so this is channel_entry_no_id under an allowance.
-    "channel_entry_no_id_allowed",
     "baseline_not_committed", "baseline_without_reason", "details_index_behind_centre",
     "app_channel_with_frequency", "channel_entry_no_id", "channel_entry_no_platform",
     "channel_entry_no_platform_tv", "channel_id_drift", "channel_no_sourced_transponder",
@@ -602,7 +598,25 @@ REPORTING_CHECKS = frozenset({
 })
 
 
+DERIVED_SUFFIX = '_allowed'
+
+
+def base_check(check):
+    """The check a derived name came from.
+
+    Owner 2026-12-09 (parent): "أي اسم مشتق بيلبس تصنيف اللي اتشتق منه، ومفيش اسم جديد يحتاج تصنيف يدوي كل مرة حد
+    يعمل allowance." apply_allowances() writes `<check>_allowed` when a check's backlog is acknowledged by count, so
+    that name has no severity of its own - it is the same finding, recorded instead of failing. It takes its
+    parent's classification, and a parent nobody classified still reads as unclassified: the guard against a new
+    check passing as a silent default stays where it was.
+    """
+    if check.endswith(DERIVED_SUFFIX) and len(check) > len(DERIVED_SUFFIX):
+        return check[:-len(DERIVED_SUFFIX)]
+    return check
+
+
 def is_blocking(check):
+    check = base_check(check)
     return check in BLOCKING_CHECKS or check in FAILING_CHECKS
 
 
@@ -620,7 +634,7 @@ def unclassified_of(results, regressions):
         names.update(e.get("check") for e in r.get("errors") or [])
         names.update(w.get("check") for w in r.get("warnings") or [])
     names.update(x.get("check") for x in regressions or [])
-    return sorted(n for n in names if n and not is_blocking(n) and n not in REPORTING_CHECKS)
+    return sorted(n for n in names if n and not is_blocking(n) and base_check(n) not in REPORTING_CHECKS)
 
 
 # Owner 2026-12-08 (parent 16:44 EET): "البوابة مش توقف على عدّاد بيتحرك مع حجم البيانات. اللي يحجب هو قفزة فوق

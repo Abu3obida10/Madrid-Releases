@@ -110,14 +110,29 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
                                                 'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
                                                 'goals_state_absent', 'ok_but_empty'})
         for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
-                      'stats_conflict_ceiling_stale', 'scorers_empty_no_reason',
-                      'channel_entry_no_id_allowed'):
+                      'stats_conflict_ceiling_stale', 'scorers_empty_no_reason'):
             self.assertIn(check, V.REPORTING_CHECKS)
             self.assertFalse(V.is_blocking(check), check)
         for check in sorted(V.FAILING_CHECKS):
             self.assertTrue(V.is_blocking(check), check)
         self.assertEqual(set(V.BLOCKING_CHECKS) & set(V.FAILING_CHECKS), set())
         self.assertEqual(set(V.REPORTING_CHECKS) & set(V.FAILING_CHECKS), set())
+
+    def test_a_derived_name_wears_its_parents_classification(self):
+        # Owner 2026-12-09 (parent): "أي اسم مشتق بيلبس تصنيف اللي اتشتق منه" - apply_allowances() writes
+        # `<check>_allowed`, and that name is the same finding recorded, not a new one to classify by hand.
+        self.assertFalse(V.is_blocking('channel_entry_no_id_allowed'))
+        self.assertFalse(V.is_blocking('goals_missing_up_allowed'))
+        self.assertTrue(V.is_blocking('ok_but_empty_allowed'))
+        self.assertTrue(V.is_blocking('goals_state_absent_allowed'))
+
+    def test_a_derived_name_from_an_unclassified_parent_is_still_unclassified(self):
+        results = {'x.json': {'errors': [], 'warnings': [
+            {'check': 'nobody_classified_this_allowed', 'count': 1, 'detail': ''}]}}
+        self.assertEqual(V.unclassified_of(results, []), ['nobody_classified_this_allowed'])
+        results = {'x.json': {'errors': [], 'warnings': [
+            {'check': 'channel_entry_no_id_allowed', 'count': 1, 'detail': ''}]}}
+        self.assertEqual(V.unclassified_of(results, []), [])
 
     def test_only_a_blocking_reason_makes_the_run_not_ok(self):
         reporting = {'match_center.json': {'errors': [{'check': 'field_dropped', 'count': 3, 'detail': ''}]}}

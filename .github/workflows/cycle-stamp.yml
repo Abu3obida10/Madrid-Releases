@@ -104,29 +104,34 @@ jobs:
           if [ "$(git rev-parse origin/main)" != "$SHA" ]; then
             echo "note: origin/main has moved past it since the push ($(git rev-parse --short origin/main)); that tree is that commit's business, not this run's"
           fi
-      - name: Dispatch refresh-stats when its own schedule has gone quiet
-        # 2026-12-08 (parent 07:55). Two measured facts make this step necessary: GitHub delivered 9 of the
-        # 24 scheduled refresh-stats fires in the last 12 hours and delayed the ones it did deliver by 20-30
-        # minutes, and a push authenticated with GITHUB_TOKEN does not start a workflow at all - so the push
-        # trigger on cycle_stamp.json/match_channels.json, which every lane feeds with GITHUB_TOKEN, has never
-        # fired once. GITHUB_TOKEN cannot start a workflow from a push, but it can call workflow_dispatch.
-        # This lane runs on every push to main and has the best record in the repo (40 runs, 40 green, 12h),
-        # so it is the one that hands the stats lane a trigger it can hear. Trial: refresh-stats only, until
-        # it is measured; nothing else is dispatched from here.
+      - name: Dispatch the lanes whose push trigger can never fire
+        # 2026-12-08 (parent 08:00). Two measured facts: GitHub delivered 9 of the 24 scheduled
+        # refresh-stats fires in 12 hours, and a push authenticated with GITHUB_TOKEN starts no
+        # workflow at all - so every `push:` trigger in this repo is inert for a lane's own commit.
+        # Measured today: refresh-stats got 31 push-triggered runs in 24 hours and every one of them
+        # came from a push made with the owner's PAT, none from a lane. refresh-match-details and
+        # refresh-team-numbers had zero push runs in 24 hours.
+        # GITHUB_TOKEN cannot start a workflow from a push, but it can call workflow_dispatch: proven
+        # on refresh-stats run 47998351276 (05:58:00Z, event workflow_dispatch, conclusion success).
+        # Each lane keeps its own cron. This is the second line for the fires the schedule drops, and
+        # the debounce sits just under that lane's own interval, so a healthy schedule means no
+        # dispatch at all. No cron is removed or replaced here.
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          last=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh-stats.yml/runs?per_page=1" \
-                 --jq '.workflow_runs[0].created_at // empty' || true)
-          if [ -n "$last" ]; then
-            age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
-            echo "last refresh-stats run $last, ${age}s ago"
-            if [ "$age" -lt 900 ]; then
-              echo "a stats run is younger than 15 minutes - not dispatching"
-              exit 0
+          for pair in refresh-stats:15 refresh-match-details:25 refresh-team-numbers:25; do
+            wf="${pair%%:*}"; mins="${pair##*:}"
+            last=$(gh api "repos/${{ github.repository }}/actions/workflows/${wf}.yml/runs?per_page=1" \
+                   --jq '.workflow_runs[0].created_at // empty' || true)
+            if [ -n "$last" ]; then
+              age=$(( ($(date -u +%s) - $(date -u -d "$last" +%s)) / 60 ))
+              if [ "$age" -lt "$mins" ]; then
+                echo "${wf}: last run ${age} min ago (< ${mins}) - not dispatching"
+                continue
+              fi
             fi
-          fi
-          gh workflow run refresh-stats.yml --ref main
-          echo "dispatched refresh-stats (last run: ${last:-none})"
+            gh workflow run "${wf}.yml" --ref main
+            echo "${wf}: dispatched (last run: ${last:-none})"
+          done

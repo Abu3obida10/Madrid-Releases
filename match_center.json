@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-08T19:58:11Z",
+ "updated_at": "2026-12-08T20:01:28Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21384,7 +21384,7 @@
    "away_team_id": 178475,
    "home_fotmob_id": 10260,
    "away_fotmob_id": 178475,
-   "status": "not_started",
+   "status": null,
    "score": {},
    "score_home": null,
    "score_away": null,
@@ -21475,7 +21475,8 @@
    "kickoff_source_kind": "own_read",
    "scorers_state": "parsed",
    "kickoff_source": "https://www.ysscores.com/ar/match/6106292/Manchester-United-vs-RB-Leipzig",
-   "kickoff_source_read_at": "2026-12-08T13:22:07Z"
+   "kickoff_source_read_at": "2026-12-08T13:22:07Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -52311,7 +52312,7 @@
    "stadium_ar": "سانت أندراوس",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52323,8 +52324,8 @@
     "maps_to": "دوري الدرجة الأولى الإنجليزي",
     "matched_by": "exact entry"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
+   "channel_state": "box_overdue",
+   "channel_state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها",
    "stadium_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json"
@@ -52346,7 +52347,8 @@
     "read_at_utc": "2026-12-08T06:06:09Z"
    },
    "stadium_ar_previous": "ملعب سانت آندروس",
-   "kickoff_source_read_at": "2026-12-08T13:59:03Z"
+   "kickoff_source_read_at": "2026-12-08T13:59:03Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -52411,7 +52413,7 @@
    "stadium_ar": "استاد لندن الأولمبي",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "single-source",
@@ -52463,7 +52465,8 @@
     "referee_id_ys": "1801647"
    },
    "stadium_ar_previous": "ملعب لندن الأولمبي",
-   "kickoff_source_read_at": "2026-12-08T13:59:05Z"
+   "kickoff_source_read_at": "2026-12-08T13:59:05Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -52528,7 +52531,7 @@
    "stadium_ar": "فيلا بارك",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52566,7 +52569,8 @@
    "kickoff_slot_state": "kept",
    "kickoff_source_kind": "own_read",
    "referee_ar_previous": "اليخاندرو  هيرنانديز",
-   "kickoff_source_read_at": "2026-12-08T13:59:07Z"
+   "kickoff_source_read_at": "2026-12-08T13:59:07Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -52631,7 +52635,7 @@
    "stadium_ar": "الأولمبيكو",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52679,7 +52683,8 @@
    "kickoff_slot_state": "kept",
    "kickoff_source_kind": "own_read",
    "stadium_ar_previous": "ملعب الأولمبيكو",
-   "kickoff_source_read_at": "2026-12-08T13:56:12Z"
+   "kickoff_source_read_at": "2026-12-08T13:56:12Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -52744,7 +52749,7 @@
    "stadium_ar": "أليانز أرينا",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -52797,7 +52802,8 @@
     "read_at_utc": "2026-12-08T04:48:08Z",
     "referee_id_ys": "1500927"
    },
-   "kickoff_source_read_at": "2026-12-08T13:56:15Z"
+   "kickoff_source_read_at": "2026-12-08T13:56:15Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -52862,7 +52868,7 @@
    "stadium_ar": "ألوين أرينا",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "single-source",
@@ -52915,7 +52921,8 @@
     "read_at_utc": "2026-12-08T04:49:59Z",
     "referee_id_ys": "850734"
    },
-   "kickoff_source_read_at": "2026-12-08T13:56:17Z"
+   "kickoff_source_read_at": "2026-12-08T13:56:17Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -52980,7 +52987,7 @@
    "stadium_ar": "سبوتيفاي كامب نو",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -53020,7 +53027,8 @@
    "kickoff_source_kind": "own_read",
    "referee_ar_previous": "كليمن توربان",
    "stadium_ar_previous": "سبوتفاي كامب نو",
-   "kickoff_source_read_at": "2026-12-08T13:56:19Z"
+   "kickoff_source_read_at": "2026-12-08T13:56:19Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -53085,7 +53093,7 @@
    "stadium_ar": "استاد دييغو أرماندو مارادونا",
    "state": "single_source_ys",
    "stats": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "team_id_note": null,
    "status_raw": "two-source",
@@ -53125,7 +53133,8 @@
    "kickoff_source_kind": "own_read",
    "referee_ar_previous": "فيليكس زواير",
    "stadium_ar_previous": "ملعب دييغو أرماندو مارادونا",
-   "kickoff_source_read_at": "2026-12-08T13:56:22Z"
+   "kickoff_source_read_at": "2026-12-08T13:56:22Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -144373,10 +144382,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-08T19:58:11Z",
+ "updated": "2026-12-08T20:01:28Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-08T19:58:10Z",
+  "decided_at": "2026-12-08T20:01:28Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,

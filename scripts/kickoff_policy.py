@@ -15,6 +15,11 @@ The reader therefore has to refuse a time it cannot stand behind, instead of pas
     is treated as not announced, and the time the source claimed is kept in kickoff_source_time so the reader that
     goes to settle it starts from what was claimed.
 
+The slot table is a filter on a time a source already gave us, never a source of a time. A time the table refuses is
+removed from the row - the claimed value is kept in kickoff_source_time, which is the claim that was refused and NOT a
+read time - and the table's own times are never copied into kickoff_utc. So no kickoff in the served feed has a table
+as its origin, and "fixing" a row by filling it from the table would invent a time nobody announced.
+
 A not-announced row publishes no kickoff: kickoff_utc and kickoff_gmt are null, kickoff_time_unknown is true,
 kickoff_state is not_announced, kickoff_reason_ar says why, and the key takes the documented `date|NA|home|away`
 shape - so a reader that splits the key is told the time is unknown rather than handed a time nobody announced.
@@ -25,6 +30,23 @@ import json
 import os
 
 STATE_NOT_ANNOUNCED = 'kickoff_not_announced'
+
+# What the competition's slot table did with this row's time, written on the row itself. Owner 2026-12-08 (parent
+# 08:09): kept/unchecked lived in the build log only, so a row the table checked and a row no table covers were
+# identical in the file - the same defect as a count that lives in a log and nowhere a reader can see it.
+SLOT_KEPT = 'kept'                               # the table covers this date and the time is one it plays
+SLOT_UNCHECKED = 'unchecked'                     # a table exists for the competition but does not cover this date/day
+SLOT_NO_TABLE = 'no_table'                       # the competition has no slot table at all: nothing can judge it
+SLOT_IMPOSSIBLE = 'impossible_slot'              # the table refused the time; the row is now not_announced
+SLOT_NOT_CHECKED_PLAYED = 'not_checked_played'   # already played: the table never rewrites the past
+SLOT_NOT_CHECKED_DECIDED = 'not_checked_decided'  # a pin or a correction settled this row before the table ran
+SLOT_NO_TIME = 'no_time'                         # nothing to judge
+
+# Where a published time came from. kickoff_source_time is NOT this: on a not-announced row it carries the time the
+# source claimed and we refused. The moment the settling page was read is kickoff_source_read_at.
+KIND_PINNED = 'pinned'
+KIND_OWN_READ = 'own_read'
+KIND_UNRECORDED = 'unrecorded'
 
 
 def _utc(s):
@@ -195,6 +217,39 @@ def _rule_day_ok(days, ko):
     return True
 
 
+def record_source(rec):
+    """Say, on the row, what record the published kickoff rests on, and when that record was read.
+
+    Owner 2026-12-08 (parent 08:09): kickoff_source existed on the five hand-settled rows only, so the feed could not
+    say where any other kickoff time came from - which is the defect the whole kickoff question started from. Every
+    row with a time now names one of three kinds, and a row carrying a time with no read behind it says `unrecorded`
+    rather than looking settled. `unrecorded` is the number that has to fall; it is not a value to fill in later by
+    guessing.
+
+    `own_read` says the row carries its own recorded read of a page, and that this read is the only record it has. It
+    does NOT claim the read produced the value: measured 2026-12-08, all 480 rows with a time also sit in
+    match_channels.json with the same kickoff_utc, so the two agree everywhere and neither file can say which one
+    wrote the time. Calling it `page_read` would have been that one inference too far.
+    """
+    if rec.get('kickoff_policy') == 'pinned' or rec.get('kickoff_source_agreement') == 'corrected':
+        rec['kickoff_source_kind'] = KIND_PINNED
+        return KIND_PINNED
+    if not rec.get('kickoff_utc'):
+        rec['kickoff_source_kind'] = None       # no time to source; kickoff_state says why there is none
+        return None
+    url = rec.get('source_url')
+    read = rec.get('read_at_utc')
+    if url and read:
+        rec['kickoff_source_kind'] = KIND_OWN_READ
+        if not rec.get('kickoff_source'):
+            rec['kickoff_source'] = url
+        if not rec.get('kickoff_source_read_at'):
+            rec['kickoff_source_read_at'] = read
+        return KIND_OWN_READ
+    rec['kickoff_source_kind'] = KIND_UNRECORDED
+    return KIND_UNRECORDED
+
+
 def apply(rows, slots=None, pins=None, now=None):
     """Apply corrections, then the not-announced pins, then the slot table. Mutates rows; returns the counts."""
     slots = slots or {}
@@ -245,12 +300,20 @@ def apply(rows, slots=None, pins=None, now=None):
 
     for rec in rows:
         counts['rows'] += 1
+        rec['kickoff_slot_state'] = SLOT_NO_TIME if not rec.get('kickoff_utc') else SLOT_UNCHECKED
         if rec.get('kickoff_source_agreement') == 'corrected' or rec.get('kickoff_state') == 'not_announced':
+            # A row the table refused says so on every pass: kickoff_policy keeps the reason across builds, so the
+            # verdict must survive a rebuild instead of decaying into "already decided" the second time round.
+            if rec.get('kickoff_policy') == 'impossible_slot' or rec.get('kickoff_slot_state') == SLOT_IMPOSSIBLE:
+                rec['kickoff_slot_state'] = SLOT_IMPOSSIBLE
+            else:
+                rec['kickoff_slot_state'] = SLOT_NOT_CHECKED_DECIDED
             continue
         # A time already played is a record, not a promise: the slot table governs what we tell him about a
         # fixture that has not happened yet, and it must never rewrite the past.
         if str(rec.get('status') or '') in ('finished', 'live', 'postponed') \
                 or str(rec.get('match_state') or '') in ('finished', 'live', 'postponed'):
+            rec['kickoff_slot_state'] = SLOT_NOT_CHECKED_PLAYED
             counts['unchecked'] += 1
             continue
         ko = _utc(rec.get('kickoff_utc'))
@@ -258,6 +321,14 @@ def apply(rows, slots=None, pins=None, now=None):
         if isinstance(rules, dict):
             rules = [rules]
         if ko is None or not rules:
+            # Owner 2026-12-08 (parent 08:13): "no table for this competition" is a fact about the competition, and
+            # "a table exists but not for this date" is a fact about the row. Folding both into `unchecked` lets a
+            # reader count the second as "nobody bothered" when the first can never be checked this way at all.
+            if not rules:
+                rec['kickoff_slot_state'] = SLOT_NO_TABLE
+                counts['no_table'] = counts.get('no_table', 0) + 1
+            else:
+                rec['kickoff_slot_state'] = SLOT_NO_TIME if ko is None else SLOT_UNCHECKED
             counts['unchecked'] += 1
             continue
         # Only the rules built for this date and this day of the week judge this row.
@@ -265,9 +336,11 @@ def apply(rows, slots=None, pins=None, now=None):
                 if (not r.get('lo') or not r.get('hi') or r['lo'] <= ko <= r['hi'])
                 and _rule_day_ok(r.get('days'), ko)]
         if not live:
-            counts['unchecked'] += 1          # no slot table covers this date or this day
+            rec['kickoff_slot_state'] = SLOT_UNCHECKED   # no slot table covers this date or this day
+            counts['unchecked'] += 1
             continue
         if any(ko.strftime('%H:%M') in r['utc'] for r in live):
+            rec['kickoff_slot_state'] = SLOT_KEPT
             counts['kept'] += 1
             continue
         _not_announced(
@@ -276,7 +349,13 @@ def apply(rows, slots=None, pins=None, now=None):
             % ko.strftime('%H:%M UTC'),
             live[0].get('evidence'),
             'impossible_slot')
+        rec['kickoff_slot_state'] = SLOT_IMPOSSIBLE
         counts['impossible_slot'] += 1
+    for rec in rows:
+        if record_source(rec) == KIND_UNRECORDED:
+            counts['unrecorded'] = counts.get('unrecorded', 0) + 1
+    counts.setdefault('unrecorded', 0)
+    counts.setdefault('no_table', 0)
     return counts
 
 

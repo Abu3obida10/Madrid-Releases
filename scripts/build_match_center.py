@@ -2273,6 +2273,23 @@ def label_provenance(rec, lv, ch):
                 rec['commentator_provenance'] = {'source': 'carried_forward', 'source_label': None}
 
 
+def _take_kickoff_source(rec, ch):
+    """Carry a channels row's own kickoff-source record onto the centre row, keeping URLs and prose apart.
+
+    Owner 2026-12-08 (parent 08:13): match_channels records where it got a kickoff on some rows, and 12 of the 148
+    rows the centre cannot source carry that text. A field named kickoff_source holds a URL only - prose in it lies to
+    whoever reads it - so the prose lands in kickoff_source_note and the two never mix.
+    """
+    src = str((ch or {}).get('kickoff_source') or '').strip()
+    if not src:
+        return
+    if src.startswith('http'):
+        if not rec.get('kickoff_source'):
+            rec['kickoff_source'] = src
+    elif not rec.get('kickoff_source_note'):
+        rec['kickoff_source_note'] = src
+
+
 def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False):
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
@@ -2354,6 +2371,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         lv = live_for.get(id(old))
         if ch:
             apply_channels(rec, ch)
+            _take_kickoff_source(rec, ch)
         if lv:
             apply_live(rec, lv, tick_for(rec))
         elif ch and not rec.get('status') and ch.get('match_state'):
@@ -2404,6 +2422,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         # never to kickoff_state (owner 2026-12-08 07:38: one field, one meaning).
         rec['status'] = ch.get('match_state')
         rec['kickoff_source_agreement'] = KICKOFF_LABELS.get(str(ch.get('status') or '').strip().lower())
+        _take_kickoff_source(rec, ch)
         # a row added here exists because a channels row did, so it says that even when the channels row carries
         # no state_default (owner 2026-12-07): the null it used to write is what made the field look untrustworthy
         rec['state'] = ch.get('state_default') or 'seeded_from_channel'
@@ -2664,9 +2683,9 @@ def main(argv=None):
         kickoff_policy.load_pins(os.path.join(ROOT, 'data', 'kickoff_pins.json')),
         now_utc())
     print('kickoff policy: corrected %d, not announced %d (impossible slot %d), slot-checked %d, '
-          'unchecked %d, pins that matched no row %d'
+          'unchecked %d (no table %d), pins that matched no row %d, source unrecorded %d'
           % (_kp['corrected'], _kp['pinned_not_announced'], _kp['impossible_slot'], _kp['kept'],
-             _kp['unchecked'], _kp['unmatched_pins']))
+             _kp['unchecked'], _kp.get('no_table', 0), _kp['unmatched_pins'], _kp.get('unrecorded', 0)))
 
     # Every row carries `followed` and the reason, and the centre stamps the two inputs that decided it. A build
     # that cannot decide them fails here rather than publishing unflagged rows: the flag is part of the contract

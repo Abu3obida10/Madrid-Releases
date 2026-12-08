@@ -714,6 +714,13 @@ UNKNOWN_STATES = ("probed_empty", "not_probed", "no_source",
 # (owner 2026-12-08, parent).
 SELF_EXPLAINED_STATES = ("source_wrong_match",)
 
+# Owner 2026-12-08 (parent 16:59): "الخلاف كله كان في مكان الشرح، مش في وجوده. باني بيكتب السبب في مكان والبوابة
+# بتدور عليه في مكان تاني - ده عيب في القارئ مش في البيانات." The details index accounts for a stopped field in
+# `stopped.fields` and writes the sentence in `stopped.reasons[field]` (or one `reason` for the block). The reader
+# only looked for a state in `absent`, so 140 rows that had written a full sentence were counted as "no state
+# recorded". A stopped field is a written state; this is the token it reads as.
+STOPPED_STATE = "stopped_unproven"
+
 # Where a written reason can live on a row. It travels into the failure text, so a reader of a red run can tell an
 # absent reason from a key this file does not know - which is the difference between a real loss and a blind spot.
 REASON_KEYS = ("dropped.reason", "dropped.<field>.reason", "dropped.reasons.<field>", "stopped.reasons.<field>",
@@ -784,9 +791,16 @@ def check_dropped_fields(res, rows, spec):
         if not fields:
             continue
         absent = row.get("absent") if isinstance(row.get("absent"), dict) else {}
+        # The row's own account of a field it stopped carrying: the field is named in `stopped.fields` and the
+        # sentence lives in `stopped.reasons[field]` (read by _written_reason). A field that leaves with nothing in
+        # any of those places is still a loss and still fails, by name.
+        stopped = row.get("stopped") if isinstance(row.get("stopped"), dict) else {}
+        stopped_fields = set(stopped.get("fields") or []) if isinstance(stopped.get("fields"), list) else set()
         for f in fields:
             state = str(absent.get(f) or "").strip()
             why = _written_reason(row, f, state)
+            if not state and f in stopped_fields:
+                state = STOPPED_STATE
             if not state:
                 unexplained.append((key, f, "no state recorded"))
             elif state in UNKNOWN_STATES:

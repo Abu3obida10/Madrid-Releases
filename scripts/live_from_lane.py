@@ -365,6 +365,70 @@ def append_missing(live, lane, now_iso, channel_rows):
     return added
 
 
+def preseed_upcoming(live, now_iso, channel_rows, horizon_min=60, grace_min=15):
+    """Append a row for a channel fixture that kicks off soon and that the file does not carry yet.
+
+    Owner 2026-12-08 (parent 04:15Z): the route was only ever populated from lane ticks, so a fixture entered it
+    after kickoff - measured on 2026-12-07 at commit level: the 19:45Z fixture was absent from match_live.json at
+    19:46:27Z and present at 19:49:12Z; the 20:00Z fixture was absent at 20:01:12Z and present at 20:04:47Z. Until
+    then the centre and the app both show not_started for a match that is in play, 4.2 and 4.8 minutes of it.
+
+    A fixture inside the next hour is a fact on match_channels.json, not a guess. The row is appended with no
+    status (the centre derives one from the kickoff time - a defaulted status here would be the defect this file
+    spent 2026-12-07 removing), no score, names from the channel row, ids from its canon. Additive only, exactly
+    like append_missing(): a key already present is skipped and nothing in the file is replaced. The grace window
+    covers a fixture that kicked off minutes ago whose tick has not arrived, which is the same hole.
+    """
+    rows = live.setdefault('rows', [])
+    have = set()
+    for r in rows:
+        for k in (r.get('match_key'), r.get('rekeyed_from')):
+            if k:
+                have.add(k)
+    try:
+        now = dt.datetime.strptime(str(now_iso)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return 0
+    lo = now - dt.timedelta(minutes=grace_min)
+    hi = now + dt.timedelta(minutes=horizon_min)
+    added = skipped_noname = 0
+    for c in channel_rows or []:
+        key = c.get('match_key')
+        if not key or key in have:
+            continue
+        try:
+            kt = dt.datetime.strptime(str(c.get('kickoff_utc') or '')[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+        except ValueError:
+            continue
+        if not (lo <= kt <= hi):
+            continue
+        if not (c.get('home_name_ar') or c.get('home')) or not (c.get('away_name_ar') or c.get('away')):
+            skipped_noname += 1
+            continue
+        ids = re.findall(r'ys:(\d+)', str(c.get('canon') or ''))
+        hid, aid = (ids[0] if len(ids) > 0 else None), (ids[1] if len(ids) > 1 else None)
+        rows.append({
+            'match_key': key, 'date': str(c.get('date') or '')[:10], 'kickoff_utc': str(c.get('kickoff_utc') or ''),
+            'home_ar': c.get('home_name_ar') or c.get('home'), 'away_ar': c.get('away_name_ar') or c.get('away'),
+            'competition_ar': c.get('competition'),
+            'stadium_ar': None, 'referee_ar': None, 'channel_ar': None, 'commentator_ar': None,
+            'status': None, 'minute': None,
+            'ys_home_team_id': int(hid) if hid else None, 'ys_away_team_id': int(aid) if aid else None,
+            'ys_match_id': None, 'source_match_id': None, 'source_match_id_source': None,
+            'read_at_utc': str(now_iso),
+            'state': 'preseeded_from_channels',
+            'note': ('row pre-seeded from match_channels because the fixture kicks off within %d minutes and the file '
+                     'carried no row for it; it carries no status and no score - the centre derives the state from '
+                     'the kickoff time, and the lane fills minute and score from its first tick.' % horizon_min),
+        })
+        have.add(key)
+        added += 1
+    if added or skipped_noname:
+        print('preseed: %d row(s) added for fixtures inside the next %d min | %d unnamed channel row(s) skipped'
+              % (added, horizon_min, skipped_noname))
+    return added
+
+
 def _is_day(v):
     """True for a `YYYY-MM-DD` string. A match key's first part is a date only for a fixture that has one."""
     return bool(re.match(r'^\d{4}-\d{2}-\d{2}$', str(v or '')))
@@ -534,6 +598,7 @@ def main():
     # appends run before apply_lane so a freshly appended row takes its status, minute and score from the same tick
     # through the same mapping every existing row uses: there is no second copy of that mapping here
     append_missing(live, lane, now, _chrows)
+    preseed_upcoming(live, now, _chrows)
     n = apply_lane(live, lane, now)
     # 2026-12-06 (parent 04:10Z): a row's identity is (date, home_id, away_id), not match_key. The app joins
     # the live lane onto a card by that triple, and match_live's keys are a different string shape from

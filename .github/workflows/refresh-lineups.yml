@@ -44,6 +44,9 @@ jobs:
           set -euo pipefail
           python3 scripts/lineups_near_kickoff.py --hours 3 --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
       - name: The page cache this lane reuses between fires
+        # LOAD-BEARING: this cache step is the whole reason the page cache saves anything. Without it
+        # the runner's workspace is empty on every fire, MATCH_PAGE_TTL has nothing to reuse and the
+        # cache is decorative. Do not remove it as tidying (parent 2026-12-08).
         uses: actions/cache@v4
         with:
           path: .match_page_cache

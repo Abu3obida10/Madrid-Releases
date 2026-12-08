@@ -197,3 +197,47 @@ class UnplayedStats(unittest.TestCase):
         self.assertEqual(bms.drop_stats_on_unplayed([row], self.NOW), [])
         self.assertIn('stats', row)
         self.assertNotIn('stats_dropped_unplayed', row)
+
+
+class TheReadBudgetAndTheClosedWindow(unittest.TestCase):
+    """Owner 2026-12-09 (parent 01:40): 53 finished rows with an id sat on `not_read` inside the window and moved at
+    most three a run, and rows past the window kept saying `not_read` on a fixture this lane will never read. A state
+    that says waiting has to have something that moves it."""
+
+    def test_the_finished_backlog_has_its_own_budget(self):
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts',
+                                'build_match_stats.py'), encoding='utf-8').read()
+        self.assertIn("FINISHED_BACKLOG_PER_RUN = int(os.environ.get('N_STATS_FINISHED', '60'))", src)
+        self.assertIn('fetched_finished', src)
+        self.assertIn('fetched_live', src)
+        # the finished budget is larger than the live one, or the backlog does not clear
+        self.assertGreater(bms.FINISHED_BACKLOG_PER_RUN, bms.N_PER_RUN)
+
+    def test_the_window_is_named_once(self):
+        self.assertEqual(bms.WINDOW_PAST_DAYS, 3)
+
+    def test_a_row_past_the_window_says_so_with_a_reason(self):
+        now = datetime.datetime(2026, 12, 9, 1, 0, tzinfo=datetime.timezone.utc)
+        past = now - datetime.timedelta(days=bms.WINDOW_PAST_DAYS)
+        four_days = now - datetime.timedelta(days=4)
+        got = bms.out_of_window_state(four_days, past, False, 'not_read')
+        self.assertIsNotNone(got)
+        self.assertEqual(got['state'], 'outside_read_window')
+        self.assertIn('read window', got['reason'])
+        self.assertIn('not waiting', got['reason'])
+
+    def test_a_row_inside_the_window_keeps_waiting(self):
+        now = datetime.datetime(2026, 12, 9, 1, 0, tzinfo=datetime.timezone.utc)
+        past = now - datetime.timedelta(days=bms.WINDOW_PAST_DAYS)
+        self.assertIsNone(bms.out_of_window_state(now - datetime.timedelta(days=1), past, False, 'not_read'))
+
+    def test_a_row_with_numbers_is_never_renamed(self):
+        now = datetime.datetime(2026, 12, 9, 1, 0, tzinfo=datetime.timezone.utc)
+        past = now - datetime.timedelta(days=bms.WINDOW_PAST_DAYS)
+        self.assertIsNone(bms.out_of_window_state(now - datetime.timedelta(days=9), past, True, 'finished'))
+
+    def test_a_state_that_already_says_why_is_left_alone(self):
+        now = datetime.datetime(2026, 12, 9, 1, 0, tzinfo=datetime.timezone.utc)
+        past = now - datetime.timedelta(days=bms.WINDOW_PAST_DAYS)
+        self.assertIsNone(bms.out_of_window_state(now - datetime.timedelta(days=9), past, False, 'ys_only'))
+        self.assertIsNone(bms.out_of_window_state(now - datetime.timedelta(days=9), past, False, 'no_fotmob_id'))

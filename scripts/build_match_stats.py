@@ -45,6 +45,13 @@ ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
 CACHE = os.environ.get('STATS_CACHE') or os.path.join(ROOT, '.stats_cache')
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 N_PER_RUN = int(os.environ.get('N_STATS', '18'))
+# Owner 2026-12-09 (parent 01:40): a finished fixture with an id and no numbers is a backlog, not a live refresh.
+# It shared the 18 reads a cycle that live rows and corrections also spend from, so 53 finished rows with an id sat
+# on `not_read` inside the window and moved at best three at a time - a state that says "waiting" on a row nothing
+# was moving. Finished backlog gets its own budget: 60 reads a run, 78 in total, about six minutes at the 4s gap
+# inside the lane's 20-minute timeout, so the queue clears in one run instead of three.
+FINISHED_BACKLOG_PER_RUN = int(os.environ.get('N_STATS_FINISHED', '60'))
+WINDOW_PAST_DAYS = 3
 # Owner 2026-12-08 (parent): this cache existed and never worked. STATS_CACHE pointed at the runner's temp
 # directory, which is thrown away with the runner, so every run started cold and paid for all 18 pages. The
 # workflow now points it inside the workspace and restores it with actions/cache, the way the club profile
@@ -623,6 +630,25 @@ def backfill_eligible(added_at, now_dt, has_stats):
     return (now_dt - added) <= datetime.timedelta(hours=BACKFILL_WINDOW_H)
 
 
+def out_of_window_state(ko_dt, horizon_past, has_stats, state):
+    """The state a row carries once the read window has closed on it and no read will ever be spent.
+
+    Owner 2026-12-09 (parent 01:40): a row past the window kept saying `not_read`, which reads as "waiting" on a
+    fixture this lane will never read again - the same defect as a guard that counts zero reads as a pass. A state
+    that says waiting has to have something that moves it, so this one says the window closed and why. Rows inside
+    the window keep `not_read`: those really are waiting for their turn in the queue.
+    """
+    if has_stats or ko_dt is None or ko_dt >= horizon_past:
+        return None
+    if state not in (None, '', 'not_read'):
+        return None
+    return {
+        'state': 'outside_read_window',
+        'reason': ('kicked off before the %d-day read window this lane reads in, so no fetch is spent on it: it is '
+                   'not waiting, it will not be read unless data/stats_backfill.json names it' % WINDOW_PAST_DAYS),
+    }
+
+
 def read_allowed(ko_dt, horizon_past, horizon_future, backfill_ok, has_stats):
     """Whether this run may spend a fetch on the fixture.
 
@@ -828,7 +854,7 @@ def main():
     for line in rekeyed:
         print('REKEYED %s' % line)
 
-    horizon_past = NOW_DT - datetime.timedelta(days=3)
+    horizon_past = NOW_DT - datetime.timedelta(days=WINDOW_PAST_DAYS)
     horizon_future = NOW_DT + datetime.timedelta(hours=6)
     wanted = []
     # Owner 2026-12-08 (parent 15:20): a fixture that has left match_live.json is still a row in this file, and
@@ -974,6 +1000,10 @@ def main():
                                      'backfill window closed with no read: %s' % (backfill_reason or 'no reason recorded'))
         if not read_allowed(ko_dt, horizon_past, horizon_future, bf_ok, has_stats):
             # outside this file's window: keep whatever it had, never claim freshness
+            _closed = out_of_window_state(ko_dt, horizon_past, has_stats, entry.get('state'))
+            if _closed:
+                entry['state'] = _closed['state']
+                entry['stats_absent'] = _closed
             continue
         if status in ('not_started', 'ns', 'postponed', 'cancelled') and not old.get('stats'):
             entry['state'] = 'not_started'
@@ -1016,12 +1046,23 @@ def main():
     rest = sorted([w for w in wanted if w[0] != 0], key=lambda x: (x[0], x[1] or ''))
     wanted = corr + rest
     fetched = 0
+    fetched_live = 0
+    fetched_finished = 0
     for _p, _ko, entry, mid, status in wanted:
-        if fetched >= N_PER_RUN:
-            break
+        # two budgets, counted apart: live rows and corrections keep the 18 they always had, the finished backlog
+        # gets its own 60. One shared counter is what let a finished row wait behind every live refresh.
+        if _p == 1:
+            if fetched_finished >= FINISHED_BACKLOG_PER_RUN:
+                continue
+        elif fetched_live >= N_PER_RUN:
+            continue
         if fetched:
             time.sleep(SPACING)
         fetched += 1
+        if _p == 1:
+            fetched_finished += 1
+        else:
+            fetched_live += 1
         fm_url = 'https://www.fotmob.com/match/%s' % mid
         # a live row is never served from the cache: the numbers on it are the reason the run exists
         _ttl = 0 if status in ('live', 'ht') else None
@@ -1151,6 +1192,10 @@ def main():
     else:
         kept = have
 
+    # Owner 2026-12-09 (parent 01:40): the owner reads the reads off the run instead of inferring them from the
+    # file: how many fetches this run spent, split by the two budgets, and what the queue still holds.
+    print('STATS_READS live=%d finished=%d caps live=%d finished=%d queued=%d'
+          % (fetched_live, fetched_finished, N_PER_RUN, FINISHED_BACKLOG_PER_RUN, len(wanted)))
     # ---- state refresh (parent 03:41Z: a finished match must not read not_started) ----
     # state was carried from the previous row and only rewritten when a row was actually read, so a
     # row created before kick-off kept saying not_started after the match ended (44 such rows on the

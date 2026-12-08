@@ -96,6 +96,10 @@ jobs:
       - name: Refresh, state, commit, push (builds once, then only replays the commit if the push races)
         env:
           N_STATS: '18'
+          # Owner 2026-12-09 (parent 01:40): the finished backlog is read on its own budget, so a finished
+          # fixture with an id does not wait behind every live refresh. 60 + 18 reads at the 4s gap is about six
+          # minutes, inside this job's 20-minute timeout.
+          N_STATS_FINISHED: '60'
           STATS_SPACING: '4'
           # Owner 2026-12-08: this pointed at runner.temp, which is thrown away with the runner, so the hour
           # long cache in cached_fetch was empty at the start of every run and the lane paid for all 18 pages.

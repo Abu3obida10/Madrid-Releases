@@ -122,13 +122,15 @@ class PreseedUpcoming(unittest.TestCase):
         rows.append(self._ch('2026-12-08|13:00|ys:9|ys:99', '2026-12-08T13:00:00Z', 'ys:9|ys:99'))
         return rows
 
-    def test_fixtures_inside_the_next_hour_are_added_with_no_status_and_no_score(self):
+    def test_fixtures_inside_the_next_hour_are_added_as_not_started_and_with_no_score(self):
+        # Owner 2026-12-08 12:56Z: the row used to carry no status at all, and `null` is a value the app's enum does
+        # not know, so it draws nothing. A match that has not started is known: not_started.
         live = {'rows': []}
         added = preseed_upcoming(live, '2026-12-08T10:30:00Z', self._five_then_one_later())
         self.assertEqual(added, 5)
         self.assertEqual(len(live['rows']), 5)
         for r in live['rows']:
-            self.assertIsNone(r['status'])
+            self.assertEqual(r['status'], 'not_started')
             self.assertNotIn('score_home', r)
             self.assertEqual(r['state'], 'preseeded_from_channels')
             self.assertEqual(r['kickoff_utc'], '2026-12-08T11:00:00Z')

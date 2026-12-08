@@ -415,11 +415,12 @@ def preseed_upcoming(live, now_iso, channel_rows, horizon_min=60, grace_min=15):
     19:46:27Z and present at 19:49:12Z; the 20:00Z fixture was absent at 20:01:12Z and present at 20:04:47Z. Until
     then the centre and the app both show not_started for a match that is in play, 4.2 and 4.8 minutes of it.
 
-    A fixture inside the next hour is a fact on match_channels.json, not a guess. The row is appended with no
-    status (the centre derives one from the kickoff time - a defaulted status here would be the defect this file
-    spent 2026-12-07 removing), no score, names from the channel row, ids from its canon. Additive only, exactly
-    like append_missing(): a key already present is skipped and nothing in the file is replaced. The grace window
-    covers a fixture that kicked off minutes ago whose tick has not arrived, which is the same hole.
+    A fixture inside the next hour is a fact on match_channels.json, not a guess. The row is appended with
+    status not_started (owner 2026-12-08 12:56Z: a match that has not started is known, and `null` reads as "cannot
+    tell" - the app looks status up in its enum and draws nothing for a value it was never taught), no score, names
+    from the channel row, ids from its canon. Additive only, exactly like append_missing(): a key already present is
+    skipped and nothing in the file is replaced. The grace window covers a fixture that kicked off minutes ago whose
+    tick has not arrived, which is the same hole, and the first tick replaces not_started with what the source says.
     """
     rows = live.setdefault('rows', [])
     have = set()
@@ -454,14 +455,14 @@ def preseed_upcoming(live, now_iso, channel_rows, horizon_min=60, grace_min=15):
             'home_ar': c.get('home_name_ar') or c.get('home'), 'away_ar': c.get('away_name_ar') or c.get('away'),
             'competition_ar': c.get('competition'),
             'stadium_ar': None, 'referee_ar': None, 'channel_ar': None, 'commentator_ar': None,
-            'status': None, 'minute': None,
+            'status': 'not_started', 'minute': None,
             'ys_home_team_id': int(hid) if hid else None, 'ys_away_team_id': int(aid) if aid else None,
             'ys_match_id': None, 'source_match_id': None, 'source_match_id_source': None,
             'read_at_utc': str(now_iso),
             'state': 'preseeded_from_channels',
             'note': ('row pre-seeded from match_channels because the fixture kicks off within %d minutes and the file '
-                     'carried no row for it; it carries no status and no score - the centre derives the state from '
-                     'the kickoff time, and the lane fills minute and score from its first tick.' % horizon_min),
+                     'carried no row for it; it carries not_started and no score, and the lane fills status, minute '
+                     'and score from its first tick.' % horizon_min),
         })
         have.add(key)
         added += 1

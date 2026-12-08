@@ -129,5 +129,65 @@ class ShippedFileTest(unittest.TestCase):
             self.assertIn(r['reason'], allowed, r['match_key'])
 
 
+CHANNELS_ROW = {
+    'match_key': '2026-12-08|15:00|ys:101747|ys:205190',
+    'channel_state': 'announced',
+    'pairs': [{'channel': 'On Sport Max', 'commentator': 'زياد الدكروري', 'channel_id': 'onsportmax',
+               'source_url': 'https://api.madplay.app/scores/_ys/ar/match/5996772',
+               'checked_at': '2026-12-07T03:22:00+02:00'}],
+    'broadcasts': [{'channel': 'On Sport Max', 'channel_id': 'onsportmax',
+                    'commentator_ar': 'زياد الدكروري', 'state': 'confirmed'}],
+}
+
+
+class ChannelReadTest(unittest.TestCase):
+    """A row read today is not carried_forward, and it carries the read time of the page that said it."""
+
+    def test_a_value_the_channels_row_states_is_labelled_with_its_page_and_time(self):
+        rec = {'match_key': CHANNELS_ROW['match_key'], 'channel_ar': 'أون سبورت ماكس',
+               'channel_primary': 'On Sport Max', 'commentator_ar': 'زياد الدكروري',
+               'channel_provenance': {'source': 'carried_forward', 'source_label': None}}
+        B.apply_channel_read(rec, CHANNELS_ROW)
+        self.assertEqual(rec['channel_provenance']['source'], 'match_channels')
+        self.assertEqual(rec['channel_provenance']['read_at_utc'], '2026-12-07T01:22:00Z')
+        self.assertEqual(rec['channel_provenance']['source_url'],
+                         'https://api.madplay.app/scores/_ys/ar/match/5996772')
+        self.assertEqual(rec['commentator_provenance']['source'], 'match_channels')
+        self.assertEqual(rec['commentator_provenance']['read_at_utc'], '2026-12-07T01:22:00Z')
+
+    def test_a_value_the_row_does_not_state_keeps_carried_forward_and_no_time(self):
+        rec = {'channel_ar': 'قناة مش موجودة', 'commentator_ar': 'معلق مش موجود',
+               'channel_provenance': {'source': 'carried_forward', 'source_label': None}}
+        B.apply_channel_read(rec, CHANNELS_ROW)
+        self.assertEqual(rec['channel_provenance']['source'], 'carried_forward')
+        self.assertNotIn('read_at_utc', rec['channel_provenance'])
+        self.assertNotIn('commentator_provenance', rec)
+
+    def test_no_checked_at_means_no_read_time_rather_than_the_build_clock(self):
+        row = json.loads(json.dumps(CHANNELS_ROW))
+        del row['pairs'][0]['checked_at']
+        rec = {'channel_ar': 'On Sport Max', 'commentator_ar': 'زياد الدكروري'}
+        B.apply_channel_read(rec, row)
+        self.assertEqual(rec['channel_provenance']['source'], 'match_channels')
+        self.assertNotIn('read_at_utc', rec['channel_provenance'])
+        self.assertNotIn('read_at_utc', rec['commentator_provenance'])
+
+    def test_a_seeded_row_is_labelled_from_the_channels_row_not_carried_forward(self):
+        rec = {'channel_ar': 'أون سبورت ماكس', 'commentator_ar': 'زياد الدكروري'}
+        B.label_provenance(rec, None, CHANNELS_ROW)
+        B.apply_channel_read(rec, CHANNELS_ROW)
+        self.assertEqual(rec['channel_provenance']['source'], 'match_channels')
+        self.assertEqual(rec['commentator_provenance']['source'], 'match_channels')
+        self.assertEqual(rec['channel_provenance']['read_at_utc'], '2026-12-07T01:22:00Z')
+
+    def test_the_live_lane_still_outranks_the_channels_row(self):
+        rec = {'channel_ar': 'On Sport Max', 'commentator_ar': 'زياد الدكروري',
+               'channel_provenance': {'source': 'live_lane', 'source_label': 'match_live.json'},
+               'commentator_provenance': {'source': 'live_lane_commentator', 'source_label': 'match_live.json'}}
+        B.apply_channel_read(rec, CHANNELS_ROW)
+        self.assertEqual(rec['channel_provenance']['source'], 'live_lane')
+        self.assertEqual(rec['commentator_provenance']['source'], 'live_lane_commentator')
+
+
 if __name__ == '__main__':
     unittest.main()

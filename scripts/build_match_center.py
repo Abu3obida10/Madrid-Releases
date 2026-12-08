@@ -2427,6 +2427,90 @@ def label_provenance(rec, lv, ch):
                 rec['commentator_provenance'] = {'source': 'carried_forward', 'source_label': None}
 
 
+def _read_stamp(raw):
+    """A source's own checked_at as a UTC datetime, or None. An unparseable stamp is None, never now."""
+    raw = str(raw or '').strip()
+    if not raw:
+        return None
+    try:
+        value = dt.datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=dt.timezone.utc)
+    return value.astimezone(dt.timezone.utc)
+
+
+def channel_read_evidence(ch):
+    """What a channels row says it read, when it read it, and from which page.
+
+    Owner 2026-12-08 (parent 12:47): four rows read on 8 December were served as carried_forward with no read time,
+    because a value was only labelled when it matched a lane read inside the same build. The channels row carries
+    checked_at and source_url per pair, so the label follows the latest read of the page, not the last successful
+    read of one lane. No checked_at anywhere means no read time: the row says match_channels and stays silent about
+    when, rather than borrowing the build's clock.
+    """
+    if not ch:
+        return None
+    names, commentators = set(), set()
+    for value in (ch.get('channel'), ch.get('channel_ar'), channel_display(ch),
+                  registry_channel_name(channel_display(ch))):
+        if value:
+            names.add(norm_channel(value))
+    for value in (ch.get('commentator_ar'),):
+        if value:
+            commentators.add(norm_channel(value))
+    best = None
+    for part in list(ch.get('pairs') or []) + list(ch.get('broadcasts') or []):
+        for value in (part.get('channel'), part.get('channel_ar')):
+            if value:
+                names.add(norm_channel(value))
+        for value in (part.get('commentator'), part.get('commentator_ar')):
+            if value:
+                commentators.add(norm_channel(value))
+        stamp = _read_stamp(part.get('checked_at') or part.get('read_at_utc'))
+        if stamp and (best is None or stamp > best[0]):
+            best = (stamp, part.get('source_url'))
+    return {'channels': names, 'commentators': commentators,
+            'read_at_utc': best[0].strftime('%Y-%m-%dT%H:%M:%SZ') if best else None,
+            'source_url': best[1] if best else None}
+
+
+def apply_channel_read(rec, ch):
+    """Label the channel and the commentator with the channels row that states them, and stamp its read time.
+
+    Owner 2026-12-08 (parent 12:47): the served centre called a value carried_forward while the channels file stated
+    it six minutes earlier, and carried no read time at all. A wrong label is worse than a missing one here: it tells
+    the next reader to re-read a page that was already read, and it invites doubt about a value that is right. So a
+    value the channels row states is labelled match_channels with that row's page and read time; a value it does not
+    state keeps carried_forward and gets no timestamp.
+    """
+    ev = channel_read_evidence(ch)
+    if not ev:
+        return 0
+    changed = 0
+    pairs = (('channel_provenance', norm_channel(rec.get('channel_ar') or rec.get('channel_primary') or ''),
+              ev['channels']),
+             ('commentator_provenance', norm_channel(rec.get('commentator_ar') or ''), ev['commentators']))
+    for field, value, stated in pairs:
+        if not value or value not in stated:
+            continue
+        prov = dict(rec.get(field) or {})
+        before = dict(prov)
+        if prov.get('source') in (None, '', 'carried_forward'):
+            prov['source'] = 'match_channels'
+        if not prov.get('source_label'):
+            prov['source_label'] = 'match_channels.json'
+        if ev['source_url'] and not prov.get('source_url'):
+            prov['source_url'] = ev['source_url']
+        if ev['read_at_utc']:
+            prov['read_at_utc'] = ev['read_at_utc']
+        if prov != before:
+            rec[field] = prov
+            changed += 1
+    return changed
+
+
 def _take_kickoff_source(rec, ch):
     """Carry a channels row's own kickoff-source record onto the centre row, keeping URLs and prose apart.
 
@@ -2545,6 +2629,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             if label in KICKOFF_AGREEMENT:
                 rec['kickoff_source_agreement'] = label
         label_provenance(rec, lv, ch)
+        apply_channel_read(rec, ch)
         apply_scorers(rec, sc_for.get(id(old)), tick_for(rec))
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
@@ -2593,6 +2678,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         # no state_default (owner 2026-12-07): the null it used to write is what made the field look untrustworthy
         rec['state'] = ch.get('state_default') or 'seeded_from_channel'
         rec['source'] = 'match_channels_projection'
+        label_provenance(rec, None, ch)
+        apply_channel_read(rec, ch)
         rec['scorers'] = {'home': [], 'away': []}
         rec['legacy_keys'] = [a for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])) if a] or None
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))

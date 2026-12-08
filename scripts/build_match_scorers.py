@@ -379,7 +379,40 @@ def _other_script(a, b):
     return bool(ARABIC.search(a)) != bool(ARABIC.search(b))
 
 
-def merge_row(row, page_goals):
+def agree_from_filgoal(scorers, fg_goals):
+    """The other direction: a goal the file carries from ysscores alone, named again by FilGoal's own page.
+
+    Owner 2026-12-08 (parent): merge_row reads the ys page, so a goal only ysscores named could never be confirmed
+    even when FilGoal has it. This is the same agreement rule with the two sources swapped: same side, same name, a
+    minute either way. Only a single_source_ysscores goal is upgraded - a filgoal-only goal confirmed by a FilGoal
+    page is still one source. Own goals are skipped: the page prints the side of the player who put it in, the file
+    prints the side that was credited, and the two have not been verified to agree, so matching them would be a
+    guess dressed as a confirmation.
+    """
+    used = set()
+    for g in fg_goals or []:
+        if g.get('type') != 'goal' or not g.get('player'):
+            continue
+        hit = None
+        for i, e in enumerate(scorers):
+            if i in used or e.get('side') != g.get('side') or not e.get('player_name_ar'):
+                continue
+            if norm(e['player_name_ar']) != norm(g['player']):
+                continue
+            em, gm = e.get('minute'), g.get('minute')
+            if em is None or gm is None or abs(em - gm) <= 1:
+                hit = i
+                break
+        if hit is None:
+            continue
+        used.add(hit)
+        if scorers[hit].get('state') == 'single_source_ysscores':
+            scorers[hit]['state'] = 'two_source_agree'
+            scorers[hit]['unverified'] = False
+    return scorers
+
+
+def merge_row(row, page_goals, fg_goals=None):
     """Add what the page has and the file does not, name what the file has but could not name. Returns (row, report)."""
     scorers = [dict(e) for e in (row.get('scorers') or [])]
     before = {'home': goal_count(scorers, 'home'), 'away': goal_count(scorers, 'away')}
@@ -439,6 +472,8 @@ def merge_row(row, page_goals):
             named += 1
         elif e.get('minute') is None and g['minute'] is not None:
             e['minute'] = g['minute']
+    if fg_goals:
+        scorers = agree_from_filgoal(scorers, fg_goals)
     scorers = dedupe(scorers)
     scorers, _own_dropped = one_own_goal(scorers, page_goals, row.get('final_score'))
     scorers.sort(key=lambda e: (e.get('minute') is None, e.get('minute') or 0, e.get('side') or ''))

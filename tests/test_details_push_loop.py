@@ -18,7 +18,8 @@ ROOT = os.path.dirname(HERE)
 WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'refresh-match-details.yml')
 STEP = 'Read filgoal pages, rebuild the deep dataset, commit'
 BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json', 'lineups_20261207.json')
-STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py', 'build_lineups_day.py')
+STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py', 'build_lineups_day.py',
+         'assert_fresh.py', 'resolve_365_fixtures.py')
 # the reads that cost a cycle, and the rebuilds that are cheap and must happen on the new base
 READS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py')
 REBUILDS = ('index_lineups_window.py', 'build_lineups_day.py')
@@ -66,6 +67,12 @@ class DetailsPushLoop(unittest.TestCase):
             fh.write(noop)
         with open(os.path.join(self.work, 'data', 'filgoal_match_pages.json'), 'w', encoding='utf-8') as fh:
             fh.write('{"pages": []}\n')
+        # Owner 2026-12-08: the step now carries these two id files through the reset (KEEP) and stamps
+        # fixture_365_ids.json before and after the build. They are stubs here like every other file this harness
+        # does not want to run; the freshness guard's own behaviour is proved in tests/test_assert_fresh.py.
+        for name in ('fotmob_match_ids.json', 'fixture_365_ids.json'):
+            with open(os.path.join(self.work, 'data', name), 'w', encoding='utf-8') as fh:
+                fh.write('{"generated_at": "2026-12-08T00:00:00Z"}\n')
         with open(os.path.join(self.work, 'match_details', 'm1.json'), 'w', encoding='utf-8') as fh:
             fh.write('{"built": "match_details"}\n')
         with open(os.path.join(self.work, 'lineups_index.json'), 'w', encoding='utf-8') as fh:

@@ -612,7 +612,7 @@ def check_duplicates(res, rows):
 KEY_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}\|.+\|.+$")
 
 
-def check_key_pattern(res, rows):
+def check_key_pattern(res, rows, stats_centre=None):
     """A match key is date|time|home|away; the app splits it, so a stray 'NA' breaks the row.
 
     Owner 2026-12-07: two exceptions, and the row states which one it is. A fixture whose kickoff was never announced
@@ -633,11 +633,84 @@ def check_key_pattern(res, rows):
                 and row.get('kickoff_time_unknown') is True
                 and (row.get('status') or '') == 'postponed'):
             return True
+        # Owner 2026-12-08 (parent, 06:05): a fixture whose kickoff the organiser has not announced is the same
+        # honest statement while it is still ahead of us - the row publishes no time, says why, and carries the
+        # documented date|NA|home|away key. The reason is required: an NA with nothing written beside it is a
+        # deleted field, not a stated unknown.
+        # match_stats is a join, not a source: it carries no state of its own, and its NA key is correct exactly
+        # when the centre row for this fixture carries the same key and no kickoff. The comparison below is the
+        # only place that decides it, so a stats row cannot excuse itself with fields it does not own.
+        if (stats_centre is not None and len(parts) == 4 and parts[1].strip() == 'NA'):
+            c = stats_centre.get(str(key))
+            if c is not None and not c.get('kickoff_utc'):
+                return True
+        if (len(parts) == 4 and parts[1].strip() == 'NA'
+                and row.get('kickoff_time_unknown') is True
+                and str(row.get('kickoff_state') or '') == 'not_announced'
+                and str(row.get('kickoff_reason_ar') or '').strip()
+                and not row.get('kickoff_utc')):
+            return True
         return (len(parts) >= 2 and parts[1].strip() == 'NA'
                 and row.get('kickoff_time_unknown') is True
                 and (row.get('status') or '') in ('postponed', 'finished'))
     bad = [k for k, r in rows if not KEY_PATTERN.match(str(k)) and not excused(k, r)]
     add_error(res, "match_key_shape", len(bad), "match key is not date|time|home|away", bad)
+
+
+def check_stats_follows_centre(res, rows, centre):
+    """match_stats computes no key and no kickoff: both are the centre's for the same fixture.
+
+    Owner 2026-12-08 (parent): stats is a join. An NA key here is not excused by a state field it does not carry -
+    it is correct exactly when the centre publishes that same key with no kickoff. So the rule is one comparison
+    against the centre, keyed on the key itself: a stats key the centre does not publish is a row the app cannot
+    join, and a kickoff that differs from the centre's is the retired time coming back.
+    """
+    missing, disagreed = [], []
+    for key, row in rows:
+        c = (centre or {}).get(str(key))
+        if c is None:
+            missing.append((key, row.get('kickoff_utc')))
+            continue
+        if (row.get('kickoff_utc') or None) != (c.get('kickoff_utc') or None):
+            disagreed.append((key, row.get('kickoff_utc'), c.get('kickoff_utc')))
+    add_error(res, "stats_key_not_in_centre", len(missing),
+              "match_stats key is not published by match_center", missing)
+    add_error(res, "stats_kickoff_not_the_centre_kickoff", len(disagreed),
+              "match_stats kickoff differs from match_center for the same key", disagreed)
+
+
+def centre_by_key(path):
+    """{centre match_key: centre row} from the file beside this one, or {} when it is not there."""
+    try:
+        with open(os.path.join(os.path.dirname(path), 'match_center.json'), encoding='utf-8') as f:
+            return {str(r.get('match_key')): r for r in (json.load(f).get('matches') or []) if r.get('match_key')}
+    except (OSError, ValueError):
+        return {}
+
+
+def check_kickoff_windows(res, rows):
+    """A row whose date is unconfirmed must publish the window, because the window is the real information.
+
+    Owner 2026-12-08 (parent): a fixture the organiser has only placed inside a window ("8 to 10 January") publishes
+    that window, not a confident date. A row claiming kickoff_date_unknown with no window, a window that does not
+    parse, or a date sitting outside its own window is a row nobody can read honestly, so each is reported here.
+    """
+    missing, outside = [], []
+    for key, row in rows:
+        if not row.get('kickoff_date_unknown'):
+            continue
+        win = row.get('kickoff_date_window')
+        if not (isinstance(win, list) and len(win) == 2):
+            missing.append((key, win))
+            continue
+        lo, hi = str(win[0])[:10], str(win[1])[:10]
+        date = str(row.get('date') or str(key).split('|')[0])[:10]
+        if not (lo <= date <= hi):
+            outside.append((key, date, lo, hi))
+    add_warning(res, "kickoff_date_window_missing", len(missing),
+                "row says its date is unknown but publishes no window", missing)
+    add_warning(res, "kickoff_date_outside_window", len(outside),
+                "row date sits outside its own published window", outside)
 
 
 def check_kickoffs(res, rows, spec, stamp):
@@ -1773,8 +1846,13 @@ def validate_file(name, path, spec, ctx):
     check_text_hygiene(res, rows, spec)
     if spec.get("key"):
         check_duplicates(res, rows)
+    stats_centre = centre_by_key(path) if name == "match_stats.json" else None
     if spec.get("key_pattern"):
-        check_key_pattern(res, rows)
+        check_key_pattern(res, rows, stats_centre)
+        check_kickoff_windows(res, rows)
+    if name == "match_stats.json":
+        if stats_centre:
+            check_stats_follows_centre(res, rows, stats_centre)
     check_kickoffs(res, rows, spec, stamp)
     if spec.get("key_has_kickoff"):
         check_key_has_kickoff(res, rows, stamp)

@@ -31,6 +31,7 @@ import argparse
 
 import apply_follow_flags  # the follow flag and its stamp, one owner for the rule
 import competition_display  # one name per competition, one owner for the rule
+import kickoff_policy  # which kickoff times a row may publish, one owner for the rule
 import datetime as dt
 import hashlib
 import json
@@ -2352,6 +2353,19 @@ def main(argv=None):
     _renamed = apply_name_corrections(doc['matches'])
     if _renamed:
         print('names corrected from data/name_corrections.json: %d' % _renamed)
+
+    # Owner 2026-12-08 (parent, 06:05): a source that fills an unannounced time with a slot the competition never
+    # plays must not reach the file. This runs after every lane has had its say, so it is the last word on a
+    # kickoff: the pinned corrections, then the pinned not-announced rows, then the competition's slot table.
+    _kp = kickoff_policy.apply(
+        doc['matches'],
+        kickoff_policy.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json')),
+        kickoff_policy.load_pins(os.path.join(ROOT, 'data', 'kickoff_pins.json')),
+        now_utc())
+    print('kickoff policy: corrected %d, not announced %d (impossible slot %d), slot-checked %d, '
+          'unchecked %d, pins that matched no row %d'
+          % (_kp['corrected'], _kp['pinned_not_announced'], _kp['impossible_slot'], _kp['kept'],
+             _kp['unchecked'], _kp['unmatched_pins']))
 
     # Every row carries `followed` and the reason, and the centre stamps the two inputs that decided it. A build
     # that cannot decide them fails here rather than publishing unflagged rows: the flag is part of the contract

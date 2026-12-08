@@ -70,6 +70,50 @@ class SplitLegacyKeys(unittest.TestCase):
         self.assertEqual(once, json.dumps(r, sort_keys=True))
 
 
+def _key_ids(k):
+    parts = str(k or '').split('|')
+    return tuple(parts[-2:]) if len(parts) >= 3 else ()
+
+
+def _key_date_time(k):
+    """(date, time) from a key, tolerating a key that jammed the whole timestamp into one field."""
+    parts = str(k or '').split('|')
+    date = parts[0] if parts else ''
+    time = parts[1] if len(parts) > 1 else ''
+    if 'T' in date:
+        date, time = date[:10], date[11:16]
+    elif 'T' in time:
+        time = time[11:16]
+    return (date, time)
+
+
+def bad_legacy_keys(rows):
+    """Legacy keys that name another fixture's kickoff.
+
+    A row's own earlier kickoffs are allowed: the one it was corrected away from (kickoff_source_time), and any
+    spelling of the same earlier kickoff the row also carries under its own ids - a cross-source key names the same
+    match with slug ids instead of ys ids, and a re-key can leave the timestamp jammed into one field. What must not
+    happen is a key naming a kickoff this row never had.
+    """
+    bad = []
+    for r in rows:
+        own = _key_date_time(r.get('match_key'))
+        if not (len(own[0]) == 10 and own[0][4] == '-' and own[0][7] == '-'):
+            continue                      # a postponed key carries no date, so there is no kickoff to compare
+        src = str(r.get('kickoff_source_time') or '')
+        allowed = {own}
+        if len(src) >= 16:
+            allowed.add((src[:10], src[11:16]))
+        own_ids = _key_ids(r.get('match_key'))
+        for k in r.get('legacy_keys') or []:
+            if _key_ids(k) == own_ids:
+                allowed.add(_key_date_time(k))
+        for k in r.get('legacy_keys') or []:
+            if _key_date_time(k) in allowed:
+                continue
+            bad.append((r.get('match_key'), k))
+    return bad
+
 class ServedFile(unittest.TestCase):
     """The published centre: no row may carry a legacy key that disagrees with its own kickoff."""
 
@@ -77,16 +121,25 @@ class ServedFile(unittest.TestCase):
         with open(CENTER, encoding='utf-8') as f:
             self.rows = json.load(f)['matches']
 
-    def test_no_legacy_key_names_another_kickoff(self):
-        bad = []
-        for r in self.rows:
-            own = B.key_kickoff(r.get('match_key'))
-            if not own[1]:
-                continue
-            for k in r.get('legacy_keys') or []:
-                if B.key_kickoff(k) != own:
-                    bad.append((r['match_key'], k))
-        self.assertEqual(bad, [], '%d legacy keys name another kickoff: %r' % (len(bad), bad[:5]))
+    def test_no_legacy_key_names_another_fixture(self):
+        """A corrected row names its own previous time in a legacy key; that is the record, not a defect.
+
+        Owner 2026-12-08 (parent): the earlier shape of this test said "no legacy key disagrees with its own
+        kickoff", which silently encoded "corrections never happen" as a side effect of "keys never point at the
+        wrong fixture". Only the second is the invariant. A legacy key may name THIS fixture's earlier kickoff -
+        same id pair, or exactly the time the row recorded in kickoff_source_time - and never another fixture's.
+        """
+        bad = bad_legacy_keys(self.rows)
+        self.assertEqual(bad, [], '%d legacy keys name another fixture: %r' % (len(bad), bad[:5]))
+
+    def test_a_legacy_key_naming_another_fixture_is_still_red(self):
+        """The narrowed rule still bites: a key that belongs to another match is caught."""
+        row_ = {'match_key': '2027-01-03|15:15|ys:8633|ys:8305',
+                'kickoff_source_time': '2027-01-03T14:00:00Z',
+                'legacy_keys': ['2027-01-03|14:00|ys:8633|ys:8305',        # this fixture's own earlier kickoff
+                                '2026-12-20|20:00|ys:9999|ys:8888']}       # another match entirely
+        bad = bad_legacy_keys([row_])
+        self.assertEqual(bad, [('2027-01-03|15:15|ys:8633|ys:8305', '2026-12-20|20:00|ys:9999|ys:8888')])
 
     def test_a_rejected_key_is_recorded_with_its_value(self):
         for r in self.rows:

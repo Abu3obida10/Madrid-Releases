@@ -1093,26 +1093,36 @@ def main():
     # shared only 46 keys of 366, so a client holding a centre key found no stats. A stats row now takes the centre
     # key of the row that shares its kickoff_utc and both Arabic names exactly, one candidate or nothing, and keeps
     # every key it arrived under in rekeyed_from so key_map still resolves a client holding the old one.
-    centre_keys, ambiguous = {}, set()
+    # Owner 2026-12-08 (parent): match_stats is a join, not a source. It computes no key and no kickoff of its own:
+    # both come from the centre row for the same fixture. The join is the two clubs, because a kickoff correction
+    # moves the kickoff and the date too, and joining on the kickoff is what left this file naming a time the centre
+    # had already withdrawn. A name pair that matches more than one centre row joins nothing.
+    centre_by_names, ambiguous = {}, set()
     try:
         for r in (json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8')).get('matches') or []):
-            nk = (r.get('kickoff_utc'), str(r.get('home_ar') or '').strip(), str(r.get('away_ar') or '').strip())
+            nk = (str(r.get('home_ar') or '').strip(), str(r.get('away_ar') or '').strip())
             if not all(nk) or not r.get('match_key'):
                 continue
-            if nk in centre_keys:
+            if nk in centre_by_names:
                 ambiguous.add(nk)
-            # 2026-12-07 03:50Z (verifier's bytecode read): the app computes the key itself from this row's
-            # kickoff_utc and team ids, so the stats row has to carry that string and not the centre's own key.
-            centre_keys[nk] = app_stats_key(r)
+            centre_by_names[nk] = r
     except Exception as e:
         print('WARN match_center.json unreadable (%s): rows keep their own keys' % e)
     for nk in ambiguous:
-        centre_keys.pop(nk, None)
-    rekeyed_centre = 0
+        centre_by_names.pop(nk, None)
+    rekeyed_centre = copied = 0
     for old in list(kept):
         m = kept[old]
-        nk = centre_keys.get((m.get('kickoff_utc'), str(m.get('home_name_ar') or '').strip(),
-                              str(m.get('away_name_ar') or '').strip()))
+        c = centre_by_names.get((str(m.get('home_name_ar') or '').strip(),
+                                 str(m.get('away_name_ar') or '').strip()))
+        if not c:
+            continue
+        if c.get('kickoff_utc') != m.get('kickoff_utc') or c.get('date') != m.get('date'):
+            m['kickoff_utc'] = c.get('kickoff_utc')
+            if c.get('date'):
+                m['date'] = c.get('date')
+            copied += 1
+        nk = c.get('match_key')
         if not nk or nk == old or nk in kept:
             continue
         olds = ([m['rekeyed_from']] if isinstance(m.get('rekeyed_from'), str)
@@ -1124,8 +1134,8 @@ def main():
         kept[nk] = m
         kept.pop(old)
         rekeyed_centre += 1
-    print('REKEY_APPKEY rows moved onto the app key: %d | ambiguous name pairs %d'
-          % (rekeyed_centre, len(ambiguous)))
+    print('REKEY_CENTRE rows moved onto the centre key: %d | kickoffs taken from the centre: %d | ambiguous name '
+          'pairs %d' % (rekeyed_centre, copied, len(ambiguous)))
 
     type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))
     print('STATS_TYPES rows normalised to one type per key: %d' % type_fixed)

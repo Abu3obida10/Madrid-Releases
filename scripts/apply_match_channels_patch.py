@@ -18,17 +18,43 @@ import os
 import re
 
 KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|(ys:\d+)\|(ys:\d+)$')
+# Owner 2026-12-08 (parent, 06:05): a fixture whose kickoff the organiser never announced publishes no time, so
+# its key carries NA in the time field (docs/key-space.md, the same shape the gate excuses). It moves exactly like
+# a correction - the retired key names a time nobody announced - but it is only accepted when the row says so:
+# kickoff_time_unknown true, a written reason, and no kickoff_utc at all.
+NA_KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|NA\|(ys:\d+)\|(ys:\d+)$')
 ISO = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
 
 # what a correction may write: when the fixture is played, and how that time was established
 CORRECTED = ('date', 'kickoff_utc', 'kickoff_gmt', 'match_key', 'canon', 'key_basis',
              'kickoff_source', 'kickoff_sources', 'kickoff_source_count', 'kickoff_agreement',
-             'kickoff_state', 'kickoff_conflict', 'kickoff_conflict_source')
+             'kickoff_state', 'kickoff_conflict', 'kickoff_conflict_source',
+             # a not-announced row publishes no time, so the statement of that has to move with the key
+             'kickoff_time_unknown', 'kickoff_reason_ar', 'kickoff_evidence', 'kickoff_source_time',
+             'kickoff_policy')
 
 
 def _pair(key):
-    m = KEY.match(str(key or ''))
-    return (m.group(3), m.group(4)) if m else (None, None)
+    m = KEY.match(str(key or '')) or NA_KEY.match(str(key or ''))
+    if not m:
+        return (None, None)
+    if NA_KEY.match(str(key or '')):
+        g = NA_KEY.match(str(key or ''))
+        return (g.group(2), g.group(3))
+    return (m.group(3), m.group(4))
+
+
+def _announced_key_ok(new_key, row):
+    """The row's time and its key must agree: an NA key publishes no time and says why, a dated key names it."""
+    ko = str(row.get('kickoff_utc') or '')
+    if NA_KEY.match(str(new_key or '')):
+        g = NA_KEY.match(str(new_key or ''))
+        return (not ko
+                and row.get('kickoff_time_unknown') is True
+                and str(row.get('kickoff_reason_ar') or '').strip() != ''
+                and str(row.get('date') or '')[:10] == g.group(1))
+    m = KEY.match(str(new_key or ''))
+    return bool(ISO.match(ko)) and ko[:10] == m.group(1) and ko[11:16] == m.group(2)
 
 
 def retired_keys(feed):
@@ -60,7 +86,8 @@ def apply_patch(feed, patch):
 
     for c in patch.get('corrections') or []:
         old_key, new_key, row = c.get('retired_key'), c.get('new_key'), c.get('row') or {}
-        if not KEY.match(str(old_key or '')) or not KEY.match(str(new_key or '')):
+        if not (KEY.match(str(old_key or '')) or NA_KEY.match(str(old_key or ''))) \
+                or not (KEY.match(str(new_key or '')) or NA_KEY.match(str(new_key or ''))):
             bad('%s -> %s: a key is not the id-pair shape' % (old_key, new_key)); continue
         if _pair(old_key) != _pair(new_key):
             bad('%s -> %s: the two keys name different clubs' % (old_key, new_key)); continue
@@ -68,7 +95,7 @@ def apply_patch(feed, patch):
             bad('%s: the patch row carries key %r' % (new_key, row.get('match_key'))); continue
         ko = str(row.get('kickoff_utc') or '')
         m = KEY.match(new_key)
-        if not ISO.match(ko) or ko[:10] != m.group(1) or ko[11:16] != m.group(2):
+        if not _announced_key_ok(new_key, row):
             bad('%s: kickoff_utc %r disagrees with the new key' % (new_key, ko)); continue
         old = by_key.get(old_key)
         if old is None:
@@ -142,6 +169,12 @@ def apply_patch(feed, patch):
         for f in CORRECTED:
             if row.get(f) is not None:
                 old[f] = row[f]
+        # Owner 2026-12-08: a not-announced correction has to be able to write a null - the whole point is that
+        # the row publishes no time. Only a field the op names in `clear` is cleared, so a normal correction still
+        # cannot blank a field by leaving it out.
+        for f in c.get('clear') or []:
+            if f in CORRECTED:
+                old[f] = None
         old['match_key'] = new_key
         old['rejected_legacy_keys'] = rejected
         old['rekeyed_from'] = old_key

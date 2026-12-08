@@ -1,0 +1,351 @@
+"""Which kickoff times a row may publish, and what it says when it may not.
+
+Owner 2026-12-08 (parent, 06:05): two of 340 in-scope kickoffs were wrong, and both came out of the same place - a
+source that fills an unannounced time with a default slot (15:00 CET for LaLiga, a time the competition never
+plays). Nothing in the tree could contradict it: build_match_scorers copies the centre's kickoff, the channels lane
+takes its key from the centre's canon, and the gate compares no kickoff against any outside source. So a wrong time
+is inherited by every file and no file can argue with it.
+
+The reader therefore has to refuse a time it cannot stand behind, instead of passing it on. Three answers, in order:
+
+ 1. a pinned correction - a hand-verified time with the page it came from, recorded on the row itself;
+ 2. a pinned not-announced - the organiser published no time (a window, or "to be confirmed"), so the row publishes
+    none and says why;
+ 3. the competition's own slot table - a time the competition does not play is not a time it announced. Such a row
+    is treated as not announced, and the time the source claimed is kept in kickoff_source_time so the reader that
+    goes to settle it starts from what was claimed.
+
+A not-announced row publishes no kickoff: kickoff_utc and kickoff_gmt are null, kickoff_time_unknown is true,
+kickoff_state is not_announced, kickoff_reason_ar says why, and the key takes the documented `date|NA|home|away`
+shape - so a reader that splits the key is told the time is unknown rather than handed a time nobody announced.
+`state` is left alone: it says what the match is doing, and this says what is known about its time.
+"""
+import datetime as dt
+import json
+import os
+
+STATE_NOT_ANNOUNCED = 'kickoff_not_announced'
+
+
+def _utc(s):
+    s = str(s or '')
+    if not s:
+        return None
+    try:
+        v = dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return v if v.tzinfo else v.replace(tzinfo=dt.timezone.utc)
+
+
+def load_slots(path):
+    """{competition_ar: [rule, ...]} from data/kickoff_slots.json.
+
+    A competition carries one rule per kind of round it plays, because a league's weekend slots are not its midweek
+    slots: a weekend table applied to a Wednesday round blanks real times. Each rule names the UTC times it allows,
+    the dates it was built for, and the days it governs.
+    """
+    try:
+        doc = json.load(open(path, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for comp, entry in (doc.get('slots') or {}).items():
+        rules = entry if isinstance(entry, list) else [entry]
+        built = []
+        for rule in rules:
+            if not isinstance(rule, dict):
+                continue
+            applies = rule.get('applies')
+            lo = _utc(applies[0]) if isinstance(applies, list) and len(applies) == 2 else None
+            hi = _utc(applies[1]) if isinstance(applies, list) and len(applies) == 2 else None
+            built.append({'utc': {str(t) for t in rule.get('utc') or []}, 'lo': lo, 'hi': hi,
+                          'days': rule.get('days') or 'any',
+                          'evidence': rule.get('evidence') or {}})
+        if built:
+            out[comp] = built
+    return out
+
+
+def load_pins(path):
+    """({'corrections': [...], 'not_announced': [...]}, note) from data/kickoff_pins.json."""
+    try:
+        doc = json.load(open(path, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {'corrections': [], 'not_announced': []}
+    return doc
+
+
+def _side_ids(rec):
+    """(home id, away id) as the row names them: explicit ids first, then the key's positions."""
+    home, away = rec.get('home_team_id'), rec.get('away_team_id')
+    if home in (None, '') or away in (None, ''):
+        parts = str(rec.get('match_key') or '').split('|')
+        if len(parts) == 4:
+            home = home if home not in (None, '') else parts[2]
+            away = away if away not in (None, '') else parts[3]
+    return home, away
+
+
+def _id(v):
+    """A team id as both lanes spell it: the centre carries an int, a key carries 'ys:101667'."""
+    s = str(v if v is not None else '').strip()
+    return s[3:] if s.startswith('ys:') else s
+
+
+def _pin_matches(rec, pin):
+    """A pin names a fixture by its two sides and its date, or by its two sides inside a published window.
+
+    A fixture whose own date is not announced is pinned by `date_window`, not by `date`. Matching it on a date
+    would hold the row by the very thing we are saying we do not know: the moment the reader moves the date - and
+    that is exactly why the window exists - a date-matched pin stops matching in silence and the row takes a source
+    time back, looking fixed while it is not. The key is still allowed as a fallback for a row that has not moved.
+    """
+    if pin.get('match_key') and rec.get('match_key') == pin['match_key']:
+        return True
+    home, away = _side_ids(rec)
+    if not (_id(home) == _id(pin.get('home_team_id')) and _id(away) == _id(pin.get('away_team_id'))):
+        return False
+    date = str(rec.get('date') or '')[:10] or str(rec.get('match_key') or '')[:10]
+    window = pin.get('date_window')
+    if isinstance(window, list) and len(window) == 2:
+        lo, hi = str(window[0])[:10], str(window[1])[:10]
+        return lo <= date <= hi
+    return date == str(pin.get('date') or '')[:10]
+
+
+def _rekey(rec, new_date, new_time):
+    """A kickoff correction re-keys the row: the key names the time, so leaving it would name the old one."""
+    old = str(rec.get('match_key') or '')
+    parts = old.split('|')
+    if len(parts) != 4:
+        return False
+    new = '|'.join([new_date, new_time, parts[2], parts[3]])
+    if new == old:
+        return False
+    legacy = list(rec.get('legacy_keys') or [])
+    if old not in legacy:
+        legacy.append(old)
+    rec['legacy_keys'] = legacy
+    rec['match_key_previous'] = old
+    rec['match_key'] = new
+    if rec.get('canon'):
+        cparts = str(rec['canon']).split('|')
+        if len(cparts) == 3:
+            rec['canon'] = '|'.join([rec.get('kickoff_utc') or new_time] + cparts[1:])
+    return True
+
+
+def _not_announced(rec, reason_ar, evidence=None, why='', date_window=None):
+    """Publish no kickoff at all, and say why. Returns True when the row changed.
+
+    When the organiser has published a window instead of a date, the window is published on the row too: the reader
+    must see "8 to 10 January", not an empty date that reads as missing data. The row keeps the source's own date so
+    the key stays a date|NA|home|away key, and `kickoff_date_unknown` says that date is not confirmed.
+    """
+    home, away = _side_ids(rec)
+    date = str(rec.get('date') or '')[:10] or str(rec.get('match_key') or '')[:10]
+    old_time = rec.get('kickoff_utc')
+    if rec.get('kickoff_state') == 'not_announced' and not old_time:
+        return False
+    if old_time:
+        rec['kickoff_source_time'] = old_time
+    rec['kickoff_utc'] = None
+    if 'kickoff_gmt' in rec:
+        rec['kickoff_gmt'] = None
+    rec['kickoff_time_unknown'] = True
+    rec['kickoff_state'] = 'not_announced'
+    rec['kickoff_reason_ar'] = reason_ar
+    if isinstance(date_window, list) and len(date_window) == 2:
+        rec['kickoff_date_unknown'] = True
+        rec['kickoff_date_window'] = [str(date_window[0])[:10], str(date_window[1])[:10]]
+        if not (rec['kickoff_date_window'][0] <= date <= rec['kickoff_date_window'][1]):
+            # the row sits outside the window the organiser published: that is news, not a match, so it is left
+            # alone here and reported by the caller rather than pinned to a window it has left.
+            return False
+    if evidence:
+        rec['kickoff_evidence'] = evidence
+    if why:
+        rec['kickoff_policy'] = why
+    parts = str(rec.get('match_key') or '').split('|')
+    if len(parts) == 4 and date and str(home) and str(away):
+        old = rec['match_key']
+        new = '%s|NA|%s|%s' % (date, parts[2], parts[3])
+        if new != old:
+            legacy = list(rec.get('legacy_keys') or [])
+            if old not in legacy:
+                legacy.append(old)
+            rec['legacy_keys'] = legacy
+            rec['match_key_previous'] = old
+            rec['match_key'] = new
+        if rec.get('canon'):
+            cparts = str(rec['canon']).split('|')
+            if len(cparts) == 3:
+                rec['canon'] = '|'.join(['NA'] + cparts[1:])
+    return True
+
+
+def _rule_day_ok(days, ko):
+    """A weekend rule must not judge a midweek fixture, and a midweek rule must not judge a weekend one."""
+    days = str(days or 'any')
+    if days == 'weekend':
+        return ko.weekday() in (5, 6)
+    if days == 'midweek':
+        return ko.weekday() < 5
+    return True
+
+
+def apply(rows, slots=None, pins=None, now=None):
+    """Apply corrections, then the not-announced pins, then the slot table. Mutates rows; returns the counts."""
+    slots = slots or {}
+    pins = pins or {}
+    now = now or dt.datetime.now(dt.timezone.utc)
+    counts = {'rows': 0, 'corrected': 0, 'pinned_not_announced': 0, 'impossible_slot': 0,
+              'kept': 0, 'unchecked': 0, 'unmatched_pins': 0}
+
+    matched = set()
+    for pin in pins.get('corrections') or []:
+        ko = _utc(pin.get('kickoff_utc'))
+        if ko is None:
+            counts['unmatched_pins'] += 1
+            continue
+        for rec in rows:
+            if not _pin_matches(rec, pin):
+                continue
+            matched.add(id(pin))
+            rec['kickoff_utc'] = ko.strftime('%Y-%m-%dT%H:%M:%SZ')
+            rec['date'] = ko.strftime('%Y-%m-%d')
+            if 'kickoff_gmt' in rec:
+                rec['kickoff_gmt'] = ko.strftime('%H:%M')
+            rec['kickoff_time_unknown'] = False
+            rec['kickoff_state'] = 'corrected'
+            rec['kickoff_source'] = (pin.get('evidence') or {}).get('source_url')
+            rec['kickoff_evidence'] = pin.get('evidence') or {}
+            rec['kickoff_reason_ar'] = pin.get('note_ar')
+            rec.pop('kickoff_policy', None)
+            _rekey(rec, rec['date'], ko.strftime('%H:%M'))
+            counts['corrected'] += 1
+    counts['unmatched_pins'] += len([p for p in pins.get('corrections') or [] if id(p) not in matched])
+
+    for pin in pins.get('not_announced') or []:
+        hit = False
+        for rec in rows:
+            if not _pin_matches(rec, pin):
+                continue
+            hit = True
+            if _not_announced(rec, pin.get('reason_ar') or '', pin.get('evidence'), 'pinned',
+                              pin.get('date_window')):
+                counts['pinned_not_announced'] += 1
+        if not hit:
+            counts['unmatched_pins'] += 1
+
+    for rec in rows:
+        counts['rows'] += 1
+        if rec.get('kickoff_state') in ('corrected', 'not_announced'):
+            continue
+        # A time already played is a record, not a promise: the slot table governs what we tell him about a
+        # fixture that has not happened yet, and it must never rewrite the past.
+        if str(rec.get('status') or '') in ('finished', 'live', 'postponed') \
+                or str(rec.get('match_state') or '') in ('finished', 'live', 'postponed'):
+            counts['unchecked'] += 1
+            continue
+        ko = _utc(rec.get('kickoff_utc'))
+        rules = slots.get(str(rec.get('competition_ar') or rec.get('competition') or ''))
+        if isinstance(rules, dict):
+            rules = [rules]
+        if ko is None or not rules:
+            counts['unchecked'] += 1
+            continue
+        # Only the rules built for this date and this day of the week judge this row.
+        live = [r for r in rules
+                if (not r.get('lo') or not r.get('hi') or r['lo'] <= ko <= r['hi'])
+                and _rule_day_ok(r.get('days'), ko)]
+        if not live:
+            counts['unchecked'] += 1          # no slot table covers this date or this day
+            continue
+        if any(ko.strftime('%H:%M') in r['utc'] for r in live):
+            counts['kept'] += 1
+            continue
+        _not_announced(
+            rec,
+            'الوقت المعلن من المصدر (%s) مش من أوقات البطولة، فمفيش وقت معلن ننشره'
+            % ko.strftime('%H:%M UTC'),
+            live[0].get('evidence'),
+            'impossible_slot')
+        counts['impossible_slot'] += 1
+    return counts
+
+
+def patch_ops(before_rows, after_rows):
+    """The ops apply_match_channels_patch.py already understands, one per row the policy changed.
+
+    A correction and a not-announced row move the same way - the retired key names a time we will not publish - so
+    both go out as a correction: retired_key -> new_key, with the kickoff fields the applier is allowed to write.
+    The applier also moves match_center and match_stats onto the new key, which is why this is the only place a
+    kickoff moves: one patch, three files, one key.
+    """
+    fields = ('date', 'kickoff_utc', 'kickoff_gmt', 'match_key', 'canon', 'key_basis', 'kickoff_source',
+              'kickoff_sources', 'kickoff_source_count', 'kickoff_agreement', 'kickoff_state',
+              'kickoff_conflict', 'kickoff_conflict_source', 'kickoff_time_unknown', 'kickoff_reason_ar',
+              'kickoff_evidence', 'kickoff_source_time', 'kickoff_policy', 'kickoff_date_unknown',
+              'kickoff_date_window')
+    ops = []
+    for old, new in zip(before_rows, after_rows):
+        if old.get('match_key') == new.get('match_key') and old.get('kickoff_utc') == new.get('kickoff_utc'):
+            continue
+        row = {f: new[f] for f in fields if f in new}
+        op = {'retired_key': old.get('match_key'), 'new_key': new.get('match_key'), 'row': row,
+              'why': new.get('kickoff_reason_ar') or 'kickoff corrected from a page that states it'}
+        if new.get('kickoff_state') == 'not_announced':
+            op['clear'] = ['kickoff_utc', 'kickoff_gmt']
+        ops.append(op)
+    return ops
+
+
+def main(argv=None):
+    import argparse
+    import copy
+    import hashlib
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    ap.add_argument('--feed', default='match_channels.json')
+    ap.add_argument('--write-patch', default=None, help='write the ops file the applier reads')
+    ap.add_argument('--print-summary', action='store_true')
+    a = ap.parse_args(argv)
+    path = os.path.join(a.root, a.feed)
+    feed = json.load(open(path, encoding='utf-8'))
+    rows = feed.get('matches') or []
+    before = copy.deepcopy(rows)
+    counts = apply(rows, load_slots(os.path.join(a.root, 'data', 'kickoff_slots.json')),
+                   load_pins(os.path.join(a.root, 'data', 'kickoff_pins.json')))
+    ops = patch_ops(before, rows)
+    counts['ops'] = len(ops)
+    print(json.dumps(counts, ensure_ascii=False))
+    if counts.get('unmatched_pins'):
+        # A pin that found no row is a warning, never silence: a fixture that left its published window means the
+        # organiser moved it, and that is exactly the change worth being told about.
+        import sys as _sys
+        _sys.stderr.write('WARNING: %d kickoff pin(s) matched no row - a fixture may have moved out of its window\n'
+                          % counts['unmatched_pins'])
+    for op in ops:
+        print('  %-40s -> %-40s %s' % (op['retired_key'], op['new_key'],
+                                       'no time published' if op.get('clear') else 'corrected'))
+    if a.write_patch and ops:
+        doc = {
+            'schema': 1,
+            'generated_at': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'target': 'match_channels',
+            'channel_sha256': hashlib.sha256(open(path, 'rb').read()).hexdigest(),
+            'rule': ('a kickoff the competition never plays, or one the organiser has not announced, is not '
+                     'published: the row keeps its date, publishes no time, states why, and the key takes the '
+                     'documented date|NA|home|away shape'),
+            'summary': {'ops': len(ops)},
+            'corrections': ops,
+        }
+        json.dump(doc, open(a.write_patch, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('patch written:', a.write_patch)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -39,9 +39,16 @@ def key_time(row):
 
 
 def unknown_time_state(row):
-    """Which of the two named states this row claims, or None when it claims none."""
+    """Which of the three named states this row claims, or None when it claims none.
+
+    Owner 2026-12-08 (parent): a third state joined the two. A fixture whose kickoff the organiser has not announced
+    is not a played row that lost its time and not a postponement; it is ahead of us with no time published yet, and
+    it says so in kickoff_state.
+    """
     if row.get('kickoff_time_unknown') is not True:
         return None
+    if str(row.get('kickoff_state') or '') == 'not_announced':
+        return 'not_announced'
     return 'postponed' if (row.get('status') or '') == 'postponed' else 'kickoff_time_unknown'
 
 
@@ -81,6 +88,14 @@ class Holdout(unittest.TestCase):
                if unknown_time_state(r) == 'kickoff_time_unknown'
                and (r.get('score_home') is None or r.get('score_away') is None)]
         self.assertEqual(bad, [])
+
+    def test_a_not_announced_row_is_ahead_of_us_and_says_why(self):
+        rows = [r for r in ROWS if unknown_time_state(r) == 'not_announced']
+        self.assertTrue(rows, 'no not_announced row in the published centre')
+        for r in rows:
+            self.assertEqual((r.get('status') or ''), 'not_started', r.get('match_key'))
+            self.assertTrue(str(r.get('kickoff_reason_ar') or '').strip(), r.get('match_key'))
+            self.assertIsNone(r.get('kickoff_utc'), r.get('match_key'))
 
     def test_every_held_key_really_has_no_time(self):
         bad = [h.get('match_key') for h in DOC.get('held') or [] if TIME.match(

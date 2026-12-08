@@ -1,0 +1,330 @@
+"""The kickoff policy: a time the competition never plays, or one nobody announced, is not published.
+
+Owner 2026-12-08 (parent, 06:05): two of 340 in-scope kickoffs were wrong and both came from a source that fills an
+unannounced time with a default slot. These tests hold the three answers in place - the pinned correction, the
+pinned not-announced row, and the competition slot table - plus the two consumers that have to accept what the
+policy writes: the gate's key shape and the channels patch applier.
+"""
+import copy
+import importlib.util
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+import kickoff_policy as KP  # noqa: E402
+
+
+def _row(**kw):
+    base = {
+        'match_key': '2027-01-03|14:00|ys:8633|ys:8305',
+        'date': '2027-01-03',
+        'kickoff_utc': '2027-01-03T14:00:00Z',
+        'competition_ar': 'الدوري الإسباني',
+        'home_team_id': 8633,
+        'away_team_id': 8305,
+        'status': 'not_started',
+        'canon': '2027-01-03T14:00:00|ys:8633|ys:8305',
+    }
+    base.update(kw)
+    return base
+
+
+SLOTS = {
+    'الدوري الإسباني': {'utc': {'13:00', '15:15', '17:30', '20:00'}, 'lo': None, 'hi': None,
+                         'days': 'weekend', 'evidence': {'source_url': 'https://example.invalid/laliga'}},
+    'كأس ملك إسبانيا': {'utc': {'17:30', '18:00', '18:30', '19:00', '20:00'}, 'lo': None, 'hi': None,
+                        'days': 'any', 'evidence': {}},
+}
+
+
+class SlotTable(unittest.TestCase):
+    def test_a_slot_the_competition_never_plays_publishes_no_time(self):
+        row = _row()                                   # Sunday, 14:00Z = 15:00 CET
+        counts = KP.apply([row], SLOTS, {})
+        self.assertEqual(counts['impossible_slot'], 1)
+        self.assertIsNone(row['kickoff_utc'])
+        self.assertIs(row['kickoff_time_unknown'], True)
+        self.assertEqual(row['kickoff_state'], 'not_announced')
+        self.assertTrue(row['kickoff_reason_ar'])
+        self.assertEqual(row['match_key'], '2027-01-03|NA|ys:8633|ys:8305')
+        self.assertIn('2027-01-03|14:00|ys:8633|ys:8305', row['legacy_keys'])
+        self.assertEqual(row['kickoff_source_time'], '2027-01-03T14:00:00Z')
+        self.assertEqual(row['canon'], 'NA|ys:8633|ys:8305')
+
+    def test_the_announced_slot_is_kept(self):
+        row = _row(match_key='2027-01-03|15:15|ys:8633|ys:8305', kickoff_utc='2027-01-03T15:15:00Z')
+        counts = KP.apply([row], SLOTS, {})
+        self.assertEqual(counts['kept'], 1)
+        self.assertEqual(row['kickoff_utc'], '2027-01-03T15:15:00Z')
+        self.assertEqual(row['match_key'], '2027-01-03|15:15|ys:8633|ys:8305')
+
+    def test_a_weekday_row_is_not_judged_by_the_weekend_table(self):
+        # 2026-12-09 is a Wednesday; a midweek LaLiga round plays 20:00 CET, which the weekend table does not list
+        row = _row(match_key='2026-12-09|19:00|ys:8370|ys:8315', date='2026-12-09',
+                   kickoff_utc='2026-12-09T19:00:00Z', home_team_id=8370, away_team_id=8315,
+                   canon='2026-12-09T19:00:00|ys:8370|ys:8315')
+        counts = KP.apply([row], SLOTS, {})
+        self.assertEqual(counts['impossible_slot'], 0)
+        self.assertEqual(row['kickoff_utc'], '2026-12-09T19:00:00Z')
+
+    def test_a_played_match_is_a_record_and_is_never_rewritten(self):
+        row = _row(match_key='2026-12-02|18:00|ys:8560|ys:8633', date='2026-12-02',
+                   kickoff_utc='2026-12-02T18:00:00Z', status='finished',
+                   canon='2026-12-02T18:00:00|ys:8560|ys:8633')
+        counts = KP.apply([row], SLOTS, {})
+        self.assertEqual(counts['impossible_slot'], 0)
+        self.assertEqual(row['kickoff_utc'], '2026-12-02T18:00:00Z')
+
+    def test_an_unlisted_competition_is_left_alone(self):
+        row = _row(competition_ar='الدوري المصري')
+        counts = KP.apply([row], SLOTS, {})
+        self.assertEqual(counts['unchecked'], 1)
+        self.assertEqual(row['kickoff_utc'], '2027-01-03T14:00:00Z')
+
+
+class Pins(unittest.TestCase):
+    def test_a_correction_rekeys_and_records_its_page(self):
+        row = _row(match_key='2026-12-15|17:00|ys:189689|ys:8633', date='2026-12-15',
+                   kickoff_utc='2026-12-15T17:00:00Z', home_team_id=189689, away_team_id=8633,
+                   competition_ar='كأس ملك إسبانيا',
+                   canon='2026-12-15T17:00:00|ys:189689|ys:8633')
+        pins = {'corrections': [{
+            'home_team_id': 189689, 'away_team_id': 8633, 'date': '2026-12-15',
+            'kickoff_utc': '2026-12-17T20:00:00Z',
+            'evidence': {'source_url': 'https://www.realavilacf.com/x', 'quote': 'jueves 17 de diciembre'},
+        }]}
+        counts = KP.apply([row], SLOTS, pins)
+        self.assertEqual(counts['corrected'], 1)
+        self.assertEqual(row['kickoff_utc'], '2026-12-17T20:00:00Z')
+        self.assertEqual(row['date'], '2026-12-17')
+        self.assertEqual(row['match_key'], '2026-12-17|20:00|ys:189689|ys:8633')
+        self.assertIn('2026-12-15|17:00|ys:189689|ys:8633', row['legacy_keys'])
+        self.assertEqual(row['match_key_previous'], '2026-12-15|17:00|ys:189689|ys:8633')
+        self.assertEqual(row['kickoff_state'], 'corrected')
+        self.assertEqual(row['kickoff_source'], 'https://www.realavilacf.com/x')
+        self.assertEqual(row['kickoff_evidence']['quote'], 'jueves 17 de diciembre')
+        self.assertEqual(row['canon'], '2026-12-17T20:00:00Z|ys:189689|ys:8633')
+
+    def test_a_pinned_not_announced_row_publishes_no_time(self):
+        row = _row(match_key='2027-01-15|17:00|ys:101667|ys:101745', date='2027-01-15',
+                   kickoff_utc='2027-01-15T17:00:00Z', home_team_id=101667, away_team_id=101745,
+                   competition_ar='كأس الكونفيدرالية',
+                   canon='2027-01-15T17:00:00|ys:101667|ys:101745')
+        pins = {'not_announced': [{
+            'home_team_id': 101667, 'away_team_id': 101745, 'date': '2027-01-15',
+            'reason_ar': 'المنظّم أعلن نافذة مش ميعاد',
+            'evidence': {'source_url': 'https://www.alahlyegypt.com/x'},
+        }]}
+        counts = KP.apply([row], SLOTS, pins)
+        self.assertEqual(counts['pinned_not_announced'], 1)
+        self.assertIsNone(row['kickoff_utc'])
+        self.assertEqual(row['match_key'], '2027-01-15|NA|ys:101667|ys:101745')
+        self.assertEqual(row['kickoff_state'], 'not_announced')
+        self.assertEqual(row['kickoff_reason_ar'], 'المنظّم أعلن نافذة مش ميعاد')
+
+    def test_a_pin_that_matches_no_row_is_counted_not_ignored(self):
+        pins = {'corrections': [{'home_team_id': 1, 'away_team_id': 2, 'date': '2027-05-05',
+                                 'kickoff_utc': '2027-05-05T20:00:00Z', 'evidence': {}}]}
+        counts = KP.apply([_row()], SLOTS, pins)
+        self.assertEqual(counts['unmatched_pins'], 1)
+
+    def test_the_policy_is_idempotent(self):
+        row = _row()
+        KP.apply([row], SLOTS, {})
+        once = copy.deepcopy(row)
+        KP.apply([row], SLOTS, {})
+        self.assertEqual(row, once)
+
+
+class GateAcceptsWhatThePolicyWrites(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            'validate_feeds', os.path.join(ROOT, 'scripts', 'feed_gate', 'validate_feeds.py'))
+        self.V = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.V)
+
+    def _errors(self, row):
+        res = {'errors': []}
+        self.V.check_key_pattern(res, [(row['match_key'], row)])
+        return res.get('errors') or []
+
+    def test_the_na_key_passes_only_with_the_flag_and_a_written_reason(self):
+        row = _row()
+        KP.apply([row], SLOTS, {})
+        self.assertEqual(self._errors(row), [])
+        no_reason = dict(row, kickoff_reason_ar='')
+        self.assertTrue(self._errors(no_reason))
+        no_flag = dict(row, kickoff_time_unknown=False)
+        self.assertTrue(self._errors(no_flag))
+        still_has_time = dict(row, kickoff_utc='2027-01-03T14:00:00Z')
+        self.assertTrue(self._errors(still_has_time))
+
+
+class ApplierAcceptsTheOp(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            'apply_patch', os.path.join(ROOT, 'scripts', 'apply_match_channels_patch.py'))
+        self.A = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.A)
+
+    def _feed(self):
+        return {'matches': [{
+            'match_key': '2027-01-15|17:00|ys:101667|ys:101745',
+            'date': '2027-01-15', 'kickoff_utc': '2027-01-15T17:00:00Z', 'kickoff_gmt': '17:00',
+            'canon': '2027-01-15T17:00:00|ys:101667|ys:101745',
+            'home_slug': 'agosto', 'away_slug': 'ahly',
+        }]}
+
+    def test_a_not_announced_op_moves_the_key_and_clears_the_time(self):
+        feed = self._feed()
+        before = copy.deepcopy(feed['matches'])
+        KP.apply(feed['matches'], SLOTS, {'not_announced': [{
+            'home_team_id': 101667, 'away_team_id': 101745, 'date': '2027-01-15',
+            'reason_ar': 'نافذة مش ميعاد', 'evidence': {}}]})
+        ops = KP.patch_ops(before, feed['matches'])
+        self.assertEqual(len(ops), 1)
+        self.assertEqual(ops[0]['clear'], ['kickoff_utc', 'kickoff_gmt'])
+        target = self._feed()
+        res = self.A.apply_patch(target, {'corrections': ops})
+        self.assertEqual(res['problems'], [])
+        self.assertEqual(res['rekeyed'], 1)
+        row = target['matches'][0]
+        self.assertEqual(row['match_key'], '2027-01-15|NA|ys:101667|ys:101745')
+        self.assertIsNone(row['kickoff_utc'])
+        self.assertIsNone(row['kickoff_gmt'])
+        self.assertIs(row['kickoff_time_unknown'], True)
+        self.assertEqual(row['kickoff_reason_ar'], 'نافذة مش ميعاد')
+
+    def test_an_na_key_without_the_statement_is_refused(self):
+        op = {'retired_key': '2027-01-15|17:00|ys:101667|ys:101745',
+              'new_key': '2027-01-15|NA|ys:101667|ys:101745',
+              'row': {'match_key': '2027-01-15|NA|ys:101667|ys:101745', 'date': '2027-01-15',
+                      'kickoff_utc': None}}
+        res = self.A.apply_patch(self._feed(), {'corrections': [op]})
+        self.assertTrue(res['problems'])
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+class DateWindowTests(unittest.TestCase):
+    """A fixture the organiser only placed inside a window is held by the window, and publishes it.
+
+    Owner 2026-12-08 (parent): a pin matched on (teams + date) holds a row by the very thing the row says it does not
+    know, so the moment the reader moves the date the pin stops matching in silence and the row takes a source time
+    back. These tests read the published files, not just the function.
+    """
+
+    def test_published_pins_carry_the_window_for_both_caf_fixtures(self):
+        import json
+        doc = json.load(open(os.path.join(ROOT, 'data', 'kickoff_pins.json'), encoding='utf-8'))
+        windows = {e.get('date'): e.get('date_window') for e in doc['not_announced']}
+        self.assertEqual(windows.get('2027-01-08'), ['2027-01-08', '2027-01-10'])
+        self.assertEqual(windows.get('2027-01-15'), ['2027-01-15', '2027-01-17'])
+
+    def _pins(self):
+        return {'corrections': [], 'not_announced': [{
+            'home_team_id': 102049, 'away_team_id': 101745, 'date': '2027-01-08',
+            'date_window': ['2027-01-08', '2027-01-10'], 'reason_ar': 'كاف نزّل نافذة مش ميعاد'}]}
+
+    def test_a_row_that_moves_inside_its_window_is_still_pinned(self):
+        row = _row(match_key='2027-01-09|17:00|ys:102049|ys:101745', date='2027-01-09',
+                   kickoff_utc='2027-01-09T17:00:00Z', competition_ar='كأس الكونفيدرالية',
+                   home_team_id=102049, away_team_id=101745)
+        counts = KP.apply([row], slots={}, pins=self._pins())
+        self.assertEqual(counts['pinned_not_announced'], 1)
+        self.assertIsNone(row['kickoff_utc'])
+        self.assertTrue(row['kickoff_time_unknown'])
+        self.assertTrue(row['kickoff_date_unknown'])
+        self.assertEqual(row['kickoff_date_window'], ['2027-01-08', '2027-01-10'])
+        self.assertEqual(row['match_key'], '2027-01-09|NA|ys:102049|ys:101745')
+
+    def test_a_row_outside_its_window_is_not_pinned_and_keeps_its_time(self):
+        row = _row(match_key='2027-01-14|17:00|ys:102049|ys:101745', date='2027-01-14',
+                   kickoff_utc='2027-01-14T17:00:00Z', competition_ar='كأس الكونفيدرالية',
+                   home_team_id=102049, away_team_id=101745)
+        counts = KP.apply([row], slots={}, pins=self._pins())
+        self.assertEqual(counts['pinned_not_announced'], 0)
+        self.assertEqual(counts['unmatched_pins'], 1)
+        self.assertEqual(row['kickoff_utc'], '2027-01-14T17:00:00Z')
+
+    def test_gate_warns_when_a_row_claims_an_unknown_date_without_a_window(self):
+        spec = importlib.util.spec_from_file_location(
+            'validate_feeds', os.path.join(ROOT, 'scripts', 'feed_gate', 'validate_feeds.py'))
+        VF = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(VF)
+        bare = ('2027-01-08|NA|ys:102049|ys:101745',
+                {'date': '2027-01-08', 'kickoff_utc': None, 'kickoff_time_unknown': True,
+                 'kickoff_state': 'not_announced', 'kickoff_reason_ar': 'نافذة', 'kickoff_date_unknown': True})
+        stray = ('2027-01-20|NA|ys:102049|ys:101745',
+                 {'date': '2027-01-20', 'kickoff_utc': None, 'kickoff_time_unknown': True,
+                  'kickoff_state': 'not_announced', 'kickoff_reason_ar': 'نافذة', 'kickoff_date_unknown': True,
+                  'kickoff_date_window': ['2027-01-08', '2027-01-10']})
+        good = ('2027-01-09|NA|ys:102049|ys:101745',
+                {'date': '2027-01-09', 'kickoff_utc': None, 'kickoff_time_unknown': True,
+                 'kickoff_state': 'not_announced', 'kickoff_reason_ar': 'نافذة', 'kickoff_date_unknown': True,
+                 'kickoff_date_window': ['2027-01-08', '2027-01-10']})
+        res = {'errors': [], 'warnings': []}
+        VF.check_kickoff_windows(res, [bare, stray, good])
+        checks = {w['check']: w['count'] for w in res['warnings']}
+        self.assertEqual(checks.get('kickoff_date_window_missing'), 1)
+        self.assertEqual(checks.get('kickoff_date_outside_window'), 1)
+
+
+class SlotTableTests(unittest.TestCase):
+    """Every table in the published file states its slots, its days, its dates and the page that settled it.
+
+    Owner 2026-12-08 (parent): a weekend table is not a midweek table, and an exception written in a comment is lost
+    the first time someone reads only the table. So each kind of round is its own rule, and these tests read the
+    published data file rather than the loader.
+    """
+
+    def _doc(self):
+        import json
+        return json.load(open(os.path.join(ROOT, 'data', 'kickoff_slots.json'), encoding='utf-8'))
+
+    def test_every_rule_publishes_its_slots_days_dates_and_source(self):
+        for comp, entry in self._doc()['slots'].items():
+            rules = entry if isinstance(entry, list) else [entry]
+            self.assertTrue(rules, comp)
+            for rule in rules:
+                self.assertTrue(rule.get('utc'), comp)
+                self.assertIn(rule.get('days'), ('weekend', 'midweek', 'any'), comp)
+                self.assertEqual(len(rule.get('applies') or []), 2, comp)
+                ev = rule.get('evidence') or {}
+                self.assertTrue(ev.get('source_url'), comp)
+                self.assertTrue(ev.get('read_at_utc'), comp)
+
+    def test_laliga_keeps_its_midweek_slots_as_their_own_rule(self):
+        rules = self._doc()['slots']['الدوري الإسباني']
+        self.assertEqual([r['days'] for r in rules], ['weekend', 'midweek'])
+        weekend = [r for r in rules if r['days'] == 'weekend'][0]
+        self.assertNotIn('19:00', weekend['utc'])          # the weekend table must not claim the midweek slot
+        self.assertIn('19:00', [r for r in rules if r['days'] == 'midweek'][0]['utc'])
+
+    def test_a_midweek_laliga_row_is_kept_and_a_weekend_one_is_not(self):
+        slots = KP.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json'))
+        midweek = _row(match_key='2026-12-09|19:00|ys:8370|ys:8315', date='2026-12-09',
+                       kickoff_utc='2026-12-09T19:00:00Z')          # Wednesday, 20:00 CET
+        weekend = _row(match_key='2027-01-09|14:00|ys:8633|ys:8305', date='2027-01-09',
+                       kickoff_utc='2027-01-09T14:00:00Z')          # Saturday, the invented 15:00 CET slot
+        counts = KP.apply([midweek, weekend], slots=slots, pins={})
+        self.assertEqual(counts['kept'], 1)
+        self.assertEqual(counts['impossible_slot'], 1)
+        self.assertEqual(midweek['kickoff_utc'], '2026-12-09T19:00:00Z')
+        self.assertIsNone(weekend['kickoff_utc'])
+
+    def test_a_competition_with_no_table_is_left_unchecked(self):
+        slots = KP.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json'))
+        row = _row(match_key='2027-01-13|18:00|ys:101754|ys:101745', date='2027-01-13',
+                   kickoff_utc='2027-01-13T18:00:00Z', competition_ar='كأس الرابطة المصرية',
+                   home_team_id=101754, away_team_id=101745)
+        counts = KP.apply([row], slots=slots, pins={})
+        self.assertEqual(counts['unchecked'], 1)
+        self.assertEqual(counts['impossible_slot'], 0)
+        self.assertEqual(row['kickoff_utc'], '2027-01-13T18:00:00Z')

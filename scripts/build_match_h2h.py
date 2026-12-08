@@ -455,7 +455,8 @@ def main():
                           'state': 'ok' if rows else 'no_rows',
                           'finished_matches': len(page_h2h[key].get('last5') or []),
                           'kept': len(rows), 'dropped': len(dropped), 'dropped_detail': dropped[:10],
-                          'matches': rows, 'split': split_of(rows, str(rec.get('home_team_id') or '')) if rows else None,
+                          'matches': rows, 'matches_total': len(rows),
+                          'split': split_of(rows, str(rec.get('home_team_id') or '')) if rows else None,
                           'source': S, 'source_url': page_h2h[key].get('source_url'),
                           'read_at_utc': page_h2h[key].get('read_at_utc'), 'read': 'page_file'}
             counts['ok' if rows else 'no_rows'] += 1

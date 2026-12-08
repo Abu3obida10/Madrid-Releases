@@ -55,7 +55,10 @@ OUT = os.path.join(ROOT, 'data', 'score_backfill.json')
 CACHE = os.path.join(ROOT, '.score_cache')
 
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
-DELAY = 0.6                 # one GET per page, polite spacing
+DELAY = 1.5                 # one GET per page, polite spacing. Measured 2026-12-08 on ysscores: six threads
+                            # got 37 refusals (HTTP 429) out of 60 pages, and the same 37 pages read cleanly one at
+                            # a time with 1.4 s between requests, 37 of 37. Do not make this concurrent, and do not
+                            # drop it back to 0.6 to save a minute: the 429s cost more than the minute.
 MAX_PAGES = 120             # per run; a backfill is not urgent enough to hammer a source
 KICK_WINDOW_MIN = 45        # a 365 listing row is only a candidate this close to our kickoff
 NAME_MIN = 0.85             # both team names must score at least this against the listing's names
@@ -266,6 +269,165 @@ def parse_filgoal(body, fid):
             out['names'][0 if side == 'home' else 1] = strip_tags(n.group(1)) if n else None
     st = re.search(r'<span class="status[^"]*"[^>]*>(.*?)</span>', body, re.S)
     out['status_text'] = strip_tags(st.group(1)) if st else None
+    out['goals'] = goals_of_filgoal(body)
+    if out['goals'] and any(g.get('side') is None for g in out['goals']):
+        # a goal the page cannot place on a side is not a list to publish
+        out['goals'] = None
+        out['goals_note'] = 'the page states goals but its team ids do not resolve them to a side'
+    return out
+
+
+YS_GOAL_STATUS = {'1': 'normal', '4': 'own', '5': 'penalty'}
+
+
+def goals_of_ys(body):
+    """Every goal the page states, as the page states it, or None when the page has no event markup at all.
+
+    The page renders each event as a tag carrying event_id, status, min, player_a, an Arabic event_name and a
+    class that says which side it belongs to (team-a is home, team-b is away). The page prints each event twice
+    - in the running timeline and in the summary block - with the same event_id, so the events are keyed by
+    that id.
+
+    Measured 2026-12-08 on 35 pages / 586 events: status 1 is "هدف" (a goal), 4 is "هدف في مرماه" (an own goal)
+    and 5 is "ضربة جزاء" (a penalty, and the event that carries the goal), so all three are goals. 6 is "ضربة
+    جزاء ضائعة" (a penalty missed), 7 is "هدف ملغي" (a disallowed goal), 22 is "في العارضة" (off the woodwork),
+    2 and 3 are the cards and 8 is a substitution; none of those is a goal. 21 is "فرصة ضائعة" (a chance
+    missed), seen once in 586 events, and it is not a goal either, so any status outside 1, 4 and 5 is left out
+    of the count. Counting 1 + 4 + 5 per side equals the page title's score on 14 of 14 pages, both sides, and
+    it turned 20 of 21 previously short lists into exact ones. An own goal counts for the side the tag names,
+    which is the side that benefits from it.
+
+    2026-12-08 (parent): a list that does not add up to the score is worse than no list, because it reads as
+    fact. So this returns the list and lets the caller decide; the caller only writes it when the count equals
+    the score it already has.
+    """
+    tags = re.findall(r'<[^<>]*event_id="[^"]*"[^<>]*>', body)
+    if not tags:
+        return None
+    seen = {}
+    for t in tags:
+        a = dict(re.findall(r'([\w:-]+)="([^"]*)"', t))
+        seen.setdefault(a.get('event_id'), a)
+    out = []
+    for a in seen.values():
+        kind = YS_GOAL_STATUS.get(a.get('status'))
+        if not kind:
+            continue
+        try:
+            minute = int(a.get('min') or 0)
+        except ValueError:
+            minute = 0
+        out.append({'minute': minute, 'player': a.get('player_a'),
+                    'side': 'home' if 'team-a' in (a.get('class') or '') else 'away', 'type': kind})
+    out.sort(key=lambda g: g['minute'])
+    return out
+
+
+def disallowed_of_ys(body):
+    """Every goal the page says was cancelled, kept apart from the goals because it is not one.
+
+    2026-12-08 (parent): status 7 is "هدف ملغي" - a goal that was disallowed. It does not count towards the
+    score and it must not sit in the goal list, but the screen wants to draw it, so it is carried on its own
+    field instead of being dropped. Returns None when the page has no event markup at all.
+    """
+    tags = re.findall(r'<[^<>]*event_id="[^"]*"[^<>]*>', body)
+    if not tags:
+        return None
+    seen = {}
+    for t in tags:
+        a = dict(re.findall(r'([\w:-]+)="([^"]*)"', t))
+        seen.setdefault(a.get('event_id'), a)
+    out = []
+    for a in seen.values():
+        if a.get('status') != '7':
+            continue
+        try:
+            minute = int(a.get('min') or 0)
+        except ValueError:
+            minute = 0
+        out.append({'minute': minute, 'player': a.get('player_a'),
+                    'side': 'home' if 'team-a' in (a.get('class') or '') else 'away', 'type': 'disallowed'})
+    out.sort(key=lambda g: g['minute'])
+    return out
+
+
+def _field(body, name):
+    """One numeric field out of the page's own JSON, or None."""
+    m = re.search(r'"%s":\s*(-?\d+)' % re.escape(name), body)
+    return m.group(1) if m else None
+
+
+def goals_of_filgoal(body):
+    """Every goal the filgoal page states, out of the page's own Events array.
+
+    2026-12-08: the page carries {"Events":[{"MatchEventTypeId":1,"MatchEventTypeName":"هدف","TeamId":1,
+    "PlayerAName":"...","CalculatedTime":53}, ...]}. Type 1 is a goal and 8 is a penalty scored, so both are
+    goals; 3 is a yellow card. TeamId is the page's own side id, resolved against the page's HomeTeamId and
+    AwayTeamId, so no name matching happens here.
+
+    Measured on the 16 blank rows whose only recorded page is filgoal: 5 carried a list that adds up to the
+    score, 9 carried an empty Events array on a match that has a score, and 2 carried events that did not add
+    up. So an empty Events array is not a goalless match, and the caller's length check is what decides.
+
+    Returns None when the page has no Events block at all, so 'never read' and 'read and empty' stay distinct.
+    """
+    i = body.find('"Events":[')
+    if i < 0:
+        return None
+    seg = body[i + len('"Events":'):]
+    depth = 0
+    end = None
+    for k, ch in enumerate(seg):
+        if ch == '[':
+            depth += 1
+        elif ch == ']':
+            depth -= 1
+            if depth == 0:
+                end = k + 1
+                break
+    if end is None:
+        return None
+    try:
+        arr = json.loads(seg[:end])
+    except ValueError:
+        return None
+    home_id = as_goals(_field(body, 'HomeTeamId'))
+    away_id = as_goals(_field(body, 'AwayTeamId'))
+    out = []
+    for e in arr:
+        t = e.get('MatchEventTypeId')
+        if t not in (1, 8):
+            continue
+        tid = as_goals(e.get('TeamId'))
+        side = None
+        if tid is not None and home_id is not None and away_id is not None:
+            side = 'home' if tid == home_id else ('away' if tid == away_id else None)
+        out.append({'minute': as_goals(e.get('CalculatedTime')) or as_goals(e.get('Time')) or 0,
+                    'player': e.get('PlayerAName'), 'side': side,
+                    'type': 'penalty' if t == 8 else 'normal'})
+    out.sort(key=lambda g: g['minute'])
+    return out
+
+
+def goals_block(goals, home, away, url, read_at, disallowed=None):
+    """The goals fields for one backfilled row: a list only when it adds up, an incomplete marker otherwise.
+
+    2026-12-08 (parent): 'the page gives fewer goals than the score' is not a list to publish. A 2-2 that prints
+    three goals on the screen is worse than an empty list, because the empty list says the goals are not known
+    and the short list claims to be the match. So the list is written only when its length equals the score, and
+    every other case is recorded as incomplete with both numbers and the page it came from.
+    """
+    out = {}
+    if disallowed:
+        out['goals_disallowed'] = disallowed
+    if goals is None:
+        return out
+    if len(goals) == home + away:
+        out.update({'goals': goals, 'goals_state': 'complete', 'goals_url': url, 'goals_read_at_utc': read_at})
+        return out
+    out.update({'goals_state': 'incomplete',
+                'goals_incomplete': {'expected': home + away, 'found': len(goals), 'url': url,
+                                     'read_at_utc': read_at}})
     return out
 
 
@@ -295,6 +457,8 @@ def parse_ysscores(body, mid):
         out['status_text'] = strip_tags(st.group(1)) if st else None
     if 'مباشر' in title or 'لم تبدأ' in title:
         out['live_hint'] = True
+    out['goals'] = goals_of_ys(body)
+    out['disallowed'] = disallowed_of_ys(body)
     return out
 
 
@@ -666,6 +830,14 @@ def main(argv=None):
         if len(ended) > 1:
             rec['verified_url'] = ended[1]['url']
             rec['verified_at'] = ended[1]['read_at_utc']
+        # 2026-12-08 (parent): the page this pass already opened for the score also carries the goals. Carry
+        # them, but only when they add up: a 2-2 printed with three goals is worse than an empty list, because
+        # an empty list says 'not known' and a short list says 'this is what happened'. A page that disagrees
+        # with its own score is recorded as incomplete and its list is not written.
+        goal_read = next((r for r in ended if r.get('goals') is not None), None)
+        if goal_read is not None:
+            rec.update(goals_block(goal_read['goals'], home, away, goal_read['url'],
+                                   goal_read['read_at_utc'], goal_read.get('disallowed')))
         filled[row['match_key']] = rec
 
     # one entry per fixture that is still open: a fixture can miss on one source and again on another, and

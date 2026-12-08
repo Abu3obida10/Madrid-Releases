@@ -820,6 +820,29 @@ def normalize_scorers_lists(doc):
             fixed += 1
         if 'scorers_state' not in r:
             r['scorers_state'] = 'parsed' if r['scorers'] else 'not_parsed'
+    # 2026-12-08 (parent): a scored row with an empty list must never read as 'this match had no goals'.
+    # goals_never_read says the list was never fetched. goals_incomplete says the source's own list was short
+    # of its own score, so it is withheld rather than printed: an empty list says 'not known', a short list
+    # says 'this is what happened', and the second is a lie the screen cannot show. A row that carries neither
+    # flag, an empty list and a score above zero is a match the sources say had no goals.
+    for r in doc.get('rows') or []:
+        if r.get('scorers'):
+            r.pop('goals_never_read', None)
+            continue
+        fs = r.get('final_score') or []
+        try:
+            total = int(fs[0]) + int(fs[1])
+        except (IndexError, TypeError, ValueError):
+            continue
+        if total <= 0:
+            continue
+        if r.get('goals_incomplete'):
+            r['goals_never_read'] = False
+            continue
+        if r.get('scorers_state') in ('not_parsed', 'needs_review'):
+            r['goals_never_read'] = True
+            if not r.get('goals_page') and r.get('source_url'):
+                r['goals_page'] = r['source_url']
     return fixed
 
 
@@ -848,6 +871,200 @@ def dedupe_published_rows(doc):
                        'longer adds up to its own final_score and none of it is published' % (now_utc(), dropped))
         changed += 1
     return doc, changed
+
+
+SCORING_TYPES = ('normal', 'penalty', 'own')
+
+
+def _side_counts(row):
+    """(home, away) goals the row's own list carries, counting only the types that count in a score."""
+    home = away = 0
+    for g in row.get('scorers') or []:
+        if (g.get('type') or 'normal') not in SCORING_TYPES:
+            continue
+        if g.get('side') == 'home':
+            home += 1
+        elif g.get('side') == 'away':
+            away += 1
+    return (home, away)
+
+
+def key_sources(doc):
+    """(slug-keyed rows, ys-keyed rows) in the file as it stands, so a merge that moves keys says so out loud."""
+    slug = ys = 0
+    for r in doc.get('rows') or []:
+        k = str(r.get('match_key') or '')
+        if 'ys:' in k:
+            ys += 1
+        elif '|' in k:
+            slug += 1
+    return (slug, ys)
+
+
+def centre_key_index(path=None):
+    """Every key form the centre knows for a fixture -> the centre's own match_key for that fixture.
+
+    2026-12-08: 56 of the duplicated fixtures carry the team-slug key on one copy and the centre's ys key on the
+    other, and the slug copy has no ys_match_id at all - its home_slug is the slug while the other copy's is the
+    ys team id. The centre already lists both forms for a fixture (its match_key plus every entry in
+    legacy_keys), so the mapping comes from there and no team name is compared.
+    """
+    try:
+        with open(path or CENTRE, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    rows = doc if isinstance(doc, list) else (doc.get('matches') or [])
+    idx = {}
+    for r in rows:
+        canon = r.get('match_key')
+        if not canon:
+            continue
+        for k in [canon] + list(r.get('legacy_keys') or []):
+            if k:
+                idx.setdefault(k, canon)
+    return idx
+
+
+def fixture_identity_groups(rows, key_index=None):
+    """The rows that belong to one fixture, whichever key space each row came in on.
+
+    2026-12-08: 623 rows over 397 fixtures - 226 fixtures sit in the file twice, once keyed by the centre's ys
+    team ids and once by team slug, and 43 of those pairs carry two different goal lists. Two rows are the same
+    fixture when the centre gives both of their keys the same canonical key, when the source's own match id is
+    the same, or when the kickoff and both team slugs are the same. Nothing here compares team names.
+    """
+    key_index = key_index or {}
+    parent = list(range(len(rows)))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    by_canon, by_ys, by_slug = {}, {}, {}
+    for i, r in enumerate(rows):
+        canon = key_index.get(str(r.get('match_key') or ''))
+        if canon:
+            if canon in by_canon:
+                union(by_canon[canon], i)
+            else:
+                by_canon[canon] = i
+        y = str(r.get('ys_match_id') or '').strip()
+        if y:
+            if y in by_ys:
+                union(by_ys[y], i)
+            else:
+                by_ys[y] = i
+        hs = str(r.get('home_slug') or '').strip()
+        as_ = str(r.get('away_slug') or '').strip()
+        if hs and as_:
+            k = (str(r.get('date') or ''), str(r.get('kickoff_utc') or '')[:16], hs, as_)
+            if k in by_slug:
+                union(by_slug[k], i)
+            else:
+                by_slug[k] = i
+    groups, order = {}, []
+    for i in range(len(rows)):
+        root = find(i)
+        if root not in groups:
+            groups[root] = []
+            order.append(root)
+        groups[root].append(rows[i])
+    return [groups[k] for k in order]
+
+
+def merge_duplicate_fixtures(doc, key_index=None):
+    """One row per fixture, and a goal list only when it adds up to the score the row carries.
+
+    2026-12-08 (parent), the rule already agreed for goals: the list whose length equals the score is the one
+    that is written. When no copy's list adds up, the row is published with no list and both numbers, so it never
+    pretends to be a list. When the copies carry two different scores, nothing is chosen: the row is held for
+    review with both scores in its note. Returns (doc, rows merged, report).
+    """
+    rows = doc.get('rows') or []
+    out = []
+    merged = 0
+    report = {'exact': 0, 'withheld': 0, 'score_conflict': 0, 'no_score': 0}
+    for g in fixture_identity_groups(rows, key_index):
+        if len(g) == 1:
+            out.append(g[0])
+            continue
+        merged += len(g) - 1
+        # 2026-12-08 (parent, coordination): the details feed does not read one key. pick() looks the row up by
+        # its own match_key and then by every key in legacy_keys, so a merge that drops a key must carry it into
+        # legacy_keys or that lane goes blank and reports 'the source has nothing' for a row we do hold.
+        g_keys = [r.get('match_key') for r in g if r.get('match_key')]
+        scores = set()
+        for r in g:
+            fs = r.get('final_score') or []
+            if len(fs) == 2:
+                try:
+                    scores.add((int(fs[0]), int(fs[1])))
+                except (TypeError, ValueError):
+                    pass
+        if len(scores) > 1:
+            keep = dict(g[0])
+            keep['scorers'] = []
+            keep['scorers_state'] = 'needs_review'
+            keep['note'] = ('held for review at %s: two rows for the same fixture carry different scores (%s), '
+                            'so no goal list is published for it'
+                            % (now_utc(), ', '.join('%d-%d' % s for s in sorted(scores))))
+            report['score_conflict'] += 1
+            out.append(keep)
+            continue
+        score = scores.pop() if scores else None
+        exact = [r for r in g if score and _side_counts(r) == score]
+        if exact:
+            keep = next((r for r in exact if r.get('match_key_source') == 'match_center'), exact[0])
+            report['exact'] += 1
+        else:
+            best = max(g, key=lambda r: len(r.get('scorers') or []))
+            keep = dict(best)
+            if score:
+                found = _side_counts(best)
+                keep['scorers'] = []
+                keep['scorers_state'] = 'incomplete'
+                # 2026-12-08 (parent): the reason has to be on the row, not in a message, so a screen that asks
+                # 'why is this list empty' gets the answer from the file. Same field name the goals pass writes,
+                # so one reader finds both: goals_incomplete with the numbers and a sentence naming the sides.
+                keep['goals_incomplete'] = {
+                    'expected': score[0] + score[1], 'found': found[0] + found[1],
+                    'expected_by_side': [score[0], score[1]], 'found_by_side': [found[0], found[1]],
+                    'why': ('no copy of this fixture lists goals that add up to its own %d-%d score: the fullest '
+                            'one lists %d (%d-%d)%s' % (score[0], score[1], found[0] + found[1], found[0],
+                                                         found[1],
+                                                         '' if len(g) < 2 else ' out of %d rows for it' % len(g)))}
+                # 2026-12-08 (parent): computed, never a constant. 'never read' is true only when the row
+                # carries no evidence that anybody read a page for it - no incomplete marker, no page and no
+                # read stamp. Here there is evidence (the incomplete marker above), so it comes out False.
+                keep['goals_never_read'] = not any(keep.get(k) for k in
+                                                   ('goals_incomplete', 'goals_url', 'goals_read_at_utc',
+                                                    'goals_page'))
+                keep['note'] = ('merged at %s from %d rows for this fixture; no copy carries a list that adds up '
+                                'to %d-%d, so the list is withheld' % (now_utc(), len(g), score[0], score[1]))
+                report['withheld'] += 1
+            else:
+                keep['note'] = ('merged at %s from %d rows for this fixture; neither carries a final_score, so '
+                                'the longer list is kept and nothing is claimed about the score'
+                                % (now_utc(), len(g)))
+                report['no_score'] += 1
+        legacy = list(keep.get('legacy_keys') or [])
+        for k in g_keys:
+            if k != keep.get('match_key') and k not in legacy:
+                legacy.append(k)
+        if legacy:
+            keep['legacy_keys'] = legacy
+            report['keys_kept_in_legacy'] = report.get('keys_kept_in_legacy', 0) + len(legacy)
+        out.append(keep)
+    doc['rows'] = out
+    return doc, merged, report
 
 
 def content_signature(doc):
@@ -1018,6 +1235,16 @@ def main():
     doc, seeded = seed_from_centre(doc)
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)
+    # 2026-12-08 (parent): one row per fixture, before anything goes looking for goals, so a fixture is fetched
+    # once and the screen cannot read two different lists for the same match.
+    centre_index = centre_key_index()
+    doc, merged_dup, dup_report = merge_duplicate_fixtures(doc, centre_index)
+    if merged_dup:
+        print('rows %d | distinct matches %d | duplicates %d | keys by source: slug %d | ys %d | kept an '
+              'exact list %d | list withheld %d | score conflict %d | no score %d | keys kept in legacy_keys %d'
+              % (prev_n, len(doc['rows']), merged_dup, key_sources(doc)[0], key_sources(doc)[1],
+                 dup_report['exact'], dup_report['withheld'], dup_report['score_conflict'],
+                 dup_report['no_score'], dup_report.get('keys_kept_in_legacy', 0)))
     doc2, st = build(doc, a.only, a.limit, a.pace, a.budget, offset=a.offset, keys=keys, skip_done=a.skip_done)
     # 2026-12-08: 261 rows were keyed by team name and 229 of them were the same fixture already in the file under
     # the centre's key. The rekey moves them onto that key and merges the duplicate into the canonical row, which
@@ -1026,11 +1253,21 @@ def main():
     import centre_legacy_map as clm
     doc2['rows'], doc2['rekey'], doc2['key_map'] = clm.apply_to_doc(
         doc2['rows'], clm.load_centre_rows(CENTRE), id_fields=('filgoal_id', 'fg_match_id'))
+    # the rekey can move a row onto the centre's key and leave the copy it did not merge beside it, so the same
+    # merge runs again on what the file actually holds now. It is idempotent: a second pass over merged rows
+    # finds nothing to merge and reports zero.
+    doc2, merged_dup2, dup_report2 = merge_duplicate_fixtures(doc2, centre_index)
+    for k, v in dup_report2.items():
+        dup_report[k] = dup_report.get(k, 0) + v
+    merged_dup += merged_dup2
+    if merged_dup2:
+        print('rows %d | distinct matches %d | duplicates %d after the rekey'
+              % (len(doc2['rows']) + merged_dup2, len(doc2['rows']), merged_dup2))
 
     if content_signature(doc2) == before:
         print('nothing filled: the content is identical to the published file, so nothing is written')
         return 0
-    merged_rows = (doc2.get('rekey') or {}).get('merged', 0)
+    merged_rows = (doc2.get('rekey') or {}).get('merged', 0) + merged_dup
     if len(doc2['rows']) + merged_rows < prev_n:
         raise SystemExit('refusing to write: %d rows over the published %d (%d merges accounted)'
                          % (len(doc2['rows']), prev_n, merged_rows))
@@ -1046,6 +1283,8 @@ def main():
                      'deduped': st['deduped'], 'no_page': st['no_page'], 'no_events': st['no_events'],
                      'refused': len(st['refused']), 'refused_total': len(st['refused']),
                      'refused_rows': st['refused'][:50],
+                     'duplicates_merged': merged_dup,
+                     'duplicates_report': dup_report,
                      'stop': st.get('stop') or st.get('http_error')}
     if a.write:
         changed, was, marker = write_feed(doc2)

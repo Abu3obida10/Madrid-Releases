@@ -76,5 +76,24 @@ class CarriedForward(unittest.TestCase):
         self.assertNotIn('beIN SPORTS 1', [a['app_name'] for a in alias['aliases']])
 
 
+
+class TheStampIsTheBuildTime(unittest.TestCase):
+    """The date was frozen at 2026-12-06 while the file was rebuilt for days. A reader that dates its evidence
+    by generated_at could not tell a fresh table from a three-day-old one - and the rule is that every read of a
+    published file carries its own generated_at, so a frozen one makes the file undatable."""
+
+    def test_the_alias_file_is_stamped_when_it_is_built(self):
+        import datetime as dt
+        alias, _ = build_with(fixtures())
+        stamp = alias['generated_at']
+        self.assertRegex(stamp, r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
+        got = dt.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+        age = (dt.datetime.now(dt.timezone.utc) - got).total_seconds()
+        self.assertLess(abs(age), 120, 'generated_at is not the build time: %s' % stamp)
+
+    def test_the_document_names_the_inputs_the_builder_reads(self):
+        _, match_doc = build_with(fixtures())
+        self.assertIn('channels_frequencies.json', match_doc['source'].values())
+
 if __name__ == '__main__':
     unittest.main()

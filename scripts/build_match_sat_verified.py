@@ -16,6 +16,7 @@ Rules:
   exactly one channel id stays unresolved with the candidates it could be.
 - A transponder is only written when channel_sat_map.json carries it; nothing is inferred from a frequency alone.
 """
+import datetime as dt
 import json
 import os
 import re
@@ -107,6 +108,10 @@ PLATFORMS = {
 
 
 REGISTRY = 'channels_frequencies.json'
+
+
+def now_utc():
+    return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def registry_channels():
@@ -213,7 +218,7 @@ def build():
     aliases.sort(key=lambda a: a['app_name'])
 
     alias_doc = {'schema': 'channel-alias-ar/1',
-                 'generated_at': '2026-12-06',
+                 'generated_at': now_utc(),
                  'note': 'name_ar is the app\'s own broadcast label. A label that cannot be tied to one channel id stays unresolved; nothing is translated or guessed. channel_kind says what the label is: tv (a satellite channel), app (a streaming app/package), web (a stream link), null (still unknown).',
                  'coverage': {'labels': len(aliases),
                               'mapped': sum(1 for a in aliases if a['status'] == 'mapped'),
@@ -244,9 +249,9 @@ def build():
             matches.append({'match_key': m.get('match_key'), 'date': m.get('date'), 'competition': m.get('competition'),
                             'home': m.get('home'), 'away': m.get('away'), 'broadcasts': rows})
     match_doc = {'schema': 'match-satellite-verified/1',
-                 'generated_at': '2026-12-06',
+                 'generated_at': now_utc(),
                  'rule': 'only a channel tied to a verified transponder appears; a match with no such channel is absent rather than shown empty',
-                 'source': {'satellites': 'satellites.json', 'transponders': 'sat_frequencies.json', 'channels': 'channel_sat_map.json'},
+                 'source': {'matches': 'match_channels.json', 'channels': REGISTRY, 'labels': 'channel_alias_ar.json'},
                  'coverage': {'matches_total': len(mc['matches']), 'matches_with_verified_satellite': len(matches),
                               'broadcast_rows': sum(len(x['broadcasts']) for x in matches)},
                  'matches': matches}

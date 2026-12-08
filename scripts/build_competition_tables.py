@@ -1444,6 +1444,14 @@ def annotate(docs, fill_missing=False, prefer=None):
                     # recorded here so the thinning guard can tell this fold from a build that lost rows.
                     rec['folded'] = {'scorers': len(mine['scorers']), 'assists': len(mine['assists']),
                                      'identical_to': survivor}
+                    # Owner 2026-12-08 (parent): nine keys lost their rows to this fold and kept status ok, so the
+                    # gate read them as nine complete records that went empty. A spelling whose rows are published
+                    # under another key is an alias, not a competition with an empty list - it says so, and the
+                    # reader is pointed at the key that holds the rows.
+                    if '|' not in key:
+                        rec['status'] = 'alias'
+                        rec['reason'] = ('the same competition as %s, whose entry carries this list; nothing is drawn '
+                                         'under this spelling so the same rows are not drawn twice' % survivor)
                     rec['scorers'] = []
                     rec['assists'] = []
                     rec['alias_of'] = survivor
@@ -1478,7 +1486,10 @@ def annotate(docs, fill_missing=False, prefer=None):
                             keep.append(r)
                             have[lst].add(nm)
                             counts['added'] += 1
-                        src[lst] = keep
+                        # Owner 2026-12-08 (parent): تصفيات كأس أمم أفريقيا published 1, 2x9, 11x10 and then 2x7,
+                        # 13x3 - the published entry's ranks followed by the merged rows' own ranks. Rank is a
+                        # property of the list, so the merged list is ranked again as one list.
+                        src[lst] = rank_rows(keep)
                     rec['scorers'] = []
                     rec['assists'] = []
                     rec['alias_of'] = survivor

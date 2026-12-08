@@ -47,13 +47,30 @@ def main():
         print('file_manifest_guard: cannot read %s/v1/files: %s' % (a.base, e))
         return 2
     repo_files = None
+    # Owner 2026-12-08 (parent): this guard asked api.github.com/contents for the repo's own file list, and that
+    # call answers 403 on this runner's egress. The guard then reported the lane as failing while the build had
+    # committed successfully - the instrument was the thing that was broken. refresh-stats writes manifest.json
+    # into the repo on every run; raw.githubusercontent answers it as a plain read, no API, no rate limit. The API
+    # stays as the fallback for the window before the first manifest lands.
     try:
+        arr = get('https://raw.githubusercontent.com/%s/%s/manifest.json' % (a.repo, a.ref))
+        if isinstance(arr, list) and arr:
+            repo_files = [n for n in arr if isinstance(n, str) and n.endswith('.json') and n != 'manifest.json']
+            print('file_manifest_guard: repo list from manifest.json (%d files)' % len(repo_files))
+    except Exception as e:
+        print('file_manifest_guard: no manifest.json yet (%s), asking the API' % e)
+    try:
+        if repo_files is not None:
+            raise StopIteration
         arr = get('https://api.github.com/repos/%s/contents/?ref=%s' % (a.repo, a.ref))
         # 2026-12-08 (parent): manifest.json is an index of the root files, not a data file the app reads.
         # The worker answers it from raw and does not list it in /v1/files, so demanding it here would
         # fail this step on every run.
         repo_files = [x['name'] for x in arr
                       if x.get('type') == 'file' and x['name'].endswith('.json') and x['name'] != 'manifest.json']
+        print('file_manifest_guard: repo list from the API (%d files)' % len(repo_files))
+    except StopIteration:
+        pass
     except Exception as e:
         print('file_manifest_guard: cannot list the repo: %s' % e)
         return 2

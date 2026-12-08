@@ -1,15 +1,15 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-08T23:27:00Z",
- "centre_updated_at": "2026-12-08T21:40:15Z",
+ "updated_at": "2026-12-08T23:34:51Z",
+ "centre_updated_at": "2026-12-08T23:34:09Z",
  "source_stamps": {
-  "match_center.json": "2026-12-08T21:40:15Z",
+  "match_center.json": "2026-12-08T23:34:09Z",
   "ys_match_page.json": "2026-12-05T12:33:12Z",
   "fotmob_match_ids.json": "2026-12-07T23:31:47Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. For a person (referee, coach) the Arabic is written only when a source states it: a rule-built spelling is kept out of name_ar and left as name_ar_generated, with name_ar_absent=not_published. A venue name may be rule-built and says so. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of three states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee) or missing (nothing states why, so it is a defect). coverage_counts adds them up; only missing is a defect count.",
- "centre_age_min": 106,
+ "centre_age_min": 0,
  "coverage_counts": {
   "venue": {
    "present": 759,
@@ -47,9 +47,9 @@
    "missing": 142
   },
   "goals": {
-   "present": 337,
+   "present": 340,
    "checked_absent": 421,
-   "missing": 158
+   "missing": 155
   }
  },
  "coverage_absent_reasons": {
@@ -80,14 +80,14 @@
    "no_team_id": 525
   },
   "h2h": {
-   "probed_empty": 38,
-   "removed_unwitnessed": 95,
+   "probed_empty": 39,
+   "removed_unwitnessed": 94,
    "not_read_this_cycle": 429
   },
   "stats": {
-   "removed_unwitnessed": 47,
+   "removed_unwitnessed": 46,
    "not_played": 379,
-   "probed_empty": 6,
+   "probed_empty": 7,
    "not_read_this_cycle": 11,
    "cited_page_is_another_match": 3
   },
@@ -142,9 +142,6 @@
    "the goal list read for this fixture says 2-4 and the score says 1-4, so the list is not published and the score stands": 1,
    "the goal list read for this fixture says 4-1 and the score says 3-1, so the list is not published and the score stands": 1,
    "the goal list read for this fixture says 1-0 and the score says 1-1, so the list is not published and the score stands": 1,
-   "the goal list read for this fixture says 2-2 and the score says 2-1, so the list is not published and the score stands": 1,
-   "the goal list read for this fixture says 1-1 and the score says 1-0, so the list is not published and the score stands": 1,
-   "the goal list read for this fixture says 2-1 and the score says 1-1, so the list is not published and the score stands": 1,
    "not_probed": 142
   },
   "teams": {
@@ -162,7 +159,7 @@
   "form": 237,
   "h2h": 205,
   "stats": 328,
-  "goals": 337,
+  "goals": 340,
   "teams": 765,
   "players": 582,
   "city": 292,
@@ -1521,7 +1518,7 @@
    },
    "goals": {
     "fixtures": 55,
-    "with_field": 18,
+    "with_field": 19,
     "state": "published"
    },
    "teams": {
@@ -1578,7 +1575,7 @@
    },
    "goals": {
     "fixtures": 21,
-    "with_field": 5,
+    "with_field": 7,
     "state": "published"
    },
    "teams": {
@@ -9463,7 +9460,7 @@
    "home_ar": "مانشستر يونايتد",
    "away_ar": "لايبزيج",
    "kickoff_utc": "2026-12-08T20:00:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -9511,7 +9508,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-08T21:37:25Z",
+    "as_of": "2026-12-08T22:59:24Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -25490,19 +25487,13 @@
    },
    "stopped": {
     "fields": [
-     "coaches.away.name_latin",
-     "coaches.home.name_latin",
      "goals_witness.rule",
-     "goals_witness.state",
-     "referee.country"
+     "goals_witness.state"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "coaches.home.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_witness.rule": "this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "goals_witness.state": "this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+     "goals_witness.state": "this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
    },
    "score": {
@@ -25555,19 +25546,13 @@
    },
    "stopped": {
     "fields": [
-     "coaches.away.name_latin",
-     "coaches.home.name_latin",
      "goals_witness.rule",
-     "goals_witness.state",
-     "referee.country"
+     "goals_witness.state"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "coaches.home.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_witness.rule": "this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "goals_witness.state": "this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+     "goals_witness.state": "this build rebuilt goals_witness and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
    },
    "score": {
@@ -27313,7 +27298,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-08T21:37:08Z",
+    "as_of": "2026-12-08T22:44:19Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -27400,7 +27385,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-08T21:37:10Z",
+    "as_of": "2026-12-08T22:44:21Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -27426,7 +27411,7 @@
    "home_ar": "سوانزي سيتي",
    "away_ar": "بولتون واندررز",
    "kickoff_utc": "2026-12-08T19:45:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -27472,19 +27457,17 @@
    },
    "stopped": {
     "fields": [
-     "coaches",
      "first_read.why"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
    },
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-08T21:37:13Z",
+    "as_of": "2026-12-08T22:44:24Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -27511,7 +27494,7 @@
    "home_ar": "ميلوول",
    "away_ar": "شيفيلد يونايتد",
    "kickoff_utc": "2026-12-08T19:45:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -27520,7 +27503,7 @@
     "form": false,
     "h2h": false,
     "stats": false,
-    "goals": false,
+    "goals": true,
     "teams": true,
     "players": true
    },
@@ -27529,7 +27512,6 @@
     "form": "no_team_id",
     "h2h": "removed_unwitnessed",
     "stats": "removed_unwitnessed",
-    "goals": "the goal list read for this fixture says 2-2 and the score says 2-1, so the list is not published and the score stands",
     "venue.city": "probed_empty",
     "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
     "absent_dropped.referee.name_latin": "the sources read this cycle (filgoal page) do not state absent_dropped at all"
@@ -27546,14 +27528,14 @@
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",
-    "goals": "missing",
+    "goals": "present",
     "teams": "present",
     "players": "present"
    },
    "score": {
     "home": 2,
-    "away": 1,
-    "as_of": "2026-12-08T21:37:16Z",
+    "away": 2,
+    "as_of": "2026-12-08T22:44:26Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -27579,6 +27561,10 @@
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
     "goals": "the previous build published this and no page read this cycle states it, so it is not restated",
     "stats": "the previous build published this and no page read this cycle states it, so it is not restated"
+   },
+   "goals_witness": null,
+   "absent_dropped": {
+    "goals": "the goal list read for this fixture says 2-2 and the score says 2-1, so the list is not published and the score stands"
    }
   },
   "2026-12-08|19:45|ys:8659|ys:8344": {
@@ -27586,7 +27572,7 @@
    "home_ar": "وست بروميتش ألبيون",
    "away_ar": "كارديف سيتي",
    "kickoff_utc": "2026-12-08T19:45:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -27633,13 +27619,11 @@
    },
    "stopped": {
     "fields": [
-     "coaches",
      "first_read.why",
      "referee.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
@@ -27647,7 +27631,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-08T21:37:19Z",
+    "as_of": "2026-12-08T22:44:29Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -27675,7 +27659,7 @@
    "home_ar": "برمنجام سيتي",
    "away_ar": "واتفورد",
    "kickoff_utc": "2026-12-08T20:00:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -27717,7 +27701,7 @@
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-08T21:37:27Z",
+    "as_of": "2026-12-08T22:59:26Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -27750,7 +27734,7 @@
    "home_ar": "وست هام يونايتد",
    "away_ar": "ميدلزبره",
    "kickoff_utc": "2026-12-08T20:00:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -27803,7 +27787,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-08T21:37:31Z",
+    "as_of": "2026-12-08T22:59:29Z",
     "source": "live-lane/unstated"
    },
    "coverage": {
@@ -27843,7 +27827,7 @@
    "home_ar": "أستون فيلا",
    "away_ar": "باريس سان جيرمان",
    "kickoff_utc": "2026-12-08T20:00:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -27852,7 +27836,7 @@
     "form": false,
     "h2h": false,
     "stats": false,
-    "goals": false,
+    "goals": true,
     "teams": true,
     "players": true
    },
@@ -27861,7 +27845,6 @@
     "form": "no_team_id",
     "h2h": "removed_unwitnessed",
     "stats": "removed_unwitnessed",
-    "goals": "the goal list read for this fixture says 1-1 and the score says 1-0, so the list is not published and the score stands",
     "venue.city": "probed_empty",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
@@ -27881,25 +27864,23 @@
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",
-    "goals": "missing",
+    "goals": "present",
     "teams": "present",
     "players": "present"
    },
    "stopped": {
     "fields": [
-     "coaches",
      "first_read.why"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
    },
    "score": {
     "home": 1,
-    "away": 0,
-    "as_of": "2026-12-08T21:37:34Z",
+    "away": 1,
+    "as_of": "2026-12-08T22:59:31Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -27913,20 +27894,22 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_dropped": {
-    "coaches": "the sources read this cycle state no coaches for this fixture, so the value the previous build published is not restated without a source that states it"
+    "coaches": "the sources read this cycle state no coaches for this fixture, so the value the previous build published is not restated without a source that states it",
+    "goals": "the goal list read for this fixture says 1-1 and the score says 1-0, so the list is not published and the score stands"
    },
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
     "goals": "the previous build published this and no page read this cycle states it, so it is not restated",
     "stats": "the previous build published this and no page read this cycle states it, so it is not restated"
-   }
+   },
+   "goals_witness": null
   },
   "2026-12-08|20:00|ys:8686|ys:9768": {
    "competition_ar": "دوري أبطال أوروبا",
    "home_ar": "روما",
    "away_ar": "سبورتينغ لشبونة",
    "kickoff_utc": "2026-12-08T20:00:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -27969,7 +27952,7 @@
    "home_ar": "بايرن ميونخ",
    "away_ar": "سلافيا براج",
    "kickoff_utc": "2026-12-08T20:00:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -28015,19 +27998,17 @@
    },
    "stopped": {
     "fields": [
-     "coaches",
      "first_read.why"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
    },
    "score": {
     "home": 3,
     "away": 5,
-    "as_of": "2026-12-08T21:37:40Z",
+    "as_of": "2026-12-08T22:59:36Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -28054,7 +28035,7 @@
    "home_ar": "آيك أثينا",
    "away_ar": "غلطة سراي",
    "kickoff_utc": "2026-12-08T20:00:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -28097,7 +28078,7 @@
    "home_ar": "برشلونة",
    "away_ar": "مانشستر سيتي",
    "kickoff_utc": "2026-12-08T20:00:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -28148,7 +28129,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-08T21:37:46Z",
+    "as_of": "2026-12-08T22:59:41Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -28172,7 +28153,7 @@
    "home_ar": "نابولي",
    "away_ar": "كلوب بروج",
    "kickoff_utc": "2026-12-08T20:00:00Z",
-   "status": "live",
+   "status": "finished",
    "has": {
     "venue": true,
     "referee": true,
@@ -28181,16 +28162,15 @@
     "form": false,
     "h2h": false,
     "stats": false,
-    "goals": false,
+    "goals": true,
     "teams": true,
     "players": true
    },
    "has_city": false,
    "absent": {
     "form": "no_team_id",
-    "h2h": "removed_unwitnessed",
-    "stats": "removed_unwitnessed",
-    "goals": "the goal list read for this fixture says 2-1 and the score says 1-1, so the list is not published and the score stands",
+    "h2h": "probed_empty",
+    "stats": "probed_empty",
     "venue.city": "probed_empty",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
    },
@@ -28198,6 +28178,7 @@
    "probed": true,
    "key_mismatch": [],
    "file": "match_details/2026_12_08_20_00_ys_9875_ys_8342.json",
+   "goals_witness": null,
    "coverage": {
     "venue": "present",
     "referee": "present",
@@ -28206,44 +28187,9 @@
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",
-    "goals": "missing",
+    "goals": "present",
     "teams": "present",
     "players": "present"
-   },
-   "stopped": {
-    "fields": [
-     "coaches.away.name_latin",
-     "coaches.away.source_kind",
-     "coaches.home.name_latin"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
-     "coaches.away.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
-     "coaches.home.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
-    }
-   },
-   "score": {
-    "home": 1,
-    "away": 1,
-    "as_of": "2026-12-08T21:37:49Z",
-    "source": "live-lane/unstated"
-   },
-   "competition_full_ar": null,
-   "dropped": {
-    "fields": [
-     "coaches.away.name_latin",
-     "coaches.away.source_kind",
-     "coaches.home.name_latin",
-     "h2h",
-     "stats"
-    ],
-    "allowed": [],
-    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
-   },
-   "absent_reason": {
-    "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "stats": "the previous build published this and no page read this cycle states it, so it is not restated"
    }
   },
   "2026-12-09|17:45|ys:8603|ys:10171": {
@@ -31065,7 +31011,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-08T21:37:22Z",
+    "as_of": "2026-12-08T22:44:31Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,

@@ -29,6 +29,7 @@ QS = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 CENTER = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/match_center.json'
 ARABIC = re.compile(r'[\u0600-\u06ff]')
 PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
+GAME_PAGE = 'https://www.365scores.com/ar/football/match/%s'
 
 EVENT_TYPES = {
     1: 'goal',
@@ -397,6 +398,34 @@ def build_row(match, game):
     }
 
 
+def backfill_event_source_urls(rows):
+    """An event a 365scores read produced names that page, even when the row arrived from an earlier build.
+
+    108 goal events in the served file carry `state: confirmed` with
+    `source_urls: []` - the strongest word in the file sitting on a value with no page behind it. They were built
+    before this file wrote a witness on every event (the builder above adds one now) and a carried row keeps its
+    bytes, so they kept the empty list. The page is not missing: the event carries `source: 365scores`, its
+    container carries the 365 game id, and the container carries the time that read was taken. This fills the
+    witness from those three facts and counts what it filled.
+
+    What it refuses: an event whose `source` is another lane (a goal read off the live ticks was never on that
+    page), and a row missing either the game id or the read time - an event we cannot name a page for keeps its
+    empty list and stays visible as unwitnessed rather than borrowing a page it may not have come from.
+    """
+    filled = 0
+    for row in rows or []:
+        gid = row.get('game_id_365')
+        read_at = row.get('read_at_utc')
+        if not gid or not read_at:
+            continue
+        for ev in row.get('events') or []:
+            if ev.get('source_urls') or ev.get('source') != '365scores':
+                continue
+            ev['source_urls'] = [{'url': GAME_PAGE % gid, 'read_at_utc': read_at, 'source': '365scores'}]
+            filled += 1
+    return filled
+
+
 def backfill_kickoffs(rows, centre_rows):
     """Give a carried row the kickoff the centre records, or mark it `no_kickoff`.
 
@@ -551,6 +580,12 @@ def main(argv=None):
         if _r.get('match_key') not in _built_keys:
             _r['carried'] = True
     backfilled, no_kickoff = backfill_kickoffs(doc['matches'], center.get('matches') or [])
+    # A `confirmed` goal with no page behind it is the value the card refuses. The
+    # events this run built already name their page; the carried ones get theirs back from the game id and the read
+    # time they arrived with, and the count travels with the file so a reader can see how many were filled.
+    _witnessed = backfill_event_source_urls(doc['matches'])
+    doc['counts'] = dict(doc.get('counts') or {}, source_urls_backfilled=_witnessed)
+    print('event witnesses backfilled: %d' % _witnessed)
     report_backfill = {'backfilled': backfilled, 'no_kickoff': len(no_kickoff), 'no_kickoff_keys': no_kickoff[:20]}
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, 'w', encoding='utf8') as f:

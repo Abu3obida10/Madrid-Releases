@@ -62,6 +62,13 @@ CHANNEL_CACHE = os.path.join(ROOT, 'pipeline', 'news_channel_cache.json')
 # item `lineup_absent` exactly as it is today - the build never depends on the reader being there.
 LINEUP_CANDIDATES = os.path.join(ROOT, 'pipeline', 'lineup_candidates.json')
 LINEUP_READS = os.path.join(ROOT, 'pipeline', 'lineup_read.json')
+# The read itself is thrown away with the picture today: the file kept the ask (post, address, sha) and the answer
+# (the lineup), and nothing in between. A matching rule that changes cannot be measured against the pictures it
+# failed on when the strings it failed on no longer exist. This file keeps the strings - what the readers produced,
+# the names they mapped, and the sha of the picture they came off - so a fix is measured on real cases instead of
+# re-read from scratch. Bounded, newest last, one row per picture sha.
+GRAPHIC_READS = os.path.join(ROOT, 'pipeline', 'graphic_reads.json')
+GRAPHIC_READS_KEEP = 200
 LINEUP_READ_MAX = 5           # a build asks for at most this many pictures to be read, and only lineup captions
 # A picture whose own words say it is a guess or a composite is never published as a lineup, whatever the read
 # says. Measured 2026-12-09: one of the two lineup_absent items was a WhoScored "COMBINED XI" of two clubs with
@@ -107,6 +114,40 @@ def lineup_from_read(read, names_ar=None):
     if len(numbers) != len(set(numbers)):
         return None, 'the same shirt number appears twice in one team'
     return [player_ar(n, names_ar or {}) for n in names], team.get('name')
+
+
+def graphic_reads_append(row, path=None, keep=None):
+    """Keep one picture's read: the strings, the names they mapped to, and the sha of the picture.
+
+    A read that is not kept cannot be re-measured: the picture is deleted with the workdir, so the only way to ask
+    "would the new rule have matched this one" is to have written down what the old rule was given.
+    """
+    path = path or GRAPHIC_READS
+    keep = GRAPHIC_READS_KEEP if keep is None else keep
+    try:
+        with open(path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+        rows = doc.get('reads') if isinstance(doc, dict) else None
+        rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+    except (OSError, ValueError):
+        rows = []
+    sha = (row or {}).get('image_sha')
+    if sha:
+        rows = [r for r in rows if r.get('image_sha') != sha]
+    rows.append(row or {})
+    rows = rows[-keep:]
+    try:
+        d = os.path.dirname(path)
+        if d and not os.path.isdir(d):
+            os.makedirs(d)
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 1,
+                       'note': ('What each attempted lineup picture was read as: the strings the readers produced, '
+                                'the names they mapped, and the sha of the picture. Bounded to the newest %d.' % keep),
+                       'reads': rows}, fh, ensure_ascii=False, indent=1)
+            fh.write('\n')
+    except OSError:
+        pass
 
 
 def lineup_candidates_from(cands, limit=None):
@@ -1546,6 +1587,17 @@ def graphic_players_ar(image_path, workdir=None):
     return [p['ar'] for p in graphic_players_ar_pos(image_path, workdir)]
 
 
+# A card graphic - two teams side by side, a shirt per player, a name under each - is out of reach, and the reason
+# is the picture rather than the reader. Measured 2026-12-09 on d_s29/12434 (a Barcelona v Arsenal team sheet):
+# the largest picture Telegram's public pages hand over is the embed page's 680x800, while the post page's own
+# og:image is 272x320; on a two-column card that leaves each name about ten pixels tall, and tesseract's Arabic
+# model needs roughly twenty to thirty. Six whole-image variants (grayscale, autocontrast, threshold 175, sharpen,
+# 4x, at psm 11 and psm 6) mapped 0 of the 22 names; sixteen name boxes taken from tesseract's own TSV and cropped
+# at 8x mapped 0 of 22; a bright-only digit mask read 2-3 of the 22 shirt numbers; one hand-made tight crop of a
+# single name read «اردا غولير», which the map resolves to «أردا جولر». The pitch graphics are the other way round:
+# GOOL53/5791 reads 10 of 11 names and 8 of them resolve, which clears GRAPHIC_ARABIC_MIN and GRAPHIC_ARABIC_MAPPED
+# and publishes. The channels that post confirmed team sheets post the pitch shape, so the card family stays out
+# until a larger picture of it is available - the fix would be a bigger source, not a different setting.
 def graphic_players_ar_pos(image_path, workdir=None):
     """The same reads, each with the middle of the box it came from, so two readers can be joined by place.
 
@@ -1595,22 +1647,96 @@ def _drop_fragments(names):
     return out
 
 
-def _arabic_known(names, names_ar):
-    """How many of these Arabic reads are names the app's map carries, whole or by a surname only one player has."""
-    vals = {(v or {}).get('ar', '').strip() for v in (names_ar or {}).values()}
-    vals = {v for v in vals if v}
-    lasts = {}
-    for v in vals:
-        lasts.setdefault(v.split()[-1], set()).add(v)
-    known = 0
-    for name in names:
-        if name in vals:
-            known += 1
+# The same player is printed in letters the map writes another way: a graphic spells Arda Guler «غولير» and the
+# map spells him «أردا جولر». Measured 2026-12-09 on a real lineup card (d_s29/12434): the read of the card's own
+# name matched nothing in a map of 3,921 names, and the map's correct spelling did not match either, because ج and
+# غ are one letter apart and the card adds a ي. Folding the pair and allowing one letter of slack is what turns a
+# read into a name; anything looser invents a player, which is worse than an empty slot.
+_MATCH_FOLD = str.maketrans({'ج': 'غ', 'پ': 'ب', 'ڤ': 'ف', 'گ': 'ق', 'ژ': 'ز'})
+
+
+def _match_words(name):
+    """A name as whole normalised words, with the letters two spellings disagree on folded together."""
+    import name_match
+    return [w.translate(_MATCH_FOLD) for w in name_match.words(name)]
+
+
+def _one_letter_apart(a, b):
+    """True when one word is the other with a single letter added, dropped or written differently."""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        return sum(1 for x, y in zip(a, b) if x != y) == 1
+    if len(a) > len(b):
+        a, b = b, a
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    return a[i:] == b[i + 1:]
+
+
+# The map is 3,921 names and the words of each one are the same on every call, so they are folded once per map
+# instead of once per read: a build asks this question for every name on every picture it opens.
+_MATCH_INDEX = {}
+
+
+def _match_index(names_ar):
+    """[(arabic, words)] for the map, folded once per map object."""
+    cached = _MATCH_INDEX.get(id(names_ar))
+    if cached is not None and cached[0] is names_ar:
+        return cached[1]
+    rows = []
+    for row in (names_ar or {}).values():
+        ar = ((row or {}).get('ar') or '').strip()
+        if not ar:
             continue
-        last = name.split()[-1]
-        if last in lasts and len(lasts[last]) == 1:
-            known += 1
-    return known
+        words = _match_words(ar)
+        if words:
+            rows.append((ar, words))
+    _MATCH_INDEX[id(names_ar)] = (names_ar, rows)
+    return rows
+
+
+def match_arabic_name(read, names_ar):
+    """(arabic, how) for the one player this Arabic read names, or (None, reason).
+
+    Whole words, never a substring: «غولر» sits inside «غولير» as a substring and inside a longer name as well, so
+    every comparison here is word by word. Three answers, in order of how much they claim:
+      exact      - the same words after folding hamza, taa marbuta, alef maqsura and the ج/غ pair.
+      one-letter - every word the same with one letter of slack, and exactly one map entry fits.
+      surname    - the surname is unique in the map and the first name starts the same three letters.
+    Anything that fits more than one entry is not a match: two candidates is a guess between two players.
+    """
+    want = _match_words(read)
+    if not want:
+        return None, 'empty read'
+    exact, close, by_surname = [], [], []
+    for ar, have in _match_index(names_ar):
+        if have == want:
+            exact.append(ar)
+            continue
+        if len(have) == len(want) and all(_one_letter_apart(a, b) for a, b in zip(want, have)):
+            close.append(ar)
+            continue
+        if len(want) >= 2 and have[-1] == want[-1] and have[0][:3] == want[0][:3]:
+            by_surname.append(ar)
+    for group, how in ((exact, 'exact'), (close, 'one-letter'), (by_surname, 'surname')):
+        found = sorted(set(group))
+        if len(found) == 1:
+            return found[0], how
+    return None, ('%d names fit' % len(set(exact) | set(close) | set(by_surname)) if (exact or close or by_surname)
+                  else 'no name in the map')
+
+
+def _arabic_known(names, names_ar):
+    """How many of these Arabic reads name a player the app's map carries.
+
+    Read through match_arabic_name, so a read that is one letter off the map's spelling counts as the player it
+    names instead of as an unknown: the count is what gates publishing a lineup read off a picture.
+    """
+    return sum(1 for name in names or [] if match_arabic_name(name, names_ar)[0])
 
 
 def graphic_priority(title, text):
@@ -2175,8 +2301,10 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
             c['no_image'] = c.get('no_image', 0) + 1
             return []
         path = os.path.join(workdir, 'post.jpg')
+        blob = get_bytes(url)
+        image_sha = hashlib.sha256(blob).hexdigest()
         with open(path, 'wb') as f:
-            f.write(get_bytes(url))
+            f.write(blob)
         # Owner 2026-12-09 (parent): a picture that prints both teams is split at the midline, and only the
         # half that belongs to the team the caption names is read. The squad is the filter as well as the
         # side, so a name from the other team cannot reach the line even when the split is wrong.
@@ -2188,6 +2316,11 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
                 c['team_lineups'] = c.get('team_lineups', 0) + 1
                 c['team_players'] = c.get('team_players', 0) + len(by_team['lineup'])
                 return Lineup(by_team['lineup'], team=by_team.get('team'))
+            graphic_reads_append({'at': dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'post': post,
+                                  'image': url, 'image_sha': image_sha, 'caption': (caption or '')[:400],
+                                  'read_ar': [], 'read_latin': [], 'named': 0, 'arabic_mapped': 0,
+                                  'team': by_team.get('team'), 'roster': by_team.get('count'),
+                                  'reason': by_team.get('reason') or 'team read only'})
             if by_team.get('reason'):
                 c['absent'] = c.get('absent', 0) + 1
                 return Lineup(reason=by_team['reason'])
@@ -2215,11 +2348,19 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
             words = 0
         # Owner 2026-12-08 (parent): the Arabic count names the post. Without it the one lineup a run read could
         # only be guessed at from the captions; with it the line says which picture it came off.
+        mapped = _arabic_known([p['ar'] for p in arabic], names_ar) if arabic else 0
         c.setdefault('tried', []).append({'post': post, 'image': url, 'words': words,
                                           'players': len(players), 'named': len(named),
-                                          'arabic': len(arabic),
-                                          'arabic_mapped': _arabic_known([p['ar'] for p in arabic], names_ar)
-                                          if arabic else 0})
+                                          'arabic': len(arabic), 'arabic_mapped': mapped})
+        # the run's own totals, kept as they are computed: the `tried` list is a sample a reader can look at, not
+        # a place to add up from, and the status file needs one number per build rather than a list
+        c['named_total'] = c.get('named_total', 0) + len(named)
+        c['arabic_mapped_total'] = c.get('arabic_mapped_total', 0) + mapped
+        graphic_reads_append({'at': dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'post': post,
+                              'image': url, 'image_sha': image_sha, 'caption': (caption or '')[:400],
+                              'read_ar': [p['ar'] for p in arabic][:24],
+                              'read_latin': [p['latin'] for p in named][:24],
+                              'named': len(named), 'arabic_mapped': mapped, 'players': len(players)})
     except Exception:
         c['errors'] = c.get('errors', 0) + 1
         return []
@@ -4739,6 +4880,14 @@ def main(argv):
               'feeds_read': log['counts']['feeds_read'], 'feeds_failed': log['counts']['feeds_failed'],
               'throttled': throttled_feeds, 'blocked': blocked_feeds, 'items': len(items),
               'clips_dropped': sum(clips.values()),
+              # the picture pass, one number per question the owner asked: how many pictures were opened, how
+              # many produced a lineup, how many names the Latin reader mapped, and how many of the Arabic reads
+              # the map recognised. A per-build number that nothing accumulates is why "how many pictures a day"
+              # could only be estimated.
+              'graphic': {'attempted': (graphic or {}).get('attempted', 0),
+                          'with_lineup': (graphic or {}).get('with_lineup', 0),
+                          'named': (graphic or {}).get('named_total', 0),
+                          'arabic_mapped': (graphic or {}).get('arabic_mapped_total', 0)},
               # a throttle that survived the delay is a different problem from a quiet desk, so it is named in
               # the run report the diagnostics screen reads instead of being absorbed by the carried headlines
               'reason': ('throttled: %d desks answered 429 in one run even with the delay' % len(throttled_feeds)

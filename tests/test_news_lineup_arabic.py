@@ -127,7 +127,10 @@ class ArabicGraphicTest(unittest.TestCase):
         B.graphic_players_ar_pos = _positions(names)
         c = {}
         self.assertEqual(B.graphic_lineup('GOOL53/5791', B.load_names_ar(), c, caption='تشكيلة'), names)
-        self.assertEqual(c.get('arabic_mapped'), 7)
+        # 8, not 7: the read is matched through match_arabic_name now, so «دانييل أولمو» names «داني أولمو»
+        # (unique surname, same first three letters) instead of counting as unknown. Measured 2026-12-09 on
+        # the same ten reads: 7 under the old exact-or-surname test, 8 under the new one.
+        self.assertEqual(c.get('arabic_mapped'), 8)
 
     def test_no_arabic_language_means_no_read_and_no_lie(self):
         B._tess_langs = lambda: {'eng'}

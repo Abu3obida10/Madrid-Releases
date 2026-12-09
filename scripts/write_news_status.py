@@ -61,6 +61,10 @@ def main(argv):
         'feeds_read': report.get('feeds_read'),
         'feeds_failed': report.get('feeds_failed'),
         'items': report.get('items'),
+        # the picture pass travels with the status, because a per-build counter nobody writes down is a number
+        # that cannot be added up: attempted pictures, lineups produced, Latin names mapped, Arabic reads the map
+        # recognised.
+        'graphic': report.get('graphic'),
     }
     if write:
         d = os.path.dirname(OUT)

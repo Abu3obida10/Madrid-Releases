@@ -2957,3 +2957,72 @@ class OneDeskDoesNotOwnTheStrip(unittest.TestCase):
         B.apply_source_share(pool, 30, share=0.10, stats=stats)
         self.assertEqual(stats['cap_cut'], {'before': 120, 'after': 30, 'dropped': 90})
         self.assertEqual(stats['source_share']['limit'], 30)
+
+class ArabicNameMatchTest(unittest.TestCase):
+    """A read off a picture against the app's map: whole words, one letter of slack, and never a guess.
+
+    Measured 2026-12-09 on a real lineup card (d_s29/12434): the reader produced «اردا غولير» and the map carries
+    «أردا جولر», so the read and the correct spelling both counted as unknown and the card published nothing.
+    """
+
+    MAP = {'Arda Guler': {'ar': 'أردا جولر'},
+           'Mohamed Salah': {'ar': 'محمد صلاح'},
+           'Jude Bellingham': {'ar': 'جود بيلينغهام'},
+           'Vinicius Junior': {'ar': 'فينيسيوس جونيور'}}
+
+    def test_a_read_one_letter_off_the_map_names_the_player(self):
+        got, how = B.match_arabic_name('اردا غولير', self.MAP)
+        self.assertEqual(got, 'أردا جولر')
+        self.assertEqual(how, 'one-letter')
+
+    def test_the_map_spelling_matches_itself_exactly(self):
+        self.assertEqual(B.match_arabic_name('أردا جولر', self.MAP), ('أردا جولر', 'exact'))
+
+    def test_a_team_name_is_not_a_player(self):
+        self.assertEqual(B.match_arabic_name('ريال مدريد', self.MAP)[0], None)
+
+    def test_a_surname_alone_is_not_a_match(self):
+        # one word cannot say which player: the surname rule needs a first name to stand on
+        self.assertEqual(B.match_arabic_name('غولير', self.MAP)[0], None)
+
+    def test_two_players_that_fit_is_not_a_match(self):
+        # the map carries two rows that fold to the same name: one read cannot choose between two players
+        two = {'A': {'ar': 'أردا جولر'}, 'B': {'ar': 'اردا غولر'}}
+        got, why = B.match_arabic_name('اردا غولر', two)
+        self.assertEqual(got, None)
+        self.assertIn('fit', why)
+
+    def test_an_exact_fit_wins_over_a_looser_one(self):
+        two = {'A': {'ar': 'أردا جولر'}, 'B': {'ar': 'أردا كولر'}}
+        self.assertEqual(B.match_arabic_name('اردا غولر', two), ('أردا جولر', 'exact'))
+
+    def test_the_count_gates_on_the_same_rule(self):
+        self.assertEqual(B._arabic_known(['اردا غولير', 'ريال مدريد'], self.MAP), 1)
+
+
+class GraphicReadsFileTest(unittest.TestCase):
+    """The picture's read is kept, because a matching rule cannot be measured against strings nobody wrote down."""
+
+    def test_a_read_is_kept_and_one_picture_keeps_one_row(self):
+        d = tempfile.mkdtemp()
+        try:
+            path = os.path.join(d, 'graphic_reads.json')
+            B.graphic_reads_append({'post': 'a/1', 'image_sha': 'x', 'read_ar': ['أ']}, path=path)
+            B.graphic_reads_append({'post': 'a/1', 'image_sha': 'x', 'read_ar': ['ب']}, path=path)
+            B.graphic_reads_append({'post': 'a/2', 'image_sha': 'y', 'read_ar': ['ج']}, path=path)
+            rows = json.load(open(path, encoding='utf-8'))['reads']
+            self.assertEqual([r['post'] for r in rows], ['a/1', 'a/2'])
+            self.assertEqual(rows[0]['read_ar'], ['ب'])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_the_file_keeps_the_newest_only(self):
+        d = tempfile.mkdtemp()
+        try:
+            path = os.path.join(d, 'graphic_reads.json')
+            for i in range(5):
+                B.graphic_reads_append({'post': 'a/%d' % i, 'image_sha': str(i)}, path=path, keep=3)
+            rows = json.load(open(path, encoding='utf-8'))['reads']
+            self.assertEqual([r['post'] for r in rows], ['a/2', 'a/3', 'a/4'])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)

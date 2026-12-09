@@ -149,8 +149,11 @@ def _pin_matches(rec, pin):
     that is exactly why the window exists - a date-matched pin stops matching in silence and the row takes a source
     time back, looking fixed while it is not. The key is still allowed as a fallback for a row that has not moved.
     """
-    if pin.get('match_key') and rec.get('match_key') == pin['match_key']:
-        return True
+    # 2026-12-09 (parent 09:58): the pin's key was matched here as a fallback, and it is the key BEFORE the
+    # correction - so the field named `match_key` held the wrong key, and two pins in the file were mirror images
+    # of each other (one moving 12-13 to 12-14, one moving 12-14 to 12-13) with nothing in the record to say which
+    # one was the correction except kickoff_utc. The field is `match_key_before` now and it is not an identity:
+    # a pin names its fixture by its two sides and its date, or by its two sides inside a published window.
     home, away = _side_ids(rec)
     if not (_id(home) == _id(pin.get('home_team_id')) and _id(away) == _id(pin.get('away_team_id'))):
         return False

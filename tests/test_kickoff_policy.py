@@ -63,7 +63,10 @@ class SlotTable(unittest.TestCase):
     def test_a_pinned_withdrawal_with_no_time_publishes_none(self):
         # The other direction: a time the organiser took back is gone, not refused. No prior time, so nothing to keep.
         row = _row(kickoff_utc=None, match_key='2027-01-03|NA|ys:8633|ys:8305', canon='NA|ys:8633|ys:8305')
-        pins = {'not_announced': [{'match_key': '2027-01-03|NA|ys:8633|ys:8305',
+        # 2026-12-09 (parent 09:58): a pin names its fixture by its two sides and its date. The key is the key
+        # before the correction, so it is `match_key_before` and it is not an identity.
+        pins = {'not_announced': [{'home_team_id': 8633, 'away_team_id': 8305, 'date': '2027-01-03',
+                                   'match_key_before': '2027-01-03|NA|ys:8633|ys:8305',
                                    'reason_ar': 'المصدر سحب الوقت'}]}
         counts = KP.apply([row], SLOTS, pins)
         self.assertEqual(counts['pinned_not_announced'], 1)
@@ -76,7 +79,8 @@ class SlotTable(unittest.TestCase):
         # A postponement is the organiser's own act: it clears a time even though that time was fine, and it leaves
         # no conflict behind, because nothing was refused.
         row = _row()
-        pins = {'not_announced': [{'match_key': '2027-01-03|14:00|ys:8633|ys:8305', 'reason_ar': 'اتأجل'}]}
+        pins = {'not_announced': [{'home_team_id': 8633, 'away_team_id': 8305, 'date': '2027-01-03',
+                                   'match_key_before': '2027-01-03|14:00|ys:8633|ys:8305', 'reason_ar': 'اتأجل'}]}
         counts = KP.apply([row], SLOTS, pins)
         self.assertEqual(counts['pinned_not_announced'], 1)
         self.assertIsNone(row['kickoff_utc'])

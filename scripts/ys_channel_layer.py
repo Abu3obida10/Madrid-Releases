@@ -39,6 +39,11 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.absp
 # where git reset --hard origin/main has just brought the newest layer and match_channels.json.
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
+# Rows read by hand from a ysscores match page that no cycle will ever read again: a past fixture has left the day
+# listing, so the refresh has no path back to its page. Owner 2026-12-09 03:04 Cairo (parent): a row won once must
+# not ride on a data patch the next refresh overwrites - "what gets added in a way that disappears in half an hour
+# is not added". These are merged on every load, so a refresh that rebuilds the layer cannot lose them.
+ADDITIONS = os.path.join(ROOT, 'data', 'ys_layer_additions.json')
 # every join that needed the close-name rule is written down, with the candidate it chose, so a
 # channel that reached the published file through name similarity can be reviewed afterwards.
 NAME_LOG = os.path.join(ROOT, 'pipeline', 'ys_name_match_log.json')
@@ -280,6 +285,23 @@ def has_channel(row):
     return any((p.get('channel') or '').strip() for p in (row.get('pairs') or []))
 
 
+def merge_additions(have, path=None):
+    """{match_key: row} with the hand-read rows a refresh cannot reach added in. A stored row always wins.
+
+    The additions are not a second writer: they never replace a row the layer already holds, and each carries the
+    page it came from and the time it was read. A fixture that comes back into a listing is refreshed by the normal
+    path and keeps the fresher row.
+    """
+    doc = load(path or ADDITIONS, None) or {}
+    added = 0
+    for rec in doc.get('rows') or []:
+        k = rec.get('match_key')
+        if k and k not in have:
+            have[k] = rec
+            added += 1
+    return have, added
+
+
 def load(path, default):
     try:
         with open(path, encoding='utf-8') as f:
@@ -310,6 +332,9 @@ def fetch(args):
         sys.exit('match_channels.json not found next to this script')
     layer = load(LAYER, {'schema': 1, 'matches': []})
     have = {r['match_key']: r for r in layer.get('matches', [])}
+    have, _additions = merge_additions(have)
+    if _additions:
+        print('hand-read rows merged from %s: %d' % (ADDITIONS, _additions))
 
     # Parent 2026-12-06 08:14Z: a layer row's key is copied from the published row at fetch time, so when the
     # publisher migrates a key every stored row keeps the old one and the key join can never succeed again -
@@ -656,7 +681,14 @@ def make_pair(ch, cm, sc, rg):
 def apply_layer(args):
     dry = '--dry-run' in args
     pub = load(CHANNELS, None)
-    layer = load(LAYER, None)
+    layer = load(LAYER, None) or {'schema': 1, 'matches': []}
+    # The hand-read rows are merged before anything reads the layer: a refresh that rebuilt the file without them
+    # must still apply them, and the file gets them back below. Merging after the join would be too late - the row
+    # would be in memory and not in the file, which is the same half-hour window in another place.
+    _have, _additions = merge_additions({r['match_key']: r for r in layer.get('matches') or []})
+    layer['matches'] = list(_have.values())
+    if _additions:
+        print('hand-read rows merged from %s: %d' % (ADDITIONS, _additions))
     if not pub or 'matches' not in pub:
         sys.exit('match_channels.json not found')
     if not layer or not layer.get('matches'):
@@ -945,7 +977,7 @@ def apply_layer(args):
         for h in name_hits:
             print('  close-name join: %s  ->  %s  (%s, ratio %s)' % (
                 h['fixture'], h['candidate'], h['competition'], h.get('ratio')))
-    if not added and not scoped and not migrated and not collapsed and not purged:
+    if not added and not scoped and not migrated and not collapsed and not purged and not _additions:
         print('layer already applied - no change')
         return 0
     if dry:
@@ -964,7 +996,7 @@ def apply_layer(args):
     for m in pub['matches']:
         m['channel_state'] = channel_state_of(m)
     write(CHANNELS, pub)
-    if migrated or collapsed:
+    if migrated or collapsed or _additions:
         layer['updated'] = stamp()
         write(LAYER, layer)
     print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped, %d keys migrated, %d headings purged' % (

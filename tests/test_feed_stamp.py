@@ -115,3 +115,51 @@ class SameSecond(unittest.TestCase):
         changed, marker = feed_stamp.save_feed(f, {'rows': [1]}, now=dt.datetime(2026, 12, 7, 11, 0, 0))
         self.assertFalse(changed)
         self.assertEqual(marker, '2026-12-07T10:00:00Z')
+
+
+class WhichCodeWroteIt(unittest.TestCase):
+    """built_from_sha names the revision whose code wrote the file (owner 2026-12-09, parent).
+
+    The lane builds on the tip it checked out and pushes onto a newer one, so a run id alone cannot say which code
+    produced a served file: the news verdict flipped on 2026-12-09 with no code change visible in the main it was
+    read from. The field describes the write, so it never moves a marker by itself.
+    """
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        subprocess.run(["git", "init", "-q", self.dir], check=True)
+        for key, val in (("user.email", "t@example.com"), ("user.name", "t")):
+            subprocess.run(["git", "-C", self.dir, "config", key, val], check=True)
+        self.path = os.path.join(self.dir, "match_channels.json")
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _commit(self, message):
+        subprocess.run(["git", "-C", self.dir, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", self.dir, "commit", "-qm", message, "--allow-empty"], check=True)
+        return subprocess.check_output(["git", "-C", self.dir, "rev-parse", "HEAD"]).decode().strip()
+
+    def test_the_field_names_the_commit_that_wrote_the_file(self):
+        write(self.path, {"updated_at": "2026-12-09T00:00:00Z", "matches": []})
+        sha = self._commit("one")
+        feed_stamp.save_feed(self.path, json.load(open(self.path)), now=dt.datetime(2026, 12, 9, 1, 0, 0))
+        self.assertEqual(json.load(open(self.path))["built_from_sha"], sha)
+
+    def test_a_code_only_change_names_the_new_writer_and_leaves_the_marker(self):
+        write(self.path, {"updated_at": "2026-12-09T00:00:00Z", "matches": [1]})
+        self._commit("one")
+        feed_stamp.save_feed(self.path, json.load(open(self.path)), now=dt.datetime(2026, 12, 9, 1, 0, 0))
+        first = json.load(open(self.path))
+        second_sha = self._commit("two: a change to code, not to this file")
+        feed_stamp.save_feed(self.path, json.load(open(self.path)), now=dt.datetime(2026, 12, 9, 2, 0, 0))
+        second = json.load(open(self.path))
+        self.assertEqual(second["updated_at"], first["updated_at"])
+        self.assertEqual(second["built_from_sha"], second_sha)
+
+    def test_no_git_means_no_field_and_no_failure(self):
+        bare = tempfile.mkdtemp()
+        path = os.path.join(bare, "f.json")
+        write(path, {"updated_at": "2026-12-09T00:00:00Z", "rows": []})
+        changed, _stamp = feed_stamp.save_feed(path, json.load(open(path)))
+        self.assertNotIn("built_from_sha", json.load(open(path)))

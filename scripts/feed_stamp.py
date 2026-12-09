@@ -26,6 +26,10 @@ MIRROR_FIELDS = ("generated_at",)
 # stripped from the body like a marker: a re-stamp is not a content change, and without this every mirror run
 # would commit a file whose rows are identical.
 SERVE_FIELDS = ("served_at_utc", "age_s", "stale_ms", "lane_state", "last_read_utc")
+# Owner 2026-12-09 (parent): the commit whose code wrote the file. It describes the write, not the rows, so it is
+# stripped from the body like a marker: a code-only change must not move updated_at, and a reader must be able to
+# tell which revision produced the bytes in front of it.
+WRITER_FIELDS = ("built_from_sha",)
 
 
 def now_z():
@@ -37,7 +41,23 @@ def body(doc):
     """The document without its version markers: what the marker is supposed to describe."""
     if not isinstance(doc, dict):
         return doc
-    return {k: v for k, v in doc.items() if k not in STAMP_FIELDS + MIRROR_FIELDS + SERVE_FIELDS}
+    return {k: v for k, v in doc.items() if k not in STAMP_FIELDS + MIRROR_FIELDS + SERVE_FIELDS + WRITER_FIELDS}
+
+
+def code_sha(directory=None):
+    """The commit whose code is writing this file, or None when git cannot answer.
+
+    Owner 2026-12-09 (parent): a lane builds on the tip it checked out and then pushes onto a newer one, so a served
+    file could name a run whose head was not the code that wrote it - the news verdict changed on 2026-12-09 with no
+    code change visible in the main it was read from. Read from the tree the writer is running in, never guessed.
+    """
+    try:
+        raw = subprocess.check_output(["git", "-C", directory or os.path.dirname(os.path.abspath(__file__)),
+                                       "rev-parse", "HEAD"], stderr=subprocess.DEVNULL, timeout=10)
+    except (subprocess.CalledProcessError, OSError, subprocess.TimeoutExpired):
+        return None
+    sha = raw.decode("utf-8", "replace").strip()
+    return sha if len(sha) == 40 else None
 
 
 def _load(path):
@@ -59,6 +79,11 @@ def save_feed(path, doc, now=None, content=None):
     Returns (changed, stamp)."""
     now = now or dt.datetime.utcnow()
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    sha = code_sha(os.path.dirname(os.path.abspath(path)))
+    if sha:
+        doc["built_from_sha"] = sha
+    else:
+        doc.pop("built_from_sha", None)
     before = _load(path)
     narrow = content or (lambda d: d)
     changed = before is None or narrow(body(before)) != narrow(body(doc))

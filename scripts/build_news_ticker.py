@@ -44,6 +44,8 @@ import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+from feed_stamp import code_sha  # noqa: E402  (one definition of which code wrote a file)
 OUT = os.path.join(ROOT, 'news.json')
 REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
 LOG = os.path.join(ROOT, 'pipeline', 'news_ticker_log.json')
@@ -2936,6 +2938,9 @@ def main(argv):
                     for s in FEEDS]
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+           # Owner 2026-12-09 (parent): which revision's code produced these bytes. The lane builds on the tip it
+           # checked out and pushes onto a newer one, so the run id alone cannot say it.
+           'built_from_sha': code_sha(ROOT),
            'newest_item_at': newest,
            'max_age_minutes': DISPLAY_MINUTES,
            'desks_removed': DESKS_REMOVED,

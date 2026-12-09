@@ -204,10 +204,28 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         return None
 
     todo = []
+    # Owner 2026-12-09 (parent): a fixture with no announced kickoff has no kickoff window, so this lane never read
+    # it - and `time_rejected_by_schedule` in the centre means exactly that: there is no time to open a window on,
+    # not that the fixture is still to come. The page was therefore never asked, so a commentator that was
+    # published stayed missing while the row looked like it was waiting its turn. Such a fixture is read on its own
+    # date and on the day before, from the date the row carries. The read is recorded like any other one (`reads`
+    # and the row's `commentator_read_at_utc`), which is what tells «لسه ماتعلنش» apart from «عمرنا ما سألنا».
+    def date_window(r):
+        if (r.get('kickoff_utc') or '').strip():
+            return None
+        day = str(r.get('date') or (r.get('match_key') or '')[:10])[:10]
+        try:
+            d0 = dt.datetime.strptime(day, '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            return None
+        if d0 in (now.date(), now.date() + dt.timedelta(days=1)):
+            return dt.datetime.combine(d0, dt.time(12, 0), tzinfo=dt.timezone.utc)
+        return None
+
     for r in live['rows']:
         if r.get('status') in ('postponed', 'cancelled'):
             continue
-        k = in_window(r)
+        k = in_window(r) or date_window(r)
         if k is None:
             continue
         if not page_url(r):
@@ -227,7 +245,7 @@ def main(argv=None, fetch=get, sleep=time.sleep):
             continue
         if (r.get('commentator_ar') or '').strip():
             continue
-        k = in_window(r)
+        k = in_window(r) or date_window(r)
         if k is None:
             continue
         if not page_url(r):
@@ -304,6 +322,7 @@ def main(argv=None, fetch=get, sleep=time.sleep):
                 'commentator_ar': _c.get('commentator_ar'),
                 'source_url': _url, 'read_at_utc': read_stamp,
                 'kickoff_utc': r.get('kickoff_utc'),
+                'window': 'kickoff' if (r.get('kickoff_utc') or '').strip() else 'date',
                 'competition_ar': (cmap.get(r['match_key']) or {}).get('competition_ar')}
             evidence_added += 1
         # a column title read as a channel is not a discrepancy: on the two-channel markup the old parse()

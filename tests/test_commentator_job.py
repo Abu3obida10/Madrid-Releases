@@ -176,3 +176,49 @@ class CandidateUrls(unittest.TestCase):
         finally:
             c.ROOT = old
             shutil.rmtree(d)
+
+
+class NoKickoffStillGetsRead(unittest.TestCase):
+    """Owner 2026-12-09 (parent): «ميعاد مجهول مش بيأجّل القراية، بيمنعها».
+
+    A followed fixture whose kickoff nobody announced carried no window, so the lane never opened its page and a
+    published commentator stayed missing while the row looked like it was waiting its turn. It is now read on its
+    own date and the day before, from the date the row carries, and the read is recorded like any other.
+    """
+
+    def _root(self, kickoff, day):
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, 'pipeline'))
+        json.dump({'rows': []}, open(d + '/match_live.json', 'w'))
+        json.dump({'matches': [{'match_key': '%s|NA|ys:101752|ys:101745' % day, 'date': day,
+                                'kickoff_utc': kickoff, 'status': 'not_started', 'followed': True,
+                                'channel_ar': None, 'commentator_ar': None,
+                                'source_url': 'http://x', 'competition_ar': 'الدوري المصري'}]},
+                  open(d + '/match_center.json', 'w'))
+        return d
+
+    def _run(self, kickoff, day, now):
+        d = self._root(kickoff, day)
+        old = c.ROOT
+        c.ROOT = d
+        seen = []
+        try:
+            c.main(['--now', now], fetch=lambda u: (seen.append(u), PAGE)[1], sleep=lambda s: None)
+            return json.load(open(d + '/match_center.json'))['matches'][0], seen
+        finally:
+            c.ROOT = old
+            shutil.rmtree(d)
+
+    def test_a_fixture_with_no_kickoff_is_read_on_its_own_date(self):
+        row, seen = self._run(None, '2026-12-10', '2026-12-10T09:00:00Z')
+        self.assertEqual(seen, ['http://x'])
+        self.assertEqual(row.get('commentator_ar'), 'محمد بركات')
+        self.assertTrue(row.get('commentator_read_at_utc'), 'the attempt is recorded, not assumed')
+
+    def test_it_is_read_the_day_before_as_well(self):
+        row, seen = self._run(None, '2026-12-10', '2026-12-09T09:00:00Z')
+        self.assertEqual(seen, ['http://x'])
+
+    def test_a_fixture_with_no_kickoff_far_away_is_not_read(self):
+        row, seen = self._run(None, '2026-12-20', '2026-12-09T09:00:00Z')
+        self.assertEqual(seen, [])

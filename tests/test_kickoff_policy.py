@@ -375,3 +375,53 @@ class SlotTableTests(unittest.TestCase):
         self.assertEqual(counts['unchecked'], 1)
         self.assertEqual(counts['impossible_slot'], 0)
         self.assertEqual(row['kickoff_utc'], '2027-01-13T18:00:00Z')
+
+
+class AcceptedCandidateWins(unittest.TestCase):
+    """Owner 2026-12-09 (parent): the time the schedule accepts beats the time it refuses.
+
+    The case: a kickoff read in Cairo was written as UTC (20:00 Cairo stored as 20:00Z), the Egyptian table refused
+    20:00Z, and the same kickoff already sat in a rejected key as 18:00Z. The row published no time, so no read
+    window ever opened on it and the fixture was never read - «ميعاد مجهول مش بيأجّل القراية، بيمنعها». The table is
+    still only a filter: a time is adopted from a key a source wrote, never from the table itself.
+    """
+
+    EGY = {'الدوري المصري': {'utc': {'15:00', '18:00'}, 'lo': None, 'hi': None, 'days': 'any',
+                             'evidence': {'source_url': 'https://example.invalid/egy'}}}
+
+    def _egy(self, **kw):
+        base = {'match_key': '2026-12-10|20:00|ys:101752|ys:101745', 'date': '2026-12-10',
+                'kickoff_utc': '2026-12-10T20:00:00Z', 'competition_ar': 'الدوري المصري',
+                'status': 'not_started', 'canon': '2026-12-10T20:00:00|ys:101752|ys:101745',
+                'rejected_legacy_keys': [{'key': '2026-12-10|18:00|ys:101752|ys:101745',
+                                          'why': 'retired by a kickoff correction'}]}
+        base.update(kw)
+        return base
+
+    def test_a_time_the_table_accepts_replaces_one_it_refuses(self):
+        row = self._egy()
+        counts = KP.apply([row], self.EGY, {})
+        self.assertEqual((row['kickoff_utc'], row['match_key']),
+                         ('2026-12-10T18:00:00Z', '2026-12-10|18:00|ys:101752|ys:101745'))
+        self.assertEqual(row['kickoff_policy'], 'corrected_from_rejected_key')
+        self.assertEqual(row['kickoff_slot_state'], KP.SLOT_KEPT)
+        self.assertEqual(counts['corrected_from_rejected_key'], 1)
+        self.assertEqual(counts['impossible_slot'], 0)
+
+    def test_a_row_with_no_time_takes_the_candidate_instead_of_staying_unreadable(self):
+        row = self._egy(match_key='2026-12-10|NA|ys:101752|ys:101745', kickoff_utc=None, date='2026-12-10')
+        KP.apply([row], self.EGY, {})
+        self.assertEqual(row['kickoff_utc'], '2026-12-10T18:00:00Z')
+
+    def test_with_no_accepted_candidate_the_time_is_still_not_published(self):
+        row = self._egy(rejected_legacy_keys=[])
+        counts = KP.apply([row], self.EGY, {})
+        self.assertIsNone(row['kickoff_utc'])
+        self.assertEqual(counts['impossible_slot'], 1)
+        self.assertEqual(row['kickoff_slot_state'], 'time_rejected_by_schedule')
+
+    def test_the_table_never_supplies_a_time_of_its_own(self):
+        row = self._egy(kickoff_utc=None, date='2026-12-10',
+                        match_key='2026-12-10|NA|ys:101752|ys:101745', rejected_legacy_keys=[])
+        KP.apply([row], self.EGY, {})
+        self.assertIsNone(row['kickoff_utc'], 'a slot the table plays is not a time anybody announced')

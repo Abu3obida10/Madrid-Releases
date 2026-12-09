@@ -28,6 +28,7 @@ shape - so a reader that splits the key is told the time is unknown rather than 
 import datetime as dt
 import json
 import os
+import re
 
 STATE_NOT_ANNOUNCED = 'kickoff_not_announced'
 
@@ -37,7 +38,12 @@ STATE_NOT_ANNOUNCED = 'kickoff_not_announced'
 SLOT_KEPT = 'kept'                               # the table covers this date and the time is one it plays
 SLOT_UNCHECKED = 'unchecked'                     # a table exists for the competition but does not cover this date/day
 SLOT_NO_TABLE = 'no_table'                       # the competition has no slot table at all: nothing can judge it
-SLOT_IMPOSSIBLE = 'impossible_slot'              # the table refused the time; the row is now not_announced
+# Owner 2026-12-09 (parent): the old name for this was `impossible_slot`, and the name hid the defect it caused:
+# it read like "not yet", while what it means is "the time this row carried is not one the competition plays, so
+# the row now publishes no time at all". A row with no time has no read window, so it is never read - the name is
+# why a fixture nobody would ever ask about looked like a fixture waiting its turn.
+SLOT_IMPOSSIBLE = 'time_rejected_by_schedule'    # the table refused the time; the row now publishes no time
+SLOT_IMPOSSIBLE_OLD = ('impossible_slot', 'time_rejected_by_schedule')  # what a served file may still carry
 SLOT_NOT_CHECKED_PLAYED = 'not_checked_played'   # already played: the table never rewrites the past
 SLOT_NOT_CHECKED_DECIDED = 'not_checked_decided'  # a pin or a correction settled this row before the table ran
 SLOT_NO_TIME = 'no_time'                         # nothing to judge
@@ -323,12 +329,89 @@ def source_kind_conflicts(rows):
     return out
 
 
+def _key_kickoff(key):
+    """(date, 'HH:MM') from a documented `date|HH:MM|home|away` key, or (None, None)."""
+    parts = str(key or '').split('|')
+    if len(parts) < 2:
+        return (None, None)
+    d, t = parts[0].strip(), parts[1].strip()
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', d):
+        return (None, None)
+    m = re.match(r'^(\d{1,2}):(\d{2})$', t)
+    if not m:
+        return (None, None)
+    return (d, '%02d:%s' % (int(m.group(1)), m.group(2)))
+
+
+def _key_times(rec):
+    """Every time a key on this row names, including the keys that were rejected for disagreeing with it."""
+    out = []
+    for item in rec.get('rejected_legacy_keys') or []:
+        key = item.get('key') if isinstance(item, dict) else item
+        kd, kt = _key_kickoff(key)
+        if kd and kt:
+            out.append((kd, kt, key))
+    for key in rec.get('legacy_keys') or []:
+        kd, kt = _key_kickoff(key)
+        if kd and kt:
+            out.append((kd, kt, key))
+    return out
+
+
+def _adopt_accepted_candidate(rec, rules, ko, taken):
+    """Take the time a source already gave, when the schedule refuses the row's own time and accepts that one.
+
+    Owner 2026-12-09 (parent): «الوقت اللي جدول البطولة بيقبله يكسب على الوقت اللي بيرفضه، ومرشّح وقت يقدر يملا
+    صف مالوش وقت». The case that produced this: a kickoff read in Cairo was stored as UTC (20:00 Cairo written as
+    20:00Z), the Egyptian table refused 20:00Z, and the same kickoff was already sitting in a rejected key as
+    18:00Z - the hour the league actually plays. The row published no time, so no read window ever opened on it.
+
+    The table is still only a filter, never a source: every time adopted here comes from a key a source wrote, and
+    the table is asked one question - does this competition play at that hour on that date.
+    """
+    allowed = set()
+    for r in rules:
+        allowed.update(r.get('utc') or [])
+    if not allowed:
+        return False
+    own_date = str(rec.get('date') or '')[:10]
+    parts = str(rec.get('match_key') or '').split('|')
+    if len(parts) != 4:
+        return False
+    for kd, kt, key in _key_times(rec):
+        if kd != own_date or kt not in allowed:
+            continue
+        if ko is not None and kt == ko.strftime('%H:%M'):
+            continue
+        new_key = '|'.join([kd, kt, parts[2], parts[3]])
+        if new_key != rec.get('match_key') and new_key in taken:
+            continue
+        rec['kickoff_utc'] = '%sT%s:00Z' % (kd, kt)
+        rec['date'] = kd
+        rec['kickoff_time_unknown'] = False
+        rec.pop('kickoff_state', None)
+        rec['kickoff_source_agreement'] = 'corrected'
+        rec['kickoff_reason_ar'] = (
+            'الوقت اللي كان على الصف (%s) مش من أوقات البطولة، والوقت %s جاي من مفتاح المصدر نفسه وهو من أوقات '
+            'البطولة' % (ko.strftime('%H:%M') + 'Z' if ko else 'مفيش', kt + 'Z'))
+        rec['kickoff_evidence'] = {'source': 'rejected_legacy_key', 'key': key,
+                                   'slot_table_evidence': (rules[0].get('evidence') if rules else None)}
+        rec['kickoff_policy'] = 'corrected_from_rejected_key'
+        rec['rejected_legacy_keys'] = [x for x in (rec.get('rejected_legacy_keys') or [])
+                                       if (x.get('key') if isinstance(x, dict) else x) != key]
+        taken.add(new_key)
+        _rekey(rec, kd, kt)
+        return True
+    return False
+
+
 def apply(rows, slots=None, pins=None, now=None):
     """Apply corrections, then the not-announced pins, then the slot table. Mutates rows; returns the counts."""
     slots = slots or {}
     pins = pins or {}
     now = now or dt.datetime.now(dt.timezone.utc)
-    counts = {'rows': 0, 'corrected': 0, 'pinned_not_announced': 0, 'impossible_slot': 0,
+    counts = {'rows': 0, 'corrected': 0, 'corrected_from_rejected_key': 0, 'pinned_not_announced': 0,
+              'impossible_slot': 0,
               'kept': 0, 'unchecked': 0, 'unmatched_pins': 0, 'date_moved_without_window': 0}
 
     matched = set()
@@ -378,13 +461,14 @@ def apply(rows, slots=None, pins=None, now=None):
         if not hit:
             counts['unmatched_pins'] += 1
 
+    taken = {str(r.get('match_key') or '') for r in rows}
     for rec in rows:
         counts['rows'] += 1
         rec['kickoff_slot_state'] = SLOT_NO_TIME if not rec.get('kickoff_utc') else SLOT_UNCHECKED
         if rec.get('kickoff_source_agreement') == 'corrected' or rec.get('kickoff_state') == 'not_announced':
             # A row the table refused says so on every pass: kickoff_policy keeps the reason across builds, so the
             # verdict must survive a rebuild instead of decaying into "already decided" the second time round.
-            if rec.get('kickoff_policy') == 'impossible_slot' or rec.get('kickoff_slot_state') == SLOT_IMPOSSIBLE:
+            if rec.get('kickoff_policy') in SLOT_IMPOSSIBLE_OLD or rec.get('kickoff_slot_state') in SLOT_IMPOSSIBLE_OLD:
                 rec['kickoff_slot_state'] = SLOT_IMPOSSIBLE
             else:
                 rec['kickoff_slot_state'] = SLOT_NOT_CHECKED_DECIDED
@@ -400,6 +484,14 @@ def apply(rows, slots=None, pins=None, now=None):
         rules = slots.get(str(rec.get('competition_ar') or rec.get('competition') or ''))
         if isinstance(rules, dict):
             rules = [rules]
+        if ko is None and rules:
+            # Owner 2026-12-09 (parent): a row with no time was skipped right here, so a time a source had already
+            # given - and that the table accepts - was never adopted and the fixture stayed unreadable for good.
+            if _adopt_accepted_candidate(rec, rules, None, taken):
+                rec['kickoff_slot_state'] = SLOT_KEPT
+                counts['kept'] += 1
+                counts['corrected_from_rejected_key'] = counts.get('corrected_from_rejected_key', 0) + 1
+                continue
         if ko is None or not rules:
             # Owner 2026-12-08 (parent 08:13): "no table for this competition" is a fact about the competition, and
             # "a table exists but not for this date" is a fact about the row. Folding both into `unchecked` lets a
@@ -422,6 +514,11 @@ def apply(rows, slots=None, pins=None, now=None):
         if any(ko.strftime('%H:%M') in r['utc'] for r in live):
             rec['kickoff_slot_state'] = SLOT_KEPT
             counts['kept'] += 1
+            continue
+        if _adopt_accepted_candidate(rec, live, ko, taken):
+            rec['kickoff_slot_state'] = SLOT_KEPT
+            counts['kept'] += 1
+            counts['corrected_from_rejected_key'] = counts.get('corrected_from_rejected_key', 0) + 1
             continue
         _not_announced(
             rec,

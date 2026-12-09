@@ -221,7 +221,15 @@ def violations(cyc):
         cur = ts(entry.get("last_run_at"))
         if cur is not None:
             stamps.append(cur)
-        own, _field = own_time(path, fields)
+        got = own_time(path, fields)
+        if got is None:
+            # The file this lane names is not there: ys_lineups.json was deleted on 2026-12-09 and the lane stayed in
+            # this list. A missing file is not a comparison that can be made, and unpacking None here took the whole
+            # cycle-stamp workflow down from 07:35Z, which froze cycle_stamp.json and with it the marker the worker
+            # publishes. The lane is named instead of crashing, so the stale entry is visible rather than fatal.
+            print('NO-OWN-FILE | %s | %s does not exist, so its stamp cannot be compared' % (lane, path))
+            continue
+        own, _field = got
         if own is not None and cur is not None and cur > own + 1:
             out.append((lane, iso(cur), iso(own), path))
     ca = ts(cyc.get("cycle_at"))

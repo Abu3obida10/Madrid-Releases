@@ -115,6 +115,19 @@ def move_state(entry, old, new):
     entry['state'] = new
 
 
+def move_row_state(row, new):
+    """Record a state change on a kept row, outside the read loop.
+
+    Owner 2026-12-09 (parent 05:16): the same rule as move_state, for the rows this file rewrites after
+    the loop. Every state change in this file is recorded, or the field is worth nothing.
+    """
+    was = str(row.get('state') or '')
+    if was and was != new:
+        row['state_was'] = was
+        row['state_since_utc'] = NOW
+    row['state'] = new
+
+
 def stats_absence_reason(body, how, ys):
     """Name what was looked for on a page that was fetched and carried no stats.
 
@@ -321,7 +334,7 @@ def apply_identity(kept, ident):
             continue
         if k in unv:
             e = unv.get(k) or {}
-            m['state'] = 'id_unverified'
+            move_row_state(m, 'id_unverified')
             m['id_check'] = 'unverified'
             m['id_unverified_reason'] = e.get('reason') or 'the page is another match'
             m.pop('stats', None)
@@ -744,7 +757,7 @@ def drop_stats_on_unplayed(rows, now_dt):
         }
         m.pop('stats', None)
         if m.get('state') == 'finished':
-            m['state'] = 'not_played'
+            move_row_state(m, 'not_played')
         dropped.append(m.get('match_key') or '')
     return dropped
 
@@ -1042,7 +1055,7 @@ def main():
             continue
 
         if not mid:
-            entry['state'] = 'no_fotmob_id'
+            move_state(entry, old, 'no_fotmob_id')
             continue
         if (old.get('state') == 'id_unverified'
                 and str(old.get('fotmob_match_id') or '') == str(mid)):
@@ -1068,11 +1081,16 @@ def main():
             # outside this file's window: keep whatever it had, never claim freshness
             _closed = out_of_window_state(ko_dt, horizon_past, has_stats, entry.get('state'))
             if _closed:
-                entry['state'] = _closed['state']
+                # Owner 2026-12-09 (parent 05:16): this branch wrote the state directly, so the one state a
+                # row reaches by leaving the read window was the only move in the file with no record of
+                # where it came from. A field that is filled in three places out of four is worse than one
+                # that is never filled, because it makes a reader trust the fourth. Every state change in
+                # this file goes through move_state.
                 entry['stats_absent'] = _closed
+                move_state(entry, old, _closed['state'])
             continue
         if status in ('not_started', 'ns', 'postponed', 'cancelled') and not old.get('stats'):
-            entry['state'] = 'not_started'
+            move_state(entry, old, 'not_started')
             continue
         needs = not old.get('stats')
         if needs and (old.get('state') or '') in ('no_stats_on_page', 'fotmob_unreadable'):
@@ -1153,7 +1171,7 @@ def main():
         pids, fids = page_team_ids(body), fixture_team_ids(entry)
         verdict = id_verdict(pids, fids)
         if verdict == 'unverified':
-            entry['state'] = 'id_unverified'
+            move_state(entry, old, 'id_unverified')
             entry['id_check'] = 'unverified'
             entry['id_unverified_reason'] = page_vs_fixture_reason(mid, page_identity(body), entry)
             entry.pop('stats', None)
@@ -1176,6 +1194,8 @@ def main():
             # state string: stats_absent, retry_after_utc, state_was and state_since_utc all go.
             for _stale in ('stats_absent', 'retry_after_utc', 'state_was', 'state_since_utc'):
                 entry.pop(_stale, None)
+            # a row that comes back with numbers keeps no record of where it was: the whole record is
+            # dropped just above, on purpose
             entry['state'] = phase_state(status, entry.get('kickoff_utc'), NOW_DT, bool(fot['values']))
             # the time the page was really read: this run's clock when it was fetched, the cache file's
             # own time when it was reused
@@ -1201,7 +1221,7 @@ def main():
             print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
                   % (entry['match_key'], entry['state'], how, ys_how, entry['stats_absent']['reason']))
         else:
-            entry['state'] = 'fotmob_unreadable'
+            move_state(entry, old, 'fotmob_unreadable')
             entry['reason'] = (how if body is None else 'no stats from either source')
             entry['retry_after_utc'] = (NOW_DT + datetime.timedelta(hours=NO_STATS_RETRY_HOURS)
                                         ).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -1338,7 +1358,7 @@ def main():
         if ko_dt > NOW_DT - PHASE_WINDOW:      # one window, named once: PHASE_WINDOW
             continue  # a match that kicked off less than 3h ago can still be starting late
         m['state_corrected_from'] = 'not_started'
-        m['state'] = 'finished' if (m.get('stats') and st in ('finished', 'ft')) else 'not_read'
+        move_row_state(m, 'finished' if (m.get('stats') and st in ('finished', 'ft')) else 'not_read')
         state_fixed += 1
     print('STATE_FIX rows moved off not_started: %d' % state_fixed)
 

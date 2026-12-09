@@ -584,6 +584,11 @@ def main(argv=None):
         # The zone the times were actually computed in, written every cycle: a page that changes its zone shows up
         # in the data before the times go wrong, instead of being discovered from a complaint (owner 2026-12-09).
         'listing_zone_used': zone_used or '',
+        # Why the zone above is the one used: 'page_said' when the listing named it, 'page_silent' when it named
+        # nothing and the pin decided. A page that names something this parser cannot read lands in 'page_silent'
+        # today, because listing_zone() cannot tell the two apart; when it can, 'page_unreadable' is added here and
+        # the pin stops being read as a statement the page made (owner 2026-12-09).
+        'listing_zone_reason': 'page_said' if zone_said else 'page_silent',
         'rows_without_a_time': sum(1 for r in rows if not r.get('kickoff_utc')),
         'sources': sources,
         'counts': {'rows': len(rows), 'skipped': len(skipped),

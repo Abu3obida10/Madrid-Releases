@@ -208,6 +208,21 @@ def game_kickoff(game):
         return None
 
 
+def as_game(row):
+    """A published match row, in the shape `pick` reads, with the row it came from still attached.
+
+    A lane that holds `match_channels.json` rows and a lane that holds 365 games ask the same question, so the
+    published row is copied into the game fields `pick` reads and handed back as `published_row` - neither lane
+    scores a name itself, and a decision turns back into the row it was made about.
+    """
+    return {'startTime': row.get('kickoff_utc'),
+            'homeCompetitor': {'name': row.get('home_name_ar') or row.get('home') or row.get('home_ar')},
+            'awayCompetitor': {'name': row.get('away_name_ar') or row.get('away') or row.get('away_ar')},
+            'competitionDisplayName': row.get('competition_ar') or row.get('competition'),
+            'match_key': row.get('match_key'),
+            'published_row': row}
+
+
 def names_of(game):
     return ((game.get('homeCompetitor') or {}).get('name') or '',
             (game.get('awayCompetitor') or {}).get('name') or '')

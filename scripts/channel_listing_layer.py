@@ -15,9 +15,12 @@ cannot live inside a urllib cycle, so the pick is the guide that does.
 Rules this module follows, all of them the parent's:
   * one GET per round, and a written line per round in pipeline/channel_listing_fetch_log.json;
   * a row maps to a fixture only when the DATE, BOTH TEAM NAMES and the KICKOFF TIME agree. Kickoff is
-    the hard gate (SITE_UTC_OFFSET below, +/-KICK_TOLERANCE_MIN of drift); the names then have to clear
-    NAME_MIN and beat the runner-up by NAME_MARGIN. A row that cannot be mapped that way is dropped
-    with a reason and written down - never guessed onto the nearest fixture with the same kickoff;
+    the hard gate (SITE_UTC_OFFSET below, +/-KICK_TOLERANCE_MIN of drift): nothing outside that window is
+    ever offered to the matcher, so a row can never be attached to a fixture at another time. Inside the
+    window the identity is `fixture_match.pick`'s decision and nothing else - both names, the competition
+    separating two fixtures at one minute, and a refusal when the row's own competition label puts the
+    candidate in another competition. This module scores no name itself. A row that cannot be mapped is
+    dropped with a reason and written down - never guessed onto the nearest fixture with the same kickoff;
   * nothing is invented: a row gets a channel only when the page names one for that specific match,
     copied verbatim, with the page URL and the read time on the row;
   * goal.com/ar wins. When the published row already names a channel and the guide names a different
@@ -47,6 +50,7 @@ import unicodedata
 import urllib.request
 
 import commentator_lane  # noqa: E402  (one owner for a commentator, and the lane that named it)
+import fixture_match  # noqa: E402  (one owner for a match's identity, and the lane that named it)
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
@@ -205,41 +209,67 @@ def kickoff_of(row):
         return None
 
 
-def map_row(row, matches, kick=None, tolerance=KICK_TOLERANCE_MIN):
-    """(match, score, reason) for one listing row.
+_INDEX = None
 
-    The kickoff is the gate, never the names on their own: candidates are the fixtures whose kickoff_utc
-    is within `tolerance` minutes of this row's, and the row is dropped unless exactly one of them
-    clears NAME_MIN on BOTH names and beats the runner-up by NAME_MARGIN. A day of the guide can carry
-    two fixtures at the same minute in different competitions (the page listed three AFC matches at
-    21:15), which is why names alone, or kickoff alone, is not enough either way.
+
+def _competition_index():
+    """The competition registry, read once per process: map_row runs per listing row, the map is a file."""
+    global _INDEX
+    if _INDEX is None:
+        _INDEX = fixture_match.competition_index()
+    return _INDEX
+
+
+def _drop_reason(decision, k):
+    """The dropped-row reason for a refusal, in the words this module's log has always used."""
+    state = (decision or {}).get('state')
+    stamp = k.strftime('%Y-%m-%dT%H:%MZ')
+    if state == fixture_match.TIE_UNRESOLVED:
+        return 'ambiguous at kickoff %s: %s' % (stamp, (decision or {}).get('reason')
+                                                or 'two fixtures match equally well')
+    if state == 'competition_refused':
+        return 'competition disagrees at kickoff %s: %s' % (stamp, (decision or {}).get('reason')
+                                                            or 'the row names another competition')
+    return ('both team names did not match at kickoff %s (best %.2f, need %.2f)'
+            % (stamp, (decision or {}).get('score') or 0.0, fixture_match.NAME_MIN))
+
+
+def map_row(row, matches, kick=None, tolerance=KICK_TOLERANCE_MIN, index=None):
+    """(match, score, reason) for one listing row - the identity is `fixture_match.pick`'s decision, nothing else.
+
+    The kickoff stays the gate it has always been: the fixtures offered to the matcher are only those whose
+    kickoff_utc sits within `tolerance` minutes of this row's, so the widened-day rule can never fire here and a
+    row is never attached to a fixture at another time. Inside that window the owner's rules decide, including
+    the competition: two fixtures at one minute whose names are equally close are separated by the row's own
+    competition label, and a label that puts the candidate in another competition is a refusal (owner
+    2026-12-09: the 0.05 margin is not evidence, the competition is). A row that carries no label is not a
+    disagreement - it says so on the decision instead of dropping the row.
     """
     k = kick or row_kickoff(row)
     if k is None:
         return None, 0.0, 'no date/time on the listing row'
     window = dt.timedelta(minutes=tolerance)
-    scored = []
+    near = []
     for m in matches:
         mk = kickoff_of(m)
         if mk is None or abs(mk - k) > window:
             continue
-        hs = name_score(fixture_names(m, 'home'), row['home_ar']) if row.get('home_ar') else 0.0
-        hs = max(hs, name_score(fixture_names(m, 'home'), row['home_en']) if row.get('home_en') else 0.0)
-        as_ = name_score(fixture_names(m, 'away'), row['away_ar']) if row.get('away_ar') else 0.0
-        as_ = max(as_, name_score(fixture_names(m, 'away'), row['away_en']) if row.get('away_en') else 0.0)
-        scored.append((min(hs, as_), m))
-    if not scored:
+        near.append(fixture_match.as_game(m))
+    if not near:
         return None, 0.0, 'no fixture at kickoff %s (+/-%d min)' % (k.strftime('%Y-%m-%dT%H:%MZ'), tolerance)
-    scored.sort(key=lambda x: -x[0])
-    best_s, best_m = scored[0]
-    runner = scored[1][0] if len(scored) > 1 else 0.0
-    if best_s < NAME_MIN:
-        return None, best_s, ('both team names did not match at kickoff %s (best %.2f, need %.2f)'
-                              % (k.strftime('%Y-%m-%dT%H:%MZ'), best_s, NAME_MIN))
-    if best_s - runner < NAME_MARGIN:
-        return None, best_s, ('ambiguous at kickoff %s: best %.2f vs runner-up %.2f'
-                              % (k.strftime('%Y-%m-%dT%H:%MZ'), best_s, runner))
-    return best_m, best_s, None
+    registry = _competition_index() if index is None else index
+    stamp = k.strftime('%Y-%m-%dT%H:%M:%SZ')
+    best = None
+    for home, away in ((row.get('home_ar'), row.get('away_ar')), (row.get('home_en'), row.get('away_en'))):
+        if not home or not away:
+            continue
+        asked = {'home_ar': home, 'away_ar': away, 'competition_ar': row.get('league_ar'), 'kickoff_utc': stamp}
+        game, decision = fixture_match.pick(asked, near, registry)
+        if game is not None:
+            return game.get('published_row'), decision.get('score') or 0.0, None
+        if best is None or (decision.get('score') or 0.0) > (best.get('score') or 0.0):
+            best = decision
+    return None, (best or {}).get('score') or 0.0, _drop_reason(best, k)
 
 
 # ---------------------------------------------------------------- channel identity

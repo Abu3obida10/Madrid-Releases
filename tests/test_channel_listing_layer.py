@@ -115,6 +115,26 @@ class Identity(unittest.TestCase):
         self.assertIsNone(m)
         self.assertIn('ambiguous', reason)
 
+    def test_two_fixtures_at_one_minute_in_two_competitions_each_take_their_own(self):
+        # the two names are identical on both fixtures, so the 0.05 name margin separates nothing: the row's own
+        # competition is the only evidence left, and each row has to reach its own fixture (owner 2026-12-09)
+        matches = [fixture('k1', 'فينيسيا', 'ساسولو', kick='2026-12-07T16:00:00Z', comp='الدوري الإيطالي'),
+                   fixture('k2', 'فينيسيا', 'ساسولو', kick='2026-12-07T16:00:00Z', comp='الدوري الألماني')]
+        base = {'home_en': 'Venezia', 'home_ar': 'فينيسيا', 'away_en': 'Sassuolo', 'away_ar': 'ساسولو',
+                'server_date': '2026-12-07', 'server_time': '19:00'}
+        it = cl.map_row(dict(base, league_ar='الدوري الإيطالي'), matches)
+        de = cl.map_row(dict(base, league_ar='الدوري الألماني'), matches)
+        self.assertEqual(it[0]['match_key'], 'k1')
+        self.assertEqual(de[0]['match_key'], 'k2')
+
+    def test_a_competition_that_is_not_the_candidates_is_a_refusal(self):
+        matches = [fixture('k1', 'فينيسيا', 'ساسولو', kick='2026-12-07T16:00:00Z', comp='الدوري الألماني')]
+        row = {'home_en': 'Venezia', 'home_ar': 'فينيسيا', 'away_en': 'Sassuolo', 'away_ar': 'ساسولو',
+               'league_ar': 'الدوري الإيطالي', 'server_date': '2026-12-07', 'server_time': '19:00'}
+        m, _s, reason = cl.map_row(row, matches)
+        self.assertIsNone(m)
+        self.assertIn('competition', reason)
+
     def test_channel_identity_folds_script_but_not_number(self):
         self.assertEqual(cl.channel_key('بي إن سبورت 2'), cl.channel_key('Bein Sport 2'))
         self.assertEqual(cl.channel_key('قنوات ثمانية'), cl.channel_key('Thmanyah منصة ثمانية'))

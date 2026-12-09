@@ -556,6 +556,58 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertEqual(h['feeds']['throttled_streak'], 3)
         self.assertFalse(h['ok'], 'a desk throttled in three builds running is blocked, not jittery')
 
+    BLOCKED = {'ok': False, 'throttled': False, 'blocked': True, 'status_code': 403, 'error': 'blocked: 403'}
+
+    def test_a_blocked_feed_is_its_own_state_and_not_a_throttle(self):
+        h = self.block({}, self.feeds(kooora=dict(self.BLOCKED)))
+        self.assertEqual(h['blocked'], ['kooora'])
+        self.assertEqual(h['throttled'], [])
+        self.assertEqual([(r['name'], r['state'], r['blocked_streak']) for r in h['not_read']],
+                         [('kooora', 'blocked', 1)])
+        self.assertEqual((h['degraded_counts']['blocked'], h['degraded_counts']['throttled']), (1, 0))
+        self.assertEqual((h['feeds']['blocked_now'], h['feeds']['blocked_streak'], h['feeds']['blocked_red_at']),
+                         (1, 1, 3))
+        self.assertTrue(h['ok'], 'one build of a 403 is not yet a verdict')
+        self.assertTrue(h['degraded'])
+
+    def test_the_same_feed_blocked_three_builds_running_is_red(self):
+        prev = {'not_read': [{'name': 'kooora', 'kind': 'feed', 'state': 'blocked', 'blocked_streak': 2}]}
+        h = self.block({}, self.feeds(kooora=dict(self.BLOCKED)), prev_health=prev)
+        self.assertEqual(h['feeds']['blocked_streak'], 3)
+        self.assertFalse(h['ok'])
+
+    def test_a_block_that_follows_a_throttle_starts_its_own_count(self):
+        prev = {'not_read': [{'name': 'kooora', 'kind': 'feed', 'state': 'throttled', 'throttle_streak': 2}]}
+        h = self.block({}, self.feeds(kooora=dict(self.BLOCKED)), prev_health=prev)
+        self.assertEqual((h['feeds']['blocked_streak'], h['feeds']['throttled_streak']), (1, 0))
+        self.assertTrue(h['ok'])
+
+    def test_a_blocked_desk_counts_its_days_and_asks_for_a_decision_at_seven(self):
+        def at(since):
+            prev = {'not_read': [{'name': 'kooora', 'kind': 'feed', 'state': 'blocked', 'blocked_streak': 1,
+                                  'since': since}]}
+            h = self.block({}, self.feeds(kooora=dict(self.BLOCKED)), prev_health=prev)
+            return h['not_read'][0]
+        now_day = self.NOW.strftime('%Y-%m-%d')
+        young = at((self.NOW - __import__('datetime').timedelta(days=3)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+        old = at((self.NOW - __import__('datetime').timedelta(days=7)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+        self.assertEqual((young['blocked_days'], young['review_due']), (3, False))
+        self.assertEqual((old['blocked_days'], old['review_due']), (7, True))
+        self.assertEqual(old['review_after_days'], B.BLOCKED_REVIEW_DAYS)
+        self.assertTrue(now_day)
+
+    def test_a_refused_known_desk_counts_its_days_too(self):
+        name = B.REFUSED_KNOWN_NAMES[0]
+        h = self.block({}, self.feeds(**{name: {'ok': False, 'error': 'x'}}))
+        row = [r for r in h['refused_known'] if r['name'] == name][0]
+        self.assertIn('blocked_days', [r for r in h['not_read'] if r['name'] == name][0])
+        self.assertIsInstance(row['blocked_days'], int)
+        self.assertIn('review_due', row)
+
+    def test_a_since_that_cannot_be_read_is_due_for_review_not_guessed(self):
+        self.assertEqual(B._days_blocked('garbage')['review_due'], True)
+        self.assertIsNone(B._days_blocked('garbage')['blocked_days'])
+
     def test_a_streak_that_breaks_starts_again_at_one(self):
         prev = {'not_read': [{'name': 'kooora', 'kind': 'feed', 'state': 'stale'}]}
         h = self.block({}, self.feeds(kooora={'ok': False, 'throttled': True, 'error': 'throttled: 429'}),
@@ -941,13 +993,24 @@ class FeedLayerTests(unittest.TestCase):
         rows = B.parse_feed(xml, {'name': 'kooora', 'host': 'kooora.com'})
         self.assertEqual([r[1] for r in rows], ['خبر كووورة'])
 
-    def test_a_403_is_named_a_throttle_not_an_empty_desk(self):
+    def test_a_403_is_named_blocked_not_a_throttle(self):
+        # Owner 2026-12-09 (parent 10:20): this test used to assert the opposite - a 403 named a throttle - which is
+        # the conflation the owner asked to end. Every measured jitter was a 429; a 403 is a refusal.
         import urllib.error
         err = urllib.error.HTTPError('https://news.google.com/rss', 403, 'Forbidden', {}, None)
         row = B.feed_failure(err)
         self.assertFalse(row['ok'])
+        self.assertFalse(row['throttled'])
+        self.assertTrue(row['blocked'])
+        self.assertEqual(row['status_code'], 403)
+        self.assertIn('blocked', row['error'])
+
+    def test_a_429_is_named_a_throttle_and_not_blocked(self):
+        import urllib.error
+        row = B.feed_failure(urllib.error.HTTPError('https://x/rss', 429, 'Too Many', {}, None))
         self.assertTrue(row['throttled'])
-        self.assertIn('throttled', row['error'])
+        self.assertFalse(row.get('blocked'))
+        self.assertEqual(row['status_code'], 429)
 
     def test_a_real_failure_is_not_called_a_throttle(self):
         row = B.feed_failure(ValueError('boom'))

@@ -429,6 +429,14 @@ def choose_display_minutes(deep, now, floor=None, steps=None, cap=None):
 # not colour the gate. What does colour it is the same feed throttled in this many builds running: that is a
 # block, not a jitter, and the difference has to be visible in the block, not buried.
 THROTTLE_STREAK_RED = 3
+# Owner 2026-12-09 (parent 10:20): a 429 and a 403 are different facts. Every jitter measured this morning was a 429
+# (shorouknews, alarabiya_sport, elwatannews, each back in the next build); the 403 Akamai on alaraby_sport has stood
+# since 8 December. A 429 is `throttled`, a 403 is `blocked`, and neither is the other's word. A blocked feed colours
+# the gate on the same run of builds, and it COUNTS: it carries the days it has been blocked, and past
+# BLOCKED_REVIEW_DAYS it says a person has to decide - drop the desk or change its address - instead of staying
+# "known" for ever.
+BLOCKED_STREAK_RED = 3
+BLOCKED_REVIEW_DAYS = 7
 # Owner 2026-12-09 (parent): the floor and the freshness a strip needs before a quiet desk stops colouring the
 # gate. Both sit outside the measured range on 405 builds (in-window items min 38; newest item age max 54), so
 # they cannot fire on a healthy night and they do fire on a dead one.
@@ -2265,7 +2273,16 @@ def throttled(err):
     eight seconds later. A fetcher that triggers its own throttle every cycle quietly stops seeing the sites,
     so the 403 is named as a throttle in the log instead of looking like a desk with no news.
     """
-    return getattr(err, 'code', None) in (403, 429)
+    return getattr(err, 'code', None) == 429
+
+
+def blocked(err):
+    """Whether a failed fetch was the desk refusing us outright (403), which a second try does not change.
+
+    Owner 2026-12-09 (parent 10:20): this used to be part of `throttled`, so an Akamai block named itself a rate limit
+    and read as weather. It is its own word now, with its own streak and its own age.
+    """
+    return getattr(err, 'code', None) == 403
 
 
 # Owner 2026-12-08 (parent): a feed that fails with an HTTPError gets one more try before it is called down.
@@ -2299,7 +2316,11 @@ def redirect_loop(err):
 def feed_failure(err):
     """The health row for a desk that failed this run, with a throttle named as a throttle."""
     if throttled(err):
-        row = {'ok': False, 'throttled': True, 'error': 'throttled: %s' % (str(err)[:70] or 'rate limited')}
+        row = {'ok': False, 'throttled': True, 'status_code': 429,
+               'error': 'throttled: %s' % (str(err)[:70] or 'rate limited')}
+    elif blocked(err):
+        row = {'ok': False, 'throttled': False, 'blocked': True, 'status_code': 403,
+               'error': 'blocked: %s' % (str(err)[:70] or 'access refused')}
     else:
         row = {'ok': False, 'throttled': False, 'error': '%s: %s' % (type(err).__name__, str(err)[:80])}
     if getattr(err, 'retried', False):
@@ -2990,10 +3011,27 @@ NOT_READ_REASONS = {
     'empty': 'answered with nothing inside the 24h build window',
     'refused': 'the source refuses access and has no address that answers',
     'throttled': 'the source throttled this run',
+    'blocked': 'the source answered 403: it refuses access',
     'fetch': 'the source did not answer',
     'redirect': 'redirect loop: nothing read this cycle',
     'unread': 'declared source was not read and carries no recorded state',
 }
+
+
+def _days_blocked(since, now=None):
+    """How long a refused or blocked desk has been refused, and whether that has run long enough to need a decision.
+
+    Owner 2026-12-09 (parent 10:20): a refusal is not a final state, it is one that counts. Past BLOCKED_REVIEW_DAYS the
+    row says `review_due`, so the desk is either dropped or given a new address instead of staying "known" until the
+    end of the year. `since` is a date or a full stamp; a row with no usable start says so instead of guessing.
+    """
+    try:
+        start = dt.datetime.strptime(str(since)[:10], '%Y-%m-%d').replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return {'blocked_days': None, 'review_due': True}
+    now = now or dt.datetime.now(dt.timezone.utc)
+    days = max(0, (now - start).days)
+    return {'blocked_days': days, 'review_after_days': BLOCKED_REVIEW_DAYS, 'review_due': days >= BLOCKED_REVIEW_DAYS}
 
 
 def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None):
@@ -3067,17 +3105,19 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             return REFUSED_KNOWN_SINCE[name]
         return now.strftime('%Y-%m-%dT%H:%M:%SZ')
 
-    read_rows, known_rows, refused_rows, throttled_rows = [], [], [], []
+    read_rows, known_rows, refused_rows, throttled_rows, blocked_rows = [], [], [], [], []
     for name in published:
         row = feed_health.get(name) or {}
         if row.get('items_display'):
             read_rows.append(name)
             continue
         if name in REFUSED_KNOWN_NAMES:
-            refused_rows.append({'name': name, 'kind': 'feed', 'state': REFUSED_KNOWN_STATE,
-                                 'since': _since(name, REFUSED_KNOWN_STATE),
-                                 'url': REFUSED_KNOWN_URL.get(name),
-                                 'error': REFUSED_KNOWN_REASON.get(name) or 'the source refuses access'})
+            _rr = {'name': name, 'kind': 'feed', 'state': REFUSED_KNOWN_STATE,
+                   'since': _since(name, REFUSED_KNOWN_STATE),
+                   'url': REFUSED_KNOWN_URL.get(name),
+                   'error': REFUSED_KNOWN_REASON.get(name) or 'the source refuses access'}
+            _rr.update(_days_blocked(_rr['since'], now))
+            refused_rows.append(_rr)
             continue
         if not row:
             failed_rows.append({'name': name, 'kind': 'feed', 'state': 'fetch',
@@ -3088,6 +3128,14 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                                 'error': row.get('error') or 'redirect loop: nothing read this cycle'})
             continue
         if not row.get('ok'):
+            if row.get('blocked'):
+                _prev_row = _prev_rows.get(name) or {}
+                _bstreak = (int(_prev_row.get('blocked_streak') or 0) + 1
+                            if _prev_row.get('state') == 'blocked' else 1)
+                blocked_rows.append({'name': name, 'kind': 'feed', 'state': 'blocked',
+                                     'error': row.get('error'), 'since': _since(name, 'blocked'),
+                                     'blocked_streak': _bstreak})
+                continue
             if row.get('throttled'):
                 # the streak is carried in the published block and read back on the next build, the same way
                 # `since` is: the block is the only state this lane keeps between builds.
@@ -3123,6 +3171,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     throttled_feeds = sorted(r['name'] for r in throttled_rows)
     _throttled = len(throttled_rows)
     _throttle_streak_max = max([r['throttle_streak'] for r in throttled_rows] or [0])
+    blocked_feeds = sorted(r['name'] for r in blocked_rows)
+    _blocked = len(blocked_rows)
+    _blocked_streak_max = max([r['blocked_streak'] for r in blocked_rows] or [0])
     # Owner 2026-12-08 (parent): a redirect loop is named in BOTH `redirected` (why the desk is dark) and
     # `failed` (why the gate is red). Naming it only in one of them is what let it read as fine.
     redirect_rows = [_row(n, r, 'redirect') for n, r in sorted(feed_health.items()) if r.get('redirect')]
@@ -3187,12 +3238,14 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     _content_ok = (_in_window >= CONTENT_FLOOR_ITEMS
                    and _newest_age_min is not None
                    and _newest_age_min <= CONTENT_FRESH_MIN)
-    _accounted = ((_read + _refused_known + _empty + _stale + _throttled == _declared)
+    _accounted = ((_read + _refused_known + _empty + _stale + _throttled + _blocked == _declared)
                   and not failed_rows
                   and _unexplained == 0
                   and (_stale == 0 or _content_ok)
                   # a throttle is not a fault until it repeats: see THROTTLE_STREAK_RED
-                  and _throttle_streak_max < THROTTLE_STREAK_RED)
+                  and _throttle_streak_max < THROTTLE_STREAK_RED
+                  # a block is not weather: the same run of builds that reddens a throttle reddens it
+                  and _blocked_streak_max < BLOCKED_STREAK_RED)
     # Owner 2026-12-09 (parent): `ok` false over an empty `failed` is a block that says something is wrong and
     # names nothing, and it froze this lane for two hours: the committed file carried ok:false with failed:[],
     # the served-file contract test asserted ok == not failed, the test step gated the build, and the file that
@@ -3200,6 +3253,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # declared feed that contributed nothing is named here instead, with the state it is in and the reason.
     _failed_feeds = {r['name']: r for r in failed_rows if r['kind'] == 'feed'}
     _throttled_feeds = {r['name']: r for r in throttled_rows}
+    _blocked_feeds = {r['name']: r for r in blocked_rows}
     _known_states = {r['name']: r for r in known_rows + refused_rows}
     not_read_rows = []
     for _name in published:
@@ -3207,6 +3261,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             continue
         if _name in _throttled_feeds:
             _r = dict(_throttled_feeds[_name])
+        elif _name in _blocked_feeds:
+            _r = dict(_blocked_feeds[_name])
         elif _name in _failed_feeds:
             _r = dict(_failed_feeds[_name])
         elif _name in _known_states:
@@ -3216,6 +3272,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         else:
             _r = {'name': _name, 'kind': 'feed', 'state': 'unread'}
         _r['kind'] = 'feed'
+        if _r.get('state') in ('refused', 'blocked'):
+            _r.update(_days_blocked(_r.get('since'), now))
         # a desk in this list must say why it is here, never only that it is absent
         if not str(_r.get('error') or '').strip():
             _r['error'] = NOT_READ_REASONS.get(_r.get('state'), 'no row from this desk reached the strip')
@@ -3229,11 +3287,11 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             'ok': _accounted,
             # Owner 2026-12-09 (parent): a source that is declared and not working, with its reason written down,
             # is a degraded feed rather than a red gate. This says so without moving `ok`.
-            'degraded': (_refused_known + _empty + _stale) > 0,
+            'degraded': (_refused_known + _empty + _stale + _blocked) > 0,
             # Owner 2026-12-09 (parent, 07:00): `degraded: true` alone does not say whether that is a desk asleep
             # or a desk that has refused us for a month. One explicit counter per state, beside the verdict.
             'degraded_counts': {'refused_known': _refused_known, 'empty': _empty, 'stale': _stale,
-                                'throttled': _throttled},
+                                'throttled': _throttled, 'blocked': _blocked},
             # Owner 2026-12-09 (parent): the numbers `stale` is judged against, so a reader can redo the
             # arithmetic instead of trusting a colour.
             'content': {'items_in_window': _in_window,
@@ -3280,6 +3338,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                       # The first is weather, the second is the fault, and a reader must be able to see both.
                       'throttled_now': _throttled, 'throttled_streak': _throttle_streak_max,
                       'throttle_red_at': THROTTLE_STREAK_RED,
+                      'blocked_now': _blocked, 'blocked_streak': _blocked_streak_max,
+                      'blocked_red_at': BLOCKED_STREAK_RED,
                       'redirected': len(redirect_rows)},
             # the known states, named with their reasons: a desk here is accounted for, not working
             'known': known_rows,
@@ -3289,6 +3349,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # fault. `throttle_alert` counted four throttled feeds in one build, which is the weather question
             # again and not what the gate turns on, so it is gone rather than left to mean something else.
             'throttled': throttled_feeds,
+            'blocked': blocked_feeds,
             'carried': sum(1 for it in items if it.get('carried_at')),
             # Owner 2026-12-08 (parent): a feature that silently does nothing looks exactly like a quiet hour.
             # attempted/skipped_no_tool say whether it ran at all, players/numbers/mapped_ar say how much of a
@@ -3492,6 +3553,7 @@ def main(argv):
     failed = sorted(n for n, v in per.items() if not v.get('ok'))
     feeds_failed = sorted(n for n, v in feed_health.items() if not v.get('ok'))
     throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
+    blocked_feeds = sorted(n for n, v in feed_health.items() if v.get('blocked'))
     sources = [{'name': n, 'name_ar': v.get('name_ar') or n, 'url': 'https://t.me/s/%s' % n,
                 'kind': 'telegram',
                 # the row's verdict is the same one the counter states: a page that carried no post is not ok
@@ -3534,7 +3596,7 @@ def main(argv):
                                         if v.get('ok') and not v.get('redirect')),
                       'feeds_failed': feeds_failed,
                       'feeds_redirected': sorted(n for n, v in feed_health.items() if v.get('redirect')),
-                      'throttled': throttled_feeds,
+                      'throttled': throttled_feeds, 'blocked': blocked_feeds,
                       'items': len(items)}}
     print('channels read %d/%d, feeds read %d/%d, items %d, failed %s %s, redirected %s' % (
         log['counts']['channels_read'], len(CHANNELS), log['counts']['feeds_read'], len(FEEDS), len(items),
@@ -3555,11 +3617,11 @@ def main(argv):
     report = {'attempt_utc': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': True,
               'channels_read': log['counts']['channels_read'], 'channels_failed': log['counts']['channels_failed'],
               'feeds_read': log['counts']['feeds_read'], 'feeds_failed': log['counts']['feeds_failed'],
-              'throttled': throttled_feeds, 'items': len(items),
+              'throttled': throttled_feeds, 'blocked': blocked_feeds, 'items': len(items),
               'clips_dropped': sum(clips.values()),
               # a throttle that survived the delay is a different problem from a quiet desk, so it is named in
               # the run report the diagnostics screen reads instead of being absorbed by the carried headlines
-              'reason': ('throttled: %d desks answered 403 in one run even with the delay' % len(throttled_feeds)
+              'reason': ('throttled: %d desks answered 429 in one run even with the delay' % len(throttled_feeds)
                          if len(throttled_feeds) >= 4 else '')}
     try:
         with open(REPORT, 'w', encoding='utf-8') as f:

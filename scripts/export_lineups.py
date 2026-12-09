@@ -26,7 +26,11 @@ ROW_ORD_AR = ('الأول', 'الثاني', 'الثالث', 'الرابع', 'ا�
 
 PLAYER_FIELDS = ('player_id', 'player_id_source', 'name_ar', 'name_ar_source', 'name_latin',
                  'shirt_number', 'position', 'position_ar', 'photo', 'photo_thumb', 'photo_missing',
-                 'photo_fallback', 'name_ar_full', 'name_ar_shortened', 'x', 'y')
+                 'photo_fallback', 'name_ar_full', 'name_ar_shortened', 'x', 'y',
+                 # Owner 2026-12-09 14:35 Cairo (parent): the published file names the line a player stands on,
+                 # so the export carries the same two fields. A field present in one file and absent from the
+                 # other is how two readers come to disagree about the same eleven.
+                 'line', 'line_source')
 
 
 def rows_from_coordinates(starters):

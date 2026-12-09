@@ -38,7 +38,7 @@ jobs:
           set +e
           python3 scripts/stamp_cycle.py
           rc=$?
-          if [ "$rc" -eq 1 ]; then echo "changed=1" >> "$GITHUB_OUTPUT"; else echo "changed=0" >> "$GITHUB_OUTPUT"; fi
+          if [ "$rc" -eq 1 ] || [ "$rc" -eq 2 ]; then echo "changed=1" >> "$GITHUB_OUTPUT"; else echo "changed=0" >> "$GITHUB_OUTPUT"; fi
           if [ -s /tmp/stamp_flags.txt ]; then echo "flags=1" >> "$GITHUB_OUTPUT"; else echo "flags=0" >> "$GITHUB_OUTPUT"; fi
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
       - name: Fail loudly if any stamp is later than the file it names
@@ -73,6 +73,17 @@ jobs:
             sleep $((i * 2))
           done
           echo "could not push after 5 attempts" >&2
+          exit 1
+      - name: Fail if the writer reported a defect instead of a clean run
+        # After the push, not before it: a defect must not cost the stamp. Until this step existed the workflow
+        # could not tell a writer that wrote from one that died - 1 already meant "changed", a crash left the same
+        # 1 behind, and "nothing to commit" exited 0. Measured: run 48374990924 on 2026-12-09 was green on every
+        # step and committed nothing while cycle_stamp.json stayed at 07:35:14Z for eleven hours.
+        # 2 only, not every code above 1: 3 is a lane file whose content moved without its own time, and this
+        # workflow already records that a late producer is not this job failing its own work.
+        if: steps.stamp.outputs.rc == '2'
+        run: |
+          echo "stamp_cycle.py exited 2: it crashed, or a lane it tracks has no file. The stamp was written and pushed before this step, so the lanes that read it keep publishing." >&2
           exit 1
       - name: Report any stamp that was far ahead of its file
         if: steps.stamp.outputs.changed == '1'

@@ -62,7 +62,7 @@ class AMissingLaneFile(unittest.TestCase):
         self.assertIn('ys_lineups.json', out)
         # the run reached the lanes that do have a file, and wrote
         self.assertEqual(doc['lanes']['scores']['last_run_at'], '2026-12-09T08:10:00Z')
-        self.assertEqual(rc, 1, 'a run that changed the file exits 1 so the caller commits')
+        self.assertEqual(rc, 2, 'the file was written and the run still says a lane it tracks has no file')
 
     def test_a_lane_file_that_is_there_is_still_stamped_from_its_own_time(self):
         rc, out, doc = run_stamp_cycle({'ys_lineups.json': {'generated_utc': '2026-12-09T08:05:00Z'},

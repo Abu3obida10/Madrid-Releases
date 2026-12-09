@@ -36,6 +36,7 @@ import re
 import os
 import subprocess
 import sys
+import traceback
 from datetime import datetime, timezone
 
 # Lanes this script may move FORWARD to their file's own time. All four now: main's one-lane-at-a-time
@@ -274,6 +275,7 @@ def main():
         lanes[lane] = {"last_run_at": None, "cadence_min": CADENCE_MIN[lane], "ran_this_cycle": False}
         changed.append("ADD %s (cadence_min %d, no stamp yet)" % (lane, CADENCE_MIN[lane]))
     flags = producer_flags(lanes)
+    missing = []
     for lane, (path, fields) in LANE_FILES.items():
         entry = lanes.get(lane)
         if not isinstance(entry, dict) or entry.get("cadence_min") in (None, 0):
@@ -287,6 +289,7 @@ def main():
             # is supposed to guard. A missing file is not a comparison that can be made: the lane is named and
             # skipped here exactly as the check names it, so the stale entry stays visible and the write still runs.
             print('NO-OWN-FILE | %s | %s does not exist, so its stamp cannot be compared' % (lane, path))
+            missing.append(lane)
             continue
         own, own_field = got
         if own is None:
@@ -389,15 +392,32 @@ def main():
         if flags:
             with open(FLAG_PATH, "w", encoding="utf-8") as fh:
                 fh.write("\n".join(flags) + "\n")
-        return 1
+        return 2 if missing else 1
     if flags:
         for f in flags:
             print("stamp_cycle: STAMP-NOT-MOVED | %s" % f)
         with open(FLAG_PATH, "w", encoding="utf-8") as fh:
             fh.write("\n".join(flags) + "\n")
         return 3
-    return 0
+    return 2 if missing else 0
+
+
+def run_main():
+    """main() with a crash reported as 2.
+
+    A crash used to leave Python's own exit code 1, and 1 already means "the file changed" - so a run whose writer
+    died looked exactly like a run that wrote, and the workflow's `set +e` turned it green. Measured on
+    2026-12-09: cycle-stamp run 48374990924 on cb42576ad reported success with every step green while main() was
+    dying before it wrote, and cycle_stamp.json stayed at 07:35:14Z for eleven hours. The code has to tell the two
+    apart: 0 nothing changed, 1 changed, 2 the writer crashed or a lane has no file, 3 a lane file moved without
+    its own time.
+    """
+    try:
+        return main()
+    except Exception:
+        traceback.print_exc()
+        return 2
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_main())

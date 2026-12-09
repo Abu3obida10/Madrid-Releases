@@ -45,3 +45,46 @@ depend on anyone remembering to look.
 
 It does not retry, and it does not fix the fetch. It makes a dead source read visible in the same place the app's
 health is already read, which is the part that was missing.
+
+## Known files with no writer (2026-12-09)
+
+Owner 2026-12-09 (parent): three files are read as evidence by `scripts/build_match_details_feed.py` and have no
+producer anywhere in this repo. No script writes them, no workflow names them, and `git log` shows one commit each
+(`bf1d9335`, the flattened snapshot) and nothing since. These are not stale in the sense this note usually means - a
+reader that failed and kept its last good file. Nobody has ever refreshed them.
+
+Their age is published: `source_stamps` in `match_details/index.json`, and `checked_at_utc` /
+`read_verified.read_at_utc` on the match documents carry the file's own stamp, not the build time. Measured on the
+served feed at 2026-12-09: `checked_at_utc 2026-12-07T23:31:47Z` and `read_verified.read_at_utc 2026-12-08T01:40:00Z`.
+So the published claim says the true age. What is missing is anything that fails on it.
+
+They are recorded here rather than in `source_read_stale_after_hours`, because a 24-hour limit on a file with no writer
+is a gate that is red forever, and a gate that is always red hides the next red.
+
+| file | readers | writer | age at 2026-12-09 | what its age decides |
+|---|---|---|---|---|
+| `data/fotmob_cited_ids.json` | `build_match_details_feed.py:2778` | none | 2 days (`generated_at 2026-12-07T23:28:43Z`) | `withhold_contradicted_block`: a stats block is withheld when its citation names another match. The class of every cited id comes from this file. |
+| `data/ys_citation_reads.json` | `build_match_details_feed.py:2772`, `tests/test_build_match_details_feed.py` | none | 1 day (`read_at_utc 2026-12-08T01:40:00Z`) | `read_verified` on every ysscores source: this is what turns a url built from an id into a page that was read. |
+| `ys_match_page.json` | `build_match_details_feed.py:2779,2848`, `make_state.py` | none | 4 days (`ingested_at 2026-12-05T12:33:12Z`) | the ysscores match page block (round, venue, referee); published in `source_stamps` of the details index. |
+
+### The writer each one needs
+
+* `ys_match_page.json` and `data/ys_citation_reads.json` both need a page actually read: the first is a match page
+  block, the second is a per-url read result. The details build cannot invent either, so the lane that fetches
+  ysscores pages has to write them, and that is a producer outside this build.
+* `data/fotmob_cited_ids.json` is a class over ids the tree already holds: every cited FotMob id is in
+  `data/fotmob_match_ids.json`. It can be rebuilt inside the build that reads it, so the reader becomes the writer,
+  provided the page behind each id is read rather than the map consulted. If it cannot be rebuilt that way, it has to
+  leave `withhold_contradicted_block` instead of being read forever.
+
+## A key shape that turns "tried and failed" into "never tried"
+
+Owner 2026-12-09 (parent): `data/fotmob_id_fixes.json` carries one record keyed
+`2026-12-04|12:45|h2dd7acbe|h5ec90146` - `h` and eight hex digits per side, a hash of the team pair, where every other
+record uses the `ys:` composite. It is a tombstone: `status no_team_ids`, no id, no evidence, written when the
+resolver could not find the two team ids.
+
+The fixture it belongs to is served (عجمان v يونايتد إف سي, finished, `fotmob_id: null`). A reader that looks the row
+up by its `ys:` composite key does not find the tombstone, so the row reads **never tried** where the truth is
+**tried and failed**. That is a state difference, not a number: it decides whether the next pass spends a read on the
+fixture at all. Until the shapes agree, a record keyed by a hash says nothing about the composite key it mirrors.

@@ -72,7 +72,28 @@ KIND_UNRECORDED = 'unrecorded'
 # Owner 2026-12-09 (parent 09:37): the time came back from canon, not from a live read. Named separately so a
 # reader can tell a time we recovered from the record beside the row from a time a page just stated.
 KIND_CANON_FALLBACK = 'canon_fallback'
-KINDS = (KIND_OWN_READ, KIND_LISTING_READ, KIND_PINNED, KIND_CONFLICTED, KIND_UNRECORDED, KIND_CANON_FALLBACK)
+# Owner 2026-12-09 (parent, 12:27): two more origins, so the field covers every way a served kickoff can be
+# established instead of leaving two of them to borrow a word that means something else.
+#
+# `carried_from_key` - the published time was taken from a key the row already carried: a source wrote that hour at
+# some point and the row has no read of it. `corrected_from_rejected_key` sets it. Until this existed those rows fell
+# into `pinned` through kickoff_source_agreement='corrected', which claims a hand-verified page the row does not have.
+#
+# `no_time` - the row publishes no kickoff at all, so there is no origin to record. Distinct from `unrecorded`, which
+# is a published time with no record behind it. While this was null a reader counting empty cells could not tell
+# "nothing to source" from "a time nobody can source", and the two need different work.
+KIND_CARRIED_FROM_KEY = 'carried_from_key'
+KIND_NO_TIME = 'no_time'
+KINDS = (KIND_OWN_READ, KIND_LISTING_READ, KIND_PINNED, KIND_CONFLICTED, KIND_UNRECORDED,
+         KIND_CANON_FALLBACK, KIND_CARRIED_FROM_KEY, KIND_NO_TIME)
+
+# The four answers a reader asked for, rolled up from the kinds. `read` is a page this row names; `from_record` is a
+# record the row or the lane beside it already carried, not a read of this value; `from_schedule` is the competition's
+# slot table, which may never supply a time; `unknown` is a published time with no record behind it.
+ORIGIN_READ = 'read'
+ORIGIN_FROM_RECORD = 'from_previous_record'
+ORIGIN_FROM_SCHEDULE = 'from_competition_schedule'
+ORIGIN_UNKNOWN = 'unknown'
 
 
 def _utc(s):
@@ -336,12 +357,20 @@ def record_source(rec):
     """
     if rec.get('kickoff_source_kind') == KIND_CANON_FALLBACK:
         return KIND_CANON_FALLBACK
+    # Owner 2026-12-09 (parent, 12:27): before the pin branch, because the adoption path sets
+    # kickoff_source_agreement='corrected' too and used to leave here calling itself `pinned`. A time taken from a key
+    # the row already carried is not a page anyone read for this value.
+    if rec.get('kickoff_policy') == 'corrected_from_rejected_key':
+        rec['kickoff_source_kind'] = KIND_CARRIED_FROM_KEY
+        return KIND_CARRIED_FROM_KEY
     if rec.get('kickoff_policy') == 'pinned' or rec.get('kickoff_source_agreement') == 'corrected':
         rec['kickoff_source_kind'] = KIND_PINNED
         return KIND_PINNED
     if not rec.get('kickoff_utc'):
-        rec['kickoff_source_kind'] = None       # no time to source; kickoff_state says why there is none
-        return None
+        # no time to source; kickoff_state says why there is none, and this word says the field is not unknown but
+        # empty. Owner 2026-12-09 (parent, 12:27).
+        rec['kickoff_source_kind'] = KIND_NO_TIME
+        return KIND_NO_TIME
     # 2026-12-08 (parent 10:45): kickoff_source may not carry prose. Two served rows came in with a sentence in it
     # that described where the time had been checked ("Al Tai official site + ysscores 19378686 + 365scores
     # 4795534"), while the field is the page. The sentence is a note; the field keeps the page the row actually read.
@@ -407,6 +436,10 @@ def source_kind_conflicts(rows):
             continue
         src = r.get('kickoff_source')
         is_url = bool(src) and str(src).strip().lower().startswith('http')
+        if _names_schedule_as_origin(r):
+            out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                        'why': 'a time whose evidence names the competition schedule: the table filters a time, '
+                               'it never supplies one'})
         if kind == KIND_CANON_FALLBACK:
             # Its own branch, not the catch-all below: a canon_fallback row normally carries the last live read's
             # url in kickoff_source, so nothing else here would look at it at all. `canon` is
@@ -438,10 +471,92 @@ def source_kind_conflicts(rows):
         elif kind == KIND_UNRECORDED and is_url:
             out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
                         'why': 'unrecorded carrying a page'})
+        elif kind == KIND_CARRIED_FROM_KEY:
+            # Owner 2026-12-09 (parent, 12:27): a time taken from a key must name that key. A row that says "carried
+            # from a record" and cannot show which record is the same as a row that says nothing.
+            ev = r.get('kickoff_evidence') or {}
+            if not ev.get('key'):
+                out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                            'why': 'carried_from_key with no key naming the record the hour came from'})
+        elif kind == KIND_NO_TIME:
+            if r.get('kickoff_utc'):
+                out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                            'why': 'no_time on a row that publishes a time'})
         elif src and not is_url:
             out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
                         'why': 'kickoff_source is not a page'})
     return out
+
+
+def _names_schedule_as_origin(rec):
+    """True when a row's own evidence says the slot table supplied its time.
+
+    Nothing in the tree sets this: the table is a filter, never a source. It is read rather than assumed so that a path
+    that ever starts taking a time from the table is counted as the defect it is, instead of hiding behind `unrecorded`
+    or a zero nobody recomputed. Owner 2026-12-09 (parent, 12:27).
+    """
+    ev = rec.get('kickoff_evidence') or {}
+    if str(ev.get('source') or '') in ('slot_table', 'competition_schedule'):
+        return True
+    return str(rec.get('kickoff_policy') or '').startswith('adopted_from_schedule')
+
+
+def origin_counts(rows):
+    """How many rows rest on each origin, published beside the file.
+
+    Owner 2026-12-09 (parent, 12:27): "every kickoff says where its time came from, and what is unknown stays
+    unknown". The count travels with the file so a reader sees the four answers without opening a build log:
+
+      read                    - a page this row names (own_read, listing_read, pinned)
+      from_previous_record    - a record already carried beside the row: the canon, or a key a source wrote
+      from_competition_schedule - never. The slot table filters a time, it does not supply one. A non-zero count
+                                here is a defect and also lands in source_kind_conflicts()
+      unknown                 - a published time with no record behind it: the number that has to fall, never a
+                                box to fill by guessing
+      no_time                 - nothing published, so nothing to source
+
+    `key_time_no_row_time` is not an origin: it counts rows whose own key names an hour while the row publishes none.
+    Those are the third state with no guard - the centre's own guard only asks rows that state a time - so the count
+    travels with the file until a guard that catches them exists.
+    """
+    rows = list(rows or [])
+    by = {k: 0 for k in KINDS}
+    other = 0
+    pinned_with_time = 0
+    without_time = 0
+    key_time_no_row_time = 0
+    schedule = 0
+    for r in rows:
+        kind = r.get('kickoff_source_kind')
+        if _names_schedule_as_origin(r):
+            schedule += 1
+        if kind in by:
+            by[kind] += 1
+        else:
+            other += 1
+        if not r.get('kickoff_utc'):
+            without_time += 1
+            _kd, kt = _key_kickoff(r.get('match_key'))
+            if kt:
+                key_time_no_row_time += 1
+        elif kind == KIND_PINNED:
+            pinned_with_time += 1
+    return {
+        'rows': len(rows),
+        ORIGIN_READ: by[KIND_OWN_READ] + by[KIND_LISTING_READ] + pinned_with_time,
+        ORIGIN_FROM_RECORD: by[KIND_CANON_FALLBACK] + by[KIND_CARRIED_FROM_KEY],
+        ORIGIN_FROM_SCHEDULE: schedule,
+        ORIGIN_UNKNOWN: by[KIND_UNRECORDED],
+        'no_time': without_time,
+        'two_reads_disagree': by[KIND_CONFLICTED],
+        'by_kind': by,
+        'unrecognised': other,
+        'key_time_no_row_time': key_time_no_row_time,
+        'rule': ('every row lands in exactly one of read / from_previous_record / from_competition_schedule / '
+                 'unknown, or in no_time when it publishes no kickoff. from_competition_schedule is 0 by rule: the '
+                 'slot table filters a time and never supplies one. no_time counts every row with no published '
+                 'kickoff, so it is the 18 rows that say no_time plus the 5 whose no-time decision is pinned'),
+    }
 
 
 def _key_kickoff(key):
@@ -560,6 +675,12 @@ def apply(rows, slots=None, pins=None, now=None):
             rec['kickoff_evidence'] = pin.get('evidence') or {}
             rec['kickoff_reason_ar'] = pin.get('note_ar')
             rec.pop('kickoff_policy', None)
+            # Owner 2026-12-09 (parent, 12:27): a correction whose own note says no page states the minute - the hour
+            # was the record the row already carried, and the slot table only judged it - may not publish `pinned`,
+            # which reads as a page having settled it. The pin says which record it recovered from; the label follows
+            # the pin and the time does not move. record_source() keeps this word (its first branch).
+            if str(pin.get('recovered_from') or (pin.get('evidence') or {}).get('recovered_from') or '') == 'canon':
+                rec['kickoff_source_kind'] = KIND_CANON_FALLBACK
             _rekey(rec, rec['date'], ko.strftime('%H:%M'))
             counts['corrected'] += 1
     counts['unmatched_pins'] += len([p for p in pins.get('corrections') or [] if id(p) not in matched])

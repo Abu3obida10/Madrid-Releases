@@ -1,6 +1,6 @@
 {
  "schema": "kickoff-pins/2",
- "note": "Fixtures whose kickoff the matcher settled by hand, with the page that settled it. A correction is a time two independent pages state. A not-announced pin is a fixture whose organiser has published no time at all: it publishes none rather than the slot a source invented. When the organiser has published a WINDOW instead of a date, the pin carries `date_window` [first, last] and matches its fixture by the two team ids inside that window, never by the date - matching on a date we are calling unconfirmed would stop matching the moment the reader moved it, and the row would quietly take a source time back. The row then publishes kickoff_date_unknown and the window itself, because the window is the only real information there is. Applied by scripts/kickoff_policy.py on every centre build; the same rows are carried to match_channels through scripts/kickoff_policy.py --write-patch.",
+ "note": "Fixtures whose kickoff the matcher settled by hand, with the page that settled it. A correction is a time two independent pages state. A not-announced pin is a fixture whose organiser has published no time at all: it publishes none rather than the slot a source invented. When the organiser has published a WINDOW instead of a date, the pin carries `date_window` [first, last] and matches its fixture by the two team ids inside that window, never by the date - matching on a date we are calling unconfirmed would stop matching the moment the reader moved it, and the row would quietly take a source time back. The row then publishes kickoff_date_unknown and the window itself, because the window is the only real information there is. Applied by scripts/kickoff_policy.py on every centre build; the same rows are carried to match_channels through scripts/kickoff_policy.py --write-patch. A correction may say `recovered_from: canon` when its own note says no page states the minute: the hour was the record the row already carried and the slot table only judged it. The time does not move; the row publishes kickoff_source_kind canon_fallback instead of pinned, because pinned reads as a page having settled it.",
  "corrections": [
   {
    "home_team_id": 189689,
@@ -199,6 +199,7 @@
    "away_team_id": 101745,
    "date": "2026-12-10",
    "kickoff_utc": "2026-12-10T18:00:00Z",
+   "recovered_from": "canon",
    "note_ar": "الوقت مش متغيّر: 20:00 القاهرة (18:00 UTC). الصف كان منشور 18:00Z لحد 05:06Z، وقراية القايمة اليومية من ysscores كتبت الساعة الخام 20:00 وحفظتها كأنها UTC (الصف من اللي مالهمش raw_clock/clock_zone)، فالقراية 20:00Z اترفضت impossible_slot ومسحت الوقت المقبول. الدليل مش «مصدر تاني قال حاجة تانية» — الدليل إن 20:00 ناقص ساعتين = 18:00، وده بالظبط خانة الدوري المصري في data/kickoff_slots.json (15:00 و18:00 UTC). يعني الغلطة منطقة زمنية مش وقت، والجدول هو اللي بيثبتها. وcanon في match_channels كان شايل 2026-12-10T18:00:00Z أصلاً.",
    "evidence": {
     "source_url": "https://www.ysscores.com/ar/match_date_to?December 10,2026",

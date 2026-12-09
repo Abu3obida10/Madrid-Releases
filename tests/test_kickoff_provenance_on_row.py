@@ -69,7 +69,9 @@ class TheVerdictLandsOnTheRow(unittest.TestCase):
     def test_a_row_with_no_time_says_so(self):
         rec = run(row(kickoff_utc=None))
         self.assertEqual(rec['kickoff_slot_state'], K.SLOT_NO_TIME)
-        self.assertIsNone(rec['kickoff_source_kind'])
+        # Owner 2026-12-09 (parent, 12:27): null read as "a time nobody can source" when it meant "no time to
+        # source". The field now names the second, and `unrecorded` keeps the first.
+        self.assertEqual(rec['kickoff_source_kind'], K.KIND_NO_TIME)
 
 
 class TheTableFiltersAndNeverSupplies(unittest.TestCase):

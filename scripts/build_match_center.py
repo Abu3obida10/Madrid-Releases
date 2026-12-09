@@ -3440,6 +3440,17 @@ def main(argv=None):
              (' - ' + '; '.join('%s %s' % (c['match_key'], c['why']) for c in _src_conflicts[:5]))
              if _src_conflicts else ''))
 
+    # Owner 2026-12-09 (parent, 12:27): every kickoff says where its time came from, and the tally travels with the
+    # file. A count that lives in a build log is a count no reader of the feed can check, and the four answers
+    # (a page this row names / a record it already carried / the competition's schedule / unknown) are the reason
+    # the field exists at all.
+    _origins = kickoff_policy.origin_counts(doc['matches'])
+    doc['kickoff_origins'] = _origins
+    print('kickoff origins: read %d, from a previous record %d, from the schedule %d, unknown %d, no time %d '
+          '(key names an hour: %d)'
+          % (_origins['read'], _origins['from_previous_record'], _origins['from_competition_schedule'],
+             _origins['unknown'], _origins['no_time'], _origins['key_time_no_row_time']))
+
     # Every row carries `followed` and the reason, and the centre stamps the two inputs that decided it. A build
     # that cannot decide them fails here rather than publishing unflagged rows: the flag is part of the contract
     # the app reads, and a row without it would quietly put every competition back on his screen.

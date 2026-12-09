@@ -62,11 +62,14 @@ class TheRowKeepsItsPublishedState(unittest.TestCase):
         _, st = run([row('e|5', None, status_unresolved='no kickoff time')])
         self.assertEqual(st['held_back'], 0)
 
-    def test_the_channel_rule_holds_a_row_too(self):
+    def test_the_channel_rule_fills_the_field_instead_of_holding_the_row(self):
+        """Blocking belongs to a field, not to a row: the lane's name fills the column and the match stays."""
         ch = {'matches': [{'match_key': 'f|6', 'channel': 'بي إن 1'}]}
         doc, st = run([row('f|6', channel_ar=''), row('g|7')], published=[row('f|6'), row('g|7')], channels=ch)
         self.assertEqual(doc['matches'][0]['channel_ar'], 'بي إن 1')
-        self.assertIn(C.EMPTY_CHANNEL, st['rows'][0]['tests'])
+        self.assertEqual(doc['matches'][0]['channel_source'], 'match_channels')
+        self.assertEqual(st['rows'], [], 'no row is held for a channel field')
+        self.assertEqual(st['held_for_a_field'], [])
 
 
 class ARowWithNoPublishedStateIsNotPublished(unittest.TestCase):
@@ -206,7 +209,8 @@ class ALatinChannelNameCostsTheFieldNotTheRow(unittest.TestCase):
         self.assertIsNone(r['channel_ar'])
         self.assertEqual(r['channel_name_unresolved'], 'beIN Xtra 7')
         self.assertEqual(st['cleared'], [{'match_key': 'a|1', 'field': 'channel_ar',
-                                          'value': 'beIN Xtra 7', 'writer': 'satellite'}])
+                                          'value': 'beIN Xtra 7', 'filled_from': 'match_channels',
+                                          'writer': 'satellite'}])
         self.assertEqual(st['held_back'], 0)
 
     def test_a_row_that_says_unresolved_without_the_name_still_fails(self):
@@ -234,8 +238,17 @@ class ALatinChannelNameCostsTheFieldNotTheRow(unittest.TestCase):
         self.assertEqual(st['cleared'][0]['value'], 'beIN Xtra 7')
         doc2, st2 = run([row('a|1', channel_ar=None)], published=None,
                         channels={'matches': [{'match_key': 'a|1', 'channel': 'بي إن 1'}]})
-        self.assertEqual(len(doc2['matches']), 0, 'an Arabic name in the lane is a field to fill, not to clear')
-        self.assertEqual(st2['held_back'], 1)
+        self.assertEqual(len(doc2['matches']), 1, 'a match does not disappear because a channel field was empty')
+        self.assertEqual(doc2['matches'][0]['channel_ar'], 'بي إن 1')
+        self.assertEqual(doc2['matches'][0]['channel_source'], 'match_channels')
+        self.assertEqual(st2['held_back'], 0)
+        self.assertEqual(st2['held_for_a_field'], [])
+
+    def test_the_centre_state_is_left_as_the_centre_wrote_it(self):
+        """The lane having a name does not make the source have announced one."""
+        built = [row('a|1', channel_ar=None, channel_state='not_published_yet')]
+        doc, _ = run(built, published=None, channels={'matches': [{'match_key': 'a|1', 'channel': 'ثمانية 2'}]})
+        self.assertEqual(doc['matches'][0]['channel_state'], 'not_published_yet')
 
 
 if __name__ == '__main__':

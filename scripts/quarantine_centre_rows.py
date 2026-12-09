@@ -82,28 +82,37 @@ def _recount(doc):
 FIELD_ONLY = frozenset((checks.LATIN_CHANNEL, checks.PLATFORM_LABEL))
 
 
-def _clear_the_field(row, row_failures, src, family):
-    """The row with its channel field cleared, when that is all it is missing; None when it is more than a field.
+def _fill_the_field(row, row_failures, src, family):
+    """The row with its channel field filled or marked, when that is all it is missing; None when it is more.
 
-    A Latin channel name in an Arabic field is a field with no value we can publish - not a row to lose. A match
-    that does not appear because its channel name is unresolved is a worse answer than the same match with an empty
-    channel and a note saying why. The row keeps the name it does have, so the gap is stated on the row itself.
+    Blocking belongs to a field, not to a row. A match disappears from the screen and the reader does not conclude
+    "the channel is unknown" - they conclude "this match does not exist". A channel name that our lane holds is a
+    legitimate source for the channel column: the row publishes with it and channel_source names the lane. A name
+    only in Latin letters cannot fill an Arabic field, so that row publishes with the field empty and carries the
+    name it does have in channel_name_unresolved. channel_state is left exactly as the centre wrote it - the lane
+    having a name does not make the source have announced one.
     """
     tests = {f['test'] for f in row_failures}
     if not tests or not tests.issubset(FIELD_ONLY | {checks.EMPTY_CHANNEL}):
         return None
     fixed = copy.deepcopy(row)
-    wanted = str(row.get('channel_ar') or row.get('channel_alt') or '').strip()
-    if not wanted and checks.EMPTY_CHANNEL in tests:
-        # The centre has no name and the channels lane has one that is not Arabic: the row carries that name as the
-        # reason its field is empty. An Arabic name in the registry is a field we can fill, so it stays a hold.
+    if checks.EMPTY_CHANNEL in tests:
         known = str((src.get(row.get('match_key')) or {}).get('channel') or '').strip()
-        if not re.search(r'[A-Za-z]', known):
+        if not known:
             return None
-        wanted = known
-    fixed['channel_ar'] = None
-    fixed['channel_alt'] = None
-    fixed['channel_name_unresolved'] = wanted
+        if re.search(r'[A-Za-z]', known):
+            fixed['channel_ar'] = None
+            fixed['channel_name_unresolved'] = known
+        else:
+            fixed['channel_ar'] = known
+            fixed['channel_name_unresolved'] = None
+        fixed['channel_source'] = 'match_channels'
+    else:
+        wanted = str(row.get('channel_ar') or row.get('channel_alt') or '').strip()
+        fixed['channel_ar'] = None
+        fixed['channel_alt'] = None
+        fixed['channel_name_unresolved'] = wanted
+        fixed['channel_source'] = 'match_channels'
     if checks.row_failures_of(fixed, src, family):
         return None
     return fixed
@@ -131,11 +140,12 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
         if key not in failures:
             kept.append(r)
             continue
-        fixed = _clear_the_field(r, failures[key], src, family)
+        fixed = _fill_the_field(r, failures[key], src, family)
         if fixed is not None:
             kept.append(fixed)
             cleared.append({'match_key': key, 'field': 'channel_ar',
-                            'value': fixed.get('channel_name_unresolved'),
+                            'value': fixed.get('channel_ar') or fixed.get('channel_name_unresolved'),
+                            'filled_from': 'match_channels',
                             'writer': r.get('channel_provenance') or None})
             continue
         prev = prev_rows.get(key)
@@ -155,7 +165,9 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
     rows.sort(key=lambda x: x['match_key'] or '')
     over = [r['match_key'] for r in rows
             if (now - _parse(r['first_seen'])).total_seconds() > MAX_HOURS * 3600]
+    field_only = [r['match_key'] for r in rows if set(r['tests']).issubset(FIELD_ONLY | {checks.EMPTY_CHANNEL})]
     state = {'schema': 1, 'max_rows': MAX_ROWS, 'max_hours': MAX_HOURS, 'cleared': cleared,
+             'held_for_a_field': field_only,
              'held_back': len(rows), 'not_published': sum(1 for r in rows if r['held'] == HELD_UNPUBLISHED),
              'over_budget': len(rows) > MAX_ROWS or bool(over), 'rows_over_hours': over, 'rows': rows}
     return doc, state

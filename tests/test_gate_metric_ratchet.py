@@ -125,3 +125,26 @@ class TheStaleCounterSaysWhenItWasNotComputed(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheBaselineSaysWhatIsATarget(unittest.TestCase):
+
+    def test_a_zero_target_counter_carries_its_target_and_a_normal_one_does_not(self):
+        files = {"live_ticks.json": {"metrics": {"stale_flag_lies": {"count": 10},
+                                                 "in_play_rows": {"count": 3}}},
+                 "match_details/index.json": {"metrics": {"venue_subfield_missing": {"count": 273}}},
+                 "match_scorers.json": {"metrics": {"final_score_missing_before_kickoff": {"count": 28},
+                                                    "final_score_missing": {"count": 1}}}}
+        marked = V.mark_targets(files)
+        self.assertEqual(marked, ["final_score_missing", "stale_flag_lies", "venue_subfield_missing"])
+        self.assertEqual(files["live_ticks.json"]["metrics"]["stale_flag_lies"]["target"], 0)
+        self.assertNotIn("target", files["live_ticks.json"]["metrics"]["in_play_rows"])
+        # a counter that cannot be zero while fixtures are ahead is not a defect target
+        self.assertNotIn("target", files["match_scorers.json"]["metrics"]["final_score_missing_before_kickoff"])
+        # the defect sibling is in DEFECT_METRICS, so it is marked by the same call
+        self.assertEqual(files["match_scorers.json"]["metrics"]["final_score_missing"]["target"], 0)
+
+    def test_the_count_is_left_alone_so_the_ratchet_still_reads_it(self):
+        files = {"f.json": {"metrics": {"stale_flag_lies": {"count": 10}}}}
+        V.mark_targets(files)
+        self.assertEqual(files["f.json"]["metrics"]["stale_flag_lies"]["count"], 10)

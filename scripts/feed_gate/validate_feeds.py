@@ -4048,11 +4048,40 @@ RENAMED_METRICS = {"not_probed": "not_probed_this_cycle"}
 DEFECT_METRICS = frozenset({
     "stale_flag_lies", "stale_not_computed", "finished_but_not_over",
     "live_score_vs_centre", "disputed_score_published",
+    # kickoff has passed and the row carries no final score: the defect counter. Its sibling
+    # final_score_missing_before_kickoff is the rows whose kickoff has not come yet - expected, not a defect, and it
+    # is deliberately not here (owner 2026-12-09, parent 16:11: a target that can never be met discredits the rest).
+    "final_score_missing",
 })
+
+# Counters whose target is zero, written into the baseline with that target beside them so the number cannot be read
+# as an accepted state (owner 2026-12-09, parent 16:10: "دول مش مقبولين، دول عيبين بيتعقّبوا لصفر"). A counter that
+# can never be zero while fixtures are ahead is NOT here: final_score_missing_before_kickoff counts the rows whose
+# kickoff has not come yet, and its own message says "expected, not a defect" - the defect sibling is
+# final_score_missing, which counts the rows whose kickoff has passed with no score. venue_subfield_missing is here by
+# the owner's word but is deliberately not in DEFECT_METRICS: a rise must not stop a publish for a sub-field the
+# screen does not draw.
+TARGET_ZERO = DEFECT_METRICS | {"venue_subfield_missing"}
 
 # The baseline the gate was told to compare against, so a message about it can carry its own date instead of a
 # promise. Set in main() from --baseline.
 BASELINE_PATH = "health/baseline.json"
+
+
+def mark_targets(files):
+    """Write target 0 beside every counter whose target is zero, and say which ones were marked.
+
+    The baseline's word for a number is "accepted", and that word has to be true. A counter whose target is zero is
+    carried because the gate needs a number to compare against, not because the state is accepted, so the file says
+    both things in one place.
+    """
+    marked = []
+    for name, cov in files.items():
+        for m, e in ((cov.get("metrics") or {})).items():
+            if m in TARGET_ZERO and isinstance(e, dict):
+                e["target"] = 0
+                marked.append(m)
+    return sorted(set(marked))
 
 
 def baseline_accepted_at():
@@ -5851,6 +5880,9 @@ def main(argv=None):
                     old = None
             new_files = {n: dict(coverage_of(r), baseline_from_ts=r.get("source_stamp") or "")
                          for n, r in results.items() if r["status"] != "absent"}
+            marked = mark_targets(new_files)
+            if marked:
+                note += "; target 0 (defects tracked to zero, not accepted states): " + ", ".join(marked)
             sup = superseded_of(old, new_files)
             if sup:
                 note += "; " + superseded_note(sup, new_files)

@@ -75,3 +75,11 @@ a dump of the upload, so this is recorded, not fixed here. Sent to the publishin
 `if __name__ == '__main__':` block, so `python3 tests/test_live_kickoff_reconcile.py` called `unittest.main()` before
 the class was defined. Discovery collected it, so the suite was green; a direct run of the file silently skipped it.
 Fixed in `058b81202` by moving the block back to the end of the file.
+
+## A counter compared under its old name, counted as absent under its new one
+
+`validate_feeds.py` renames a baseline metric through `RENAMED_METRICS` (`not_probed` -> `not_probed_this_cycle`)
+before it compares. A reader that lists the run's metric names and the baseline's names raw sees the renamed counter
+as "counted, not compared" and reports one more uncounted metric than there is: measured 2026-12-09, the gate itself
+printed six `metric_no_baseline` lines while a hand-written script printed seven. Any counter that is compared has to
+pass through the same transform the comparison passes through, or the number that comes out is confident and wrong.

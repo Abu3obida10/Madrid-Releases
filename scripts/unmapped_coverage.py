@@ -141,9 +141,15 @@ def classify(row, games, aliases=None, tolerance=NEAR_KICKOFF):
     comp = row.get('competition_ar')
     same = [g2 for g2 in games if same_competition(comp, g2.get('competitionDisplayName'))]
     if not same:
-        out['coverage'] = 'source_does_not_cover'
-        out['coverage_evidence'] = ('no game from %s among the %d in the day listing' % (comp, len(games)))
-        return out
+        # Owner 2026-12-09 (parent 07:32): the nearest game the comparison saw plays in ANOTHER competition, so its
+        # names, its name score and its kickoff are not this fixture's evidence. Publishing them put «أندورا × ريال
+        # مايوركا» beside «الحدود × مصافي الجنوب» and «شتوتجارت × ليل» beside «الشطرة × مصافي الشمال», which invites
+        # the next reader to compare two club names from two different competitions and call the difference a naming
+        # problem. The verdict is the only thing this row can honestly carry.
+        return {'coverage': 'source_does_not_cover',
+                'coverage_evidence': ('no game from %s among the %d in the day listing; the nearest game was in '
+                                      'another competition, so its names and its hour are not recorded on this row'
+                                      % (comp, len(games)))}
     out['coverage'] = 'unclassified'
     out['coverage_evidence'] = ('closest game scores %.2f on both names; %s is in the listing %d time(s) that day, '
                                 'so the competition is covered and this is not a coverage gap'

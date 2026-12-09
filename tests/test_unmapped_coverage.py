@@ -75,6 +75,19 @@ class TestClassify(unittest.TestCase):
                'competition_ar': 'الدوري العراقي الدرجة الأولى'}
         self.assertEqual(U.classify(row, [], aliases={})['coverage'], 'source_does_not_cover')
 
+
+    def test_a_coverage_gap_carries_no_game_from_another_competition(self):
+        # Owner 2026-12-09 (parent 07:32): the row published the nearest game's names, score and hour even when that
+        # game played in another competition, so a reader saw «الحدود × مصافي الجنوب» beside «أندورا × ريال مايوركا»
+        # and was invited to call the difference a naming problem.
+        row = {'home_ar': 'الحدود', 'away_ar': 'مصافي الجنوب', 'kickoff_utc': '2026-12-09T11:00:00+00:00',
+               'competition_ar': 'الدوري العراقي الدرجة الأولى'}
+        games = [game('أندورا', 'ريال مايوركا', '2026-12-09T22:00:00+02:00', 'الدوري الإسباني')]
+        got = U.classify(row, games, aliases={})
+        self.assertEqual(got['coverage'], 'source_does_not_cover')
+        for f in ('source_home_ar', 'source_away_ar', 'name_score', 'kickoff_delta_minutes', 'source_kickoff_utc'):
+            self.assertNotIn(f, got)
+
     def test_the_shipped_evidence_file_loads_and_keys_on_the_pair(self):
         aliases = U.load_aliases()
         self.assertIn(U.key('خيتافي', 'ديسكالديز'), aliases)

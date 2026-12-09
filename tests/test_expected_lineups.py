@@ -236,3 +236,35 @@ class TheConflictIsRecordedOnTheRow(unittest.TestCase):
         self.assertEqual(s[0]['kind'], 'unrecorded')
         self.assertNotIn('url', s[0])
         self.assertEqual(s[0]['value_utc'], '2026-12-09T19:00:00Z')
+
+
+class TestReasonClass(unittest.TestCase):
+    """The published reason comes from the verdict, not from the matcher's sentence.
+
+    Owner 2026-12-09 (parent 07:32): five fixtures in a competition the day listing does not carry were published as
+    `names_disagree_at_kickoff`. The sentence was true of the comparison and false of the world: there were no two
+    names to compare, there was no game.
+    """
+
+    def test_a_coverage_gap_is_published_as_a_coverage_gap(self):
+        self.assertEqual(builder._reason_class('no game at that kickoff with both names matching',
+                                               'source_does_not_cover'), 'source_does_not_cover')
+
+    def test_a_verified_pair_is_published_as_a_name_variant(self):
+        self.assertEqual(builder._reason_class('no game at that kickoff with both names matching', 'name_variant'),
+                         'name_variant_in_listing')
+
+    def test_a_kickoff_disagreement_is_published_as_one(self):
+        self.assertEqual(builder._reason_class('no game at that kickoff with both names matching', 'kickoff_disagrees'),
+                         'kickoff_disagrees_with_listing')
+
+    def test_an_unclassified_row_keeps_the_matchers_own_words(self):
+        self.assertEqual(builder._reason_class('no game at that kickoff with both names matching', 'unclassified'),
+                         'names_disagree_at_kickoff')
+
+    def test_a_row_with_no_verdict_still_gets_a_reason(self):
+        self.assertEqual(builder._reason_class('no game within the listing window'), 'no_game_near_kickoff')
+
+
+if __name__ == '__main__':
+    unittest.main()

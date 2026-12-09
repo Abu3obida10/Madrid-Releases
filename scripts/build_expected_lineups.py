@@ -277,8 +277,24 @@ def load(path):
         return json.load(f)
 
 
-def _reason_class(detail):
-    """A coarse bucket for an unmapped fixture, from the matcher's own words. Published per run."""
+COVERAGE_REASON = {
+    'source_does_not_cover': 'source_does_not_cover',
+    'name_variant': 'name_variant_in_listing',
+    'kickoff_disagrees': 'kickoff_disagrees_with_listing',
+}
+
+
+def _reason_class(detail, coverage=None):
+    """A coarse bucket for an unmapped fixture: the verdict first, the matcher's own words only as a fallback.
+
+    Owner 2026-12-09 (parent 07:32): this read the matcher's sentence alone, so five fixtures in a competition the
+    source does not carry were published as `names_disagree_at_kickoff` - a label that sends the next reader to
+    compare two club names that belong to two different competitions. `unmapped_coverage.classify` already knows
+    which of the three worlds the row is in; the sentence is worth reading only when the verdict is unclassified.
+    """
+    verdict = COVERAGE_REASON.get(str(coverage or ''))
+    if verdict:
+        return verdict
     d = str(detail or '')
     if 'within' in d and 'listing' in d:
         return 'no_game_near_kickoff'
@@ -495,7 +511,7 @@ def main():
             # refused, and it carries the source's own names and kickoff so the row can be checked without the day.
             cov = unmapped_coverage.classify(row, days.get(day) or [], aliases)
             unmapped.append(dict(base, home_ar=row.get('home_ar'), away_ar=row.get('away_ar'),
-                                 reason=unmapped_reason(how, cov), detail=how, **cov))
+                                 reason=_reason_class(how, cov.get('coverage')), detail=how, **cov))
             # The fixture still gets a row. Owner 2026-12-07 (parent): a fixture with no sheet has to say there is no
             # sheet yet; it must never read as "there are no lineups today". A reader that only sees it missing from
             # this file cannot tell the two apart.

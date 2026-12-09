@@ -142,7 +142,7 @@ jobs:
             python3 scripts/build_sources.py || echo "sources: build failed, the published sources.json stands"
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add match_center.json state.json data/score_backfill.json health/commentator_reads.json data/quarantine.json
+            git add match_center.json state.json data/score_backfill.json health/commentator_reads.json data/quarantine.json data/scope_dropped.json
             if [ -e sources.json ]; then git add sources.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"

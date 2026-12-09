@@ -731,12 +731,92 @@ def platform_refusal(entries, value, null, floor=PLATFORM_VALUE_FLOOR):
     return None
 
 
+CENTRE = os.path.join(ROOT, 'match_center.json')
+SCOPE_TABLE = os.path.join(ROOT, 'data', 'competition_alias_table.json')
+FAVORITES = os.path.join(ROOT, 'favorites_fixtures.json')
+SCOPE_DROPPED = os.path.join(ROOT, 'data', 'scope_dropped_channels.json')
+
+
+def scope_filter(rows, centre_keys=None, shown=None, fav_ids=(), path=None, hidden=None):
+    """Delete the channel rows for fixtures outside his 34, with the centre's own exception and no second rule.
+
+    Owner 2026-12-10 (user via parent): the two files are read on the same screen, so a row the centre dropped and
+    this file kept (or the other way round) is worse than the extra bytes. The decision is the centre's: a row the
+    centre still carries is kept whatever its own competition string says, and a row the centre does not carry is
+    kept only when its competition is one his list shows or the fixture is one of his three clubs.
+    """
+    if hidden is None:
+        hidden = set()
+        try:
+            with open(SCOPE_TABLE, encoding='utf-8') as f:
+                _d = json.load(f) or {}
+            _shown = {(n or '').strip() for n in _d.get('followed') or [] if (n or '').strip()}
+            _shown |= {(e.get('centre_string') or '').strip() for e in _d.get('entries') or []
+                       if e.get('render') == 'show'}
+            hidden = {(e.get('centre_string') or '').strip() for e in _d.get('entries') or []
+                      if e.get('render') == 'hide'} - _shown
+        except Exception:                  # noqa: BLE001
+            hidden = set()
+    if shown is None:
+        try:
+            with open(SCOPE_TABLE, encoding='utf-8') as f:
+                _doc = json.load(f) or {}
+            shown = {(n or '').strip() for n in _doc.get('followed') or [] if (n or '').strip()}
+            shown |= {(e.get('centre_string') or '').strip() for e in _doc.get('entries') or []
+                      if e.get('render') == 'show'}
+        except Exception as e:             # noqa: BLE001 - an unreadable table drops nothing
+            print('scope: alias table unreadable (%s) - no channel row is dropped' % e)
+            return rows, []
+    if centre_keys is None:
+        try:
+            with open(CENTRE, encoding='utf-8') as f:
+                centre_keys = {r.get('match_key') for r in (json.load(f) or {}).get('matches') or []}
+        except Exception:                  # noqa: BLE001
+            centre_keys = set()
+    fav_ids = set(fav_ids or ())
+    if not fav_ids:
+        try:
+            with open(FAVORITES, encoding='utf-8') as f:
+                fav_ids = {str(v) for v in ((json.load(f) or {}).get('team_ids') or {}).values() if v}
+        except Exception:                  # noqa: BLE001
+            fav_ids = set()
+    kept, dropped = [], []
+    for row in rows:
+        key = row.get('match_key')
+        comp = (row.get('competition') or row.get('competition_ar') or '').strip()
+        if key in centre_keys or (fav_ids & set(str(key or '').split('|'))):
+            kept.append(row)
+            continue
+        if comp not in hidden:
+            row['scope_unresolved'] = ('this competition string is not in his 34 and the alias table has never '
+                                       'classified it, so the row is kept and flagged (checked %s)' % now())
+            kept.append(row)
+            continue
+        dropped.append({'match_key': key, 'competition': comp, 'reason': 'out_of_scope_34', 'at_utc': now()})
+    if dropped:
+        try:
+            with open(path or SCOPE_DROPPED, 'w', encoding='utf-8') as f:
+                json.dump({'schema': 1, 'generated_at': now(),
+                           'note': ('rows deleted from match_channels.json for being outside his 34 competitions. '
+                                    'A match of Al Ahly, Real Madrid or Manchester United is never in this list.'),
+                           'rows': dropped}, f, ensure_ascii=False, indent=1)
+        except OSError as e:
+            print('scope: could not record the dropped rows (%s)' % e)
+    return kept, dropped
+
+
 def main():
     write = '--write' in sys.argv
     only = sys.argv[sys.argv.index('--match') + 1] if '--match' in sys.argv else None
     show_disputed = '--disputed' in sys.argv
     doc = json.load(open(MC, encoding='utf-8'))
     rows = doc['matches']
+    # the ceiling, applied to the rows this lane holds before anything is merged or written
+    rows, _scope_dropped = scope_filter(rows)
+    if _scope_dropped:
+        print('out of scope: %d row(s) deleted from match_channels.json (outside his 34, not one of his three clubs)'
+              % len(_scope_dropped))
+    doc['matches'] = rows
     ids = channel_ids()
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

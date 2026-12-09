@@ -1589,20 +1589,32 @@ SCOPE_DROPPED_FILE = os.path.join(ROOT, 'data', 'scope_dropped.json')
 
 
 def load_scope(table_path=None, favorites_path=None):
-    """(shown, favourite ids): the competition strings his list shows, and the three clubs that show anywhere.
+    """(in_scope, hidden, favourite ids): his 34 by name, the strings the table marks hidden, his three clubs.
 
-    Owner 2026-12-10 (user via parent): the 34 competitions are the ceiling. A match of Al Ahly, Real Madrid or
-    Manchester United is the one exception and is shown in any competition. The scope is read from the alias table
-    that already carries his list, never guessed: an unreadable table drops nothing, because a broken read is not an
-    instruction to delete rows.
+    Owner 2026-12-10 (user via parent): the 34 competitions are the ceiling. The alias table is the classifier, and
+    only an explicit `render: hide` puts a string outside: a string the table has never classified is a question,
+    not a verdict, and this function never turns silence into a deletion. `followed` is read as well as the entries,
+    because a competition named in his own list is inside the ceiling whatever the table's index happens to cover.
     """
-    shown = None
+    in_scope, hidden = set(), set()
     try:
         with open(table_path or SCOPE_TABLE, encoding='utf-8') as f:
-            entries = (json.load(f) or {}).get('entries') or []
-        shown = {(e.get('centre_string') or '').strip() for e in entries if e.get('render') == 'show'}
+            doc = json.load(f) or {}
+        for name in doc.get('followed') or []:
+            if (name or '').strip():
+                in_scope.add(name.strip())
+        for e in doc.get('entries') or []:
+            name = (e.get('centre_string') or '').strip()
+            if not name:
+                continue
+            if e.get('render') == 'show':
+                in_scope.add(name)
+            elif e.get('render') == 'hide':
+                hidden.add(name)
     except Exception as e:                 # noqa: BLE001 - an unreadable scope table drops no row
         print('scope: alias table unreadable (%s) - no row is dropped for being out of scope' % e)
+        return None, set(), set()
+    hidden -= in_scope                     # a name in his own list is never hidden by the index
     fav_ids = set()
     try:
         with open(favorites_path or FAVORITES_FILE, encoding='utf-8') as f:
@@ -1611,7 +1623,7 @@ def load_scope(table_path=None, favorites_path=None):
                     fav_ids.add(str(v))
     except Exception:                      # noqa: BLE001 - no favourites file, no exception to apply
         pass
-    return shown, fav_ids
+    return in_scope, hidden, fav_ids
 
 
 def is_favourite(rec, fav_ids):
@@ -1625,19 +1637,31 @@ def is_favourite(rec, fav_ids):
     return bool(fav_ids & set(str(rec.get('match_key') or '').split('|')))
 
 
-def drop_out_of_scope(rows, shown, fav_ids):
-    """Remove the rows outside his 34, except his three clubs. Returns (kept, dropped records)."""
-    if shown is None:
-        return rows, []
-    kept, dropped = [], []
+def drop_out_of_scope(rows, in_scope, fav_ids, hidden=()):
+    """Remove the rows outside his 34. Returns (kept, dropped records, unknown strings).
+
+    A row is deleted only when its competition is explicitly hidden and is not one of his clubs' matches. A string
+    the table has never classified is KEPT and returned in the third value, so the run can say out loud what it
+    could not decide instead of deleting it: silence is not a verdict.
+    """
+    if in_scope is None:
+        return rows, [], []
+    hidden = set(hidden or ())
+    kept, dropped, unknown = [], [], set()
     for rec in rows:
         comp = (rec.get('competition_ar') or rec.get('competition') or '').strip()
-        if comp in shown or is_favourite(rec, fav_ids):
+        if comp in in_scope or is_favourite(rec, fav_ids):
             kept.append(rec)
             continue
-        dropped.append({'match_key': rec.get('match_key'), 'competition_ar': comp,
-                        'reason': 'out_of_scope_34', 'at_utc': now_utc()})
-    return kept, dropped
+        if comp in hidden:
+            dropped.append({'match_key': rec.get('match_key'), 'competition_ar': comp,
+                            'reason': 'out_of_scope_34', 'at_utc': now_utc()})
+            continue
+        unknown.add(comp)
+        rec['scope_unresolved'] = ('this competition string is not in his 34 and the alias table has never classified '
+                                   'it, so the row is kept and flagged rather than deleted (checked %s)' % now_utc())
+        kept.append(rec)
+    return kept, dropped, sorted(unknown)
 
 
 def guard_rows(out, prev_rows, merged=(), held=(), out_of_scope=()):
@@ -3011,11 +3035,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # the live lane is where the fixtures outside his 34 came from, so the scope
     # is applied here, before a row is built out of them. The drop after the rows are assembled still runs: this is
     # the fence that stops the source, that one is the record of what was deleted.
-    _shown, _fav = load_scope()
-    if _shown is not None:
+    _in_scope, _hidden, _fav = load_scope()
+    if _in_scope is not None:
         _before = len(live_rows)
         live_rows = [lv for lv in live_rows
-                     if (lv.get('competition_ar') or lv.get('competition') or '').strip() in _shown
+                     if (lv.get('competition_ar') or lv.get('competition') or '').strip() not in _hidden
                      or is_favourite(lv, _fav)]
         if _before != len(live_rows):
             print('scope: %d live row(s) never entered the build (outside his 34, not one of his three clubs)'
@@ -3317,8 +3341,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     held_keys = [h['match_key'] for h in held if not any(r.get('match_key') == h['match_key'] for r in usable)]
     out = usable
 
-    shown, fav_ids = load_scope()
-    out, scope_dropped = drop_out_of_scope(out, shown, fav_ids)
+    in_scope, hidden, fav_ids = load_scope()
+    out, scope_dropped, scope_unknown = drop_out_of_scope(out, in_scope, fav_ids, hidden)
+    if scope_unknown:
+        print('scope: %d competition string(s) the table has never classified - kept, not deleted: %s'
+              % (len(scope_unknown), '; '.join(scope_unknown)))
     # the floor every guard compares against is the published rows that are still in scope: a row deleted for being
     # outside his 34 cannot be a field that "went backwards", or the drop could never publish
     dropped_keys = {d['match_key'] for d in scope_dropped}

@@ -1,955 +1,971 @@
 {
-  "schema": "competition-alias-table/5",
-  "purpose": "Maps every competition string in the served match_center to one of the user's 34 followed competitions, or marks it unknown. Unknown strings are hidden on screen but retained here.",
-  "rules": [
-    "Exact match only. Never substring or contains: 'الدوري الإنجليزي' is a prefix of 'الدوري الإنجليزي | الدرجة الأولى', and 'كأس العالم' is a prefix of 'كأس العالم تحت 17'.",
-    "One centre string maps to at most one of the 34.",
-    "Anything not in his 34 and not one of his clubs is hidden on screen (his words: «ما تحطلناش الدوريات مش بنتابعها», «ما تضيفش حد تاني بره القيم اللي احنا حددناها»). It stays in this table with its row count so it can be classified later.",
-    "الدوري المصري is his «دوري ORA»: he said «هو اسمه ايوة الدوري المصري» (2026-12-07), so the centre's الدوري المصري string maps to his دوري ORA entry by exact string and renders show. The card keeps HIS wording «دوري ORA» as the display name even though the source string is الدوري المصري. Do not \"correct\" it back, and do not add the source spelling as a second followed competition.",
-    "Multi-spelling cases are aliases of one competition, not extra competitions.",
-    "دوري الدرجة الأولى الإنجليزي owns both centre strings ('دوري الدرجة الأولى الإنجليزي', 'الدوري الإنجليزي | الدرجة الأولى'); and both resolve to the name the feed and the centre print.",
-    "A competition not in his 34 is never mapped onto one, however plausible.",
-    "The club rules sit in follow_filter_clubs.json and run in this order: favourite, then this table, then followed club, then hide. A favourite shows in any competition; a followed club only rescues a row whose competition this table hides. A club whose league is on his list is never a followed club.",
-    "Two centre strings that are the same competition are joined by `same_competition_as` on the shorter one, and the field names the entry that carries the evidence. The pair shares identity, so a channel one name carries is evidence for the other. `same_competition_as` never changes `maps_to` or `render`: joining two names does not put a league on his list.",
-    "A competition string is compared folded - hamza forms to alef, alef maqsura to ya, taa marbuta to ha, diacritics and tatweel dropped - and with a trailing round or stage suffix dropped, so 'X - دور الـ 32' is X. Folding is still an exact compare of folded strings, never a substring. `fold_resolutions` records, for every string this table has been shown, what it resolved to and how; an entry that maps to null keeps hiding its string whatever the fold says."
-  ],
-  "followed": [
-    "الدوري الإنجليزي",
-    "الدوري الإسباني",
-    "الدوري الإيطالي",
-    "دوري أبطال أوروبا",
-    "دوري ORA",
-    "كأس عاصمة مصر",
-    "كأس السوبر الإسباني",
-    "الدوري الألماني",
-    "الدوري الفرنسي",
-    "الدوري الأوروبي",
-    "دوري المؤتمر الأوروبي",
-    "كأس السوبر السعودي",
-    "دوري روشن السعودي",
-    "كأس خادم الحرمين الشريفين",
-    "دوري أبطال أفريقيا",
-    "كأس الكونفيدرالية",
-    "دوري أبطال آسيا للنخبة",
-    "دوري أبطال آسيا 2",
-    "كأس الاتحاد الإنجليزي",
-    "كأس الرابطة الإنجليزية",
-    "كأس ملك إسبانيا",
-    "كأس إيطاليا",
-    "كأس ألمانيا",
-    "كأس مصر",
-    "المباريات الودية للأندية",
-    "كأس آسيا",
-    "دوري الأمم الأوروبية",
-    "تصفيات كأس أمم أفريقيا",
-    "مباراة ودية",
-    "كأس العالم",
-    "كأس السوبر الإيطالي",
-    "دوري الدرجة الأولى الإنجليزي",
-    "كأس العالم تحت 17 سنة",
-    "كأس الرابطة المصرية"
-  ],
-  "entries": [
-    {
-      "centre_string": "البطولة المغربية الاحترافية إنوي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 4,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري الألماني",
-      "maps_to": "الدوري الألماني",
-      "rule": "exact",
-      "render": "show",
-      "rows": 21
-    },
-    {
-      "centre_string": "الدوري الأمريكي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري الأمريكي لكرة القدم",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 4,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري الإسباني",
-      "maps_to": "الدوري الإسباني",
-      "rule": "exact",
-      "render": "show",
-      "rows": 33
-    },
-    {
-      "centre_string": "الدوري الإسكتلندي الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 11,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري الإماراتي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 9,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري الإنجليزي",
-      "maps_to": "الدوري الإنجليزي",
-      "rule": "exact",
-      "render": "show",
-      "rows": 42
-    },
-    {
-      "centre_string": "الدوري الإنجليزي | الدرجة الأولى",
-      "maps_to": "دوري الدرجة الأولى الإنجليزي",
-      "rule": "exact",
-      "render": "show",
-      "rows": 12
-    },
-    {
-      "centre_string": "الدوري الإيطالي",
-      "maps_to": "الدوري الإيطالي",
-      "rule": "exact",
-      "render": "show",
-      "rows": 26
-    },
-    {
-      "centre_string": "الدوري البحريني",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 2,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري البرازيلي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري البرتغالي",
-      "maps_to": null,
-      "rule": "alias_of",
-      "render": "hide",
-      "rows": 5,
-      "note": "same competition under a shorter name, joined on 2026-12-07 because the evidence is in the centre itself: the 30 November and 6 December fixtures are filed under this string and carry no channel, while this league's other dates carry منصة شاشا under الدوري البرتغالي الممتاز. Both names stay hidden: this league is not one of his 34.",
-      "same_competition_as": "الدوري البرتغالي الممتاز",
-      "joined_at": "2026-12-07"
-    },
-    {
-      "centre_string": "الدوري البرتغالي الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 14,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs",
-      "aliases": [
-        "الدوري البرتغالي"
-      ]
-    },
-    {
-      "centre_string": "الدوري البولندي الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 10,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري التركي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 9,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري التركي الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 10,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري السعودي",
-      "maps_to": "دوري روشن السعودي",
-      "rule": "exact",
-      "render": "show",
-      "rows": 21
-    },
-    {
-      "centre_string": "الدوري السوداني الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 5,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري السويسري",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 9,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري العراقي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 18,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري العراقي الدرجة الأولى",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 10,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري الفرنسي",
-      "maps_to": "الدوري الفرنسي",
-      "rule": "exact",
-      "render": "show",
-      "rows": 21
-    },
-    {
-      "centre_string": "الدوري القطري",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 5,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري الكرواتي الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 6,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري الكويتي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 15,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري المصري",
-      "maps_to": "دوري ORA",
-      "rule": "exact",
-      "render": "show",
-      "rows": 38,
-      "note": "resolved 2026-12-07: the user confirmed «دوري ORA» is the Egyptian league (his words: «هو اسمه ايوة الدوري المصري»). Exact string, renders as his name دوري ORA. Not a pending rule any more: a future rename of the centre string now fails to unclassified instead of riding on a pending exception.",
-      "display_name_ar": "دوري ORA"
-    },
-    {
-      "centre_string": "الدوري المغربي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 12,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري النرويجي الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 10,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري النمساوي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 12,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري الهولندي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 22,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الدوري اليوناني",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 10,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الرابطة التونسية المحترفة",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 9,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الرابطة الجزائرية المحترفة لكرة القدم",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "الرابطة المحترفة الجزائرية الأولى",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 7,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "دوري أبطال آسيا 2",
-      "maps_to": "دوري أبطال آسيا 2",
-      "rule": "exact",
-      "render": "show",
-      "rows": 16
-    },
-    {
-      "centre_string": "دوري أبطال آسيا للنخبة",
-      "maps_to": "دوري أبطال آسيا للنخبة",
-      "rule": "exact",
-      "render": "show",
-      "rows": 16
-    },
-    {
-      "centre_string": "دوري أبطال أفريقيا",
-      "maps_to": "دوري أبطال أفريقيا",
-      "rule": "exact",
-      "render": "show",
-      "rows": 11
-    },
-    {
-      "centre_string": "دوري أبطال أوروبا",
-      "maps_to": "دوري أبطال أوروبا",
-      "rule": "exact",
-      "render": "show",
-      "rows": 21
-    },
-    {
-      "centre_string": "دوري أبطال الخليج",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 6,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "دوري الدرجة الأولى الإنجليزي",
-      "maps_to": "دوري الدرجة الأولى الإنجليزي",
-      "rule": "exact",
-      "render": "show",
-      "rows": 36
-    },
-    {
-      "centre_string": "دوري الدرجة الأولى السعودي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 21,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "دوري الدرجة الثانية المصري",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 20,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "دوري السوبر الدنماركي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "دوري جنوب إفريقيا الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 3,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "كأس ألمانيا",
-      "maps_to": "كأس ألمانيا",
-      "rule": "exact",
-      "render": "show",
-      "rows": 8
-    },
-    {
-      "centre_string": "كأس إيطاليا",
-      "maps_to": "كأس إيطاليا",
-      "rule": "exact",
-      "render": "show",
-      "rows": 4
-    },
-    {
-      "centre_string": "كأس الأرجنتين",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "كأس الإنتركونتيننتال للأندية",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "كأس الاتحاد الإنجليزي",
-      "maps_to": "كأس الاتحاد الإنجليزي",
-      "rule": "exact",
-      "render": "show",
-      "rows": 20
-    },
-    {
-      "centre_string": "كأس البرازيل",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "كأس الرابطة المصرية",
-      "maps_to": "كأس الرابطة المصرية",
-      "rule": "exact",
-      "render": "show",
-      "rows": 9
-    },
-    {
-      "centre_string": "كأس السوبر الإماراتي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
-    },
-    {
-      "centre_string": "كأس العالم تحت 17",
-      "maps_to": "كأس العالم تحت 17 سنة",
-      "rule": "exact",
-      "render": "show",
-      "rows": 1
-    },
-    {
-      "centre_string": "كأس العالم تحت 17 سنة",
-      "maps_to": "كأس العالم تحت 17 سنة",
-      "rule": "exact",
-      "render": "show",
-      "rows": 29
-    },
-    {
-      "centre_string": "كأس الكونفدرالية الإفريقية",
-      "maps_to": "كأس الكونفيدرالية",
-      "rule": "exact",
-      "render": "show",
-      "rows": 3
-    },
-    {
-      "centre_string": "كأس الكونفيدرالية",
-      "maps_to": "كأس الكونفيدرالية",
-      "rule": "exact",
-      "render": "show",
-      "rows": 14
-    },
-    {
-      "centre_string": "كأس ملك إسبانيا",
-      "maps_to": "كأس ملك إسبانيا",
-      "rule": "exact",
-      "render": "show",
-      "rows": 34
-    },
-    {
-      "centre_string": "كأس الكونفدرالية",
-      "maps_to": "كأس الكونفيدرالية",
-      "rule": "spelling",
-      "render": "show",
-      "rows": 0,
-      "note": "Owner 2026-12-08 (parent): the same competition with the د dropped, which is how his own list and one source spell it. Folding cannot bridge a letter that is present in one spelling and absent in the other, so it is written down here instead of guessed at."
-    },
-    {
-      "centre_string": "الدوري الأوروبي",
-      "maps_to": "الدوري الأوروبي",
-      "rule": "on_his_list",
-      "render": "show",
-      "rows": 18,
-      "note": "resolved by exact on his list"
-    },
-    {
-      "centre_string": "دوري المؤتمر الأوروبي",
-      "maps_to": "دوري المؤتمر الأوروبي",
-      "rule": "on_his_list",
-      "render": "show",
-      "rows": 18,
-      "note": "resolved by exact on his list"
-    },
-    {
-      "centre_string": "الدوري السوري الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 14,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "الدوري الليبي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 13,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "الدوري الياباني الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 10,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "الدوري البلجيكي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 9,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "دوري الدرجة الأولى التشيكي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 8,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "الدوري البحريني الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 6,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "الدوري الأردني للمحترفين",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 5,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "دوري المحترفين العماني",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 4,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "الدوري الإيراني",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 3,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "الدوري المكسيكي الممتاز",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 2,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "كأس السوبر العراقي",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 2,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "دوري الدرجة الأولى الأرجنتيني",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    },
-    {
-      "centre_string": "كأس الرابطة الإنجليزية",
-      "maps_to": "كأس الرابطة الإنجليزية",
-      "rule": "on_his_list",
-      "render": "show",
-      "rows": 1,
-      "note": "resolved by exact on his list"
-    },
-    {
-      "centre_string": "كأس قطر",
-      "maps_to": null,
-      "rule": "unknown",
-      "render": "hide",
-      "rows": 1,
-      "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
-    }
-  ],
-  "counts": {
-    "centre_strings": 58,
-    "show": 22,
-    "hide": 36,
-    "rows_show": 340,
-    "rows_hide": 155
+ "schema": "competition-alias-table/5",
+ "purpose": "Maps every competition string in the served match_center to one of the user's 34 followed competitions, or marks it unknown. Unknown strings are hidden on screen but retained here.",
+ "rules": [
+  "Exact match only. Never substring or contains: 'الدوري الإنجليزي' is a prefix of 'الدوري الإنجليزي | الدرجة الأولى', and 'كأس العالم' is a prefix of 'كأس العالم تحت 17'.",
+  "One centre string maps to at most one of the 34.",
+  "Anything not in his 34 and not one of his clubs is hidden on screen (his words: «ما تحطلناش الدوريات مش بنتابعها», «ما تضيفش حد تاني بره القيم اللي احنا حددناها»). It stays in this table with its row count so it can be classified later.",
+  "الدوري المصري is his «دوري ORA»: he said «هو اسمه ايوة الدوري المصري» (2026-12-07), so the centre's الدوري المصري string maps to his دوري ORA entry by exact string and renders show. The card keeps HIS wording «دوري ORA» as the display name even though the source string is الدوري المصري. Do not \"correct\" it back, and do not add the source spelling as a second followed competition.",
+  "Multi-spelling cases are aliases of one competition, not extra competitions.",
+  "دوري الدرجة الأولى الإنجليزي owns both centre strings ('دوري الدرجة الأولى الإنجليزي', 'الدوري الإنجليزي | الدرجة الأولى'); and both resolve to the name the feed and the centre print.",
+  "A competition not in his 34 is never mapped onto one, however plausible.",
+  "The club rules sit in follow_filter_clubs.json and run in this order: favourite, then this table, then followed club, then hide. A favourite shows in any competition; a followed club only rescues a row whose competition this table hides. A club whose league is on his list is never a followed club.",
+  "Two centre strings that are the same competition are joined by `same_competition_as` on the shorter one, and the field names the entry that carries the evidence. The pair shares identity, so a channel one name carries is evidence for the other. `same_competition_as` never changes `maps_to` or `render`: joining two names does not put a league on his list.",
+  "A competition string is compared folded - hamza forms to alef, alef maqsura to ya, taa marbuta to ha, diacritics and tatweel dropped - and with a trailing round or stage suffix dropped, so 'X - دور الـ 32' is X. Folding is still an exact compare of folded strings, never a substring. `fold_resolutions` records, for every string this table has been shown, what it resolved to and how; an entry that maps to null keeps hiding its string whatever the fold says."
+ ],
+ "followed": [
+  "الدوري الإنجليزي",
+  "الدوري الإسباني",
+  "الدوري الإيطالي",
+  "دوري أبطال أوروبا",
+  "دوري ORA",
+  "كأس عاصمة مصر",
+  "كأس السوبر الإسباني",
+  "الدوري الألماني",
+  "الدوري الفرنسي",
+  "الدوري الأوروبي",
+  "دوري المؤتمر الأوروبي",
+  "كأس السوبر السعودي",
+  "دوري روشن السعودي",
+  "كأس خادم الحرمين الشريفين",
+  "دوري أبطال أفريقيا",
+  "كأس الكونفيدرالية",
+  "دوري أبطال آسيا للنخبة",
+  "دوري أبطال آسيا 2",
+  "كأس الاتحاد الإنجليزي",
+  "كأس الرابطة الإنجليزية",
+  "كأس ملك إسبانيا",
+  "كأس إيطاليا",
+  "كأس ألمانيا",
+  "كأس مصر",
+  "المباريات الودية للأندية",
+  "كأس آسيا",
+  "دوري الأمم الأوروبية",
+  "تصفيات كأس أمم أفريقيا",
+  "مباراة ودية",
+  "كأس العالم",
+  "كأس السوبر الإيطالي",
+  "دوري الدرجة الأولى الإنجليزي",
+  "كأس العالم تحت 17 سنة",
+  "كأس الرابطة المصرية"
+ ],
+ "entries": [
+  {
+   "centre_string": "البطولة المغربية الاحترافية إنوي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 4,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
   },
-  "generated_from": {
-    "centre_sha": "d475c41812be",
-    "centre_rows": 495
+  {
+   "centre_string": "الدوري الألماني",
+   "maps_to": "الدوري الألماني",
+   "rule": "exact",
+   "render": "show",
+   "rows": 21
   },
-  "resolved_questions": [
-    {
-      "question": "Is «دوري ORA» the Egyptian league under its sponsor name?",
-      "asked": "2026-12-07",
-      "answer": "yes — «هو اسمه ايوة الدوري المصري»",
-      "effect": "centre string الدوري المصري -> دوري ORA, rule pending_user -> exact, render stays show, display name is his wording",
-      "row_effect": "none: those rows were already showing, so counts stay 340 shown / 155 hidden / 0 unclassified; by_reason moves 27 rows from pending_user to exact",
-      "display_note": "the card says دوري ORA because that is what he calls it, even though the source says الدوري المصري"
-    }
-  ],
-  "note_on_clubs": "this table decides competitions only. Clubs are in follow_filter_clubs.json, split into favourites and followed clubs, and are never listed here.",
-  "fold_resolutions": {
-    "الدوري الإنجليزي": {
-      "maps_to": "الدوري الإنجليزي",
-      "by": "exact entry"
-    },
-    "الدوري المصري": {
-      "maps_to": "دوري ORA",
-      "by": "exact entry"
-    },
-    "دوري الدرجة الأولى الإنجليزي": {
-      "maps_to": "دوري الدرجة الأولى الإنجليزي",
-      "by": "exact entry"
-    },
-    "كأس ملك إسبانيا": {
-      "maps_to": "كأس ملك إسبانيا",
-      "by": "exact entry"
-    },
-    "الدوري الإسباني": {
-      "maps_to": "الدوري الإسباني",
-      "by": "exact entry"
-    },
-    "كأس العالم تحت 17 سنة": {
-      "maps_to": "كأس العالم تحت 17 سنة",
-      "by": "exact entry"
-    },
-    "الدوري الإيطالي": {
-      "maps_to": "الدوري الإيطالي",
-      "by": "exact entry"
-    },
-    "الدوري الهولندي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري الألماني": {
-      "maps_to": "الدوري الألماني",
-      "by": "exact entry"
-    },
-    "الدوري السعودي": {
-      "maps_to": "دوري روشن السعودي",
-      "by": "exact entry"
-    },
-    "الدوري الفرنسي": {
-      "maps_to": "الدوري الفرنسي",
-      "by": "exact entry"
-    },
-    "دوري أبطال أوروبا": {
-      "maps_to": "دوري أبطال أوروبا",
-      "by": "exact entry"
-    },
-    "دوري الدرجة الأولى السعودي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "دوري الدرجة الثانية المصري": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس الاتحاد الإنجليزي": {
-      "maps_to": "كأس الاتحاد الإنجليزي",
-      "by": "exact entry"
-    },
-    "الدوري الأوروبي": {
-      "maps_to": "الدوري الأوروبي",
-      "by": "exact entry"
-    },
-    "الدوري العراقي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "دوري المؤتمر الأوروبي": {
-      "maps_to": "دوري المؤتمر الأوروبي",
-      "by": "exact entry"
-    },
-    "دوري أبطال آسيا 2": {
-      "maps_to": "دوري أبطال آسيا 2",
-      "by": "exact entry"
-    },
-    "دوري أبطال آسيا للنخبة": {
-      "maps_to": "دوري أبطال آسيا للنخبة",
-      "by": "exact entry"
-    },
-    "الدوري الكويتي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري البرتغالي الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري السوري الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس الكونفيدرالية": {
-      "maps_to": "كأس الكونفيدرالية",
-      "by": "exact entry"
-    },
-    "الدوري الليبي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري المغربي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري النمساوي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري الإسكتلندي الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "دوري أبطال أفريقيا": {
-      "maps_to": "دوري أبطال أفريقيا",
-      "by": "exact entry"
-    },
-    "الدوري البولندي الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري التركي الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري العراقي الدرجة الأولى": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري النرويجي الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري الياباني الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري اليوناني": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري الإماراتي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري البلجيكي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري التركي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري السويسري": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الرابطة التونسية المحترفة": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس الرابطة المصرية": {
-      "maps_to": "كأس الرابطة المصرية",
-      "by": "exact entry"
-    },
-    "دوري الدرجة الأولى التشيكي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس ألمانيا": {
-      "maps_to": "كأس ألمانيا",
-      "by": "exact entry"
-    },
-    "الرابطة المحترفة الجزائرية الأولى": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري البحريني الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري الكرواتي الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "دوري أبطال الخليج": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري الأردني للمحترفين": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري البرتغالي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري السوداني الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري القطري": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "البطولة المغربية الاحترافية إنوي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري الأمريكي لكرة القدم": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "دوري المحترفين العماني": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس إيطاليا": {
-      "maps_to": "كأس إيطاليا",
-      "by": "exact entry"
-    },
-    "الدوري الإيراني": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "دوري جنوب إفريقيا الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس الكونفدرالية الإفريقية": {
-      "maps_to": "كأس الكونفيدرالية",
-      "by": "exact entry"
-    },
-    "الدوري البحريني": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري المكسيكي الممتاز": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس السوبر العراقي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري الأمريكي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الدوري البرازيلي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "الرابطة الجزائرية المحترفة لكرة القدم": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "دوري الدرجة الأولى الأرجنتيني": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "دوري السوبر الدنماركي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس الأرجنتين": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس الإنتركونتيننتال للأندية": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس البرازيل": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس الرابطة الإنجليزية": {
-      "maps_to": "كأس الرابطة الإنجليزية",
-      "by": "exact entry"
-    },
-    "كأس السوبر الإماراتي": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    },
-    "كأس العالم تحت 17": {
-      "maps_to": "كأس العالم تحت 17 سنة",
-      "by": "exact entry"
-    },
-    "كأس قطر": {
-      "maps_to": null,
-      "by": "the table hides this string on purpose"
-    }
+  {
+   "centre_string": "الدوري الأمريكي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري الأمريكي لكرة القدم",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 4,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري الإسباني",
+   "maps_to": "الدوري الإسباني",
+   "rule": "exact",
+   "render": "show",
+   "rows": 33
+  },
+  {
+   "centre_string": "الدوري الإسكتلندي الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 11,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري الإماراتي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 9,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري الإنجليزي",
+   "maps_to": "الدوري الإنجليزي",
+   "rule": "exact",
+   "render": "show",
+   "rows": 42
+  },
+  {
+   "centre_string": "الدوري الإنجليزي | الدرجة الأولى",
+   "maps_to": "دوري الدرجة الأولى الإنجليزي",
+   "rule": "exact",
+   "render": "show",
+   "rows": 12
+  },
+  {
+   "centre_string": "الدوري الإيطالي",
+   "maps_to": "الدوري الإيطالي",
+   "rule": "exact",
+   "render": "show",
+   "rows": 26
+  },
+  {
+   "centre_string": "الدوري البحريني",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 2,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري البرازيلي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري البرتغالي",
+   "maps_to": null,
+   "rule": "alias_of",
+   "render": "hide",
+   "rows": 5,
+   "note": "same competition under a shorter name, joined on 2026-12-07 because the evidence is in the centre itself: the 30 November and 6 December fixtures are filed under this string and carry no channel, while this league's other dates carry منصة شاشا under الدوري البرتغالي الممتاز. Both names stay hidden: this league is not one of his 34.",
+   "same_competition_as": "الدوري البرتغالي الممتاز",
+   "joined_at": "2026-12-07"
+  },
+  {
+   "centre_string": "الدوري البرتغالي الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 14,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs",
+   "aliases": [
+    "الدوري البرتغالي"
+   ]
+  },
+  {
+   "centre_string": "الدوري البولندي الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 10,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري التركي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 9,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري التركي الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 10,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري السعودي",
+   "maps_to": "دوري روشن السعودي",
+   "rule": "exact",
+   "render": "show",
+   "rows": 21
+  },
+  {
+   "centre_string": "الدوري السوداني الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 5,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري السويسري",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 9,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري العراقي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 18,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري العراقي الدرجة الأولى",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 10,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري الفرنسي",
+   "maps_to": "الدوري الفرنسي",
+   "rule": "exact",
+   "render": "show",
+   "rows": 21
+  },
+  {
+   "centre_string": "الدوري القطري",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 5,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري الكرواتي الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 6,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري الكويتي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 15,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري المصري",
+   "maps_to": "دوري ORA",
+   "rule": "exact",
+   "render": "show",
+   "rows": 38,
+   "note": "resolved 2026-12-07: the user confirmed «دوري ORA» is the Egyptian league (his words: «هو اسمه ايوة الدوري المصري»). Exact string, renders as his name دوري ORA. Not a pending rule any more: a future rename of the centre string now fails to unclassified instead of riding on a pending exception.",
+   "display_name_ar": "دوري ORA"
+  },
+  {
+   "centre_string": "الدوري المغربي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 12,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري النرويجي الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 10,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري النمساوي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 12,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري الهولندي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 22,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الدوري اليوناني",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 10,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الرابطة التونسية المحترفة",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 9,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الرابطة الجزائرية المحترفة لكرة القدم",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "الرابطة المحترفة الجزائرية الأولى",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 7,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "دوري أبطال آسيا 2",
+   "maps_to": "دوري أبطال آسيا 2",
+   "rule": "exact",
+   "render": "show",
+   "rows": 16
+  },
+  {
+   "centre_string": "دوري أبطال آسيا للنخبة",
+   "maps_to": "دوري أبطال آسيا للنخبة",
+   "rule": "exact",
+   "render": "show",
+   "rows": 16
+  },
+  {
+   "centre_string": "دوري أبطال أفريقيا",
+   "maps_to": "دوري أبطال أفريقيا",
+   "rule": "exact",
+   "render": "show",
+   "rows": 11
+  },
+  {
+   "centre_string": "دوري أبطال أوروبا",
+   "maps_to": "دوري أبطال أوروبا",
+   "rule": "exact",
+   "render": "show",
+   "rows": 21
+  },
+  {
+   "centre_string": "دوري أبطال الخليج",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 6,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "دوري الدرجة الأولى الإنجليزي",
+   "maps_to": "دوري الدرجة الأولى الإنجليزي",
+   "rule": "exact",
+   "render": "show",
+   "rows": 36
+  },
+  {
+   "centre_string": "دوري الدرجة الأولى السعودي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 21,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "دوري الدرجة الثانية المصري",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 20,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "دوري السوبر الدنماركي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "دوري جنوب إفريقيا الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 3,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "كأس ألمانيا",
+   "maps_to": "كأس ألمانيا",
+   "rule": "exact",
+   "render": "show",
+   "rows": 8
+  },
+  {
+   "centre_string": "كأس إيطاليا",
+   "maps_to": "كأس إيطاليا",
+   "rule": "exact",
+   "render": "show",
+   "rows": 4
+  },
+  {
+   "centre_string": "كأس الأرجنتين",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "كأس الإنتركونتيننتال للأندية",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "كأس الاتحاد الإنجليزي",
+   "maps_to": "كأس الاتحاد الإنجليزي",
+   "rule": "exact",
+   "render": "show",
+   "rows": 20
+  },
+  {
+   "centre_string": "كأس البرازيل",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "كأس الرابطة المصرية",
+   "maps_to": "كأس الرابطة المصرية",
+   "rule": "exact",
+   "render": "show",
+   "rows": 9
+  },
+  {
+   "centre_string": "كأس السوبر الإماراتي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "kept here with its row count so it can be classified later; hidden from the screen because it is not one of his 34 and not one of his clubs"
+  },
+  {
+   "centre_string": "كأس العالم تحت 17",
+   "maps_to": "كأس العالم تحت 17 سنة",
+   "rule": "exact",
+   "render": "show",
+   "rows": 1
+  },
+  {
+   "centre_string": "كأس العالم تحت 17 سنة",
+   "maps_to": "كأس العالم تحت 17 سنة",
+   "rule": "exact",
+   "render": "show",
+   "rows": 29
+  },
+  {
+   "centre_string": "كأس الكونفدرالية الإفريقية",
+   "maps_to": "كأس الكونفيدرالية",
+   "rule": "exact",
+   "render": "show",
+   "rows": 3
+  },
+  {
+   "centre_string": "كأس الكونفيدرالية",
+   "maps_to": "كأس الكونفيدرالية",
+   "rule": "exact",
+   "render": "show",
+   "rows": 14
+  },
+  {
+   "centre_string": "كأس ملك إسبانيا",
+   "maps_to": "كأس ملك إسبانيا",
+   "rule": "exact",
+   "render": "show",
+   "rows": 34
+  },
+  {
+   "centre_string": "كأس الكونفدرالية",
+   "maps_to": "كأس الكونفيدرالية",
+   "rule": "spelling",
+   "render": "show",
+   "rows": 0,
+   "note": "Owner 2026-12-08 (parent): the same competition with the د dropped, which is how his own list and one source spell it. Folding cannot bridge a letter that is present in one spelling and absent in the other, so it is written down here instead of guessed at."
+  },
+  {
+   "centre_string": "الدوري الأوروبي",
+   "maps_to": "الدوري الأوروبي",
+   "rule": "on_his_list",
+   "render": "show",
+   "rows": 18,
+   "note": "resolved by exact on his list"
+  },
+  {
+   "centre_string": "دوري المؤتمر الأوروبي",
+   "maps_to": "دوري المؤتمر الأوروبي",
+   "rule": "on_his_list",
+   "render": "show",
+   "rows": 18,
+   "note": "resolved by exact on his list"
+  },
+  {
+   "centre_string": "الدوري السوري الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 14,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "الدوري الليبي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 13,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "الدوري الياباني الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 10,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "الدوري البلجيكي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 9,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "دوري الدرجة الأولى التشيكي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 8,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "الدوري البحريني الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 6,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "الدوري الأردني للمحترفين",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 5,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "دوري المحترفين العماني",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 4,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "الدوري الإيراني",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 3,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "الدوري المكسيكي الممتاز",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 2,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "كأس السوبر العراقي",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 2,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "دوري الدرجة الأولى الأرجنتيني",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "كأس الرابطة الإنجليزية",
+   "maps_to": "كأس الرابطة الإنجليزية",
+   "rule": "on_his_list",
+   "render": "show",
+   "rows": 1,
+   "note": "resolved by exact on his list"
+  },
+  {
+   "centre_string": "كأس قطر",
+   "maps_to": null,
+   "rule": "unknown",
+   "render": "hide",
+   "rows": 1,
+   "note": "not on his list and not one of his clubs: hidden on screen, kept here with its row count so it can be classified later (not in the table and not on his list)"
+  },
+  {
+   "centre_string": "كأس السوبر السعودي",
+   "maps_to": "كأس السوبر السعودي",
+   "rule": "exact",
+   "render": "show",
+   "rows": 0,
+   "note": "added 2026-12-10: the string is in his own followed list and the index never covered it, so 0080 deleted four rows inside the ceiling. The table was short, not wrong."
+  },
+  {
+   "centre_string": "كأس السوبر الإيطالي",
+   "maps_to": "كأس السوبر الإيطالي",
+   "rule": "exact",
+   "render": "show",
+   "rows": 0,
+   "note": "added 2026-12-10: the string is in his own followed list and the index never covered it, so 0080 deleted four rows inside the ceiling. The table was short, not wrong."
   }
+ ],
+ "counts": {
+  "centre_strings": 77,
+  "show": 28,
+  "hide": 49,
+  "rows_show": 473,
+  "rows_hide": 364
+ },
+ "generated_from": {
+  "centre_sha": "d475c41812be",
+  "centre_rows": 495
+ },
+ "resolved_questions": [
+  {
+   "question": "Is «دوري ORA» the Egyptian league under its sponsor name?",
+   "asked": "2026-12-07",
+   "answer": "yes — «هو اسمه ايوة الدوري المصري»",
+   "effect": "centre string الدوري المصري -> دوري ORA, rule pending_user -> exact, render stays show, display name is his wording",
+   "row_effect": "none: those rows were already showing, so counts stay 340 shown / 155 hidden / 0 unclassified; by_reason moves 27 rows from pending_user to exact",
+   "display_note": "the card says دوري ORA because that is what he calls it, even though the source says الدوري المصري"
+  }
+ ],
+ "note_on_clubs": "this table decides competitions only. Clubs are in follow_filter_clubs.json, split into favourites and followed clubs, and are never listed here.",
+ "fold_resolutions": {
+  "الدوري الإنجليزي": {
+   "maps_to": "الدوري الإنجليزي",
+   "by": "exact entry"
+  },
+  "الدوري المصري": {
+   "maps_to": "دوري ORA",
+   "by": "exact entry"
+  },
+  "دوري الدرجة الأولى الإنجليزي": {
+   "maps_to": "دوري الدرجة الأولى الإنجليزي",
+   "by": "exact entry"
+  },
+  "كأس ملك إسبانيا": {
+   "maps_to": "كأس ملك إسبانيا",
+   "by": "exact entry"
+  },
+  "الدوري الإسباني": {
+   "maps_to": "الدوري الإسباني",
+   "by": "exact entry"
+  },
+  "كأس العالم تحت 17 سنة": {
+   "maps_to": "كأس العالم تحت 17 سنة",
+   "by": "exact entry"
+  },
+  "الدوري الإيطالي": {
+   "maps_to": "الدوري الإيطالي",
+   "by": "exact entry"
+  },
+  "الدوري الهولندي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري الألماني": {
+   "maps_to": "الدوري الألماني",
+   "by": "exact entry"
+  },
+  "الدوري السعودي": {
+   "maps_to": "دوري روشن السعودي",
+   "by": "exact entry"
+  },
+  "الدوري الفرنسي": {
+   "maps_to": "الدوري الفرنسي",
+   "by": "exact entry"
+  },
+  "دوري أبطال أوروبا": {
+   "maps_to": "دوري أبطال أوروبا",
+   "by": "exact entry"
+  },
+  "دوري الدرجة الأولى السعودي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "دوري الدرجة الثانية المصري": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس الاتحاد الإنجليزي": {
+   "maps_to": "كأس الاتحاد الإنجليزي",
+   "by": "exact entry"
+  },
+  "الدوري الأوروبي": {
+   "maps_to": "الدوري الأوروبي",
+   "by": "exact entry"
+  },
+  "الدوري العراقي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "دوري المؤتمر الأوروبي": {
+   "maps_to": "دوري المؤتمر الأوروبي",
+   "by": "exact entry"
+  },
+  "دوري أبطال آسيا 2": {
+   "maps_to": "دوري أبطال آسيا 2",
+   "by": "exact entry"
+  },
+  "دوري أبطال آسيا للنخبة": {
+   "maps_to": "دوري أبطال آسيا للنخبة",
+   "by": "exact entry"
+  },
+  "الدوري الكويتي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري البرتغالي الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري السوري الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس الكونفيدرالية": {
+   "maps_to": "كأس الكونفيدرالية",
+   "by": "exact entry"
+  },
+  "الدوري الليبي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري المغربي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري النمساوي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري الإسكتلندي الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "دوري أبطال أفريقيا": {
+   "maps_to": "دوري أبطال أفريقيا",
+   "by": "exact entry"
+  },
+  "الدوري البولندي الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري التركي الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري العراقي الدرجة الأولى": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري النرويجي الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري الياباني الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري اليوناني": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري الإماراتي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري البلجيكي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري التركي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري السويسري": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الرابطة التونسية المحترفة": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس الرابطة المصرية": {
+   "maps_to": "كأس الرابطة المصرية",
+   "by": "exact entry"
+  },
+  "دوري الدرجة الأولى التشيكي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس ألمانيا": {
+   "maps_to": "كأس ألمانيا",
+   "by": "exact entry"
+  },
+  "الرابطة المحترفة الجزائرية الأولى": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري البحريني الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري الكرواتي الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "دوري أبطال الخليج": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري الأردني للمحترفين": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري البرتغالي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري السوداني الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري القطري": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "البطولة المغربية الاحترافية إنوي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري الأمريكي لكرة القدم": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "دوري المحترفين العماني": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس إيطاليا": {
+   "maps_to": "كأس إيطاليا",
+   "by": "exact entry"
+  },
+  "الدوري الإيراني": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "دوري جنوب إفريقيا الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس الكونفدرالية الإفريقية": {
+   "maps_to": "كأس الكونفيدرالية",
+   "by": "exact entry"
+  },
+  "الدوري البحريني": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري المكسيكي الممتاز": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس السوبر العراقي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري الأمريكي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الدوري البرازيلي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "الرابطة الجزائرية المحترفة لكرة القدم": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "دوري الدرجة الأولى الأرجنتيني": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "دوري السوبر الدنماركي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس الأرجنتين": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس الإنتركونتيننتال للأندية": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس البرازيل": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس الرابطة الإنجليزية": {
+   "maps_to": "كأس الرابطة الإنجليزية",
+   "by": "exact entry"
+  },
+  "كأس السوبر الإماراتي": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  },
+  "كأس العالم تحت 17": {
+   "maps_to": "كأس العالم تحت 17 سنة",
+   "by": "exact entry"
+  },
+  "كأس قطر": {
+   "maps_to": null,
+   "by": "the table hides this string on purpose"
+  }
+ }
 }

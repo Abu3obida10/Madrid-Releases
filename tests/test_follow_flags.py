@@ -36,12 +36,13 @@ class Inputs(unittest.TestCase):
         # 16:02, and it became d615c48be61b at 16:07 when he told us to join الدوري البرتغالي to الدوري البرتغالي
         # الممتاز in this table rather than in the box list. It became 629a8c8ab884 on 2026-12-08 when the fold and the
         # round-suffix rule went in and every string the built centre carries was recorded in fold_resolutions.
-        # It became 0a4bef8875d8 the same day when the owner rejected «تشامبيونز شيب» as a published name: both centre
+        # It became 9be50fa3bb49 the same day when the owner rejected «تشامبيونز شيب» as a published name: both centre
         # strings and the followed entry now resolve to دوري الدرجة الأولى الإنجليزي, and rule 5 says so.
         # Anyone who edits the table moves this number on purpose, with the reason in the commit; nobody edits it
-        # to make a failing test pass.
+        # to make a failing test pass. It became 9be50fa3bb49 on 2026-12-10 when the scope table gained
+        # كأس السوبر السعودي and كأس السوبر الإيطالي as show.
         with open(ALIAS, "rb") as f:
-            self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "0a4bef8875d8")
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "9be50fa3bb49")
         with open(CLUBS, "rb") as f:
             self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "1490c31b199a")
 
@@ -132,7 +133,7 @@ class Stamp(unittest.TestCase):
     def test_the_stamp_names_both_inputs_and_reconciles(self):
         d = doc(row("k", "الدوري الإنجليزي"), row("j", "دوري غير متابع"))
         stamp = ff.apply(d, ALIAS, CLUBS)
-        self.assertEqual(stamp["alias_table_sha256"][:12], "0a4bef8875d8")
+        self.assertEqual(stamp["alias_table_sha256"][:12], "9be50fa3bb49")
         self.assertEqual(stamp["clubs_sha256"][:12], "1490c31b199a")
         self.assertEqual(stamp["counts"]["followed"] + stamp["counts"]["not_followed"], stamp["counts"]["rows"])
         self.assertEqual(stamp["counts"]["unclassified"], 0)

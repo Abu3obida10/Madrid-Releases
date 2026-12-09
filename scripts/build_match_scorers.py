@@ -792,8 +792,10 @@ def CENTRE_SCOPE(table_path=None, favorites_path=None):
     shown = None
     try:
         with open(table_path or os.path.join(ROOT, 'data', 'competition_alias_table.json'), encoding='utf-8') as f:
-            entries = (json.load(f) or {}).get('entries') or []
-        shown = {(e.get('centre_string') or '').strip() for e in entries if e.get('render') == 'show'}
+            doc = json.load(f) or {}
+        shown = {(n or '').strip() for n in doc.get('followed') or [] if (n or '').strip()}
+        shown |= {(e.get('centre_string') or '').strip() for e in doc.get('entries') or []
+                  if e.get('render') == 'show'}
     except Exception as e:                 # noqa: BLE001
         print('scope: alias table unreadable (%s) - no fixture is skipped for being out of scope' % e)
     fav = set()
@@ -805,7 +807,7 @@ def CENTRE_SCOPE(table_path=None, favorites_path=None):
     return shown, fav
 
 
-def drop_out_of_scope_rows(doc, shown, fav_ids, path=None):
+def drop_out_of_scope_rows(doc, shown, fav_ids, hidden=(), path=None):
     """Delete the rows outside his 34 competitions from this file, his three clubs excepted.
 
     Owner 2026-12-10 (user via parent): a goal row for a match that is not on the screen still costs the device
@@ -814,15 +816,26 @@ def drop_out_of_scope_rows(doc, shown, fav_ids, path=None):
     """
     if shown is None:
         return []
-    kept, dropped = [], []
+    hidden = set(hidden or ())
+    kept, dropped, unresolved = [], [], []
     for row in doc.get('rows') or []:
         comp = (row.get('competition') or row.get('competition_ar') or '').strip()
+        # only an explicitly hidden competition is deleted: an unclassified string is kept, never guessed away
         if comp in shown or (fav_ids and fav_ids & set(str(row.get('match_key') or '').split('|'))):
+            kept.append(row)
+            continue
+        if comp not in hidden:
+            row['scope_unresolved'] = ('this competition string is not in his 34 and the alias table has never '
+                                       'classified it, so the row is kept and flagged (checked %s)' % now_utc())
+            unresolved.append(comp)
             kept.append(row)
             continue
         dropped.append({'match_key': row.get('match_key'), 'competition': comp,
                         'reason': 'out_of_scope_34', 'at_utc': now_utc()})
-    if dropped:
+    if unresolved:
+        print('scope: %d row(s) kept with scope_unresolved (%s)'
+              % (len(unresolved), '; '.join(sorted(set(unresolved)))))
+    if dropped or unresolved:
         doc['rows'] = kept
         try:
             with open(path or os.path.join(ROOT, 'data', 'scope_dropped_scorers.json'), 'w', encoding='utf-8') as f:
@@ -833,6 +846,20 @@ def drop_out_of_scope_rows(doc, shown, fav_ids, path=None):
         except OSError as e:
             print('scope: could not record the dropped rows (%s)' % e)
     return dropped
+
+
+def CENTRE_HIDDEN(table_path=None):
+    """The competition strings the alias table marks hidden. Absence from the table is never hidden here."""
+    try:
+        with open(table_path or os.path.join(ROOT, 'data', 'competition_alias_table.json'), encoding='utf-8') as f:
+            doc = json.load(f) or {}
+    except Exception:                      # noqa: BLE001
+        return set()
+    shown = {(n or '').strip() for n in doc.get('followed') or [] if (n or '').strip()}
+    shown |= {(e.get('centre_string') or '').strip() for e in doc.get('entries') or []
+              if e.get('render') == 'show'}
+    return {(e.get('centre_string') or '').strip() for e in doc.get('entries') or []
+            if e.get('render') == 'hide'} - shown
 
 
 def seed_from_centre(doc, nows=None, centre=None):
@@ -2320,7 +2347,8 @@ def main():
     # Owner 2026-12-10 (user via parent): the ceiling applies to this file too, and it runs before the "nothing
     # changed" check: a run whose only work is a deletion still has work to write.
     _shown, _fav = CENTRE_SCOPE()
-    _scope_dropped = drop_out_of_scope_rows(doc2, _shown, _fav)
+    _hidden = CENTRE_HIDDEN()
+    _scope_dropped = drop_out_of_scope_rows(doc2, _shown, _fav, _hidden)
     if _scope_dropped:
         print('out of scope: %d row(s) deleted from match_scorers.json (outside his 34, not one of his three clubs)'
               % len(_scope_dropped))

@@ -18,6 +18,7 @@ import lineup_index_merge as lim  # noqa: E402
 K = '2026-12-08|11:00|ys:101646|ys:1034621'
 K2 = '2026-12-09|19:00|ys:8370|ys:8315'
 WRITER = os.path.join(ROOT, 'scripts', 'build_match_details.py')
+STATS_WRITER = os.path.join(ROOT, 'scripts', 'build_match_stats.py')
 
 
 def check(at_h=6):
@@ -105,6 +106,75 @@ class TheWriterCallsIt(unittest.TestCase):
         src = self.source()
         self.assertIn('updates[k], pops[k] = authored, dropped', src)
         self.assertIn("idx['matches'][k] = merged", src)
+
+
+class Rows(unittest.TestCase):
+    """match_stats.json carries its rows as a list, and the same rule has to hold there."""
+
+    def row(self, key='k1', **kw):
+        r = {'match_key': key, 'state': 'no_stats_on_page', 'stats': None}
+        r.update(kw)
+        return r
+
+    def test_a_row_another_lane_wrote_during_the_run_is_not_cancelled(self):
+        # this run read 'not_started' and never touched the row; the file now says no_stats_on_page with a record
+        disk = [self.row(state='no_stats_on_page', state_was='not_started', state_since_utc='2026-12-09T05:00:00Z')]
+        base = [self.row(state='not_started')]
+        merged = lim.merge_rows(disk, base, [self.row(state='not_started')])
+        self.assertEqual(merged[0]['state'], 'no_stats_on_page')
+        self.assertEqual(merged[0]['state_was'], 'not_started')
+
+    def test_state_was_from_another_lane_survives_a_cycle_that_only_moved_the_score(self):
+        disk = [self.row(stats={'goals': 2}, state_was='fotmob_unreadable')]
+        base = [self.row(stats={'goals': 1})]
+        merged = lim.merge_rows(disk, base, [self.row(stats={'goals': 2})])
+        self.assertEqual(merged[0]['stats'], {'goals': 2})
+        self.assertEqual(merged[0]['state_was'], 'fotmob_unreadable')
+
+    def test_a_field_this_run_changed_reaches_the_file(self):
+        disk = [self.row(state='not_started')]
+        base = [self.row(state='not_started')]
+        merged = lim.merge_rows(disk, base, [self.row(state='finished', stats={'goals': 3})])
+        self.assertEqual(merged[0]['state'], 'finished')
+        self.assertEqual(merged[0]['stats'], {'goals': 3})
+
+    def test_a_field_this_run_removed_is_removed(self):
+        disk = [self.row(state='no_stats_on_page', retry_after_utc='2026-12-09T09:00:00Z')]
+        base = [self.row(state='no_stats_on_page', retry_after_utc='2026-12-09T09:00:00Z')]
+        merged = lim.merge_rows(disk, base, [self.row(state='finished')])
+        self.assertNotIn('retry_after_utc', merged[0])
+
+    def test_a_row_this_run_withdrew_leaves_the_list(self):
+        disk = [self.row('k1'), self.row('k2')]
+        base = [self.row('k1'), self.row('k2')]
+        merged = lim.merge_rows(disk, base, [self.row('k1')])
+        self.assertEqual([r['match_key'] for r in merged], ['k1'])
+
+    def test_a_row_another_lane_added_stays_in_the_list(self):
+        disk = [self.row('k1'), self.row('k9', state='not_started')]
+        base = [self.row('k1')]
+        merged = lim.merge_rows(disk, base, [self.row('k1')])
+        self.assertEqual([r['match_key'] for r in merged], ['k1', 'k9'])
+
+    def test_a_row_this_run_added_is_appended(self):
+        merged = lim.merge_rows([], [], [self.row('k3')])
+        self.assertEqual([r['match_key'] for r in merged], ['k3'])
+
+
+class TheStatsWriterCallsIt(unittest.TestCase):
+    def source(self):
+        with open(STATS_WRITER, encoding='utf-8') as fh:
+            return fh.read()
+
+    def test_the_stats_writer_imports_the_merge(self):
+        self.assertIn('import lineup_index_merge', self.source())
+
+    def test_the_stats_writer_merges_onto_the_disk_before_saving(self):
+        src = self.source()
+        call = src.find('lineup_index_merge.merge_rows(')
+        save = src.find('save_feed(out_path, doc)')
+        self.assertGreater(call, 0, 'the stats writer does not call the row merge')
+        self.assertGreater(save, call, 'the merge must happen before the file is saved')
 
 
 if __name__ == '__main__':

@@ -39,6 +39,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
+import lineup_index_merge  # noqa: E402  this run's row changes onto match_stats.json at the write
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
@@ -1581,6 +1582,19 @@ def main():
         'key_map': key_map,
         'unkeyed_fixtures': unkeyed,
     }
+    # Owner 2026-12-09 (parent): this file has several writers and a run can outlive another lane's push - the same
+    # shape that put a post-whistle entry back on lineups_index.json at 03:18Z. The rows this run changed are merged
+    # field by field onto the document that is on disk now: a row it did not touch keeps what the file says, a row it
+    # touched keeps every field it did not change (another lane's state_was survives a cycle that only moved a
+    # score), and only the rows it withdrew leave the list.
+    try:
+        with open(out_path, encoding='utf-8') as fh:
+            _disk = json.load(fh)
+    except Exception:  # noqa: BLE001 - no readable file means nothing newer to merge onto
+        _disk = None
+    if isinstance(_disk, dict) and isinstance(_disk.get('matches'), list):
+        doc['matches'] = lineup_index_merge.merge_rows(_disk['matches'], (prev or {}).get('matches') or [],
+                                                      doc['matches'])
     # owner 2026-12-07: the marker describes the content. This writer used to stamp its own clock, so five body
     # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
     try:

@@ -42,3 +42,42 @@ def changed(disk_matches, merged):
         if (disk_matches or {}).get(key) != ent:
             out.append(key)
     return sorted(out)
+
+
+def merge_rows(disk_rows, base_rows, run_rows, key='match_key'):
+    """The same rule for a document whose rows are a list, not a mapping (`match_stats.json`).
+
+    `base_rows` is what this run read, `run_rows` is what it built. A row this run did not touch is the file's row.
+    A row it touched keeps every field it did not change - another lane's `state_was` on the same row survives a
+    cycle that only moved the score - and the fields it did change are written. A row it dropped on purpose leaves
+    the list; a row another lane added during the run stays in it.
+    """
+    out = {}
+    for row in (disk_rows or []):
+        k = (row or {}).get(key)
+        if k:
+            out[k] = dict(row)
+    base = {(r or {}).get(key): r for r in (base_rows or []) if (r or {}).get(key)}
+    order = []
+    for row in (run_rows or []):
+        k = (row or {}).get(key)
+        if not k:
+            continue
+        order.append(k)
+        was = base.get(k)
+        if was is None:
+            out[k] = dict(row)                      # a row this run added
+            continue
+        if row == was:
+            out.setdefault(k, dict(row))            # unchanged here: the file's copy is at least as new
+            continue
+        fresh = dict(out.get(k) or {})
+        for field, value in row.items():
+            if was.get(field) != value:
+                fresh[field] = value
+        for field in set(was) - set(row):
+            fresh.pop(field, None)
+        out[k] = fresh
+    for k in [k for k in out if k in base and k not in order]:
+        out.pop(k)                                  # this run withdrew the row
+    return [out[k] for k in order] + [out[k] for k in sorted(out) if k not in order]

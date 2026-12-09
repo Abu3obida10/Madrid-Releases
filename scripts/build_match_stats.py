@@ -763,6 +763,31 @@ def drop_stats_on_unplayed(rows, now_dt):
     return dropped
 
 
+def live_match_id(row, mid):
+    """The match id a live row proves, or None when the number it carries is one of its own two team ids.
+
+    Owner 2026-12-09 (parent 07:56): `match_live.json` carries a team id in `ys_match_id` on 69 of its 340 rows, and
+    this builder copied that number into `fotmob_match_id` under the label `ys_id_same_numbering`, so 68 rows of
+    match_stats.json served a team id where a match id belongs. A number equal to one of the fixture's own team ids
+    is not a match id by definition. The row's own `source_url` carries the real id on all 69 of them, so the id is
+    read from there; a row whose url carries no id keeps none rather than a wrong one.
+    """
+    if not mid:
+        return mid
+    parts = str(row.get('match_key') or '').split('|')
+    teams = set()
+    for p in (parts[2:4] if len(parts) >= 4 else []):
+        teams.add(str(p).replace('ys:', ''))
+    for slot in ('home_id', 'away_id'):
+        v = str(row.get(slot) or '')
+        if v:
+            teams.add(v.replace('ys:', ''))
+    if str(mid) not in teams:
+        return mid
+    m = re.search(r'/match/(\d+)', str(row.get('source_url') or ''))
+    return m.group(1) if m else None
+
+
 def main():
     live_path = os.path.join(ROOT, 'match_live.json')
     out_path = os.path.join(ROOT, 'match_stats.json')
@@ -992,6 +1017,15 @@ def main():
                     and _res_ko and _res_ko == str(ko or '')[:16]):
                 mid = str(_res['fotmob_id'])
                 from_resolver = True
+        # Owner 2026-12-09 (parent 07:56): whatever produced the number, a team id is not a match id. This runs on
+        # the finished value so the guard covers the live row, the previous row, a fix and a resolver id alike.
+        # Owner 2026-12-09 (parent 08:53): the guard compared the number with the teams of the live row, and a
+        # carried row has no live row at all - its team ids exist only in the key it is being built under - so an
+        # inherited team id walked past the guard untouched. The key being built is passed in, which is also the
+        # right key for a row rekeyed in this run.
+        _mid_before = mid
+        mid = live_match_id(dict(r, match_key=key), mid)
+        from_live_url = bool(mid) and str(mid) != str(_mid_before or '')
         entry = {
             'match_key': key,
             'kickoff_utc': ko or old.get('kickoff_utc'),
@@ -999,9 +1033,10 @@ def main():
             'away_name_ar': r.get('away_ar') or old.get('away_name_ar'),
             'fotmob_match_id': mid or None,
             'coverage_window': ('past' if (ko_dt and ko_dt < NOW_DT) else 'future'),
-            'fotmob_id_source': ('resolver_verified' if from_resolver else
-                                 ('verified_fix' if from_fix
-                                  else (old.get('fotmob_id_source') or ('ys_id_same_numbering' if mid else None)))),
+            'fotmob_id_source': ('live_source_url' if from_live_url else
+                                 ('resolver_verified' if from_resolver else
+                                  ('verified_fix' if from_fix
+                                   else (old.get('fotmob_id_source') or ('ys_id_same_numbering' if mid else None))))),
             'state': old.get('state') or 'not_read',
         }
         if key != key_raw:

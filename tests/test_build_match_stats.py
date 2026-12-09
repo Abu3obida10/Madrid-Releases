@@ -241,3 +241,46 @@ class TheReadBudgetAndTheClosedWindow(unittest.TestCase):
         past = now - datetime.timedelta(days=bms.WINDOW_PAST_DAYS)
         self.assertIsNone(bms.out_of_window_state(now - datetime.timedelta(days=9), past, False, 'ys_only'))
         self.assertIsNone(bms.out_of_window_state(now - datetime.timedelta(days=9), past, False, 'no_fotmob_id'))
+
+
+class ALiveRowTeamIdIsNotAMatchId(unittest.TestCase):
+    """Owner 2026-12-09 (parent 07:56): match_live.json carries a team id in `ys_match_id` on 69 of its 340 rows and
+    this builder copied it into `fotmob_match_id` under `ys_id_same_numbering`, so 68 served rows carried a team id
+    where a match id belongs. The row's own source_url carries the real id on all 69.
+    """
+
+    ROW = {'match_key': '2026-12-09|18:00|ys:80591|ys:101762', 'home_id': 'ys:80591', 'away_id': 'ys:101762',
+           'source_url': 'https://www.ysscores.com/ar/match/5996778/Zamalek-SC-vs-El-Masry-SC'}
+
+    def test_a_team_id_is_replaced_by_the_id_in_the_rows_own_url(self):
+        self.assertEqual(bms.live_match_id(self.ROW, '80591'), '5996778')
+        self.assertEqual(bms.live_match_id(self.ROW, '101762'), '5996778')
+
+    def test_a_team_id_with_no_id_in_the_url_keeps_no_id_rather_than_a_wrong_one(self):
+        row = dict(self.ROW, source_url='https://www.ysscores.com/ar/match/')
+        self.assertIsNone(bms.live_match_id(row, '80591'))
+        self.assertIsNone(bms.live_match_id(dict(self.ROW, source_url=None), '80591'))
+
+    def test_a_real_match_id_passes_through_untouched(self):
+        self.assertEqual(bms.live_match_id(self.ROW, '5996778'), '5996778')
+
+    def test_the_team_ids_are_read_from_the_key_as_well_as_the_slots(self):
+        row = {'match_key': '2026-12-09|18:00|ys:80591|ys:101762', 'source_url': 'https://x/match/5996778/slug'}
+        self.assertEqual(bms.live_match_id(row, '80591'), '5996778')
+
+    def test_an_absent_id_stays_absent(self):
+        self.assertIsNone(bms.live_match_id(self.ROW, None))
+        self.assertEqual(bms.live_match_id(self.ROW, ''), '')
+
+    def test_the_build_guards_with_the_key_it_is_building_not_the_live_rows(self):
+        """Owner 2026-12-09 (parent 08:53): a carried row has no live row, so the guard was handed an empty row
+        and had no team ids to compare against - the inherited team id on the 68 rows was never checked. The key
+        being built carries them, and the guard is given that key.
+        """
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, '..', 'scripts', 'build_match_stats.py'), encoding='utf-8') as f:
+            src = f.read()
+        self.assertIn('live_match_id(dict(r, match_key=key), mid)', src)
+        carried = {'match_key': '2026-12-08|11:00|ys:101646|ys:1034621'}
+        self.assertIsNone(bms.live_match_id(dict(carried, match_key=carried['match_key']), '101646'))
+        self.assertEqual(bms.live_match_id(dict(carried, match_key=carried['match_key']), '5996778'), '5996778')

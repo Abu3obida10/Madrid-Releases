@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T12:22:15Z",
+ "updated_at": "2026-12-09T12:25:14Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -62720,7 +62720,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:22:14.346Z",
+   "read_at_utc": "2026-12-09T12:25:13.349Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -62822,7 +62822,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:22:14.346Z",
+   "read_at_utc": "2026-12-09T12:25:13.349Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -62935,7 +62935,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:22:14.346Z",
+   "read_at_utc": "2026-12-09T12:25:13.349Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -63037,7 +63037,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:22:14.346Z",
+   "read_at_utc": "2026-12-09T12:25:13.349Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -63139,7 +63139,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:22:14.346Z",
+   "read_at_utc": "2026-12-09T12:25:13.349Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -63446,8 +63446,11 @@
    "commentator_absent_reason": null,
    "commentator_ar": "أحمد عبده",
    "commentator_ar_previous": null,
-   "commentator_provenance": null,
-   "commentator_state": null,
+   "commentator_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_state": "announced",
    "commentators": [
     {
      "channel_ar": "beIN Xtra 1",
@@ -63606,8 +63609,11 @@
    "commentator_absent_reason": null,
    "commentator_ar": "حسن العيدروس",
    "commentator_ar_previous": null,
-   "commentator_provenance": null,
-   "commentator_state": null,
+   "commentator_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_state": "announced",
    "commentators": [
     {
      "channel_ar": "بي إن سبورت 2",
@@ -148512,10 +148518,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T12:22:15Z",
+ "updated": "2026-12-09T12:25:14Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T12:22:15Z",
+  "decided_at": "2026-12-09T12:25:14Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -148610,7 +148616,7 @@
    }
   ]
  },
- "built_from_sha": "3868dd05b3fd0f31c16ab77face205793a067438",
+ "built_from_sha": "25c41eff95b7e175b1b1f4884a62475cb3015a74",
  "carried_no_read": {
   "carried": 1,
   "no_read": 0,

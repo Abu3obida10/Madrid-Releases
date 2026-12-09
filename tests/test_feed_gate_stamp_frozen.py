@@ -383,3 +383,48 @@ class AReadClockIsNotAContentStamp(unittest.TestCase):
         c = V.substantive_digest({'updated_at': 'a', 'rows': [{'read_at_utc': 'r1', 'score': {'as_of': 't1', 'h': 2}}]})
         self.assertEqual(a, b)
         self.assertNotEqual(a, c)
+
+
+class AFindingsLogThatOutlivesTheRuns(unittest.TestCase):
+    """Owner 2026-12-09 (parent): a finding has to last a week. The runs list keeps 50 runs and the gate runs every
+    2.9 minutes, so a finding in it lasts 2.4 hours; a week of runs would be a 100 MB file. The log is one line per
+    (file, check), so it can outlive the run that found it without growing with the cadence."""
+
+    FROZEN = [{'check': 'stamp_frozen', 'count': 1, 'detail': 'd', 'sample': []}]
+
+    def _health(self, at, errors_by_file):
+        files = {}
+        for name, errs in errors_by_file.items():
+            files[name] = {'status': 'fail' if errs else 'ok', 'records': 1, 'complete': 1,
+                           'complete_ratio': 1.0, 'sha256': 's', 'canon': 'c', 'content': 'x',
+                           'stamps': {'updated_at': 'S'}, 'errors': errs, 'warnings': []}
+        return {'generated_at': at, 'ok': False, 'commit': 'abc',
+                'summary': {'errors': sum(len(e) for e in errors_by_file.values()), 'warnings': 0},
+                'files': files}
+
+    def test_a_finding_from_a_trimmed_run_is_still_in_the_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'history.json')
+            V.write_history(path, self._health('2026-12-09T10:00:00Z', {'a.json': self.FROZEN}), keep=1)
+            V.write_history(path, self._health('2026-12-09T10:05:00Z', {'a.json': []}), keep=1)
+            doc = json.load(open(path, encoding='utf-8'))
+            self.assertEqual(len(doc['runs']), 1)                      # the run that found it is gone
+            self.assertNotIn('stamp_frozen', json.dumps(doc['runs']))  # and the finding went with it
+            entry = [e for e in doc['findings_log'] if e['file'] == 'a.json'][0]
+            self.assertEqual(entry['first_seen'], '2026-12-09T10:00:00Z')
+            self.assertEqual(entry['check'], 'stamp_frozen')
+
+    def test_a_finding_seen_again_moves_last_seen_and_keeps_first_seen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'history.json')
+            V.write_history(path, self._health('2026-12-09T10:00:00Z', {'a.json': self.FROZEN}), keep=1)
+            V.write_history(path, self._health('2026-12-09T10:05:00Z', {'a.json': self.FROZEN}), keep=1)
+            entry = [e for e in json.load(open(path, encoding='utf-8'))['findings_log'] if e['file'] == 'a.json'][0]
+            self.assertEqual(entry['first_seen'], '2026-12-09T10:00:00Z')
+            self.assertEqual(entry['last_seen'], '2026-12-09T10:05:00Z')
+            self.assertEqual(entry['runs'], 2)
+
+    def test_a_finding_older_than_the_window_is_dropped(self):
+        log = [{'file': 'old.json', 'check': 'stamp_frozen', 'first_seen': '2026-12-01T00:00:00Z',
+                'last_seen': '2026-12-01T00:00:00Z', 'runs': 1}]
+        self.assertEqual(V.trim_findings(log, '2026-12-09T12:00:00Z'), [])

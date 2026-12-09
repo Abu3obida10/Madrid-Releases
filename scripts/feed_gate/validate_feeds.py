@@ -3602,6 +3602,56 @@ def _hour_line(run):
             "records": {n: (files.get(n) or {}).get("records") for n in HOURLY_FILES if n in files}}
 
 
+# How long a finding stays in the record, and how many are kept at most. Owner 2026-12-09 (parent): a finding has
+# to last a week. The runs list cannot do that - it keeps 50 runs and the gate runs every 2.9 minutes, so a finding
+# survived 2.4 hours - and keeping ~3,400 runs to cover a week would be a 100 MB file. The log is one line per
+# (file, check), updated in place: a handful of lines instead of a run history.
+FINDINGS_KEEP_DAYS = 7
+FINDINGS_MAX = 2000
+
+
+def merge_findings(log, findings, at):
+    """Fold this run's findings into the standing log: one entry per (file, check), first and last seen."""
+    by_key = {(e.get("file"), e.get("check")): e for e in log if isinstance(e, dict)}
+    for f in findings:
+        key = (f.get("file"), f.get("check"))
+        entry = by_key.get(key)
+        if entry is None:
+            entry = {"file": f.get("file"), "check": f.get("check"), "first_seen": at, "runs": 0}
+            by_key[key] = entry
+            log.append(entry)
+        entry["last_seen"] = at
+        entry["count"] = f.get("count")
+        entry["blocking"] = f.get("blocking")
+        entry["detail"] = f.get("detail")
+        entry["runs"] = int(entry.get("runs") or 0) + 1
+    return log
+
+
+def trim_findings(log, now, days=FINDINGS_KEEP_DAYS, limit=FINDINGS_MAX):
+    """Drop what has not been seen inside the window, then keep the newest `limit` entries."""
+    try:
+        cutoff = dt.datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    except Exception:                      # noqa: BLE001 - an unreadable clock keeps everything rather than nothing
+        cutoff = None
+    kept = []
+    for e in log:
+        if not isinstance(e, dict):
+            continue
+        if cutoff is not None:
+            try:
+                seen = dt.datetime.strptime(str(e.get("last_seen") or ""),
+                                            "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+            except Exception:              # noqa: BLE001 - an entry with no readable clock is kept, not dropped
+                kept.append(e)
+                continue
+            if (cutoff - seen).days > days:
+                continue
+        kept.append(e)
+    kept.sort(key=lambda e: str(e.get("last_seen") or ""))
+    return kept[-limit:]
+
+
 def findings_of(health):
     """Every error this run raised, in the run record, so a finding survives the run that found it.
 
@@ -3632,12 +3682,12 @@ def write_history(path, health, keep=1):
     Trimming `runs` to one is only safe because the hour lines are closed from the runs BEFORE that trim: close
     them first, and an hour that ended while the only retained run is the next one still gets its line.
     """
-    doc = {"schema": 2, "kept": 0, "runs": [], "hours": []}
+    doc = {"schema": 2, "kept": 0, "runs": [], "hours": [], "findings_log": []}
     if os.path.exists(path):
         try:
             doc = json.load(open(path)) or doc
         except Exception:                      # noqa: BLE001 - a damaged history must not stop the gate
-            doc = {"schema": 2, "kept": 0, "runs": [], "hours": []}
+            doc = {"schema": 2, "kept": 0, "runs": [], "hours": [], "findings_log": []}
     runs = doc.get("runs") or []
     hours = doc.get("hours") or []
     prev_run_files = (runs[-1].get("files") or {}) if runs else {}
@@ -3674,11 +3724,16 @@ def write_history(path, health, keep=1):
     for hour, run in last_of_hour.items():
         if hour != newest and hour not in done:
             hours.append(_hour_line(run))
+    # The log outlives the runs it came from: a finding from a run that this trim drops is still in it, which is
+    # the whole point of keeping it separately.
+    doc["findings_log"] = trim_findings(merge_findings(doc.get("findings_log") or [], findings_of(health),
+                                                       health["generated_at"]), health["generated_at"])
     runs = runs[-keep:]
     hours = sorted(hours, key=lambda h: str(h.get("hour") or ""))[-HOURLY_KEEP:]
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump({"schema": 2, "kept": len(runs), "runs": runs, "hours": hours}, fh,
+        json.dump({"schema": 2, "kept": len(runs), "runs": runs, "hours": hours,
+                   "findings_log": doc.get("findings_log") or []}, fh,
                   ensure_ascii=False, separators=(",", ":"))
         fh.write("\n")
     return len(runs)

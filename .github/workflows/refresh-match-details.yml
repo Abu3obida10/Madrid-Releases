@@ -94,6 +94,16 @@ jobs:
           # matches, and a red run that says so is worth more than a green one that published nothing. It prints
           # H2H_MEETINGS before/after, so the number is read from the log and from counts in the file.
           python3 scripts/build_match_h2h.py --write --backfill-limit 400 --backfill-seconds 900
+          # Owner 2026-12-09 (parent): resolve_fotmob_ids.py was written, proved, and run by nothing at all. 383 of
+          # the 740 followed fixtures had no proved FotMob match id, and build_match_h2h.py queues a fixture only
+          # when it holds an id, so those 383 were never read for head-to-head: 404 of 740 followed fixtures were
+          # absent from match_h2h.json, 21 of them only because their kickoff is past the builder's eight-day
+          # horizon. It runs here, after the h2h builder and before the details build, at two workers with a gap
+          # between pages - the lineup lane reads the same host every three minutes and a 429 there costs an XI,
+          # which is worth more than an h2h row. A non-zero exit warns and does not take the run down, like
+          # resolve_365_fixtures above; the ids it proves are read by build_match_stats.py and
+          # build_match_details_feed.py out of data/fotmob_id_fixes.json.
+          python3 scripts/resolve_fotmob_ids.py --write --limit 150 --workers 2 --delay 0.4 || echo "::warning::resolve_fotmob_ids exited non-zero; the run continues and the ids it proved are still read"
           python3 scripts/build_match_details_feed.py --write
           # Owner 2026-12-07: the seven day shards (lineups_YYYYMMDD.json, today + 6) are what the app asks for,
           # and nothing in the repo rebuilt them: they were made by hand once and then went stale while the

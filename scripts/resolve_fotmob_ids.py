@@ -9,7 +9,13 @@ number that looks plausible. Every proposal is then checked by opening the match
 Writes data/fotmob_id_fixes.json. It does not touch match_stats.json: applying the ids is that
 builder's job.
 
-Usage: resolve_fotmob_ids.py [--write] [--limit N] [--offset N]
+Usage: resolve_fotmob_ids.py [--write] [--limit N] [--offset N] [--workers N] [--delay S]
+
+Owner 2026-12-09 (parent): the script existed and nothing ran it - 383 of the 740 followed fixtures had no proved
+FotMob match id, and build_match_h2h.py only queues a fixture it holds an id for, so those 383 were never read for
+head-to-head at all. It is wired into refresh-match-details.yml now, at two workers with a gap between pages: the
+lineup lane reads the same host every three minutes, and a 429 there costs an XI, which is worth more than an h2h
+row. The defaults are unchanged for a manual run.
 """
 import json
 import os
@@ -25,9 +31,15 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 OUT = os.path.join(ROOT, 'data', 'fotmob_id_fixes.json')
 
 
+WORKERS = 8
+DELAY = 0.0
+
+
 def page(url, tries=2):
     last = None
     for _ in range(tries):
+        if DELAY:
+            time.sleep(DELAY)
         try:
             req = urllib.request.Request(url, headers={'User-Agent': UA})
             try:
@@ -238,9 +250,14 @@ def reconcile():
 def main():
     if '--reconcile' in sys.argv:
         return reconcile()
+    global WORKERS, DELAY
     write = '--write' in sys.argv
     limit = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else 0
     offset = int(sys.argv[sys.argv.index('--offset') + 1]) if '--offset' in sys.argv else 0
+    if '--workers' in sys.argv:
+        WORKERS = max(1, int(sys.argv[sys.argv.index('--workers') + 1]))
+    if '--delay' in sys.argv:
+        DELAY = max(0.0, float(sys.argv[sys.argv.index('--delay') + 1]))
     center = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']
     idx = json.load(open(os.path.join(ROOT, 'lineups_index.json'), encoding='utf-8'))['matches']
     stats = {}
@@ -272,7 +289,8 @@ def main():
 
     ctx = load_maps()
     out = {}
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    print('workers=%d delay=%.2fs' % (WORKERS, DELAY))
+    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
         for k, v in ex.map(lambda r: one(r, ctx), targets):
             out[k] = v
     found = [k for k, v in out.items() if v.get('status') == 'found']

@@ -29,6 +29,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -106,6 +107,37 @@ def merge_append_only(existing: list[dict], new_rows: Iterable[dict], refused: l
 
 # ---------------------------------------------------------------- site reads
 
+RETRY_STATUS = (429, 500, 502, 503, 504)
+READ_ATTEMPTS = 4
+READ_BACKOFF = 1.5
+
+
+def open_with_retry(req, timeout=30, opener=None, attempts=READ_ATTEMPTS, backoff=READ_BACKOFF, sleep=None):
+    """One request, retried while the site says slow down.
+
+    Owner 2026-12-09 (parent 05:34): this script was the only reader in the repo with no retry. On
+    2026-12-08T23:08:44Z a 429 escaped read_served as a traceback and the step warned and moved on, and the two
+    other read paths here swallowed a 429 as an empty page - a run that returns empty because it was too fast is
+    the failure that looks green. Same rule as ys_day_fixtures.fetch: a 429 is an instruction to slow down, retried
+    with a growing wait, and a status that is not one of these is raised as it is.
+    """
+    sleeper = sleep or time.sleep
+    last = None
+    for n in range(attempts):
+        try:
+            r = opener.open(req, timeout=timeout) if opener else urllib.request.urlopen(req, timeout=timeout)
+            return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRY_STATUS:
+                raise
+            last = e
+        except Exception as e:  # noqa: BLE001 - a dropped connection is retried like a 429
+            last = e
+        if n < attempts - 1:
+            sleeper(backoff * (2 ** n))
+    raise last
+
+
 
 class Site:
     """Every site read goes through here: one cached GET per page, honest user agent, a pause between requests."""
@@ -128,7 +160,7 @@ class Site:
         self._wait()
         req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Accept-Language': 'ar'})
         try:
-            body = urllib.request.urlopen(req, timeout=30).read().decode('utf8', 'ignore')
+            body = open_with_retry(req, timeout=30).decode('utf8', 'ignore')
         except Exception:
             self.cache[url] = ''
             return ''
@@ -143,7 +175,7 @@ class Site:
             'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded',
             'X-Requested-With': 'XMLHttpRequest', 'Accept-Language': 'ar'})
         try:
-            payload = json.loads(urllib.request.urlopen(req, timeout=30).read().decode('utf8'))
+            payload = json.loads(open_with_retry(req, timeout=30).decode('utf8'))
         except Exception:
             return []
         self.reads += 1
@@ -409,7 +441,7 @@ def read_served(base: str, name: str, opener=None, now: str | None = None) -> di
     url = '%s/%s' % (base.rstrip('/'), name)
     req = urllib.request.Request('%s?t=%d' % (url, int(time.time() * 1000)),
                                  headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
-    body = (opener or urllib.request.urlopen)(req, timeout=60).read().decode('utf8')
+    body = open_with_retry(req, timeout=60, opener=opener).decode('utf8')
     return {'payload': json.loads(body), 'url': url,
             'read_at_utc': now or time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
 

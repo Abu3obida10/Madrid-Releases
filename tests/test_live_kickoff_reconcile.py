@@ -43,7 +43,7 @@ class SwappedPair(unittest.TestCase):
                        centre_row(self.JEEL, '2026-12-06T12:00:00Z')]
 
     def test_both_rows_take_the_centre_time_so_key_and_kickoff_agree(self):
-        fixed, _unjoined, _amb = L.reconcile_kickoffs(self.rows, self.centre, at_utc='2026-12-08T17:00:00Z')
+        fixed, _unjoined, _amb, _unann = L.reconcile_kickoffs(self.rows, self.centre, at_utc='2026-12-08T17:00:00Z')
         self.assertEqual(fixed, 2)
         for row in self.rows:
             self.assertEqual(row['match_key'][:16].split('|')[-1], row['kickoff_utc'][11:16])
@@ -75,7 +75,7 @@ class StaleRow(unittest.TestCase):
     def test_a_row_the_centre_moved_takes_the_new_key_and_time(self):
         rows = [live_row(self.OLD, '2026-12-15T17:00:00Z', status='not_started', pair=('189689', '8633'))]
         centre = [centre_row(self.NEW, '2026-12-17T20:00:00Z', pair=('189689', '8633'))]
-        fixed, unjoined, amb = L.reconcile_kickoffs(rows, centre, at_utc='2026-12-08T17:00:00Z')
+        fixed, unjoined, amb, _unann = L.reconcile_kickoffs(rows, centre, at_utc='2026-12-08T17:00:00Z')
         self.assertEqual((fixed, unjoined, amb), (1, 0, 0))
         self.assertEqual(rows[0]['match_key'], self.NEW)
         self.assertEqual(rows[0]['kickoff_utc'], '2026-12-17T20:00:00Z')
@@ -87,7 +87,7 @@ class StaleRow(unittest.TestCase):
         centre = [centre_row(self.NEW, '2026-12-17T20:00:00Z', pair=('189689', '8633')),
                   centre_row('2026-12-20|17:00|ys:189689|ys:8633', '2026-12-20T17:00:00Z',
                              pair=('189689', '8633'))]
-        fixed, unjoined, amb = L.reconcile_kickoffs(rows, centre, at_utc='2026-12-08T17:00:00Z')
+        fixed, unjoined, amb, _unann = L.reconcile_kickoffs(rows, centre, at_utc='2026-12-08T17:00:00Z')
         self.assertEqual((fixed, unjoined, amb), (0, 0, 1))
         self.assertEqual(rows[0]['kickoff_utc'], '2026-12-15T17:00:00Z')
 
@@ -140,16 +140,59 @@ class KickoffHistory(unittest.TestCase):
 class Untouched(unittest.TestCase):
     def test_a_row_that_already_agrees_is_left_alone(self):
         rows = [live_row('2026-12-06|12:20|ys:1|ys:2', '2026-12-06T12:20:00Z')]
-        fixed, unjoined, amb = L.reconcile_kickoffs(rows, [centre_row(rows[0]['match_key'], '2026-12-06T12:20:00Z')])
+        fixed, unjoined, amb, _unann = L.reconcile_kickoffs(rows, [centre_row(rows[0]['match_key'], '2026-12-06T12:20:00Z')])
         self.assertEqual((fixed, unjoined, amb), (0, 0, 0))
         self.assertNotIn('kickoff_corrections', rows[0])
 
     def test_a_row_with_no_centre_row_is_counted_not_guessed(self):
         rows = [live_row('2026-12-06|12:20|ys:9|ys:8', '2026-12-06T12:20:00Z')]
-        fixed, unjoined, amb = L.reconcile_kickoffs(rows, [])
+        fixed, unjoined, amb, _unann = L.reconcile_kickoffs(rows, [])
         self.assertEqual((fixed, unjoined, amb), (0, 1, 0))
         self.assertEqual(rows[0]['kickoff_utc'], '2026-12-06T12:20:00Z')
 
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class UnannouncedFixture(unittest.TestCase):
+    """Owner 2026-12-09 (parent 15:42): the centre publishes 13 fixtures keyed `date|NA|ys:H|ys:A` - the organiser
+    has not announced a kickoff - and the loop built the pair map only for rows that had a time, so none of the 13
+    joined a lane row and a read for one of them had no correction path.
+
+    The pair is the identity and is built for every centre row with a key; the time is what `kickoff_utc` gates. A
+    lane read may not supply a kickoff nobody announced, and the centre's NA key may not overwrite a row that carries
+    a time of its own: the first is inventing a time, the second is deleting one.
+    """
+
+    NA_KEY = '2027-01-10|NA|ys:8633|ys:8581'
+    LANE_KEY = '2027-01-10|NA|ys:8633|ys:8581'
+
+    def test_a_row_with_no_time_joins_the_fixture_and_keeps_its_time_empty(self):
+        rows = [live_row(self.LANE_KEY, '', status='not_started', pair=('8633', '8581'))]
+        centre = [centre_row(self.NA_KEY, '', pair=(8633, 8581))]
+        fixed, unjoined, amb, unann = L.reconcile_kickoffs(rows, centre, at_utc='2026-12-09T15:42:00Z')
+        self.assertEqual((fixed, unjoined, amb, unann), (0, 0, 0, 0))
+        self.assertEqual(rows[0]['kickoff_utc'], '')
+        self.assertEqual(rows[0]['match_key'], self.LANE_KEY)
+
+    def test_a_row_whose_own_time_differs_is_left_alone_and_counted(self):
+        # the lane read a time the centre says was never announced. Neither value may overwrite the other.
+        rows = [live_row('2027-01-10|18:00|ys:8633|ys:8581', '2027-01-10T18:00:00Z', status='not_started',
+                         pair=('8633', '8581'))]
+        centre = [centre_row(self.NA_KEY, '', pair=(8633, 8581))]
+        fixed, unjoined, amb, unann = L.reconcile_kickoffs(rows, centre, at_utc='2026-12-09T15:42:00Z')
+        self.assertEqual((fixed, unjoined, amb, unann), (0, 0, 0, 1))
+        self.assertEqual(rows[0]['kickoff_utc'], '2027-01-10T18:00:00Z')
+        self.assertEqual(rows[0]['match_key'], '2027-01-10|18:00|ys:8633|ys:8581')
+        self.assertNotIn('kickoff_corrections', rows[0])
+
+    def test_the_pair_is_built_without_a_time_and_the_key_still_joins(self):
+        # a lane row filed on an older key for the same pair is moved onto the centre's key, and takes no time with it
+        rows = [live_row('2027-01-10|17:00|ys:8633|ys:8581', '', status='not_started', pair=('8633', '8581'))]
+        centre = [centre_row(self.NA_KEY, '', pair=(8633, 8581))]
+        fixed, unjoined, amb, unann = L.reconcile_kickoffs(rows, centre, at_utc='2026-12-09T15:42:00Z')
+        self.assertEqual((fixed, unjoined, amb, unann), (1, 0, 0, 0))
+        self.assertEqual(rows[0]['match_key'], self.NA_KEY)
+        self.assertEqual(rows[0]['kickoff_utc'], '')
+        self.assertEqual(rows[0]['rekeyed_from'], '2027-01-10|17:00|ys:8633|ys:8581')

@@ -849,13 +849,18 @@ def reconcile_kickoffs(rows, centre_rows, at_utc=None):
     for r in centre_rows or []:
         r = r or {}
         k = r.get('match_key')
+        if not k:
+            continue
         kk_full = str(r.get('kickoff_utc') or '')
         kk = kk_full[:19]
-        if not k or not kk:
-            continue
         # the full string is kept: the centre prints the instant with its Z, and a correction that dropped it would
-        # change the published shape of the field while claiming only to change the time
-        centre_by_key[k] = (k, kk_full)
+        # change the published shape of the field while claiming only to change the time.
+        # Owner 2026-12-09 (parent 15:42): a centre row with no kickoff is a fixture the organiser has not announced,
+        # and this loop used to drop it before the pair was built - so the 13 published NA-keyed fixtures joined no
+        # lane row at all and a read for one of them had no correction path. The pair is the identity, so it is built
+        # for every centre row with a key; the time is what `kk` gates, not the entry into the map.
+        if kk:
+            centre_by_key[k] = (k, kk_full)
         pair = _pair_of(r, (('home_team_id', 'away_team_id'),))
         if not pair:
             m = re.search(r'\|ys:([^|]+)\|ys:([^|]+)$', k)
@@ -863,7 +868,7 @@ def reconcile_kickoffs(rows, centre_rows, at_utc=None):
         if pair:
             centre_by_pair.setdefault(pair, []).append((k, kk_full))
     at = at_utc or dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
-    fixed = unjoined = ambiguous = 0
+    fixed = unjoined = ambiguous = unannounced = 0
     for row in rows or []:
         key = row.get('match_key')
         have_full = str(row.get('kickoff_utc') or '')
@@ -880,6 +885,20 @@ def reconcile_kickoffs(rows, centre_rows, at_utc=None):
             unjoined += 1
             continue
         want_key, want_ko = target
+        if not want_ko:
+            # The centre publishes no time for this fixture: the organiser has not announced it. The pair found the
+            # fixture so the row is joined and not counted as unjoined, but no time is written from it - a lane read
+            # cannot supply a kickoff nobody announced, and rekeying the row onto the centre's NA key would put a
+            # time on a row whose key says there is none. A row that carries its own time is left exactly as it is
+            # and counted: the two files disagree about whether the time is known, and neither value overwrites the
+            # other.
+            if have:
+                unannounced += 1
+            elif want_key != key:
+                row.setdefault('rekeyed_from', key)
+                row['match_key'] = want_key
+                fixed += 1
+            continue
         if have == want_ko[:19] and key == want_key:
             continue
         row['kickoff_utc'] = want_ko
@@ -893,7 +912,7 @@ def reconcile_kickoffs(rows, centre_rows, at_utc=None):
             # canon is built from the kickoff, so a stale one would keep asserting the time just corrected
             row['canon'] = want_ko[:19] + canon[len(have):]
         fixed += 1
-    return fixed, unjoined, ambiguous
+    return fixed, unjoined, ambiguous, unannounced
 
 
 def finish_rows(live, root):
@@ -962,10 +981,11 @@ def finish_rows(live, root):
     except Exception as e:  # noqa: BLE001 - without the centre nothing is reconciled, and that is said out loud
         print('centre unavailable for kickoff reconciliation:', e)
         _ce = []
-    fixed, unjoined, ambiguous = reconcile_kickoffs(live.get('rows') or [], _ce)
-    if fixed or unjoined or ambiguous:
+    fixed, unjoined, ambiguous, unannounced = reconcile_kickoffs(live.get('rows') or [], _ce)
+    if fixed or unjoined or ambiguous or unannounced:
         print('kickoff: %d row(s) took the centre kickoff for the fixture they are | %d row(s) have no centre row | '
-              '%d pair(s) the centre carries twice, left alone' % (fixed, unjoined, ambiguous))
+              '%d pair(s) the centre carries twice, left alone | %d row(s) keep their own time because the centre '
+              'publishes none' % (fixed, unjoined, ambiguous, unannounced))
     R.add_channel_ids(live.get('rows') or [])
     _fixed, _refused = repair_ys_match_ids(live.get('rows') or [])
     if _fixed or _refused:

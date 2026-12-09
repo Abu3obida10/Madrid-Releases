@@ -55,11 +55,20 @@ jobs:
               python3 scripts/push_verify.py --files state.json
               exit 0
             fi
-            keep=$(git diff --name-only HEAD^ HEAD)
+            # Owner 2026-12-09 (parent): this loop put the files back whole, and that is how a lane that runs
+            # once an hour erased every other lane's work inside it. Commit a43c0d27 restored a copy of
+            # match_center.json built on the 23:46:29Z base sixteen seconds after the centre published 673
+            # fixtures with both team ids; 561 rows lost them, 27 rows went back on their scorers, and the
+            # stamp went backwards by 36 minutes. match_center.json and match_live.json are NOT this lane's
+            # files: they are never carried across the reset. What is carried is the read itself
+            # (/tmp/commentator_applied.json), and it is merged onto whatever the winning base now holds, so a
+            # newer updated_at, newer scores and the centre's filled ids all survive.
+            keep=$(git diff --name-only HEAD^ HEAD | grep -v -E '^(match_center|match_live)\.json$' || true)
             rm -rf /tmp/keep && mkdir -p /tmp/keep
             for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; done
             git fetch -q origin "$B" && git reset -q --hard origin/"$B"
             for f in $keep; do mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; done
+            python3 scripts/commentator_job.py --replay /tmp/commentator_applied.json
             sleep 5
           done
           exit 1

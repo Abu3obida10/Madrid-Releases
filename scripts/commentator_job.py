@@ -13,6 +13,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import publish_guard as guard  # a published file is never written back older than the copy on disk
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 EVIDENCE = 'pipeline/channel_evidence.json'
+APPLIED = os.environ.get('COMMENTATOR_APPLIED', '/tmp/commentator_applied.json')
+# The fields this lane owns on the two shared files. Everything else on those rows - the score, the status,
+# the goals, the fotmob ids the centre filled - belongs to another lane and is never written from here.
+OWN_FIELDS = ('commentator_ar', 'commentators', 'commentator_read_at_utc')
 CANDIDATES = 'pipeline/commentator_urls.json'
 PRE_READ_HOURS = 24.0
 MAX_READS = 2
@@ -92,6 +96,41 @@ def pt(s):
     return dt.datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
 
 
+def applied_doc(center, live, stamp):
+    """What this run read, small enough to carry: one row per fixture it touched, its own fields only."""
+    def rows_of(rows):
+        out = []
+        for r in rows or []:
+            if not r.get('commentator_read_at_utc'):
+                continue
+            out.append(dict((k, r.get(k)) for k in ('match_key',) + OWN_FIELDS if r.get(k) is not None))
+        return out
+    return {'schema': 'commentator-applied/1', 'written_at': stamp,
+            'rule': 'the reads this run made, field by field. A lost push race replays this onto the base that '
+                    'won the race; it never puts an older copy of match_center.json or match_live.json back',
+            'centre': rows_of(center.get('matches') or []), 'live': rows_of(live.get('rows') or [])}
+
+
+def replay(path=None, root=None):
+    """Owner 2026-12-09 (parent): a lost push race re-applies the reads, it does not restore the files.
+
+    This lane's product is what its reads said about each fixture, not a copy of two files the centre and the
+    live lane own. So the reads are merged onto the file as it is on disk right now: a newer updated_at, newer
+    scores and the centre's filled team ids all survive, and only the three commentator fields move.
+    """
+    root = root or ROOT
+    with open(path or APPLIED, encoding='utf-8') as f:
+        doc = json.load(f)
+    top = {'commentators_checked_at': doc.get('written_at')}
+    out = {}
+    for name, block, list_key in (('match_center.json', 'centre', 'matches'),
+                                  ('match_live.json', 'live', 'rows')):
+        rows = doc.get(block) or []
+        out[name] = guard.merge_rows(os.path.join(root, name), rows, OWN_FIELDS, top=top,
+                                     list_key=list_key) if rows else 0
+    return out
+
+
 def main(argv=None, fetch=get, sleep=time.sleep):
     ap = argparse.ArgumentParser()
     ap.add_argument('--max-pages', type=int, default=40)
@@ -99,7 +138,15 @@ def main(argv=None, fetch=get, sleep=time.sleep):
     ap.add_argument('--now')
     ap.add_argument('--back-hours', type=float, default=3)
     ap.add_argument('--ahead-hours', type=float, default=30)
+    # Owner 2026-12-09 (parent): the push-race path in refresh-commentators.yml used to restore this lane's whole
+    # copy of match_center.json on top of the newer base - it put updated_at back from 00:22:48Z to 23:46:29Z and
+    # erased 561 rows of team ids 16 seconds after the centre published them. With this flag the race path reads
+    # no page and writes nothing whole: it re-applies the reads onto the new base.
+    ap.add_argument('--replay', nargs='?', const=APPLIED, default=None)
     a = ap.parse_args(argv)
+    if a.replay:
+        print('replay: %s' % json.dumps(replay(a.replay), ensure_ascii=False))
+        return 0
     now = pt(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
     live = load('match_live.json')
     center = load('match_center.json')
@@ -290,8 +337,12 @@ def main(argv=None, fetch=get, sleep=time.sleep):
                          ('commentator_ar', 'commentators', 'commentator_read_at_utc'),
                          top={'commentators_checked_at': stamp})
         guard.merge_rows(os.path.join(ROOT, 'match_center.json'), center.get('matches') or [],
-                         ('commentator_ar', 'commentators', 'commentator_read_at_utc'),
+                         OWN_FIELDS,
                          top={'commentators_checked_at': stamp})
+        # Owner 2026-12-09 (parent): what was read is kept apart from the files it was written to, so a lost
+        # push race can re-apply it on the winning base instead of putting an older copy of the centre back.
+        with open(APPLIED, 'w', encoding='utf-8') as _f:
+            json.dump(applied_doc(center, live, stamp), _f, ensure_ascii=False, indent=1)
     skipped_total = sum(skipped.values())
     # Owner 2026-12-09 (parent): a run that read nothing because it had no page to read is a result, not silence.
     # The file is written when there is something to say - pages read, or fixtures the lane could not open - so an

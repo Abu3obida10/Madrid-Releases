@@ -806,6 +806,36 @@ def CENTRE_SCOPE(table_path=None, favorites_path=None):
     return shown, fav
 
 
+def drop_out_of_scope_rows(doc, shown, fav_ids, path=None):
+    """Delete the rows outside his 34 competitions from this file, his three clubs excepted.
+
+    Owner 2026-12-10 (user via parent): a goal row for a match that is not on the screen still costs the device
+    bytes and time, and can still surface in a scorers list. Same ceiling as the centre, same exception, same
+    reason word, and every deleted row is written down by key so the shrink guard can tell a deletion from a fault.
+    """
+    if shown is None:
+        return []
+    kept, dropped = [], []
+    for row in doc.get('rows') or []:
+        comp = (row.get('competition') or row.get('competition_ar') or '').strip()
+        if comp in shown or (fav_ids and fav_ids & set(str(row.get('match_key') or '').split('|'))):
+            kept.append(row)
+            continue
+        dropped.append({'match_key': row.get('match_key'), 'competition': comp,
+                        'reason': 'out_of_scope_34', 'at_utc': now_utc()})
+    if dropped:
+        doc['rows'] = kept
+        try:
+            with open(path or os.path.join(ROOT, 'data', 'scope_dropped_scorers.json'), 'w', encoding='utf-8') as f:
+                json.dump({'schema': 1, 'generated_at': now_utc(),
+                           'note': ('rows deleted from match_scorers.json for being outside his 34 competitions. '
+                                    'A match of Al Ahly, Real Madrid or Manchester United is never in this list.'),
+                           'rows': dropped}, f, ensure_ascii=False, indent=1)
+        except OSError as e:
+            print('scope: could not record the dropped rows (%s)' % e)
+    return dropped
+
+
 def seed_from_centre(doc, nows=None, centre=None):
     """Give the job a row for every finished fixture the centre carries and the file does not have.
 
@@ -2288,13 +2318,21 @@ def main():
               'goal list did not add up to it' % (fill_stats['filled'], fill_stats['held']))
     annotate_score_verification(doc2)
 
+    # Owner 2026-12-10 (user via parent): the ceiling applies to this file too, and it runs before the "nothing
+    # changed" check: a run whose only work is a deletion still has work to write.
+    _shown, _fav = CENTRE_SCOPE()
+    _scope_dropped = drop_out_of_scope_rows(doc2, _shown, _fav)
+    if _scope_dropped:
+        print('out of scope: %d row(s) deleted from match_scorers.json (outside his 34, not one of his three clubs)'
+              % len(_scope_dropped))
     if content_signature(doc2) == before:
         print('nothing filled: the content is identical to the published file, so nothing is written')
         return 0
     merged_rows = (doc2.get('rekey') or {}).get('merged', 0) + merged_dup
-    if len(doc2['rows']) + merged_rows < prev_n:
-        raise SystemExit('refusing to write: %d rows over the published %d (%d merges accounted)'
-                         % (len(doc2['rows']), prev_n, merged_rows))
+    if len(doc2['rows']) + merged_rows + len(_scope_dropped) < prev_n:
+        raise SystemExit('refusing to write: %d rows over the published %d (%d merges and %d out-of-scope '
+                         'deletions accounted)'
+                         % (len(doc2['rows']), prev_n, merged_rows, len(_scope_dropped)))
     _agree, _disagree, _diffs = compare_with_centre(doc2)
     print('final_score vs the centre: %d agree, %d disagree' % (_agree, _disagree))
     for _k, _fs, _cs in _diffs:

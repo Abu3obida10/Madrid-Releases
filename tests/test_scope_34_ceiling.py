@@ -90,3 +90,34 @@ class ScopeIsReadFromTheFilesNotGuessed(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheGoalFileHasTheSameCeiling(unittest.TestCase):
+    def setUp(self):
+        import build_match_scorers as S
+        self.S = S
+        self.path = os.path.join(tempfile.mkdtemp(), 'dropped.json')
+
+    def tearDown(self):
+        shutil.rmtree(os.path.dirname(self.path), ignore_errors=True)
+
+    def test_an_out_of_scope_goal_row_is_deleted_and_recorded(self):
+        doc = {'rows': [{'match_key': 'k1', 'competition': SHOWN},
+                        {'match_key': 'k2', 'competition': HIDDEN}]}
+        dropped = self.S.drop_out_of_scope_rows(doc, {SHOWN}, set(), path=self.path)
+        self.assertEqual([r['match_key'] for r in doc['rows']], ['k1'])
+        self.assertEqual(dropped[0]['reason'], 'out_of_scope_34')
+        with open(self.path, encoding='utf-8') as f:
+            rec = json.load(f)
+        self.assertEqual(rec['rows'][0]['match_key'], 'k2')
+
+    def test_a_favourite_goal_row_survives_in_any_competition(self):
+        doc = {'rows': [{'match_key': '2026-12-09|20:00|ys:8633|ys:9', 'competition': HIDDEN}]}
+        dropped = self.S.drop_out_of_scope_rows(doc, {SHOWN}, {'ys:8633'}, path=self.path)
+        self.assertEqual(dropped, [])
+        self.assertEqual(len(doc['rows']), 1)
+
+    def test_an_unreadable_table_deletes_nothing_here_either(self):
+        doc = {'rows': [{'match_key': 'k2', 'competition': HIDDEN}]}
+        self.assertEqual(self.S.drop_out_of_scope_rows(doc, None, set(), path=self.path), [])
+        self.assertEqual(len(doc['rows']), 1)

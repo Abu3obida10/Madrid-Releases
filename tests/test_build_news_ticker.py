@@ -1478,16 +1478,13 @@ class TheFileIsBoundedByItsWindowNotByACap(unittest.TestCase):
     def test_there_is_no_cap_function_to_reach_for(self):
         self.assertFalse(hasattr(B, 'cap_by_display'))
 
-    def test_the_row_carries_the_day_the_desk_closed(self):
+    def test_a_closed_desk_is_a_state_not_a_date_field(self):
+        # Owner 2026-12-09 (parent): closed_since came out. 0 of the 16 served rows carried it and nothing read
+        # it; the row already says what the desk is doing in `state`, and `state_ar` is what the screen prints.
         row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
-                                {'ok': True, 'items_display': 0, 'newest_display': '2026-12-09T05:40:00Z',
-                                 'closed_since': '2026-12-09'})
-        self.assertEqual(row['closed_since'], '2026-12-09')
-
-    def test_an_open_desk_carries_no_closing_date(self):
-        row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
-                                {'ok': True, 'items_display': 3, 'newest_display': '2026-12-09T11:50:00Z'})
-        self.assertIsNone(row['closed_since'])
+                                {'ok': True, 'items_display': 0, 'newest_display': '2026-12-09T05:40:00Z'})
+        self.assertNotIn('closed_since', row)
+        self.assertEqual(row['state'], 'stale')
 
 
 class HealthCannotLie(unittest.TestCase):
@@ -1655,6 +1652,20 @@ class HealthCannotLie(unittest.TestCase):
         self.assertEqual(row['state'], B.REFUSED_KNOWN_STATE)
         self.assertEqual(row['state_ar'], 'المصدر رافض الوصول')
         self.assertIn('المصدر رافض الوصول', row['error'])
+
+    def test_a_desk_that_stopped_says_so_in_words(self):
+        # Owner 2026-12-09 (parent): the label is not for today (0 stale rows at 13:02Z), it is for the first
+        # time a desk goes quiet, so an empty list has a reason on it instead of looking like a quiet news day.
+        row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
+                                {'ok': True, 'items_display': 0, 'newest_display': '2026-12-09T05:40:00Z'})
+        self.assertEqual(row['state'], 'stale')
+        self.assertEqual(row['state_ar'], 'الديسك ده وقف')
+
+    def test_a_reading_desk_carries_no_warning_in_words(self):
+        row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
+                                {'ok': True, 'items_display': 3, 'newest_display': '2026-12-09T11:50:00Z'})
+        self.assertEqual(row['state'], 'ok')
+        self.assertNotIn('state_ar', row)
 
     def test_a_desk_off_by_design_keeps_the_plain_off_and_no_arabic_label(self):
         entry = [f for f in B.FEEDS if not f.get('publish', True) and not f.get('off_reason')][0]

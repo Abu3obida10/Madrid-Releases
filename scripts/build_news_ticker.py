@@ -2906,6 +2906,11 @@ def display_count(log_items, name, now):
 
 
 OFF_STATE_AR = {'source_refuses_access': 'المصدر رافض الوصول'}
+# Owner 2026-12-09 (parent): «أول مرة ديسك يسكت، المستخدم لازم يعرف ليه الليستة فاضية». A desk that stopped
+# is a state with a sentence of its own, so the screen can say the desk stopped instead of leaving an empty
+# list where «مفيش أخبار» and «الديسك وقف» look the same in the data. Measured 13:02Z: 0 stale rows, so the
+# line changes nothing on screen today and speaks the first time a desk goes quiet.
+STATE_AR = {'stale': 'الديسك ده وقف'}
 
 
 def feed_state(h):
@@ -2923,11 +2928,6 @@ def feed_state(h):
     if h.get('stale') or not h.get('items_display'):
         return 'stale'
     return 'ok'
-
-
-# Owner 2026-12-09 (parent): a desk whose freshest line is six hours old is closed, and the served row says
-# since when. It is a marker, not a cut: the file is bounded by the freshness window, and nothing else.
-FEED_CLOSED_HOURS = 6
 
 
 def feed_source_row(src, h, stats=None, known_row=None):
@@ -2949,9 +2949,6 @@ def feed_source_row(src, h, stats=None, known_row=None):
            'dropped_by_reason': (stats or {}).get('reasons_by_source', {}).get(src['name'], {}),
            'newest': h.get('newest_display') if h.get('items_display') else None,
            'newest_on_wire': h.get('newest'),
-           # Owner 2026-12-09 (parent): a desk whose freshest line is six hours old is closed, and the row
-           # says since when - the date of that last line - instead of reading like a desk having a quiet hour.
-           'closed_since': h.get('closed_since'),
            'error': h.get('error')}
     # Owner 2026-12-08 (parent): "the source that was not verified shows, with its reason written next to
     # it". `state` stays a machine word; `state_ar` is what the screen prints, so the row reads «المصدر رافض
@@ -2967,6 +2964,9 @@ def feed_source_row(src, h, stats=None, known_row=None):
     if label:
         row['state_ar'] = label
         row['refused_since'] = src.get('decided')
+    # after every way `state` can be set, including the known row's, so the sentence always matches the word
+    if 'state_ar' not in row and row.get('state') in STATE_AR:
+        row['state_ar'] = STATE_AR[row['state']]
     # set only when the desk needed the retry, so a normal row keeps its shape
     if h.get('retried'):
         row['retried'] = True
@@ -3995,14 +3995,9 @@ def main(argv):
         feed_health[name]['newest_display'] = max(
             (l['published_at'] for l in log_items
              if l['channel'] == name and age_minutes(l['published_at'], now) <= display_minutes()), default=None)
-        # Owner 2026-12-09 (parent): «مصدر آخر قراية ناجحة له أقدم من ٦ ساعات → صفر آيتم في الملف، وfeed_sources
-        # بتسجل closed_since». The date is the day of the desk's own last line, so the row says since when, and
-        # the field is gone on the first build that carries a newer line.
-        last_line = feed_health[name].get('newest_display')
-        if last_line and age_minutes(last_line, now) > FEED_CLOSED_HOURS * 60:
-            feed_health[name]['closed_since'] = last_line[:10]
-        else:
-            feed_health[name].pop('closed_since', None)
+        # Owner 2026-12-09 (parent): closed_since came out. Measured on the served file at 12:57Z: 0 of the 16
+        # rows carried it, and nothing in this repo read it - a field with no reader is the same defect as a
+        # number with no measurement. A closed desk is a `state` with an Arabic line beside it, not a date.
         feed_health[name]['clips_dropped'] = clips.get(name, 0)
         feed_health[name]['videos_dropped'] = videos.get(name, 0)
         feed_health[name]['entered'] = [{'id': l['id'], 'published_at': l['published_at']}

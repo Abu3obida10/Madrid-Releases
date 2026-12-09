@@ -98,7 +98,11 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
             'RealMadRIdArabic18', 'RealMadridWorldHD', 'RealMadridNewsHD', 'ReallMadridNews',
             'Madrid50k', 'Akhbar_Alkora', 'mercato077', 'Milan_Arabic', 'Arsenal_Arabic_Channel',
             'Ahly_News72', 'PSG_Arabic_3', 'GOOL53', 'd_s29',
-            'ml3bcom1', 'MTVLauncher']
+            'ml3bcom1', 'MTVLauncher',
+            # measured 2026-12-09 16:54Z, one GET on t.me/s/AlNassr: 13 posts on the preview, 5 inside 24h, 10
+            # with real text, 11 of 13 headlines Arabic, newest 15:59Z. Twenty candidate names were tried; this
+            # is the only one that carried posts at all.
+            'AlNassr']
 
 # Owner 2026-12-09 (parent): a channel that cannot yield a post is not a channel that was read, and sitting in the
 # list it propped up a 26/26 that was never true - the counter asked "did the page answer", never "did it carry
@@ -2591,6 +2595,10 @@ SUMMARY_MAX = 600
 # and not one request away. Shipping the row would put a headline on the screen that nobody can open, so the
 # row is not published at all - it is counted in the build report and left out of every file.
 MIRROR_LINK = 'news.google.com/rss/articles'
+# A channel that stops posting does not say so: a preview can be turned off, a username sold, an admin gone quiet.
+# Measured 2026-12-09: 12 channels carried 54 of the build's items, so a channel going quiet is a hole in the
+# coverage that nothing else reports. Six hours of silence is the mark, and it is a state, not a red gate.
+CHANNEL_SILENT_HOURS = 6
 
 
 def is_mirror_link(url):
@@ -2991,6 +2999,7 @@ STATE_AR = {'stale': 'الديسك ده وقف',
             'quiet_on_display': 'المصدر بينشر، ومفيش منّه سطر جوّه نافذة العرض',
             'cadence_unknown': 'مفيش تاريخ كفاية نحكم بيه على إيقاع المصدر',
             'mirror_only': 'كل صفوفه مرايا جوجل — مستثنى من النشر',
+            'channel_silent': 'القناة ساكتة من ٦ ساعات أو أكتر',
             'preview_off': 'القناة قافلة المعاينة',
             'failed': 'المصدر مش راد',
             'empty': 'المصدر رد ومفيش عنده جديد',
@@ -3730,6 +3739,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     failed_rows = []
     channel_empty_rows = []
     preview_off_rows = []
+    channel_silent_rows = []
     for name, row in sorted(per.items()):
         if not row.get('ok'):
             failed_rows.append({'name': name, 'kind': 'channel', 'state': 'fetch',
@@ -3743,6 +3753,16 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         # A preview page that redirected is a closed door, not a quiet channel: it answers, it just carries no
         # post at all, and no amount of waiting changes that. It gets its own state so `empty_streak` keeps
         # meaning silence and nothing else.
+        if row.get('ok') and not row.get('preview_off') and (row.get('posts_24h') == 0
+                              or _hours_since(row.get('last_post_at') or row.get('newest'))
+                              >= CHANNEL_SILENT_HOURS):
+            # the page answers and carries posts, but none of them is recent: the channel is quiet, and its
+            # silence is a hole in the coverage that no other row would show
+            channel_silent_rows.append({'name': name, 'kind': 'channel', 'state': 'channel_silent',
+                                        'posts_24h': row.get('posts_24h'),
+                                        'last_post_at': row.get('last_post_at') or row.get('newest'),
+                                        'since': _since(name, 'channel_silent')})
+            continue
         if row.get('preview_off'):
             preview_off_rows.append({'name': name, 'kind': 'channel', 'state': 'preview_off',
                                      'error': row.get('error') or 'the preview page is off',
@@ -4028,7 +4048,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                                 'preview_off': len(preview_off_rows),
                                 # a desk whose only rows were mirrors is excluded, not quiet: its own count so
                                 # the size of the exclusion never hides inside another number
-                                'mirror_only': len(mirror_only_rows)},
+                                'mirror_only': len(mirror_only_rows),
+                                'channel_silent': len(channel_silent_rows)},
             # Owner 2026-12-09 (parent): the numbers `stale` is judged against, so a reader can redo the
             # arithmetic instead of trusting a colour.
             'content': {'items_in_window': _in_window,
@@ -4051,6 +4072,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # every row these desks sent was a Google News mirror, so nothing of theirs can be published: one
             # list and one line, instead of eight desks reading as if they had stopped.
             'mirror_only': mirror_only_rows,
+            # a channel that answered but has posted nothing for CHANNEL_SILENT_HOURS: named with its last post,
+            # because "the channel went quiet" is a coverage hole and the only row that would say so
+            'channel_silent': channel_silent_rows,
             'mirror_only_note': ('%d ديسكات مصدرها مرايا بس — مستثناة' % len(mirror_only_rows))
             if mirror_only_rows else None,
             'redirected': redirect_rows,
@@ -4181,7 +4205,12 @@ def main(argv):
                      # logged 12-08T21:40Z while its page carried a post from 08:26Z that morning. The newest
                      # post is the max, taken here before any filter, so it is what the channel posted and not
                      # what the filters kept.
-                     'newest': max((r[0] for r in parsed), default=None)}
+                     'newest': max((r[0] for r in parsed), default=None),
+                     # what the page says about the channel itself, not about what survived the filters: how
+                     # many posts arrived in the last day, and when the last one was. A channel is read for its
+                     # posts, so a channel posting nothing is the fact worth counting.
+                     'posts_24h': sum(1 for r in parsed if age_minutes(r[0], now) <= 1440),
+                     'last_post_at': max((r[0] for r in parsed), default=None)}
         # the read is kept so the next few builds can skip the request; a channel that published inside
         # CHANNEL_ACTIVE_MINUTES is read again on the next build whatever this says
         channel_cache[name] = {'fetched_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),

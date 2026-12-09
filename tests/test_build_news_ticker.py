@@ -1659,6 +1659,39 @@ class AQuietDeskIsNotAStoppedDesk(unittest.TestCase):
         self.assertTrue(block['ok'], 'not knowing the rhythm is not a fault')
 
 
+class AQuietChannelIsNamedAsSilent(unittest.TestCase):
+    """A channel that stops posting says nothing, and no other row would report the hole.
+
+    Measured 2026-12-09: twelve channels carried 54 of the build's items, so a channel going quiet is a coverage
+    loss that only the channel itself can show. The counters are the page's own - how many posts in 24h, and when
+    the last one was - not what survived the filters.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 15, 0, tzinfo=B.dt.timezone.utc)
+
+    def block(self, name, row):
+        feeds = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
+                 for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
+        return B.source_health_block(self.NOW, {name: row}, feeds, [], {}, {}, {}, None)
+
+    def test_a_channel_silent_for_six_hours_is_its_own_state(self):
+        block = self.block('magicoo3', {'ok': True, 'posts': 12, 'yielded': True, 'posts_24h': 0,
+                                        'last_post_at': '2026-12-09T07:00:00Z'})
+        self.assertEqual([r['name'] for r in block['channel_silent']], ['magicoo3'])
+        self.assertEqual(block['channel_silent'][0]['last_post_at'], '2026-12-09T07:00:00Z')
+        self.assertEqual(block['degraded_counts']['channel_silent'], 1)
+        self.assertEqual(B.STATE_AR['channel_silent'], 'القناة ساكتة من ٦ ساعات أو أكتر')
+
+    def test_a_channel_that_posted_an_hour_ago_is_not_silent(self):
+        block = self.block('magicoo3', {'ok': True, 'posts': 12, 'yielded': True, 'posts_24h': 3,
+                                        'last_post_at': '2026-12-09T14:00:00Z'})
+        self.assertEqual(block['channel_silent'], [])
+
+    def test_a_preview_off_channel_is_not_called_silent(self):
+        block = self.block('Satellite2024', {'ok': True, 'posts': 0, 'preview_off': True, 'posts_24h': 0})
+        self.assertEqual(block['channel_silent'], [])
+
+
 class AMirrorOnlyDeskIsExcludedNotStopped(unittest.TestCase):
     """A desk whose every row was a mirror link is excluded, and the block says so in one line.
 

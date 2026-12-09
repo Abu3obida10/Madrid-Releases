@@ -1436,7 +1436,8 @@ def rekey_to_centre_by_ids(kept, centre_rows):
         m = KEY_PAIR.match(str(c.get('match_key') or ''))
         if m:
             by_pair.setdefault((m.group(2), m.group(3)), c)
-    out = {'moved': 0, 'kickoff_from_centre': 0, 'date_from_centre': 0, 'dropped': 0}
+    out = {'moved': 0, 'kickoff_from_centre': 0, 'date_from_centre': 0, 'dropped': 0,
+           'unkeyable': 0, 'unkeyable_keys': []}
     for old in list(kept):
         m = KEY_PAIR.match(str(old or ''))
         if not m:
@@ -1461,6 +1462,13 @@ def rekey_to_centre_by_ids(kept, centre_rows):
             kept.pop(old)
             out['dropped'] += 1
             continue
+        # Owner 2026-12-09 (parent 08:53): this row is moving onto a centre key the app cannot compute - the centre
+        # carries the fixture but publishes no kickoff, so its own match_key reads "|NA|". The row still follows the
+        # centre (a stats row never keeps a time the centre has withdrawn), and it is counted here so the rows
+        # sitting outside the app key are a number in the log every run instead of a gate that fails and freezes it.
+        if app_stats_key(c) is None:
+            out['unkeyable'] += 1
+            out['unkeyable_keys'].append(old)
         olds = ([row['rekeyed_from']] if isinstance(row.get('rekeyed_from'), str)
                 else list(row.get('rekeyed_from') or []))
         if old not in olds:
@@ -1536,6 +1544,11 @@ def rekey_to_centre_by_ids(kept, centre_rows):
     print('REKEY_BY_IDS rows moved onto the centre key: %d | kickoffs taken from the centre: %d | dates filled: %d | '
           'dropped as duplicates: %d' % (_by_id['moved'], _by_id['kickoff_from_centre'], _by_id['date_from_centre'],
                                          _by_id['dropped']))
+    # Owner 2026-12-09 (parent): one row the centre cannot key froze this whole file for six runs, because nothing
+    # said the row was a known gap rather than a defect. The number is printed every run and carried in counts, so
+    # the rows sitting outside the app key are read from the log instead of discovered by a failed gate.
+    print('JOIN_GAP %d row(s) the centre carries but cannot key (its kickoff is unknown): %s'
+          % (_by_id['unkeyable'], ', '.join(sorted(_by_id['unkeyable_keys'])[:6]) or 'none'))
 
     type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))
     print('STATS_TYPES rows normalised to one type per key: %d' % type_fixed)
@@ -1635,6 +1648,9 @@ def rekey_to_centre_by_ids(kept, centre_rows):
             # and the file said nothing about it - a reader could not tell a row never fetched from a row dropped.
             'dropped_no_time': len(dropped_no_time),
             'dropped_dups': len(dropped_dups),
+            # rows the centre carries but cannot key: they ship on the key they already have, and this is the
+            # number of them, so an exception is a counted exception and never a silent one.
+            'join_gap': _by_id['unkeyable'],
         },
         # the keys themselves, capped and with the real total beside the cap so a truncated list is never read as
         # the whole of it

@@ -48,7 +48,8 @@ class TheKeyComesFromTheCentre(unittest.TestCase):
         kept = {CENTRE_KEY: {'match_key': CENTRE_KEY, 'kickoff_utc': None, 'date': '2026-12-10'}}
         out = S.rekey_to_centre_by_ids(kept, [centre_row()])
         self.assertEqual(list(kept), [CENTRE_KEY])
-        self.assertEqual(out, {'moved': 0, 'kickoff_from_centre': 0, 'date_from_centre': 0, 'dropped': 0})
+        self.assertEqual(out, {'moved': 0, 'kickoff_from_centre': 0, 'date_from_centre': 0, 'dropped': 0,
+                                'unkeyable': 0, 'unkeyable_keys': []})
 
     def test_two_rows_for_one_fixture_leave_one(self):
         kept = {STATS_KEY: stats_row(), CENTRE_KEY: {'match_key': CENTRE_KEY, 'kickoff_utc': None}}

@@ -48,11 +48,32 @@ class StatsJoinKey(unittest.TestCase):
             if all(nk):
                 cls.by_fixture[nk] = r
         cls.by_key = {r['match_key']: r for r in centre if r.get('match_key')}
+        # Owner 2026-12-09 (parent): a row can be the same fixture as a centre row and still carry a different
+        # kickoff - the centre withdrew the time it once had, so it cannot form the key at all. Matched by the two
+        # ys ids the stats key itself carries, that row is found and the allowance below covers it, instead of the
+        # row going invisible and the whole lane freezing on one fixture.
+        cls.by_ids = {}
+        for r in centre:
+            home, away = str(r.get('home_team_id') or ''), str(r.get('away_team_id') or '')
+            if home and away:
+                cls.by_ids[(str(r.get('date') or ''), home, away)] = r
+
+    @staticmethod
+    def ids_of(m):
+        parts = str(m.get('match_key') or '').split('|')
+        ys = [p[3:] for p in parts if p.startswith('ys:')]
+        return (parts[0], ys[0], ys[1]) if len(ys) == 2 and parts else None
 
     def centre_of(self, m):
         hit = self.by_fixture.get((m.get('kickoff_utc'), str(m.get('home_name_ar') or '').strip(),
                                    str(m.get('away_name_ar') or '').strip()))
-        return hit if hit is not None else self.by_key.get(m.get('match_key'))
+        if hit is not None:
+            return hit
+        hit = self.by_key.get(m.get('match_key'))
+        if hit is not None:
+            return hit
+        ids = self.ids_of(m)
+        return self.by_ids.get(ids) if ids else None
 
     def test_every_keyable_row_carries_the_key_the_app_computes(self):
         misses = []
@@ -89,9 +110,26 @@ class StatsJoinKey(unittest.TestCase):
         self.assertEqual(len(keys), len(set(keys)), 'duplicate match_key in match_stats')
 
     def test_key_map_points_only_at_keys_a_row_carries(self):
+        """A retired key may point at another retired key, as long as the chain ends on a row that exists.
+
+        Owner 2026-12-09 (parent): a fixture rekeyed twice (name key -> ys key at one kickoff -> the same key at
+        another) leaves the first hop pointing at the middle one. The middle key is retired, not missing, so the
+        question this test asks is where the chain ends, not whether the first hop is already the last.
+        """
         live = {m.get('match_key') for m in self.rows}
-        dead = {k: v for k, v in (self.stats.get('key_map') or {}).items() if v not in live}
-        self.assertEqual(dead, {}, '%d key_map target(s) point at a key no row carries: %s'
+        km = self.stats.get('key_map') or {}
+        dead, loops = {}, []
+        for k, v in km.items():
+            seen, cur = {k}, v
+            while cur in km and cur not in seen:
+                seen.add(cur)
+                cur = km[cur]
+            if cur in km:
+                loops.append((k, cur))
+            elif cur not in live:
+                dead[k] = cur
+        self.assertEqual(loops, [], 'key_map cycle(s): %s' % loops[:3])
+        self.assertEqual(dead, {}, '%d key_map chain(s) end at a key no row carries: %s'
                                    % (len(dead), list(dead.items())[:3]))
 
 

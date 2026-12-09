@@ -21,7 +21,13 @@ concurrency:
   # instead of queueing behind it. A run stuck in the retry loop used to block every other channel writer for
   # its whole 45-minute window and published nothing; with this, the next run takes the group and the dead one
   # goes. NOT applied to match-center or live-mirror: those lanes must never be cut mid-write.
-  cancel-in-progress: true
+  # Owner 2026-12-09 (parent 12:09): this was `true`, and the lane takes ~26 minutes (run 08:40:56Z: 26 min to its
+  # push) while madrid-centre-dispatch enters it every ~25 (07:30:55, 07:50:57, 08:15:56, 08:40:56, 09:30:56,
+  # 09:55:56Z), so each run was cancelled before its push: one published run since 07:00:55Z and match_channels.json
+  # stood at 09:06:57Z for over an hour. GitHub keeps one running and one pending run per group, so `false` is still
+  # exactly one writer: the newer run waits, and a pending run is replaced by the newest. The risk this trades for is
+  # the 2026-12-07 one, a run stuck in the retry loop holding the group - the job's own timeout-minutes bounds it.
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

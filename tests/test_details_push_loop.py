@@ -23,7 +23,7 @@ BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json',
 # step to reach the push loop this test is about. Added with details patch 6 (owner 2026-12-09 00:07), which put the h2h
 # builder inside the cycle; the test still asserts the push loop and the rebuild set, and nothing here loosens a check.
 STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py', 'build_lineups_day.py',
-         'assert_fresh.py', 'resolve_365_fixtures.py', 'build_match_h2h.py')
+         'assert_fresh.py', 'resolve_365_fixtures.py', 'build_match_h2h.py', 'build_match_h2h_ar.py')
 # the reads that cost a cycle, and the rebuilds that are cheap and must happen on the new base
 READS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py')
 REBUILDS = ('index_lineups_window.py', 'build_lineups_day.py')

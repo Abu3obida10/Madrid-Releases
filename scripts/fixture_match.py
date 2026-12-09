@@ -381,6 +381,41 @@ def cairo_day(dt_obj):
     return dt_obj.astimezone(tz).date()
 
 
+def carrying_words(a, b):
+    """The words of the shorter name that the longer one carries, which is what a word score is built on."""
+    ta, tb = name_tokens(a), name_tokens(b)
+    if not ta or not tb:
+        return []
+    short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    return [t for t in short
+            if any(t in x or x in t or difflib.SequenceMatcher(None, t, x).ratio() >= 0.75 for x in long_)]
+
+
+def weak_name_sides(row, game, orientation=None):
+    """The sides of a resolved fixture that the word score admitted, and the words that carried them.
+
+    Owner 2026-12-09 05:37 Cairo (parent): the score is unfenced - «لي» sits inside «تريبوليس», «نيو» inside
+    «نيو إنغلاند ريفوليوشن» - and every rule that uses it happens to require the minute, which is what keeps it from
+    producing a wrong match today: 135 of 823 resolved fixtures carry a side this way, and every one of them is
+    decided at the fixture's own minute. Changing the score would change every lane's verdicts, so the fact is
+    recorded instead of acted on: which side needed the words, and which words carried it. Nothing is decided
+    differently here and no screen reads it; the count becomes visible in the published data instead.
+    """
+    home, away = names_of(game)
+    if orientation == 'crossed':
+        home, away = away, home
+    out = []
+    for side, mine, theirs in (('home', row.get('home_ar'), home), ('away', row.get('away_ar'), away)):
+        if not mine or not theirs:
+            continue
+        chars = name_sim(mine, theirs)
+        if chars >= NAME_MIN or team_sim(mine, theirs) < NAME_MIN:
+            continue                     # the characters carried it, or it was not carried at all
+        out.append({'side': side, 'ours': mine, 'theirs': theirs, 'name_score': round(chars, 3),
+                    'word_score': round(token_sim(mine, theirs), 3), 'words': carrying_words(mine, theirs)})
+    return out
+
+
 def shares_a_word(a, b):
     """True when two names share one word long enough to be a club's name, or one contains the other.
 

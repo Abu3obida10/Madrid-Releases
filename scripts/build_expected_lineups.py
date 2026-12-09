@@ -94,6 +94,12 @@ def resolve(row, games, cross):
             g['_kickoff_differs'] = (row.get('kickoff_utc'),
                                      gu.isoformat().replace('+00:00', 'Z') if gu else None,
                                      ev.get('score'))
+        g = dict(g)
+        # Owner 2026-12-09 05:37 Cairo (parent): a side the word score admitted says so on the row, and nothing is
+        # decided differently by it. See `fixture_match.weak_name_sides`.
+        weak = fixture_match.weak_name_sides(row, g, ev.get('orientation') if isinstance(ev, dict) else None)
+        if weak:
+            g['_weak_name'] = weak
         return g, (BY_NAMES_SAME_DAY if delta else BY_NAMES_AT_KICKOFF)
     # The minute is confirmation, not identity (owner 2026-12-09 05:22 Cairo, parent). A unique pair on the day whose
     # kickoff disagrees is that game, and the difference is written on the row; see `day_pair` for why this sits here
@@ -104,6 +110,9 @@ def resolve(row, games, cross):
         gu = b365.game_utc(g)
         g['_kickoff_differs'] = (row.get('kickoff_utc'),
                                  gu.isoformat().replace('+00:00', 'Z') if gu else None, best['score'])
+        weak = fixture_match.weak_name_sides(row, g, best.get('orientation'))
+        if weak:
+            g['_weak_name'] = weak
         return g, BY_NAMES_SAME_DAY
     if tie:
         return None, tie
@@ -452,6 +461,10 @@ def main():
             base['kickoff_conflict'] = True
             base['kickoff_sources'] = kickoff_conflict_sources(row, game['_kickoff_differs'], day, now)
             base['kickoff_mismatch_minutes'] = kickoff_mismatch_minutes(game['_kickoff_differs'])
+        if game.get('_weak_name'):
+            # Owner 2026-12-09 05:37 Cairo (parent): recorded, never acted on. The verdict is unchanged and no screen
+            # reads this - it is here so the count lives in the published data instead of in a local sweep.
+            base['weak_name_sides'] = game['_weak_name']
         base.update({'game_365_id': gid, 'match_score': None, 'resolved_by': how,
                      'competition_match': {'source_competition': game.get('competitionDisplayName'),
                                            'ours': row.get('competition_ar')},

@@ -91,5 +91,41 @@ class TheWordFence(unittest.TestCase):
         self.assertFalse(F.shares_a_word('ليفادياكوس', 'تاي بو'))
 
 
+class TheWordScoreIsRecorded(unittest.TestCase):
+    """The score that admits a side on one shared word is unfenced. The row says when it was used, and nothing else.
+
+    Owner 2026-12-09 05:37 Cairo (parent): 135 of 823 resolved fixtures carry a side on the words rather than the
+    characters, and every one of them is decided at the fixture's own minute. Changing the score would change every
+    lane's verdicts, so the fact is recorded instead: the count lives in the published data, and no verdict moves.
+    """
+
+    def test_the_side_the_words_carried_says_so(self):
+        r = row('سان جيلواز', 'أندرلخت')
+        weak = F.weak_name_sides(r, game(1, 'يونيون سانت جيلواز', 'أندرلخت', '2026-12-10T20:45:00Z'))
+        self.assertEqual([w['side'] for w in weak], ['home'])
+        self.assertIn('سان', weak[0]['words'])
+        self.assertLess(weak[0]['name_score'], F.NAME_MIN)
+        self.assertGreaterEqual(weak[0]['word_score'], 0.5)
+
+    def test_a_side_the_characters_carry_is_not_recorded(self):
+        r = row('سيليي', 'أولمبياكوس')
+        self.assertEqual(F.weak_name_sides(r, game(1, 'تسيليى', 'أولمبياكوس', '2026-12-10T20:45:00Z')), [])
+
+    def test_a_crossed_orientation_is_read_the_right_way_round(self):
+        # the listing has the sides the other way round, so the fixture's home side is the game's away side
+        r = row('سان جيلواز', 'أندرلخت')
+        weak = F.weak_name_sides(r, game(1, 'أندرلخت', 'يونيون سانت جيلواز', '2026-12-10T20:45:00Z'), 'crossed')
+        self.assertEqual([w['side'] for w in weak], ['home'])
+        self.assertIn('سان', weak[0]['words'])
+
+    def test_the_row_keeps_the_record_and_the_verdict_does_not_change(self):
+        r = row('سان جيلواز', 'أندرلخت')
+        g, how = builder.resolve(r, [game(11, 'يونيون سانت جيلواز', 'أندرلخت',
+                                          '2026-12-10T22:45:00+02:00')], {})
+        self.assertEqual(g['id'], 11)
+        self.assertEqual(how, builder.BY_NAMES_AT_KICKOFF)
+        self.assertEqual([w['side'] for w in g['_weak_name']], ['home'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -425,3 +425,29 @@ class AcceptedCandidateWins(unittest.TestCase):
                         match_key='2026-12-10|NA|ys:101752|ys:101745', rejected_legacy_keys=[])
         KP.apply([row], self.EGY, {})
         self.assertIsNone(row['kickoff_utc'], 'a slot the table plays is not a time anybody announced')
+
+
+class TheSlotTableNamesItsUnit(unittest.TestCase):
+    """Owner 2026-12-09 (parent): a table of times with no unit is a table of numbers.
+
+    Every rule already keeps its slots under a key named `utc`, and each note shows the conversion it was read
+    from. The root now says it once, so a rule added later cannot quietly write local times under the same shape.
+    """
+
+    def setUp(self):
+        import json
+        import os
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(here, 'data', 'kickoff_slots.json'), encoding='utf-8') as f:
+            self.doc = json.load(f)
+
+    def test_the_root_states_the_zone_every_slot_is_written_in(self):
+        self.assertEqual(self.doc.get('timezone'), 'UTC')
+
+    def test_every_rule_keeps_its_slots_under_that_unit(self):
+        self.assertTrue(self.doc.get('slots'))
+        for comp, rules in self.doc['slots'].items():
+            for rule in rules:
+                self.assertIn('utc', rule, '%s: a rule with no stated unit' % comp)
+                for slot in rule['utc']:
+                    self.assertRegex(slot, r'^\d{2}:\d{2}$', '%s: %r is not a HH:MM instant' % (comp, slot))

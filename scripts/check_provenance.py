@@ -15,16 +15,55 @@ provenance.json, written by whatever publishes the APK:
 
 ALLOW_UNVERIFIED=1 (a repository variable) turns the stop into a loud warning,
 and the report then leads with it. Nothing else does.
+
+Run with no environment at all, as guards.yml does, it finds the newest
+published APK itself and judges that: the branch is read through git, not
+api.github.com, because an unauthenticated call there is limited to 60 requests
+an hour and the guard lane shares a runner address.
 """
 
+import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 
 OUT = os.environ.get("SCREENS_OUT") or os.path.join(os.environ.get("GITHUB_WORKSPACE", os.getcwd()), "out")
 ALLOW = os.environ.get("ALLOW_UNVERIFIED") == "1"
 EXPECT_TIP = (os.environ.get("EXPECT_TIP") or "").strip().lower()
+
+
+def _run(argv):
+    r = subprocess.run(argv, capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError("%s failed: %s" % (" ".join(argv), r.stderr.decode("utf-8", "replace")[:400]))
+    return r.stdout
+
+
+APK_NAME = re.compile(r"arda-v([0-9.]+)-(\d+)-([0-9a-f]{7,40})\.apk$")
+
+
+def discover():
+    """The newest published APK, read from the apk branch through git."""
+    _run(["git", "fetch", "-q", "--filter=blob:none", "--depth", "1", "origin", "apk"])
+    names = _run(["git", "ls-tree", "-r", "--name-only", "FETCH_HEAD"]).decode().splitlines()
+    apks = [n for n in names if APK_NAME.match(n)]
+    if not apks:
+        return None
+    newest = max(apks, key=lambda n: int(APK_NAME.match(n).group(2)))
+    blob = _run(["git", "show", "FETCH_HEAD:" + newest])
+    size = len(blob)
+    sha = hashlib.sha256(blob).hexdigest()
+    if "provenance.json" in names:
+        work = os.environ.get("PROV_WORK") or ("work" if os.path.isdir("work") else tempfile.mkdtemp())
+        os.makedirs(work, exist_ok=True)
+        with open(os.path.join(work, "provenance.json"), "wb") as f:
+            f.write(_run(["git", "show", "FETCH_HEAD:provenance.json"]))
+        os.environ.setdefault("PROV_WORK", work)
+    print("newest published apk on the apk branch: %s (%d bytes, sha256 %s)" % (newest, size, sha))
+    return newest, sha, size
 
 
 def write(status, message, version=None, commit=""):
@@ -53,12 +92,23 @@ def fail(message):
 def main():
     apk = os.environ.get("source_apk", "")
     sha = (os.environ.get("source_sha256") or "").lower()
+    if not apk:
+        try:
+            found = discover()
+        except Exception as exc:
+            return fail("could not read the apk branch: %r" % (exc,))
+        if not found:
+            return fail("the apk branch carries no file named like arda-v<version>-<versionCode>-<commit>.apk")
+        apk, sha, size = found
+        os.environ["source_apk"] = apk
+        os.environ["source_sha256"] = sha
+        os.environ["source_size"] = str(size)
     m = re.match(r"arda-v([0-9.]+)-(\d+)-([0-9a-f]{7,40})\.apk$", apk)
     if not m:
         return fail("the published file name carries no version and commit: %r" % apk)
     version, short = int(m.group(2)), m.group(3)
 
-    path = os.path.join("work", "provenance.json")
+    path = os.path.join(os.environ.get("PROV_WORK") or "work", "provenance.json")
     if not os.path.exists(path):
         return fail("no provenance.json on the apk branch, so %s cannot be traced to a commit" % apk)
     try:

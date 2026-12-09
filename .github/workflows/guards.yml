@@ -79,6 +79,13 @@ jobs:
         scripts/stats_guard.py
         scripts/guard_regressions.py
         scripts/check_update_manifest.py
+        # Owner 2026-12-09 (parent): a guard that is written as a script and never called from guards.yml is a line
+        # in a test, not a gate. This one decides whether the newest published APK can be traced to a commit at all.
+        # It reads the apk branch through git and never through api.github.com: an unauthenticated call there allows
+        # 60 requests an hour on a shared runner address, and this guard needs no API to answer. Bare, it finds the
+        # newest APK itself, so the screens lane and this lane judge the same file. Expect it red while the newest
+        # published APK has no provenance.json: that red is the finding, not a broken lane.
+        scripts/check_provenance.py
         # Owner 2026-12-09 (parent): the guards that READ THE WORKER are not here any more. This lane runs on every
         # push to main, and main takes a push every three minutes - five worker-reading guards made one push cost
         # ~270 requests, ~23,200 of the worker's 25,680 in one morning, and the free plan's 100,000 a day was gone by

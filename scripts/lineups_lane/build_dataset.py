@@ -198,7 +198,12 @@ def side_obj(comp, members, gid, key, side):
 sys.path.append(os.path.join(os.environ.get('LINEUPS_REPO', '/tmp/repo'), 'scripts'))
 # this lane's own modules first: importing the repo's build_expected_lineups puts the repo scripts dir at the
 # head of sys.path, and a later import of a name both trees share (lineup_names) would then load the repo's.
-import lineup_names, name_script, lineup_ids, listing_ttl, lineup_carry  # noqa: E402,F401
+import lineup_names, listing_ttl, lineup_carry  # noqa: E402,F401
+# Owner 2026-12-09 14:35 Cairo (parent): these two come from this directory by path, because the lane runs from /tmp
+# and /tmp carries older copies of both. The file that executes is the file in the repo.
+import lane_imports  # noqa: E402
+name_script = lane_imports.lane_module('name_script')  # noqa: E402
+lineup_ids = lane_imports.lane_module('lineup_ids')  # noqa: E402
 import build_expected_lineups as bel  # noqa: E402  the published resolver: one matcher, one set of reasons
 import backfill_scores as b365  # noqa: E402
 CROSS = json.load(open(os.path.join(os.environ.get('LINEUPS_REPO', '/tmp/repo'), 'ys_365_crosswalk.json')))
@@ -415,7 +420,12 @@ def apply_name_map(fixtures):
 
 
 _name_map_filled = apply_name_map(ds.get('fixtures') or [])
-import name_script
+# Owner 2026-12-09 14:35 Cairo (parent): the line each player stands on is written once, by the published build's
+# own rule, so the lane and the repo cannot disagree about a row. attach_lines sets `line` and `line_source` on
+# every starter and leaves both null where the side's own coordinates do not establish the bands; name_script then
+# takes row_index from that line and never from `y`.
+_with_line, _without_line = bel.attach_lines(ds.get('fixtures') or [])
+print('lines: %d sides with a line, %d without' % (_with_line, _without_line))
 for _f in (ds.get('fixtures') or []):
     name_script.apply(_f); name_script.apply_rows(_f); name_script.null_empty(_f)
 # an explicit flag per player: the app must know a missing photo is a missing photo, not a broken card
@@ -432,7 +442,6 @@ for _f in (ds.get('fixtures') or []):
                     _p['photo_fallback'] = 'shirt_number' if _p.get('shirt_number') else 'initials'
                 else:
                     _p['photo_fallback'] = None
-import lineup_ids
 _ok, _withheld = lineup_ids.resolve_dataset(ds, lineup_ids.centre_by_key(mc['matches']))
 print('team_id: %d sides carry the centre id, %d withheld' % (_ok, _withheld))
 # Owner 2026-12-08 (parent 17:08 Cairo): a sheet whose eleven are the same players in a different order is not a

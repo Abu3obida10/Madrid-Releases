@@ -17,6 +17,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   stamp:
+    # One lane pushes to main at a time. This is job-level on purpose: the workflow keeps its own group, so
+    # this lane still cannot overlap itself, and the lock below is held only while this job runs. The lock is
+    # global across the repository, so a lane whose job is longer than this one delays it - which is why only
+    # lanes with a twelve-minute ceiling join the queue.
+    concurrency:
+      group: push-main
+      cancel-in-progress: false
     # Our own commits land as "cycle-stamp: ..." and must not start another run.
     if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'cycle-stamp:')
     runs-on: ubuntu-latest

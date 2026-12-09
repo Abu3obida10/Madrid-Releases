@@ -45,6 +45,13 @@ jobs:
           echo "league_table_map.json generated at $built, ${age}s ago"
           if [ "$age" -lt 900 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
   refresh:
+    # One lane pushes to main at a time. This is job-level on purpose: the workflow keeps its own group, so
+    # this lane still cannot overlap itself, and the lock below is held only while this job runs. The lock is
+    # global across the repository, so a lane whose job is longer than this one delays it - which is why only
+    # lanes with a twelve-minute ceiling join the queue.
+    concurrency:
+      group: push-main
+      cancel-in-progress: false
     needs: gate
     if: always() && needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest

@@ -5876,6 +5876,38 @@ def check_worker_payload(root):
     return res
 
 
+SCOPE_FILES = ("match_center.json", "match_channels.json", "match_scorers.json")
+
+
+def scope_unresolved_block(root):
+    """The rows a run kept because their competition string was never classified, named where a run is read.
+
+    Owner 2026-12-10 (user via parent): "الصف معلّم بيتشاف ويتصلح أهون بكتير من صف ضايع ساكت." A flag on the row is
+    only visible to whoever opens that row; health.json is where a run is read from, so the strings and the count are
+    written here too. A zero is written as a zero - an absent key is not evidence that nothing was flagged - and a
+    file nobody could read is written as null, not as zero rows.
+    """
+    block = {"count": 0, "rows": 0, "strings": [], "by_file": {}}
+    for name in SCOPE_FILES:
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                doc = json.load(fh) or {}
+        except (OSError, ValueError):
+            block["by_file"][name] = None
+            continue
+        rows = doc.get("matches") or doc.get("rows") or []
+        hits = [r for r in rows if isinstance(r, dict) and r.get("scope_unresolved")]
+        block["by_file"][name] = len(hits)
+        block["rows"] += len(hits)
+        for r in hits:
+            name_ar = (r.get("competition_ar") or r.get("competition") or "").strip()
+            if name_ar and name_ar not in block["strings"]:
+                block["strings"].append(name_ar)
+    block["count"] = len(block["strings"])
+    return block
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Validate the served JSON feeds and write health.json")
     ap.add_argument("--dir", default=".", help="directory holding the served JSON files")
@@ -6245,6 +6277,8 @@ def main(argv=None):
         "regressions": regressions,
         "reports": reports,
         "match_details_baseline": md_block,
+        # The ceiling keeps what it cannot classify instead of deleting it, and this is where that is read from.
+        "scope_unresolved": scope_unresolved_block(a.dir),
         # A lane that fired and failed has to be readable here, not in an annotation nobody opens. A signal, not
         # a verdict: it does not move `ok`.
         "resolver": resolver_block(getattr(a, "dir", ".") or "."),

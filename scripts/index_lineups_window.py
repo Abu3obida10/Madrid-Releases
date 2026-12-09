@@ -86,6 +86,57 @@ def rank(entry):
     return 1                                # not_covered / unavailable / none / a placeholder that knows nothing
 
 
+def from_published(row):
+    """The index row the published expected_lineups.json implies for this fixture, or None.
+
+    Owner 2026-12-09 13:56 Cairo (parent): the index upgrades a row from a file under lineups/ and never from the
+    document the app is actually served. Measured on the file published at 2026-12-09T11:38Z: 26 rows said
+    `unavailable` or `none` while expected_lineups.json carried eleven players for that fixture, and today's rows for
+    the two Egyptian fixtures had been frozen at a 2026-12-07 verdict since the day they were created. A row that
+    knows nothing while the published document knows eleven is the same defect as a row that says `predicted` while an
+    announced XI sits in lineups/ - the source of the knowledge differs, the lie does not.
+
+    `lineup_type` is `predicted` because that is where a sheet with no file under lineups/ rides, and the sides keep
+    their own status in `status_by_side`, so an announced sheet is never dressed as a prediction or the reverse.
+    """
+    if not has_prediction(row):
+        return None
+    sides = {s: (row.get(s) or {}) for s in ('home', 'away')}
+    sources = sorted({v.get('source') for v in sides.values() if v.get('source')})
+    statuses = {s: v.get('status') for s, v in sides.items()}
+    return {'file': None,
+            'lineup_type': 'predicted',
+            'source': sources[0] if len(sources) == 1 else ('mixed' if sources else None),
+            'checked_at': row.get('checked_at'),
+            'bytes': None,
+            'error': None,
+            'status_by_side': statuses}
+
+
+def apply_published(entry, published_row):
+    """(entry, upgraded, refreshed) for one index row against the published expected_lineups.json row.
+
+    Owner 2026-12-09 13:56 Cairo (parent): a row inside the window is re-verified against the document the app is
+    served. It takes the published XI when it knew less, and the published read time when that is newer - a row
+    frozen at a verdict from another day is the defect, whether the verdict was `none` or a `predicted` nobody
+    re-read. A row that points at a file under lineups/ keeps its own record: that file is the announced sheet, and
+    the published document is not a better record of it.
+    """
+    implied = from_published(published_row)
+    e = entry or {}
+    if not implied or e.get('file'):
+        return entry, False, False
+    better = rank(implied) > rank(e)
+    newer = str(implied.get('checked_at') or '') > str(e.get('checked_at') or '')
+    if not (better or newer):
+        return entry, False, False
+    merged = dict(e)
+    merged.update({k: v for k, v in implied.items() if v is not None})
+    merged['note'] = ('the published document carried %s for this fixture at %s; the row took it'
+                      % ('an XI' if better else 'a newer read', implied.get('checked_at')))
+    return merged, better, True
+
+
 def merge_kept(target, incoming, old_key):
     """Which of two entries for one fixture the index keeps, and what it carries from the other.
 
@@ -247,7 +298,7 @@ def main(argv):
             if old and old not in centre_keys:
                 moved_from[old] = m.get('match_key')
     followed = 0
-    upgraded = downgraded = dropped = 0
+    upgraded = downgraded = dropped = refreshed = 0
     for old in list(entries):
         if old in centre_keys or old not in moved_from:
             continue
@@ -332,6 +383,13 @@ def main(argv):
                                     'note': 'indexed from match_center on %s: no XI published yet, nothing read' % now}
                     added['not_covered'] += 1
             e = entries[key]
+            # Owner 2026-12-09 13:56 Cairo (parent): a row the published document now knows more about, or read more
+            # recently, takes that knowledge (apply_published holds the rule and is tested on its own).
+            e, _better, _refreshed = apply_published(e, pred.get(key))
+            if _refreshed:
+                entries[key] = e
+                upgraded += 1 if _better else 0
+                refreshed += 1
             disk = on_disk.get(key)
             if disk and disk['file'] != e.get('file') and rank(disk) > rank(e):
                 # Owner 2026-12-08 (parent): the tree is not the index. A sheet written after this row was built
@@ -366,8 +424,8 @@ def main(argv):
     # Owner 2026-12-08 (parent): a counter that counts a loss as a success is the worst kind, because it reports
     # itself as working. This line says what the index knows after the merge, and every row that went down a rank
     # or lost a file to another row is in it.
-    print('index rows %d | upgraded %d | downgraded %d | dropped %d'
-          % (len(entries), upgraded, downgraded, dropped))
+    print('index rows %d | upgraded %d | downgraded %d | dropped %d | refreshed from the published document %d'
+          % (len(entries), upgraded, downgraded, dropped, refreshed))
     counts = index.setdefault('counts', {})
     # computed from the rows after every merge and upgrade this run made, then printed, then written
     counts = recount(index)

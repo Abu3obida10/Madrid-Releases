@@ -95,13 +95,30 @@ class Clock(unittest.TestCase):
         self.assertIsNone(Y.listing_zone(html(zone=None)))
         self.assertIsNone(Y.listing_zone('<html><body>no settings block</body></html>'))
 
-    def test_a_listing_that_does_not_print_its_zone_is_refused(self):
-        # the row that was right at 18:00Z got re-read to 04:00Z by a reader that assumed a zone. Without the page's
-        # own answer there is no instant to write, so the layer is refused rather than guessed at.
+    def test_a_listing_that_does_not_print_its_zone_publishes_its_matches_with_no_time(self):
+        # Owner 2026-12-09 (parent 12:42): the row that was right at 18:00Z got re-read to 04:00Z by a reader that
+        # assumed a zone, so the clock is refused. The fixture is not: it is real, confirmed, and the only thing
+        # unknown about it is the hour, so it is published with no time and says why.
         rows, skipped, problems, needs = build(html(zone=None) + row())
-        self.assertEqual(rows, [])
-        self.assertTrue(problems)
-        self.assertIn('منطقتك الزمنية', ' '.join(problems))
+        self.assertEqual(problems, [])
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual(r['match_key'], '2026-12-08|NA|ys:8634|ys:8456')
+        self.assertIsNone(r['kickoff_utc'])
+        self.assertIs(r['kickoff_time_unknown'], True)
+        self.assertEqual(r['kickoff_state'], 'not_announced')
+        self.assertTrue(r['kickoff_reason_ar'].strip())
+        self.assertEqual(r['kickoff_source_kind'], 'no_time')
+
+    def test_a_row_with_no_time_passes_the_merge_that_reads_it(self):
+        import fixture_layer_merge as M
+        rows, _, _, _ = build(html(zone=None) + row())
+        feed = {'matches': []}
+        res = M.merge(feed, {'schema': 'fixture-layer/1', 'rows': rows})
+        self.assertEqual(res['problems'], [], res['problems'])
+        self.assertEqual(res['appended'], 1)
+        self.assertIsNone(feed['matches'][0]['kickoff_utc'])
+        self.assertIs(feed['matches'][0]['kickoff_time_unknown'], True)
 
     def test_the_same_clock_in_two_zones_is_two_different_instants(self):
         # 08:00 م is 18:00Z in Cairo and 04:00Z the next day when the same clock is read as Pacific - the ten hours

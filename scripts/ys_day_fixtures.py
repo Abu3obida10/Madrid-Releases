@@ -301,19 +301,30 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
     for entry in fetched:
         day, html, url = entry[0], entry[1], entry[2]
         zone = entry[3] if len(entry) > 3 else listing_zone(html)
-        if not zone:
-            problems.append('%s: the listing does not print the zone it writes its clocks in (منطقتك الزمنية), '
-                            'so no clock on it can be turned into a UTC instant - refusing the layer' % url)
-            continue
-        for r in apply_side_corrections(parse_day(html), side_corrections, day, zone):
-            ko = kickoff_utc(day, r['clock'], zone)
-            key = key_of(ko, r['ids'])
+        # Owner 2026-12-09 (parent 12:42): a page with no usable zone used to refuse the whole layer, so one page's
+        # clock stopped fifteen fixtures. The fixtures are the content and the clock is one field of it: the rows are
+        # built with no time (keyed `date|NA|`, the shape the gate already reads for a fixture with no announced
+        # kickoff) and say why, and nothing about them is inferred from the page's wall clock.
+        zone_unknown = not zone
+        for r in apply_side_corrections(parse_day(html), side_corrections, day, zone or LISTING_ZONE):
             pair = tuple(r['ids'])
+            if zone_unknown:
+                ko = None
+                key = '%s|NA|ys:%s|ys:%s' % (day.isoformat(), r['ids'][0], r['ids'][1])
+            else:
+                ko = kickoff_utc(day, r['clock'], zone)
+                key = key_of(ko, r['ids'])
             if r['status'] != NOT_STARTED:
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                 'match_id': r['match_id'], 'reason': 'not a fixture that has not started (data-status %s)' % r['status']})
                 continue
             if pair in pairs:
+                if zone_unknown:
+                    skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+                                    'match_id': r['match_id'],
+                                    'reason': 'the id pair is already in match_channels (the listing names no zone '
+                                              'this layer can use, so its clock was not read)'})
+                    continue
                 gap = hours_apart(ko.strftime('%Y-%m-%dT%H:%M:%SZ'), pairs[pair])
                 if gap is not None and round(gap) in ZONE_TRAP_HOURS and abs(gap - round(gap)) < 1 / 60.0:
                     problems.append('%s %s v %s: this listing says %s and match_channels says %s, %.0f hours apart - '
@@ -384,14 +395,23 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 continue
             seen.add(key)
             row = {
-                'match_key': key, 'date': ko.strftime('%Y-%m-%d'), 'kickoff_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                'match_key': key,
+                'date': day.isoformat() if zone_unknown else ko.strftime('%Y-%m-%d'),
+                'kickoff_utc': None if zone_unknown else ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'competition_ar': label, 'round_ar': r['round'],
                 'home_ar': r['home'], 'away_ar': r['away'],
                 'home_team_id': r['ids'][0], 'away_team_id': r['ids'][1],
-                'kickoff_state': 'single_source', 'status': None, 'score': None,
+                'kickoff_state': 'not_announced' if zone_unknown else 'single_source',
+                'status': None, 'score': None,
                 'country_source': countries,
-                'source': fixture_source(url, ko, r, day, zone=zone),
+                'source': None if zone_unknown else fixture_source(url, ko, r, day, zone=zone),
             }
+            if zone_unknown:
+                # the three fields the merge and the publish gate read before they accept an NA key
+                row['kickoff_time_unknown'] = True
+                row['kickoff_reason_ar'] = ('الوقت مش معروف: قايمة اليوم ما بتقولش التوقيت اللي بتعرض بيه، '
+                                            'والسنتر مالوش صف للماتش ده')
+                row['kickoff_source_kind'] = 'no_time'
             if r.get('side_correction'):
                 row['side_correction'] = r['side_correction']
             rows.append(row)
@@ -503,6 +523,7 @@ def main(argv=None):
             print('the fixtures page did not answer: %s' % e); return 2
         today = dt.date.today()
         zone_said = ''
+        zone_refused = False
         for n in range(args.days):
             day = today + dt.timedelta(days=n)
             try:
@@ -518,12 +539,12 @@ def main(argv=None):
                 print('day %s did not answer: %s' % (day, e)); return 2
             zone_used, zone_found = pinned_listing_zone(html, session_page)
             if zone_used is None:
-                print('REFUSED, nothing written:')
-                print('  ! the listing names %s as the zone its clocks are written in, and the layer is pinned to %s'
-                      % (zone_found, LISTING_ZONE))
-                print('  ! a zone that changes between runs puts every time in the layer three to seven hours out, '
-                      'so the layer is refused rather than read')
-                return 1
+                # Owner 2026-12-09 (parent 12:42): a page whose zone is not the pin no longer refuses the layer. The
+                # matches on it are real and confirmed; only the clock is not trustworthy, so the clock is what is
+                # refused. Each row is appended with no time, keyed `date|NA|`, and says why.
+                zone_refused = True
+                print('the listing names %s as the zone it prints its clocks in, not %s: its clocks are not used, '
+                      'and its matches are published with no time' % (zone_found, LISTING_ZONE))
             if zone_found:
                 zone_said = zone_found
             fetched.append((day, html, DATE_URL + '?' + locale_date(day), zone_used))
@@ -554,6 +575,10 @@ def main(argv=None):
         # it prints in. Equal means the page agreed with the pin; an empty 'listing_zone_page_said' means the page
         # named no zone and the pin alone decided.
         'listing_zone': LISTING_ZONE, 'listing_zone_page_said': zone_said,
+        # False means the page named a zone that is not the pin: its clocks were not read and the rows it produced
+        # carry no time. The matches are still published - the clock is the only thing that was refused.
+        'listing_zone_used': not zone_refused,
+        'rows_without_a_time': sum(1 for r in rows if not r.get('kickoff_utc')),
         'sources': sources,
         'counts': {'rows': len(rows), 'skipped': len(skipped),
                    'skipped_by_reason': {k: sum(1 for s in skipped if s['reason'].startswith(k))

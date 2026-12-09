@@ -26,11 +26,13 @@ class SessionZone(unittest.TestCase):
         frag = SESSION_PAGE.replace('America/Los_Angeles', 'Africa/Cairo') + FRAGMENT
         self.assertEqual(Y.session_zone(frag, SESSION_PAGE), 'Africa/Cairo')
 
-    def test_neither_prints_a_zone_means_none_and_the_layer_is_refused(self):
+    def test_a_page_with_no_zone_is_no_longer_a_refusal(self):
+        # Owner 2026-12-09 (parent 12:42): a page whose zone this layer cannot use publishes its matches with no
+        # time instead of refusing the layer, so a fragment carrying no rows has nothing to refuse.
         self.assertIsNone(Y.session_zone(FRAGMENT, '<html></html>'))
         rows, skipped, problems, needs = Y.build([(Y.dt.date(2026, 12, 10), FRAGMENT, 'u', None)],
                                                  {'matches': []}, {}, {})
-        self.assertTrue(problems)
+        self.assertEqual(problems, [])
         self.assertEqual(rows, [])
 
     def test_an_unknown_zone_name_is_not_accepted(self):

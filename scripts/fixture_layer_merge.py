@@ -151,6 +151,9 @@ def to_row(r):
         'kickoff_state': r.get('kickoff_state'), 'country_source': r.get('country_source'),
         # the statement that there is no time to publish travels with the key that says so (the gate reads these
         # three fields, validate_feeds.check_key_pattern)
+        # Owner 2026-12-09 (parent 12:42): the label says where the time came from, and it has to survive the merge
+        # or the reader cannot tell a clock it read from a clock it never had.
+        'kickoff_source_kind': r.get('kickoff_source_kind'),
         'kickoff_time_unknown': r.get('kickoff_time_unknown'),
         'kickoff_reason_ar': r.get('kickoff_reason_ar'),
         'fixture_layer_source': r.get('source'),

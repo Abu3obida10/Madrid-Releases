@@ -81,3 +81,28 @@ class AReadIsNotAChange(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheValueStampIsNotAField(unittest.TestCase):
+    """`value_changed_at` is written by this build, so no build may name it as a lost field.
+
+    It went into VALUE_STAMP_IGNORED, which decides what counts as a value change, and not into BUILD_METADATA,
+    which decides what counts as a field. The first build after it shipped stopped every row it rewrote: 282 of
+    951 rows on the served index at 2026-12-09T21:57:09Z, each one stopped on this field alone.
+    """
+
+    def test_the_stamp_is_build_metadata(self):
+        self.assertIn('value_changed_at', feed.BUILD_METADATA)
+
+    def test_the_stamp_is_not_a_loss(self):
+        self.assertFalse(feed.is_loss('value_changed_at'))
+
+    def test_a_stop_that_names_only_the_stamp_is_not_a_stop(self):
+        row = feed.stopped_row({'match_key': 'k'},
+                               {'fields': ['value_changed_at'], 'reasons': {'value_changed_at': 'x'}}, {})
+        self.assertNotIn('stopped', row)
+
+    def test_the_stamp_is_stripped_from_a_stop_left_by_an_earlier_build(self):
+        doc = {'stopped': {'fields': ['value_changed_at'], 'reasons': {'value_changed_at': 'x'}}, 'absent': {}}
+        self.assertEqual(feed.strip_build_stamps(doc), 1)
+        self.assertNotIn('stopped', doc)

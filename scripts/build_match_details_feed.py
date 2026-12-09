@@ -979,6 +979,10 @@ BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built
                   # re-froze it. Seven fixtures on the 12:27 build carried a verified page, a venue, a referee
                   # and coaches, and still published as unread. A mark that goes when the thing it marked is
                   # read is not a loss.
+                  # `value_changed_at` is written by this build when a row's values become what they now
+                  # are; no page states it. It sat in VALUE_STAMP_IGNORED only, which decides what counts as a
+                  # value change, so the next build named it as a lost field and stopped every row it rewrote.
+                  'value_changed_at',
                   'index_only')
 
 

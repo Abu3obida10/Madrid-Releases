@@ -50,6 +50,10 @@ jobs:
             if [ -f data/filgoal_goals_failed.json ]; then cp data/filgoal_goals_failed.json /tmp/fg_failed.json; fi
             git fetch -q origin "$B" && git reset -q --hard "origin/$B"
             cp /tmp/ms.json match_scorers.json
+            # player_names_ar.json is rebuilt on its own schedule and a finished match is never read again, so a name
+            # that landed in the map after its row was written would never reach it - 64 of 92 unnamed goals on
+            # 2026-12-09 were exactly that (owner). Offline: the row and the map only, no fetch, no guess.
+            python3 scripts/refill_scorer_names.py --write
             if [ -f /tmp/fg_goals.json ]; then cp /tmp/fg_goals.json data/filgoal_goals.json; fi
             if [ -f /tmp/fg_failed.json ]; then cp /tmp/fg_failed.json data/filgoal_goals_failed.json; fi
             python3 scripts/make_state.py

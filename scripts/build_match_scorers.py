@@ -643,6 +643,40 @@ def fill_names_from_map(scorers, by_name, by_id):
     return filled
 
 
+def refill_names(scorers, by_name, by_id):
+    """Name a goal that was written before the map knew it, using only what the row and the map already hold.
+
+    Owner 2026-12-09 (main): the map is rebuilt after the scorer rows are, and a finished match is never read again,
+    so a goal whose Arabic name landed in the map later keeps `player_name_ar: null` for good. On 2026-12-09 that was
+    64 of 92 unnamed goals. Nothing here reads the network and nothing here guesses: the Latin name and the athlete id
+    are already on the row, the map is the only thing consulted, and a goal the map still cannot name keeps its
+    reason and is counted.
+    """
+    filled = []
+    for e in scorers or []:
+        if (e.get('player_name_ar') or '').strip():
+            continue
+        latin = (e.get('name_latin') or '').strip()
+        if not latin:
+            continue
+        aid = athlete_id_of(e.get('photo'))
+        hit, how = None, None
+        if aid and aid in by_id:
+            hit, how = by_id[aid], 'athlete_id'
+        if hit is None and latin.lower() in by_name:
+            hit, how = by_name[latin.lower()], 'exact_name'
+        if hit is None or not ARABIC.search(hit.get('ar') or ''):
+            continue
+        e['player_name_ar'] = hit['ar'].strip()
+        e['name_lang'] = 'ar'
+        e['name_ar_matched_by'] = how
+        if hit.get('source_url') or hit.get('source'):
+            e['name_ar_source'] = hit.get('source_url') or hit.get('source')
+        e.pop('name_ar_missing', None)
+        filled.append(latin)
+    return filled
+
+
 def get(url, pace, budget, last=[0.0], stats=None):
     wait = pace - (time.time() - last[0])
     if last[0] and wait > 0:

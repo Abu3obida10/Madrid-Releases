@@ -661,6 +661,10 @@ REPORTING_CHECKS = frozenset({
     "stats_conflict_fields", "score_read_before_end", "goals_state",
     "shard_behind_index", "shard_counts", "shard_date", "shard_dead_key", "shard_state",
     "shard_window_missing", "stale", "stamp_ahead", "stamp_frozen", "stamp_no_digest",
+    # Owner 2026-12-09 (parent): a frozen stamp on a file this repo has no writer for is a hand/patch edit, not a
+    # defect in code. It reports - it is the record that the stamp stopped describing the file - and it never
+    # blocks, because there is no line to fix.
+    "stamp_ownerless",
     "stat_type_mixed", "stats_key_not_in_centre", "stats_kickoff_not_the_centre_kickoff",
     "stats_missing", "status_null", "status_stale", "template_junk", "timestamp_out_of_window",
     "timestamp_unparseable", "title_truncated", "transponder_unsourced", "venue_missing",
@@ -3662,10 +3666,17 @@ def findings_of(health):
     """
     out = []
     for name in sorted((health.get("files") or {})):
-        for e in ((health["files"][name] or {}).get("errors") or []):
+        entry = health["files"][name] or {}
+        for e in entry.get("errors") or []:
             out.append({"file": name, "check": e.get("check"), "count": e.get("count"),
-                        "blocking": bool(error_blocks(e)),
+                        "blocking": bool(error_blocks(e)), "severity": "error",
                         "detail": str(e.get("detail") or "")[:300]})
+        for w in entry.get("warnings") or []:
+            # A warning is kept in the log too: stamp_ownerless lives here, and a record that dropped it would say
+            # the stamp was never frozen on a file where it was.
+            out.append({"file": name, "check": w.get("check"), "count": w.get("count"),
+                        "blocking": False, "severity": "warning",
+                        "detail": str(w.get("detail") or "")[:300]})
     return out
 
 
@@ -4719,6 +4730,89 @@ def stamp_frozen_findings(res, before):
     return out
 
 
+# Which published file has a writer in this repo, and whether that writer moves the write stamps itself.
+#
+# Owner 2026-12-09 (parent): of the seven published files with a frozen stamp, five have no writer in this repo at
+# all - they are edited by a patch or by hand - and two more are written by a script that either stamps correctly or
+# was already fixed. Calling all seven `stamp_frozen` is a guard that is red for ever, and a guard that is red for
+# ever is the one nobody looks at. The two cases are different facts and now have different names:
+#
+#   stamp_frozen    the repo has a writer for this file, that writer does not move the stamp, and the content moved.
+#                   A defect with a file and a line to fix.
+#   stamp_ownerless the repo has no writer for this file, or its writer always stamps - so the bytes moved in a write
+#                   that did not go through the writer (a patch applied by hand, an edit by hand). Not a code defect,
+#                   and still worth saying: the stamp on that file now misdescribes its age, and the finding carries
+#                   the last commit that touched it so the edit has a name on it.
+#
+# `moves_stamp: True` means the writer writes a fresh stamp on every write (save_feed, or generated_at set at build
+# time), so a frozen stamp on that file cannot have come from the writer.
+STAMP_WRITERS = {
+    "channels_frequencies.json": {"script": "scripts/apply_frequencies_patch.py", "moves_stamp": False},
+    "match_stats.json": {"script": "scripts/rekey_match_stats.py", "moves_stamp": True},
+    "ys_365_crosswalk.json": {"script": "scripts/build_ys_365_crosswalk.py", "moves_stamp": True},
+}
+
+# Published files this repo has no writer for at all: they are edited by a patch or by hand, so their stamp is the
+# last hand edit and not a claim any code failed to honour. Measured on 2026-12-09: four scripts read
+# competition_ids_canonical_map.json and none writes it, no script and no workflow writes the other three, and the
+# commits that moved them touched the JSON alone. A file NOT listed here and not in STAMP_WRITERS keeps the old
+# verdict - a frozen stamp is a defect - because excusing an unknown file by default is how a guard goes quiet.
+# tests/test_feed_gate_stamp_frozen.py fails if a writer for one of these appears, so the list cannot rot in place.
+STAMP_OWNERLESS = frozenset({
+    "competition_country.json",
+    "competition_ids_canonical_map.json",
+    "team_country.json",
+    "ys_lineups_history.json",
+})
+
+
+def _repo_root():
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def stamp_writer_for(name, root=None):
+    """(script, moves_stamp) for a published file, or (None, None) when this repo has no writer for it.
+
+    An entry is only believed while its script exists and still names the file. A map that has rotted says
+    "ownerless" instead of blaming a writer that no longer writes this file - the failure mode of a hand-kept list
+    is that it keeps pointing at code that moved on.
+    """
+    spec = STAMP_WRITERS.get(name)
+    if not spec:
+        return None, None
+    path = os.path.join(root or _repo_root(), spec.get("script") or "")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return None, None
+    if name not in text:
+        return None, None
+    return spec.get("script"), bool(spec.get("moves_stamp"))
+
+
+def stamp_finding_kind(name):
+    """'ownerless' when this repo cannot be blamed for the stamp, 'frozen' when it can.
+
+    Default is `frozen`: a published file nobody listed keeps the defect verdict, because excusing an unknown file
+    by default is how a guard goes quiet.
+    """
+    if name in STAMP_OWNERLESS:
+        return "ownerless"
+    writer, moves = stamp_writer_for(name)
+    return "ownerless" if (writer and moves) else "frozen"
+
+
+def last_commit_for(data_dir, name):
+    """'<short sha> <subject>' of the commit that last changed this file, or '' when there is no git to ask."""
+    try:
+        out = subprocess.run(["git", "log", "-1", "--format=%h %s", "--", name], cwd=data_dir,
+                             capture_output=True, text=True, timeout=15)
+    except Exception:                      # noqa: BLE001 - no git, no blame line; the finding still stands
+        return ""
+    return (out.stdout or "").strip()
+
+
 def stamp_scan_results(data_dir, results):
     """One result entry per published root JSON that carries a write stamp and is not already a result.
 
@@ -5357,6 +5451,19 @@ def main(argv=None):
                         sorted(res.get("stamps") or {}) or [before.get("stamp")])
             continue
         for field, prev_value, now_value in finding:
+            writer, _moves = stamp_writer_for(name)
+            if stamp_finding_kind(name) == "ownerless":
+                # No writer in this repo, or a writer that always stamps: the bytes moved in a write that did not
+                # go through the writer. Not a code defect, and still a stamp that now misdescribes the file.
+                blame = last_commit_for(a.dir, name)
+                add_warning(res, "stamp_ownerless", 1,
+                            "content changed since the previous run (%s -> %s) but %s still reads %s; %s - last "
+                            "commit %s" % ((before["sha"] or "")[:12], res["sha256"][:12], field, now_value,
+                                           ("%s moves the stamp on every write, so this write was not its own"
+                                            % writer) if writer else "no writer in this repo writes this file",
+                                           blame or "unknown"),
+                            [field, prev_value, now_value, blame])
+                continue
             add_error(res, "stamp_frozen", 1,
                       "content changed since the previous run (%s -> %s) but %s still reads %s"
                       % ((before["sha"] or "")[:12], res["sha256"][:12], field, now_value),

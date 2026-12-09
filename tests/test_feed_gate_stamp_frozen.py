@@ -428,3 +428,101 @@ class AFindingsLogThatOutlivesTheRuns(unittest.TestCase):
         log = [{'file': 'old.json', 'check': 'stamp_frozen', 'first_seen': '2026-12-01T00:00:00Z',
                 'last_seen': '2026-12-01T00:00:00Z', 'runs': 1}]
         self.assertEqual(V.trim_findings(log, '2026-12-09T12:00:00Z'), [])
+
+
+class AWriterlessFileIsNotADefect(unittest.TestCase):
+    """Owner 2026-12-09 (parent): five of the seven published files with a frozen stamp have no writer in this repo
+    at all - they are edited by a patch or by hand - and one more is written by a script that always stamps. Calling
+    all of them `stamp_frozen` is a guard that is red for ever, and a guard that is red for ever is ignored on the
+    day it is right. `stamp_ownerless` says the same fact without claiming a defect in code."""
+
+    def _write(self, tmp, name, rows, stamp='2026-12-09T04:00:00Z'):
+        with open(os.path.join(tmp, name), 'w', encoding='utf-8') as fh:
+            json.dump({'updated_at': stamp, 'rows': rows}, fh, ensure_ascii=False)
+
+    def _warns(self, health, name):
+        return {w['check'] for w in health['files'][name]['warnings']}
+
+    def test_a_file_with_no_writer_reports_ownerless_and_not_frozen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            self._write(tmp, 'team_country.json', [1])
+            gate(tmp)
+            self._write(tmp, 'team_country.json', [1, 2])
+            _, second = gate(tmp)
+            self.assertIn('stamp_ownerless', self._warns(second, 'team_country.json'))
+            self.assertNotIn('stamp_frozen', checks(second, 'team_country.json'))
+
+    def test_a_file_whose_writer_always_stamps_reports_ownerless(self):
+        # ys_365_crosswalk.json's builder writes generated_at on every build, so a frozen stamp there is a write
+        # that did not go through the builder - a patch applied by hand, as on 2026-12-08
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            self._write(tmp, 'ys_365_crosswalk.json', [1])
+            gate(tmp)
+            self._write(tmp, 'ys_365_crosswalk.json', [1, 2])
+            _, second = gate(tmp)
+            self.assertIn('stamp_ownerless', self._warns(second, 'ys_365_crosswalk.json'))
+            self.assertNotIn('stamp_frozen', checks(second, 'ys_365_crosswalk.json'))
+
+    def test_the_seven_measured_files_split_one_defect_to_six_ownerless(self):
+        # measured on the published tree at 2026-12-09: seven files had a frozen stamp, one of them written by a
+        # script that does not move the stamp and six by no writer at all (or by a writer that always stamps)
+        expected = {
+            'channels_frequencies.json': 'frozen',
+            'match_stats.json': 'ownerless',
+            'competition_ids_canonical_map.json': 'ownerless',
+            'competition_country.json': 'ownerless',
+            'team_country.json': 'ownerless',
+            'ys_lineups_history.json': 'ownerless',
+            'ys_365_crosswalk.json': 'ownerless',
+        }
+        for name, kind in expected.items():
+            with self.subTest(file=name):
+                self.assertEqual(V.stamp_finding_kind(name), kind)
+        self.assertEqual(sum(1 for k in expected.values() if k == 'frozen'), 1)
+        self.assertEqual(sum(1 for k in expected.values() if k == 'ownerless'), 6)
+
+    def test_an_unlisted_file_keeps_the_defect_verdict(self):
+        self.assertEqual(V.stamp_finding_kind('match_center.json'), 'frozen')
+        self.assertEqual(V.stamp_finding_kind('extra_feed.json'), 'frozen')
+
+    def test_the_writer_map_only_names_scripts_that_exist_and_still_write_their_file(self):
+        for name, spec in V.STAMP_WRITERS.items():
+            with self.subTest(file=name):
+                self.assertEqual(V.stamp_writer_for(name), (spec['script'], bool(spec['moves_stamp'])))
+                path = os.path.join(ROOT, spec['script'])
+                self.assertTrue(os.path.exists(path), path)
+                self.assertIn(name, open(path, encoding='utf-8').read())
+
+    def test_a_rotted_map_entry_falls_back_to_the_defect_verdict(self):
+        # a root with no scripts at all: the map cannot be believed. The file is still not in STAMP_OWNERLESS, so it
+        # keeps the defect verdict - an excuse has to be earned by a measurement, never by a broken map.
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(V.stamp_writer_for('channels_frequencies.json', root=tmp), (None, None))
+            self.assertNotIn('channels_frequencies.json', V.STAMP_OWNERLESS)
+
+    def test_no_writer_appears_for_a_file_listed_as_ownerless(self):
+        """The list of writerless files is a measurement, not a preference: if a writer appears, this fails.
+
+        A name that gains a writer belongs in STAMP_WRITERS with the verdict its writer earns. Leaving it in
+        STAMP_OWNERLESS would excuse a real defect for ever, which is the failure this class exists to avoid.
+        """
+        import re
+        scripts = os.path.join(ROOT, 'scripts')
+        for name in sorted(V.STAMP_OWNERLESS):
+            with self.subTest(file=name):
+                writers = []
+                for fn in sorted(os.listdir(scripts)):
+                    if not fn.endswith('.py'):
+                        continue
+                    path = os.path.join(scripts, fn)
+                    lines = open(path, encoding='utf-8', errors='ignore').read().splitlines()
+                    for i, line in enumerate(lines):
+                        # only the shapes where the file name itself is the write target: a path built from it and
+                        # handed to save_feed or open(...,'w'). A canary for the common shape, not a proof - the
+                        # list itself is the measurement, and this test is what makes someone look again.
+                        if name in line and ('save_feed(' in line or re.search(r"open\([^)]*['\"]w", line)):
+                            writers.append('%s:%d' % (path, i + 1))
+                            break
+                self.assertEqual(writers, [], 'a writer appeared for %s: %s' % (name, writers))

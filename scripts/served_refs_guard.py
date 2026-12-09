@@ -24,6 +24,14 @@ import urllib.request
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 NAME = re.compile(r'^[A-Za-z0-9_./-]+\.json$')
 
+# Owner 2026-12-09 (parent): a reference is a path the app asks for at run time. A field that says where a value
+# CAME FROM is not a reference, whatever it looks like, and counting it punishes a field that is doing its job.
+# Two were still being counted: `matches[].score.corrected_by` (data/score_corrections.json, 3 rows) and
+# `matches[].candidate_from` (pipeline/commentator_urls.json, 119 rows). Both name a build input read from disk.
+# The list is explicit names, each checked to be a source and not a fetch, never a shape rule: an
+# `endswith('_from')` test would hide a real gap the day a fetch field is named `loaded_from`.
+PROVENANCE_FIELDS = frozenset({'corrected_by', 'candidate_from'})
+
 
 def served_names(base):
     req = urllib.request.Request(base + '/v1/files', headers={'User-Agent': 'MadridTV-personal-app'})
@@ -64,6 +72,8 @@ def references(path):
                 # that no reader can reach and no route should serve. The rule excludes provenance subtrees; it is
                 # not a list of file names.
                 if k == 'sources' or k == 'provenance' or k.endswith('_provenance'):
+                    continue
+                if k in PROVENANCE_FIELDS:
                     continue
                 walk(v)
         elif isinstance(x, list):

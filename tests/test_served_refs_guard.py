@@ -12,6 +12,9 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# served_refs_guard imports guard_verdict from scripts/, so scripts/ has to be importable on its own: this
+# file passed only when another test module happened to put it there first, which is not a property of a test.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 from scripts import served_refs_guard as guard
 
 
@@ -90,6 +93,44 @@ class ServedRefsGuardTest(unittest.TestCase):
         with open(os.path.join(self.root, 'index.json'), 'w', encoding='utf-8') as fh:
             json.dump({'files': ['present.json'], 'sources': {'data/not_a_route.json': 'ok'}}, fh)
         self.assertEqual(self._run('--strict'), 0)
+
+
+
+class WhatCountsAsAReference(unittest.TestCase):
+    """Owner 2026-12-09 (parent): a reference is a path the app asks for at run time.
+
+    A field that says where a value CAME FROM is not a reference, whatever it looks like - counting it punishes a
+    field that is doing its job. Two were still counted: `matches[].score.corrected_by`
+    (data/score_corrections.json, 3 rows) and `matches[].candidate_from` (pipeline/commentator_urls.json, 119
+    rows). The exemption is a list of names, checked one by one, never a shape: an `endswith('_from')` rule would
+    hide a real gap the day a fetch field is named `loaded_from`.
+    """
+
+    def refs(self, doc):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, 'index.json')
+            with open(p, 'w', encoding='utf-8') as fh:
+                json.dump(doc, fh)
+            return guard.references(p)
+
+    def test_a_field_that_names_a_served_file_is_a_reference(self):
+        self.assertEqual(self.refs({'rows': [{'url': 'team_blocks/10003.json'}]}),
+                         {'team_blocks/10003.json'})
+
+    def test_corrected_by_is_a_source_not_a_reference(self):
+        self.assertEqual(self.refs({'rows': [{'score': {'corrected_by': 'data/score_corrections.json'}}]}),
+                         set())
+
+    def test_candidate_from_is_a_source_not_a_reference(self):
+        self.assertEqual(self.refs({'rows': [{'candidate_from': 'pipeline/commentator_urls.json'}]}), set())
+
+    def test_a_fetch_field_named_like_a_source_still_counts(self):
+        # the reason the rule is a list of names and not a shape
+        self.assertEqual(self.refs({'rows': [{'loaded_from': 'team_blocks/10004.json'}]}),
+                         {'team_blocks/10004.json'})
+
+    def test_the_exemption_is_these_two_names_and_nothing_wider(self):
+        self.assertEqual(guard.PROVENANCE_FIELDS, frozenset({'corrected_by', 'candidate_from'}))
 
 
 if __name__ == '__main__':

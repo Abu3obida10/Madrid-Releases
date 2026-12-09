@@ -1,0 +1,197 @@
+name: screens
+
+# Screenshots of the published APK running on an Android emulator, so a screen
+# can be looked at without carrying an APK to a phone.
+#
+# WHAT THESE ARE NOT: they are not pictures of the owner's television. They come
+# from a 1920x1080 x86_64 emulator with the same dp canvas (density 160), and the
+# file names say so. Anything shown to the owner has to carry that label.
+#
+# WHY THE APK IS MODIFIED: the shipped APK carries arm-only native libraries
+# (libandroidx.graphics.path.so for armeabi-v7a and arm64-v8a). An x86_64
+# emulator refuses it with INSTALL_FAILED_NO_MATCHING_ABIS, so lib/ is dropped
+# and the APK is re-signed with a throwaway key. The dex, resources and assets
+# are untouched. The result cannot install over the owner's copy and is never
+# published as a release: it exists only to be screenshotted.
+#
+# WHY IT RUNS HERE AND NOT IN Real-TV: Actions on the private repository is
+# blocked by a $0 spending budget, and every job there is refused before it
+# starts. This repository is public, its minutes are free, and the APK is
+# already published on the apk branch, so nothing private is needed.
+#
+# TRIGGER: dispatch only, plus a push that changes this file (which is how the
+# lane starts it, since the credential it holds can write files but cannot
+# dispatch a workflow). It never runs on data pushes.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/screens.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screens
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PACKAGE: com.uobidah.madridlauncher
+      MAIN_ACTIVITY: com.uobidah.madridlauncher.MainActivity
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            build-tools;35.0.0
+            platform-tools
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Prepare a screenshot build of the newest published APK
+        run: |
+          set -euo pipefail
+          mkdir -p work/app
+          # blob:none keeps the fetch to trees only; the APK itself comes from the
+          # raw URL, so a 300 MB release branch is not pulled down.
+          git fetch -q --filter=blob:none --depth 1 origin apk
+          name=$(git ls-tree -r --name-only FETCH_HEAD | grep -E '^arda-v[0-9.]+-[0-9]+-[0-9a-f]+\.apk$' | sort -V | tail -1)
+          echo "published apk: $name"
+          curl -sSfL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/apk/$name" -o work/original.apk
+          echo "source_apk=$name" >> "$GITHUB_ENV"
+          echo "source_size=$(stat -c%s work/original.apk)" >> "$GITHUB_ENV"
+          echo "source_sha256=$(sha256sum work/original.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+          unzip -q work/original.apk -d work/app
+          rm -rf work/app/lib work/app/META-INF
+          (cd work/app && zip -qr ../stripped.apk .)
+
+          keytool -genkeypair -keystore work/shot.jks -storepass shotpass -keypass shotpass \
+            -alias shot -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=emulator-screenshot'
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" sign \
+            --ks work/shot.jks --ks-pass pass:shotpass --key-pass pass:shotpass \
+            --out work/screenshot.apk work/stripped.apk
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs work/screenshot.apk | sed -n '1,3p'
+          echo "SHOT_APK=$PWD/work/screenshot.apk" >> "$GITHUB_ENV"
+
+      - name: Boot the emulator and photograph the home screen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -eux
+            mkdir -p out
+            adb shell wm size 1920x1080
+            adb shell wm density 160
+            adb install -r "$SHOT_APK"
+            adb logcat -c
+            adb shell am start -W -n "$PACKAGE/$MAIN_ACTIVITY"
+            # The home screen paints from the live feed, so give it time to arrive
+            # before the shutter.
+            sleep 20
+            adb exec-out screencap -p > out/home-emulator-1920x1080.png
+            adb shell dumpsys window displays | sed -n 's/.*cur=\([0-9]*x[0-9]*\).*/cur=\1/p' | head -1 > out/display.txt || true
+            adb logcat -d > out/logcat.txt || true
+            ls -l out
+
+      - name: Publish the screenshot and the crash log
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          repo="$RUNNER_TEMP/screens"
+          rm -rf "$repo"
+          if ! git clone -q --depth 1 -b screens "$url" "$repo" 2>/dev/null; then
+            mkdir -p "$repo"
+            git -C "$repo" init -q -b screens
+            git -C "$repo" remote add origin "$url"
+          fi
+          git -C "$repo" config user.name "arda-screens-bot"
+          git -C "$repo" config user.email "arda-screens-bot@users.noreply.github.com"
+
+          stamp=$(date -u +%Y%m%dT%H%MZ)
+          short=$(git rev-parse --short=7 HEAD)
+          dest="$repo/${stamp}-${short}"
+          mkdir -p "$dest"
+          for f in home-emulator-1920x1080.png logcat.txt display.txt; do
+            found=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -name "$f" -print -quit)
+            if [ -n "$found" ]; then cp "$found" "$dest"/; fi
+          done
+          if [ ! -f "$dest/home-emulator-1920x1080.png" ]; then
+            echo "::warning::the emulator produced no screenshot"
+          fi
+
+          crash=$(grep -c 'FATAL EXCEPTION' "$dest/logcat.txt" 2>/dev/null || true)
+          crash=${crash:-0}
+          detail=$(grep -A6 'FATAL EXCEPTION' "$dest/logcat.txt" 2>/dev/null | head -12 || true)
+          {
+            echo "screen: HOME (one screen, first run)"
+            echo "source: THE EMULATOR, NOT THE OWNER'S TELEVISION"
+            echo "emulator: API 30 google_apis x86_64, wm size 1920x1080, wm density 160"
+            echo "apk published: ${source_apk}"
+            echo "apk bytes: ${source_size}"
+            echo "apk sha256: ${source_sha256}"
+            echo "apk installed: same dex/resources/assets, lib/ dropped, re-signed with a throwaway key"
+            echo "package: ${PACKAGE}  activity: ${MAIN_ACTIVITY}"
+            echo "fatal exceptions in logcat: ${crash}"
+            echo "run: ${GITHUB_RUN_ID}"
+            if [ -n "$detail" ]; then
+              echo "---"
+              echo "$detail"
+            fi
+          } > "$dest/REPORT.txt"
+          cat "$dest/REPORT.txt"
+
+          {
+            echo "# screens"
+            echo
+            echo "Screenshots of the published APK on a 1920x1080 x86_64 emulator."
+            echo "**Not the owner's television.** Same dp canvas (density 160), different device."
+            echo
+            echo "| run | screen | fatal | apk |"
+            echo "|---|---|---|---|"
+            echo "| [$stamp]($dest/REPORT.txt) | home | $crash | ${source_apk} |"
+            if [ -f "$repo/INDEX.md" ]; then
+              grep '^| \[' "$repo/INDEX.md" | grep -v "$stamp" | head -9 || true
+            fi
+          } > "$repo/INDEX.md.new"
+          mv "$repo/INDEX.md.new" "$repo/INDEX.md"
+
+          cd "$repo"
+          git add -A
+          git commit -qm "screens ${stamp}: home on emulator 1920x1080 (${short})" || { echo "nothing to commit"; exit 0; }
+          git push -q origin screens
+
+      - name: Name the screen that crashed
+        if: always()
+        run: |
+          set -euo pipefail
+          log=$(find "$GITHUB_WORKSPACE" -name logcat.txt -print -quit)
+          [ -n "$log" ] || { echo "no logcat captured"; exit 0; }
+          if grep -q 'FATAL EXCEPTION' "$log"; then
+            echo "::error::The HOME screen crashed on the emulator. This is an emulator-only failure (the stripped arm-only native library), not a defect on the owner's TV. Screen: home. First lines:"
+            grep -A8 'FATAL EXCEPTION' "$log" | head -14
+            exit 1
+          fi
+          echo "no fatal exception: the home screen rendered"

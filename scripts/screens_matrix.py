@@ -21,7 +21,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
-OUT = "out"
+OUT = os.environ.get("SCREENS_OUT") or os.path.join(os.environ.get("GITHUB_WORKSPACE", os.getcwd()), "out")
 PACKAGE = os.environ.get("PACKAGE", "com.uobidah.madridlauncher")
 ACTIVITY = os.environ.get("MAIN_ACTIVITY", PACKAGE + ".MainActivity")
 MENU_XY = (1788, 52)          # the drawer button in the top bar

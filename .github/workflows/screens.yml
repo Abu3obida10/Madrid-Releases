@@ -125,7 +125,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
+          # Not -e: a missing artifact must not stop the report from being written,
+          # and the first version died on an empty `ls` before it published anything.
+          set -uo pipefail
           url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           repo="$RUNNER_TEMP/screens"
           rm -rf "$repo"
@@ -141,14 +143,16 @@ jobs:
           short=$(git rev-parse --short=7 HEAD)
           dest="$repo/${stamp}-${short}"
           mkdir -p "$dest"
-          out=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type d -name out -print -quit)
+          out="$GITHUB_WORKSPACE/out"
+          echo "reading artifacts from $out"
+          ls -l "$out" 2>/dev/null | head -30 || true
           if [ -n "$out" ]; then
             cp "$out"/*.png "$dest"/ 2>/dev/null || true
             cp "$out"/*.logcat.txt "$dest"/ 2>/dev/null || true
             cp "$out"/display.txt "$out"/matrix.json "$out"/MATRIX.md "$out"/signals.txt "$dest"/ 2>/dev/null || true
             cp "$out"/*.ui.xml "$dest"/ 2>/dev/null || true
           fi
-          pngs=$(ls "$dest"/*.png 2>/dev/null | wc -l)
+          pngs=$(ls "$dest"/*.png 2>/dev/null | wc -l || true); pngs=${pngs:-0}
           crash=$(python3 -c "import json;d=json.load(open('$dest/matrix.json'));print(sum(1 for r in d if r['fatal']))" 2>/dev/null || echo unknown)
           {
             echo "run: ${GITHUB_RUN_ID}"

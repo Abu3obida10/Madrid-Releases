@@ -67,6 +67,9 @@ def norm(s):
     s = re.sub(r'[\u0640\u064B-\u0652]', '', str(s))
     for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
         s = s.replace(a, b)
+    # the Egyptian abbreviation for the Suez clubs: filgoal prints "م. السويس بتروجت", we hold
+    # "السويس بتروجيت". A token-level "م." carries no name, so it is dropped on both sides.
+    s = re.sub(r'(^|\s)م\.\s*', r'\1', s)
     return re.sub(r'\s+', ' ', s).strip().lower()
 
 
@@ -78,7 +81,12 @@ def name_in_text(name, text):
         return False
     if n in text:
         return True
-    fold = lambda x: x.replace('ه', '').replace(' ', '')
+    # Measured on 2026-12-09 against the live pages: "إيبسويتش" against the page's "إبسويتش" and our
+    # "السويس بتروجيت" against its "السويس بتروجت" are the same club, one letter apart. The fold also
+    # drops ي, so an inserted or missing ي does not fail the comparison. It stays a fallback: the exact
+    # normalized form is tried first, and both teams plus the 20-minute kickoff check still have to agree,
+    # which is what keeps a shared name like "الفتح" from attaching the wrong page.
+    fold = lambda x: x.replace('ه', '').replace('ي', '').replace(' ', '')
     return fold(n) in fold(text)
 
 
@@ -108,6 +116,29 @@ def list_day(day, refresh=False):
     return ids, slugs
 
 
+def aux_block(body):
+    """The #match-aux block, to its own closing div.
+
+    Measured on 2026-12-09 (page 375953, السويس بتروجيت x بيراميدز): the block opens with a nested
+    `<div class="mi_stats_h">` carrying the "توقع المباراة" widget, so a non-greedy `(.*?)</div>` stops
+    at that inner div and loses every span after it - the stadium, the kickoff datetime, the channel,
+    the commentator and the referee. The datetime is the one that matters most: `verify()` rejects a
+    page whose aux has no datetime, so those pages could never be attached to their fixture, and the
+    venue and the referee were lost on the same read.
+    """
+    open_at = '<div id="match-aux">'
+    i = body.find(open_at)
+    if i < 0:
+        return None
+    j = i + len(open_at)
+    depth = 1
+    for m in re.finditer(r'<div\b|</div>', body[j:]):
+        depth += 1 if m.group(0) == '<div' else -1
+        if depth == 0:
+            return body[j:j + m.start()]
+    return body[j:]
+
+
 def page_facts(fid, refresh=False):
     """Everything the page states, with the position of each value read off the #match-aux block."""
     body = get('https://www.filgoal.com/matches/%s' % fid, 'm_%s.html' % fid, refresh)
@@ -116,13 +147,13 @@ def page_facts(fid, refresh=False):
     h1 = re.search(r'class="clubs-info">\s*<h1>\s*<a[^>]*>\s*([^<]+?)\s*</a>', body)
     if h1:
         facts['competition_round_ar'] = re.sub(r'\s+', ' ', h1.group(1)).strip()
-    aux = re.search(r'<div id="match-aux">(.*?)</div>', body, re.S)
+    aux = aux_block(body)
     if aux:
         # the labels are icons: each span names its own fact by the icon it draws
         icons = {'fb_field': 'stadium', 'fb_calendar': 'datetime', 'fb_screen': 'channel',
                  'fb_microphone': 'commentator', 'fb_whistle': 'referee'}
         facts['aux'] = {}
-        for span in re.findall(r'<span>(.*?)</span>', aux.group(1), re.S):
+        for span in re.findall(r'<span>(.*?)</span>', aux, re.S):
             icon = re.search(r'xlink:href="#([a-z_]+)"', span)
             text = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', span)).strip()
             if icon and text and icon.group(1) in icons:

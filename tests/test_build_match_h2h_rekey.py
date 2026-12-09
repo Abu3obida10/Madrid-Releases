@@ -80,6 +80,24 @@ class RekeyTest(unittest.TestCase):
         self.assertEqual(cnt['unmapped'], 1)
         self.assertEqual(km, {})
 
+    def test_a_name_keyed_entry_with_no_meetings_that_no_rule_can_name_is_dropped_and_counted(self):
+        """Owner 2026-12-09 (parent 12:22): a dead row in a published file carries nothing and nothing will claim it."""
+        key = '2026-12-05|19:00|mas-fes|al-hilal-club'
+        kept = {key: {'match_key': key, 'ys_match_id': '6530928', 'state': 'no_rows', 'matches': []}}
+        out, km, cnt = b.rekey_fixtures(kept, self.idx())
+        self.assertNotIn(key, out)
+        self.assertEqual(cnt['dropped_empty_unmapped'], 1)
+        self.assertEqual(cnt['unmapped'], 0)
+
+    def test_a_name_keyed_entry_that_carries_meetings_stays_even_with_no_centre_row(self):
+        key = '2027-01-17|14:00|malaga-cf|real-madrid'
+        kept = {key: {'match_key': key, 'ys_match_id': '5868199', 'state': 'ok',
+                      'matches': [meeting('2025-05-04T14:00:00Z', 5000, 5001)]}}
+        out, _km, cnt = b.rekey_fixtures(kept, self.idx())
+        self.assertIn(key, out)
+        self.assertEqual(cnt['unmapped'], 1)
+        self.assertEqual(cnt.get('dropped_empty_unmapped', 0), 0)
+
     def test_two_entries_on_one_fixture_merge_and_keep_every_meeting(self):
         key = '2026-12-01|10:00|ys:109373|ys:198616'
         m1 = meeting('2024-10-01T10:00:00Z', 109373, 198616)

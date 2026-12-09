@@ -325,8 +325,8 @@ def rekey_fixtures(kept, idx, centre_keys=None):
 
     Order matters: the fixture's own ys match id first (it names the match directly), then the FotMob id in its
     source_url, then the pair of team ids it played against at that kickoff. A fixture no rule can name keeps its
-    name key and is counted - never dropped, never nulled, because a key nobody can join is still a record, and a
-    missing one is not.
+    name key and is counted - never nulled, because a key nobody can join is still a record. The one exception is a
+    name-keyed entry with no meetings at all, which carries nothing and is dropped and counted.
     """
     centre_keys = centre_keys if centre_keys is not None else idx['keys']
     out, key_map, counters = {}, {}, {'by_ys_match_id': 0, 'by_fotmob_id': 0, 'by_team_pair': 0,
@@ -358,6 +358,13 @@ def rekey_fixtures(kept, idx, centre_keys=None):
                 if len(cand) == 1:
                     target, how = cand[0], 'by_team_pair'
         if target is None:
+            # Owner 2026-12-09 (parent 12:22): a name-keyed entry no rule can name AND with no meetings is a dead row
+            # in a published file: no centre fixture will ever claim it and it carries nothing to lose. It is dropped
+            # and counted. One that carries meetings stays: its source work is real and the centre will reach it when
+            # its window does.
+            if not (v.get('matches') or []) and 'ys:' not in str(old_key):
+                counters['dropped_empty_unmapped'] = counters.get('dropped_empty_unmapped', 0) + 1
+                continue
             out[old_key] = v
             counters['unmapped'] += 1
             continue

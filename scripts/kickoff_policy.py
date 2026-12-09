@@ -251,6 +251,24 @@ def _not_announced(rec, reason_ar, evidence=None, why='', date_window=None):
     canon_time = _canon_time(rec) if (not old_time and why == SLOT_IMPOSSIBLE_WHY) else None
     if rec.get('kickoff_state') == 'not_announced' and not old_time and not canon_time:
         return False
+    if why == SLOT_IMPOSSIBLE_WHY:
+        # Owner 2026-12-09 (parent 13:25): the refusal is recorded, and the attempts are counted. Until now
+        # `kickoff_conflict` held the last refusal only, so a source that kept repeating the same refused reading
+        # looked exactly like one that was refused once, and "how often was this row refused" had no answer in the
+        # file. `count` counts DISTINCT refused readings, not builds: a rebuild that repeats the same refusal does
+        # not inflate it, because a number that grows with build frequency measures the build, not the source.
+        # `recent` keeps the last three, so a repeat is visible without the row growing.
+        _prev = rec.get('kickoff_refused_reads')
+        _prev = _prev if isinstance(_prev, dict) else {}
+        _count = int(_prev.get('count') or 0)
+        _recent = [x for x in (_prev.get('recent') or []) if isinstance(x, dict)][-3:]
+        _last = _recent[-1] if _recent else {}
+        _kept = old_time or (canon_time.strftime('%Y-%m-%dT%H:%M:%SZ') if canon_time else None)
+        _new = {'why': why, 'rejected_reading': evidence, 'reason_ar': reason_ar, 'kept_time_utc': _kept}
+        if _last.get('rejected_reading') != evidence or _last.get('why') != why:
+            _count += 1
+            _recent = (_recent + [_new])[-3:]
+        rec['kickoff_refused_reads'] = {'count': _count, 'recent': _recent}
     if old_time and why == SLOT_IMPOSSIBLE_WHY:
         # Owner 2026-12-09 (parent 08:43): a refused reading does not erase a time the row already published. The
         # row keeps the time it had, records the reading that was refused beside it, and says so; only a row that

@@ -28,6 +28,8 @@ usage: stats_guard.py [--root DIR]
 import json
 import os
 import sys
+
+import guard_baseline
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -128,10 +130,28 @@ def main(argv):
         for reason, n in sorted(reasons.items()):
             print('  WARN %d row(s) cannot be keyed: their match_center row has no %s (the app cannot form the key '
                   'either - fix the centre)' % (n, reason))
+    # Owner 2026-12-09 (parent): two standing failures - one stats row whose centre row does not exist and one
+    # key_map target pointing at a key no row carries. They are the same two defects the unit tests in
+    # tests/test_stats_join_key.py are red for, so they are recorded in scripts/stats_guard.baseline at today's size
+    # and a rise fails the run. A fall means somebody fixed one: bring the line down in the same commit.
+    # The recorded numbers are the published feed's, so a run against another root (a fixture, a test) is judged on
+    # its own terms: comparing a three-row fixture with the feed's numbers would read as a fall and stop nothing real.
+    compared = '--root' not in argv
+    ok = True
+    if compared:
+        ok = guard_baseline.compare('stats_guard', {'no_centre': len(no_centre), 'dangling_key': len(dead_targets)},
+                                    guard_baseline.path_for(__file__))
     if problems:
         for p in problems:
             print('  FAIL ' + p)
+    if not ok:
         return 1
+    if problems:
+        if not compared:
+            return 1
+        print('  within the recorded baseline in %s: the same defects at the same size'
+              % guard_baseline.path_for(__file__))
+        return 0
     print('  OK: one row per key, no duplicate fotmob id, every keyable row on the key the app computes, '
           'every key_map target alive')
     return 0

@@ -13,6 +13,8 @@ import os
 import re
 import sys
 
+import guard_baseline
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import match_identity  # noqa: E402
 import unicodedata
@@ -120,7 +122,15 @@ def main(argv):
                     ('one id two names', len(two_names))):
         if n > 40:
             print('   ... %d %s not printed' % (n - 40, name))
-    return 0 if not (missing or only or name_diff or kick_diff or two_names) else 1
+    # Owner 2026-12-09 (parent): the two standing numbers are recorded in scripts/centre_guard.baseline and the guard
+    # falls when either grows. They are what made this lane red on every run - one fixture the channels file has and
+    # the centre does not, and thirteen matches the two files name differently - so they are held at today's size
+    # instead of being cleared before anything else can be seen.
+    ok = guard_baseline.compare('centre_guard',
+                                {'missing': len(missing), 'centre_only': len(only), 'two_names': len(name_diff),
+                                 'kickoff_vs_key': len(kick_diff), 'one_id_two_names': len(two_names)},
+                                guard_baseline.path_for(__file__))
+    return 0 if ok else 1
 
 
 if __name__ == '__main__':

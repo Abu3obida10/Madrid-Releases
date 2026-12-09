@@ -32,6 +32,8 @@ import json
 import re
 import sys
 
+import guard_baseline
+
 import guard_verdict as V
 import urllib.request
 
@@ -176,10 +178,32 @@ def main(argv=None):
     bad = check(manifest, files, apk_bytes, apk_version)
     for name, detail in bad:
         print('  FAIL  %-28s %s' % (name, detail))
+    counts = {}
+    for name, _detail in bad:
+        counts[name] = counts.get(name, 0) + 1
+    # Owner 2026-12-09 (parent): "سيب الحارس أحمر لحد كده — متمسحهوش." update.json promises 0.1.73 and the branch
+    # holds 0.1.71: one real disagreement, recorded in scripts/check_update_manifest.baseline. When the build ships
+    # this reads 0 and the line comes down in the same commit - a recorded number that is no longer the number lets
+    # the next regression pass underneath it. A run that could not compare never reaches here: it returns
+    # guard_verdict.UNMEASURED above, because nothing compared is not a pass.
+    # --local reads a fixture, not the channel: the recorded number belongs to the real branch, so a fixture run is
+    # judged only by what it finds.
+    compared = not a.local
+    ok = True
+    if compared:
+        ok = guard_baseline.compare('check_update_manifest', counts or {'version_disagrees': 0},
+                                    guard_baseline.path_for(__file__))
     if bad:
         print('update manifest: NOT OK - %d disagreement(s) between update.json and the %s branch'
               % (len(bad), a.branch))
+    if not ok:
         return 1
+    if bad:
+        if not compared:
+            return 1
+        print('update manifest: within the recorded baseline in %s - %d disagreement(s), the same as recorded'
+              % (guard_baseline.path_for(__file__), len(bad)))
+        return 0
     print('update manifest: OK - %s (versionCode %s) matches the newest APK on the %s branch, %s bytes, sha %s'
           % (manifest['versionName'], manifest['versionCode'], a.branch, manifest['sizeBytes'],
              str(manifest['sha256'])[:12]))

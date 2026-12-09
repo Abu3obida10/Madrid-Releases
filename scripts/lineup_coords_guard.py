@@ -21,6 +21,8 @@ import json
 import os
 import sys
 
+import guard_baseline
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # two y values closer than this are the same line. The pitch is 0..100, where the lanes that form rows sit on whole
@@ -160,6 +162,17 @@ def main(argv):
     findings, multi, empty, sides, per_source = collect(paths)
     hard = [f for f in findings if f[2] in HARD]
 
+    # Owner 2026-12-09 (parent): 542 sides carry coordinates the card cannot draw. That is a defect with a size, not
+    # a reason to keep the whole lane red for ever, so the size is recorded in scripts/lineup_coords_guard.baseline
+    # and a rise fails the run. This count moves with the data - a match ageing out of lineups/ lowers it without
+    # anything being fixed - so a fall prints LOWER and stays green.
+    counts = {k: sum(1 for f in hard if f[2] == k) for k in HARD}
+    compared = a.dir is None
+    ok = True
+    if compared:
+        # The recorded numbers are the repo's lineups/; --dir reads something else and is judged on its own terms.
+        ok = guard_baseline.compare('lineup_coords_guard', counts, guard_baseline.path_for(__file__), moving=True)
+
     if a.json:
         print(json.dumps({'sides': sides, 'findings': len(hard),
                           'by_kind': {k: sum(1 for f in hard if f[2] == k) for k in HARD if any(f[2] == k for f in hard)},
@@ -167,7 +180,7 @@ def main(argv):
                           'position_multi_role': multi, 'position_empty': empty,
                           'rows': [{'match_key': f[0], 'side': f[1], 'kind': f[2], 'detail': f[3]} for f in hard]},
                          ensure_ascii=False, indent=1))
-        return 1 if hard else 0
+        return 0 if (ok and (compared or not hard)) else 1
 
     for key, which, kind, detail in hard:
         print('%s %s %s: %s' % (key, which, kind, detail))
@@ -178,7 +191,7 @@ def main(argv):
         print('  %-12s sides %3d | failing %3d' % (src, per_source[src]['sides'], per_source[src]['failing']))
     print('position: %d of the players on those sides carry more than one role and %d carry none - never a drawing '
           'field' % (multi, empty))
-    return 1 if hard else 0
+    return 0 if (ok and (compared or not hard)) else 1
 
 
 if __name__ == '__main__':

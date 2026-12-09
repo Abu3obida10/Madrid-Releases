@@ -562,7 +562,7 @@ gzipped); 2026-12-06, 66 matches, 485,356 bytes. A shard for a day with no annou
 266 per-match files would have been 4.6 MB, which is why this is per day.
 
 The contract, and it is not negotiable because it is the defect the night was spent on: every match carries an explicit
-`state` (`standard`, `predicted`, `predicted_not_carried`, `lastStarting11`, `unavailable`, `none`, `no_starters` (the source says announced but lists nobody), `postponed` / `cancelled` / `abandoned` (stated by the feed's own status), `not_indexed` (the feed carries the fixture and the index has no entry: the lanes disagree), `not_read`, `read_error`), and `lineup` is
+`state` (`standard`, `predicted`, `predicted_not_carried`, `lastStarting11`, `unavailable`, `not_covered` (no source here carries an XI for this fixture; the index wrote this state as `unavailable` until 2026-12-09), `none`, `no_starters` (the source says announced but lists nobody), `postponed` / `cancelled` / `abandoned` (stated by the feed's own status), `not_indexed` (the feed carries the fixture and the index has no entry: the lanes disagree), `not_read`, `read_error`), and `lineup` is
 `null` unless the state is `standard`. An empty array is never written, because it reads as an answer.
 
 A predicted XI is data, not a team sheet. It rides in a separate `predicted` object on the match (checked_at, first_seen_utc,

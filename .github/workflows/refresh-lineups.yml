@@ -172,6 +172,12 @@ jobs:
             git checkout -q -- expected_lineups.json
           fi
           python3 scripts/index_lineups_window.py --write --window 2
+
+          # Owner 2026-12-09 (parent): the index stops reading a fixture the moment it leaves the build window,
+          # so a sheet that lands after the whistle is never seen and a predicted XI is never promoted to the
+          # announced one. One bounded look at +6h and +24h, recorded on the entry: two reads, not a poll.
+          # 48h rather than the script default: a fire that misses the +24h look still has the next day to take it
+          python3 scripts/lineup_post_whistle.py --write --lookback-hours 48
           python3 scripts/build_lineups_day.py --window 7
           # Owner 2026-12-07: lineups_index.json is deliberately NOT in KEEP. Restoring it after a reset put a
           # copy built from an older base back on top of the publisher's commit, which is how this lane replaced
@@ -196,6 +202,9 @@ jobs:
               # nothing generated is copied back: the index and the shards are rebuilt on this base, so the
               # publisher's entries, its aggregate fields and its checked_at values survive this lane's push
               python3 scripts/index_lineups_window.py --write --window 2
+
+              # the same look on the retry base, so an entry this run wrote is not lost to a reset
+              python3 scripts/lineup_post_whistle.py --write --lookback-hours 48
               python3 scripts/build_lineups_day.py --window 7
             fi
             python3 scripts/make_state.py

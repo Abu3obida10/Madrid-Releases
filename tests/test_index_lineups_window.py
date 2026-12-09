@@ -2,7 +2,8 @@
 
 Owner 2026-12-07: 47 of the 68 matches in the next three days had no lineups_index entry, so the day shards
 said not_indexed for two thirds of them. An entry is added for each fixture the app serves; an existing entry is
-never overwritten, and a fixture with no published XI is indexed as unavailable rather than left out.
+never overwritten, and a fixture with no published XI is indexed as not_covered rather than left out (the state was called
+`unavailable` until 2026-12-09, which read as "a read failed" and was reported as five broken reads on 2026-12-08).
 """
 import json
 import os
@@ -41,7 +42,7 @@ class Window(unittest.TestCase):
         r = run(self.script, '--window', '1', '--today', '2026-12-07', '--write')
         self.assertEqual(r.returncode, 0, r.stderr)
         idx = json.load(open(os.path.join(self.d, 'lineups_index.json')))
-        self.assertEqual(idx['matches']['2026-12-07|17:00|ys:1|ys:2']['lineup_type'], 'unavailable')
+        self.assertEqual(idx['matches']['2026-12-07|17:00|ys:1|ys:2']['lineup_type'], 'not_covered')
         self.assertEqual(idx['matches']['2026-12-07|19:00|ys:3|ys:4']['lineup_type'], 'standard')   # untouched
         self.assertNotIn('2026-12-20|19:00|ys:5|ys:6', idx['matches'])                              # outside the window
 

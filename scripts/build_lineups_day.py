@@ -54,7 +54,7 @@ def state_of(m):
     lt = m.get("lineup_type")
     if lt == "standard" and not m.get("file"):
         return "no_starters"  # the source says announced but carries no starters (the index note says so): not an XI
-    if lt in ("standard", "predicted", "lastStarting11", "unavailable", "none"):
+    if lt in ("standard", "predicted", "lastStarting11", "unavailable", "not_covered", "none"):
         return lt
     return "read_error" if m.get("error") else "not_read"
 

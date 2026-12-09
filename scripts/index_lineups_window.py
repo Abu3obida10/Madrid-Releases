@@ -9,7 +9,10 @@ The index is built from the fixture list the app serves (match_center.json), not
 historically. A fixture with no published XI is indexed with the state that says so, so the three sentences the
 app has to draw stay three different sentences:
 
-  unavailable   the XI is not published yet (the honest default for a fixture with no read and no prediction)
+  not_covered   no source here carries an XI for this fixture (the honest default for a fixture with no read and
+                no prediction). Owner 2026-12-09 (parent): this state was called `unavailable`, which reads as "a
+                read failed" and was reported as five broken reads on 2026-12-08 when those five fixtures had no
+                source game at all. A name that says the wrong thing costs real time.
   no_starters   the source said announced but carried no starters (published but empty)
   predicted     a predicted XI exists and rides in the shard's own `predicted` object, never in `lineup`
 
@@ -59,7 +62,7 @@ def rank(entry):
         return 2                            # a file under any other state is still a real sheet on disk
     if lt in ('predicted', 'lastStarting11'):
         return 2
-    return 1                                # unavailable / none / a placeholder that knows nothing
+    return 1                                # not_covered / unavailable / none / a placeholder that knows nothing
 
 
 def merge_kept(target, incoming, old_key):
@@ -239,14 +242,14 @@ def main(argv):
     if followed:
         print('index entries followed a moved centre key: %d' % followed)
 
-    added = {'predicted': 0, 'unavailable': 0}
+    added = {'predicted': 0, 'not_covered': 0}
     on_disk = tree_files(ROOT)
     per_day = {}
     now = dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
     for day in window:
         keys = sorted(m.get('match_key') for m in feed.get('matches') or []
                       if (m.get('match_key') or '')[:10] == day)
-        with_lineup = predicted = unavailable = empty = 0
+        with_lineup = predicted = not_covered = empty = 0
         for key in keys:
             if key not in entries:
                 if has_prediction(pred.get(key)):
@@ -254,9 +257,9 @@ def main(argv):
                                     'note': 'indexed from match_center on %s: a predicted XI exists, no published XI yet' % now}
                     added['predicted'] += 1
                 else:
-                    entries[key] = {'file': None, 'lineup_type': 'unavailable', 'error': None, 'bytes': None,
+                    entries[key] = {'file': None, 'lineup_type': 'not_covered', 'error': None, 'bytes': None,
                                     'note': 'indexed from match_center on %s: no XI published yet, nothing read' % now}
-                    added['unavailable'] += 1
+                    added['not_covered'] += 1
             e = entries[key]
             disk = on_disk.get(key)
             if disk and disk['file'] != e.get('file') and rank(disk) > rank(e):
@@ -277,13 +280,13 @@ def main(argv):
             elif lt == 'no_starters':
                 empty += 1
             else:
-                unavailable += 1
+                not_covered += 1
         per_day[day] = {'fixtures': len(keys), 'indexed': sum(1 for k in keys if k in entries),
                         'with_lineup': with_lineup, 'predicted': predicted, 'published_empty': empty,
-                        'not_published': unavailable}
-        print('%s fixtures %d | indexed %d | with a lineup %d | predicted %d | published but empty %d | not published yet %d'
-              % (day, len(keys), per_day[day]['indexed'], with_lineup, predicted, empty, unavailable))
-    print('added entries: %d predicted, %d unavailable' % (added['predicted'], added['unavailable']))
+                        'not_covered': not_covered}
+        print('%s fixtures %d | indexed %d | with a lineup %d | predicted %d | published but empty %d | not covered %d'
+              % (day, len(keys), per_day[day]['indexed'], with_lineup, predicted, empty, not_covered))
+    print('added entries: %d predicted, %d not_covered' % (added['predicted'], added['not_covered']))
     # Owner 2026-12-09 01:02 Cairo (parent): a file in the tree is a row in the index, whatever day it is on.
     from_tree = upgrade_from_tree(entries, on_disk, now)
     upgraded += from_tree

@@ -126,6 +126,59 @@ class TheStaleCounterSaysWhenItWasNotComputed(unittest.TestCase):
         self.assertEqual(res["metrics"]["stale_flag_lies"]["count"], 1)
 
 
+class TheRatchetWrite(unittest.TestCase):
+    """The write path, not the verdict.
+
+    Owner 2026-12-09 (parent, 17:00): a code path that only runs on a rare branch needs a test that drives the
+    branch itself. `check_regression` was covered; nothing called the code that moves the number into the baseline,
+    so a NameError in it survived until a defect counter actually fell on the runner, took the gate down for
+    fifteen runs and froze the published verdict at 14:11:27Z.
+    """
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, "baseline.json")
+        self.doc = {"accepted_at": "2026-12-08T10:59:43Z", "accepted_commit": "ccd658c526",
+                    "files": {"match_scorers.json": {"metrics": {
+                        "final_score_missing": {"count": 30, "ratio": 0.0761},
+                        "scorers_awaiting_parse": {"count": 8, "ratio": 0.0203}}}}}
+        with open(self.path, "w", encoding="utf-8") as fh:
+            json.dump(self.doc, fh)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_the_moved_number_and_the_stamp_land_in_the_file(self):
+        moved = V.apply_ratchet(self.doc, "match_scorers.json", {"final_score_missing": 1}, self.path)
+        self.assertEqual(moved, ["final_score_missing"])
+        on_disk = json.load(open(self.path))
+        self.assertEqual(on_disk["files"]["match_scorers.json"]["metrics"]["final_score_missing"]["count"], 1)
+        self.assertRegex(on_disk["ratcheted_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(on_disk["accepted_at"], "2026-12-08T10:59:43Z")
+        self.assertEqual(on_disk["accepted_commit"], "ccd658c526")
+
+    def test_the_stamp_is_the_clock_and_not_the_health_document(self):
+        import datetime as dt
+        before = dt.datetime.now(dt.timezone.utc).replace(microsecond=0) - dt.timedelta(seconds=2)
+        V.apply_ratchet(self.doc, "match_scorers.json", {"final_score_missing": 1}, self.path)
+        stamp = dt.datetime.strptime(json.load(open(self.path))["ratcheted_at"],
+                                     "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        self.assertGreaterEqual(stamp, before)
+        self.assertLessEqual(stamp, before + dt.timedelta(seconds=120))
+
+    def test_a_higher_number_is_ignored_and_nothing_is_written(self):
+        mtime = os.path.getmtime(self.path)
+        moved = V.apply_ratchet(self.doc, "match_scorers.json", {"final_score_missing": 40}, self.path)
+        self.assertEqual(moved, [])
+        self.assertEqual(os.path.getmtime(self.path), mtime)
+        self.assertNotIn("ratcheted_at", json.load(open(self.path)))
+
+    def test_a_counter_the_baseline_does_not_carry_moves_nothing(self):
+        moved = V.apply_ratchet(self.doc, "match_scorers.json", {"venue_subfield_missing": 0}, self.path)
+        self.assertEqual(moved, [])
+        self.assertNotIn("ratcheted_at", json.load(open(self.path)))
+
+
 if __name__ == '__main__':
     unittest.main()
 

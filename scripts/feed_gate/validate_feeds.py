@@ -5443,6 +5443,40 @@ def resolver_block(root="."):
 
 # ---------------------------------------------------------------- main
 
+def apply_ratchet(base_doc, name, ratchet, baseline_path, stamp=None):
+    """Move the accepted number down for each defect counter this run beat, and write the baseline back.
+
+    Owner 2026-12-09 (parent, 16:01): the defect counters ratchet down and never up. This is the one place the
+    reference moves without a person dispatching a rebaseline, and it can only move toward zero - a caller that
+    hands it a higher number is ignored here rather than trusted, because raising an accepted count is a dispatch
+    and never a side effect.
+
+    The stamp comes from the clock. The first version read `health["generated_at"]`, and `health` is not built until
+    later in `main()`, so the first run where a defect actually fell raised UnboundLocalError, the gate exited before
+    writing health.json, and every feed-gate run from 2026-12-09T14:13:45Z until `0942524b0` failed while the
+    published verdict stayed frozen at 14:11:27Z. A path that only runs when a number improves is exactly the path an
+    ordinary run never exercises, so it has its own tests (tests/test_gate_metric_ratchet.py).
+
+    Returns the names of the counters it moved.
+    """
+    ent = ((base_doc.get("files") or {}).get(name) or {}).get("metrics") or {}
+    moved = []
+    for m, c in (ratchet or {}).items():
+        cur = ent.get(m)
+        if not isinstance(cur, dict):
+            continue
+        if isinstance(cur.get("count"), int) and c >= cur["count"]:
+            continue
+        cur["count"] = c
+        moved.append(m)
+    if moved and baseline_path:
+        base_doc["ratcheted_at"] = stamp or now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(baseline_path, "w", encoding="utf-8") as fh:
+            json.dump(base_doc, fh, ensure_ascii=False, indent=1)
+            fh.write("\n")
+    return moved
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Validate the served JSON feeds and write health.json")
     ap.add_argument("--dir", default=".", help="directory holding the served JSON files")
@@ -5579,20 +5613,7 @@ def main(argv=None):
                 r["file"] = name
                 reports.append(r)
             if verdict.get("ratchet") and base_doc:
-                _ent = ((base_doc.get("files") or {}).get(name) or {}).get("metrics") or {}
-                _moved = False
-                for _m, _c in verdict["ratchet"].items():
-                    if isinstance(_ent.get(_m), dict):
-                        _ent[_m]["count"] = _c
-                        _moved = True
-                if _moved:
-                    # Owner 2026-12-09 (parent, 16:01): the defect counters ratchet down and never up. This is the
-                    # one place the reference moves without a person dispatching a rebaseline, and it can only move
-                    # toward zero. Raising an accepted number is still a dispatch with `rebaseline: true`.
-                    base_doc["ratcheted_at"] = now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")
-                    with open(a.baseline, "w", encoding="utf-8") as fh:
-                        json.dump(base_doc, fh, ensure_ascii=False, indent=1)
-                        fh.write("\n")
+                apply_ratchet(base_doc, name, verdict["ratchet"], a.baseline)
         for r in res.get("reports") or []:
             r["file"] = name
             reports.append(r)

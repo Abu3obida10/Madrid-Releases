@@ -23,7 +23,8 @@ BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json',
 # step to reach the push loop this test is about. Added with details patch 6 (owner 2026-12-09 00:07), which put the h2h
 # builder inside the cycle; the test still asserts the push loop and the rebuild set, and nothing here loosens a check.
 STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py', 'build_lineups_day.py',
-         'assert_fresh.py', 'resolve_365_fixtures.py', 'build_match_h2h.py', 'build_match_h2h_ar.py')
+         'assert_fresh.py', 'resolve_365_fixtures.py', 'build_match_h2h.py', 'build_match_h2h_ar.py',
+         'resolve_fotmob_ids.py')
 # the reads that cost a cycle, and the rebuilds that are cheap and must happen on the new base
 READS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py')
 REBUILDS = ('index_lineups_window.py', 'build_lineups_day.py')
@@ -82,7 +83,10 @@ class DetailsPushLoop(unittest.TestCase):
         # Owner 2026-12-08: the step now carries these two id files through the reset (KEEP) and stamps
         # fixture_365_ids.json before and after the build. They are stubs here like every other file this harness
         # does not want to run; the freshness guard's own behaviour is proved in tests/test_assert_fresh.py.
-        for name in ('fotmob_match_ids.json', 'fixture_365_ids.json'):
+        # Owner 2026-12-09 (parent): the id resolver now writes data/fotmob_id_fixes.json and the step carries it
+        # through the reset, so the fixture carries it too - a stub like the rest, since this harness is about the
+        # push loop and the resolver's own behaviour is proved in tests/test_resolve_fotmob_ids_attempts.py.
+        for name in ('fotmob_match_ids.json', 'fixture_365_ids.json', 'fotmob_id_fixes.json'):
             with open(os.path.join(self.work, 'data', name), 'w', encoding='utf-8') as fh:
                 fh.write('{"generated_at": "2026-12-08T00:00:00Z"}\n')
         with open(os.path.join(self.work, 'match_details', 'm1.json'), 'w', encoding='utf-8') as fh:

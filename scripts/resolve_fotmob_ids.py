@@ -17,6 +17,7 @@ head-to-head at all. It is wired into refresh-match-details.yml now, at two work
 lineup lane reads the same host every three minutes, and a 429 there costs an XI, which is worth more than an h2h
 row. The defaults are unchanged for a manual run.
 """
+import calendar
 import json
 import os
 import re
@@ -56,6 +57,21 @@ def budget_seconds(cap, env=None, clock=None):
         return cap
     return max(0, min(cap, left))
 
+
+# Owner 2026-12-09 (parent): an attempt that proved the source has no page for a fixture is worth remembering for
+# a week - the page can appear later, so the record expires instead of becoming permanent. `no_team_ids` never
+# expires: it is a fact about our own row (it carries no team ids), it is re-checked without a request, and it
+# stops being true the moment the centre gives the fixture its ids.
+ATTEMPT_TTL_DAYS = 7
+
+
+def _now():
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+def _days_before(iso, days):
+    t = calendar.timegm(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ')) - days * 86400
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
 
 
 def page(url, tries=2):
@@ -160,7 +176,8 @@ def one(row, ctx):
     ids, names = side_info(row, *ctx)
     hf, af = ids.get('home'), ids.get('away')
     if not kick or not (hf or af):
-        return k, {'status': 'no_team_ids', 'have': sorted(ids)}
+        return k, {'status': 'no_team_ids', 'have': sorted(ids), 'attempted_at_utc': _now(),
+                   'kickoff_utc': row.get('kickoff_utc') or ''}
     tried = []
     for tid, side in ((hf, 'home'), (af, 'away')):
         if not tid:
@@ -182,13 +199,15 @@ def one(row, ctx):
                 if str(tid) not in (f['home'], f['away']):
                     continue
             ok, got, parsed = verify(f['id'], f['home'], f['away'])
-            return k, {'status': 'found' if ok else 'unverified', 'new_id': str(f['id']),
+            return k, {'status': 'found' if ok else 'unverified', 'attempted_at_utc': _now(),
+                       'new_id': str(f['id']),
                        'old_id': row.get('fotmob_match_id'), 'via': '%s team fixtures' % side,
                        'kickoff_utc': f['utc'],
                        'evidence_url': f['url'], 'verified': bool(ok), 'page_teams': list(got),
                        'parsed': parsed, 'team_ids': {'home': f['home'], 'away': f['away']}}
         tried.append('%s team fixtures: no row at %s' % (side, kick))
-    return k, {'status': 'not_found', 'tried': tried}
+    return k, {'status': 'not_found', 'tried': tried, 'attempted_at_utc': _now(),
+               'kickoff_utc': row.get('kickoff_utc') or ''}
 
 
 def page_facts(mid):
@@ -295,6 +314,42 @@ def order_targets(targets, followed_first=False, cutoff_iso=None):
     return sorted(targets, key=key)
 
 
+def skip_attempted(targets, prev, now_iso=None, ttl_days=ATTEMPT_TTL_DAYS, fallback_iso=None):
+    """The rows this cycle does not need to read again: a fixture the source was asked about and answered "no page
+    for it", inside the last `ttl_days`, at the same kickoff.
+
+    Owner 2026-12-09 (parent): the queue never consulted the attempt log, so every cycle spent its 150 on the same
+    fixtures and a `not_found` row sat at the head forever. Only `not_found` is skipped: a `found` or `unverified`
+    row leaves the queue on its own once the id is applied, and `no_team_ids` costs no request and stops being
+    true the moment the centre carries the fixture's ids. A record with no attempt time is dated by the file's own
+    updated_at (older files were written in one run), and a record whose kickoff differs from the row's is about a
+    different fixture, so it never skips anything.
+    """
+    if now_iso is None:
+        now_iso = _now()
+    cutoff = _days_before(now_iso, ttl_days)
+    kept, skipped = [], []
+    for r in targets:
+        rec = prev.get(r['match_key']) or {}
+        at = rec.get('attempted_at_utc') or fallback_iso or ''
+        if rec.get('status') != 'not_found' or not at or at < cutoff:
+            kept.append(r)
+            continue
+        was = rec.get('kickoff_utc')
+        if was and (r.get('kickoff_utc') or '') != was:
+            kept.append(r)
+            continue
+        skipped.append(r)
+    return kept, skipped
+
+
+def prune_prev(prev, centre_keys):
+    """Drop the records of fixtures the centre no longer carries: they can never be queued again, and they are what
+    turned a 206 row log into 80% dead weight. A record whose fixture is still in the centre is never dropped, so
+    a row cannot leave the queue because its own history was pruned."""
+    return {k: v for k, v in prev.items() if k in centre_keys}
+
+
 def main():
     if '--reconcile' in sys.argv:
         return reconcile()
@@ -334,10 +389,20 @@ def main():
             row['fotmob_match_id'] = stats.get(k)
             targets.append(row)
     targets = order_targets(targets, '--followed-first' in sys.argv)
+    prev = {}
+    prev_stamp = None
+    try:
+        _doc = json.load(open(OUT, encoding='utf-8'))
+        prev = _doc.get('matches') or {}
+        prev_stamp = _doc.get('updated_at')
+    except Exception:  # noqa: BLE001
+        prev = {}
+    targets, skipped = skip_attempted(targets, prev, fallback_iso=prev_stamp)
     targets = targets[offset:]
     if limit:
         targets = targets[:limit]
-    print('fixtures needing an id: %d' % len(targets))
+    print('fixtures needing an id: %d | skipped, asked and answered "no page" in the last %d days: %d'
+          % (len(targets), ATTEMPT_TTL_DAYS, len(skipped)))
 
     ctx = load_maps()
     out = {}
@@ -369,6 +434,7 @@ def main():
         prev = json.load(open(OUT, encoding='utf-8')).get('matches') or {}
     except Exception:  # noqa: BLE001
         pass
+    prev = prune_prev(prev, set(r['match_key'] for r in center))
     prev.update(out)
     doc = {'schema': 'fotmob-id-fixes/1', 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
            'note': 'a fixture is identified by kickoff minute plus both team ids from the team page, then '

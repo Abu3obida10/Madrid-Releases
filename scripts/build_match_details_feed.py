@@ -177,6 +177,109 @@ def same_kickoff_utc(source_start, row_kickoff_utc):
     return start.astimezone(datetime.timezone.utc) == row.astimezone(datetime.timezone.utc)
 
 
+def provenance_365_id(doc):
+    """The 365 game id an already published value on this row was read from, if it names one.
+
+    A row that states a venue, a referee or a round read from the 365 game carries that game's id in the value's
+    own provenance. The resolver's file is the first place to look for an id and not the only one: when a fixture
+    drops out of it, the id the row was proved against is still on the row, and it is the id the value came from.
+    """
+    if not isinstance(doc, dict):
+        return None
+    for block in ('venue', 'referee', 'round'):
+        b = doc.get(block)
+        if not isinstance(b, dict):
+            continue
+        urls = []
+        for info in (b.get('provenance') or {}).values():
+            if isinstance(info, dict) and info.get('source_url'):
+                urls.append(str(info['source_url']))
+        for src in (b.get('sources') or []):
+            if isinstance(src, dict) and src.get('source_url'):
+                urls.append(str(src['source_url']))
+        for url in urls:
+            if 'web/game' not in url:
+                continue
+            found = re.search(r'[?&]gameId=(\d+)', url)
+            if found:
+                return int(found.group(1))
+    return None
+
+
+def id_for_read(rec, g365_ids, prev_doc=None):
+    """The 365 game id this build may read for a fixture, and where it came from.
+
+    The resolver's file answers first. A fixture it has since dropped falls back to the id its own published
+    values name, because that id was proved by an earlier read. `fill_from_365` refuses a game whose competitors
+    are not this fixture, so neither source of an id can put another match's ground on the row.
+    """
+    fid = pick(g365_ids, rec)
+    if isinstance(fid, int):
+        return fid, 'resolver'
+    pid = provenance_365_id(prev_doc)
+    if pid:
+        return pid, 'provenance'
+    return None, None
+
+
+def needs_365(doc, prev_doc=None):
+    """Whether this row should read its 365 game.
+
+    Not only when a whole block is missing: a block can be present and still lack a path the row published
+    (`referee.name_latin` on a row whose rebuilt referee carries only a name in Arabic). The 365 game states that
+    path, and a row that publishes a value no read restated is a row that stops for want of a read, not for want
+    of a source.
+    """
+    for block in ('venue', 'referee', 'round'):
+        if not doc.get(block):
+            return True
+    if not isinstance(prev_doc, dict):
+        return False
+    was = field_values(prev_doc) or {}
+    now = field_values(doc) or {}
+    for path in was:
+        if str(path).split('.')[0] in ('venue', 'referee', 'round') and path not in now:
+            return True
+    # A block this build carries from the row it replaces was read before that row was last written, and the row
+    # then publishes a read time from an earlier cycle with nothing saying it is old. The endpoint is one call per
+    # fixture, so a venue or a referee whose only read is an older 365 read is read again rather than left as the
+    # one block on the row no source touched this cycle.
+    last_write = str(prev_doc.get('written_at') or '')
+    for block in ('venue', 'referee'):
+        stamp = stamp_365(doc.get(block))
+        if stamp and last_write and stamp < last_write:
+            return True
+    return False
+
+
+def newest_read(block):
+    """The newest read time any source recorded on a block, or None."""
+    best = None
+    node = block if isinstance(block, dict) else {}
+    for group in ('provenance', 'sources'):
+        entries = node.get(group)
+        entries = entries.values() if isinstance(entries, dict) else (entries or [])
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            read = entry.get('read_at_utc') or entry.get('read_at')
+            if isinstance(read, str) and (best is None or read > best):
+                best = read
+    return best
+
+
+def stamp_365(block):
+    """The newest read time in a block that names the 365 game endpoint, or None."""
+    best = None
+    for entry in ((block or {}).get('provenance') or {}).values():
+        if not isinstance(entry, dict) or entry.get('source') != S_365:
+            continue
+        read = entry.get('read_at_utc')
+        if isinstance(read, str) and (best is None or read > best):
+            best = read
+    return best
+
+
 def round_from_365(game):
     """The round a 365 game states, as the Arabic label the screen shows.
 
@@ -196,7 +299,7 @@ def round_from_365(game):
     return None, None
 
 
-def fill_from_365(doc, game, game_id):
+def fill_from_365(doc, game, game_id, restate=False):
     """Fill only the fields no page carried, from the 365 game the resolver proved for this fixture.
 
     This is the source for the fixtures FotMob does not carry. It never overwrites a field another source
@@ -238,7 +341,13 @@ def fill_from_365(doc, game, game_id):
                 doc['round']['group'] = g['groupName']
             absent.pop('round', None)
     ven = g.get('venue') or {}
-    if not doc.get('venue') and ven.get('name'):
+    # A venue this row already holds from this same game is not another source's value: it is an older read of
+    # the same endpoint, and when the id came off the row's own provenance the point of reading it again is to
+    # restate the ground with this cycle's stamp instead of publishing the last one forever. A venue any other
+    # source stated is left alone.
+    _own_365 = any(isinstance(_i, dict) and str(_i.get('source_url') or '') == url
+                   for _i in ((doc.get('venue') or {}).get('provenance') or {}).values())
+    if ven.get('name') and (not doc.get('venue') or (restate and _own_365)):
         v = {'name_latin': None, 'name_ar': ven.get('name'), 'name_ar_source': 'source',
              'city': None, 'country': None, 'capacity': ven.get('capacity'),
              'provenance': {'name_ar': pv(S_365, url, read), 'capacity': pv(S_365, url, read)},
@@ -248,6 +357,12 @@ def fill_from_365(doc, game, game_id):
             v['provenance']['country_code'] = pv(S_365, url, read)
         doc['venue'] = v
         absent.pop('venue', None)
+        # A removal an earlier build recorded for this field is about a read that found nothing. This read found
+        # the ground, so the record goes with the reason it replaced.
+        if isinstance(doc.get('absent_dropped'), dict):
+            doc['absent_dropped'].pop('venue', None)
+            if not doc['absent_dropped']:
+                doc.pop('absent_dropped', None)
         absent['venue.name_latin'] = 'the source carries an Arabic name and a url slug only, no Latin name'
         absent['venue.city'] = 'the source gives a country id and code, not the city'
     offs = [o for o in (g.get('officials') or []) if str(o.get('name') or '').strip()]
@@ -293,6 +408,10 @@ def fill_from_365(doc, game, game_id):
         if prov:
             blk['provenance'] = prov
         absent.pop('referee', None)
+        if isinstance(doc.get('absent_dropped'), dict):
+            doc['absent_dropped'].pop('referee', None)
+            if not doc['absent_dropped']:
+                doc.pop('absent_dropped', None)
     if g.get('statusText'):
         # Owner 2026-12-09 07:55 (parent): `status_365` is not written any more. It was built here, shipped in every
         # match file and read by nothing - not the app, not match_center, not match_stats, not channels_frequencies -
@@ -2413,6 +2532,58 @@ def path_carries_value(doc, path):
     return node not in (None, '', [], {})
 
 
+def restate_same_source(old, new):
+    """Whether `new` is the block `old` already publishes, read again from the same page.
+
+    A stopped row publishes the last version of every field it could not prove this cycle. When this build did
+    read the field again from the page the published value already cites, the two blocks are one value with two
+    read times: keeping the older one publishes a read time that is no longer true, and the row's own
+    `absent_dropped` then says no source stated a field it has just read. A block is taken only when every value
+    but the read time is identical and every source url is the same; anything that differs is held.
+    """
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return False
+
+    def strip(node):
+        if isinstance(node, dict):
+            return {k: strip(v) for k, v in node.items() if k not in ('read_at_utc', 'read_at')}
+        if isinstance(node, list):
+            return [strip(v) for v in node]
+        return node
+
+    def urls(node, acc):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ('source_url', 'url') and isinstance(v, str):
+                    acc.add(v)
+                else:
+                    urls(v, acc)
+        elif isinstance(node, list):
+            for v in node:
+                urls(v, acc)
+        return acc
+
+    def newest(node):
+        best = ''
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ('read_at_utc', 'read_at') and isinstance(v, str):
+                    best = max(best, v)
+                else:
+                    best = max(best, newest(v))
+        elif isinstance(node, list):
+            for v in node:
+                best = max(best, newest(v))
+        return best
+
+    seen_old, seen_new = urls(old, set()), urls(new, set())
+    if not seen_old or seen_old != seen_new:
+        return False
+    if strip(old) != strip(new):
+        return False
+    return newest(new) > newest(old)
+
+
 def stale_absent_dropped(doc, absent):
     """Remove a missing-reason for a field that carries a value, and say on the row that it went.
 
@@ -3321,6 +3492,7 @@ def main():
     stamps_dropped_from_stops = 0
     stamps_dropped_from_absent = 0
     stamps_dropped_from_docs = 0
+    provenance_id_reads = 0
     stop_names_rejected = 0
     unwitnessed_refused = 0
     probed_unread_examples = []
@@ -3820,10 +3992,16 @@ def main():
         # could only ever be absent. 365 is that source when the resolver proved a game id for the fixture; a
         # fixture with neither id says no_source, which is a different fact from probed_empty.
         has_fotmob = bool(pick(stats, rec).get('fotmob_match_id'))
-        fid = pick(g365, rec)
-        if not isinstance(fid, int):
-            fid = None
-        if fid and not (doc.get('venue') and doc.get('referee') and doc.get('round')):
+        # The resolver's file is not the only place a proved 365 game id lives: a row that already published a
+        # venue, a referee or a round states the id it was read from in that value's provenance, and a fixture the
+        # resolver has since dropped from its file would otherwise stop publishing the ground it already has.
+        # `fill_from_365` still refuses a game whose competitors are not this fixture, so a stale id cannot put
+        # another match's stadium here.
+        _prev_doc_365 = published_doc(mk)
+        fid, _fid_from = id_for_read(rec, g365, _prev_doc_365)
+        if fid and needs_365(doc, _prev_doc_365):
+            if _fid_from == 'provenance':
+                provenance_id_reads += 1
             _g365 = game_365(fid)
             if _g365.get('error'):
                 # Owner 2026-12-08 (parent): the second page read in this file dropped its refusal the same way
@@ -3839,7 +4017,21 @@ def main():
                         doc.setdefault('absent', {})[_f] = (
                             'read_failed (365, %s): the 365 game for this fixture could not be read this '
                             'cycle, so no source states it' % _e365)
-            fill_from_365(doc, _g365, fid)
+            fill_from_365(doc, _g365, fid, restate=(_fid_from == 'provenance'))
+            # The venue and the referee are the two fields the gate counts as missing, and 365 is a source for
+            # both: a row whose coverage says "read this cycle" must name this read, or the row publishes a
+            # value and a statement that no source states it in the same document.
+            if isinstance(_g365.get('game'), dict) and not _g365.get('error'):
+                _g_365 = _g365['game']
+                _read_365 = _g365.get('_read_at_utc')
+                _url_365 = GAME_365_URL % fid
+                _cov_sources.setdefault('venue', []).append(
+                    source_read(S_365, fid, _url_365, _read_365, (_g_365.get('venue') or {}).get('name')))
+                _cov_sources.setdefault('referee', []).append(
+                    source_read(S_365, fid, _url_365, _read_365,
+                                ((_g_365.get('officials') or [{}])[0] or {}).get('name')))
+                for _f in ('venue', 'referee'):
+                    _cov_not_read[_f] = [n for n in (_cov_not_read.get(_f) or []) if n != S_365]
 
         # the attempt path's own match page: filled after the 365 game and the centre, so it adds the fields they
         # do not carry (the coach of each side) instead of replacing an Arabic venue with a Latin one.
@@ -4055,6 +4247,18 @@ def main():
             _proved_here = {_f: doc[_f] for _f in HAS_FIELDS
                             if doc.get(_f) and not _kept.get(_f)}
             _kept.update(_proved_here)
+            # A field this build read again from the page the published row already cites is not a value to
+            # publish over one: it is the same value carrying this cycle's read time. Holding it back keeps a
+            # read time that is no longer true and makes the row record the field as dropped for want of a
+            # source it has just read.
+            _restated = {_f: doc[_f] for _f in HAS_FIELDS
+                         if doc.get(_f) and _kept.get(_f) and restate_same_source(_kept[_f], doc[_f])}
+            _kept.update(_restated)
+            if _restated and isinstance(_kept.get('absent_dropped'), dict):
+                _kept['absent_dropped'] = {k: v for k, v in _kept['absent_dropped'].items()
+                                           if k not in _restated}
+                if not _kept['absent_dropped']:
+                    _kept.pop('absent_dropped', None)
             # Owner 2026-12-08 (parent): a removal this build did not witness must say so. The stopped row used
             # to inherit the previous index row's absent map, so a venue the last build published and this one
             # cannot restate still read `probed_empty` - a claim that a page was read and carried nothing, which
@@ -4062,6 +4266,8 @@ def main():
             # witnessed, and the row carries the drop it is stopped for instead of only naming the stop.
             _absent_eff = dict(prev_row.get('absent') or {})
             _absent_eff.update(doc.get('absent') or {})
+            for _f in _restated:
+                _absent_eff.pop(_f, None)
             # a field this build has no value for, that a page was said to have read and not carried, is the
             # false claim: nothing here saw it go. It keeps its place in the map and changes what it says.
             _unwitnessed = sorted(f for f, st in _absent_eff.items()
@@ -4597,6 +4803,7 @@ def main():
     print('stops that named a build stamp: %d field(s) dropped' % stamps_dropped_from_stops)
     print('build stamps removed from absent maps: %d reason(s) dropped' % stamps_dropped_from_absent)
     print('build stamps removed from match documents: %d name(s) dropped' % stamps_dropped_from_docs)
+    print('365 game reads with an id taken from the row\'s own published provenance: %d' % provenance_id_reads)
     print('stop blocks naming a value no document carries: %d name(s) rejected' % stop_names_rejected)
     print('blocks refused for returning without a witness: %d field(s) not published' % unwitnessed_refused)
     print('probed rows saying not_probed: %d built this cycle (guard refuses the write above 0) · '

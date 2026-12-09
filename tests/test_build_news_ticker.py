@@ -1825,3 +1825,45 @@ class AdaptiveWindowTest(unittest.TestCase):
         self.assertLessEqual(stats['window']['minutes'], B.DISPLAY_MINUTES_MAX)
         self.assertTrue(stats['window']['widened'])
         self.assertIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
+
+class BodyBackfillTest(unittest.TestCase):
+    """Owner 2026-12-09 (parent): «الخبر ينزل كامل». Measured on the served file at 09:34Z: 201 items, 66 with a
+    body, and every item without one was older than the ones with one - the body is fetched when a line is first
+    built and never again, so a carried story keeps the nothing it got."""
+
+    def test_a_story_with_no_body_gets_one(self):
+        items = [{'url': 'https://www.youm7.com/story/1', 'title_ar': 'خبر', 'body_ar': ''}]
+        c = {}
+        B.backfill_bodies(items, c, fetch=lambda url, title, c: 'نص الخبر كامل')
+        self.assertEqual(items[0]['body_ar'], 'نص الخبر كامل')
+        self.assertEqual(c['backfilled'], 1)
+
+    def test_a_story_that_already_has_a_body_is_not_fetched_again(self):
+        calls = []
+        items = [{'url': 'https://www.youm7.com/story/1', 'title_ar': 'خبر', 'body_ar': 'موجود'}]
+        B.backfill_bodies(items, {}, fetch=lambda url, title, c: calls.append(url))
+        self.assertEqual(calls, [])
+        self.assertEqual(items[0]['body_ar'], 'موجود')
+
+    def test_the_backfill_has_its_own_budget(self):
+        # sharing the first pass's budget would starve it: an ordinary morning build spends all ten on new lines
+        calls = []
+        items = [{'url': 'https://x/%d' % i, 'title_ar': 'خبر %d' % i, 'body_ar': ''} for i in range(30)]
+        c = {'attempted': 10}
+        B.backfill_bodies(items, c, fetch=lambda url, title, c: calls.append(url) or 'نص')
+        self.assertEqual(len(calls), B.ARTICLE_BACKFILL_PER_BUILD)
+        self.assertEqual(c['backfill_attempted'], B.ARTICLE_BACKFILL_PER_BUILD)
+        self.assertEqual(c['attempted'], 10)      # the first pass's counter is untouched
+
+    def test_a_desk_we_cannot_read_is_not_counted_as_filled(self):
+        items = [{'url': 'https://news.google.com/rss/articles/xyz', 'title_ar': 'خبر', 'body_ar': ''}]
+        c = {}
+        B.backfill_bodies(items, c, fetch=lambda url, title, c: None)
+        self.assertEqual(c['backfilled'], 0)
+        self.assertEqual(items[0]['body_ar'], '')
+
+    def test_an_item_with_no_url_is_skipped(self):
+        items = [{'title_ar': 'خبر', 'body_ar': ''}]
+        c = {}
+        B.backfill_bodies(items, c, fetch=lambda url, title, c: 'نص')
+        self.assertEqual(c['backfill_attempted'], 0)

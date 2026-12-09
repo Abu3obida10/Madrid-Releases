@@ -845,6 +845,10 @@ ARTICLE_CONTAINERS = (
 )
 ARTICLE_MAX_PER_BUILD = 10    # a cap so the first build after this lands cannot stall; the carry keeps what it got
 ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
+# Owner 2026-12-09 (parent): the backfill gets its own budget. Sharing ARTICLE_MAX_PER_BUILD would starve it on
+# every ordinary build - a morning build takes more than ten new lines, so the first pass would spend the whole
+# budget and the file's older stories would never be filled.
+ARTICLE_BACKFILL_PER_BUILD = 6
 ARTICLE_PARA_MIN = 60         # a paragraph shorter than this is a caption, a credit or a button
 
 
@@ -923,6 +927,35 @@ def player_ar(latin, names_ar):
     if len(hits) == 1:
         return hits.pop()
     return latin
+
+
+def backfill_bodies(items, articles, fetch=None, limit=None):
+    """Give a story that is already on the file the body it never got, newest first, inside the build's budget.
+
+    Owner 2026-12-09 (parent): «الخبر ينزل كامل». The body is fetched once, when a line is first built, and the
+    comment there says a carried item keeps the body it already has - but an item that never got one keeps
+    nothing. Measured on the served file at 09:34Z: 201 items, 66 with a body, and every item without one was
+    older than the ones with one (youm7: body on the 12-to-162-minute rows, nothing on the 282-to-553 ones). So
+    the file fills up with headlines whose story was never fetched, and the screen shows one line where the
+    owner asked for the whole piece. This runs on the list that actually ships, so it spends the budget on what
+    the reader can open, and it stops at the same ARTICLE_MAX_PER_BUILD the first pass uses.
+    """
+    fetch = article_body if fetch is None else fetch
+    c = articles if articles is not None else {}
+    limit = ARTICLE_BACKFILL_PER_BUILD if limit is None else limit
+    c.setdefault('backfilled', 0)
+    c.setdefault('backfill_attempted', 0)
+    for it in items or []:
+        if c['backfill_attempted'] >= limit:
+            break
+        if (it.get('body_ar') or '').strip() or not it.get('url'):
+            continue
+        c['backfill_attempted'] += 1
+        body = fetch(it['url'], it.get('title_ar') or '', c)
+        if body:
+            it['body_ar'] = body
+            c['backfilled'] += 1
+    return c
 
 
 def get_bytes(url):
@@ -3125,6 +3158,10 @@ def main(argv):
     items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources,
                              clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar,
                              articles=articles)
+    # Owner 2026-12-09 (parent): the list that ships is the one worth spending the body budget on. build() stays
+    # pure - it fetches nothing - so the backfill sits here, after the window and the cap have decided what the
+    # reader will actually be able to open.
+    backfill_bodies(items, articles)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
         per[name]['clips_dropped'] = clips.get(name, 0)

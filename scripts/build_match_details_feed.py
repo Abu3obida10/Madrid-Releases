@@ -1338,6 +1338,92 @@ def round_from_filgoal(header):
     return parts[0], ' - '.join(parts[1:])
 
 
+_ROUND_WORDS = {norm(k): v for k, v in {
+    'الأولى': 1, 'الأول': 1, 'الحادية': 11, 'الحادي': 11, 'الثانية': 2, 'الثاني': 2,
+    'الثالثة': 3, 'الثالث': 3, 'الرابعة': 4, 'الرابع': 4, 'الخامسة': 5, 'الخامس': 5,
+    'السادسة': 6, 'السادس': 6, 'السابعة': 7, 'السابع': 7, 'الثامنة': 8, 'الثامن': 8,
+    'التاسعة': 9, 'التاسع': 9, 'العاشرة': 10, 'العاشر': 10, 'عشرة': 10, 'عشر': 10,
+    'العشرون': 20, 'العشرين': 20, 'الثلاثون': 30, 'الثلاثين': 30,
+    'الأربعون': 40, 'الأربعين': 40, 'الخمسون': 50, 'الخمسين': 50,
+}.items()}
+
+
+def round_number(text):
+    """The round a label names, as a number, or None when the label carries no number.
+
+    Owner 2026-12-09 (parent 14:45): two sources name the same round in different words - 'الأسبوع 14' and
+    'الجولة 14', 'دور الـ32' and 'دور ال32', 'الجولة الرابعة عشرة' and 'الجولة 14'. Comparing the strings made
+    every one of those a conflict: 69 of the 79 round disagreements on the 12:27 build were wording, and a field
+    that shouts about wording is a field nobody reads when it shouts about the number. Arabic-Indic digits,
+    ASCII digits and the ordinal words are read as the same number; a label with no number at all ('دور
+    المجموعات', 'مرحلة الدوري') returns None and is compared as text.
+    """
+    if text is None:
+        return None
+    t = str(text).replace('\u0640', '')
+    t = re.sub(r'[\u0660-\u0669]', lambda m: str(ord(m.group()) - 0x0660), t)
+    t = re.sub(r'[\u06F0-\u06F9]', lambda m: str(ord(m.group()) - 0x06F0), t)
+    m = re.search(r'\d+', t)
+    if m:
+        return int(m.group())
+    words = norm(t).split()
+    # 'الرابعة والعشرون' arrives as one word with the conjunction: the 'و' is not part of the number
+    words = [w[1:] if w.startswith('و') and w[1:] in _ROUND_WORDS else w for w in words]
+    nums = [_ROUND_WORDS[w] for w in words if w in _ROUND_WORDS]
+    if not nums:
+        return None
+    if len(nums) >= 2:
+        if nums[1] == 10 and nums[0] <= 10:      # الرابعة عشرة -> 14
+            return nums[0] + 10
+        if nums[1] >= 20:                        # الرابعة والعشرون -> 24
+            return nums[0] + nums[1]
+    return nums[0]
+
+
+def same_round(a, b):
+    """Two round labels are the same round when they name the same number, or are the same text."""
+    na, nb = round_number(a), round_number(b)
+    if na is not None and nb is not None:
+        return na == nb
+    return norm(a) == norm(b)
+
+
+def note_conflict(doc, field, chosen, candidates, same=None):
+    """Every other source that named this field differently goes into `conflicts`, with its own source.
+
+    Owner 2026-12-09 (parent 14:42): the row publishes one value by the existing priority, and the sources that
+    said something else were compared only against one of the others - the round was not compared at all, and the
+    ysscores and centre statements of a venue or a referee were never looked at. A disagreement that is computed
+    and then dropped is worse than one never computed: the row then reads as if every source agreed. Two spellings
+    of one name are not a disagreement (`same_name`), and a value already recorded for this field is not written
+    twice. The published value is never changed here: this records, it does not choose.
+    """
+    if not isinstance(chosen, dict) or not str(chosen.get('value') or '').strip():
+        return 0
+    # Owner 2026-12-09 (parent 14:42): a round is compared as a token, not by similarity - `same_name` reads
+    # 'الأسبوع 14' and 'الأسبوع 15' as the same label at its 0.8 ratio, and the number is the whole value.
+    same = same or (lambda a, b: same_name(a, b))
+    have = set()
+    for _c in (doc.get('conflicts') or []):
+        if isinstance(_c, dict) and _c.get('field') == field:
+            for _v in (_c.get('values') or []):
+                if isinstance(_v, dict) and _v.get('value'):
+                    have.add(str(_v['value']))
+    added = 0
+    for cand in candidates or []:
+        if not isinstance(cand, dict):
+            continue
+        val = str(cand.get('value') or '').strip()
+        if not val or val in have or same(val, chosen['value']):
+            continue
+        entry = {k: cand.get(k) for k in ('value', 'source', 'source_url', 'read_at_utc', 'note')
+                 if cand.get(k)}
+        doc.setdefault('conflicts', []).append({'field': field, 'values': [dict(chosen), entry]})
+        have.add(val)
+        added += 1
+    return added
+
+
 def build_venue(rec, lu, vr, fg, pr=None):
     """Venue from every source that stated a part of it, each part with its own provenance."""
     v = {}
@@ -3014,6 +3100,17 @@ def main():
         elif rec.get('round_ar'):
             doc['round'] = {'value': rec['round_ar'], **pv(S_CENTRE, None, center.get('updated_at'),
                                                            note='the page this round came from is not recorded in the centre')}
+        # Owner 2026-12-09 (parent 14:42): the round was published from the first source that had it and the
+        # other two were never compared. A round the sources disagree on is now on the row instead of nowhere.
+        if doc.get('round'):
+            note_conflict(doc, 'round', doc['round'], [
+                {'value': fg_round, 'source': S_FILGOAL, 'source_url': fg.get('source_url'),
+                 'read_at_utc': fg.get('read_at_utc')},
+                {'value': yp.get('round'), 'source': S_YS,
+                 'source_url': 'https://www.ysscores.com/ar/match/%s/x' % ymid, 'read_at_utc': ys_read},
+                {'value': rec.get('round_ar'), 'source': S_CENTRE, 'read_at_utc': center.get('updated_at'),
+                 'note': 'the page this round came from is not recorded in the centre'}],
+                same=same_round)
         # the comparison is a matching question, so it reads the raw centre string, never the display name
         if fg_comp and comp_raw and not same_competition(fg_comp, comp_raw):
             doc['conflicts'].append({'field': 'competition_ar', 'values': [
@@ -3046,6 +3143,20 @@ def main():
                     {'value': fg['venue_ar'], 'name_ar_source': 'source', 'source': S_FILGOAL,
                      'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]})
 
+        # Owner 2026-12-09 (parent 14:42): the filgoal statement of the ground was compared with the FotMob one
+        # and nothing else was. The ysscores page states a ground too, and a row that shows one while another
+        # source names a different stadium must not read as agreement. Owner 2026-12-09 (parent 14:45): the
+        # centre row is deliberately NOT a candidate - its short ground name against a page's full name made 213
+        # 'conflicts' of which nearly all were the same ground written shorter, and a field that shouts about
+        # spelling stops being read when it shouts about the ground.
+        if doc.get('venue') and doc['venue'].get('name_ar'):
+            note_conflict(doc, 'venue.name_ar',
+                          {'value': doc['venue']['name_ar'],
+                           **((doc['venue'].get('provenance') or {}).get('name_ar') or {})},
+                          [{'value': (pr or {}).get('venue_ar'), 'source': S_YS,
+                            'source_url': (pr or {}).get('source_url'),
+                            'read_at_utc': (pr or {}).get('read_at_utc')}])
+
         # ---- referee
         ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read_here)
         if ref:
@@ -3067,6 +3178,16 @@ def main():
                      'source_url': _fm.get('source_url'), 'read_at_utc': _fm.get('read_at_utc')},
                     {'value': fg_ref, 'name_ar_source': 'source', 'source': S_FILGOAL,
                      'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]})
+
+        # Owner 2026-12-09 (parent 14:42): the same for the referee - the ysscores page states one and was never
+        # compared with the name the row publishes. The centre row is out for the same reason as the ground.
+        if doc.get('referee') and doc['referee'].get('name_ar'):
+            note_conflict(doc, 'referee.name_ar',
+                          {'value': doc['referee']['name_ar'],
+                           **((doc['referee'].get('provenance') or {}).get('name_ar') or {})},
+                          [{'value': yp.get('referee'), 'source': S_YS,
+                            'source_url': 'https://www.ysscores.com/ar/match/%s/x' % ymid,
+                            'read_at_utc': ys_read_here}])
 
         # ---- coaches: filgoal names them for this match; the team page names the team's
         fg_coaches = {c['side']: c['name_ar'] for c in (fg.get('coaches') or [])}

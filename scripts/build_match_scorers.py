@@ -1619,6 +1619,50 @@ def adopt_centre_not_announced(doc, centre_path=None):
     return {'adopted': adopted, 'skipped_collision': collision}
 
 
+def publish_centre_list_when_it_adds_up(doc, centre_path=None):
+    """A held row publishes the centre's goal list when that list adds up to the score, and keeps the disagreement.
+
+    Owner 2026-12-09 (parent): 48 of 294 played fixtures on his screen carried a score and no scorers because the row
+    was held - the page's list did not add up to the score. In 38 of them the centre's own list added up exactly. The
+    page's disagreement is not a reason to throw away a list that is consistent with its own score, so the centre's
+    list is published, and the disagreement stays on the row: `page_disagreed` true, the page's claim kept in
+    `page_disagreement_note`, and the count published in the build report as
+    `published_with_page_disagreement`. A list that adds up is not proof it is right - it is proof it is internally
+    consistent - so the row says where it came from and what disagreed with it.
+
+    A row whose centre list does not add up either stays held: needs_review is a person, and a list that disagrees
+    with its own score is still not published.
+    """
+    try:
+        centre = json.load(open(centre_path or CENTRE, encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        return {'published': 0}
+    idx = {r.get('match_key'): r for r in centre.get('matches') or []}
+    published = 0
+    for row in doc.get('rows') or []:
+        if row.get('scorers_state') != 'needs_review':
+            continue
+        fs = row.get('final_score')
+        if not (isinstance(fs, list) and len(fs) == 2 and all(isinstance(x, int) for x in fs)):
+            continue
+        c = idx.get(row.get('match_key'))
+        if not c:
+            continue
+        got = centre_scorer_rows(c, fs[0], fs[1])
+        if got.get('state') != 'parsed' or not got.get('rows'):
+            continue
+        page_note = row.get('note') or ''
+        row['scorers'] = got['rows']
+        row['scorers_state'] = 'parsed'
+        row['scorers_source'] = 'match_center'
+        row['page_disagreed'] = True
+        row['page_disagreement_note'] = page_note
+        row['note'] = ('published at %s from the centre list, which adds up to the %d-%d score; the page list '
+                       'disagreed and is not published. %s' % (now_utc(), fs[0], fs[1], page_note)).strip()
+        published += 1
+    return {'published': published}
+
+
 def compare_with_centre(doc, centre_path=None):
     """(agree, disagree, diffs) between this file's final_score and the centre's score for the same key.
 
@@ -1972,6 +2016,12 @@ def main():
     if _na['adopted'] or _na['skipped_collision']:
         print('not_announced fixtures: %d row(s) took the centre state, %d left because the NA key is taken'
               % (_na['adopted'], _na['skipped_collision']))
+    # 2026-12-09 (parent): a held row publishes the centre's list when that list adds up to the score, with the
+    # page's disagreement kept on the row and counted in the build report.
+    _held = publish_centre_list_when_it_adds_up(doc2)
+    if _held['published']:
+        print('held rows published from the centre list: %d (the page disagreed, and the row says so)'
+              % _held['published'])
     fill_stats = fill_final_score_from_centre(doc2)
     if fill_stats['filled']:
         print('final_score taken from match_center on %d finished row(s) that carried none, %d held because the '
@@ -2004,6 +2054,7 @@ def main():
                      'duplicates_merged': merged_dup,
                      'duplicates_report': dup_report,
                      'stop': st.get('stop') or st.get('http_error'),
+                     'published_with_page_disagreement': _held['published'],
                      'score_from_centre': fill_stats['filled'],
                      'score_from_centre_held': fill_stats['held']}
     # 2026-12-08 (parent 09:20): the counters a reader needs every cycle, in the document and not only in a log

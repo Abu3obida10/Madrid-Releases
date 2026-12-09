@@ -651,6 +651,11 @@ def count_foreign(countries, home, code_to_name):
     code (a member row that carries both `cname` and `ccode`). When the page never pairs the team's code with a name,
     and no member's country equals it, the answer is None - not a count of everybody.
     """
+    # Owner 2026-12-09 (parent 12:26): `INT` is the code FotMob gives a national team, and a national squad is by
+    # definition drawn from one country, so its foreign count is 0 - that is the definition of the squad, not a
+    # guess from what the code means. Every other code that the page never pairs with a name stays None.
+    if str(home or '').strip().lower() == 'int':
+        return 0
     if not home or not countries:
         return None
     h = str(home).strip().lower()

@@ -28,6 +28,15 @@ class CountForeign(unittest.TestCase):
     def test_a_home_that_already_matches_by_name(self):
         self.assertEqual(B.count_foreign(['United States', 'Mexico'], 'United States', {}), 1)
 
+    def test_a_national_team_has_no_foreign_players(self):
+        # Owner 2026-12-09 (parent 12:26): INT is a national team, and its squad is all of one country by definition.
+        self.assertEqual(B.count_foreign(['Senegal'] * 18, 'INT', {}), 0)
+        self.assertEqual(B.count_foreign([], 'INT', {}), 0)
+        self.assertEqual(B.count_foreign(['Spain', 'France'], ' int ', {}), 0)
+
+    def test_a_club_whose_code_the_page_never_pairs_stays_none(self):
+        self.assertIsNone(B.count_foreign(['Wales', 'Scotland'], 'ENG', {}))
+
     def test_no_countries_is_none(self):
         self.assertIsNone(B.count_foreign([], 'ESP', {'esp': 'spain'}))
         self.assertIsNone(B.count_foreign(['Spain'], None, {}))

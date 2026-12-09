@@ -93,6 +93,30 @@ jobs:
           # fails the step when the layer holds rows and none of them landed.
           python3 scripts/lane_counters.py --max-hours 12 --require-day-layer-merge --step-rc "$rc" || rc=1
           exit $rc
+      - name: The live-day readers the cancelled lane used to run
+        # Owner 2026-12-09 (parent): ys_channel_layer --apply, kickoff_reread_queue --write and
+        # check_layer_freshness ran only in refresh-channels-live.yml. That lane shares this group with
+        # cancel-in-progress: false while this lane enters it with true, so this lane cancelled it every :00 and
+        # :30 - run 48219655948 was cancelled at 03:31:10 by the 03:30:55 entry, 8 minutes in. 13 runs, 13
+        # cancelled, and data/kickoff_reread_queue.json has not been rebuilt since 2026-12-08T16:14:53Z.
+        # They run here, where a run actually finishes, and before the layer guard so the guard reads the
+        # layer this run applied. A failure is a warning, not a stopped lane: no layer is a quiet cycle.
+        run: |
+          if timeout 420 python3 scripts/ys_channel_layer.py --apply; then
+            echo "CHANNELS LANE: channel layer applied at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: ys_channel_layer --apply FAILED at $(date -u +%H:%M:%SZ)"
+          fi
+          if timeout 300 python3 scripts/kickoff_reread_queue.py --write; then
+            echo "CHANNELS LANE: kickoff re-read queue rebuilt at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: kickoff_reread_queue FAILED at $(date -u +%H:%M:%SZ)"
+          fi
+          if timeout 120 python3 scripts/check_layer_freshness.py; then
+            echo "CHANNELS LANE: layer freshness checked at $(date -u +%H:%M:%SZ)"
+          else
+            echo "::warning::CHANNELS LANE: check_layer_freshness FAILED at $(date -u +%H:%M:%SZ)"
+          fi
       - name: Channel layer guard
         # Owner 2026-12-08 (parent): the guard stands next to the contract. channel_ys_layer.json sat stale from
         # 01:35Z to 08:14Z on 2026-12-06 because the lane that refreshed it stopped firing and the publish kept

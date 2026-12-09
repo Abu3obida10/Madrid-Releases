@@ -197,9 +197,11 @@ class CarryRetryTest(unittest.TestCase):
         # Owner 2026-12-08 (parent): the reader spent twelve passes on GOOL53/5791 and read an eleven-name lineup,
         # and the story never reached the file because the dedupe keeps the older copy and the 240 cap had already
         # trimmed it. The read runs on the file that ships, so a picture that will be trimmed costs nothing.
-        base = B.dt.datetime(2026, 12, 8, 6, 0, tzinfo=B.dt.timezone.utc)
-        rows = [((base + B.dt.timedelta(seconds=60 * i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                 'مباراة رقم %d في الدوري' % i, 'GOOL53/%d' % (5000 + i)) for i in range(250)]
+        # 300 rows inside fifty minutes: more than MAX_ITEMS inside the narrowest window, so the cap is what
+        # trims the strip and this test is about the cap, not about the window
+        base = B.dt.datetime(2026, 12, 8, 10, 0, tzinfo=B.dt.timezone.utc)
+        rows = [((base + B.dt.timedelta(seconds=10 * i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'مباراة رقم %d في الدوري' % i, 'GOOL53/%d' % (5000 + i)) for i in range(300)]
         rows.append(('2026-12-08T05:30:00Z', 'تشكيلة برشلونة', 'GOOL53/4999'))
         seen = []
 
@@ -268,12 +270,13 @@ class CapKeepsTheStoryTest(unittest.TestCase):
     """
 
     def test_the_copy_inside_the_cap_ships_when_the_keeper_is_trimmed(self):
-        base = B.dt.datetime(2026, 12, 8, 6, 0, tzinfo=B.dt.timezone.utc)
-        rows = [((base + B.dt.timedelta(seconds=60 * i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                 'مباراة رقم %d في الدوري' % i, 'GOOL53/%d' % (6000 + i)) for i in range(245)]
+        # 300 rows inside fifty minutes, so the cap is what trims the strip and not the window
+        base = B.dt.datetime(2026, 12, 8, 10, 0, tzinfo=B.dt.timezone.utc)
+        rows = [((base + B.dt.timedelta(seconds=10 * i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'مباراة رقم %d في الدوري' % i, 'GOOL53/%d' % (6000 + i)) for i in range(300)]
         rows.append(('2026-12-08T05:10:00Z', 'تشكيلة برشلونة اليوم امام مانشستر سيتي من الموثوق خافي ميغيل',
                      'Akhbar_Alkora/111'))
-        rows.append(('2026-12-08T09:50:00Z', 'تشكيلة برشلونة بحسب الموثوق خافي ميغيل', 'GOOL53/222'))
+        rows.append(('2026-12-08T10:45:00Z', 'تشكيلة برشلونة بحسب الموثوق خافي ميغيل', 'GOOL53/222'))
         items, _log = B.build({'GOOL53': rows, 'Akhbar_Alkora': []}, B.dt.datetime(2026, 12, 8, 11, 0,
                                                                                     tzinfo=B.dt.timezone.utc),
                               graphic=None, stats={})
@@ -282,7 +285,7 @@ class CapKeepsTheStoryTest(unittest.TestCase):
         self.assertNotIn('Akhbar_Alkora/111', ids)
         kept = [it for it in items if it.get('url') == 'https://t.me/GOOL53/222']
         self.assertTrue(kept, 'the copy inside the cap must ship when the keeper is trimmed')
-        self.assertEqual(kept[0]['published_at'], '2026-12-08T09:50:00Z')
+        self.assertEqual(kept[0]['published_at'], '2026-12-08T10:45:00Z')
 
 
 class UnionTest(unittest.TestCase):

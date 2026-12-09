@@ -304,9 +304,10 @@ def mark_empty_desks(feed_health, stats):
         if not h or not h.get('ok') or not src.get('publish', True):
             continue
         if not h.get('items_display'):
-            # Owner 2026-12-08 (parent): stale, not failed. ok stays a statement about the fetch, and a desk that
-            # answered but shows nothing is named in the stale list with both counts instead of turning the
-            # gate red every quiet night - a gate that cries wolf daily stops being read.
+            # not failed: ok stays a statement about the fetch, and a desk that answered but shows nothing is
+            # named with both counts instead of turning the gate red every quiet night - a gate that cries wolf
+            # daily stops being read. This flag is the health row's own; the served row's `state` is read off
+            # the wire by feed_state and does not take it.
             h['stale'] = True
             if not h.get('redirect'):
                 h['error'] = empty_row_reason(src['name'], h, stats)
@@ -385,57 +386,32 @@ DESKS_REMOVED = [
 # stays a volume guard only: the window is enforced by DISPLAY_MINUTES above it.
 MAX_ITEMS = 240
 WINDOW_H = 24
-# Owner 2026-12-07 (parent): the build reads 24 hours back, the screen shows six. The app reads
-# max_age_minutes and drops anything older, so the file must state the display window, not the build window.
-DISPLAY_MINUTES = 360
-# Owner 2026-12-09 (parent): «نافذة متكيّفة - تبدأ ٣٦٠ دقيقة وتتوسّع لحد ما توصل حد أدنى من الآيتم، بسقف ١٢
-# ساعة، ومتعديش ٢٤ ساعة أبدًا». A fixed wider window would show a headline from eight in the morning at eight at
-# night, and the strip reads as "now" - so the window widens only when the narrow one cannot feed it. Measured
-# 2026-12-09 09:01 Cairo: 39 items inside six hours and seven desks on the strip, while eight desks each held 22
-# to 30 rows inside twenty-four hours - the morning is quiet, the desks are not dead.
-DISPLAY_MINUTES_MAX = 720          # the cap: twelve hours, never the twenty-four the build reads
-DISPLAY_STEPS = (360, 480, 600, 720)
-DISPLAY_FLOOR_ITEMS = 80           # the strip must carry at least this many before the window stops widening
-_DISPLAY_WINDOW = None
+# The build reads 24 hours back and the screen shows the newest two hours of it. The app reads max_age_minutes
+# and drops anything older, so the file must state the display window, not the build window.
+# The window is fixed, and it is narrow because speed is the product: the screen sits beside a live score, and
+# a four-hour-old headline on it reads as a slow app. Measured on the served file at 14:48Z: 43 of its 240
+# lines were inside 60 minutes, 118 inside 120, 189 inside 180. A quiet hour showing 43 lines is a strip that
+# scrolls, not a strip that ran out; widening to fill it would trade freshness for length, which is the wrong
+# trade on this screen. Nothing widens it: the only cap left is MAX_ITEMS above.
+DISPLAY_MINUTES = 120
+# a guard, not a dial: nothing may raise the window past this without saying so out loud
+DISPLAY_MINUTES_MAX = 240
+assert DISPLAY_MINUTES <= DISPLAY_MINUTES_MAX
 
 
 def display_minutes():
-    """The window this build settled on: DISPLAY_MINUTES unless the strip was too thin and it widened."""
-    return _DISPLAY_WINDOW or DISPLAY_MINUTES
+    """The display window: one number, the same on every build and every hour."""
+    return DISPLAY_MINUTES
 
 
-def doc_window(stats):
-    """The window the file must declare: the one this build chose, read from the build's own stats.
+def doc_window(stats=None):
+    """The window the file must declare: the one the screen shows.
 
-    Owner 2026-12-09: the fields were read through display_minutes() from inside main, after build() had already
-    cleared the build's window - so a build that widened to ten hours served 201 items and declared 360, and the
-    app would drop the 166 the build had just decided to keep. The number has to come from the build that chose
-    it, not from a global that has already been reset.
+    It was read out of the build's own stats while the window could widen. It cannot widen now, so the number
+    is the constant, and the argument stays only so the callers that already pass it keep working.
     """
-    return ((stats or {}).get('window') or {}).get('minutes') or DISPLAY_MINUTES
+    return DISPLAY_MINUTES
 
-
-def choose_display_minutes(deep, now, floor=None, steps=None, cap=None):
-    """The narrowest window that keeps the strip fed, and how many items it holds.
-
-    Owner 2026-12-09 (parent): widen one step at a time and stop at the first window that reaches the floor, so
-    an ordinary hour stays at six hours and only a thin one reaches twelve. The last step is the cap: a quiet
-    night still ends at twelve hours and never at twenty-four, and the number the build used goes into the file
-    as window_minutes so the gate can say "we widened today" instead of hiding it.
-    """
-    floor = DISPLAY_FLOOR_ITEMS if floor is None else floor
-    steps = DISPLAY_STEPS if steps is None else steps
-    cap = DISPLAY_MINUTES_MAX if cap is None else cap
-    counts = {}
-    for m in steps:
-        if m > cap:
-            break
-        counts[m] = sum(1 for it in (deep or [])
-                        if it.get('published_at') and age_minutes(it['published_at'], now) <= m)
-        if counts[m] >= floor:
-            return m, counts[m], counts
-    widest = max(counts) if counts else DISPLAY_MINUTES
-    return widest, counts.get(widest, 0), counts
 
 # Owner 2026-12-09 (parent): a 429 is a rate limit, not a dead desk. Measured this morning: shorouknews
 # throttled in one build at 06:56Z and read again three minutes later, alarabiya_sport at 06:11 and
@@ -2905,6 +2881,29 @@ def display_count(log_items, name, now):
                if l['channel'] == name and age_minutes(l['published_at'], now) <= display_minutes())
 
 
+def screen_counts(items, now):
+    """Per desk: what it actually has on the strip, counted from the file that ships.
+
+    The strip is `items`, not `log_items`. A line carried from an earlier build is on the screen, so it counts,
+    and a build that read nothing new while a carried line is displayed must not report zero. Measured
+    2026-12-09 14:16Z: aljazeera_sport's row read items_display 0 while a line of it published 10:48:01Z was
+    in the file, because the count read the build's log and that line came from an earlier build.
+    """
+    out = {}
+    for it in items or ():
+        name = it.get('source')
+        at = it.get('published_at')
+        if not name or not at or age_minutes(at, now) > display_minutes():
+            continue
+        row = out.setdefault(name, {'count': 0, 'newest': None, 'oldest': None})
+        row['count'] += 1
+        if row['newest'] is None or at > row['newest']:
+            row['newest'] = at
+        if row['oldest'] is None or at < row['oldest']:
+            row['oldest'] = at
+    return out
+
+
 OFF_STATE_AR = {'source_refuses_access': 'المصدر رافض الوصول'}
 # Every state a served row can carry gets a sentence, because a state with no label is the state where the
 # screen goes empty and the user cannot tell why. They are separate sentences because they ask the user to
@@ -2919,10 +2918,12 @@ STATE_AR = {'stale': 'الديسك ده وقف',
 
 
 def feed_state(h):
-    """One word per desk: ok, stale or failed.
+    """One word per desk: ok, stale or failed, and it is about the source, not about the strip.
 
-    A desk that answered the fetch but put nothing on the screen today is stale. It is not failed, because the
-    connection is fine, and it is not ok, because the row would then claim a contribution it did not make.
+    `state` answers "is this desk publishing", so it reads the age of the newest line on the wire. It never
+    reads `items_display`, which answers a different question - how much of the desk is on the screen. A desk
+    whose wire stopped at 07:40Z read ok while a mirror-lagged line of it was still on the strip, and the word
+    described the strip instead of the desk.
     """
     if not h:
         return 'failed'
@@ -2930,9 +2931,12 @@ def feed_state(h):
         return 'failed'
     if h.get('redirect'):
         return 'redirect'
-    if h.get('stale') or not h.get('items_display'):
-        return 'stale'
-    return 'ok'
+    age = h.get('wire_age_minutes')
+    if age is None:
+        # no wire timestamp at all: the desk answered with no rows, or the row predates the measurement. What
+        # it kept is the only thing left to answer with, and zero lines on the screen is a stopped desk
+        return 'ok' if h.get('items_display') else 'stale'
+    return 'stale' if age > display_minutes() else 'ok'
 
 
 def feed_source_row(src, h, stats=None, known_row=None):
@@ -2954,6 +2958,16 @@ def feed_source_row(src, h, stats=None, known_row=None):
            'dropped_by_reason': (stats or {}).get('reasons_by_source', {}).get(src['name'], {}),
            'newest': h.get('newest_display') if h.get('items_display') else None,
            'newest_on_wire': h.get('newest'),
+           # both ends of what this desk has on the screen, and the age of the older one: a row that says how
+           # many lines it shows and not how old the oldest is leaves the reader to guess the strip's real age
+           'oldest_displayed': h.get('oldest_displayed') if h.get('items_display') else None,
+           'oldest_displayed_age_minutes': (h.get('oldest_displayed_age_minutes')
+                                            if h.get('items_display') else None),
+           # one word for a reader scanning sixteen rows: the strip shows a line newer than anything this build
+           # read off the wire, so a mirror dropped rows. It is the same fact as the two timestamps above it,
+           # put where a human can see it without subtracting dates in his head.
+           'screen_ahead_of_wire': bool(h.get('newest_display') and h.get('newest')
+                                        and h.get('newest_display') > h.get('newest')),
            'error': h.get('error')}
     # Owner 2026-12-08 (parent): "the source that was not verified shows, with its reason written next to
     # it". `state` stays a machine word; `state_ar` is what the screen prints, so the row reads «المصدر رافض
@@ -2961,6 +2975,8 @@ def feed_source_row(src, h, stats=None, known_row=None):
     # Owner 2026-12-08 (parent): the row says exactly what the block says about this desk - refused_known,
     # stale or empty - and since when, so the sources screen cannot tell a different story from source_health.
     if known_row:
+        # the row says exactly what the block says, and the block splits stale from empty on the wire: a desk
+        # that stopped and a desk that published nothing the filters kept are two different words for the user
         row['state'] = known_row.get('state')
         row['since'] = known_row.get('since')
         if known_row.get('stale_after_hours'):
@@ -3172,14 +3188,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     order = {it['id']: i for i, it in enumerate(items)}
     items.sort(key=lambda it: it['published_at'], reverse=True)
     deep = items
-    # Owner 2026-12-09 (parent): the window is decided here, on the pool this build actually accepted, and every
-    # number after this line - the filter, the carry, the per-desk display counts and the file's own
-    # max_age_minutes - reads the same value, so the strip and the health block cannot disagree about the window.
-    global _DISPLAY_WINDOW
-    _DISPLAY_WINDOW, _window_items, _window_counts = choose_display_minutes(deep, now)
+    # the window is one fixed number, and every count after this line reads it: the filter, the carry, the
+    # per-desk display counts and the file's own max_age_minutes
     (stats if stats is not None else {}).setdefault('window', {}).update(
-        {'minutes': _DISPLAY_WINDOW, 'floor': DISPLAY_FLOOR_ITEMS, 'items': _window_items,
-         'counts': _window_counts, 'widened': _DISPLAY_WINDOW > DISPLAY_MINUTES})
+        {'minutes': DISPLAY_MINUTES, 'items': sum(1 for it in deep
+                                                  if age_minutes(it['published_at'], now) <= DISPLAY_MINUTES)})
     # Owner 2026-12-07 (parent): the six-hour rule is enforced here as well as stated in max_age_minutes, so the
     # served file never carries a headline older than the window whether or not the app reads the field yet. The
     # depth is not thrown away: pipeline/news_ticker_log.json keeps every item the filters accepted inside the
@@ -3376,8 +3389,6 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     deep_ids = {it['id'] for it in deep}
     log_items = [l for l in log_items if l['id'] in deep_ids]
     del order
-    # the chosen window belongs to this build: a helper called outside one reads the plain DISPLAY_MINUTES again
-    _DISPLAY_WINDOW = None
     return items, log_items
 
 
@@ -3614,7 +3625,15 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         # success either - which is why it is counted apart from `read`. A desk that kept rows and put none on
         # the screen is already `stale`; one that kept nothing is `empty` until the same answer has stood for
         # EMPTY_TO_STALE_HOURS, and then it says `stale` with the same start date.
-        if row.get('items_kept'):
+        # stale and empty split on the wire when the build measured it: a desk whose newest line on the wire is
+        # inside the window is publishing and simply has nothing on the screen, which is empty, and one whose
+        # newest line is older than the window has stopped, which is stale. A row with no wire age falls back to
+        # what it kept and to the grace period that was the only evidence before the wire was measured.
+        _wire_age = row.get('wire_age_minutes')
+        if _wire_age is not None:
+            _state = 'stale' if _wire_age > display_minutes() else 'empty'
+            _since_stamp = _since(name, _state)
+        elif row.get('items_kept'):
             _state = 'stale'
             _since_stamp = _since(name, 'stale')
         else:
@@ -3987,19 +4006,28 @@ def main(argv):
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
         per[name]['clips_dropped'] = clips.get(name, 0)
         per[name]['videos_dropped'] = videos.get(name, 0)
+    screen = screen_counts(items, now)
     for name in feed_health:
         feed_health[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
-        # Owner 2026-12-08 (parent): two windows, two numbers. items_kept counts the build window (24h) and the
-        # screen shows DISPLAY_MINUTES (6h), so a desk could read items 28 and put zero lines on the strip. The
-        # verdict follows items_display, and items_kept stays as the wider count it always was.
-        feed_health[name]['items_display'] = display_count(log_items, name, now)
-        # Owner 2026-12-08 (parent): a row with zero items must not carry a timestamp. `newest` is read at fetch
-        # time, before any filter, so three desks read items 0 with a newest 15 minutes old - a row that
-        # contradicts itself. newest_display is the newest line that actually survived, and it is None when the
-        # desk put nothing on the screen.
-        feed_health[name]['newest_display'] = max(
-            (l['published_at'] for l in log_items
-             if l['channel'] == name and age_minutes(l['published_at'], now) <= display_minutes()), default=None)
+        # two windows, two numbers: items_kept counts the build window (24h) and the screen shows
+        # DISPLAY_MINUTES (6h). items_display is counted on the file that ships, so a line carried from an
+        # earlier build counts while it is on the strip, and the row can never say zero with a line of that desk
+        # on the screen. read_display keeps this build's own count, so the log can tell a carried line from a
+        # fresh one.
+        on_screen = screen.get(name) or {}
+        feed_health[name]['items_display'] = on_screen.get('count', 0)
+        feed_health[name]['read_display'] = display_count(log_items, name, now)
+        # a row with zero lines carries no timestamp, and a row with one carries both ends: `newest` is read at
+        # fetch time before any filter, so it can be older than a carried line still on the strip
+        feed_health[name]['newest_display'] = on_screen.get('newest')
+        feed_health[name]['oldest_displayed'] = on_screen.get('oldest')
+        feed_health[name]['oldest_displayed_age_minutes'] = (
+            round(age_minutes(on_screen['oldest'], now), 1) if on_screen.get('oldest') else None)
+        # the age of the newest line on the wire: what `state` is computed from, and the number that says a
+        # desk stopped publishing even while a carried line of it is still on the strip
+        feed_health[name]['wire_age_minutes'] = (
+            round(age_minutes(feed_health[name]['newest'], now), 1)
+            if feed_health[name].get('newest') else None)
         # Owner 2026-12-09 (parent): closed_since came out. Measured on the served file at 12:57Z: 0 of the 16
         # rows carried it, and nothing in this repo read it - a field with no reader is the same defect as a
         # number with no measurement. A closed desk is a `state` with an Arabic line beside it, not a date.
@@ -4016,6 +4044,10 @@ def main(argv):
     # display window. A file refreshed two minutes ago whose newest headline is three hours old is a healthy feed in a
     # quiet hour, so hiding on newest_item_at would blank the strip every night for no reason.
     newest = max((i['published_at'] for i in items), default=None)
+    oldest = min((i['published_at'] for i in items), default=None)
+    # every line on the strip carries its own age, computed here so the screen never has to trust its own clock
+    for it in items:
+        it['age_minutes'] = round(age_minutes(it['published_at'], now), 1) if it.get('published_at') else None
     # Owner 2026-12-07 (parent): the source health rides in the file the app reads. The worker serves root names
     # only, so a status file under health/ is unreachable to the app whatever it says; news.json is served and is
     # what the diagnostics screen already opens. One line per source, so a channel that stops posting is visible
@@ -4042,6 +4074,15 @@ def main(argv):
            # checked out and pushes onto a newer one, so the run id alone cannot say it.
            'built_from_sha': code_sha(ROOT),
            'newest_item_at': newest,
+           # the other end of the strip: the oldest line it shows and its age. A file that states only its
+           # newest line hides a strip that is entirely old.
+           'oldest_item_at': oldest,
+           'oldest_item_age_minutes': (round(age_minutes(oldest, now), 1) if oldest else None),
+           # and the guard on the window itself: lines that are on the strip and past max_age_minutes. It reads
+           # zero on a healthy build; anything else says the window and the items disagree.
+           'displayed_past_window': sum(1 for i in items
+                                        if i.get('age_minutes') is not None
+                                        and i['age_minutes'] > doc_window(stats)),
            'max_age_minutes': doc_window(stats),
            # Owner 2026-12-09 (parent): the window this build used, next to the one the app reads. Equal today,
            # and separate so a gate can say the strip was widened without parsing the items.

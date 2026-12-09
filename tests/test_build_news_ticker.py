@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 import build_news_ticker as B  # noqa: E402
 
-NOW = B.dt.datetime(2026, 12, 7, 0, 0, tzinfo=B.dt.timezone.utc)
+NOW = B.dt.datetime(2026, 12, 6, 21, 30, tzinfo=B.dt.timezone.utc)
 
 
 def posts(*rows):
@@ -43,7 +43,7 @@ class TickerTests(unittest.TestCase):
             ('2026-12-06T20:00:00Z', 'الأهلي يلعب', 'p-short'),
             ('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري', 'p-1'),
             ('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري', 'p-2'),
-            ('2026-12-06T19:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري بنتيجة كبيرة', 'p-dup'),
+            ('2026-12-06T20:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري بنتيجة كبيرة', 'p-dup'),
         ]}, NOW, stats=stats)
         reasons = stats['reasons']
         self.assertEqual(reasons.get('outside_window'), 1)
@@ -135,13 +135,13 @@ class TickerTests(unittest.TestCase):
     def test_duplicate_headline_is_one_item(self):
         items, _ = B.build(posts(
             ('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري'),
-            ('2026-12-06T19:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري')), NOW)
+            ('2026-12-06T20:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري')), NOW)
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]['published_at'], '2026-12-06T20:00:00Z')
 
     def test_newest_first_and_short(self):
         items, _ = B.build(posts(
-            ('2026-12-06T18:00:00Z', 'مباراة قديمة ' + 'طويل ' * 60),
+            ('2026-12-06T22:30:00Z', 'مباراة قديمة ' + 'طويل ' * 60),
             ('2026-12-06T21:00:00Z', 'مباراة حديثة ' + 'طويل ' * 60)), NOW)
         self.assertEqual(len(items), 2)
         self.assertGreater(items[0]['published_at'], items[1]['published_at'])
@@ -154,25 +154,25 @@ class TickerTests(unittest.TestCase):
             self.assertTrue(it['id'])
 
     def test_nothing_older_than_the_display_window_is_served(self):
-        """Owner 2026-12-07 (parent): max_age_minutes is six hours, and the file enforces it, not only states it.
+        """max_age_minutes is two hours, and the file enforces it, not only states it.
 
-        The build still reads 24 hours so the log and the queue keep the whole day; what is served stops at six.
+        The build still reads 24 hours so the log and the queue keep the whole day; what is served stops at two.
+        A thin hour serves fewer lines rather than an older one: the window is what bounds the file, and nothing
+        widens it.
         """
         stats = {}
         items, _ = B.build(posts(
             ('2026-12-06T13:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا مساء اليوم'),
             ('2026-12-06T22:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري مساء اليوم')), NOW, stats=stats)
-        # Owner 2026-12-09 (parent): the window is adaptive, so the guarantee moved with it - nothing older than
-        # the window the file states. Two items cannot feed a strip, so this build widened to the twelve-hour cap
-        # and the eleven-hour headline comes back with it; a fed strip still stops at six, and the test below
-        # pins that half.
         win = stats['window']['minutes']
-        self.assertEqual(win, B.DISPLAY_MINUTES_MAX)
-        self.assertTrue(stats['window']['widened'])
+        self.assertEqual(win, B.DISPLAY_MINUTES)
+        self.assertEqual(win, 120)
+        self.assertNotIn('widened', stats['window'])
         for it in items:
             self.assertLessEqual(B.age_minutes(it['published_at'], NOW), win)
         self.assertIn('الأهلي', ' '.join(i['title_ar'] for i in items))
-        self.assertEqual(B.age_minutes('2026-12-06T18:00:00Z', NOW), 360)
+        self.assertNotIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
+        self.assertEqual(B.age_minutes('2026-12-06T20:30:00Z', NOW), 60)
 
     def test_the_log_keeps_the_day_the_served_file_does_not(self):
         items, log = B.build(posts(
@@ -212,14 +212,19 @@ class TickerTests(unittest.TestCase):
 
 
 class DisplayWindow(unittest.TestCase):
-    """Owner 2026-12-07 (parent): the build reads 24 hours back, the screen shows six.
+    """The build reads 24 hours back, the screen shows the newest slice.
 
     max_age_minutes is what the app reads, so it states the display window and nothing else. A build window
-    written into that field is how a two day old headline stays on the screen.
+    written into that field is how a two day old headline stays on the screen. The slice is two hours, fixed:
+    measured on the served file at 14:48Z, 43 of 240 lines were inside 60 minutes, 118 inside 120, 189 inside
+    180. A quiet hour serves fewer lines, and nothing widens the window to fill it.
     """
 
-    def test_display_window_is_six_hours(self):
-        self.assertEqual(B.DISPLAY_MINUTES, 360)
+    def test_the_display_window_is_two_hours_with_a_guard_above_it(self):
+        self.assertEqual(B.DISPLAY_MINUTES, 120)
+        self.assertEqual(B.DISPLAY_MINUTES_MAX, 240)
+        self.assertFalse(hasattr(B, 'DISPLAY_STEPS'))
+        self.assertFalse(hasattr(B, 'DISPLAY_FLOOR_ITEMS'))
         self.assertEqual(B.WINDOW_H, 24)
 
 
@@ -244,7 +249,7 @@ class BilingualPost(unittest.TestCase):
     def test_an_english_only_post_never_reaches_the_file(self):
         items, _ = B.build(posts(
             ('2026-12-06T20:00:00Z', 'Real Madrid win 3-1 at Sevilla'),
-            ('2026-12-06T19:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا')), NOW)
+            ('2026-12-06T22:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا')), NOW)
         self.assertEqual([i['title_ar'] for i in items], ['مباراة ريال مدريد وإشبيلية في الليغا'])
 
 
@@ -412,7 +417,7 @@ class NotNews(unittest.TestCase):
     def test_a_promo_post_does_not_enter_the_set(self):
         items, _ = B.build(posts(
             ('2026-12-06T20:00:00Z', 'مباراة ريال مدريد وإشبيلية اليوم - تابعونا على قناتنا للمزيد'),
-            ('2026-12-06T19:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا')), NOW)
+            ('2026-12-06T22:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا')), NOW)
         self.assertEqual([i['title_ar'] for i in items], ['مباراة ريال مدريد وإشبيلية في الليغا'])
 
     def test_a_name_card_does_not_enter_the_set(self):
@@ -686,10 +691,17 @@ class HealthOneVerdict(unittest.TestCase):
     def test_feed_state_says_one_of_three_words(self):
         self.assertEqual(B.feed_state({'ok': True, 'items_display': 4}), 'ok')
         self.assertEqual(B.feed_state({'ok': True, 'items_display': 0}), 'stale')
-        self.assertEqual(B.feed_state({'ok': True, 'stale': True, 'items_display': 4}), 'stale')
         self.assertEqual(B.feed_state({'ok': True, 'redirect': True, 'items_display': 0}), 'redirect')
         self.assertEqual(B.feed_state({'ok': False, 'error': 'HTTPError: 301'}), 'failed')
         self.assertEqual(B.feed_state({}), 'failed')
+
+    def test_feed_state_reads_the_wire_and_never_the_screen(self):
+        # the word is about the desk, so it comes from the newest line on the wire: lines on the strip with a
+        # wire that stopped seven hours ago is a stopped desk, and an empty strip over a wire that carried a
+        # line ten minutes ago is a desk that is publishing. `items_display` answers the other question.
+        self.assertEqual(B.feed_state({'ok': True, 'items_display': 9, 'wire_age_minutes': 420.0}), 'stale')
+        self.assertEqual(B.feed_state({'ok': True, 'items_display': 0, 'wire_age_minutes': 10.0}), 'ok')
+        self.assertEqual(B.feed_state({'ok': True, 'items_display': 9, 'wire_age_minutes': 361.0}), 'stale')
 
     def test_a_row_with_nothing_on_screen_has_no_newest(self):
         # the measured row: kicker served items 0 beside a newest 15 minutes old, which cannot both be true
@@ -717,7 +729,7 @@ class HealthOneVerdict(unittest.TestCase):
     def test_display_count_uses_the_display_window_not_the_build_window(self):
         now = B.dt.datetime(2026, 12, 8, 6, 30, tzinfo=B.dt.timezone.utc)
         log_items = [
-            {'channel': 'kooora', 'published_at': '2026-12-08T03:02:26Z'},   # 3.5h  -> on the strip
+            {'channel': 'kooora', 'published_at': '2026-12-08T05:30:26Z'},   # 1h    -> on the strip
             {'channel': 'kooora', 'published_at': '2026-12-07T23:00:00Z'},   # 7.5h  -> built, not shown
             {'channel': 'kooora', 'published_at': '2026-12-07T21:46:23Z'},   # 8.7h  -> built, not shown
             {'channel': 'filgoal', 'published_at': '2026-12-08T06:00:00Z'},
@@ -725,6 +737,36 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertEqual(B.display_count(log_items, 'kooora', now), 1)
         self.assertEqual(B.display_count(log_items, 'filgoal', now), 1)
         self.assertEqual(B.display_count(log_items, 'nobody', now), 0)
+
+    def test_a_carried_line_is_on_the_screen_and_so_it_counts(self):
+        # the build read nothing new this run and the file still carries a line from an earlier one: the strip
+        # shows it, so the row says 1. The old count read the build's log and said 0 beside a visible line.
+        now = B.dt.datetime(2026, 12, 9, 14, 16, tzinfo=B.dt.timezone.utc)
+        items = [{'source': 'aljazeera_sport', 'published_at': '2026-12-09T13:00:01Z',
+                  'carried_at': '2026-12-09T14:00:00Z'}]
+        log_items = []
+        self.assertEqual(B.display_count(log_items, 'aljazeera_sport', now), 0)
+        got = B.screen_counts(items, now)['aljazeera_sport']
+        self.assertEqual(got['count'], 1)
+        self.assertEqual(got['newest'], '2026-12-09T13:00:01Z')
+        self.assertEqual(got['oldest'], '2026-12-09T13:00:01Z')
+
+    def test_a_line_past_the_window_is_not_on_the_screen(self):
+        now = B.dt.datetime(2026, 12, 9, 14, 16, tzinfo=B.dt.timezone.utc)
+        items = [{'source': 'kooora', 'published_at': '2026-12-09T13:00:00Z'},
+                 {'source': 'kooora', 'published_at': '2026-12-09T05:00:00Z'}]
+        self.assertEqual(B.screen_counts(items, now)['kooora']['count'], 1)
+
+    def test_the_row_says_how_old_the_oldest_line_it_shows_is(self):
+        row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
+                                {'ok': True, 'items_kept': 3, 'items_display': 2,
+                                 'newest_display': '2026-12-09T13:00:00Z',
+                                 'oldest_displayed': '2026-12-09T10:48:01Z',
+                                 'oldest_displayed_age_minutes': 208.0})
+        self.assertEqual(row['oldest_displayed'], '2026-12-09T10:48:01Z')
+        self.assertEqual(row['oldest_displayed_age_minutes'], 208.0)
+        self.assertIsNone(B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
+                                           {'ok': True, 'items_display': 0})['oldest_displayed'])
 
     def test_a_dropped_item_is_counted_per_source_as_well_as_globally(self):
         # "which desk lost the 46 listings" has to be answerable from the file, not from a fresh measurement
@@ -793,7 +835,7 @@ class HealthOneVerdict(unittest.TestCase):
                        self.feeds(elwatannews={'ok': True, 'items_kept': 5, 'items_display': 0, 'rows': 30}),
                        stats={'reasons_by_source': {'elwatannews': {'not_sport': 6}}})
         row = next(r for r in h['known'] if r['name'] == 'elwatannews')
-        self.assertIn('all older than the 360-minute display window', row['error'])
+        self.assertIn('all older than the %d-minute display window' % B.display_minutes(), row['error'])
         self.assertIn('6 dropped as not sport', row['error'])
 
     def test_the_note_does_not_claim_the_file_holds_a_day(self):
@@ -900,7 +942,7 @@ class FeedLayerTests(unittest.TestCase):
 
     def test_a_mixed_feed_keeps_only_sport(self):
         rows = [('2026-12-06T20:00:00Z', 'غولدن غلوب 2027: الأوديسة يتصدر الترشيحات', 'u1'),
-                ('2026-12-06T19:00:00Z', 'منتخب مصر يفوز على كولومبيا في كأس العالم', 'u2')]
+                ('2026-12-06T22:00:00Z', 'منتخب مصر يفوز على كولومبيا في كأس العالم', 'u2')]
         items, _ = B.build({}, NOW, feeds=[{'name': 'bbc_arabic_sport', 'publish': True,
                                             'filter_sport': True, 'rows': rows}])
         self.assertEqual([i['title_ar'] for i in items], ['منتخب مصر يفوز على كولومبيا في كأس العالم'])
@@ -1456,9 +1498,9 @@ class TheFileIsBoundedByItsWindowNotByACap(unittest.TestCase):
     as the list being cut, in a different haircut. What bounds the file is the freshness window.
 
     A cap did stand in this build for one cycle and was inert: it read `items_display` off the feed config, and
-    that field is not a limit - the served row's `items_display` is `display_count(log_items, name, now)`, the
-    number of a desk's lines inside the window. Measured on the served file at 12:50Z: yallakora 47 lines in the
-    log while its row read 13.
+    that field is not a limit - the served row's `items_display` is `screen_counts(items, now)`, the number of a
+    desk's lines on the file that ships inside the window. Measured on the served file at 12:50Z: yallakora 47
+    lines in the log while its row read 13.
     """
 
     NOW = B.dt.datetime(2026, 12, 9, 12, 0, tzinfo=B.dt.timezone.utc)
@@ -1944,67 +1986,22 @@ class FeedUrlPointsAtTheFeed(unittest.TestCase):
         urls = {f['name']: f['url'] for f in B.FEEDS}
         self.assertTrue(urls['almountakhab'].endswith('/feed'), urls['almountakhab'])
 
-class AdaptiveWindowTest(unittest.TestCase):
-    """Owner 2026-12-09 (parent): «نافذة متكيّفة - تبدأ ٣٦٠ وتتوسّع لحد ما توصل حد أدنى، بسقف ١٢ ساعة».
+class TheWindowIsFixedTest(unittest.TestCase):
+    """The display window is two hours, the same on every build and every hour.
 
-    Measured 2026-12-09 09:01 Cairo: 39 items inside six hours and seven desks on the strip, while eight desks
-    each held 22 to 30 rows inside twenty-four hours. The morning is quiet; the desks are not dead. A fixed
-    twelve-hour window would show an eight-in-the-morning headline at eight at night, so the window widens only
-    when six hours cannot feed the strip.
+    Speed is the product: the strip sits beside a live score, and a four-hour-old headline on it reads as a slow
+    app. Measured on the served file at 14:48Z: 43 of its 240 lines were inside 60 minutes, 118 inside 120, 189
+    inside 180. A quiet hour showing 43 lines is a strip that scrolls, not one that ran out, so nothing widens
+    the window to fill it. The only cap is MAX_ITEMS, and it trims length, never freshness.
     """
 
-    def setUp(self):
-        # eighty distinct headlines is not what these tests are about: the floor is lowered so the same
-        # mechanism is exercised on six rows. The production floor is asserted on its own below.
-        self._floor = B.DISPLAY_FLOOR_ITEMS
-        B.DISPLAY_FLOOR_ITEMS = 3
-
-    def tearDown(self):
-        B.DISPLAY_FLOOR_ITEMS = self._floor
-
-    def test_the_doc_reads_the_window_the_build_chose(self):
-        # the bug this pins: a widened build served 201 items and declared 360, so the app dropped the 166 the
-        # build had just decided to keep - the widening did nothing on the screen
-        self.assertEqual(B.doc_window({'window': {'minutes': 600}}), 600)
-        self.assertEqual(B.doc_window({'window': {'minutes': 360}}), 360)
-        self.assertEqual(B.doc_window({}), B.DISPLAY_MINUTES)
-        self.assertEqual(B.doc_window(None), B.DISPLAY_MINUTES)
-
-    def test_a_widened_build_reports_the_wider_window_in_its_stats(self):
-        rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                 'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(2)]
-        stats = {}
-        B.build({'chan': rows}, NOW, stats=stats)
-        self.assertGreater(stats['window']['minutes'], B.DISPLAY_MINUTES)
-        self.assertEqual(B.doc_window(stats), stats['window']['minutes'])
-
-    def test_the_production_floor_is_eighty(self):
-        self.assertEqual(self._floor, 80)
-
-    def _item(self, minutes_ago, n=0):
-        at = NOW - B.dt.timedelta(minutes=minutes_ago)
-        return {'published_at': at.strftime('%Y-%m-%dT%H:%M:%SZ'), 'id': 'x%d' % n}
-
-    def test_a_fed_strip_keeps_six_hours(self):
-        deep = [self._item(30, i) for i in range(90)]
-        minutes, n, counts = B.choose_display_minutes(deep, NOW, floor=80)
-        self.assertEqual(minutes, B.DISPLAY_MINUTES)
-        self.assertEqual(n, 90)
-        self.assertEqual(counts, {360: 90})
-
-    def test_a_thin_strip_widens_one_step_at_a_time(self):
-        deep = [self._item(30, i) for i in range(40)] + [self._item(400, 100 + i) for i in range(45)]
-        minutes, n, counts = B.choose_display_minutes(deep, NOW, floor=80)
-        self.assertEqual(minutes, 480)
-        self.assertEqual(n, 85)
-        self.assertEqual(counts[360], 40)
-
-    def test_the_window_never_passes_twelve_hours(self):
-        deep = [self._item(30, i) for i in range(10)] + [self._item(1500, 100 + i) for i in range(10)]
-        minutes, n, _ = B.choose_display_minutes(deep, NOW, floor=80)
-        self.assertEqual(minutes, B.DISPLAY_MINUTES_MAX)
-        self.assertLessEqual(minutes, 720)
-        self.assertEqual(n, 10)      # still thin, and the build says so instead of reaching past the cap
+    def test_the_window_is_two_hours_and_nothing_raises_it(self):
+        self.assertEqual(B.DISPLAY_MINUTES, 120)
+        self.assertEqual(B.display_minutes(), 120)
+        self.assertEqual(B.doc_window({}), 120)
+        self.assertEqual(B.doc_window({'window': {'minutes': 600}}), 120)
+        self.assertEqual(B.doc_window(None), 120)
+        self.assertLessEqual(B.DISPLAY_MINUTES, B.DISPLAY_MINUTES_MAX)
 
     def test_the_file_states_the_window_it_used(self):
         rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -2012,8 +2009,20 @@ class AdaptiveWindowTest(unittest.TestCase):
         stats = {}
         items, _ = B.build({'chan': rows}, NOW, stats=stats)
         self.assertTrue(items)
-        self.assertEqual(stats['window']['minutes'], B.DISPLAY_MINUTES)
-        self.assertFalse(stats['window']['widened'])
+        self.assertEqual(stats['window']['minutes'], 120)
+
+    def test_a_thin_hour_serves_less_and_never_widens(self):
+        # two fresh rows and one from three hours back: a thin hour keeps the two and drops the third, because
+        # filling the strip is not worth showing news that old
+        rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(2)]
+        rows.append(((NOW - B.dt.timedelta(minutes=200)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                     'مباراة ريال مدريد وإشبيلية في الليغا منذ ثلاث ساعات'))
+        stats = {}
+        items, _ = B.build({'chan': rows}, NOW, stats=stats)
+        self.assertEqual(stats['window']['minutes'], 120)
+        self.assertEqual(len(items), 2)
+        self.assertNotIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
 
     def test_a_fed_strip_does_not_serve_the_ten_hour_old_headline(self):
         rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -2022,21 +2031,9 @@ class AdaptiveWindowTest(unittest.TestCase):
                      'مباراة ريال مدريد وإشبيلية في الليغا منذ عشرة ساعات'))
         stats = {}
         items, _ = B.build({'chan': rows}, NOW, stats=stats)
-        self.assertEqual(stats['window']['minutes'], B.DISPLAY_MINUTES)
+        self.assertEqual(stats['window']['minutes'], 120)
         self.assertNotIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
 
-    def test_a_thin_build_keeps_the_ten_hour_old_headline(self):
-        rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                 'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(2)]
-        rows.append(((NOW - B.dt.timedelta(minutes=600)).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                     'مباراة ريال مدريد وإشبيلية في الليغا منذ عشرة ساعات'))
-        stats = {}
-        items, _ = B.build({'chan': rows}, NOW, stats=stats)
-        # two fresh rows cannot reach the floor, so the window widened far enough to take the ten-hour headline
-        self.assertGreater(stats['window']['minutes'], B.DISPLAY_MINUTES)
-        self.assertLessEqual(stats['window']['minutes'], B.DISPLAY_MINUTES_MAX)
-        self.assertTrue(stats['window']['widened'])
-        self.assertIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
 
 class BodyBackfillTest(unittest.TestCase):
     """Owner 2026-12-09 (parent): «الخبر ينزل كامل». Measured on the served file at 09:34Z: 201 items, 66 with a

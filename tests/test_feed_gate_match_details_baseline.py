@@ -569,6 +569,21 @@ class ADropNeedsAStateAndAReason(unittest.TestCase):
         self.assertIn('referee 1', err['detail'])
         self.assertLess(err['detail'].index('goal_list_score 4'), err['detail'].index('venue 3'))
 
+    def test_a_reason_written_as_a_sentence_is_filed_under_a_stable_label(self):
+        # The goal-list rows write the whole reason into absent. Filing the group under that sentence printed it
+        # as a heading and then repeated it as the reason, so a sentence state is filed as reason_in_absent.
+        rows = [('g%d' % i, {'dropped': ['goals'],
+                             'absent': {'goals': 'the goal list read for this fixture says 3-%d and the score '
+                                                 'says %d-1, so the list is not published and the score stands'
+                                                 % (i, i + 2)}}) for i in range(3)]
+        res = self.run_fields(rows)
+        self.assertEqual(res['errors'], [])
+        detail = [r['detail'] for r in res['reports'] if r['check'] == 'field_dropped_explained'][0]
+        self.assertIn('reason_in_absent 3 (', detail)
+        # the sentence is the reason, printed once per example, and never used as the group heading
+        self.assertEqual(detail.count('the goal list read for this fixture says'), 2)
+        self.assertEqual(detail.split('reason_in_absent')[0].count('the goal list'), 0)
+
     def test_a_refusal_because_the_sources_disagree_is_counted_apart(self):
         # The goal-list case: the row writes the reason as a sentence in absent, and it is not a lost value.
         goal = 'the goal list read for this fixture says 1-0 and the score says 2-0, so the list is not published'

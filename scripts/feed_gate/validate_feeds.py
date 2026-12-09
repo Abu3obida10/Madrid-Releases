@@ -876,6 +876,15 @@ def _written_reason(row, field, state):
     return ""
 
 
+def _state_label(state):
+    """The label an explained drop is filed under.
+
+    A state written as a sentence is the row's reason, not a vocabulary token. Filing the group under the
+    sentence prints it as a heading and then repeats it as the reason, so those are filed as reason_in_absent.
+    """
+    return state if (state and " " not in state and len(state) <= 40) else "reason_in_absent"
+
+
 def check_dropped_fields(res, rows, spec):
     """A field the previous build published and this one no longer carries: read the row's own account.
 
@@ -927,12 +936,12 @@ def check_dropped_fields(res, rows, spec):
         # another match are different events, and adding them into one number would hide which is which.
         by_state = {}
         for key, f, state, why in explained:
-            by_state.setdefault(state, []).append((key, f, why))
+            by_state.setdefault(_state_label(state), []).append((key, f, why))
         parts = []
-        for state in sorted(by_state):
-            items = by_state[state]
-            parts.append("%s %d (%s)" % (state, len(items),
-                                          "; ".join("%s lost %s: %s" % (k, f, w) for k, f, w in items[:2])))
+        for label in sorted(by_state):
+            items = by_state[label]
+            parts.append("%s %d (%s)" % (label, len(items),
+                                         "; ".join("%s lost %s: %s" % (k, f, w) for k, f, w in items[:2])))
         res.setdefault("reports", []).append(
             {"check": "field_dropped_explained",
              "detail": "%d field(s) left a row and the row records both what happened and why: %s"

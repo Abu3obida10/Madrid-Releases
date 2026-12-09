@@ -30,9 +30,22 @@ jobs:
           git config user.email "bot@madrid.local"
           for attempt in 1 2 3 4 5; do
             mkdir -p /downloads
-            cp team_crests.json match_live.json match_table.json ys_lineups.json /downloads/
+            cp team_crests.json match_live.json match_table.json ys_lineups.json match_center.json /downloads/
+            before=$(python3 -c "import json;print(sum(1 for t in json.load(open('team_crests.json'))['teams'] if t.get('crest')))")
             ( cd scripts && CRESTS_BUDGET=900 python3 build_crests.py )
             cp /downloads/team_crests.json team_crests.json
+            after=$(python3 -c "import json;print(sum(1 for t in json.load(open('team_crests.json'))['teams'] if t.get('crest')))")
+            echo "crest gain: $((after - before)) (before $before, after $after)"
+            # Owner 2026-12-09 (parent): a cycle that finds nothing three times in a row is a signal, not
+            # a quiet day - either the source went dry or the budget is too small, and both need a person.
+            # No counter file: this map is only committed when it gains a crest, so "no commit in 72h"
+            # is the same fact as "three daily cycles at zero", measured off the history we already have.
+            if [ "$after" -eq "$before" ]; then
+              last=$(git log -1 --format=%ct -- team_crests.json || echo 0)
+              if [ $(( $(date +%s) - last )) -gt 259200 ]; then
+                echo "::warning::team_crests.json gained no crest in 72h (three daily cycles at zero): the source may be dry or CRESTS_BUDGET may be too small - needs a person"
+              fi
+            fi
             python3 scripts/stamp_only_files.py --drop --paths team_crests.json
             if git diff --quiet -- team_crests.json; then
               echo "no change since the last run; nothing to commit"

@@ -9,7 +9,7 @@ No invented URLs: a team with no crest on these sources gets crest:null and is
 printed in the MISSING list for the report, never a generic badge.
 """
 import json, re, os, time
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 import urllib.request, urllib.parse
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
@@ -116,6 +116,22 @@ try:
         for rw in tb.get('rows') or []:
             if not rw.get('name_ar'):
                 add(str(rw['ys_team_id']))
+except FileNotFoundError:
+    pass
+
+# 3c. match_center.json: every team the centre puts on a card. Only the id is seeded here - the
+# Arabic name, the Latin name and the crest still come from the club's own page in step 4, never
+# from a guess. Owner 2026-12-09 (parent): 156 of the 829 ids the centre references had no row in
+# this map at all. They were not missing a source; nothing had ever asked for them.
+try:
+    mc = json.load(open('/downloads/match_center.json'))
+    for m in mc.get('matches') or []:
+        for k in ('home_team_id', 'away_team_id'):
+            v = m.get(k)
+            if isinstance(v, int):
+                add(v)
+            elif isinstance(v, str) and v.isdigit():
+                add(int(v))
 except FileNotFoundError:
     pass
 
@@ -308,33 +324,6 @@ print('extras dropped as exact duplicates of ys rows:', dropped)
 
 now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
-# FotMob enrichment (parent Dec 3 14:30): teams in today's and tomorrow's matches must carry
-# a verified fotmob_id, and their crest must be the FotMob CDN URL. Verification = CDN logo
-# answers 200; probing is budgeted and cached forever in fotmob_id_cache.json.
-try:
-    import fotmob_ids as _fmi
-    _live = json.load(open('/downloads/match_live.json'))
-    _scope_ids = []
-    for _r in _live.get('rows', []):
-        if _r.get('date') not in (datetime.now(timezone.utc).strftime('%Y-%m-%d'),
-                                  (datetime.now(timezone.utc) + timedelta(days=1)).strftime('%Y-%m-%d')):
-            continue
-        for _s in ('home', 'away'):
-            if _r.get(f'ys_{_s}_team_id'):
-                _scope_ids.append(_r[f'ys_{_s}_team_id'])
-    _fmap = _fmi.ensure(sorted(set(_scope_ids), key=str), budget=25)
-    _covered = 0
-    for _t in final:
-        _k = str(_t.get('ys_team_id'))
-        if _k in _fmap and _fmap[_k]:
-            _t['fotmob_id'] = _fmap[_k]
-            _t['crest'] = _fmi.fotmob_url(_fmap[_k])
-            _t['crest_source'] = 'fotmob_cdn'
-            _covered += 1
-    print(f'fotmob coverage today+tomorrow: {_covered}/{len(set(map(str,_scope_ids)))} teams with verified fotmob_id')
-except Exception as _e:
-    print('fotmob enrichment skipped:', _e)
-
 # one row per team (parent 14:32): ys_team_id appeared as str and int; collapse, prefer the fotmob_cdn row
 _best = {}
 _nokey = []
@@ -348,13 +337,6 @@ for _t in final:
     if _o is None or (_t.get('crest_source') == 'fotmob_cdn' and _o.get('crest_source') != 'fotmob_cdn'):
         _best[_k] = _t
 final = list(_best.values()) + _nokey
-# unverified scope teams must be visible, never guessed
-try:
-    _unver = [k for k, v in _fmi.load_cache().items() if not v.get('fotmob_id')]
-    open('/tmp/fm_unverified.txt', 'w').write(','.join(_unver))
-    print('FOTMOB_UNVERIFIED:', _unver)
-except Exception:
-    pass
 doc = {
     'source': 'YSscores (+football-logos.cc fallback)',
     'generated_at': now,

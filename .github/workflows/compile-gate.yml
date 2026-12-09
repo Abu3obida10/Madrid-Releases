@@ -94,6 +94,28 @@ jobs:
             platforms;android-35
             build-tools;35.0.0
 
+      # The builder's own proof of the signing guard: it reads the guard out of
+      # launcher/build.gradle and runs it in real Groovy, six cases, about three
+      # seconds. It needs java and the Groovy jars in the Gradle distribution,
+      # no Android SDK. Allowed to fail without stopping the compile, so a broken
+      # guard never hides the compile result; the job still fails for it below.
+      - name: Test the signing guard
+        id: guard
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          # setup-gradle puts gradle on PATH but does not export GRADLE_HOME, and
+          # the script reads the Groovy jars from $GRADLE_HOME/lib.
+          if ! command -v gradle >/dev/null 2>&1; then
+            echo "::error::gradle is not on PATH, so the Groovy jars are not findable"
+            exit 1
+          fi
+          export GRADLE_HOME="${GRADLE_HOME:-$(dirname "$(dirname "$(command -v gradle)")")}"
+          echo "GRADLE_HOME=$GRADLE_HOME"
+          echo "JAVA_HOME=${JAVA_HOME:-unset}"
+          ls "$GRADLE_HOME"/lib/groovy-*.jar
+          bash src/tools/test-signing-guard.sh 2>&1 | tail -80
+
       # Compiling the release variant does not package it, so it never reaches
       # the signing guard in launcher/build.gradle and needs no key.
       - name: Compile the release variant
@@ -108,6 +130,12 @@ jobs:
           cd src
           gradle :launcher:testReleaseUnitTest --no-daemon --console=plain 2>&1 | tail -200
 
+      - name: Fail the job if the signing guard test failed
+        if: steps.guard.outcome == 'failure'
+        run: |
+          echo "::error::tools/test-signing-guard.sh failed: the release signing guard in launcher/build.gradle does not behave as required (see the Test the signing guard step)."
+          exit 1
+
       - name: Summary
         if: always()
         env:
@@ -117,6 +145,7 @@ jobs:
             echo "### compile gate"
             echo "source: ${SOURCE_REPO}@${REF_NAME} ${SOURCE_SHA:-unknown}"
             echo "source declares versionCode ${VERSION_CODE:-?} / \"${VERSION_NAME:-?}\""
+            echo "signing guard test: ${{ steps.guard.outcome }}"
             echo "job: ${{ job.status }}"
             echo
             echo "No key, no artifact, no publish: the release APK is signed off CI."

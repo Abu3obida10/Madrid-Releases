@@ -16,12 +16,18 @@ Where the data comes from, and the zone trap in it
     GET  https://www.ysscores.com/ar/fixtures          (sets the session cookie the POST needs)
     POST https://www.ysscores.com/ar/match_date_to     get_date=December 8,2026
 The POST returns the whole day: every competition the site lists, each row with its two team ids, the
-match id, the round and a clock time. Its clock is US PACIFIC (America/Los_Angeles), not Riyadh: the same
-fixture on the GET page reads 11:00 PM (Riyadh) and here reads 12:00 PM, eleven hours apart. Measured on
-all 32 fixtures of 2026-12-07 that appear on both pages, and confirmed against UCL round 6 (09:45 AM here
-= 17:45Z, the published kickoff). A fixture whose id pair is already in match_channels is therefore used
-as a ruler: a 3-hour or 11-hour disagreement refuses the WHOLE layer, because that is the zone trap, not
-a moved kickoff.
+match id, the round and a clock time.
+
+The clock's zone is NOT a constant - it is the page's own setting, and the page prints it in its settings
+block (`منطقتك الزمنية` -> e.g. `Asia/Riyadh`). Measured 2026-12-09: a plain server-side GET printed
+`Asia/Riyadh`, the same POST from a browser session set to Cairo printed Cairo (08:00 م for a fixture whose
+own match page says 08:00 مساءً and whose true kickoff is 18:00Z), and the 2026-12-07 measurement behind this
+file's old `PACIFIC` constant was Pacific. Three sessions, three zones, one hardcoded guess: that is how a
+row that was right got re-read into 04:00Z, ten hours out. So the zone is read from the page it came from,
+and a listing that does not print one is refused - no clock on it can be turned into an instant.
+
+A fixture whose id pair is already in match_channels is still used as a ruler: a 3-hour or 11-hour
+disagreement refuses the WHOLE layer, because that is the zone trap, not a moved kickoff.
 
 What it will not do
   * it appends only fixtures that have not started (data-status 0); a finished fixture is not a fixture
@@ -67,10 +73,17 @@ BASE = 'https://www.ysscores.com/ar/'
 FIXTURES_URL = BASE + 'fixtures'
 DATE_URL = BASE + 'match_date_to'
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
-PACIFIC = ZoneInfo('America/Los_Angeles')
+# the page's own statement of the zone it prints clocks in; see the docstring for why this is read, not assumed
+ZONE_LABEL = re.compile(r'منطقتك الزمنية</h6>\s*<div class="action">\s*<span>([^<]+)</span>')
 KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
 NOT_STARTED = '0'
 ZONE_TRAP_HOURS = (3, 11)
+
+# NOT a conversion zone. `kickoff_utc()` takes the zone the page named for that read, and a listing whose page names
+# none is refused. This constant survives for one job only: choosing WHICH day page to open before anything has been
+# read (kickoff_reread_worker.listing_day needs a day, and a Pacific evening kickoff sits on the next UTC day). Naming
+# it PACIFIC is how it came to be used for conversions, so it is not called that any more.
+LISTING_ZONE_FALLBACK = ZoneInfo('America/Los_Angeles')
 MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
           'October', 'November', 'December')
 
@@ -145,13 +158,31 @@ def parse_day(html):
     return rows
 
 
-def kickoff_utc(day, clock):
-    """Pacific wall clock on the listing's day -> a UTC instant."""
+def listing_zone(html):
+    """The IANA zone the page says it prints its clocks in, or None when the page does not say one.
+
+    Owner 2026-12-09 (parent): the same listing answered Asia/Riyadh to a plain fetch, Cairo to a browser session
+    in Cairo, and Pacific to the session measured on 2026-12-07. A constant here is a guess about a page that
+    answers differently per session, so the answer is read off the page and never invented.
+    """
+    m = ZONE_LABEL.search(html or '')
+    if not m:
+        return None
+    name = m.group(1).strip()
+    try:
+        ZoneInfo(name)
+    except Exception:  # noqa: BLE001 - an unusable label is the same as no label
+        return None
+    return name
+
+
+def kickoff_utc(day, clock, zone):
+    """The page's wall clock on the listing's day -> a UTC instant, in the zone the page named."""
     hh, mm, meridiem = clock
     hour = int(hh) % 12
     if meridiem == 'م':
         hour += 12
-    local = dt.datetime.combine(day, dt.time(hour, int(mm)), tzinfo=PACIFIC)
+    local = dt.datetime.combine(day, dt.time(hour, int(mm)), tzinfo=ZoneInfo(zone))
     return local.astimezone(dt.timezone.utc)
 
 
@@ -180,7 +211,7 @@ def hours_apart(a, b):
     return delta / 3600.0
 
 
-def apply_side_corrections(rows, doc, day):
+def apply_side_corrections(rows, doc, day, zone):
     """Swap the two sides of a listing row the match itself names the other way round.
 
     Owner 2026-12-08 (parent 06:38Z): a listing row can print the two clubs in the opposite order to the match,
@@ -202,7 +233,7 @@ def apply_side_corrections(rows, doc, day):
     if not idx:
         return rows
     for r in rows:
-        ko = kickoff_utc(day, r['clock'])
+        ko = kickoff_utc(day, r['clock'], zone)
         c = idx.get((str(r['ids'][0]), str(r['ids'][1]), ko.strftime('%Y-%m-%d')))
         if not c:
             continue
@@ -218,9 +249,15 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
     rows, skipped, problems, needs = [], [], [], []
     pairs = known_pairs(feed)
     seen = set()
-    for day, html, url in fetched:
-        for r in apply_side_corrections(parse_day(html), side_corrections, day):
-            ko = kickoff_utc(day, r['clock'])
+    for entry in fetched:
+        day, html, url = entry[0], entry[1], entry[2]
+        zone = entry[3] if len(entry) > 3 else listing_zone(html)
+        if not zone:
+            problems.append('%s: the listing does not print the zone it writes its clocks in (منطقتك الزمنية), '
+                            'so no clock on it can be turned into a UTC instant - refusing the layer' % url)
+            continue
+        for r in apply_side_corrections(parse_day(html), side_corrections, day, zone):
+            ko = kickoff_utc(day, r['clock'], zone)
             key = key_of(ko, r['ids'])
             pair = tuple(r['ids'])
             if r['status'] != NOT_STARTED:
@@ -231,9 +268,9 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 gap = hours_apart(ko.strftime('%Y-%m-%dT%H:%M:%SZ'), pairs[pair])
                 if gap is not None and round(gap) in ZONE_TRAP_HOURS and abs(gap - round(gap)) < 1 / 60.0:
                     problems.append('%s %s v %s: this listing says %s and match_channels says %s, %.0f hours apart - '
-                                    'the Pacific/Riyadh zone trap, refusing the layer'
+                                    'a zone trap between the listing (%s) and match_channels, refusing the layer'
                                     % (r['comp'], r['home'], r['away'], ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
-                                       pairs[pair], gap))
+                                       pairs[pair], gap, zone))
                 else:
                     skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                     'match_id': r['match_id'], 'match_key': key,
@@ -304,7 +341,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 'home_team_id': r['ids'][0], 'away_team_id': r['ids'][1],
                 'kickoff_state': 'single_source', 'status': None, 'score': None,
                 'country_source': countries,
-                'source': fixture_source(url, ko, r, day),
+                'source': fixture_source(url, ko, r, day, zone=zone),
             }
             if r.get('side_correction'):
                 row['side_correction'] = r['side_correction']
@@ -326,7 +363,7 @@ def followed_names(path=ALIAS_TABLE):
     return names
 
 
-def fixture_source(url, ko, r, day=None, read_at=None):
+def fixture_source(url, ko, r, day=None, read_at=None, zone=None):
     """The record of the read that produced this fixture's kickoff, in the shape the centre reads.
 
     Owner 2026-12-08 (parent 12:10): the fixture layer used to hand the centre `clock_zone` - how the listing's
@@ -334,7 +371,7 @@ def fixture_source(url, ko, r, day=None, read_at=None):
     reached the centre with no source at all and published `unrecorded`. What the centre needs is what kind of read
     this was and where it was read: a day listing is a read, and a weaker one than the match page, so the kind says
     `listing_read` and these are the rows a re-read starts with. `clock_zone` stays as the working note it always
-    was: the listing prints Pacific wall-clock and `kickoff_utc()` converts it.
+    was: it is the zone the page named for that read, and `kickoff_utc()` converted in it.
 
     Owner 2026-12-08 (parent 12:45): the record also carries what the page said, before the conversion, and the
     day the conversion was done against. `value_utc` alone is this reader's arithmetic, so a row whose time is
@@ -348,7 +385,7 @@ def fixture_source(url, ko, r, day=None, read_at=None):
            'read_at_utc': read_at or now_utc(),
            'value_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'match_id': r['match_id'], 'champ_id': r['champ_id'],
-           'clock_zone': 'America/Los_Angeles', 'listing_label': r['comp']}
+           'clock_zone': zone, 'listing_label': r['comp']}
     clock = r.get('clock')
     if isinstance(clock, (tuple, list)) and len(clock) == 3:
         out['raw_clock'] = '%s:%s %s' % (clock[0], clock[1], clock[2])

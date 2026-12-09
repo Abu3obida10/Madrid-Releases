@@ -28,9 +28,15 @@ PAGE = os.path.join(ROOT, "tests", "fixtures", "ys_day_2026-12-08.html")
 DAY = dt.date(2026, 12, 8)
 
 
-def html(body=""):
-    """A listing in the page's own markup: a competition wrapper, then fixture rows."""
-    return ('<div class="matches-wrapper is-collapsible " id="943230" champ_title="دوري أبطال أوروبا" >'
+ZONE_BLOCK = ('<div class="settings--item-wrap"><div class="title">التوقيت</div>'
+              '<div class="settings-item-content"><a href="#" class="settings-link-item timezone">'
+              '<h6>منطقتك الزمنية</h6><div class="action"><span>%s</span></div></a></div></div>')
+
+
+def html(body="", zone="America/Los_Angeles"):
+    """A listing in the page's own markup: the settings block that names the zone, then the fixture rows."""
+    head = ZONE_BLOCK % zone if zone else ''
+    return head + ('<div class="matches-wrapper is-collapsible " id="943230" champ_title="دوري أبطال أوروبا" >'
             '<div class="header"><a href="https://www.ysscores.com/ar/championship/12048/UEFA-Champions-League"'
             ' class="champ-title"></a></div>' + body + '</div>')
 
@@ -55,8 +61,10 @@ COMPS = {"دوري أبطال أوروبا": {"kind": "continental"},
 EMPTY_FEED = {"matches": []}
 
 
-def build(page, feed=None, teams=None, comps=None, aliases=None, side_corrections=None):
-    return Y.build([(DAY, page, "https://example.test/match_date_to")],
+def build(page, feed=None, teams=None, comps=None, aliases=None, side_corrections=None, zone=None):
+    url = "https://example.test/match_date_to"
+    entry = (DAY, page, url) if zone is None else (DAY, page, url, zone)
+    return Y.build([entry],
                    feed if feed is not None else EMPTY_FEED,
                    teams if teams is not None else TEAMS,
                    comps if comps is not None else COMPS,
@@ -64,18 +72,45 @@ def build(page, feed=None, teams=None, comps=None, aliases=None, side_correction
 
 
 class Clock(unittest.TestCase):
-    def test_the_listing_clock_is_us_pacific(self):
+    def test_the_clock_is_read_in_the_zone_the_page_names(self):
         # 09:45 AM Pacific is 17:45Z, the published UCL kickoff for 2026-12-08.
-        self.assertEqual(Y.kickoff_utc(DAY, ("09", "45", "ص")), dt.datetime(2026, 12, 8, 17, 45, tzinfo=dt.timezone.utc))
+        self.assertEqual(Y.kickoff_utc(DAY, ("09", "45", "ص"), 'America/Los_Angeles'),
+                         dt.datetime(2026, 12, 8, 17, 45, tzinfo=dt.timezone.utc))
+        # the same clock in the zone the page answered with on 2026-12-09 is a different instant
+        self.assertEqual(Y.kickoff_utc(DAY, ("09", "45", "ص"), 'Asia/Riyadh'),
+                         dt.datetime(2026, 12, 8, 6, 45, tzinfo=dt.timezone.utc))
         # 12:00 PM Pacific is 20:00Z.
-        self.assertEqual(Y.kickoff_utc(DAY, ("12", "00", "م")), dt.datetime(2026, 12, 8, 20, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual(Y.kickoff_utc(DAY, ("12", "00", "م"), 'America/Los_Angeles'),
+                         dt.datetime(2026, 12, 8, 20, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual(Y.kickoff_utc(DAY, ("08", "00", "م"), 'Africa/Cairo'),
+                         dt.datetime(2026, 12, 8, 18, 0, tzinfo=dt.timezone.utc))
         # 12:30 AM Pacific is 08:30Z, not 00:30 and not 12:30.
-        self.assertEqual(Y.kickoff_utc(DAY, ("12", "30", "ص")), dt.datetime(2026, 12, 8, 8, 30, tzinfo=dt.timezone.utc))
+        self.assertEqual(Y.kickoff_utc(DAY, ("12", "30", "ص"), 'America/Los_Angeles'),
+                         dt.datetime(2026, 12, 8, 8, 30, tzinfo=dt.timezone.utc))
 
-    def test_a_riyadh_clock_would_be_eleven_hours_out(self):
-        riyadh = dt.datetime(2026, 12, 8, 23, 0, tzinfo=dt.timezone(dt.timedelta(hours=3)))
-        self.assertEqual(riyadh.astimezone(dt.timezone.utc), dt.datetime(2026, 12, 8, 20, 0, tzinfo=dt.timezone.utc))
-        self.assertEqual(Y.kickoff_utc(DAY, ("12", "00", "م")), dt.datetime(2026, 12, 8, 20, 0, tzinfo=dt.timezone.utc))
+    def test_the_zone_label_is_read_off_the_page_and_never_assumed(self):
+        # the page states the zone it prints; the reader takes that answer and nothing else
+        self.assertEqual(Y.listing_zone(html()), 'America/Los_Angeles')
+        self.assertEqual(Y.listing_zone(html(zone='Africa/Cairo')), 'Africa/Cairo')
+        self.assertIsNone(Y.listing_zone(html(zone=None)))
+        self.assertIsNone(Y.listing_zone('<html><body>no settings block</body></html>'))
+
+    def test_a_listing_that_does_not_print_its_zone_is_refused(self):
+        # the row that was right at 18:00Z got re-read to 04:00Z by a reader that assumed a zone. Without the page's
+        # own answer there is no instant to write, so the layer is refused rather than guessed at.
+        rows, skipped, problems, needs = build(html(zone=None) + row())
+        self.assertEqual(rows, [])
+        self.assertTrue(problems)
+        self.assertIn('منطقتك الزمنية', ' '.join(problems))
+
+    def test_the_same_clock_in_two_zones_is_two_different_instants(self):
+        # 08:00 م is 18:00Z in Cairo and 04:00Z the next day when the same clock is read as Pacific - the ten hours
+        # that separated the published 18:00Z from the re-read 04:00Z.
+        cairo = Y.kickoff_utc(DAY, ("08", "00", "م"), 'Africa/Cairo')
+        pacific = Y.kickoff_utc(DAY, ("08", "00", "م"), 'America/Los_Angeles')
+        self.assertEqual(cairo, dt.datetime(2026, 12, 8, 18, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual(pacific, dt.datetime(2026, 12, 9, 4, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual((pacific - cairo).total_seconds() / 3600.0, 10.0)
 
 
 class Parse(unittest.TestCase):
@@ -182,8 +217,9 @@ class Layer(unittest.TestCase):
         self.assertIn("ys_day_layer.json", feed["matches"][0]["added_by"])
 
 
-def comp(title, cid="943230"):
-    return ('<div class="matches-wrapper is-collapsible " id="%s" champ_title="%s" >'
+def comp(title, cid="943230", zone="America/Los_Angeles"):
+    head = ZONE_BLOCK % zone if zone else ''
+    return head + ('<div class="matches-wrapper is-collapsible " id="%s" champ_title="%s" >'
             '<div class="header"><a href="https://www.ysscores.com/ar/championship/%s/x"'
             ' class="champ-title"></a></div>' % (cid, title, cid))
 

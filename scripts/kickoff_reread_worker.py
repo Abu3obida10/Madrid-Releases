@@ -36,6 +36,7 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import ys_day_fixtures as ydf                      # noqa: E402  the day listing's own reader
+import kickoff_policy as kp                        # noqa: E402  the one owner of a kickoff reason
 from apply_match_channels_patch import apply_centre, apply_patch, apply_stats  # noqa: E402  a correction
 # re-keys in place, and the centre and the stats join the app on the same key: a correction that stops at
 # match_channels leaves the detail screen pointing at a key nothing else carries.
@@ -102,7 +103,7 @@ def listing_day(row):
         inst = dt.datetime.strptime(ko[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
     except ValueError:
         return None
-    return inst.astimezone(ydf.PACIFIC).date().isoformat()
+    return inst.astimezone(ydf.LISTING_ZONE_FALLBACK).date().isoformat()
 
 
 def find_listed(day_rows, match_key):
@@ -125,7 +126,9 @@ def read_entry(url, read_at, value_utc):
 def plan(rows, listings):
     """What this run would do with each row, decided before anything is written.
 
-    `listings` maps a date to {'rows', 'url', 'read_at_utc'} for the day listing that was read.
+    `listings` maps a date to {'rows', 'url', 'read_at_utc', 'zone'} for the day listing that was read. `zone` is
+    the zone the page itself printed for that session; a listing whose page named none carries None and every
+    correction from it is refused, because a clock with no zone is a number, not a time.
     """
     out = {'recorded': [], 'corrections': [], 'refused': [], 'unread': []}
     for r in rows:
@@ -140,8 +143,15 @@ def plan(rows, listings):
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
                                    'why': 'not on the day listing for %s' % day})
             continue
+        zone = got.get('zone')
+        if not zone:
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+                                   'why': ('the listing does not print the zone it writes its clocks in '
+                                           '(منطقتك الزمنية), so its clock is a number, not a time; nothing is '
+                                           'converted and the row is kept')})
+            continue
         try:
-            ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock']).strftime('%Y-%m-%dT%H:%M:%SZ')
+            ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock'], zone).strftime('%Y-%m-%dT%H:%M:%SZ')
         except Exception as e:                       # noqa: BLE001 - a page that will not parse is a refusal
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
                                    'why': 'the listing clock could not be read: %s' % e})
@@ -163,8 +173,21 @@ def plan(rows, listings):
             out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})
             continue
         home, away = pair_of(r.get('match_key'))
+        # Owner 2026-12-09 (parent 07:41): this built the correction with no reason at all, so once the applier asks
+        # for one every correction from this lane stops. The reason is not invented here: a move back to a value the
+        # row's own kickoff_sources[] already records is `restored_from_source`, and a move to a value nothing on the
+        # row records has no name yet - it is refused out loud instead of being written without one.
+        backed = any(isinstance(x, dict) and x.get('value_utc') == ko for x in (r.get('kickoff_sources') or []))
+        if not backed:
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+                                   'why': ('this listing says %s and the row says %s, and %s is not the value of any '
+                                           'source recorded on the row: a correction to a new time has no reason name '
+                                           'yet, so it is refused rather than written without one'
+                                           % (ko, r.get('kickoff_utc'), ko))})
+            continue
         out['corrections'].append({'retired_key': r.get('match_key'), 'new_key': key_of(ko, home, away),
-                                   'kickoff_utc': ko, 'entry': entry, 'date': ko[:10]})
+                                   'kickoff_utc': ko, 'entry': entry, 'date': ko[:10],
+                                   'reason': kp.SLOT_RESTORED})
     return out
 
 
@@ -200,7 +223,10 @@ def correction_patch(c):
     ko = c['kickoff_utc']
     row = {'match_key': c['new_key'], 'date': ko[:10], 'kickoff_utc': ko, 'kickoff_gmt': ko[11:16],
            'kickoff_source': c['entry']['url'], 'kickoff_sources': [dict(c['entry'])],
-           'kickoff_source_count': 1, 'kickoff_state': 'single_source'}
+           'kickoff_source_count': 1, 'kickoff_state': 'single_source',
+           # the applier refuses a moved time with no reason (scripts/apply_match_channels_patch.py), and the reason
+           # names come from scripts/kickoff_policy.py - this lane carries the one it decided, never its own word
+           'kickoff_policy': c.get('reason') or None}
     return {'corrections': [{'retired_key': c['retired_key'], 'new_key': c['new_key'], 'row': row}]}
 
 
@@ -303,7 +329,8 @@ def main(argv=None):
         except Exception as e:                    # noqa: BLE001 - a page that would not load is not a read
             print('day listing %s failed: %s' % (day, e), file=sys.stderr)
             continue
-        listings[day] = {'rows': ydf.parse_day(html), 'url': url, 'read_at_utc': read_at}
+        listings[day] = {'rows': ydf.parse_day(html), 'url': url, 'read_at_utc': read_at,
+                         'zone': ydf.listing_zone(html)}
 
     plan_out = plan(rows, listings)
     if a.dry_run:

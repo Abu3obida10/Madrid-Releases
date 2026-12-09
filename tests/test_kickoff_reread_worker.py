@@ -17,7 +17,7 @@ import kickoff_reread_worker as w
 DAY_URL = w.ydf.DATE_URL + '?' + w.ydf.locale_date(dt.date(2026, 12, 10))
 
 
-def day_html(fixtures):
+def day_html(fixtures, zone='America/Los_Angeles'):
     blocks = []
     for f in fixtures:
         blocks.append(
@@ -27,12 +27,17 @@ def day_html(fixtures):
             '<a href="/ar/team/%s/"></a><a href="/ar/team/%s/"></a></div>'
             % (f['mid'], f.get('home', 'أ'), f.get('away', 'ب'), f['hh'], f['mm'], f.get('mer', 'م'),
                f['ids'][0], f['ids'][1]))
-    return '<div class="matches-wrapper x" id="7" champ_title="دوري">' + ''.join(blocks) + '</div>'
+    settings = ('<h6>منطقتك الزمنية</h6><div class="action"><span>%s</span></div>' % zone) if zone else ''
+    return ('<div class="matches-wrapper x" id="7" champ_title="دوري">' + ''.join(blocks)
+            + '</div>' + settings)
 
 
-def qrow(key, ko, due):
-    return {'match_key': key, 'date': ko[:10], 'kickoff_utc': ko, 'due_in_days': due,
-            'why': 'no source recorded for the time'}
+def qrow(key, ko, due, sources=None):
+    row = {'match_key': key, 'date': ko[:10], 'kickoff_utc': ko, 'due_in_days': due,
+           'why': 'no source recorded for the time'}
+    if sources:
+        row['kickoff_sources'] = sources
+    return row
 
 
 class Pick(unittest.TestCase):
@@ -72,11 +77,16 @@ class Decide(unittest.TestCase):
         html = day_html([dict(mid='1', hh='20', mm='00', mer='م', ids=['1', '2']),
                          dict(mid='2', hh='17', mm='45', mer='م', ids=['3', '4'])])
         return {'2026-12-10': {'rows': w.ydf.parse_day(html), 'url': DAY_URL,
-                               'read_at_utc': '2026-12-09T00:00:00Z'}}
+                               'read_at_utc': '2026-12-09T00:00:00Z',
+                               'zone': w.ydf.listing_zone(html)}}
 
     def test_agreeing_time_is_recorded_and_a_different_one_is_a_correction(self):
+        # Owner 2026-12-09 (parent 07:41): a correction carries a reason, and the only name this lane has is the move
+        # back to a value the row's own kickoff_sources[] records. So the row below carries 04:00Z as a recorded read.
         rows = [qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1),
-                qrow('2026-12-10|18:00|ys:1|ys:2', '2026-12-10T18:00:00Z', -1)]
+                qrow('2026-12-10|18:00|ys:1|ys:2', '2026-12-10T18:00:00Z', -1,
+                     sources=[{'kind': 'listing_read', 'url': 'u0', 'read_at_utc': '2026-12-08T00:00:00Z',
+                               'value_utc': '2026-12-11T04:00:00Z'}])]
         out = w.plan(rows, self.listings())
         self.assertEqual([r['match_key'] for r in out['recorded']], ['2026-12-11|01:45|ys:3|ys:4'])
         self.assertEqual(len(out['corrections']), 1)
@@ -85,6 +95,7 @@ class Decide(unittest.TestCase):
         self.assertEqual(c['entry']['value_utc'], '2026-12-11T04:00:00Z')
         self.assertEqual(c['entry']['kind'], 'listing_read')
         self.assertTrue(c['entry']['url'] and c['entry']['read_at_utc'])
+        self.assertEqual(c['reason'], w.kp.SLOT_RESTORED, 'a moved time leaves with its reason or not at all')
 
     def test_a_fixture_the_listing_does_not_carry_is_refused_not_guessed(self):
         rows = [qrow('2026-12-11|01:45|ys:8|ys:9', '2026-12-11T01:45:00Z', -1)]
@@ -107,7 +118,10 @@ class Land(unittest.TestCase):
             os.makedirs(os.path.join(d, 'data'))
             keys = ['2026-12-11|01:45|ys:3|ys:4', '2026-12-10|18:00|ys:1|ys:2']
             queue = {'rows': [qrow(keys[0], '2026-12-11T01:45:00Z', -1),
-                              qrow(keys[1], '2026-12-10T18:00:00Z', -1)]}
+                              qrow(keys[1], '2026-12-10T18:00:00Z', -1,
+                                   sources=[{'kind': 'listing_read', 'url': 'u0',
+                                             'read_at_utc': '2026-12-08T00:00:00Z',
+                                             'value_utc': '2026-12-11T04:00:00Z'}])]}
             channels = {'schema': 1, 'matches': [
                 {'match_key': keys[0], 'date': '2026-12-11', 'kickoff_utc': '2026-12-11T01:45:00Z',
                  'home': 'ج', 'away': 'د'},

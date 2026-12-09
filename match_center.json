@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T02:52:27Z",
+ "updated_at": "2026-12-09T03:17:50Z#821d3f24",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -63218,7 +63218,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:10229|ys:10014",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -63293,11 +63293,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:10229|ys:10014"
    ],
-   "match_key": "2026-12-10|17:45|ys:10229|ys:10014",
+   "match_key": "2026-12-10|20:45|ys:10229|ys:10014",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -63315,7 +63315,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:10229|ys:10014",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -63354,7 +63354,13 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:34Z",
    "candidate_url": "https://www.ysscores.com/ar/match/6112264/AZ-Alkmaar-vs-SK-Sturm-Graz",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:10229|ys:10014",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -63820,7 +63826,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:4622|ys:8638",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -63895,11 +63901,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:4622|ys:8638"
    ],
-   "match_key": "2026-12-10|17:45|ys:4622|ys:8638",
+   "match_key": "2026-12-10|20:45|ys:4622|ys:8638",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -63917,7 +63923,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:4622|ys:8638",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -63956,7 +63962,13 @@
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "candidate_url": "https://www.ysscores.com/ar/match/6112334/NK-Celje-vs-Olympiacos-Piraeus",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:4622|ys:8638",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -63970,7 +63982,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:1957|ys:9826",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -64045,11 +64057,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:1957|ys:9826"
    ],
-   "match_key": "2026-12-10|17:45|ys:1957|ys:9826",
+   "match_key": "2026-12-10|20:45|ys:1957|ys:9826",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -64067,7 +64079,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:1957|ys:9826",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -64106,7 +64118,13 @@
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "candidate_url": "https://www.ysscores.com/ar/match/6112340/Jagiellonia-Bialystok-vs-Crystal-Palace",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:1957|ys:9826",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -64120,7 +64138,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:8044|ys:9925",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -64195,11 +64213,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:8044|ys:9925"
    ],
-   "match_key": "2026-12-10|17:45|ys:8044|ys:9925",
+   "match_key": "2026-12-10|20:45|ys:8044|ys:9925",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -64217,7 +64235,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:8044|ys:9925",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -64256,7 +64274,13 @@
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "candidate_url": "https://www.ysscores.com/ar/match/6112343/Omonia-Nicosia-vs-Celtic-FC",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:8044|ys:9925",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -66040,7 +66064,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:624924|ys:8524",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -66115,11 +66139,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:624924|ys:8524"
    ],
-   "match_key": "2026-12-10|17:45|ys:624924|ys:8524",
+   "match_key": "2026-12-10|20:45|ys:624924|ys:8524",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -66137,7 +66161,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:624924|ys:8524",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -66176,7 +66200,13 @@
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:39Z",
    "candidate_url": "https://www.ysscores.com/ar/match/6112520/Riga-FC-vs-Atalanta-BC",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:624924|ys:8524",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -66190,7 +66220,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:480291|ys:8687",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -66265,11 +66295,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:480291|ys:8687"
    ],
-   "match_key": "2026-12-10|17:45|ys:480291|ys:8687",
+   "match_key": "2026-12-10|20:45|ys:480291|ys:8687",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -66287,7 +66317,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:480291|ys:8687",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -66324,7 +66354,13 @@
    "team_id_sources": null,
    "candidate_url": "https://www.ysscores.com/ar/match/6112550/Iberia-1999-Tbilisi-vs-Red-Star-Belgrade",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:480291|ys:8687",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -66338,7 +66374,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:8358|ys:10200",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -66413,11 +66449,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:8358|ys:10200"
    ],
-   "match_key": "2026-12-10|17:45|ys:8358|ys:10200",
+   "match_key": "2026-12-10|20:45|ys:8358|ys:10200",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -66435,7 +66471,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:8358|ys:10200",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -66474,7 +66510,13 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "candidate_url": "https://www.ysscores.com/ar/match/6112396/SC-Freiburg-vs-Panathinaikos",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:8358|ys:10200",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -66488,7 +66530,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:8391|ys:7896",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -66563,11 +66605,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:8391|ys:7896"
    ],
-   "match_key": "2026-12-10|17:45|ys:8391|ys:7896",
+   "match_key": "2026-12-10|20:45|ys:8391|ys:7896",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -66585,7 +66627,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:8391|ys:7896",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -66622,7 +66664,13 @@
    "team_id_sources": null,
    "candidate_url": "https://www.ysscores.com/ar/match/6112403/FC-Copenhagen-vs-FC-Lugano",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:8391|ys:7896",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -66636,7 +66684,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:8305|ys:10050",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -66711,11 +66759,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:8305|ys:10050"
    ],
-   "match_key": "2026-12-10|17:45|ys:8305|ys:10050",
+   "match_key": "2026-12-10|20:45|ys:8305|ys:10050",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -66733,7 +66781,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:8305|ys:10050",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -66772,7 +66820,13 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "candidate_url": "https://www.ysscores.com/ar/match/6112476/Getafe-CF-vs-Inter-Club-dEscaldes",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:8305|ys:10050",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -66786,7 +66840,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:1693|ys:10144",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -66861,11 +66915,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:1693|ys:10144"
    ],
-   "match_key": "2026-12-10|17:45|ys:1693|ys:10144",
+   "match_key": "2026-12-10|20:45|ys:1693|ys:10144",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -66883,7 +66937,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:1693|ys:10144",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -66920,7 +66974,13 @@
    "team_id_sources": null,
    "candidate_url": "https://www.ysscores.com/ar/match/6112479/Kuopion-Palloseura-vs-CSKA-Sofia",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:1693|ys:10144",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -66934,7 +66994,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:45:00Z|ys:545012|ys:8113",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -67009,11 +67069,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "kickoff_utc": "2026-12-10T20:45:00Z",
    "legacy_keys": [
     "2026-12-10|17:45|ys:545012|ys:8113"
    ],
-   "match_key": "2026-12-10|17:45|ys:545012|ys:8113",
+   "match_key": "2026-12-10|20:45|ys:545012|ys:8113",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -67031,7 +67091,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:45|ys:545012|ys:8113",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -67068,7 +67128,13 @@
    "team_id_sources": null,
    "candidate_url": "https://www.ysscores.com/ar/match/6112483/Lincoln-Red-Imps-FC-vs-FC-Midtjylland",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:45|ys:545012|ys:8113",
+     "why": "retired by a kickoff correction to 2026-12-10T20:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -68867,7 +68933,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T17:30:00Z|ys:1787233|ys:582749",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -68942,11 +69008,11 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T17:30:00Z",
+   "kickoff_utc": "2026-12-10T20:30:00Z",
    "legacy_keys": [
     "2026-12-10|17:30|ys:1787233|ys:582749"
    ],
-   "match_key": "2026-12-10|17:30|ys:1787233|ys:582749",
+   "match_key": "2026-12-10|20:30|ys:1787233|ys:582749",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -68964,7 +69030,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-10|17:30|ys:1787233|ys:582749",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -69005,7 +69071,13 @@
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:01Z",
    "candidate_url": "https://www.ysscores.com/ar/match/5970216/Al-Diriyah-FC-vs-Al-Fayha-FC",
    "candidate_from": "pipeline/commentator_urls.json",
-   "candidate_at_utc": "2026-12-09T00:51:58Z"
+   "candidate_at_utc": "2026-12-09T00:51:58Z",
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-10|17:30|ys:1787233|ys:582749",
+     "why": "retired by a kickoff correction to 2026-12-10T20:30:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -147753,7 +147825,7 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T02:52:27Z",
+ "updated": "2026-12-09T03:17:50Z#821d3f24",
  "follow_filter": {
   "schema": "follow-filter/1",
   "decided_at": "2026-12-09T02:52:27Z",

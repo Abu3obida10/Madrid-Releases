@@ -256,6 +256,29 @@ DECLARED_FEEDS = tuple(f['name'] for f in FEEDS if f['name'] not in OFF_BY_DESIG
 # it stays declared, its reason and the day it was first seen are recorded, it comes out of `failed`, and the
 # gate is green because every declared source is accounted for, not because the denominator got shorter. If the
 # refusal changes or the desk starts answering, it leaves this list and shows up as a read desk or a failure.
+def mark_empty_desks(feed_health, stats):
+    """Name every publishable desk that answered and put nothing on the strip.
+
+    Owner 2026-12-09 (parent): this block used to read `name` - a variable left over from the loops above it - so
+    every empty desk was explained with the last desk's drop reasons, and a desk the sport filter had emptied said
+    "no row inside the window". Measured on the served file at 04:47Z: shorouknews carried
+    `dropped_by_reason: {not_sport: 30}` and an error that blamed the clock. It is a function now, so the name it
+    explains is its own argument and a test can hold it to that.
+    """
+    for src in FEEDS:
+        h = (feed_health or {}).get(src['name'])
+        if not h or not h.get('ok') or not src.get('publish', True):
+            continue
+        if not h.get('items_display'):
+            # Owner 2026-12-08 (parent): stale, not failed. ok stays a statement about the fetch, and a desk that
+            # answered but shows nothing is named in the stale list with both counts instead of turning the
+            # gate red every quiet night - a gate that cries wolf daily stops being read.
+            h['stale'] = True
+            if not h.get('redirect'):
+                h['error'] = empty_row_reason(src['name'], h, stats)
+    return feed_health
+
+
 def empty_row_reason(name, row, stats):
     """Why a desk that answered put nothing on the strip.
 
@@ -2970,17 +2993,7 @@ def main(argv):
     # Owner 2026-12-07 (parent): a source that answered with rows and published nothing said ok:true with
     # items:0, and the owner called that a lying source_health. A publishable desk that kept no item is
     # named here as failed with the reason, so the diagnostics screen shows an empty desk as empty.
-    for src in FEEDS:
-        h = feed_health.get(src['name'])
-        if not h or not h.get('ok') or not src.get('publish', True):
-            continue
-        if not h.get('items_display'):
-            # Owner 2026-12-08 (parent): stale, not failed. ok stays a statement about the fetch, and a desk that
-            # answered but shows nothing is named in the stale list with both counts instead of turning the
-            # gate red every quiet night - a gate that cries wolf daily stops being read.
-            h['stale'] = True
-            if not h.get('redirect'):
-                h['error'] = empty_row_reason(name, h, stats)
+    mark_empty_desks(feed_health, stats)
     # Owner 2026-12-07: two different questions, two different fields. refreshed_at is when this build ran and it is
     # what the app reads to decide the strip is stale; newest_item_at is the newest headline and only feeds the item
     # display window. A file refreshed two minutes ago whose newest headline is three hours old is a healthy feed in a

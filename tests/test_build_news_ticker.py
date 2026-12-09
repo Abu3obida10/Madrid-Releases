@@ -1392,6 +1392,19 @@ class HealthCannotLie(unittest.TestCase):
         self.assertTrue(block['ok'], 'a recorded refusal is accounted for')
         self.assertTrue(block['degraded'], 'a declared source that refuses us is degraded')
 
+    def test_an_empty_desk_names_the_filter_that_emptied_it(self):
+        # Owner 2026-12-09 (parent): measured on the served file at 04:47Z - shorouknews carried
+        # dropped_by_reason {not_sport: 30} and an error that said "no row inside the window", because the block
+        # explained every desk with a name left over from the loop above it. The row has to name the filter.
+        stats = {'reasons_by_source': {'shorouknews': {'not_sport': 30}}}
+        feed_health = {'shorouknews': {'ok': True, 'rows': 30, 'items_kept': 0, 'items_display': 0}}
+        B.mark_empty_desks(feed_health, stats)
+        row = feed_health['shorouknews']
+        self.assertTrue(row['stale'])
+        self.assertIn('dropped as not sport', row['error'])
+        self.assertIn('30', row['error'])
+        self.assertNotIn('no row inside the window', row['error'])
+
     def test_a_stale_desk_turns_the_same_block_red_again(self):
         """The other half of the pair: one desk that used to answer and went quiet is the fault, and it must take
         the same block from ok true back to ok false while `degraded` stays true."""

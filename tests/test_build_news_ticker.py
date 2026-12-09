@@ -471,9 +471,14 @@ class ServedSourceHealth(unittest.TestCase):
         # already ships. A declared feed that was refused or answered with nothing is accounted for and shows up
         # in `degraded`; a `stale` desk, a hard failure or anything unexplained keeps `ok` false.
         feeds = h.get('feeds') or {}
+        # Owner 2026-12-09 (parent, 07:00): a `stale` desk is accounted for and colours the gate only when the
+        # strip itself stops being fed, so the arithmetic reads every named state and the stale term is the
+        # content block's verdict rather than the desk count.
+        content = h.get('content') or {}
         accounted = ((feeds.get('read', 0) + feeds.get('refused_known', 0) + feeds.get('empty', 0)
-                      == feeds.get('declared')) and not h['failed']
-                     and feeds.get('stale', 0) == 0 and feeds.get('unexplained', 0) == 0)
+                      + feeds.get('stale', 0) == feeds.get('declared')) and not h['failed']
+                     and feeds.get('unexplained', 0) == 0
+                     and (feeds.get('stale', 0) == 0 or content.get('ok') is True))
         # `degraded` ships from 2026-12-09T04:54 on, and a served copy that carries it is held to the full rule:
         # green means every declared feed accounted for, nothing failed, nothing stale, nothing unexplained, and
         # `degraded` is exactly the refused-or-empty count. A copy built before that field existed is a legacy
@@ -482,7 +487,14 @@ class ServedSourceHealth(unittest.TestCase):
         # check: ok true never sits over a hard failure.
         if 'degraded' in h:
             self.assertEqual(h['ok'], accounted, 'ok must be the accounted rule')
-            self.assertEqual(h['degraded'], (feeds.get('refused_known', 0) + feeds.get('empty', 0)) > 0)
+            self.assertEqual(h['degraded'],
+                             (feeds.get('refused_known', 0) + feeds.get('empty', 0) + feeds.get('stale', 0)) > 0)
+            # `degraded_counts` and `content` ship with the same build as `degraded`; a served copy that carries
+            # `degraded` but not them is the block from 04:54, and only the counters it does carry are checked.
+            if 'degraded_counts' in h:
+                self.assertEqual(h['degraded_counts'],
+                                 {'refused_known': feeds.get('refused_known', 0), 'empty': feeds.get('empty', 0),
+                                  'stale': feeds.get('stale', 0)})
         elif h['ok']:
             self.assertFalse(h['failed'], 'ok true never sits over a hard failure')
 
@@ -1364,8 +1376,8 @@ class HealthCannotLie(unittest.TestCase):
         self.published = [f['name'] for f in B.FEEDS if f.get('publish', True)][:3]
         self.off = [f['name'] for f in B.FEEDS if not f.get('publish', True)][:1]
 
-    def health(self, rows, per=None):
-        return B.source_health_block(self.NOW, per or {}, rows, [], {}, {}, {})
+    def health(self, rows, per=None, items=None):
+        return B.source_health_block(self.NOW, per or {}, rows, items or [], {}, {}, {})
 
     def rows(self, **over):
         # Owner 2026-12-08 (parent): the declared list, not the publishing list. A source that refuses access is
@@ -1405,6 +1417,44 @@ class HealthCannotLie(unittest.TestCase):
         self.assertIn('30', row['error'])
         self.assertNotIn('no row inside the window', row['error'])
 
+    def items(self, n, newest_min_ago=5):
+        """n items inside the display window, the newest `newest_min_ago` minutes before NOW."""
+        base = self.NOW - B.dt.timedelta(minutes=newest_min_ago)
+        return [{'id': 'i%d' % i, 'source': 'youm7_sport', 'title_ar': 'خبر %d' % i,
+                 'published_at': (base - B.dt.timedelta(minutes=i)).strftime('%Y-%m-%dT%H:%M:%SZ')}
+                for i in range(n)]
+
+    def test_a_stale_desk_does_not_colour_the_gate_while_the_strip_is_healthy(self):
+        """Owner 2026-12-09 (parent, 07:00): the measured night. Two desks quiet since 22:00 and the strip still
+        carrying 76 items with its newest minutes old - the app has news to show, so the gate is green and
+        `stale` is reported in `degraded`, in `degraded_counts` and by name in `not_read`."""
+        rows = self.rows(alarabiya_sport={'ok': True, 'items_kept': 22, 'items_display': 0,
+                                          'newest_on_wire': '2026-12-08T21:58:00Z'},
+                         almountakhab={'ok': True, 'items_kept': 30, 'items_display': 0,
+                                       'newest_on_wire': '2026-12-08T22:51:16Z'})
+        block = self.health(rows, items=self.items(76))
+        self.assertEqual(block['feeds']['stale'], 2)
+        self.assertTrue(block['content']['ok'])
+        self.assertTrue(block['ok'], 'a quiet desk over a fed strip is not a red gate')
+        self.assertTrue(block['degraded'])
+        self.assertEqual(block['degraded_counts']['stale'], 2)
+
+    def test_a_stale_desk_colours_the_gate_when_the_strip_goes_thin(self):
+        rows = self.rows(almountakhab={'ok': True, 'items_kept': 30, 'items_display': 0,
+                                       'newest_on_wire': '2026-12-08T22:51:16Z'})
+        block = self.health(rows, items=self.items(10))
+        self.assertEqual(block['feeds']['stale'], 1)
+        self.assertFalse(block['content']['ok'], 'ten items is a thin strip')
+        self.assertFalse(block['ok'], 'a thin strip is a red gate')
+
+    def test_a_stale_desk_colours_the_gate_when_the_strip_goes_cold(self):
+        rows = self.rows(almountakhab={'ok': True, 'items_kept': 30, 'items_display': 0,
+                                       'newest_on_wire': '2026-12-08T22:51:16Z'})
+        block = self.health(rows, items=self.items(76, newest_min_ago=120))
+        self.assertEqual(block['feeds']['stale'], 1)
+        self.assertFalse(block['content']['ok'], 'a newest item two hours old is a cold strip')
+        self.assertFalse(block['ok'], 'a cold strip is a red gate')
+
     def test_a_stale_desk_turns_the_same_block_red_again(self):
         """The other half of the pair: one desk that used to answer and went quiet is the fault, and it must take
         the same block from ok true back to ok false while `degraded` stays true."""
@@ -1414,7 +1464,9 @@ class HealthCannotLie(unittest.TestCase):
         block = self.health(rows)
         feeds = block['feeds']
         self.assertEqual(feeds['stale'], 1)
-        self.assertFalse(block['ok'], 'a stale desk keeps the gate red')
+        # Owner 2026-12-09 (parent, 07:00): the same stale desk no longer colours the gate by itself - it does
+        # so here because the fixture carries no items at all, so the strip is not being fed.
+        self.assertFalse(block['ok'], 'a stale desk over an empty strip keeps the gate red')
         self.assertTrue(block['degraded'])
 
     def test_a_refused_desk_is_off_the_published_list_with_the_refusal_written_down(self):

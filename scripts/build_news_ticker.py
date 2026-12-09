@@ -366,6 +366,11 @@ WINDOW_H = 24
 # Owner 2026-12-07 (parent): the build reads 24 hours back, the screen shows six. The app reads
 # max_age_minutes and drops anything older, so the file must state the display window, not the build window.
 DISPLAY_MINUTES = 360
+# Owner 2026-12-09 (parent): the floor and the freshness a strip needs before a quiet desk stops colouring the
+# gate. Both sit outside the measured range on 405 builds (in-window items min 38; newest item age max 54), so
+# they cannot fire on a healthy night and they do fire on a dead one.
+CONTENT_FLOOR_ITEMS = 30
+CONTENT_FRESH_MIN = 90
 
 # a post is ticker news only when it names the sport itself; the words below are the ones these channels
 # actually use. Nothing is inferred from a channel's name.
@@ -2776,10 +2781,38 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # spread across the red. `stale` (a desk that used to answer and went quiet) and anything unexplained stay red:
     # those are the faults, and they are the only things that may keep this false. Measured after the change:
     # declared 12 / read 11 / refused_known 1 / stale 0 / failed 0 -> ok true with degraded true.
-    _accounted = ((_read + _refused_known + _empty == _declared)
+    # Owner 2026-12-09 (parent, 07:00): a fixed 360-minute window around the clock made this gate red for desks
+    # that simply close - a daily false alarm that teaches everyone to ignore the colour, and then the real one
+    # passes. Measured over 405 builds (2026-12-07T17:07Z to 2026-12-09T04:53Z): 102 of them had at least one
+    # `stale` desk, spread over the whole day (3am 11, 6am 12, 9am 11, 10am 10, 11am 11, 21 11, 22 12, 23 8)
+    # across eight different desks, and the strip never fell below 38 items in the display window (p5 53, median
+    # 240) nor had its newest item older than 54 minutes (p95 23, p99 36). So a quiet desk is that desk's rhythm,
+    # not an empty app. `stale` is still counted, still named in `not_read`, and still in `degraded`; it colours
+    # the gate only when the strip itself is no longer being fed - fewer than CONTENT_FLOOR_ITEMS in the window,
+    # or a newest item older than CONTENT_FRESH_MIN minutes. That is the honest question: not "did every desk
+    # publish in the last six hours" but "is there news to show".
+    _in_window = 0
+    _newest_age_min = None
+    for _it in (items or []):
+        _pub = _it.get('published_at')
+        if not _pub:
+            continue
+        try:
+            _at = dt.datetime.fromisoformat(str(_pub).replace('Z', '+00:00'))
+        except ValueError:
+            continue
+        _age = (now - _at).total_seconds() / 60.0
+        if _age <= DISPLAY_MINUTES:
+            _in_window += 1
+        if _newest_age_min is None or _age < _newest_age_min:
+            _newest_age_min = _age
+    _content_ok = (_in_window >= CONTENT_FLOOR_ITEMS
+                   and _newest_age_min is not None
+                   and _newest_age_min <= CONTENT_FRESH_MIN)
+    _accounted = ((_read + _refused_known + _empty + _stale == _declared)
                   and not failed_rows
-                  and _stale == 0
-                  and _unexplained == 0)
+                  and _unexplained == 0
+                  and (_stale == 0 or _content_ok))
     # Owner 2026-12-09 (parent): `ok` false over an empty `failed` is a block that says something is wrong and
     # names nothing, and it froze this lane for two hours: the committed file carried ok:false with failed:[],
     # the served-file contract test asserted ok == not failed, the test step gated the build, and the file that
@@ -2808,7 +2841,17 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             'ok': _accounted,
             # Owner 2026-12-09 (parent): a source that is declared and not working, with its reason written down,
             # is a degraded feed rather than a red gate. This says so without moving `ok`.
-            'degraded': (_refused_known + _empty) > 0,
+            'degraded': (_refused_known + _empty + _stale) > 0,
+            # Owner 2026-12-09 (parent, 07:00): `degraded: true` alone does not say whether that is a desk asleep
+            # or a desk that has refused us for a month. One explicit counter per state, beside the verdict.
+            'degraded_counts': {'refused_known': _refused_known, 'empty': _empty, 'stale': _stale},
+            # Owner 2026-12-09 (parent): the numbers `stale` is judged against, so a reader can redo the
+            # arithmetic instead of trusting a colour.
+            'content': {'items_in_window': _in_window,
+                        'newest_item_age_min': None if _newest_age_min is None else int(_newest_age_min),
+                        'floor_items': CONTENT_FLOOR_ITEMS,
+                        'fresh_min': CONTENT_FRESH_MIN,
+                        'ok': _content_ok},
             'failed': failed_rows,
             # Owner 2026-12-09 (parent): one entry per declared feed that put nothing on the strip, each with the
             # state it is in - stale, refused, empty, throttled, fetch, redirect - so ok:false always arrives with

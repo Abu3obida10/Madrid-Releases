@@ -24,6 +24,9 @@ const TEAMS = [
    fieldTranslations: {nameTranslation: {ar: 'البنك الأهلي'}}}}]}],
 ];
 const TOURS = [
+ [ENC('الدوري العراقي'), {results: [
+   {type: 'uniqueTournament', entity: {id: 25360, name: 'Iraqi Premier League',
+     fieldTranslations: {nameTranslation: {ar: 'الدوري الممتاز العراقي'}}}}]}],
  [ENC('الدوري المصري'), {results: [
    {type: 'uniqueTournament', entity: {id: 808, name: 'Egyptian Premier League',
      fieldTranslations: {nameTranslation: {ar: 'الدوري المصري الممتاز'}}}},
@@ -46,6 +49,8 @@ f().then(r => console.log(r)).catch(e => { console.log(JSON.stringify({error: e.
 
 BILBAO = {'k': '2026-12-10|18:00|ys:80591|ys:101745', 'h': 'غزل المحلة', 'a': 'الأهلي المصري',
           'comp': 'الدوري المصري', 'ko': 1796925600}
+IRAQ = {'k': '2026-12-10|12:00|ys:2344638|ys:53920209', 'h': 'الموصل', 'a': 'غاز الشمال',
+        'comp': 'الدوري العراقي', 'ko': 1796904000}
 EGYPT = {'k': '2026-12-10|18:00|ys:101752|ys:101745', 'h': 'غزل المحلة', 'a': 'الأهلي المصري',
          'comp': 'الدوري المصري', 'ko': 1796925600}
 SUDAN = {'k': '2026-12-10|13:00|ys:95923155|ys:6863488', 'h': 'كوبر', 'a': 'حي الوادي نيالا',
@@ -92,6 +97,12 @@ class TheGuardInsideTheResolver(unittest.TestCase):
         self.assertEqual(sorted(c['id'] for c in row['refused_comps']), [152, 185])
         self.assertIsNone(row.get('ev'))
         self.assertEqual(row['how'], 'searched-and-absent')
+
+    def test_a_word_moved_is_still_the_same_competition(self):
+        """«الدوري العراقي» against «الدوري الممتاز العراقي»: one word moved, one default qualifier added. The
+        guard used to refuse this, and a guard that fires on a healthy name is worse than no guard."""
+        row = _run([IRAQ])['rows'][0]
+        self.assertEqual(row['refused_comps'], [])
 
     def test_the_second_division_is_not_the_premier_league(self):
         """Our name «الدوري المصري» contains the second division's name word for word. The qualifier decides."""

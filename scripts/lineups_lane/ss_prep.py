@@ -62,11 +62,21 @@ const GDIV = [['الدرجة الثالثة', 'd3'], ['الدرجه الثالث
 const gdiv = s => { const t = String(s || ''); for (const [n, tag] of GDIV) if (t.indexOf(n) >= 0) return tag; return null; };
 const gsameDiv = (a, b) => { const x = gdiv(a), y = gdiv(b); if (x === y) return true;
   if (x === null && y === 'premier') return true; if (y === null && x === 'premier') return true; return false; };
+// Word sets, not text inside text: «الدوري العراقي» and «الدوري الممتاز العراقي» are one competition with a word
+// moved and the default qualifier added. Order is not identity. A guard that fires on a healthy name is worse than
+// no guard (owner 2026-12-10).
+const GSPORT = [['سله', 'basketball'], ['سلة', 'basketball'], ['طايره', 'volleyball'], ['طائرة', 'volleyball'],
+  ['يد', 'handball'], ['قدم', 'football']];
+const gsport = s => { for (const w of gnorm(s)) for (const [n, t] of GSPORT) if (w === n) return t; return null; };
+const gwords = s => { const o = []; for (const w of gnorm(s)) if (w !== 'ممتاز' && o.indexOf(w) < 0) o.push(w); return o; };
+const gsub = (a, b) => { if (!a.length || !b.length) return false; for (const w of a) if (b.indexOf(w) < 0) return false; return true; };
+const gnames = (a, b) => { const A = gwords(a), B = gwords(b); return gsub(A, B) || gsub(B, A); };
 const guard = (ourName, team) => {
   const tr = (((team || {}).fieldTranslations || {}).nameTranslation || {}).ar || '';
   if (!tr.trim()) return {ok: false, why: 'no arabic from the source', ar: null};
-  const ours = gnorm(ourName), theirs = gnorm(tr).map(w => gnearest(w, ours));
-  if (gcontain(theirs, ours) || gcontain(ours, theirs)) {
+  const merged = gnorm(tr).map(w => gnearest(w, gnorm(ourName))).join(' ');
+  if (gnames(ourName, merged)) {
+    if (gsport(ourName) !== gsport(tr)) return {ok: false, why: 'a different sport: the source calls it ' + tr, ar: tr};
     if (!gsameDiv(ourName, tr)) return {ok: false, why: 'division differs: the source calls it ' + tr, ar: tr};
     return {ok: true, why: 'the source calls it ' + tr, ar: tr};
   }

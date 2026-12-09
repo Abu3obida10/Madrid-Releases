@@ -46,6 +46,44 @@ _DIVISIONS = (
 )
 
 
+_SPORTS = (('سله', 'basketball'), ('سلة', 'basketball'), ('طايره', 'volleyball'), ('طائرة', 'volleyball'),
+           ('يد', 'handball'), ('قدم', 'football'))
+_DEFAULT_QUALIFIER = 'ممتاز'
+
+
+def sport_of(name):
+    """Which sport a competition name says it is, or None when it does not say. Whole words only: «يد» sits inside
+    plenty of words, and a football league must not be read as handball."""
+    for w in normalise(name):
+        for needle, tag in _SPORTS:
+            if w == needle:
+                return tag
+    return None
+
+
+def same_sport(ours, theirs):
+    """A sport against a different sport, or against a name that does not name one, is not a match.
+
+    «الدوري المصري» against «الدوري الممتاز لكرة السلة المصري»: the words match, the sport does not. Nothing in
+    the 34 names a sport, so this only ever refuses.
+    """
+    return sport_of(ours) == sport_of(theirs)
+
+
+def name_covers(ours, theirs):
+    """Word sets, not text inside text. Order is not identity: «الدوري العراقي» and «الدوري الممتاز العراقي» are
+    the same competition with one word moved and one default qualifier added.
+
+    Owner 2026-12-10: a guard that fires on a healthy name is worse than no guard.
+    """
+    def words(text):
+        return {w for w in normalise(text) if w != _DEFAULT_QUALIFIER}
+    a, b = words(ours), words(theirs)
+    if not a or not b:
+        return False
+    return a <= b or b <= a
+
+
 def division_of(name):
     """Which division a competition name says it is, or None when it does not say."""
     text = str(name or '')
@@ -154,7 +192,12 @@ def judge(our_name, entity):
     # «بلباو» / «بيلباو» is one word spelled two ways, so a near word counts as the same word before the
     # containment test runs. Anything less alike is left alone: «بنك» must never become «اهلي».
     merged = [_nearest(w, ours) for w in theirs]
-    if _contains(merged, ours) or _contains(ours, merged):
+    if name_covers(our_name, ' '.join(merged)):
+        if not same_sport(our_name, verdict['candidate_ar']):
+            verdict['decision'] = NEEDS_MAP
+            verdict['why'] = ('a different sport: ours %r, the source says %r'
+                              % (sport_of(our_name), sport_of(verdict['candidate_ar'])))
+            return verdict
         if not same_division(our_name, verdict['candidate_ar']):
             verdict['decision'] = NEEDS_MAP
             verdict['why'] = ('the division qualifier is different: ours %r, the source says %r'

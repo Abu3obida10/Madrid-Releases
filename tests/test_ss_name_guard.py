@@ -97,6 +97,16 @@ class TheDivisionQualifier(unittest.TestCase):
         t = team(808, 'Egyptian Premier League', 'الدوري المصري الممتاز')
         self.assertEqual(guard.judge('الدوري المصري', t)['decision'], guard.ACCEPT)
 
+    def test_a_word_moved_is_still_the_same_competition(self):
+        t = team(25360, 'Iraqi Premier League', 'الدوري الممتاز العراقي')
+        self.assertEqual(guard.judge('الدوري العراقي', t)['decision'], guard.ACCEPT)
+
+    def test_a_basketball_league_is_not_a_football_one(self):
+        t = team(32628, 'Egyptian Basketball PL', 'الدوري الممتاز لكرة السلة المصري')
+        v = guard.judge('الدوري المصري', t)
+        self.assertEqual(v['decision'], guard.NEEDS_MAP)
+        self.assertIn('sport', v['why'])
+
     def test_judge_refuses_the_second_division(self):
         t = team(10536, 'Egyptian Second Division A', 'الدوري المصري الدرجة الثانية (أ)')
         v = guard.judge('الدوري المصري', t)

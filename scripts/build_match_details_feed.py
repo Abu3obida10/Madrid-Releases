@@ -1657,11 +1657,29 @@ def goal_source_label(g):
     return 'unknown'
 
 
+def goal_urls(g):
+    """The urls behind a goal row, whichever shape the events lane recorded them in.
+
+    Owner 2026-12-09: `match_events.json` writes `source_urls` as plain url strings on the older rows and as
+    {"url", "read_at_utc", "source"} objects on the rows the events lane began writing at 01:39Z. `set()` over
+    the second shape raises TypeError: unhashable type: 'dict', which killed every run of this builder from
+    01:57Z: the index stopped being rebuilt and the whole details screen - form, h2h, players - stayed on an
+    older centre. A url is a url in either shape; the stamp beside it is not this lane's to compare.
+    """
+    out = []
+    for u in g.get('source_urls') or []:
+        if isinstance(u, dict):
+            u = u.get('url') or u.get('source_url') or ''
+        if isinstance(u, str) and u.strip() and u not in out:
+            out.append(u)
+    return out
+
+
 def goal_same_event(a, b):
     """Whether two rows can be the same goal: same side, minutes close, the same player or one unnamed."""
     if a.get('team') != b.get('team'):
         return False
-    if set(a.get('source_urls') or []) & set(b.get('source_urls') or []):
+    if set(goal_urls(a)) & set(goal_urls(b)):
         return False
     ma, mb = a.get('minute'), b.get('minute')
     if ma is None or mb is None:
@@ -1705,7 +1723,7 @@ def goals_merge(goals):
         best = dict(goal_richest(cl))
         urls = []
         for m in cl:
-            for u in (m.get('source_urls') or []):
+            for u in goal_urls(m):
                 if u not in urls:
                     urls.append(u)
         best['source_urls'] = urls

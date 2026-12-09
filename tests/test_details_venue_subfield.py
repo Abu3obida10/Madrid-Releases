@@ -1,9 +1,9 @@
 """A part of the ground the screen does not draw no longer holds the whole row back.
 
-Owner 2026-12-09 (parent 15:19): "الصف مايتوقفش على حقل الشاشة مش بتعرضه. قاعدة الستوب موجودة تحمي حاجة المستخدم
-بيشوفها. حقل مش معروض مش بيحمي حد - هو بيجمّد ٢٧ صف على حاجة مفيش شاشة بتقراها." Losing `venue.capacity`,
-`venue.country_code`, `venue.name_latin` or `venue.source_kind` is still recorded (dropped, with a written reason),
-and it no longer stops the row. The fields the screen draws still stop it exactly as before.
+Losing `venue.capacity`, `venue.country_code`, `venue.name_latin` or `venue.source_kind` is still recorded
+(dropped, with a written reason), and it no longer stops the row. A field the screen never draws protects
+nobody by holding a row back, and a row frozen on the last published copy ages into stale data. The fields the
+screen draws still stop it exactly as before.
 """
 import os
 import sys

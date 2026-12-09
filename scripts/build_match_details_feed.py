@@ -824,9 +824,8 @@ def field_values(doc):
 # none, so nothing is carried: the field is dropped and the row publishes.
 NOT_A_LOSS_TOP = ('goals_witness', 'first_read', 'status_365')
 
-# Owner 2026-12-09 (parent 15:19): "لأ، الصف مايتوقفش على حقل الشاشة مش بتعرضه. قاعدة الستوب موجودة تحمي حاجة
-# المستخدم بيشوفها. حقل مش معروض مش بيحمي حد - هو بيجمّد ٢٧ صف على حاجة مفيش شاشة بتقراها. وده أسوأ من الحياد:
-# صف واقف على آخر نسخة منشورة بيبقى بيانات قديمة، فالقاعدة اللي بتحمي من الفقد بتعمل فقد أكبر."
+# A part of the ground the screen does not draw protects nobody by holding a whole row back, and a row frozen
+# on the last published copy ages into stale data: the rule that guards against loss ends up causing a bigger one.
 # These are parts of the ground the screen does not draw: capacity, the country code, the Latin name and the source
 # kind. Losing one of them is still recorded - the path stays in `dropped.fields` with a written reason in `absent`,
 # and the gate counts it as `venue_subfield_missing` - but it no longer holds the whole row back. The fields the
@@ -2652,6 +2651,17 @@ def id_map_should_write(resolved_now, fixes_filled, write):
     return bool(write) and bool(resolved_now or fixes_filled)
 
 
+def published_conflicts(index_rows):
+    """How many conflict entries the published index actually carries.
+
+    The running total is accumulated while each row is built, and a row can still be dropped from the index after
+    that point (a fixture with no previous row and nothing read for it). A count that includes those entries is
+    larger than the file it describes, so the number published under `counts.conflicts` is this sum over the rows
+    the index really holds, and the entries left outside it are published beside it as `conflicts_dropped`.
+    """
+    return sum(int(r.get('conflicts') or 0) for r in (index_rows or {}).values())
+
+
 def in_resolve_window(rec, now=None, days=ID_RESOLVE_WINDOW_DAYS):
     """Whether a fixture is close enough to now that resolving its id is worth a request.
 
@@ -4003,6 +4013,7 @@ def main():
             _c[_st] = _c.get(_st, 0) + 1
         cov_counts[_f] = _c
     cov_reasons, cov_missing = coverage_reason_maps(index_rows, cov_counts)
+    _published_conflicts = published_conflicts(index_rows)
     index = {
         'schema': 'match-details-index/3',
         'block': 'match_details',
@@ -4033,7 +4044,8 @@ def main():
         'coverage_counts': cov_counts,
         'coverage_absent_reasons': cov_reasons,
         'coverage_missing_reasons': cov_missing,
-        'counts': dict(counts, matches=len(index_rows), conflicts=conflicts_total,
+        'counts': dict(counts, matches=len(index_rows), conflicts=_published_conflicts,
+                       conflicts_dropped=max(0, conflicts_total - _published_conflicts),
                        renderings=sum(len(d.get('renderings') or []) for d in docs.values())),
         'source_publication': pub_summary,
         'matches': index_rows,

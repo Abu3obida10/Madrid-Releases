@@ -377,6 +377,10 @@ def source_kind_conflicts(rows):
     was read" may not sit on a row with no page to show for it. `own_read` needs a URL, `unrecorded` must not carry
     one, and a value that is not a URL is never a source. The count is published with the file, so the rule is
     visible to a reader and not only to whoever opens the build log.
+
+    Owner 2026-12-09 (parent 09:45): the sixth kind, canon_fallback, had no branch here, so a row carrying it passed
+    by being unknown to this check. A kind that names a record is held to that record: the canon beside the row has
+    to hold the minute the row publishes.
     """
     out = []
     for r in rows or []:
@@ -385,6 +389,21 @@ def source_kind_conflicts(rows):
             continue
         src = r.get('kickoff_source')
         is_url = bool(src) and str(src).strip().lower().startswith('http')
+        if kind == KIND_CANON_FALLBACK:
+            # Its own branch, not the catch-all below: a canon_fallback row normally carries the last live read's
+            # url in kickoff_source, so nothing else here would look at it at all. `canon` is
+            # `2026-12-10T18:00:00Z|ys:home|ys:away`; a canon with `NA` or nothing in the time slot means the row
+            # published a time with nothing behind it, which is the state this kind exists to make visible.
+            canon_time = _canon_time(r)
+            published = _utc(r.get('kickoff_utc'))
+            if canon_time is None:
+                out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                            'why': 'canon_fallback with no time in canon'})
+            elif published is None or canon_time != published:
+                out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
+                            'why': 'canon_fallback whose canon holds %s and the row publishes %s'
+                                   % (canon_time.isoformat(),
+                                      published.isoformat() if published else None)})
         if kind == KIND_OWN_READ and not is_url:
             out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': src,
                         'why': 'own_read with no page in kickoff_source'})

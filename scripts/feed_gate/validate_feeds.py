@@ -2415,8 +2415,9 @@ def check_kickoff_map_provenance(directory):
     """A row that says `corroborated` has to name two independent sources.
 
     Owner 2026-12-08 (parent): "البوابة لازم ترفض أي corroborated مش بيسمّي المصدرين." The word is not in
-    match_center's kickoff_source_kind at all - that field's five values are pinned, own_read, listing_read,
-    conflicted and unrecorded - so "corroborated 0 of 1063" was a true number about a field that cannot hold
+    match_center's kickoff_source_kind at all - that field's five values were pinned, own_read, listing_read,
+    conflicted and unrecorded, and it is six since 2026-12-09 with canon_fallback added - so "corroborated 0 of
+    1063" was a true number about a field that cannot hold
     the word. It lives in kickoff_map.json's kickoff_state, and until this check nothing in the gate read that
     file: 173 rows, 65 of them corroborated, and no rule anywhere that the word had to be earned.
 
@@ -2649,9 +2650,61 @@ def check_clock_zone_coverage(res, rows, ctx):
                   ["%d of %d rows carry a zone" % (carrying, len(rows))])
 
 
+CANON_FALLBACK_UNBACKED = 0
+CANON_FALLBACK_MEASURED = "2026-12-09T07:47Z"
+
+
+def _utc_or_none(value):
+    s = str(value or "").strip()
+    if not s:
+        return None
+    try:
+        v = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return v if v.tzinfo else v.replace(tzinfo=dt.timezone.utc)
+
+
+def check_canon_fallback_backing(res, rows, ctx):
+    """A row that says its time came back from canon has to show the canon time it published.
+
+    Owner 2026-12-09 (parent 09:45): kickoff_policy grew a sixth kind, canon_fallback - a refused reading whose time
+    was recovered from the canon record beside the row - and source_kind_conflicts had no branch for it, so a row
+    carrying it passed the build check by being unknown to it. The branch is there now; this is the reader on the
+    published side, because a builder's count of its own rows is not a check. The kind names a record, so the record
+    has to hold the minute the row publishes: a row whose canon is `NA` or empty has no fallback at all, and it is a
+    time with nothing behind it, which is the state the kind exists to prevent.
+
+    Measured 2026-12-09T07:47Z on 6d2c424b3: 0 rows carry the kind (unrecorded 71, own_read 363, pinned 16,
+    listing_read 596, none 18), so the ceiling is 0. It cannot fire on a healthy build and it fires the first time a
+    row claims a fallback its own canon does not hold.
+    """
+    bad = []
+    for _k, m in rows:
+        if str(m.get("kickoff_source_kind") or "") != "canon_fallback":
+            continue
+        canon = str(m.get("canon") or "").split("|")[0].strip()
+        if not canon or canon.upper() == "NA":
+            bad.append("%s: canon_fallback with no time in canon" % m.get("match_key"))
+            continue
+        if _utc_or_none(canon) is None:
+            bad.append("%s: canon_fallback whose canon time %r does not parse" % (m.get("match_key"), canon))
+            continue
+        published = _utc_or_none(m.get("kickoff_utc"))
+        if published is None or _utc_or_none(canon) != published:
+            bad.append("%s: canon holds %s, the row publishes %s"
+                       % (m.get("match_key"), canon, m.get("kickoff_utc")))
+    if len(bad) > CANON_FALLBACK_UNBACKED:
+        add_error(res, "canon_fallback_unbacked", len(bad),
+                  "%d row(s) say their kickoff came back from canon and the canon beside them does not hold that "
+                  "time (ceiling %d, measured %s)"
+                  % (len(bad), CANON_FALLBACK_UNBACKED, CANON_FALLBACK_MEASURED), bad[:5])
+
+
 CUSTOM = {
     "match_center.json": [check_match_center, check_score_read, check_crest_coverage, check_legacy_keys,
-                          check_score_provenance, check_clock_zone, check_clock_zone_coverage],
+                          check_score_provenance, check_clock_zone, check_clock_zone_coverage,
+                          check_canon_fallback_backing],
     "match_stats.json": [check_match_stats],
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],

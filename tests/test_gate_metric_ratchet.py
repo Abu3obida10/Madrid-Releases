@@ -111,16 +111,19 @@ class TheStaleCounterSaysWhenItWasNotComputed(unittest.TestCase):
         V.check_stale_flag_honesty(res, rows, self.SPEC, {})
         return res
 
-    def test_a_row_with_a_stale_value_and_no_reason_is_counted_as_not_computed(self):
-        rows = [("k1", {"status": "FT", "status_text": "Ended", "stale": False}),
-                ("k2", {"status": "FT", "status_text": "Ended", "stale": False, "stale_reason": "ft_agreed"})]
-        res = self._run(rows)
-        self.assertEqual(res["metrics"]["stale_not_computed"]["count"], 1)
-        self.assertEqual(res["metrics"]["stale_not_computed"]["rows"], ["k1"])
+    def test_the_not_computed_counter_is_gone_and_the_honesty_counter_stays(self):
+        """Owner 2026-12-09 (parent, 17:04): removed after the number was measured, not after it was argued about.
 
-    def test_a_row_that_says_nothing_about_stale_is_not_counted(self):
-        res = self._run([("k1", {"status": "FT", "status_text": "Ended"})])
-        self.assertEqual(res["metrics"]["stale_not_computed"]["count"], 0)
+        On the served live_ticks.json it read 217 of 217 rows, ratio 1.0, because the worker that is actually
+        deployed writes no `stale_reason` at all: the counter was measuring the absence of a field, not staleness,
+        and a counter that reads 100% on every row cannot fall. `stale_flag_lies` is the counter that asks the claim
+        itself and it stays.
+        """
+        rows = [("k1", {"status": "FT", "status_text": "Ended", "stale": False}),
+                ("k2", {"status": "FT", "status_text": "Suspended", "stale": False})]
+        res = self._run(rows)
+        self.assertNotIn("stale_not_computed", res["metrics"])
+        self.assertEqual(res["metrics"]["stale_flag_lies"]["count"], 1)
 
 
 if __name__ == '__main__':

@@ -623,7 +623,7 @@ REPORTING_CHECKS = frozenset({
     # Same owner decision, for the score: severity per row comes from the row's age (see check_live_score_vs_centre).
     "live_score_not_centre_score", "live_score_not_compared", "live_score_centre_unverified",
     "disputed_score_published",
-    "stale_flag_lies", "stale_not_computed", "metric_above_target", "metric_ratcheted",
+    "stale_flag_lies", "metric_above_target", "metric_ratcheted",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -3208,12 +3208,12 @@ def check_stale_flag_honesty(res, rows, spec, ctx=None):
         stopped_but_finished = str(r.get("status") or "").upper() == finished and text in words
         if stopped_but_finished or conf in disputed:
             hits.append(str(k))
-    # A row that carries a stale value and no stale_reason was never computed: the flag was carried from an older
-    # build (owner 2026-12-09, parent 16:01). The absence is the measurement, so it gets its own counter with a target
-    # of zero instead of being read as "the flag says false and that is fine". 216 of 216 on 2026-12-09 14:00Z.
-    no_reason = [str(k) for k, r in rows if r.get(field) is not None and not r.get("stale_reason")]
-    add_metric(res, "stale_not_computed", len(no_reason), len(rows),
-               "the row carries %s and no stale_reason: the flag was carried, not computed" % field, no_reason)
+    # `stale_not_computed` used to live here: a row carrying `stale` with no `stale_reason` was counted as never
+    # computed. Removed by the owner on 2026-12-09 (parent, 17:04) after the number was measured on the served file -
+    # 217 of 217 rows, ratio 1.0 - because the worker that is actually deployed writes no `stale_reason` at all. The
+    # counter was measuring the absence of a field, not staleness, and a counter that reads 100% on every row cannot
+    # fall: it reads as "watched" while watching nothing. It comes back only when the field is on the wire, and then
+    # it counts something that exists.
     file_time = file_time_of(ctx)
     live, history, no_age = split_by_age(hits, rows, spec, file_time)
     res["metrics"]["stale_flag_lies"] = {"count": len(hits), "live": len(live),
@@ -4046,7 +4046,7 @@ RENAMED_METRICS = {"not_probed": "not_probed_this_cycle"}
 # 10 falls to 2, nobody moves the reference, 2 climbs back to 10 and every run stays green. These measure a defect
 # rather than a shape, so any rise above the accepted number fails and a fall lowers it (see check_regression).
 DEFECT_METRICS = frozenset({
-    "stale_flag_lies", "stale_not_computed", "finished_but_not_over",
+    "stale_flag_lies", "finished_but_not_over",
     "live_score_vs_centre", "disputed_score_published",
     # kickoff has passed and the row carries no final score: the defect counter. Its sibling
     # final_score_missing_before_kickoff is the rows whose kickoff has not come yet - expected, not a defect, and it

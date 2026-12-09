@@ -85,10 +85,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/file_manifest_guard.py
-      # 2026-12-07 03:50Z (verifier's bytecode read): the app computes its own stats key and compares it to
-      # match_stats[].match_key with exact string equality. This runs that format over the published files.
-      - name: The stats key is the one the app computes
-        run: python3 scripts/run_tests.py tests.test_stats_join_key
       # 2026-12-06 (owner 05:47Z): canon_unresolved is derived from the canon sides, not remembered from the moment
       # a row was written. This fails the build if that derivation ever regresses to a stored flag.
       - name: canon_unresolved is derived, not remembered
@@ -122,6 +118,18 @@ jobs:
           rm -rf "$BUILT" && mkdir -p "$BUILT"
           git fetch -q origin main && git reset -q --hard origin/main
           python3 scripts/build_match_stats.py
+          # 2026-12-07 03:50Z (verifier's bytecode read): the app computes its own stats key and compares it to
+          # match_stats[].match_key with exact string equality. This runs that format over the file this step
+          # just built.
+          # 2026-12-09 (parent 09:42 EET): this ran as a step of its own BEFORE this one, over the PUBLISHED
+          # files. When a kickoff correction moved the centre's key and the stats row had not caught up yet, the
+          # gate went red, the build that would have caught the row up never ran, and the file stayed stale -
+          # the guard had closed its own repair route. Runs 187 and 188 (06:38Z, 06:56Z) failed here and the step
+          # after them shows skipped, so the lane died before writing; run 190 (07:28Z) passed only because the
+          # centre row still read NA and the test skipped it, which is an absence read as a pass.
+          # Moved here, on the bytes about to be pushed: a red still stops the publish and leaves the old file in
+          # place, so the gate is exactly as strict, minus the deadlock.
+          python3 scripts/run_tests.py tests.test_stats_join_key
           python3 scripts/stats_guard.py
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check

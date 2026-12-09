@@ -48,6 +48,12 @@ SLOT_NOT_CHECKED_PLAYED = 'not_checked_played'   # already played: the table nev
 SLOT_NOT_CHECKED_DECIDED = 'not_checked_decided'  # a pin or a correction settled this row before the table ran
 SLOT_NO_TIME = 'no_time'                         # nothing to judge
 
+# Owner 2026-12-09 (parent): the only value in this list that describes going BACK. Every other slot value judges a
+# fresh read; this one names a correction that restores the time already recorded on the row's own kickoff_sources[]
+# after the published row was found to disagree with it. Not `kept`: kept means the row was left alone, this means it
+# was put back.
+SLOT_RESTORED = 'restored_from_source'
+
 # Where a published time came from. kickoff_source_time is NOT this: on a not-announced row it carries the time the
 # source claimed and we refused. The moment the settling page was read is kickoff_source_read_at.
 KIND_PINNED = 'pinned'

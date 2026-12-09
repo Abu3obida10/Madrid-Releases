@@ -20,6 +20,7 @@ fails teaches everyone to ignore the one that matters. So the verdict is about c
   stamp only        the same document apart from its own updated_at (not a failure)
   content differs   same volume of values, different values - a live snapshot, a newer build (warning)
   content lost      the served body carries fewer values than the committed one (failure)
+  window mismatch   the two sides cover different periods, so there is nothing to compare (not a failure)
   unparseable       one side is not JSON, so nothing can be compared (failure)
   not measured      the worker did not answer (429, timeout, any transport failure), so nothing was compared
 
@@ -154,6 +155,72 @@ def values(doc):
     return 1
 
 
+WINDOW_FIELDS = ('window_from_utc', 'window_to_utc')
+
+
+def window_of(doc):
+    """The period a document says it covers, when it declares one."""
+    if not isinstance(doc, dict):
+        return None
+    f, t = doc.get(WINDOW_FIELDS[0]), doc.get(WINDOW_FIELDS[1])
+    if isinstance(f, str) and isinstance(t, str) and f.strip() and t.strip():
+        return (f.strip(), t.strip())
+    return None
+
+
+def window_mismatch(served, committed):
+    """The line to print when the two sides cover different periods, else None.
+
+    Owner 2026-12-09 (parent): `content lost` compared how many values a document carries. ys_lineups.json is
+    composed by the worker over the last 12 hours and the next 30, while the committed copy is a repo build over a
+    two-day window: 609 values against 26,958, printed as a failure, and nothing had been lost. Two documents about
+    two periods are not a loss - they are not the same comparison. Same family as the byte comparison this check
+    already dropped: a verdict has to be about the thing its name says.
+    """
+    ws, wc = window_of(served), window_of(committed)
+    if not ws or not wc or ws == wc:
+        return None
+    return ('the two sides cover different windows (served %s..%s, committed %s..%s), so nothing was compared: '
+            'two documents about two periods, not a lost value' % (ws[0], ws[1], wc[0], wc[1]))
+
+
+def keyed_rows(doc):
+    """The document's rows by their own key, when every row names itself."""
+    rows = doc.get('rows') if isinstance(doc, dict) else doc
+    if not isinstance(rows, list):
+        return None
+    out = {}
+    for r in rows:
+        if not isinstance(r, dict):
+            return None
+        k = r.get('key') or r.get('match_key')
+        if not isinstance(k, str) or not k:
+            return None
+        out[k] = r
+    return out or None
+
+
+def keyed_verdict(served, committed, sizes):
+    """Same window: compare the rows by key, not by how many values the documents happen to carry."""
+    ks, kc = keyed_rows(served), keyed_rows(committed)
+    if ks is None or kc is None:
+        return None
+    detail = '%s; served updated %s, committed updated %s' % (sizes, stamp(served), stamp(committed))
+    lost = sorted(set(kc) - set(ks))
+    fresh = sorted(set(ks) - set(kc))
+    if lost:
+        return ('content lost', '%s; %d row(s) the committed file carries are not served: %s'
+                % (detail, len(lost), ', '.join(lost[:6])))
+    if fresh:
+        return ('content differs', '%s; %d row(s) served that the committed file does not carry: %s'
+                % (detail, len(fresh), ', '.join(fresh[:6])))
+    changed = [k for k in sorted(kc) if canon(ks[k]) != canon(kc[k])]
+    if changed:
+        return ('content differs', '%s; %d row(s) carry different values: %s'
+                % (detail, len(changed), ', '.join(changed[:6])))
+    return None
+
+
 def compare(pair):
     """None when the two sides agree, else (path, verdict, detail)."""
     path, rel = pair
@@ -181,6 +248,15 @@ def compare(pair):
     if canon(s, True) == canon(c, True):
         return (path, 'stamp only', '%s; served updated %s, committed updated %s'
                 % (sizes, stamp(s), stamp(c)))
+    mismatch = window_mismatch(s, c)
+    if mismatch:
+        return (path, 'window mismatch', '%s; %s' % (sizes, mismatch))
+    keyed = keyed_verdict(s, c, sizes)
+    if keyed:
+        return (path, keyed[0], keyed[1])
+    if keyed_rows(s) is not None and keyed_rows(c) is not None:
+        return (path, 'content differs', '%s; served updated %s, committed updated %s; the rows agree by key and '
+                'the header does not' % (sizes, stamp(s), stamp(c)))
     vs, vc = values(s), values(c)
     detail = '%s; served updated %s, committed updated %s; values served %d, committed %d' % (
         sizes, stamp(s), stamp(c), vs, vc)

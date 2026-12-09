@@ -168,5 +168,49 @@ class TheNestedSample(unittest.TestCase):
         self.assertEqual(calls, [], 'the manifest hash is the proof; the file is not fetched again')
 
 
+class TwoPeriodsAreNotALoss(unittest.TestCase):
+    """Owner 2026-12-09 (parent): `content lost` compared how many values a document carries. ys_lineups.json is
+    composed by the worker over its own window (last 12 hours, next 30) and the committed copy is a repo build over
+    another window: 609 values against 26,958, printed as a failure, and nothing had been lost. Two documents about
+    two periods are not a loss - they are not the same comparison."""
+
+    SERVED = {'window_from_utc': '2026-12-07T16:16:40Z', 'window_to_utc': '2026-12-09T10:16:40Z',
+              'count': 1, 'rows': [{'key': 'a', 'score': [1, 0]}]}
+    COMMITTED = {'window_from_utc': '2026-12-05T11:53:00Z', 'window_to_utc': '2026-12-07T05:53:00Z',
+                 'count': 1, 'rows': [{'key': 'b', 'score': [2, 2]}]}
+
+    def test_two_windows_are_named_and_nothing_is_compared(self):
+        line = C.window_mismatch(self.SERVED, self.COMMITTED)
+        self.assertIn('different windows', line)
+        self.assertIn('2026-12-07T16:16:40Z..2026-12-09T10:16:40Z', line)
+
+    def test_the_same_window_is_compared(self):
+        self.assertIsNone(C.window_mismatch(self.SERVED, dict(self.SERVED, count=9)))
+
+    def test_a_document_with_no_window_is_not_accused_of_one(self):
+        self.assertIsNone(C.window_mismatch({'rows': []}, self.COMMITTED))
+
+    def test_a_row_the_committed_file_carries_and_the_served_one_does_not_is_still_a_loss(self):
+        served = dict(self.COMMITTED, rows=[{'key': 'a'}])
+        verdict = C.keyed_verdict(served, self.COMMITTED, 'sizes')
+        self.assertEqual(verdict[0], 'content lost')
+        self.assertIn('b', verdict[1])
+
+    def test_the_same_keys_with_different_values_are_a_difference(self):
+        served = dict(self.COMMITTED, rows=[{'key': 'b', 'score': [0, 0]}])
+        verdict = C.keyed_verdict(served, self.COMMITTED, 'sizes')
+        self.assertEqual(verdict[0], 'content differs')
+        self.assertIn('different values', verdict[1])
+
+    def test_the_same_keys_and_values_leave_nothing_to_report(self):
+        self.assertIsNone(C.keyed_verdict(self.COMMITTED, self.COMMITTED, 'sizes'))
+
+    def test_a_window_mismatch_does_not_fail_the_run(self):
+        self.assertNotIn('window mismatch', C.FAILING)
+
+    def test_rows_without_keys_fall_back_to_the_value_count(self):
+        self.assertIsNone(C.keyed_rows({'rows': [{'score': [1, 0]}]}))
+
+
 if __name__ == '__main__':
     unittest.main()

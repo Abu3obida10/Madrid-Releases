@@ -1909,8 +1909,9 @@ def page_h2h_block(lu):
             'source_url': raw.get('source_url'), 'read_at_utc': raw.get('read_at_utc')}
 
 
-def goals_block(events, scorers):
+def goals_block(events, scorers, match_key=None):
     out = []
+    witness = goals_page_witness(match_key)
     for e in (events or []):
         if (e.get('type') or '') not in ('goal', 'penalty_goal', 'own_goal'):
             continue
@@ -1924,7 +1925,7 @@ def goals_block(events, scorers):
         for s in ((scorers or {}).get(side) or []):
             out.append({'minute': s.get('minute'), 'team': side, 'player_ar': s.get('player'),
                         'player_photo': s.get('photo'), 'type': s.get('type'), 'assist_ar': None,
-                        'state': None, 'source_urls': []})
+                        'state': None, 'source_urls': [witness['url']] if witness else []})
     return out or None
 
 
@@ -2085,6 +2086,24 @@ def goals_page_reads():
         doc = load(GOALS_READS_FILE) or {}
         _GOALS_READS = doc.get('matches') or {}
     return _GOALS_READS
+
+
+def goals_page_witness(match_key):
+    """The page that states this fixture's goals, or None.
+
+    The goals block built from `scorers` carried `source_urls: []` on every row, and
+    the witness guard further down (`:2293`) drops a block whose every row is unwitnessed - so the fallback was a value
+    with no reader behind it and the block it built was thrown away. The read that states the goals is already recorded
+    per fixture in `data/goals_page_reads.json`; this is where the block picks it up. No read for the fixture means the
+    row keeps `[]`: absent stays absent, and is never filled from a neighbouring fixture or a guess.
+    """
+    row = (goals_page_reads() or {}).get(match_key) or {}
+    for page in row.get('pages') or []:
+        if (page.get('url') and page.get('read_at_utc')
+                and isinstance(page.get('goal_events'), int) and page['goal_events'] >= 1
+                and (page.get('state') or 'read') == 'read'):
+            return page
+    return None
 
 
 def goals_absence_from_score(score, goals, match_key=None):
@@ -3872,7 +3891,7 @@ def main():
         # Owner 2026-12-08 (parent 12:19): 0c12b306 deleted this line with the block above it and left the
         # consumer behind, so `gb` was unbound and every run of this builder - the 3-hourly workflow included -
         # died on the first centre row with UnboundLocalError. Restored.
-        gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'))
+        gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'), rec.get('match_key'))
         gb, merged_rows = goals_merge(gb)
         kept, goals_absent_reason = goals_reconcile(gb, rec.get('score'))
         goals_corrected = bool(goals_absent_reason)

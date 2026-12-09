@@ -82,13 +82,25 @@ class TheFiles(unittest.TestCase):
         # (غزل المحلة x الأهلي المصري) left the set when channels 7c3f5aeea published it as
         # `2026-12-10|18:00|...` with kickoff_utc 2026-12-10T18:00:00Z. Compared at 1a7304468, 3319b5e96^, 3319b5e96
         # (23 each) and 7c3f5aeea (22): that key is the only row that left and no row entered.
+        # 22 -> 14 on eight rows, named: the 15:53:37Z rebuild (8e2f277c2) filled kickoff_utc on eight rows that
+        # had stated their time in the canon only, so they left this set while staying in the file with the same
+        # canon and channel_state not_yet. All eight are still rows of match_channels.json; the pin follows the
+        # file again, and the eight that left are:
+        #   2026-12-13T14:00:00Z|ys:8430|ys:9850  (لينكولن سيتي x نوريتش سيتي)
+        #   2026-12-29T20:15:00Z|ys:8668|ys:8456  (إيفرتون x مانشستر سيتي)
+        #   2026-12-29T18:00:00Z|ys:9841|ys:8655  (ريكسهام x بلاكبيرن روفرز)
+        #   2026-12-29T20:15:00Z|ys:8466|ys:8654  (ساوثهامبتون x وست هام يونايتد)
+        #   2026-12-30T20:15:00Z|ys:10252|ys:8650 (أستون فيلا x ليفربول)
+        #   2026-12-30T20:15:00Z|ys:9902|ys:8455  (إيبسويتش x تشيلسي)
+        #   2027-01-05T20:15:00Z|ys:8472|ys:8650 (سندرلاند x ليفربول)
+        #   2027-01-06T20:15:00Z|ys:8463|ys:8456 (ليدز يونايتد x مانشستر سيتي)
         counts = {}
         for name, key in FILES:
             doc = json.load(open(os.path.join(ROOT, name), encoding='utf-8'))
             counts[name] = sum(1 for row in doc.get(key) or []
                                if row.get('canon') and not row.get('kickoff_utc')
                                and M.canon_time((row.get('canon') or '').split('|')[0]))
-        self.assertEqual(counts, {'match_channels.json': 22, 'match_center.json': 9, 'match_live.json': 0})
+        self.assertEqual(counts, {'match_channels.json': 14, 'match_center.json': 9, 'match_live.json': 0})
 
 
 class RetimingKeepsTheIdentity(unittest.TestCase):

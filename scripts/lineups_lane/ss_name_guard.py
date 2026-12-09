@@ -34,6 +34,43 @@ NO_MATCH_SEARCHED = 'searched_and_absent'   # we looked, the source has no such 
 NO_MATCH_OTHER_CLUB = 'name_went_to_another_club'  # the name landed on a different club; we learned nothing
 
 _DROP = {'نادي', 'نادى', 'فريق', 'fc', 'club', 'sc', 'cf', 'the'}
+
+# The division qualifier is part of the competition's identity, not decoration. «الدوري المصري» is the premier
+# league; «الدوري المصري الدرجة الثانية» is not, and a fixture of the second division taking the premier league's
+# pool would hand it another match's sheet. Owner 2026-12-10: "المؤهل جزء من هوية المسابقة مش زينة".
+_DIVISIONS = (
+    ('الدرجة الثالثة', 'd3'), ('الدرجه الثالثه', 'd3'),
+    ('الدرجة الثانية', 'd2'), ('الدرجه الثانيه', 'd2'),
+    ('الدرجة الأولى', 'd1'), ('الدرجه الاولي', 'd1'), ('الدرجة الاولى', 'd1'),
+    ('ممتاز', 'premier'),
+)
+
+
+def division_of(name):
+    """Which division a competition name says it is, or None when it does not say."""
+    text = str(name or '')
+    for needle, tag in _DIVISIONS:
+        if needle in text:
+            return tag
+    return None
+
+
+def same_division(ours, theirs):
+    """An unqualified name means the top division; anything else has to say the same thing twice.
+
+    «الدوري المصري» against «الدوري المصري الممتاز» is the same competition. «الدوري المصري» against «الدوري
+    المصري الدرجة الثانية (أ)» is not. Two different qualifiers are never the same competition, and a qualifier
+    against nothing is not either - «دوري الدرجة الأولى الإنجليزي» is the Championship, and a name that does not
+    say so is not it.
+    """
+    a, b = division_of(ours), division_of(theirs)
+    if a == b:
+        return True
+    if a is None and b == 'premier':
+        return True
+    if b is None and a == 'premier':
+        return True
+    return False
 _DIACRITICS = '\u064b-\u0652\u0640\u0670'
 
 
@@ -118,6 +155,11 @@ def judge(our_name, entity):
     # containment test runs. Anything less alike is left alone: «بنك» must never become «اهلي».
     merged = [_nearest(w, ours) for w in theirs]
     if _contains(merged, ours) or _contains(ours, merged):
+        if not same_division(our_name, verdict['candidate_ar']):
+            verdict['decision'] = NEEDS_MAP
+            verdict['why'] = ('the division qualifier is different: ours %r, the source says %r'
+                              % (division_of(our_name), division_of(verdict['candidate_ar'])))
+            return verdict
         verdict['decision'] = ACCEPT
         verdict['why'] = 'the source\'s own Arabic for this team carries our name'
         return verdict

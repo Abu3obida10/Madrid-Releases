@@ -24,6 +24,11 @@ const TEAMS = [
    fieldTranslations: {nameTranslation: {ar: 'البنك الأهلي'}}}}]}],
 ];
 const TOURS = [
+ [ENC('الدوري المصري'), {results: [
+   {type: 'uniqueTournament', entity: {id: 808, name: 'Egyptian Premier League',
+     fieldTranslations: {nameTranslation: {ar: 'الدوري المصري الممتاز'}}}},
+   {type: 'uniqueTournament', entity: {id: 10536, name: 'Egyptian Second Division A',
+     fieldTranslations: {nameTranslation: {ar: 'الدوري المصري الدرجة الثانية (أ)'}}}}]}],
  [ENC('الدوري السوداني الممتاز'), {results: [
    {type: 'uniqueTournament', entity: {id: 185, name: 'Stoiximan Super League',
      fieldTranslations: {nameTranslation: {ar: 'الدوري اليوناني الممتاز ستويكسي مان'}}}},
@@ -41,6 +46,8 @@ f().then(r => console.log(r)).catch(e => { console.log(JSON.stringify({error: e.
 
 BILBAO = {'k': '2026-12-10|18:00|ys:80591|ys:101745', 'h': 'غزل المحلة', 'a': 'الأهلي المصري',
           'comp': 'الدوري المصري', 'ko': 1796925600}
+EGYPT = {'k': '2026-12-10|18:00|ys:101752|ys:101745', 'h': 'غزل المحلة', 'a': 'الأهلي المصري',
+         'comp': 'الدوري المصري', 'ko': 1796925600}
 SUDAN = {'k': '2026-12-10|13:00|ys:95923155|ys:6863488', 'h': 'كوبر', 'a': 'حي الوادي نيالا',
          'comp': 'الدوري السوداني الممتاز', 'ko': 1796908800}
 
@@ -85,6 +92,13 @@ class TheGuardInsideTheResolver(unittest.TestCase):
         self.assertEqual(sorted(c['id'] for c in row['refused_comps']), [152, 185])
         self.assertIsNone(row.get('ev'))
         self.assertEqual(row['how'], 'searched-and-absent')
+
+    def test_the_second_division_is_not_the_premier_league(self):
+        """Our name «الدوري المصري» contains the second division's name word for word. The qualifier decides."""
+        row = _run([EGYPT])['rows'][0]
+        refused = [c['id'] for c in row['refused_comps']]
+        self.assertEqual(refused, [10536])
+        self.assertNotIn(808, refused)   # the premier league is kept, the second division is not
 
 
 if __name__ == '__main__':

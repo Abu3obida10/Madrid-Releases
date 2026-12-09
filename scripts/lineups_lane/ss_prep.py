@@ -56,11 +56,20 @@ const gcontain = (big, small) => { if (!small.length || small.length > big.lengt
   for (let i = 0; i + small.length <= big.length; i++) { let ok = true;
     for (let j = 0; j < small.length; j++) if (big[i + j] !== small[j]) { ok = false; break; }
     if (ok) return true; } return false; };
+// The division qualifier is part of the identity: «الدوري المصري» must not take «الدوري المصري الدرجة الثانية».
+const GDIV = [['الدرجة الثالثة', 'd3'], ['الدرجه الثالثه', 'd3'], ['الدرجة الثانية', 'd2'], ['الدرجه الثانيه', 'd2'],
+  ['الدرجة الأولى', 'd1'], ['الدرجه الاولي', 'd1'], ['الدرجة الاولى', 'd1'], ['ممتاز', 'premier']];
+const gdiv = s => { const t = String(s || ''); for (const [n, tag] of GDIV) if (t.indexOf(n) >= 0) return tag; return null; };
+const gsameDiv = (a, b) => { const x = gdiv(a), y = gdiv(b); if (x === y) return true;
+  if (x === null && y === 'premier') return true; if (y === null && x === 'premier') return true; return false; };
 const guard = (ourName, team) => {
   const tr = (((team || {}).fieldTranslations || {}).nameTranslation || {}).ar || '';
   if (!tr.trim()) return {ok: false, why: 'no arabic from the source', ar: null};
   const ours = gnorm(ourName), theirs = gnorm(tr).map(w => gnearest(w, ours));
-  if (gcontain(theirs, ours) || gcontain(ours, theirs)) return {ok: true, why: 'the source calls it ' + tr, ar: tr};
+  if (gcontain(theirs, ours) || gcontain(ours, theirs)) {
+    if (!gsameDiv(ourName, tr)) return {ok: false, why: 'division differs: the source calls it ' + tr, ar: tr};
+    return {ok: true, why: 'the source calls it ' + tr, ar: tr};
+  }
   return {ok: false, why: 'the source calls it ' + tr, ar: tr};
 };
 

@@ -81,6 +81,29 @@ class TheTwoEmptyResults(unittest.TestCase):
         self.assertIsNone(guard.classify_miss(False, []))
 
 
+class TheDivisionQualifier(unittest.TestCase):
+    """A qualifier is identity. The owner 2026-12-10: «المؤهل جزء من هوية المسابقة مش زينة»."""
+
+    def test_an_unqualified_name_is_the_top_division(self):
+        self.assertTrue(guard.same_division('الدوري المصري', 'الدوري المصري الممتاز'))
+
+    def test_the_second_division_is_not_the_premier_league(self):
+        self.assertFalse(guard.same_division('الدوري المصري', 'الدوري المصري الدرجة الثانية (أ)'))
+
+    def test_a_qualifier_against_nothing_is_not_a_match(self):
+        self.assertFalse(guard.same_division('دوري الدرجة الأولى الإنجليزي', 'دوري البطولة الإنجليزية'))
+
+    def test_judge_accepts_the_premier_league(self):
+        t = team(808, 'Egyptian Premier League', 'الدوري المصري الممتاز')
+        self.assertEqual(guard.judge('الدوري المصري', t)['decision'], guard.ACCEPT)
+
+    def test_judge_refuses_the_second_division(self):
+        t = team(10536, 'Egyptian Second Division A', 'الدوري المصري الدرجة الثانية (أ)')
+        v = guard.judge('الدوري المصري', t)
+        self.assertEqual(v['decision'], guard.NEEDS_MAP)
+        self.assertIn('division', v['why'])
+
+
 class Normalisation(unittest.TestCase):
     def test_articles_and_diacritics_go(self):
         self.assertEqual(guard.normalise('الأَهْلِي'), guard.normalise('الاهلي'))

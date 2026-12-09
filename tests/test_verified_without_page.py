@@ -67,8 +67,12 @@ class VerifiedWithoutPage(unittest.TestCase):
         self.assertEqual(run([("k1", {})]), [])
         self.assertEqual(run([("k1", {"score": None})]), [])
 
-    def test_it_stops_the_run(self):
-        self.assertTrue(g.is_blocking("verified_without_page"))
+    def test_it_reports_until_the_deploy_and_then_stops_the_run(self):
+        """Owner 2026-12-09 (parent, 17:40): reports until the 21:00Z deploy, then blocks in its own commit.
+
+        Flipping this assertion back to assertTrue is the whole of that commit; the check itself does not change.
+        """
+        self.assertFalse(g.is_blocking("verified_without_page"))
 
 
 if __name__ == '__main__':

@@ -119,12 +119,14 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # the whole feed shifts by the same plausible amount and nothing inside the data looks wrong. The zone the
         # feed is built in is one constant (V.EXPECTED_CLOCK_ZONE); a row read elsewhere stops the run and stays
         # stopped until a person moves that line in a commit. It reads 0 today, so there is no debt to hold open.
-        self.assertEqual(set(V.FAILING_CHECKS), {'verified_without_page',
-                                                'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
+        # Owner 2026-12-09 (parent, 17:40): "ادفع دلوقتي والعدّاد يتحسب ومش blocking، واقلبه blocking بعد الديبلوي
+        # بكوميت سطر واحد." verified_without_page is out of this set until the 21:00Z deploy lands; it goes back in
+        # as the first name of the set below in that one-line commit, and this list changes with it.
+        self.assertEqual(set(V.FAILING_CHECKS), {'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
                                                 'goals_state_absent', 'ok_but_empty', 'goals_missing_broken',
                                                 'clock_zone_changed', 'clock_zone_coverage_fell'})
         for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
-                      'stats_conflict_ceiling_stale', 'scorers_empty_no_reason'):
+                      'stats_conflict_ceiling_stale', 'scorers_empty_no_reason', 'verified_without_page'):
             self.assertIn(check, V.REPORTING_CHECKS)
             self.assertFalse(V.is_blocking(check), check)
         for check in sorted(V.FAILING_CHECKS):

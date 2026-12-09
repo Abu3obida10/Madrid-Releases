@@ -651,11 +651,6 @@ FAILING_CHECKS = frozenset({
     # the blocking set - but the run must not publish a record that claims a table and shows nothing, and a reader
     # cannot tell it from a competition whose source returned nothing.
     "ok_but_empty",
-    # Owner 2026-12-08 (parent 16:44): "verified من غير verified_url = مرفوض في البوابة. القيمة اللي بتقول «متحقّق» من
-    # غير صفحة اتقرأت مش متحقّقة." Reads 0 on the served centre at 14:42:27Z (181 rows carry verified_url, 76 name a
-    # verified_source, and no row names a source without the page it was read on), so it starts blocking rather than
-    # reporting: there is no debt for it to hold a publish open for.
-    "verified_without_page",
     "score_read_before_end_up",       # a finished row whose score was read before the final whistle: a new one
     "score_read_before_end_ceiling_stale",  # fewer than the recorded number: the ceiling has to come down
     "goals_state_absent",             # a finished row that does not say which kind of absence it carries
@@ -688,6 +683,13 @@ REPORTING_CHECKS = frozenset({
     # Owner 2026-12-09 (parent, 17:04): the empty-stats counter split by why the row is empty. They report; none of
     # them blocks, and a state the builder invents tomorrow is counted in the total only.
     "empty_stats_not_read", "empty_stats_unplayed", "stats_waiting_fotmob",
+    # Owner 2026-12-09 (parent, 17:40): "ادفع دلوقتي والعدّاد يتحسب ومش blocking، واقلبه blocking بعد الديبلوي بكوميت
+    # سطر واحد. الديبلوي بتاع ٢١:٠٠Z مش هو المشكلة — الـ١٨١ صف هما المشكلة، وقرايتهم محتاجة وقت. بوابة حمرا أثناء
+    # الديبلوي بتوقف الحاجة اللي مصطفى بيستخدمها، ومش بتسرّع قراية ولا صف. بس العدّاد يبان من أول ثانية."
+    # The check now asks for reread_at rather than verified_url and finds 181 rows with no read anywhere, so it holds
+    # a publish open for a debt nobody has read yet. It reports until the 21:00Z deploy lands, then it goes back to
+    # FAILING_CHECKS in its own one-line commit: "ولو الـ١٨١ صف لسه ١٨١ بكرة الصبح، ساعتها الأحمر هو الصح".
+    "verified_without_page",
     "stats_field_conflict_rows", "stats_state_conflict_rows",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.

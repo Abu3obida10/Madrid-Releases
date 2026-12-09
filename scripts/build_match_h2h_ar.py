@@ -18,6 +18,9 @@ import sys
 import unicodedata
 
 import competition_display  # one name per competition, one owner for the rule
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H2H = os.path.join(ROOT, 'match_h2h.json')
@@ -151,14 +154,9 @@ GENERIC_TOKENS = {'دوري', 'الدوري', 'الممتاز', 'الدرجة', 
 
 
 def _fold(s):
-    """Compare Arabic club names the way the screen reads them, not byte for byte."""
-    if not s:
-        return ''
-    s = unicodedata.normalize('NFKD', s)
-    s = ''.join(c for c in s if not unicodedata.combining(c))
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    s = re.sub(r'[^\w\u0600-\u06FF]+', ' ', s)
-    return re.sub(r'\s+', ' ', s).strip().lower()
+    s = ar.fold(s, form='NFKD', marks='', combining=True, tatweel=False,
+                   letters=ar.LETTERS_WIDE, keep='all')
+    return re.sub(r'\s+', ' ', re.sub(r'[^\w\u0600-\u06FF]+', ' ', s)).strip()
 
 
 def load_league_identity(root=ROOT):

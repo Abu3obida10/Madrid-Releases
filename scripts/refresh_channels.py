@@ -11,6 +11,10 @@ import feed_stamp
 import name_corrections  # the Arabic name table, one owner for every lane that prints a name
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two team ids print one name
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -233,9 +237,7 @@ def parse_table(page):
 
 
 def norm(s):
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s or '')
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    return re.sub(r'[^\w]+', '', s.lower())
+    return ar.fold(s, form=None, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WIDE)
 
 
 def chan_keys(c):
@@ -325,13 +327,7 @@ _KIND_TV = ('بي إن', 'bein', 'الكأس', 'أون سبورت', 'on sport', 
 
 
 def _kind_norm(s):
-    """The name AND the tokens go through this. Comparing a normalised name to a raw token silently
-    failed once: «بي إن» carries an alef with hamza below, so after normalisation the name read
-    «بي ان» and every beIN channel fell into unknown."""
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآىة', 'ااايه'))
-    return re.sub(r'\s+', ' ', s)
+    return ar.fold(s, keep='all')
 
 
 _REGISTRY_CACHE = {}

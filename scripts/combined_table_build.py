@@ -25,6 +25,10 @@ COMBINED_OUT_DIR point them elsewhere when a run needs to.
 import json, os, re, sys, unicodedata, collections, datetime
 import competition_display  # one name per competition, one owner for the rule
 from freq_sources import source_names
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 # The repo root is where this file lives, one level up: the five inputs are read from there and the two
 # tables are written back there. Neither depends on the shell's working directory any more (it used to
@@ -64,10 +68,8 @@ def competition_canonical(label):
 
 
 def nk(s):
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub('[\u064b-\u0652\u0640]', '', s).translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    s = s.replace('bein sports', 'bein')
-    return re.sub(r'[^a-z0-9\u0621-\u064a]+', '', s)
+    s = ar.fold(s, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WIDE, keep='all')
+    return re.sub(r'[^a-z0-9\u0621-\u064a]+', '', s.replace('bein sports', 'bein'))
 
 
 READ = re.compile(r'\(read|read 20')

@@ -2,6 +2,10 @@ import json, datetime as dt, re, difflib
 from collections import Counter, defaultdict
 
 import window
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 WIN = window.win()  # today..today+3 in Cairo; moved forward with the day, never silently
 rows = json.load(open('fg_all2.json'))
 mc = json.load(open('mc_live3.json'))
@@ -9,9 +13,8 @@ fill = json.load(open('channel_fill.json'))
 
 
 def norm(s):
-    s = (s or '').replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه').replace('ـ', '')
-    s = re.sub(r'تحت\s*17', ' ', s)
-    return re.sub(r'[\s\-–|]+', '', s)
+    return re.sub(r'[\s\-\u2013|]+', '', ar.fold(s, form=None, marks='', lower=False,
+                                                strip=r'تحت\s*17', keep='all'))
 
 
 def sim(a, b):

@@ -17,6 +17,9 @@ import json
 import os
 import re
 import unicodedata
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = os.path.join(ROOT, 'data', 'club_aliases_365.json')
@@ -39,12 +42,8 @@ def scope_of(name):
 
 
 def norm(s):
-    """The comparison form of a name: folded letters, no diacritics, no punctuation."""
-    s = unicodedata.normalize('NFKC', str(s or '')).lower()
-    s = re.sub(r'[\u064B-\u0652\u0670]', '', s)
-    s = re.sub(r'[إأآا]', 'ا', s)
-    s = s.replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
-    return re.sub(r'[^\w\u0600-\u06FF]+', '', s)
+    return ar.fold(s, marks=ar.MARKS_LONG, tatweel=False, letters=ar.LETTERS_WIDE,
+                   keep=r'[^\w\u0600-\u06FF]+')
 
 
 def load(path=None):

@@ -44,6 +44,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
 from competition_display import display_ar  # noqa: E402
 import carry_mark  # noqa: E402  a carried value says which file it came from and how old its read is
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1431,14 +1433,7 @@ def load(name, default=None):
 
 
 def norm(s):
-    """Compare Arabic spellings without rewriting either one."""
-    if not s:
-        return ''
-    s = re.sub(r'[\u0640\u064B-\u0652\u0670\u06D6-\u06ED]', '', str(s))
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    s = re.sub(r'^(ال)?استاد\s+', '', s)
-    return re.sub(r'\s+', ' ', s).strip().lower()
+    return ar.fold(s, form=None, marks=ar.MARKS_WIDE, keep='all', strip_after=r'^(ال)?استاد\s+')
 
 
 def same_name(a, b):

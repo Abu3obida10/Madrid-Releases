@@ -46,6 +46,8 @@ import unicodedata
 import urllib.error
 import urllib.request
 import score_corrections  # noqa: E402  (local module: one corrections file for every score builder)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 SCORE_CORRECTIONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                  'data', 'score_corrections.json')
@@ -208,10 +210,7 @@ def now_utc():
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub('[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    return re.sub(r'[^\w]+', '', s)
+    return ar.fold(s, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WIDE)
 
 
 def _attrs(s):

@@ -17,6 +17,10 @@ The three rules that make it safe, and why each one exists:
    Champions League is الهلال السوداني, but الهلال in the Saudi league is another club.
 """
 import re
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 AGE_GROUP_MARKERS = ('تحت', 'U17', 'U19', 'U20', 'U21', 'U23')
 
@@ -28,12 +32,7 @@ _FORBIDDEN = (
 
 
 def norm(name):
-    """Fold the spelling differences that are never a different club."""
-    s = (name or '').strip()
-    s = re.sub(r'[\u064B-\u0652\u0640]', '', s)
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    return re.sub(r'\s+', ' ', s).strip()
+    return ar .fold (name ,form =None ,lower =False ,keep ='all')
 
 
 def is_age_group(name):

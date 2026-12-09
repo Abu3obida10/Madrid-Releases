@@ -39,6 +39,9 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import fixture_match  # noqa: E402 - the one comparison every lane uses
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -65,16 +68,9 @@ VERDICT_TTL_H = 6
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKD', s or '')
-    s = re.sub('[\u064b-\u0652\u0670\u0640]', '', s)
-    s = (s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي')
-          .replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي'))
+    s = ar.fold(s, form='NFKD', marks=ar.MARKS + '\u0670', letters=ar.LETTERS_WIDE, keep='all')
     s = re.sub(r'(?<![\w\u0600-\u06ff])ال', '', s)
     s = re.sub(r'(?i)(?<!\w)(fc|sc|cf|ac|club)(?!\w)', ' ', s)
-    # An age-group side is the same club for locating a fixture: 365 writes "إسبانيا تحت 17" where the centre
-    # writes "إسبانيا", and the two extra words push the name under the floor, so the fixture stays unresolved
-    # while the game sits one call away. The proof is unchanged: both names plus the kickoff inside a minute,
-    # and a youth game and a senior game do not start in the same minute.
     s = re.sub(r'(?i)(تحت|u)\s*-?\s*(1[5-9]|2[0-3])(?![0-9])', ' ', s)
     s = re.sub(r'[^\w\u0600-\u06ff ]', ' ', s)
     return re.sub(r'\s+', ' ', s).strip().lower()

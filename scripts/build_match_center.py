@@ -65,6 +65,8 @@ SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 SCORE_BACKFILL = os.path.join(ROOT, 'data', 'score_backfill.json')
 SCORE_CORRECTIONS = os.path.join(ROOT, 'data', 'score_corrections.json')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 sys.path.insert(0, os.path.join(HERE))
 import score_corrections  # noqa: E402  (local module, same directory)
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
@@ -194,11 +196,7 @@ def registry_channel_name(name):
 
 
 def norm_channel(s):
-    """One channel written two ways gets one key: the same normalisation the channel lane merges on."""
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub(r'[\u0640\u064b-\u065f]', '', s)
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    return re.sub(r'\s+', ' ', s)
+    return ar.fold(s, marks=ar.MARKS_FULL, keep='all')
 
 
 # a value that says "we do not know" is not a value: the gate lists these as placeholders and fails them

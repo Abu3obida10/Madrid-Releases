@@ -22,6 +22,10 @@ for the run and only decides how many requests a run makes, never how fast they 
 Usage: prep_commentator_urls.py --center match_center.json [--hours 48] [--budget 900]
 """
 import argparse, datetime as dt, difflib, json, os, re, time, unicodedata, urllib.error, urllib.request
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
@@ -36,10 +40,7 @@ _last_request = [0.0]
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', s or '').strip()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    return re.sub(r'\s+', ' ', s)
+    return ar.fold(s, lower=False, keep='all')
 
 
 def _pace(pause=None, clock=None, sleep=None):

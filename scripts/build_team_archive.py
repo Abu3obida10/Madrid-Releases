@@ -16,6 +16,10 @@ The archive is cumulative - a run adds teams and matches, never drops either.
 Usage: build_team_archive.py --center /tmp/c11.json [--budget 100] [--hours 72]
 """
 import argparse, collections, datetime as dt, difflib, json, os, re, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # noqa: E402
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
@@ -30,12 +34,9 @@ DROP = ('سيدات', 'نساء', 'تحت', 'رديف', 'شباب', '(2)', ' ب'
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', s or '')
-    s = re.sub(r'[\u064B-\u0652\u0670\u0640]', '', s)
-    s = re.sub(r'[أإآٱ]', 'ا', s).replace('ى', 'ي').replace('ة', 'ه')
-    s = re.sub(r'^(ال)', '', s.strip())
-    s = re.sub(r'[^\w\u0600-\u06FF]+', ' ', s)
-    return ' '.join(s.split()).lower()
+    return ar.fold(s, marks=ar.MARKS_LONG, letters=('\u0623\u0625\u0622\u0671\u0649\u0629',
+                                                    '\u0627\u0627\u0627\u0627\u064a\u0647'),
+                   strip_after=r'^(ال)', keep='word', lower='after')
 
 
 def sim(a, b):

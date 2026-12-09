@@ -58,18 +58,13 @@ def get(url, cache_key=None, tries=3, ttl=600):
             time.sleep(2)
 
 def norm(s):
-    if not s:
-        return ""
-    s = s.strip()
-    s = re.sub(r"[\u064B-\u065F\u0670]", "", s)
-    s = re.sub(r"[إأآا]", "ا", s)
-    s = s.replace("ى", "ي").replace("ة", "ه").replace("ؤ", "و").replace("ئ", "ي")
-    s = re.sub(r"[^\w\s]", " ", s)
-    s = re.sub(r"\s+", " ", s).strip().lower()
-    for w in ["نادي", "نادى", "فريق", "الرياضي", "الرياضيه", "fc", "sc", "cf", "club", "ac", "afc", "cd", "sv", "fk", "sk", "if", "bk", "the"]:
-        s = re.sub(r"(?:^|\s)" + re.escape(w) + r"(?=\s|$)", " ", s)
-    s = re.sub(r"\s+", " ", s).strip()
-    if s.startswith("ال") and len(s) > 3:
+    s = ar.fold(s, form=None, marks=ar.MARKS_LONG, letters=ar.LETTERS_WIDE, keep='all')
+    s = re.sub(r'[^\w\s]', ' ', s)
+    for w in ['نادي', 'نادى', 'فريق', 'الرياضي', 'الرياضيه', 'fc', 'sc', 'cf', 'club', 'ac', 'afc', 'cd', 'sv',
+              'fk', 'sk', 'if', 'bk', 'the']:
+        s = re.sub(r'(?:^|\s)' + re.escape(w) + r'(?=\s|$)', ' ', s)
+    s = re.sub(r'\s+', ' ', s).strip()
+    if s.startswith('ال') and len(s) > 3:
         s = s[2:]
     return s.strip()
 
@@ -488,6 +483,10 @@ json.dump(ever, open(EVER_PATH, 'w'), ensure_ascii=False, indent=1)
 # looks at. A step that falls over when it is forgotten is a defect, not a note, so the build applies it itself and
 # a caller cannot produce a dataset without it. The overlay is idempotent: it only fills a side that is empty.
 import ss_overlay
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 _ov = ss_overlay.main()
 if _ov:
     raise SystemExit('ss_overlay returned %r: the dataset is not complete without it' % (_ov,))

@@ -22,6 +22,9 @@ import re
 import unicodedata
 
 import club_alias_365  # noqa: E402  (documented pairs: evidence confirms, similarity only proposes)
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 NAME_MIN = 0.85            # both club names must reach this against the listing's names
 NAME_MARGIN = 0.08         # and beat the runner-up by this much, or the competition decides
@@ -41,15 +44,8 @@ TIE_UNRESOLVED = 'tie_unresolved'
 
 
 def norm(s):
-    """The comparison form of a name: folded letters, no diacritics, no punctuation. Never written to a file."""
-    s = unicodedata.normalize('NFKC', str(s or ''))
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = re.sub(r'[أإآ]', 'ا', s)
-    s = s.replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
-    # An age-group side is the same club for locating a fixture: 365 writes «إسبانيا تحت 17» where the centre
-    # writes «إسبانيا», and the extra words push the name under the floor while the game sits one call away.
-    s = re.sub(r'(?i)(تحت|u)\s*-?\s*(1[5-9]|2[0-3])(?![0-9])', ' ', s)
-    return re.sub(r'[^\w]+', '', s).lower()
+    return ar.fold(s, letters=ar.LETTERS_WIDE, lower='after',
+                   strip=r'(?i)(تحت|u)\s*-?\s*(1[5-9]|2[0-3])(?![0-9])')
 
 
 def name_tokens(s):

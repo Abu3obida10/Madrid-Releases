@@ -28,6 +28,9 @@ from build_broadcasts import short_source
 import os
 import sys
 import unicodedata
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILL = os.path.join(ROOT, 'data', 'channel_fill.json')
@@ -48,9 +51,7 @@ def registry_ids():
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    return ' '.join(s.split())
+    return ar.fold(s, marks='', tatweel=False, keep='all')
 
 
 FAMILY_VERIFICATIONS = ('blanket_single_family', 'blanket_two_families', 'per_match_single_family',

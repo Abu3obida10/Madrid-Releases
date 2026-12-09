@@ -14,6 +14,9 @@ import json
 import os
 import re
 import unicodedata
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -27,11 +30,7 @@ _WRITTEN = ('_renamed_from', '_provenance', '_notes')
 
 
 def norm(s):
-    """The folding the channel lane merges on: one name written two ways gets one key."""
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub(r'[\u0640\u064b-\u065f]', '', s)
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    return re.sub(r'\s+', ' ', s)
+    return ar.fold(s, marks=ar.MARKS_FULL, keep='all')
 
 
 def load(path=None):

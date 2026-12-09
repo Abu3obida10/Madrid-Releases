@@ -109,6 +109,7 @@ jobs:
         scripts/lane_guard.py  # a library, not a script: live_from_lane.publish_lane applies it to every row before a write, and running it bare only proves it imports
         scripts/push_guard.py  # takes a snapshot or a verify argument; nothing calls it today - P1: the publish path
         scripts/check_lane_steps.py  # reads data/lane_steps/ written by one run of refresh-channels-30.yml, which calls it as its last step; here it would judge the previous run's records
+        scripts/name_spelling_guard.py  # a diagnostic, not a gate: it reports the ids that print one name two ways, and today it exits 1 on five real defects (see the report). Turn it into a lane step once those five are settled
         scripts/check_git_revision.py  # a build-time check, not a repo guard: it reads launcher/build/generated/source/buildConfig/release/BuildConfig.java and needs a built tree. scripts/release_build.sh runs it before anything is signed, and nothing in this lane builds an apk
     steps:
       - uses: actions/checkout@v4

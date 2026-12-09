@@ -39,6 +39,9 @@ import urllib.request
 
 import name_corrections  # the Arabic name table, one owner for every lane that prints a name
 import team_names  # one name per team id, decided once
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -67,11 +70,7 @@ def load(name, default=None):
 
 
 def norm(s):
-    s = (s or '').strip()
-    s = re.sub(r'[\u064B-\u0652\u0640]', '', s)
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    return re.sub(r'\s+', ' ', s).strip()
+    return ar.fold(s, form=None, lower=False, keep='all')
 
 
 def rows_of(comp):

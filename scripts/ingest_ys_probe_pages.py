@@ -17,6 +17,8 @@ import json
 import os
 import re
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_PAGES = 'data/ys_probe_pages.json'
@@ -42,12 +44,7 @@ def rows_of(path):
 
 
 def norm_ar(s):
-    if not s:
-        return ''
-    s = re.sub(r'[\u0640\u064B-\u0652\u0670\u06D6-\u06ED]', '', str(s))
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    return re.sub(r'\s+', ' ', s).strip()
+    return ar.fold(s, form=None, marks=ar.MARKS_WIDE, lower=False, keep='all')
 
 
 def key_latin(name):

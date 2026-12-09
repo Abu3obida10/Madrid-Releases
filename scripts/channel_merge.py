@@ -21,6 +21,8 @@ import feed_stamp
 import os
 import sys
 import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,11 +43,7 @@ def now():
 
 
 def norm(s):
-    import re
-    s = (s or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+    return ar.fold(s, form=None, keep=r'[^0-9a-z\u0600-\u06ff]+')
 
 
 def channel_ids():
@@ -73,13 +71,7 @@ def registry_channels():
 
 
 def _rid(nm):
-    """Normalised name for id matching: keeps spaces out, folds the Arabic letter variants."""
-    import re
-    s = (nm or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+    return ar .fold (nm ,form =None ,keep =r'[^0-9a-z\u0600-\u06ff]+')
 
 
 # A label that names a broadcaster's platform, not one channel: {folded label: id prefix}, plus the state to

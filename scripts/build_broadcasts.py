@@ -22,6 +22,9 @@ import re
 import sys
 
 import name_match
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MC = os.path.join(ROOT_DIR, 'match_channels.json')
@@ -54,11 +57,7 @@ def is_arabic(s):
 
 
 def norm(s):
-    s = (s or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي')
-    s = re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
-    return s
+    return ar.fold(s, form=None, letters=ar.LETTERS_NO_TA, keep=r'[^0-9a-z\u0600-\u06ff]+')
 
 
 def short_source(v):

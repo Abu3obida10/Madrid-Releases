@@ -47,6 +47,8 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 from feed_stamp import code_sha  # noqa: E402  (one definition of which code wrote a file)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 OUT = os.path.join(ROOT, 'news.json')
 REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
@@ -783,10 +785,7 @@ def clean(html):
 
 
 def norm(s):
-    s = (s or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+    return ar.fold(s, form=None, keep=r'[^0-9a-z\u0600-\u06ff]+')
 
 
 # Owner 2026-12-07 (parent): the bar shows Arabic, and a hashtag inside an Arabic sentence is still Latin on
@@ -1223,21 +1222,11 @@ def label_body_kind(items, articles=None):
 
 
 def norm_title(t):
-    """A headline reduced to what two desks can agree on: no hamza forms, no diacritics, no brackets, digits unified.
-
-    Owner 2026-12-09 (parent): «المطابقة على العنوان بالظبط، بعد تطبيع بسيط». Nothing here rewrites a word. The
-    only things removed are the marks that differ between a sitemap and a mirror for the same headline: alef
-    written four ways, a final ya, tatweel, tashkeel, Arabic-Indic digits, and the punctuation a headline carries
-    for layout. Measured on the 89 mirror rows: every one of the 24 single matches had a raw title that differed
-    only in those marks, and no match paired two different headlines.
-    """
-    t = t or ''
-    t = re.sub(r'[\u064b-\u065f\u0670\u0640]', '', t)
-    t = t.translate(str.maketrans('\u0623\u0625\u0622\u0671', '\u0627\u0627\u0627\u0627')).replace('\u0649', '\u064a')
-    t = re.sub(r'[\u0660-\u0669]', lambda m: str(ord(m.group(0)) - 0x660), t)
-    t = re.sub(r'[\u06f0-\u06f9]', lambda m: str(ord(m.group(0)) - 0x6f0), t)
-    t = re.sub(r'[\u00ab\u00bb()\[\]{}"\'\u201c\u201d\u2018\u2019.,:;\-\u2013\u2014!?\u061f|/\\]', ' ', t)
-    return re.sub(r'\s+', ' ', t).strip()
+    t =ar .fold (t ,form =None ,marks =ar .MARKS_LONG ,letters =('\u0623\u0625\u0622\u0671\u0649',
+    '\u0627\u0627\u0627\u0627\u064a'),
+    lower =False ,digits ='ascii',keep ='all')
+    t =re .sub (r'[\u00ab\u00bb()\[\]{}"\'\u201c\u201d\u2018\u2019.,:;\-\u2013\u2014!?\u061f|/\\]+',' ',t )
+    return re .sub (r'\s+',' ',t ).strip ()
 
 
 def sitemap_titles(desk, fetch=None):
@@ -1897,12 +1886,7 @@ def graphic_players_by_name(image_path, names_ar, workdir=None):
 
 
 def _name_key(name):
-    """A name with its spaces and its interchangeable letters levelled, so two spellings can be compared.
-
-    Owner 2026-12-08 (parent): «وحّد المسافات قبل المقارنة، وقارن بالحروف العربية المتشابهة».
-    """
-    s = re.sub(r'\s+', ' ', (name or '').strip())
-    return s.translate(_AR_LETTERS)
+    return ar .fold (name ,form =None ,marks ='',tatweel =False ,lower =False ,keep ='all')
 
 
 def _merge_lineup(primary, secondary, tol_y=24, tol_x=90):
@@ -1953,14 +1937,9 @@ TEAM_CANON = None
 
 
 def _fold_ar(s):
-    """Arabic folded to its letters: hamza and madda are alef, ة is ه, ى is ي, the diacritics are dropped."""
-    s = unicodedata.normalize('NFKD', s or '')
-    s = ''.join(c for c in s if not unicodedata.combining(c))
-    s = s.replace('\u0640', '')
-    s = re.sub('[أإآٱ]', 'ا', s)
-    s = re.sub('[ىئ]', 'ي', s)
-    s = s.replace('ؤ', 'و').replace('ة', 'ه')
-    return re.sub(r'\s+', ' ', s).strip()
+    return ar.fold(s, form='NFKD', marks='', combining=True, lower=False,
+                   letters=('\u0623\u0625\u0622\u0671\u0649\u0626\u0624\u0629',
+                            '\u0627\u0627\u0627\u0627\u064a\u064a\u0648\u0647'), keep='all')
 
 
 def load_team_canon(path=None):

@@ -26,11 +26,19 @@ import unicodedata
 import urllib.parse
 import urllib.request
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, 'match_table.json')
 LMAP = os.path.join(ROOT, 'league_table_map.json')
 TMAP = os.path.join(ROOT, 'team_name_map.json')
+# One name per team id, decided once (scripts/team_names.py owns the rule and data/team_names.json the decision).
+# Owner 2026-12-09 (parent): 365 prints the same club two ways in two competitions - البنك الأهلي in one table and
+# البنك الاهلي in another, بترول أسيوط / بترول اسيوط - and this builder printed whatever the competition said, so
+# one id carried two names in one file and nothing compared them. The decision exists; this reads it.
+NAMES = os.path.join(ROOT, 'data', 'team_names.json')
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 INDEX = 'https://webws.365scores.com/web/competitions/?' + P
@@ -47,11 +55,8 @@ def get(url):
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', s or '')
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    s = re.sub(r'\b(الدوري|دوري|كأس|بطولة|المحترفين|المحترفة|الممتاز|الممتازة)\b', ' ', s)
-    return re.sub(r'[^\w]+', '', s.lower())
+    return ar.fold(s, letters=ar.LETTERS_WIDE,
+                   strip_after=r'\b(الدوري|دوري|كأس|بطولة|المحترفين|المحترفة|الممتاز|الممتازة)\b')
 
 
 def num(v):
@@ -204,6 +209,13 @@ def main():
     if '--audit' in sys.argv:
         return audit(doc)
     lmap = json.load(open(LMAP, encoding='utf-8'))
+    decided = {}
+    try:
+        for t in (json.load(open(NAMES, encoding='utf-8')) or {}).get('teams') or []:
+            if t.get('id') and t.get('name'):
+                decided[str(t['id'])] = t['name']
+    except (OSError, ValueError):
+        decided = {}
     tmap = json.load(open(TMAP, encoding='utf-8'))
     by_league = {t['league_id']: t for t in doc['tables']}
     names = {k: v.get('team_id') for k, v in (tmap.get('resolved') or {}).items()}
@@ -281,6 +293,10 @@ def main():
                               'away_drawn', 'away_lost', 'away_goals_for', 'away_goals_against'):
                         if prev.get(k) is not None:
                             row[k] = prev[k]
+            want = decided.get(str(row.get('ys_team_id') or ''))
+            if want and want != row.get('name_ar'):
+                row['name_ar_from_source'] = row.get('name_ar')
+                row['name_ar'] = want
             new_rows.append(row)
         new_rows.sort(key=lambda x: (x.get('rank') if isinstance(x.get('rank'), int) else 999))
         dropped = (old or {}).get('dropped_no_arabic') or 0

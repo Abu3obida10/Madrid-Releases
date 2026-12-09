@@ -4,13 +4,16 @@ Join: same Cairo date, kickoff within 5 min, and both club names match after nor
 skeleton (vowel letters dropped, ج=غ, ق=ك, doubled letters collapsed) ratio >= 0.75 on BOTH sides.
 Every pair that merges only after normalising is logged to out/dedupe_log.json."""
 import json, re, difflib, datetime as dt
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 P='out/schedule_merge_dec4_7.json'
 def base(s):
-    s=re.sub(r'[\u064B-\u0652\u0640]','',s or '')
-    for a,b in [('أ','ا'),('إ','ا'),('آ','ا'),('ٱ','ا'),('ة','ه'),('ى','ي')]: s=s.replace(a,b)
-    s=re.sub(r'[^\w\u0600-\u06FF ]',' ',s)
-    s=re.sub(r'\s+',' ',s).strip().lower()
-    return ' '.join(w[2:] if w.startswith('ال') and len(w)>4 else w for w in s.split())
+    s = ar.fold(s, form=None, letters=('\u0623\u0625\u0622\u0671\u0649\u0629',
+                                         '\u0627\u0627\u0627\u0627\u064a\u0647'), keep='word',
+                   lower='after')
+    return ' '.join(w[2:] if w.startswith('ال') and len(w) > 4 else w for w in s.split())
 def skel(s):
     s=base(s)
     s=re.sub(r'[اويء]','',s).replace('غ','ج').replace('ق','ك')

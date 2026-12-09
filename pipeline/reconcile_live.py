@@ -8,20 +8,17 @@ Writes out/live_recon.json (consumed by kickmap.py).
 import json, re, difflib, datetime as dt
 
 import window
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 WIN = window.win()
 
 
 def norm(s):
-    s = (s or '').strip()
-    s = re.sub(r'[\u064B-\u0652]', '', s)
-    for a, b in [('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه'), ('ـ', '')]:
-        s = s.replace(a, b)
-    s = re.sub(r'\b(نادي|فريق)\b', ' ', s)
-    s = re.sub(r'[^\w\u0600-\u06FF ]', ' ', s)
-    s = re.sub(r'\bتحت\s*17\b', ' ', s)
-    s = re.sub(r'\bتحت\s*20\b', ' ', s)
-    s = re.sub(r'\bتحت\s*23\b', ' ', s)
-    return re.sub(r'\s+', ' ', s).strip().lower()
+    s = ar.fold(s, form=None, keep='all', lower='after',
+                   strip_after=r'\b(نادي|فريق|تحت\s*17|تحت\s*20|تحت\s*23)\b')
+    return re.sub(r'\s+', ' ', re.sub(r'[^\w\u0600-\u06FF]+', ' ', s)).strip()
 
 
 def sim(a, b):

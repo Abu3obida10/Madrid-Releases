@@ -11,6 +11,10 @@ printed in the MISSING list for the report, never a generic badge.
 import json, re, os, time
 from datetime import datetime, timezone
 import urllib.request, urllib.parse
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
@@ -175,9 +179,7 @@ json.dump(nologo, open(NOLOGO, 'w'))
 # 5. crests_map.json fallback (football-logos.cc): merge by normalized Arabic name -
 # fill gaps on an existing ys row, add a new row only for teams we have no ys id for.
 def norm_ar(s):
-    s = re.sub(r'[\u064b-\u0652\u0670\u0640]', '', (s or '').lower())
-    s = re.sub(r'\s+', '', s)
-    return s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+    return ar.fold(s, form=None, marks=ar.MARKS_LONG, keep=r'\s+')
 extra = []
 try:
     cm = json.load(open('/downloads/crests_map.json'))

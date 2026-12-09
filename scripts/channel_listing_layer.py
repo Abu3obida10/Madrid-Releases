@@ -51,6 +51,9 @@ import urllib.request
 
 import commentator_lane  # noqa: E402  (one owner for a commentator, and the lane that named it)
 import fixture_match  # noqa: E402  (one owner for a match's identity, and the lane that named it)
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -176,12 +179,8 @@ def row_kickoff(row, site_offset=SITE_UTC_OFFSET):
 # ---------------------------------------------------------------- identity
 
 def norm(s):
-    """Comparable team name: no harakat/tatweel, unified alef/ya/ta-marbuta, no club noise."""
-    s = unicodedata.normalize('NFKC', s or '')
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    s = re.sub(r'\b(سبور|الرياضي|نادي|فريق|كلوب|sc|fc)\b', '', s, flags=re.I)
-    return re.sub(r'[^\w]+', '', s.lower())
+    return ar.fold(s, letters=ar.LETTERS_WIDE,
+                   strip_after=r'\b(سبور|الرياضي|نادي|فريق|كلوب|sc|fc)\b')
 
 
 def name_score(names, target):
@@ -361,15 +360,7 @@ def registry_index():
 
 
 def _exact_key(name):
-    """A name folded only as far as spelling: case, tatweel, diacritics and the Arabic letter variants.
-
-    This is the key for a name the registry already carries word for word, which is how «تطبيق ثمانية» reaches the
-    app's own row without the lossy fold that exists to compare names.
-    """
-    t = unicodedata.normalize('NFKC', name or '').strip().lower()
-    t = re.sub(r'[\u064b-\u0652\u0640]', '', t)
-    t = t.translate(str.maketrans('أإآىةؤئ٠١٢٣٤٥٦٧٨٩', 'ااايهوي0123456789'))
-    return re.sub(r'\s+', ' ', t).strip()
+    return ar .fold (name ,letters =ar .LETTERS_WIDE ,digits ='arabic',keep ='all')
 
 
 def exact_index():

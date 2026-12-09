@@ -35,6 +35,9 @@ import unicodedata
 import difflib
 
 import carry_mark  # a carried name says which file it came from and how old its read is
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -98,11 +101,7 @@ def athlete_id(rec):
 
 
 def norm_ar(s):
-    s = unicodedata.normalize('NFKC', s or '')
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    s = re.sub(r'^(ال)', '', s)
-    return re.sub(r'[^\w]+', '', s.lower())
+    return ar.fold(s, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WIDE, strip_after=r'^(ال)')
 
 
 def club_ok(a, b):

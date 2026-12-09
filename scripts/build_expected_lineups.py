@@ -35,6 +35,8 @@ import formation_pitch  # noqa: E402
 import lineup_carry  # noqa: E402  a resolved match keeps its game id
 import listing_ttl  # noqa: E402  how long a day's listing may be reused
 import unmapped_coverage  # noqa: E402  why a fixture is unmapped: name, kickoff, or coverage
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 GAME = 'https://webws.365scores.com/web/game/?' + b365.C365 + '&gameId=%s'
 SCHEMA = 'expected-lineups/1'
@@ -200,9 +202,8 @@ TASHKEEL = dict.fromkeys(range(0x064B, 0x0653))
 
 
 def fold(s):
-    """The comparison form of a name. Never written to a file."""
-    t = str(s or '').translate(FOLD).translate(TASHKEEL)
-    t = t.replace('\u0640', '')
+    t = ar.fold(s, form=None, marks=ar.MARKS, keep='all', lower=False,            letters=('\u06a9\u06af\u0686\u067e\u0698\u0623\u0625\u0622\u0629\u0649\u0626\u0624',
+                         '\u0643\u0643\u062c\u0628\u0632\u0627\u0627\u0627\u0647\u064a\u064a\u0648'))
     return ' '.join(t.split())
 
 

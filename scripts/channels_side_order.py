@@ -30,6 +30,9 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import match_identity as M  # noqa: E402  the one key formula
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAYS_TOLERANCE = 3
 
@@ -98,6 +101,31 @@ def key_names_pair(key, pair):
         else:
             return False
     return sorted(ids) == sorted(str(x) for x in pair)
+
+
+def key_from_canon(row):
+    """The match key this row's own canon derives, or None when the canon cannot name one.
+
+    Owner 2026-12-09 (parent): the key was copied from the centre whenever the two sides already agreed, and a
+    copy is not a derivation - five rows shipped `2027-01-08|NA|ys:102049|ys:101745` while their own canon said
+    `2027-01-08T17:00:00`: the centre had no kickoff for those fixtures and the copy threw away the one the
+    channels row knew. A key is what the row's canon says, formatted by match_identity, never a string taken
+    from another file. The canon is `time|home|away`: a real time gives the dated key, no time gives the
+    postponed shape, and anything else (no ids, a time that is not a time) derives nothing and is reported.
+    """
+    parts = str(row.get('canon') or '').split('|')
+    if len(parts) != 3:
+        return None
+    stamp, home, away = parts
+    if not all(p.startswith('ys:') and p[3:].isdigit() for p in (home, away)):
+        return None
+    if not stamp or stamp == 'NA':
+        return M.postponed_key({'status': row.get('status'),
+                                'home_team_id': home[3:], 'away_team_id': away[3:]})
+    stamp = M.canon_time(stamp)
+    if not stamp:
+        return None
+    return M.match_key(stamp[:10], stamp[11:16], home, away)
 
 
 def swap_sides(row):
@@ -271,12 +299,22 @@ def reconcile(row, idx, state_counts=None, by_key=None):
         centre_key = centre.get('match_key')
         current = row.get('match_key')
         if centre_key and centre_key != current and key_names_pair(centre_key, pair):
-            legacy = row.setdefault('legacy_keys', [])
-            if current and current not in legacy:
-                legacy.append(current)
-            row['match_key'] = centre_key
-            row['key_aligned_from_centre'] = centre_key
-            return 'key_aligned', centre_key
+            derived = key_from_canon(row)
+            if derived and derived == centre_key:
+                # the row's own canon already says this key: it is the row's, not the centre's copy of it
+                legacy = row.setdefault('legacy_keys', [])
+                if current and current not in legacy:
+                    legacy.append(current)
+                row['match_key'] = derived
+                row.pop('key_aligned_from_centre', None)
+                return 'key_derived', centre_key
+            if derived:
+                # the centre's key contradicts the canon this row carries (a kickoff the centre does not have,
+                # or a date it has not corrected). Keep the derived key and show the disagreement.
+                row['key_conflict_from_centre'] = centre_key
+                return 'key_conflict', centre_key
+            row['key_unchecked_from_centre'] = centre_key
+            return 'key_unchecked', centre_key
         return 'already_agrees', centre_key
     old_key = row.get('match_key')
     row['sides_from_key'] = old_key

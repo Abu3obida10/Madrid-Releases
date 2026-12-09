@@ -19,6 +19,8 @@ import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feed_stamp  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REG = os.path.join(ROOT, 'channels_frequencies.json')
@@ -28,12 +30,7 @@ _DIACRITICS = dict.fromkeys(range(0x064B, 0x0653))
 
 
 def norm(s):
-    """Lowercase, drop diacritics and punctuation, unify the Arabic letters that are written several ways."""
-    s = unicodedata.normalize('NFKC', str(s or '')).lower().translate(_DIACRITICS)
-    s = s.replace('\u0640', '')
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ئ', 'ي'), ('ؤ', 'و'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+    return ar.fold(s, letters=ar.LETTERS_WIDE, keep=r'[^0-9a-z\u0600-\u06ff]+')
 
 
 def index_registry(path=REG):

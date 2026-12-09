@@ -23,6 +23,9 @@ import sys
 import time
 import unicodedata
 import urllib.request
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,13 +61,7 @@ PINNED = [
 
 
 def norm(s):
-    if not s:
-        return ''
-    s = unicodedata.normalize('NFKC', str(s))
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = re.sub(r'[أإآ]', 'ا', s)
-    s = s.replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
-    return re.sub(r'[^\w]+', '', s).lower()
+    return ar.fold(s, letters=ar.LETTERS_WIDE, lower='after')
 
 
 def get(url):

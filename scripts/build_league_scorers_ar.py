@@ -23,6 +23,9 @@ import time
 import unicodedata
 import urllib.parse
 import urllib.request
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,23 +50,13 @@ def get(url):
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', s or '')
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    s = re.sub(r'\b(الدوري|دوري|كأس|بطولة|المحترفين|المحترفة|الممتاز|الممتازة)\b', ' ', s)
-    # 2026-12-06: "الدوري السعودي للمحترفين" attaches the lam, so the word-boundary rule above leaves
-    # "للمحترفين" inside the key and the name never matches 365's "الدوري السعودي".
-    s = s.replace('للمحترفين', ' ').replace('للمحترفة', ' ').replace('للممتاز', ' ')
-    return re.sub(r'[^\w]+', '', s.lower())
+    return ar.fold(s, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WIDE,
+                   strip_after=r'\b(الدوري|دوري|كأس|بطولة|المحترفين|المحترفة|الممتاز|الممتازة)\b'
+                              r'|للمحترفين|للمحترفة|للممتاز')
 
 
 def loose(s):
-    """Two Arabic spellings compared without hamza, tashkeel or alef/ya/ta-marbuta form - the difference
-    between our copy of a name and 365's, never a different person. Words are kept, unlike norm()."""
-    s = unicodedata.normalize('NFKC', s or '')
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآٱىةؤئ', 'اااايهوي'))
-    return re.sub(r'[^\w]+', '', s.lower())
+    return ar.fold(s, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WASLA)
 
 
 def load_teams():

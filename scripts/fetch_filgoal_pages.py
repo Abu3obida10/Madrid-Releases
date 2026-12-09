@@ -22,6 +22,9 @@ import re
 import sys
 import time
 import urllib.request
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -71,15 +74,7 @@ def aux_datetime(text):
 
 
 def norm(s):
-    if not s:
-        return ''
-    s = re.sub(r'[\u0640\u064B-\u0652]', '', str(s))
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    # the Egyptian abbreviation for the Suez clubs: filgoal prints "م. السويس بتروجت", we hold
-    # "السويس بتروجيت". A token-level "م." carries no name, so it is dropped on both sides.
-    s = re.sub(r'(^|\s)م\.\s*', r'\1', s)
-    return re.sub(r'\s+', ' ', s).strip().lower()
+    return ar.fold(s, form=None, strip=r'(^|\s)م\.\s*', keep='all')
 
 
 def name_in_text(name, text):

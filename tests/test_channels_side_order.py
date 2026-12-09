@@ -319,7 +319,42 @@ class KeyShapeFollowsTheCentre(unittest.TestCase):
         self.assertEqual(row['match_key'], 'postponed|ys:7866|ys:207873')
         self.assertIn('2026-12-08|NA|had607ef5|h7070a0d7', row['legacy_keys'])
         self.assertIn('2026-12-05|NA|had607ef5|h7070a0d7', row['legacy_keys'])
-        self.assertEqual(report['counts'].get('key_aligned'), 1)
+        # the canon `|ys:7866|ys:207873` derives the postponed shape on its own: the key is the row's, not a copy
+        self.assertEqual(report['counts'].get('key_derived'), 1)
+        self.assertNotIn('key_aligned_from_centre', row)
+
+    def test_a_key_is_derived_from_the_canon_and_a_centre_that_lacks_the_kickoff_does_not_erase_it(self):
+        """Owner 2026-12-09 (parent): five rows shipped `|NA|` because the key was copied from the centre.
+
+        The channels row knew the kickoff (canon `2027-01-08T17:00:00`); the centre had none for that fixture,
+        so its key said NA. Copying it threw the kickoff away. The row keeps its own key and the disagreement
+        is written down instead.
+        """
+        channels = {'matches': [{'date': '2027-01-08', 'status': 'not_started',
+                                 'match_key': '2027-01-08|17:00|ys:102049|ys:101745',
+                                 'canon': '2027-01-08T17:00:00|ys:102049|ys:101745',
+                                 'legacy_keys': ['2027-01-08|17:00|ys:102049|ys:101745']}]}
+        centre = [{'match_key': '2027-01-08|NA|ys:102049|ys:101745', 'date': '2027-01-08',
+                   'home_team_id': 102049, 'away_team_id': 101745, 'kickoff_utc': None,
+                   'status': 'not_started'}]
+        report = S.run(channels, centre, set())
+        row = channels['matches'][0]
+        self.assertEqual(row['match_key'], '2027-01-08|17:00|ys:102049|ys:101745')
+        self.assertEqual(row['key_conflict_from_centre'], '2027-01-08|NA|ys:102049|ys:101745')
+        self.assertNotIn('key_aligned_from_centre', row)
+        self.assertEqual(report['counts'].get('key_conflict'), 1)
+
+    def test_a_canon_that_names_no_key_leaves_the_centre_key_alone_and_says_so(self):
+        channels = {'matches': [{'date': '2027-01-08', 'status': 'not_started',
+                                 'match_key': '2027-01-08|17:00|ys:102049|ys:101745', 'canon': None}]}
+        centre = [{'match_key': '2027-01-08|NA|ys:102049|ys:101745', 'date': '2027-01-08',
+                   'home_team_id': 102049, 'away_team_id': 101745, 'status': 'not_started'}]
+        report = S.run(channels, centre, set())
+        row = channels['matches'][0]
+        self.assertEqual(row['match_key'], '2027-01-08|17:00|ys:102049|ys:101745')
+        self.assertEqual(row['key_unchecked_from_centre'], '2027-01-08|NA|ys:102049|ys:101745')
+        self.assertNotIn('key_aligned_from_centre', row)
+        self.assertEqual(report['counts'].get('key_unchecked'), 1)
 
     def test_a_centre_key_naming_another_pair_is_not_adopted(self):
         channels = {'matches': [{'date': '2026-12-08', 'match_key': '2026-12-08|NA|had607ef5|h7070a0d7',

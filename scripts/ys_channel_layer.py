@@ -35,6 +35,9 @@ import urllib.parse
 import urllib.request
 
 import commentator_lane  # noqa: E402  (one owner for a commentator, and the lane that named it)
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -236,17 +239,11 @@ def extract(page):
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', s or '')
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    s = re.sub(r'\b(سبور|الرياضي|نادي|فريق|كلوب|sc|fc)\b', '', s, flags=re.I)
-    # 2026-12-06 08:17Z (main): three ysscores spellings differ from the published name by one letter or an
-    # extra ي, so those rows could only ever join through the name-similarity fallback. Folded here, on BOTH
-    # sides of every comparison, so they join by key like everything else and the fallback stays the exception.
+    s = ar.fold(s, letters=ar.LETTERS_WIDE,
+                strip_after=r'\b(سبور|الرياضي|نادي|فريق|كلوب|sc|fc)\b')
     s = re.sub('هيرنفين', 'هيرينفين', s)
     s = re.sub('كولمب(?!ي)', 'كولمبي', s)
-    s = re.sub('حوريا', 'هوريا', s)
-    return re.sub(r'[^\w]+', '', s.lower())
+    return re.sub('حوريا', 'هوريا', s)
 
 
 MONTHS_EN = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
@@ -700,12 +697,7 @@ def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
 
 
 def _reg_key(nm):
-    """A channel name folded for exact matching: no spaces, no punctuation, Arabic letter variants folded."""
-    s = (nm or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+    return ar .fold (nm ,form =None ,keep =r'[^0-9a-z\u0600-\u06ff]+')
 
 
 _REG_IDS = None

@@ -18,6 +18,8 @@ Usage: build_match_events.py [--hours-back 48] [--hours-ahead 0] [--limit N] [--
 """
 import argparse, datetime as dt, difflib, json, os, re, sys, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -57,14 +59,9 @@ def call(path, **params):
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', (s or '')).strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    # 365 prints Iranian clubs with Persian letters (تراکتورسازي); the centre uses Arabic ones.
-    s = s.replace('\u06a9', 'ك').replace('\u06cc', 'ي')
-    s = s.replace('\u0621', '').replace('.', '')
-    s = re.sub(r'\s+', ' ', s)
-    return s
+    s = ar.fold(s, letters=('\u0623\u0625\u0622\u0649\u0629\u06a9\u06cc',
+                             '\u0627\u0627\u0627\u064a\u0647\u0643\u064a'), keep='all')
+    return s.replace('ء', '').replace('.', '')
 
 
 def similar(a, b):

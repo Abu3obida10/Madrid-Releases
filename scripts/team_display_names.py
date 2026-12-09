@@ -20,6 +20,9 @@ import json
 import os
 import re
 import unicodedata
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -56,11 +59,7 @@ SIDES = (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar'),
 
 
 def fold(s):
-    """The comparison form: the same folds the two name tables use, so a spelling difference is not a collision."""
-    s = unicodedata.normalize('NFKC', s or '').strip()
-    s = re.sub(r'[\u0640\u064b-\u065f]', '', s)
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    return re.sub(r'\s+', ' ', s)
+    return ar.fold(s, marks=ar.MARKS_FULL, lower=False, keep='all')
 
 
 def bare(tid):

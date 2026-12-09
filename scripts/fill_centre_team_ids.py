@@ -13,6 +13,9 @@ import os
 import re
 import sys
 import unicodedata
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -25,9 +28,7 @@ CH = os.path.join(ROOT, 'match_channels.json')
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s).translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    return re.sub(r'[^\w]+', '', s)
+    return ar.fold(s, letters=ar.LETTERS_WIDE)
 
 
 def build_index(rows):

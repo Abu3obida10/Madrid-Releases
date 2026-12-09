@@ -8,6 +8,10 @@ and kickoff_map.json / match_channels.json / match_live.json spellings joined to
 Evidence for competition -> table: matches whose two team ids sit in the same table (>= 2 matches, all pointing to the same single table).
 """
 import collections, datetime as dt, json, os, re, sys
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 
@@ -17,10 +21,7 @@ def load(n):
 
 
 def norm(s):
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s or '')
-    s = s.translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    s = re.sub(r'^(نادي|فريق)\s+', '', s.strip())
-    return re.sub(r'[^\w]+', '', s.lower())
+    return ar.fold(s, form=None, letters=ar.LETTERS_WIDE, strip=r'^(نادي|فريق)\s+')
 
 
 # Owner 2026-12-09 (parent): a vote can be the only evidence and still be the wrong table. الرابطة المحترفة الجزائرية

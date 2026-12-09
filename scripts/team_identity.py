@@ -17,12 +17,14 @@ someone remembering which clubs share a name.
 """
 import re
 import unicodedata
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 
 def norm(s):
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s).translate(str.maketrans('أإآىةؤئ', 'ااايهوي'))
-    return re.sub(r'[^\w]+', '', s)
+    return ar.fold(s, letters=ar.LETTERS_WIDE)
 
 
 def similar_name(a, b):

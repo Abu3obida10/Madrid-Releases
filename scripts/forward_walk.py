@@ -35,6 +35,10 @@ import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 USER_AGENT = 'MadridTV-personal-app/1.0 (fixture walk; one request per page; contact via the app owner)'
@@ -50,12 +54,7 @@ REQUEST_PAUSE = 1.0  # seconds between site requests; this walk is a guest on so
 
 
 def norm(s: str) -> str:
-    """Arabic-insensitive comparison form: no diacritics, no tatweel, unified hamza/ya/ta-marbuta, no spaces."""
-    s = s or ''
-    s = re.sub(r'[\u064B-\u0652\u0640]', '', s)
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ٱ', 'ا'), ('ئ', 'ي'), ('ؤ', 'و'), ('ى', 'ي'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    return re.sub(r'[^\w]', '', s)
+    return ar.fold(s, form=None, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WASLA, lower=False)
 
 
 def name_matches(row_name: str, page_name: str) -> tuple[bool, str]:

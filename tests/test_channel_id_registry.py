@@ -10,6 +10,9 @@ import json
 import os
 import re
 import unittest
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
@@ -17,11 +20,7 @@ REGISTRY = os.path.join(ROOT, 'channels_frequencies.json')
 
 
 def norm(name):
-    s = (name or '').strip().lower()
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه')):
-        s = s.replace(a, b)
-    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', s)
+    return ar .fold (name ,form =None ,keep =r'[^0-9a-z\u0600-\u06ff]+')
 
 
 class ChannelIdRegistry(unittest.TestCase):

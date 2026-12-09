@@ -30,6 +30,9 @@ import json
 import os
 import re
 import unicodedata
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -45,11 +48,7 @@ METHODS = ('majority', 'orthography', 'longer', 'category', 'source', 'centre')
 
 
 def fold(s):
-    """The comparison form: the same folds the channel lane merges on, plus the spaces inside the name."""
-    s = unicodedata.normalize('NFKC', s or '').strip().lower()
-    s = re.sub(r'[\u0640\u064b-\u065f]', '', s)
-    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-    return re.sub(r'\s+', '', s)
+    return ar.fold(s, marks=ar.MARKS_FULL, keep=r'\s+')
 
 
 def _marked(s):

@@ -22,6 +22,9 @@ import difflib
 import json
 import os
 import re
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 _DIAC = re.compile('[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]')
 _MAP = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ى': 'ي', 'ئ': 'ي', 'ؤ': 'و', 'ة': 'ه'})
@@ -33,12 +36,10 @@ EVIDENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lineup_alia
 
 
 def norm(name):
-    """Letters only, with the Arabic spelling variants folded, so a name is compared to a name."""
-    s = _DIAC.sub('', str(name or ''))
-    s = s.translate(_MAP)
-    s = _KEEP.sub(' ', s)
-    words = [w for w in s.split() if w]
-    return ' '.join(w[2:] if w.startswith('ال') and len(w) > 3 else w for w in words)
+    name =ar .fold (name ,form =None ,marks =ar .MARKS_WIDE ,letters =ar .LETTERS_WASLA ,lower =False ,keep ='all')
+    name =re .sub (r'[^\w\u0621-\u064a]+',' ',name )
+    words =[w for w in name .split ()if w ]
+    return ' '.join (w [2 :]if w .startswith ('ال')and len (w )>3 else w for w in words )
 
 
 def key(home, away):

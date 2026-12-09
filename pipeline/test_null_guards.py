@@ -28,6 +28,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 2026-12-06 15:30Z: the recorded inputs live in testdata/, not beside the scripts. The build
@@ -194,11 +197,8 @@ def main():
     from collections import Counter
 
     def _loose(s):
-        s = _re.sub('[\u064B-\u0652\u0670\u0640]', '', s or '')
-        for _a, _b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه'), ('ئ', 'ي'), ('ؤ', 'و')):
-            s = s.replace(_a, _b)
-        s = _re.sub(r'(^|\s)(سيتي|كلوب|إف سي|اف سي)(\s|$)', ' ', s)
-        return _re.sub(r'\s+', ' ', s).strip()
+        return ar.fold(s, form=None, marks=ar.MARKS + '\u0670', letters=ar.LETTERS_WIDE, lower=False,
+                       keep='all', strip_after=r'(^|\s)(سيتي|كلوب|إف سي|اف سي)(\s|$)')
 
     grp = Counter((m['date_cairo'], _loose(m['home']), _loose(m['away'])) for m in km['matches'])
     dup_left = [k for k, v in grp.items() if v > 1]

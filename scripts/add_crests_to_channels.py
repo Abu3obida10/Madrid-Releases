@@ -26,6 +26,8 @@ import json
 import os
 import re
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -50,16 +52,8 @@ if not os.path.exists(CRESTS):
 
 
 def norm_ar(s):
-    """Arabic-insensitive form: only the letter variants that are the same letter."""
-    if not isinstance(s, str):
-        return ""
-    s = s.strip().lower()
-    s = re.sub(r"[\u0640]", "", s)              # tatweel
-    s = re.sub(r"[\u064b-\u0652]", "", s)       # harakat
-    s = s.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ٱ", "ا")
-    s = s.replace("ى", "ي").replace("ة", "ه")
-    s = re.sub(r"\s+", " ", s)
-    return s
+    return ar.fold(s, form=None, letters=('\u0623\u0625\u0622\u0671\u0649\u0629',
+                                           '\u0627\u0627\u0627\u0627\u064a\u0647'), keep='all')
 
 
 def build_indexes(teams):

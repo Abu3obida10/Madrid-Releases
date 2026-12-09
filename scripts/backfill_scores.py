@@ -45,6 +45,9 @@ import urllib.error
 import urllib.request
 
 import fixture_match
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -101,14 +104,7 @@ def parse_iso(s):
 
 # ------------------------------------------------------------------ names
 def norm_name(s):
-    """Same folding the crosswalk builder uses, so 'إشتريلا أمادورا' and 'إستريلا دا أمادورا' meet."""
-    if not s:
-        return ''
-    s = unicodedata.normalize('NFKC', str(s))
-    s = re.sub(r'[\u064b-\u0652\u0640]', '', s)
-    s = re.sub(r'[أإآ]', 'ا', s)
-    s = s.replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
-    return re.sub(r'[^\w]+', '', s).lower()
+    return ar.fold(s, letters=ar.LETTERS_WIDE, lower='after')
 
 
 def name_sim(a, b):

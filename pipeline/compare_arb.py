@@ -1,12 +1,14 @@
 import json, re, difflib
 from collections import defaultdict
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 
 
 def norm(s):
-    s = (s or '').replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه').replace('ـ', '')
-    s = re.sub(r'تحت\s*17', ' ', s)
-    s = re.sub(r'سيدات', ' ', s)
-    return re.sub(r'[\s\-–|]+', '', s)
+    return re.sub(r'[\s\-\u2013|]+', '', ar.fold(s, form=None, marks='', lower=False,
+                                                strip=r'(تحت\s*17|سيدات)', keep='all'))
 
 
 def sim(a, b):

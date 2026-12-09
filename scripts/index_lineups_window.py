@@ -30,6 +30,13 @@ Usage: index_lineups_window.py [--window 3] [--full] [--write] [--today YYYY-MM-
 
 --full walks every day from today to the last day the centre carries, instead of the window. A scheduled fire
 rebuilds today and tomorrow only, so a row whose slot moved further out was never revisited (owner 2026-12-09).
+
+The index only moves up. Owner 2026-12-09 13:57 Cairo (parent): no run downgrades a row - a `standard` row whose sheet
+is withdrawn keeps its state and its file until a read replaces it, and a `predicted` row whose prediction stops being
+published stays `predicted`. That is a decision, not an oversight: this file is rebuilt every fifteen minutes from a
+tree that can be missing a file for one run, and a run that downgrades on absence turns a transient into a verdict on
+the screen. Every move this run makes is a number on the printed line, so a row that changes state is never a silence.
+Whoever reads this later and finds the missing downgrade: it is deliberate, and this is where it is written down.
 """
 import datetime as dt
 import json

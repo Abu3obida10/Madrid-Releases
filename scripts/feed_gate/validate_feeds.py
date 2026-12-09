@@ -608,7 +608,7 @@ REPORTING_CHECKS = frozenset({
     # proof the fix arrived. It becomes blocking only by a decision, in its own commit.
     "finished_but_not_over",
     # Same owner decision, for the score: severity per row comes from the row's age (see check_live_score_vs_centre).
-    "live_score_not_centre_score", "live_score_not_compared",
+    "live_score_not_centre_score", "live_score_not_compared", "live_score_centre_unverified",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -2959,6 +2959,22 @@ def check_finished_but_not_over(res, rows, spec, ctx=None):
                   older[:50], blocking=False)
 
 
+VERIFIED_CENTRE_SOURCES = ("ysscores", "fotmob")
+
+
+def centre_score_is_verified(centre_row):
+    """Whether the centre's score for this fixture carries a read somebody can go and look at.
+
+    A centre score with `verified_url` (or `corrected_by data/score_corrections.json`) was read off a page and can be
+    checked again; `source` names it. One written by the live lane with an unstated source is the lane's own read
+    copied into the centre, so the two files disagreeing says nothing about which of them is wrong.
+    """
+    sc = (centre_row or {}).get("score") or {}
+    if sc.get("verified_url") or sc.get("corrected_by"):
+        return True
+    return str(sc.get("source") or "").lower() in VERIFIED_CENTRE_SOURCES
+
+
 def check_live_score_vs_centre(res, rows, spec, ctx=None):
     """A live_ticks row whose score disagrees with the centre's score for the same fixture.
 
@@ -2967,6 +2983,13 @@ def check_live_score_vs_centre(res, rows, spec, ctx=None):
     is the file that carries the corrections (data/score_corrections.json writes `score.superseded` there), so the
     centre is the one that answers. Both scores are printed with the row: "differs" is not something a reader can act
     on without the two numbers.
+
+    Which side is wrong is a second question, and it is only answerable when the centre's own score can be checked
+    again (`verified_url`, `corrected_by`, or a named source). When it can, the live row is the defect. When it
+    cannot - the centre's score is the live lane's own read copied across with an unstated source - the gate names
+    the fixture under `live_score_centre_unverified` and says so, instead of calling the row wrong on the strength of
+    a number nobody verified. On 2026-12-09 that case was Aston Villa v PSG: the live row said 3-2 and the centre 1-1,
+    and the club's own report has it 1-1, Pacho equalising on 88 - the centre was right and could not prove it.
 
     Same age rule as the status check: a disagreement on a row whose clock is inside the window stops a publish, one on
     an older row is reported. A row with no integer score on either side is counted as not compared and said out loud -
@@ -2977,7 +3000,7 @@ def check_live_score_vs_centre(res, rows, spec, ctx=None):
         add_warning(res, "live_score_not_compared", 1,
                     "match_center.json was not readable, so no live score was compared with the centre", [])
         return
-    compared, skipped, differs = 0, 0, {}
+    compared, skipped, differs, unverified = 0, 0, {}, {}
     for k, row in rows:
         c = centre.get(str(k))
         sc = (c or {}).get("score") or {}
@@ -2987,25 +3010,39 @@ def check_live_score_vs_centre(res, rows, spec, ctx=None):
             skipped += 1
             continue
         compared += 1
-        if (h, a) != (ch, ca):
-            differs[str(k)] = "live %d-%d, centre %d-%d" % (h, a, ch, ca)
+        if (h, a) == (ch, ca):
+            continue
+        line = "live %d-%d, centre %d-%d" % (h, a, ch, ca)
+        if centre_score_is_verified(c):
+            differs[str(k)] = line
+        else:
+            unverified[str(k)] = line + ", centre source %s" % ((sc.get("source") or "unstated"),)
     file_time = file_time_of(ctx)
     live, history, no_age = split_by_age(list(differs), rows, spec, file_time)
-    res["metrics"]["live_score_vs_centre"] = {"count": len(differs), "live": len(live),
+    res["metrics"]["live_score_vs_centre"] = {"count": len(differs) + len(unverified), "live": len(live),
                                               "history": len(history), "no_age": len(no_age),
-                                              "compared": compared, "not_compared": skipped}
+                                              "compared": compared, "not_compared": skipped,
+                                              "centre_unverified": len(unverified)}
     if live:
         add_error(res, "live_score_not_centre_score", len(live),
-                  "%d row(s) live now carry a score the centre does not have: %s"
+                  "%d row(s) live now carry a score the centre's verified read does not have: %s"
                   % (len(live), "; ".join("%s (%s)" % (k, differs[k]) for k in live[:6])),
                   ["%s (%s)" % (k, differs[k]) for k in live[:50]], blocking=True)
     older = history + no_age
     if older:
         add_error(res, "live_score_not_centre_score", len(older),
-                  "%d row(s) carry a score the centre does not have, all older than %sh (reported, not blocking): %s"
+                  "%d row(s) carry a score the centre's verified read does not have, all older than %sh "
+                  "(reported, not blocking): %s"
                   % (len(older), spec.get("live_window_hours") or 6,
                      "; ".join("%s (%s)" % (k, differs[k]) for k in older[:6])),
                   ["%s (%s)" % (k, differs[k]) for k in older[:50]], blocking=False)
+    if unverified:
+        # Never blocking: the gate cannot say which of the two is wrong, so it says that instead of picking one.
+        add_error(res, "live_score_centre_unverified", len(unverified),
+                  "%d row(s) disagree with a centre score that carries no verified read, so which side is wrong is "
+                  "not established here: %s"
+                  % (len(unverified), "; ".join("%s (%s)" % (k, unverified[k]) for k in list(unverified)[:6])),
+                  ["%s (%s)" % (k, unverified[k]) for k in list(unverified)[:50]], blocking=False)
 
 
 def validate_file(name, path, spec, ctx):

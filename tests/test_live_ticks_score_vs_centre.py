@@ -22,8 +22,11 @@ def run(rows, centre, generated=FILE_TIME):
     return res
 
 
-def centre_row(home, away):
-    return {'match_key': 'k', 'score': {'home': home, 'away': away}}
+def centre_row(home, away, verified=True):
+    sc = {'home': home, 'away': away, 'source': 'ysscores' if verified else 'live-lane/unstated'}
+    if verified:
+        sc['verified_url'] = 'https://www.ysscores.com/ar/match/1/x'
+    return {'match_key': 'k', 'score': sc}
 
 
 class LiveScoreVsCentre(unittest.TestCase):
@@ -62,8 +65,20 @@ class LiveScoreVsCentre(unittest.TestCase):
         self.assertTrue(live['errors'][0]['blocking'])
         self.assertFalse(old['errors'][0]['blocking'])
 
+    def test_a_centre_with_no_verified_read_is_not_called_right_or_wrong(self):
+        res = run([('k', {'home_goals': 3, 'away_goals': 2, 'minute_at': LIVE})], {'k': centre_row(1, 1, verified=False)})
+        self.assertEqual([e['check'] for e in res['errors']], ['live_score_centre_unverified'])
+        self.assertFalse(res['errors'][0]['blocking'])
+        self.assertIn('centre source live-lane/unstated', res['errors'][0]['detail'])
+        self.assertEqual(res['metrics']['live_score_vs_centre']['centre_unverified'], 1)
+
+    def test_a_verified_centre_names_the_live_row_as_the_defect(self):
+        res = run([('k', {'home_goals': 3, 'away_goals': 2, 'minute_at': LIVE})], {'k': centre_row(1, 1)})
+        self.assertEqual([e['check'] for e in res['errors']], ['live_score_not_centre_score'])
+        self.assertTrue(res['errors'][0]['blocking'])
+
     def test_the_names_are_classified(self):
-        for name in ('live_score_not_centre_score', 'live_score_not_compared'):
+        for name in ('live_score_not_centre_score', 'live_score_not_compared', 'live_score_centre_unverified'):
             self.assertIn(name, V.REPORTING_CHECKS)
 
 

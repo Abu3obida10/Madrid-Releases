@@ -83,3 +83,14 @@ before it compares. A reader that lists the run's metric names and the baseline'
 as "counted, not compared" and reports one more uncounted metric than there is: measured 2026-12-09, the gate itself
 printed six `metric_no_baseline` lines while a hand-written script printed seven. Any counter that is compared has to
 pass through the same transform the comparison passes through, or the number that comes out is confident and wrong.
+
+## An order-dependent failure in the stamp patch test, not called fixed
+
+`tests/test_apply_frequencies_patch_stamp.py::TheFrequenciesPatchMovesTheStamp::test_a_patch_that_changes_nothing_keeps_the_stamps_where_they_were`
+failed once in a full run on 2026-12-09 (with the thirty-nine files newly in the reading list), then passed when run
+alone (2 passed) and passed in the next two full runs. Nothing was changed to make it pass, so the cause is order or
+shared state between tests, not a fixed defect.
+
+Owner 2026-12-09 (parent, 17:24): "متسميهوش «اتصلح» لحد ما يعدّي في الكامل ٣ مرات ورا بعض." It stays open until the
+full suite is green three runs in a row with this file included. Naming it here rather than dropping it from the run
+is the difference between a documented flake and a hidden one.

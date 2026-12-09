@@ -2963,7 +2963,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             rec.pop('kickoff_reason_ar', None)
             rec.pop('kickoff_date_unknown', None)
             rec.pop('kickoff_date_window', None)
-    held = [dict(h) for h in (prev_doc.get('held') or [])]
+    # Owner 2026-12-09 (parent): a derived record is rebuilt, never inherited. This list used to start from the
+    # previous file's held[], so it carried keys from builds whose rows no longer exist - and it went to zero
+    # whenever the previous doc came from the worker's route, which has no held key at all. A record that
+    # disappears when the source changes is not a record, and its zero reads as "nothing held" when it means
+    # "no record". Every entry below is written by this build, for a row this build saw.
+    held = []
     usable = []
     for rec in out:
         if key_has_time(rec.get('match_key')):
@@ -3343,7 +3348,10 @@ def main(argv=None):
 
     before = json.dumps(prev_doc.get('matches'), ensure_ascii=False, sort_keys=True)
     after = json.dumps(doc.get('matches'), ensure_ascii=False, sort_keys=True)
-    if before == after:
+    # Owner 2026-12-09 (parent): held[] is rebuilt by every build, so the file has to be written when the record
+    # changes even if no match row did - otherwise a stale record survives every run that has no other news.
+    if before == after and json.dumps(prev_doc.get('held') or [], ensure_ascii=False, sort_keys=True) == \
+            json.dumps(doc.get('held') or [], ensure_ascii=False, sort_keys=True):
         print('no content change: file left alone')
         return 0
 

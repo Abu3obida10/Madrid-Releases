@@ -53,8 +53,16 @@ class TheCrosswalkIsTheIdentity(unittest.TestCase):
         rec = dict(self.REC, home_team_id=999999)
         games = [game(9, '2026-12-10T19:45:00+02:00', 'أولمبيك مارسيليا', 'سيلتا فيجو', 469, 158)]
         out = r.match_one(rec, '573', 'competition page', None, games, None)
+        # half a pair never decides: the identity is not the crosswalk. The fixture can still be resolved, but by
+        # the shared comparison on the names at the kickoff, which is a route of its own (owner 2026-12-09).
         self.assertNotEqual(out.get('identity'), 'crosswalk')
-        self.assertNotEqual(out.get('game_365_id'), 9)
+        self.assertEqual(out.get('resolved_by'), 'exact_window')
+
+    def test_half_a_pair_and_disagreeing_names_still_refuse(self):
+        rec = dict(self.REC, home_team_id=999999)
+        games = [game(9, '2026-12-10T19:45:00+02:00', 'أولمبيك مارسيليا', 'يوفنتوس', 469, 158)]
+        out = r.match_one(rec, '573', 'competition page', None, games, None)
+        self.assertEqual(out.get('state'), 'not_found')
 
     def test_two_games_for_the_same_pair_are_ambiguous(self):
         games = [game(10, '2026-12-10T19:45:00+02:00', 'أولمبيك مارسيليا', 'سيلتا فيجو', 469, 158),

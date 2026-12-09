@@ -287,6 +287,9 @@ CLUB_PARTICLES = ('سيتي', 'يونايتد', 'كلوب', 'تاون', 'روف�
 
 STRONG_MIN = 0.95           # a name this close, with nothing else in the window, is the same club
 ONE_SIDE_MIN = 0.95         # and one side this close at the same minute is the same fixture (owner 2026-12-09)
+ONE_SIDE_FLOOR = 0.45       # while the other side still has to be recognisable as that club, spelled another way:
+                            # «الحسين الأردني» against «الحسين إربد» is 0.78 and is the same club, while «سيلتا فيغو»
+                            # against «يوفنتوس» is 0.25 and is a different one
 
 
 def cairo_day(dt_obj):
@@ -358,7 +361,7 @@ def one_side_at_kickoff(row, games):
                  ('home', team_sim(row.get('home_ar'), away), team_sim(row.get('away_ar'), home)),
                  ('away', team_sim(row.get('away_ar'), home), team_sim(row.get('home_ar'), away)))
         for side, mine, theirs in pairs:
-            if mine >= ONE_SIDE_MIN and theirs < NAME_MIN:
+            if mine >= ONE_SIDE_MIN and ONE_SIDE_FLOOR <= theirs < NAME_MIN:
                 comp, comp_known = competition_sim(row.get('competition_ar'), g.get('competitionDisplayName'))
                 out.append({'game': g, 'score': round(mine, 3), 'other_side_score': round(theirs, 3),
                             'side': side, 'orientation': ('straight' if pairs.index((side, mine, theirs)) < 2
@@ -393,6 +396,11 @@ def pick(row, games, index=None):
         if index is None:
             return game, decision
         ours, theirs = row.get('competition_ar'), game.get('competitionDisplayName')
+        if not ours:
+            # No label on the row is not a disagreement: there is nothing to compare, and refusing would drop a
+            # fixture the row simply never carried a competition for.
+            decision['competition_unverified'] = 'the row carries no competition label'
+            return game, decision
         agree, reason, note = competitions_agree(ours, theirs, index)
         decision['competition_label'] = theirs
         if not agree:

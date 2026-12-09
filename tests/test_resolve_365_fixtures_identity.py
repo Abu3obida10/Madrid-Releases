@@ -30,18 +30,27 @@ class TheSourceHasToNameTheSameFixture(unittest.TestCase):
         self.assertEqual(out['state'], 'resolved')
         self.assertEqual(out['game_365_id'], 1)
 
-    def test_one_side_exact_at_the_fixture_kickoff_resolves_and_says_why(self):
+    def test_a_longer_name_at_the_kickoff_resolves_by_the_shared_comparison(self):
+        """«أولمبيك مارسيليا» against «مارسيليا» is 0.93 on both names - over the floor, so the shared comparison
+        decides it at the tight window and the lane records that instead of scoring it itself."""
         games = [game(2, '2026-12-10T19:45:00+02:00', 'أولمبيك مارسيليا', 'سيلتا فيغو')]
         out = r.match_one(self.REC, '573', 'competition page', None, games, None)
         self.assertEqual(out['state'], 'resolved')
         self.assertEqual(out['game_365_id'], 2)
-        self.assertIn('one side named exactly', out['via'])
-        self.assertIn('cannot play two matches', out['identity'])
+        self.assertEqual(out['resolved_by'], 'exact_window')
 
-    def test_another_kickoff_is_not_the_fixture(self):
-        games = [game(3, '2026-12-10T22:00:00+02:00', 'مارسيليا', 'سيلتا فيغو')]
+    def test_another_day_is_not_the_fixture(self):
+        games = [game(3, '2026-12-11T19:45:00+02:00', 'مارسيليا', 'سيلتا فيغو')]
         out = r.match_one(self.REC, '573', 'competition page', None, games, None)
         self.assertEqual(out['state'], 'not_found')
+
+    def test_another_hour_on_the_same_day_is_the_fixture_and_records_the_difference(self):
+        """Owner 2026-12-08: the kickoff is an attribute of the fixture, the day is its identity."""
+        games = [game(3, '2026-12-10T22:00:00+02:00', 'مارسيليا', 'سيلتا فيغو')]
+        out = r.match_one(self.REC, '573', 'competition page', None, games, None)
+        self.assertEqual(out['state'], 'resolved')
+        self.assertEqual(out['resolved_by'], 'widened_day')
+        self.assertEqual(out['kickoff_delta_s'], 8100)
 
     def test_an_unrecognisable_side_is_not_accepted(self):
         games = [game(4, '2026-12-10T19:45:00+02:00', 'مارسيليا', 'يوفنتوس')]

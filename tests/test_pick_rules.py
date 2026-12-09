@@ -63,10 +63,18 @@ class TheCairoDayIsTheOtherStep(unittest.TestCase):
 
 class OneSideAtTheKickoffIsFenced(unittest.TestCase):
     def test_one_recognised_side_at_the_same_minute_resolves_and_says_which_side(self):
-        g, d = F.pick(row(), [game(11, 'ريال مدريد', 'فريق مجهول تماما', '2026-12-08T18:00:00Z')], INDEX)
+        """The other side has to stay recognisable as that club, spelled another way: «سيلتا بيجو» for «سيلتا فيغو»
+        is 0.78 and is the same club, while a different club's name is a refusal."""
+        g, d = F.pick(row(away_ar='سيلتا فيغو'),
+                      [game(11, 'ريال مدريد', 'سيلتا بيجو', '2026-12-08T18:00:00Z')], INDEX)
         self.assertEqual(g['id'], 11)
         self.assertEqual(d['matched_by'], 'one_side_at_kickoff')
         self.assertEqual(d['matched_side'], 'home')
+
+    def test_a_different_club_on_the_other_side_is_not_this_fixture(self):
+        g, d = F.pick(row(away_ar='سيلتا فيغو'),
+                      [game(18, 'ريال مدريد', 'يوفنتوس', '2026-12-08T18:00:00Z')], INDEX)
+        self.assertIsNone(g)
 
     def test_the_away_side_carries_it_too(self):
         """A fixture is as often recognised by its away club: «الحسين الأردني» against «الحسين إربد» misses on the
@@ -78,8 +86,9 @@ class OneSideAtTheKickoffIsFenced(unittest.TestCase):
         self.assertLess(d['other_side_score'], F.NAME_MIN)
 
     def test_the_same_one_sided_game_is_refused_when_the_competition_disagrees(self):
-        g, d = F.pick(row(), [game(12, 'ريال مدريد', 'فريق مجهول تماما', '2026-12-08T18:00:00Z',
-                                   comp='الدوري الإيطالي')], INDEX)
+        g, d = F.pick(row(away_ar='سيلتا فيغو'),
+                      [game(12, 'ريال مدريد', 'سيلتا بيجو', '2026-12-08T18:00:00Z',
+                            comp='الدوري الإيطالي')], INDEX)
         self.assertIsNone(g)
         self.assertEqual(d['state'], 'competition_refused')
 

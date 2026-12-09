@@ -38,6 +38,8 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+import fixture_match  # noqa: E402 - the one comparison every lane uses
+
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, '.resolve_cache')
 OUT = 'data/fixture_365_ids.json'
@@ -493,6 +495,9 @@ def crosswalk_competitors(rec):
     return cw.get('ys:%s' % home), cw.get('ys:%s' % away)
 
 
+_COMP_INDEX = fixture_match.competition_index()
+
+
 def match_one(rec, cid, via, cerr, games, gerr, names_read_words=False):
     mk = rec['match_key']
     out = {'match_key': mk, 'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
@@ -545,76 +550,52 @@ def match_one(rec, cid, via, cerr, games, gerr, names_read_words=False):
             if cid:
                 out['competition_365_id'] = cid
             return out
-    cands = []
-    for g in games:
-        gs = to_utc(g.get('startTime') or '')
-        if not gs:
-            continue
-        delta = abs((gs - kick).total_seconds())
-        if delta > KICKOFF_SLACK:
-            continue
-        gh = ((g.get('homeCompetitor') or {}).get('name') or '')
-        ga = ((g.get('awayCompetitor') or {}).get('name') or '')
-        sh, sa = name_score(rec.get('home_ar') or '', gh), name_score(rec.get('away_ar') or '', ga)
-        if sh >= NAME_FLOOR and sa >= NAME_FLOOR:
-            cands.append({'game_365_id': g.get('id'), 'kickoff_delta_s': int(delta),
-                          'home_365': gh, 'away_365': ga,
-                          'home_sim': round(sh, 3), 'away_sim': round(sa, 3),
-                          **competition_fields(rec, g)})
-    if not cands:
-        # Owner 2026-12-08 (parent 16:36): the competition page carries the game and the name floor still refused
-        # it, because 365 writes "أولمبيك مارسيليا" where the centre writes "مارسيليا" - 140 of the followed
-        # fixtures that had no address came back `not_found` with the game sitting on the page. A club cannot play
-        # two matches at the same instant, so at the fixture's own kickoff one side matching exactly names the same
-        # game; the other side still has to be recognisable, and two candidates is still a refusal.
-        loose = []
-        for g in games:
-            gs = to_utc(g.get('startTime') or '')
-            if not gs:
-                continue
-            delta = abs((gs - kick).total_seconds())
-            if delta > KICKOFF_SLACK:
-                continue
-            gh = ((g.get('homeCompetitor') or {}).get('name') or '')
-            ga = ((g.get('awayCompetitor') or {}).get('name') or '')
-            sh, sa = name_score(rec.get('home_ar') or '', gh), name_score(rec.get('away_ar') or '', ga)
-            if max(sh, sa) >= 0.999 and min(sh, sa) >= 0.45:
-                loose.append({'game_365_id': g.get('id'), 'kickoff_delta_s': int(delta),
-                              'home_365': gh, 'away_365': ga,
-                              'home_sim': round(sh, 3), 'away_sim': round(sa, 3),
-                              **competition_fields(rec, g)})
-        if len(loose) == 1:
-            c = loose[0]
-            out.update({'state': 'resolved', 'game_365_id': c['game_365_id'],
-                        'via': '%s + one side named exactly at the fixture kickoff' % (via or 'competition search'),
-                        'resolved_by': 'one_side_exact',
-                        'score': round(min(c['home_sim'], c['away_sim']), 3), 'comp': c['comp'],
-                        'comp_unknown': c.get('comp_unknown', False),
-                        'evidence': {k: c[k] for k in ('home_365', 'away_365', 'home_sim',
-                                                       'away_sim', 'kickoff_delta_s')},
-                        'identity': 'the same kickoff and one competitor named exactly name the same game, '
-                                    'because a club cannot play two matches at the same instant'})
-            cands = [c]
-        elif len(loose) > 1:
-            out.update({'state': 'ambiguous', 'candidates': loose[:4]})
-            if cid:
-                out['competition_365_id'] = cid
-            return out
-    if len(cands) == 1:
-        if out.get('state') != 'resolved':
-            c = cands[0]
-            out.update({'state': 'resolved', 'game_365_id': c['game_365_id'],
-                        'via': via or 'competition search',
-                        'resolved_by': 'names_at_kickoff',
-                        'score': round(min(c['home_sim'], c['away_sim']), 3), 'comp': c['comp'],
-                        'comp_unknown': c.get('comp_unknown', False),
-                        'evidence': {k: c[k] for k in ('home_365', 'away_365', 'home_sim',
-                                                       'away_sim', 'kickoff_delta_s')}})
-    elif not cands:
-        out.update({'state': 'not_found',
-                    'note': gerr or 'no game matched both club names and the kickoff'})
+    # The names and the competition are decided in one place (scripts/fixture_match.py): the tight window, one
+    # strong game in the wide window, one strong game on the same Cairo day, one recognised side at the same start
+    # minute, and the competition decided by the registry. This lane scored names on its own - a character ratio,
+    # its own floor, its own one-side rule - and the same fixture read differently here than in the other lanes
+    # (owner 2026-12-09). Measured before the removal on 2026-12-08: this lane and the shared matcher agreed on all
+    # 27 games both resolved, and its four extra resolutions were three fixtures the owner's screen hides and one
+    # the shared matcher now finds by rule.
+    g, decision = fixture_match.pick(rec, games, _COMP_INDEX)
+    if g:
+        home, away = fixture_match.names_of(g)
+        how = decision.get('resolved_by') or decision.get('matched_by')
+        out.update({'state': 'resolved', 'game_365_id': g.get('id'),
+                    'via': '%s + the shared comparison' % (via or 'competition search'),
+                    'resolved_by': decision.get('matched_by'), 'how': how,
+                    'score': decision.get('score'), 'comp': decision.get('comp'),
+                    'comp_unknown': decision.get('comp_unknown', False),
+                    'kickoff_delta_s': int(round((decision.get('kickoff_delta_minutes') or 0) * 60)),
+                    'evidence': {'home_365': home, 'away_365': away,
+                                 'matched_side': decision.get('matched_side'),
+                                 'extra_words': decision.get('extra_words'),
+                                 'resolved_by': how},
+                    'identity': ('one side named at the fixture kickoff, with the competition agreeing - a club '
+                                 'cannot play two matches at the same instant'
+                                 if decision.get('matched_by') == 'one_side_at_kickoff'
+                                 else 'the names and the competition at the kickoff (%s)' % how),
+                    **competition_fields(rec, g)})
+        for key in ('competition_label_resolved', 'competition_agrees_by_spelling', 'competition_unverified'):
+            if key in decision:
+                out[key] = decision[key]
+        if cid:
+            out['competition_365_id'] = cid
+        return out
+    state = decision.get('state')
+    if state == fixture_match.TIE_UNRESOLVED:
+        out.update({'state': 'ambiguous', 'candidates': decision.get('tie') or [],
+                    'note': decision.get('reason')})
+    elif state == 'competition_refused':
+        out.update({'state': 'competition_refused', 'note': decision.get('reason')})
     else:
-        out.update({'state': 'ambiguous', 'candidates': cands[:4]})
+        out.update({'state': 'not_found', 'note': gerr or decision.get('reason')
+                    or 'no game matched both club names and the kickoff'})
+    if cid:
+        out['competition_365_id'] = cid
+    return out
+
+
     if cid:
         out['competition_365_id'] = cid
     return out

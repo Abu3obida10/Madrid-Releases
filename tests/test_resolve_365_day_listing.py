@@ -56,7 +56,7 @@ class TheDayListingDecides(unittest.TestCase):
         out = r.match_one(rec(), None, None, None, [g], None, names_read_words=True)
         self.assertEqual(out.get('state'), 'resolved')
         self.assertEqual(out.get('game_365_id'), 4828869)
-        self.assertEqual(out.get('resolved_by'), 'names_at_kickoff')
+        self.assertEqual(out.get('resolved_by'), 'exact_window')
         self.assertGreaterEqual(out.get('score'), r.NAME_FLOOR)
         self.assertEqual(out.get('comp'), 1.0)
         self.assertFalse(out.get('comp_unknown'))
@@ -69,11 +69,14 @@ class TheDayListingDecides(unittest.TestCase):
         self.assertEqual(out.get('comp'), 0.0)
         self.assertTrue(out.get('comp_unknown'))
 
-    def test_the_routes_that_already_existed_keep_the_character_ratio(self):
-        # the same game, without the day-listing flag: the short names stay under the floor, as they always did
+    def test_the_flag_no_longer_changes_the_answer(self):
+        """There is one comparison now: the character ratio this lane used to keep for the routes that predate the
+        day listing is gone, so the same call with and without the flag answers the same thing."""
         g = game(4828869, '2026-12-10T15:30:00Z', 'كايرات ألماتي', 'أونيفرسيتاتيا كرايوفا')
-        out = r.match_one(rec(), None, None, None, [g], None)
-        self.assertEqual(out.get('state'), 'not_found')
+        with_flag = r.match_one(rec(), None, None, None, [g], None, names_read_words=True)
+        without = r.match_one(rec(), None, None, None, [g], None)
+        self.assertEqual(with_flag.get('state'), without.get('state'))
+        self.assertEqual(with_flag.get('game_365_id'), without.get('game_365_id'))
 
     def test_a_game_at_another_time_is_never_accepted(self):
         g = game(1, '2026-12-10T16:30:00Z', 'كايرات ألماتي', 'أونيفرسيتاتيا كرايوفا')

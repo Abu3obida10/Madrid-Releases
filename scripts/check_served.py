@@ -42,6 +42,12 @@ FEEDS = [
     ('match_events.json', 200000),
     ('match_details/index.json', 100000),
     ('match_h2h.json', 100000),
+    # 2026-12-08 (parent 06:31Z): this floor is also the reason a compact live feed cannot reuse this path. The
+    # check is right - a truncated body must fail - but a floor is only correct for the shape it was measured on.
+    # The root /live_ticks.json is 1,741,493 bytes and events, subs and cards are 88.5% of it, so a score-only body
+    # would be about 200 KB and this number would read it as truncated. If a compact feed is ever served here, the
+    # floor has to become per-path, one per shape. Do not lower this one to make a smaller body pass: that removes
+    # the only thing standing between a half-written file and the app.
     ('live_ticks.json', 300000),
     ('combined_match_table.json', 200000),
     ('competition_scorers.json', 50000),

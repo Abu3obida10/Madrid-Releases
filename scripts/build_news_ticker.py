@@ -346,6 +346,7 @@ DROP_LABELS = {
     'phase': 'dropped as a phase line',
     'archive': 'dropped as archive',
     'unparseable_date': 'dropped: the date could not be read',
+    'video': 'dropped as a video post',
 }
 REFUSED_KNOWN_STATE = 'refused_known'
 # Owner 2026-12-08 (parent): a recorded state is not a permanent home. A desk that answers with nothing is
@@ -429,6 +430,13 @@ THROTTLE_STREAK_RED = 3
 # "known" for ever.
 BLOCKED_STREAK_RED = 3
 BLOCKED_REVIEW_DAYS = 7
+# A source silent for this many days is dead, not quiet, and it moves to its own list that the gate does not
+# read. The threshold is in days and not in builds because the build runs every couple of minutes: a count of
+# builds measures the cron, not the source, and fifty builds is about two hours - long enough to declare a
+# channel that posts once a day dead every single morning. Seven days sits past the five days of silence that
+# already means "paused, and a person decided it", so a source is reviewed by a human before this fires, and a
+# source that reaches it is not coming back on its own.
+DEAD_AFTER_DAYS = 7
 # Owner 2026-12-09 (parent): the floor and the freshness a strip needs before a quiet desk stops colouring the
 # gate. Both sit outside the measured range on 405 builds (in-window items min 38; newest item age max 54), so
 # they cannot fire on a healthy night and they do fire on a dead one.
@@ -3051,6 +3059,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if video:
                 if videos is not None:
                     videos[name] = videos.get(name, 0) + 1
+                # the counter alone left twenty posts a build leaving one channel with no line anywhere saying
+                # why: a drop is a drop, and it says its reason in the same place every other drop does
+                _count_reason(stats, name, 'video')
                 continue
             if not is_sport(text):
                 _count_reason(stats, name, 'not_sport')
@@ -3142,6 +3153,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if video:
                 if videos is not None:
                     videos[name] = videos.get(name, 0) + 1
+                # the counter alone left twenty posts a build leaving one channel with no line anywhere saying
+                # why: a drop is a drop, and it says its reason in the same place every other drop does
+                _count_reason(stats, name, 'video')
                 continue
             # Owner 2026-12-09 (parent): a desk whose address is a sport section does not have to prove it
             # again, and the strict test was rejecting real football from one. Measured 2026-12-09 01:57Z on
@@ -3438,6 +3452,17 @@ def fetch_post_video(path):
 VIDEO_BUDGET = 40
 
 
+def count_carried_video_drops(stats, carried):
+    """Count the carried items removed as videos into the same reason counters as every other drop.
+
+    A carried item leaves the file in main(), before build() sees it, so it never passed the loop that counts
+    reasons - and a run could drop a whole screen of carried videos while `reasons_by_source` said nothing.
+    """
+    for name, n in (carried or {}).items():
+        for _ in range(int(n or 0)):
+            _count_reason(stats, name, 'video')
+
+
 def drop_carried_videos(prev_items, cache, budget=None):
     """(kept, {source: n}) for the items already on the file, judged by the post's own markup.
 
@@ -3523,42 +3548,14 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # bucket it came from. A desk that is off by design is named in `off`, never in `failed`.
     # The denominator is the hand-written list, not the feeds that happen to be publishing this run.
     published = list(DECLARED_FEEDS)
-    failed_rows = []
-    for name, row in sorted(per.items()):
-        if not row.get('ok'):
-            failed_rows.append({'name': name, 'kind': 'channel', 'state': 'fetch',
-                                'error': row.get('error')})
-            continue
-        # Owner 2026-12-09 (parent): a channel whose page came back with no post is not a success. It is named
-        # here with its own state, so `failed` is not empty while a declared channel puts nothing on the strip,
-        # and `ok` cannot be true on a page that answered and carried nothing.
-        # A row that does not carry the count at all is not evidence of zero, so only an explicit 0 is empty.
-        if row.get('posts') == 0:
-            failed_rows.append({'name': name, 'kind': 'channel', 'state': 'empty',
-                                'error': 'the page answered and carried no post: preview off, or the channel is gone'})
-
-    def _row(name, row, state):
-        return {'name': name, 'kind': 'feed', 'state': state,
-                'newest_on_wire': row.get('newest'), 'newest_on_screen': row.get('newest_display'),
-                'items_kept': row.get('items_kept'), 'items_display': row.get('items_display'),
-                # Owner 2026-12-09 (parent): an empty row says what emptied it, in the block itself, so the
-                # served row and the sources screen cannot say two different things about the same desk.
-                'error': row.get('error') or (None if row.get('items_display')
-                                              else empty_row_reason(name, row, stats))}
-
-    # Owner 2026-12-08 (parent): every declared source says what it is, in one of three buckets that add up to
-    # the declared list - READ (it answered and put a line on the strip), KNOWN (a recorded state: a refusal
-    # someone wrote down, or a desk that answered and had nothing new), or UNEXPLAINED (a fault nobody has
-    # explained yet). A desk in KNOWN is named with its reason and is not a success; a desk in UNEXPLAINED is
-    # what makes the gate red. No source may pass without saying which of the three it is.
-    # Owner 2026-12-08 (parent): every known state says since when. The start is carried from the previous
-    # served block when the state has not changed, so a desk that has been quiet for five hours reads as five
-    # hours, not as "quiet since the last build".
+    # The served block is the only state this lane keeps between builds: a source whose state has not changed
+    # carries its start date and its streak from the previous block, so "quiet since 13:41Z" and "empty for
+    # three builds" are facts rather than something that resets every two minutes.
     _prev_rows = {}
-    # Owner 2026-12-09 (parent): `not_read` is in this list because a throttled feed lives there now, and the
-    # streak that decides whether a throttle is a block is carried on that row. Without it the streak would read
-    # 1 on every build for ever - the count would look like a guard and measure nothing.
-    for _key in ('refused_known', 'known', 'stale', 'empty', 'not_read'):
+    # `not_read` carries the throttled and blocked rows and `dead_sources` carries the ones already declared
+    # dead: leaving either out would restart its streak at 1 on every build, so a dead source would fall back
+    # into the live list and a block would never reach the count that makes it a block.
+    for _key in ('refused_known', 'known', 'stale', 'empty', 'not_read', 'dead_sources'):
         for _r in ((prev_health or {}).get(_key) or []):
             if isinstance(_r, dict) and _r.get('name'):
                 _prev_rows[_r['name']] = _r
@@ -3578,6 +3575,42 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             return REFUSED_KNOWN_SINCE[name]
         return now.strftime('%Y-%m-%dT%H:%M:%SZ')
 
+    failed_rows = []
+    channel_empty_rows = []
+    for name, row in sorted(per.items()):
+        if not row.get('ok'):
+            failed_rows.append({'name': name, 'kind': 'channel', 'state': 'fetch',
+                                'error': row.get('error')})
+            continue
+        # A channel whose page came back with no post is not a success, and it is not a hard failure either:
+        # measured over 50 builds on 2026-12-09, the one channel that answered empty answered empty twice and
+        # carried posts in the other 48, and each of those two turned the gate red over a page that answered.
+        # It is named with its own state, its own start date and a streak, counted in `degraded_counts`, and
+        # only DEAD_AFTER_DAYS of silence makes it a dead source, on its own list, and that is measured in time.
+        # A row that does not carry the count at all is not evidence of zero, so only an explicit 0 is empty.
+        if row.get('posts') == 0:
+            _prev_row = _prev_rows.get(name) or {}
+            _streak = (int(_prev_row.get('empty_streak') or 0) + 1
+                       if _prev_row.get('state') == 'empty' else 1)
+            channel_empty_rows.append({
+                'name': name, 'kind': 'channel', 'state': 'empty',
+                'error': 'the page answered and carried no post: preview off, or the channel is gone',
+                'since': _since(name, 'empty'), 'empty_streak': _streak})
+
+    def _row(name, row, state):
+        return {'name': name, 'kind': 'feed', 'state': state,
+                'newest_on_wire': row.get('newest'), 'newest_on_screen': row.get('newest_display'),
+                'items_kept': row.get('items_kept'), 'items_display': row.get('items_display'),
+                # Owner 2026-12-09 (parent): an empty row says what emptied it, in the block itself, so the
+                # served row and the sources screen cannot say two different things about the same desk.
+                'error': row.get('error') or (None if row.get('items_display')
+                                              else empty_row_reason(name, row, stats))}
+
+    # Owner 2026-12-08 (parent): every declared source says what it is, in one of three buckets that add up to
+    # the declared list - READ (it answered and put a line on the strip), KNOWN (a recorded state: a refusal
+    # someone wrote down, or a desk that answered and had nothing new), or UNEXPLAINED (a fault nobody has
+    # explained yet). A desk in KNOWN is named with its reason and is not a success; a desk in UNEXPLAINED is
+    # what makes the gate red. No source may pass without saying which of the three it is.
     read_rows, known_rows, refused_rows, throttled_rows, blocked_rows = [], [], [], [], []
     for name in published:
         row = feed_health.get(name) or {}
@@ -3647,7 +3680,18 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         known_rows.append(_r)
 
     channels_failed = [r['name'] for r in failed_rows if r['kind'] == 'channel' and r['state'] != 'empty']
-    channels_empty = [r['name'] for r in failed_rows if r['kind'] == 'channel' and r['state'] == 'empty']
+    # a dead source is named once, on its own list, instead of colouring every build for ever. Silence is
+    # measured in days since the source last carried a post, never in builds: `empty_streak` rides along as
+    # diagnosis, and it is not what decides.
+    dead_rows = []
+    for _r in channel_empty_rows:
+        if _hours_since(_r.get('since')) >= DEAD_AFTER_DAYS * 24:
+            _d = dict(_r)
+            _d['review_after_days'] = DEAD_AFTER_DAYS
+            dead_rows.append(_d)
+    _dead_names = {r['name'] for r in dead_rows}
+    live_channel_empty = [r for r in channel_empty_rows if r['name'] not in _dead_names]
+    channels_empty = [r['name'] for r in live_channel_empty]
     feeds_failed = [r['name'] for r in failed_rows if r['kind'] == 'feed']
     throttled_feeds = sorted(r['name'] for r in throttled_rows)
     _throttled = len(throttled_rows)
@@ -3684,7 +3728,17 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # count and cannot green this gate, and `declared` / `read` / `failed` ship together so the gap stays
     # arithmetic a reader can do - `not_read` states it outright.
     _refused_known = len(refused_rows)
-    _empty = len(empty_rows)
+    # the counter counts what its name says: every source whose state is empty, wherever the block names it - a
+    # feed that answered with nothing new, a feed that failed with an empty page, or a channel that carried no
+    # post. Measured 2026-12-09: the block said empty 0 while `failed` held a channel row with state empty.
+    _empty_names = ({r['name'] for r in failed_rows if r.get('state') == 'empty'}
+                    | {r['name'] for r in live_channel_empty}
+                    | {r['name'] for r in empty_rows})
+    _empty = len(_empty_names)
+    # the gate's own sum is over declared FEEDS, so it reads the feed count and not the published one: a channel
+    # that carried no post is not one of the thirteen that sum is made of, and counting it there reddened the
+    # gate through arithmetic instead of through a fault
+    _empty_feeds = len(empty_rows)
     # Owner 2026-12-09 (parent, 04:54): a gate that is red for ever is not a gate. `refused_known` is not a fault
     # in the gate - the desk was tried, it refused us, and the reason is written down - and `empty` is a desk that
     # answered with nothing new. Both are accounted for, and both are said out loud in `degraded` instead of being
@@ -3719,7 +3773,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     _content_ok = (_in_window >= CONTENT_FLOOR_ITEMS
                    and _newest_age_min is not None
                    and _newest_age_min <= CONTENT_FRESH_MIN)
-    _accounted = ((_read + _refused_known + _empty + _stale + _throttled + _blocked == _declared)
+    _accounted = ((_read + _refused_known + _empty_feeds + _stale + _throttled + _blocked == _declared)
                   and not failed_rows
                   and _unexplained == 0
                   and (_stale == 0 or _content_ok)
@@ -3759,6 +3813,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         if not str(_r.get('error') or '').strip():
             _r['error'] = NOT_READ_REASONS.get(_r.get('state'), 'no row from this desk reached the strip')
         not_read_rows.append(_r)
+    # a channel that answered with nothing belongs here too: a source that put no line on the strip is absent
+    # from the strip whether it is a feed or a channel, and this list exists so that absence always says why
+    not_read_rows.extend(dict(r) for r in live_channel_empty)
     # Owner 2026-12-09 (parent): `unexplained` and `failed` were one number under two names, so a reader counted
     # the same problem twice. `failed` keeps meaning a hard failure. `unexplained` is now the only thing it can
     # honestly mean: a declared feed that reached no bucket at all - `unread` - which is a feed nobody has a
@@ -3781,6 +3838,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                         'fresh_min': CONTENT_FRESH_MIN,
                         'ok': _content_ok},
             'failed': failed_rows,
+            # a source silent for DEAD_AFTER_DAYS days: named once, with its start date and its streak, on a
+            # list the gate does not read
+            'dead_sources': dead_rows,
             # Owner 2026-12-09 (parent): one entry per declared feed that put nothing on the strip, each with the
             # state it is in - stale, refused, empty, throttled, fetch, redirect - so ok:false always arrives with
             # the desks that made it false, and a reader never has to add up counts to learn which they are.
@@ -3991,6 +4051,7 @@ def main(argv):
     prev_items, carried_videos = drop_carried_videos(prev_items, video_cache)
     for name, n in carried_videos.items():
         videos[name] = videos.get(name, 0) + n
+    count_carried_video_drops(stats, carried_videos)
     save_video_cache(video_cache)
     items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources,
                              clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar,

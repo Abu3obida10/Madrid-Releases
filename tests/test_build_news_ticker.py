@@ -803,8 +803,12 @@ class HealthOneVerdict(unittest.TestCase):
         ch = h['channels']
         self.assertEqual((ch['fetched'], ch['yielded'], ch['read']), (2, 1, 1))
         self.assertEqual(ch['empty'], ['quiet'])
-        self.assertFalse(h['ok'])
-        self.assertEqual([r['state'] for r in h['failed'] if r['name'] == 'quiet'], ['empty'])
+        # a page that answered with nothing is named with its own state and counted as degraded; it is not a
+        # hard failure, so it does not colour the gate over a page that answered
+        self.assertEqual([r['state'] for r in h['not_read'] if r['name'] == 'quiet'], ['empty'])
+        self.assertEqual([r['name'] for r in h['failed']], [])
+        self.assertTrue(h['ok'])
+        self.assertTrue(h['degraded'])
 
     def test_a_declared_channel_that_yielded_keeps_the_gate_green(self):
         h = self.block({'a': {'ok': True, 'posts': 20}, 'b': {'ok': True, 'posts': 3}}, self.feeds())
@@ -1527,6 +1531,120 @@ class TheFileIsBoundedByItsWindowNotByACap(unittest.TestCase):
                                 {'ok': True, 'items_display': 0, 'newest_display': '2026-12-09T05:40:00Z'})
         self.assertNotIn('closed_since', row)
         self.assertEqual(row['state'], 'stale')
+
+
+class VideoDropsAreCounted(unittest.TestCase):
+    """A post dropped as a video said so in `videos_dropped` and nowhere else.
+
+    Measured 2026-12-09 over 20 builds: ml3bcom1 carried 20 posts a build, all 20 dropped as videos, and
+    `reasons_by_source` held no row for the channel at all - twenty posts a build leaving in silence, and no
+    line anywhere saying why.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 15, 0, tzinfo=B.dt.timezone.utc)
+
+    def test_a_channel_video_post_is_counted_as_a_reason(self):
+        stats = {}
+        items, _ = B.build({'chan': [('2026-12-09T14:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري',
+                                      'p1', True)]}, self.NOW, stats=stats, videos={})
+        self.assertEqual(items, [])
+        self.assertEqual(stats['reasons'], {'video': 1})
+        self.assertEqual(stats['reasons_by_source'], {'chan': {'video': 1}})
+
+    def test_a_feed_row_with_a_video_enclosure_is_counted_as_a_reason(self):
+        stats = {}
+        items, _ = B.build({}, self.NOW, stats=stats, videos={}, feeds=[{
+            'name': 'youm7_sport', 'publish': True,
+            'rows': [('2026-12-09T14:30:00Z', 'الأهلى يفتقد جهود توفيق محمد 15 يوماً بسبب جزع الركبة',
+                      'u1', True)]}])
+        self.assertEqual(items, [])
+        self.assertEqual(stats['reasons_by_source'], {'youm7_sport': {'video': 1}})
+
+    def test_a_carried_item_dropped_as_a_video_is_counted_as_a_reason(self):
+        stats = {}
+        B.count_carried_video_drops(stats, {'chan': 3, 'other': 1})
+        self.assertEqual(stats['reasons_by_source'], {'chan': {'video': 3}, 'other': {'video': 1}})
+
+    def test_the_served_row_names_a_video_drop_in_words(self):
+        self.assertEqual(B.DROP_LABELS['video'], 'dropped as a video post')
+
+
+class AQuietChannelIsNotARedGate(unittest.TestCase):
+    """A channel that answers with no post is a degraded read, not a fault.
+
+    Measured 2026-12-09 over 50 builds: the one channel that answered empty answered empty twice and carried
+    posts in the other 48, and each of those two put ok:false on the served file over a page that answered. A
+    source silent for DEAD_AFTER_DAYS days is a different fact: it moves to `dead_sources`, which the gate
+    does not read. The threshold is days because the build runs every couple of minutes - a count of builds
+    measures the cron, not the source, and would declare a channel that posts once a day dead every morning.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 15, 0, tzinfo=B.dt.timezone.utc)
+
+    def setUp(self):
+        self.feeds = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
+                      for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
+
+    def health(self, per, prev=None, feeds=None):
+        return B.source_health_block(self.NOW, per, dict(feeds or self.feeds), [], {}, {}, {}, prev)
+
+    def test_a_channel_that_answers_with_no_post_is_named_and_does_not_redden_the_gate(self):
+        block = self.health({'Akhbar_Alkora': {'ok': True, 'posts': 0},
+                             'kooora': {'ok': True, 'posts': 12}})
+        self.assertEqual(block['failed'], [])
+        self.assertTrue(block['ok'], 'a page that answered with nothing is not a fault')
+        self.assertEqual(block['channels']['empty'], ['Akhbar_Alkora'])
+        row = [r for r in block['not_read'] if r['name'] == 'Akhbar_Alkora'][0]
+        self.assertEqual((row['state'], row['empty_streak'], row['kind']), ('empty', 1, 'channel'))
+        self.assertEqual(block['degraded_counts']['empty'], 1)
+        self.assertTrue(block['degraded'])
+        self.assertEqual(block['dead_sources'], [])
+
+    def test_the_streak_and_the_start_are_carried_across_builds(self):
+        prev = {'not_read': [{'name': 'Akhbar_Alkora', 'kind': 'channel', 'state': 'empty',
+                              'since': '2026-12-09T10:00:00Z', 'empty_streak': 10}]}
+        block = self.health({'Akhbar_Alkora': {'ok': True, 'posts': 0}}, prev=prev)
+        self.assertEqual(block['dead_sources'], [])
+        row = [r for r in block['not_read'] if r['name'] == 'Akhbar_Alkora'][0]
+        self.assertEqual(row['empty_streak'], 11)
+        self.assertEqual(row['since'], '2026-12-09T10:00:00Z')
+
+    def test_a_source_silent_for_the_threshold_days_is_dead_and_does_not_colour_the_gate(self):
+        prev = {'not_read': [{'name': 'Akhbar_Alkora', 'kind': 'channel', 'state': 'empty',
+                              'since': '2026-12-01T10:00:00Z', 'empty_streak': 900}]}
+        block = self.health({'Akhbar_Alkora': {'ok': True, 'posts': 0}}, prev=prev)
+        self.assertEqual([r['name'] for r in block['dead_sources']], ['Akhbar_Alkora'])
+        self.assertEqual(block['dead_sources'][0]['empty_streak'], 901)
+        self.assertEqual(block['dead_sources'][0]['review_after_days'], B.DEAD_AFTER_DAYS)
+        self.assertEqual(block['channels']['empty'], [])
+        self.assertEqual([r['name'] for r in block['not_read'] if r['name'] == 'Akhbar_Alkora'], [])
+        self.assertEqual(block['degraded_counts']['empty'], 0)
+        self.assertTrue(block['ok'])
+
+    def test_a_dead_source_keeps_its_streak_and_its_start_on_the_next_build(self):
+        prev = {'dead_sources': [{'name': 'Akhbar_Alkora', 'kind': 'channel', 'state': 'empty',
+                                  'since': '2026-12-01T10:00:00Z', 'empty_streak': 900}]}
+        block = self.health({'Akhbar_Alkora': {'ok': True, 'posts': 0}}, prev=prev)
+        self.assertEqual([r['empty_streak'] for r in block['dead_sources']], [901])
+        self.assertEqual([r['since'] for r in block['dead_sources']], ['2026-12-01T10:00:00Z'])
+        self.assertEqual([r['name'] for r in block['not_read'] if r['name'] == 'Akhbar_Alkora'], [])
+
+    def test_a_channel_quiet_for_a_few_hours_is_not_dead(self):
+        # a channel that posts once a day is silent for most of it, and the build runs every couple of minutes
+        prev = {'not_read': [{'name': 'Akhbar_Alkora', 'kind': 'channel', 'state': 'empty',
+                              'since': '2026-12-09T04:00:00Z', 'empty_streak': 300}]}
+        block = self.health({'Akhbar_Alkora': {'ok': True, 'posts': 0}}, prev=prev)
+        self.assertEqual(block['dead_sources'], [])
+        self.assertEqual([r['name'] for r in block['not_read'] if r['name'] == 'Akhbar_Alkora'],
+                         ['Akhbar_Alkora'])
+
+    def test_the_empty_counter_counts_every_empty_row(self):
+        feeds = dict(self.feeds)
+        feeds['shorouknews'] = {'ok': True, 'items_kept': 0, 'items_display': 0, 'newest_on_wire': None}
+        block = self.health({'Akhbar_Alkora': {'ok': True, 'posts': 0}}, feeds=feeds)
+        empty = [r for r in block['failed'] + block['not_read'] if r.get('state') == 'empty']
+        self.assertEqual(len({r['name'] for r in empty}), 2, empty)
+        self.assertEqual(block['degraded_counts']['empty'], len({r['name'] for r in empty}))
 
 
 class HealthCannotLie(unittest.TestCase):

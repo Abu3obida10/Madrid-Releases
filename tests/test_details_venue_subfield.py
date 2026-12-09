@@ -24,11 +24,14 @@ class VenueSubfield(unittest.TestCase):
         self.assertTrue(doc['absent'].get('venue.capacity'), 'the removal keeps a written reason')
 
     def test_the_ground_itself_still_stops_the_row(self):
-        prev = {'venue': {'name_ar': 'استاد السويس', 'capacity': 19676}, 'absent': {}}
+        # `venue.name_ar` is no longer a loss (a rule-built Arabic name is withdrawn on purpose, and the Latin
+        # name is what the screen draws); `venue.city` is a value a page states and still stops the row.
+        prev = {'venue': {'name_ar': 'استاد السويس', 'city': 'السويس', 'capacity': 19676}, 'absent': {}}
         doc = {'absent': {}}
         feed.note_nested(doc, prev, reads=['365scores game endpoint'])
         stopped = (doc.get('stopped') or {}).get('fields') or []
-        self.assertIn('venue.name_ar', stopped)
+        self.assertIn('venue.city', stopped)
+        self.assertNotIn('venue.name_ar', stopped)
         self.assertNotIn('venue.capacity', stopped)
 
     def test_a_stale_stopped_block_naming_only_these_paths_is_cleared(self):

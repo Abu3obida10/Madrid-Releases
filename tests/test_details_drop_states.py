@@ -50,11 +50,11 @@ class DropStates(unittest.TestCase):
     def test_a_real_value_going_still_stops_the_row(self):
         # the narrow guard: adding the mark to the build metadata must not stop the rule from stopping a row
         # that lost something a page does state.
-        prev = {'index_only': True, 'venue': {'name_ar': 'روازون بارك'}, 'absent': {}}
+        prev = {'index_only': True, 'venue': {'city': 'روازون'}, 'absent': {}}
         doc = {'probed': True, 'absent': {}}
         gone = feed.note_nested(doc, prev, reads=['filgoal page'])
-        self.assertIn('venue.name_ar', gone)
-        self.assertIn('venue.name_ar', (doc.get('stopped') or {}).get('fields') or [])
+        self.assertIn('venue.city', gone)
+        self.assertIn('venue.city', (doc.get('stopped') or {}).get('fields') or [])
 
     def test_a_specific_reason_already_written_stands(self):
         keep = ('the venue came from another match page (5795612), so it is not published for this fixture')

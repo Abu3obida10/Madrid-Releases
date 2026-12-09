@@ -912,8 +912,10 @@ def apply_live(rec, lv, tick):
         merge_score(rec, lv)
     if lv.get('state'):
         rec['state'] = lv['state']
-    set_venue_name(rec, 'referee_ar', lv.get('referee_ar'), 'live_lane', 'match_live.json')
-    set_venue_name(rec, 'stadium_ar', lv.get('stadium_ar'), 'live_lane', 'match_live.json')
+    # the live lane read the fixture's page this cycle and carries that page and its read time on the row
+    _live_page = {'source_url': lv.get('source_url'), 'read_at_utc': lv.get('read_at_utc')}
+    set_venue_name(rec, 'referee_ar', lv.get('referee_ar'), 'live_lane', 'match_live.json', witness=_live_page)
+    set_venue_name(rec, 'stadium_ar', lv.get('stadium_ar'), 'live_lane', 'match_live.json', witness=_live_page)
     if lv.get('source_url'):
         rec['source_url'] = lv['source_url']
     if lv.get('read_at_utc'):
@@ -1584,8 +1586,37 @@ def no_team_id_rows(rows):
 
 
 SCOPE_TABLE = os.path.join(ROOT, 'data', 'competition_alias_table.json')
+STANDINGS_FILE = os.path.join(ROOT, 'competition_standings.json')
 FAVORITES_FILE = os.path.join(ROOT, 'favorites_fixtures.json')
 SCOPE_DROPPED_FILE = os.path.join(ROOT, 'data', 'scope_dropped.json')
+
+
+def load_one_name_per_competition(path=None):
+    """competition label -> the one name his own list publishes for that competition, or {} when there is no file.
+
+    the screen printed one competition under two names. Measured on the served centre
+    (tip 5414d06, 699 rows): «كأس الكونفدرالية الإفريقية» on 3 rows and «كأس الكونفدرالية» on 21, and
+    «الدوري السعودي» on 39 rows while his list names that league «دوري روشن السعودي».
+
+    The name is not this lane's decision to make: competition_standings.json already records the name his list
+    publishes (`his_list_name`, decided by the feed-and-centre-then-his-list order in build_competition_tables.py),
+    and the tables screen draws that name. Reading it here instead of keeping a second copy of the rule is what makes
+    a competition one name with one owner. A label the file does not carry is left exactly as it is, and a missing
+    or unreadable file changes nothing.
+    """
+    try:
+        with open(path or STANDINGS_FILE, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for label, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict) or not rec.get('in_his_list'):
+            continue
+        name = (rec.get('his_list_name') or '').strip()
+        if name and name != label:
+            out[label] = name
+    return out
 
 
 def load_scope(table_path=None, favorites_path=None):
@@ -1992,6 +2023,10 @@ def load_ys_ref():
 
     Owner 2026-12-07: the referee comes from the page we already read for the channels, and it fills a row only
     where nothing else gave one. Keyed by the current match_key and every older key the layer keeps for it.
+
+    the whole row, not just the name. The row carries the page (`url`) and the moment it
+    was read (`fetched_at`), and a name that goes out without them cannot be re-checked against the page it came
+    from. `apply_ys_ref` reads those two off the row.
     """
     out = {}
     try:
@@ -2001,7 +2036,7 @@ def load_ys_ref():
                 continue
             for k in [m.get('match_key')] + list(m.get('key_history') or []):
                 if k:
-                    out.setdefault(k, ref)
+                    out.setdefault(k, m)
     except Exception:  # noqa: BLE001 - no layer is not an error, it fills nothing
         return {}
     return out
@@ -2377,13 +2412,39 @@ def venue_rank(rec, field):
     return VENUE_RANK.get(prov.get('source'), VENUE_RANK_UNKNOWN)
 
 
-def set_venue_name(rec, field, value, source, source_label):
+def _merge_witness(rec, field, source, witness):
+    """Put the page and the read time behind a name on its provenance, when the lane that gave it has them.
+
+    measured on the served centre (tip 5414d06) 263 rows carried a referee whose
+    provenance named a file and stopped there - no page, no read time - while the files that gave them carried both.
+    The name was reachable and the proof was not, so the proof is copied with the name. Only the lane that supplied
+    the value may add to its provenance: a second lane's page does not prove a name it did not give.
+    """
+    if not isinstance(witness, dict):
+        return 0
+    w = {k: witness[k] for k in ('source_url', 'read_at_utc', 'referee_id_ys', 'name_source') if witness.get(k)}
+    prov = rec.get(field + '_provenance')
+    if not w or not isinstance(prov, dict) or prov.get('source') != source:
+        return 0
+    n = 0
+    for k, v in w.items():
+        if prov.get(k) != v:
+            prov[k] = v
+            n += 1
+    return n
+
+
+def set_venue_name(rec, field, value, source, source_label, witness=None):
     """Write a stadium or referee name from the lane that owns it, and keep the value it replaced.
 
     Owner 2026-12-07 (parent): five referees on the served centre named a man the channel lane's page had already
     replaced, because the field only ever took a value when it was empty. Three rules: a name a page printed
     outranks a transliteration generated by rule; the lane that gave a value may replace its own older value; and
     a Latin string is never written into an Arabic field.
+
+    `witness` is the page and the read time the name came off, when the lane has them: source_url, read_at_utc and
+    the source's own id for the thing it named. A name without them is still written - the lane did read it - and
+    `settle_referee` is where the file decides whether a name nobody can re-check belongs on the card.
     """
     value = not_a_placeholder(value)
     if not value or not ARABIC_RE.search(value):
@@ -2392,6 +2453,7 @@ def set_venue_name(rec, field, value, source, source_label):
     if cur == value:
         if not rec.get(field + '_provenance'):
             rec[field + '_provenance'] = {'source': source, 'source_label': source_label}
+        _merge_witness(rec, field, source, witness)
         return 0
     prov = rec.get(field + '_provenance') or {}
     same_lane = prov.get('source') == source
@@ -2402,6 +2464,7 @@ def set_venue_name(rec, field, value, source, source_label):
         rec[field + '_previous'] = cur
     rec[field] = value
     rec[field + '_provenance'] = {'source': source, 'source_label': source_label}
+    _merge_witness(rec, field, source, witness)
     return 1
 
 
@@ -2472,8 +2535,15 @@ def apply_commentator_absent(rec, ca):
 
 
 def apply_ys_ref(rec, ys_ref):
-    """The referee the ysscores match page carries, read by the channel lane. It may replace its own older name."""
-    return set_venue_name(rec, 'referee_ar', ys_ref, 'ysscores_ref', 'channel_ys_layer.json')
+    """The referee the ysscores match page carries, read by the channel lane. It may replace its own older name.
+
+    the layer row carries the page (`url`) and the moment it was read (`fetched_at`), so
+    the name goes out with both. A plain string still works: the name alone is what the older callers hold.
+    """
+    if not isinstance(ys_ref, dict):
+        ys_ref = {'referee': ys_ref}
+    return set_venue_name(rec, 'referee_ar', ys_ref.get('referee'), 'ysscores_ref', 'channel_ys_layer.json',
+                          witness={'source_url': ys_ref.get('url'), 'read_at_utc': ys_ref.get('fetched_at')})
 
 
 def apply_venue_ref(rec, vr):
@@ -2484,9 +2554,14 @@ def apply_venue_ref(rec, vr):
     """
     if not vr:
         return 0
+    # the row carries the page it was read off and the moment, for the stadium and the referee alike, so both go
+    # out with them; `name_source` says whether the Arabic was stated by the page or generated from the Latin name
+    page = {'source_url': vr.get('source_url'), 'read_at_utc': vr.get('read_at_utc')}
     n = 0
-    n += set_venue_name(rec, 'stadium_ar', vr.get('stadium_ar'), 'venue_ref', 'data/match_venue_ref.json')
-    n += set_venue_name(rec, 'referee_ar', vr.get('referee_ar'), 'venue_ref', 'data/match_venue_ref.json')
+    n += set_venue_name(rec, 'stadium_ar', vr.get('stadium_ar'), 'venue_ref', 'data/match_venue_ref.json',
+                        witness=dict(page, name_source=vr.get('stadium_ar_source')))
+    n += set_venue_name(rec, 'referee_ar', vr.get('referee_ar'), 'venue_ref', 'data/match_venue_ref.json',
+                        witness=dict(page, name_source=vr.get('referee_ar_source')))
     return n
 
 
@@ -2542,6 +2617,101 @@ def apply_venue_fill(rec, vf):
         _fill_provenance(rec, field, vf)
         n += 1
     return n
+
+
+# The four things a row can say about its referee. A name with a page and a read time is published; a name nobody
+# can re-check comes off the card; and an empty field says which kind of empty it is, because a blank reads as
+# "no referee" when the truth is "nobody read one".
+REFEREE_REMOVED = 'removed_unwitnessed'
+REFEREE_NOT_READ = 'not_read'
+REFEREE_PAGE_HAS_NONE = 'page_has_no_referee'
+REFEREE_LATIN_ONLY = 'named_in_latin_only'
+
+
+def referee_witnessed(rec):
+    """A referee name is witnessed when the row says which page it was read off and when that read happened."""
+    prov = rec.get('referee_ar_provenance') or {}
+    return bool(prov.get('source_url') and prov.get('read_at_utc'))
+
+
+def _set_absent(rec, field, state):
+    ab = rec.get('absent')
+    if not isinstance(ab, dict):
+        ab = rec['absent'] = {}
+    ab[field] = state
+
+
+def _clear_absent(rec, field):
+    ab = rec.get('absent')
+    if isinstance(ab, dict) and field in ab:
+        ab.pop(field)
+        if not ab:
+            rec.pop('absent', None)
+
+
+def referee_page_state(pages):
+    """What the pages read for this fixture said about the referee, when the row holds no name.
+
+    Returns named_in_latin_only when a page names a referee and no page names one in Arabic (a Latin name is not a
+    name this file may print), page_has_no_referee when pages were read and none of them names one, and not_read when
+    no page was read at all.
+    """
+    read = False
+    latin = False
+    for p in pages or ():
+        if not isinstance(p, dict):
+            continue
+        read = True
+        v = (p.get('referee_ar') or p.get('referee') or '').strip()
+        if not v:
+            continue
+        if ARABIC_RE.search(v):
+            # a page names a referee in Arabic and the row is empty: the fill path did not reach this row. It is not
+            # a reason to call the field read, so it stays not_read and the build counts the gap.
+            return REFEREE_NOT_READ
+        latin = True
+    if latin:
+        return REFEREE_LATIN_ONLY
+    return REFEREE_PAGE_HAS_NONE if read else REFEREE_NOT_READ
+
+
+def settle_referee(rec, pages=()):
+    """A referee publishes only with the page it was read off; anything else is a state written on the row.
+
+    Measured on the served centre at tip 5414d06 (699 rows): 307 rows carried a referee
+    and 28 of those carried the page and the read time. 263 carried a label naming a file and nothing a reader could
+    re-check, and 16 carried neither - the shape that once put a replaced referee on five cards and could not be
+    caught, because nothing on the row said which page the name came from. So a name nobody can re-check is not
+    published: it comes off the card, `referee_dropped` keeps the name and the lane that gave it (the same
+    `<field>_dropped` record `guard_fields` reads as a justified drop), and absent.referee says why.
+
+    The other half of the rule is the blank: an empty referee_ar on its own reads as "this match has no referee".
+    So an empty field carries one of three states instead - not_read, page_has_no_referee, or named_in_latin_only.
+
+    Returns the state written to absent.referee, or 'witnessed' when the row keeps its name.
+    """
+    name = (rec.get('referee_ar') or '').strip()
+    prov = rec.get('referee_ar_provenance') or {}
+    if name and referee_witnessed(rec):
+        _clear_absent(rec, 'referee')
+        rec.pop('referee_dropped', None)
+        return 'witnessed'
+    if name:
+        dropped = {'reason': REFEREE_REMOVED, 'value': name,
+                   'named_by': prov.get('source') or 'unrecorded'}
+        if prov.get('source_label'):
+            dropped['source_label'] = prov['source_label']
+        if prov:
+            dropped['provenance'] = dict(prov)
+        rec['referee_dropped'] = dropped
+        rec['referee_ar'] = None
+        rec.pop('referee_ar_provenance', None)
+        _set_absent(rec, 'referee', REFEREE_REMOVED)
+        return REFEREE_REMOVED
+    rec.pop('referee_dropped', None)
+    state = referee_page_state(pages)
+    _set_absent(rec, 'referee', state)
+    return state
 
 
 def apply_name_corrections(rows):
@@ -3283,6 +3453,31 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     annotate_score_verification(out)
     annotate_score_source_state(out)
 
+    # A referee name publishes only with the page it was read off. The wiring above gives every lane that has a page
+    # the chance to carry it; this is where the file decides what a name without one is worth, and where an empty
+    # field stops reading as "no referee". Runs on the final row set, before the guards read the rows.
+    _lv_by_key = {}
+    for _lv in live_rows or []:
+        for _k in [_lv.get('match_key')] + list(_lv.get('legacy_keys') or []):
+            if _k:
+                _lv_by_key.setdefault(_k, _lv)
+
+    def lv_of(rec):
+        for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+            if k in _lv_by_key:
+                return _lv_by_key[k]
+        return None
+
+    _ref = {}
+    for rec in out:
+        _pages = [p for p in (vr_of(rec), ys_of(rec), lv_of(rec)) if isinstance(p, dict)]
+        _state = settle_referee(rec, _pages)
+        _ref[_state] = _ref.get(_state, 0) + 1
+    print('referee: witnessed %d | removed_unwitnessed %d | not_read %d | page_has_no_referee %d | '
+          'named_in_latin_only %d' % (_ref.get('witnessed', 0), _ref.get(REFEREE_REMOVED, 0),
+                                      _ref.get(REFEREE_NOT_READ, 0), _ref.get(REFEREE_PAGE_HAS_NONE, 0),
+                                      _ref.get(REFEREE_LATIN_ONLY, 0)))
+
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
     # serving a row the app cannot place. A row comes back on its own once its key carries a time.
     # a row that publishes a kickoff cannot also claim the time is unknown. The
@@ -3621,6 +3816,37 @@ def fetch(url):
         return json.loads(r.read().decode('utf-8'))
 
 
+def apply_one_competition_name(rows, one_name=None):
+    """One competition, one name: the pipe rule first, then the name his own list publishes for it.
+
+    Both steps are the same rule applied to every row however the value arrived, and a
+    row inherited from the previous file carries its name just as a fresh channel record does. The second step is
+    the one that closes two names for one competition on one screen: the label the row already carried is the
+    spelling his list does not use. The name it replaced stays on the row, so nothing is lost.
+
+    Returns (rows whose label was joined by the feed, rows moved to the name his list publishes).
+    """
+    one_name = one_name or {}
+    named = 0
+    to_his_list = 0
+    for rec in rows:
+        was = rec.get('competition_ar')
+        now = competition_display.display_ar(was)
+        if now != was:
+            rec['competition_ar'] = now
+            if not rec.get('competition_note'):
+                rec['competition_note'] = 'was "%s" in the feed' % was
+            named += 1
+        one = one_name.get(now)
+        if one and one != now:
+            rec['competition_ar'] = one
+            rec['competition_ar_renamed_from'] = now
+            if not rec.get('competition_note'):
+                rec['competition_note'] = 'was "%s" in the feed' % now
+            to_his_list += 1
+    return named, to_his_list
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--no-network', action='store_true', help='use the repo copies only (tests, offline runs)')
@@ -3835,17 +4061,12 @@ def main(argv=None):
     # one display rule for the competition label, applied to every row however the value arrived: a row
     # inherited from the previous file carries it just as a fresh channel record does. The pipe the feed
     # glued on is not a separator the app splits on, it is two names joined, so it never reaches the screen.
-    named = 0
-    for rec in doc['matches']:
-        was = rec.get('competition_ar')
-        now = competition_display.display_ar(was)
-        if now != was:
-            rec['competition_ar'] = now
-            if not rec.get('competition_note'):
-                rec['competition_note'] = 'was "%s" in the feed' % was
-            named += 1
+    named, to_his_list = apply_one_competition_name(doc['matches'], load_one_name_per_competition())
     if named:
         print('competition name: %d row(s) published under one readable name instead of a joined label' % named)
+    if to_his_list:
+        print('competition name: %d row(s) moved to the name his own list publishes for that competition'
+              % to_his_list)
 
     # how long ago each fixture's own time was: a fact, so a surface can tell a row whose time passed with no result
     # from one that is still ahead. Null while the time is ahead. It is not a status and adds no status value.

@@ -32,7 +32,7 @@ class TheReasonIsNotALostValue(unittest.TestCase):
 
     def test_a_value_path_is_still_a_loss(self):
         # the exemption is for reasons only; a real value that goes still stops the row
-        self.assertTrue(feed.is_loss("venue.name_ar"))
+        self.assertTrue(feed.is_loss("venue.city"))
         self.assertTrue(feed.is_loss("referee.name_ar"))
 
     def test_two_cycles_of_the_same_reason_do_not_stop_the_row(self):
@@ -66,10 +66,10 @@ class TheReasonIsNotALostValue(unittest.TestCase):
         self.assertIn("goals", second["absent_reason"])
 
     def test_a_value_that_really_goes_still_stops_the_row(self):
-        prev = {"venue": {"name_ar": "استاد", "city": {"name_ar": "القاهرة"}}, "score": {"home": 1, "away": 0}}
+        prev = {"venue": {"name_ar": "استاد", "city": "القاهرة"}, "score": {"home": 1, "away": 0}}
         doc = {"score": {"home": 1, "away": 0}}
         feed.note_nested(doc, prev, reads=["filgoal page"])
-        self.assertIn("venue.name_ar", doc["stopped"]["fields"])
+        self.assertIn("venue.city", doc["stopped"]["fields"])
 
 
 class ThePassRunsBeforeTheGuard(unittest.TestCase):

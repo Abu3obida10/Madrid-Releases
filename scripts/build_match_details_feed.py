@@ -952,7 +952,12 @@ NOT_A_LOSS_TOP = ('goals_witness', 'first_read', 'status_365')
 # kind. Losing one of them is still recorded - the path stays in `dropped.fields` with a written reason in `absent`,
 # and the gate counts it as `venue_subfield_missing` - but it no longer holds the whole row back. The fields the
 # screen does draw (the venue itself, the referee, the round) stop the row exactly as before.
-NOT_A_LOSS_PATHS = ('venue.capacity', 'venue.country_code', 'venue.name_latin', 'venue.source_kind')
+NOT_A_LOSS_PATHS = ('venue.capacity', 'venue.country_code', 'venue.name_latin', 'venue.source_kind',
+                    # the Arabic venue name is published only when a source states it. A rule-built spelling is
+                    # withdrawn, the Latin name is what the screen draws, and the withdrawal is recorded in
+                    # `absent` at its own path. Freezing the row instead would keep the bad name on the screen,
+                    # which is the defect the withdrawal exists to end.
+                    'venue.name_ar')
 
 # A reason is prose about an absence, not a value a page states. `absent_reason.goals` is derived from the score
 # in the same write, so it appears on the cycle a gap opens and goes on the cycle the gap closes: a path written
@@ -1594,9 +1599,17 @@ def build_venue(rec, lu, vr, fg, pr=None):
             v['name_latin'] = fm.get('name') or fm.get('stadium')
             prov['name_latin'] = pv(S_FOTMOB_MATCH, url, read)
         if fm.get('name_ar') or fm.get('stadium_ar'):
-            v['name_ar'] = fm.get('name_ar') or fm.get('stadium_ar')
-            v['name_ar_source'] = fm.get('name_ar_source') or fm.get('stadium_ar_source')
-            prov['name_ar'] = pv(S_FOTMOB_MATCH, url, read)
+            _ar = fm.get('name_ar') or fm.get('stadium_ar')
+            _src = fm.get('name_ar_source') or fm.get('stadium_ar_source')
+            if _src == 'generated':
+                # a name built by rule is not a name: the Latin one is published and the Arabic says it is not
+                # published. The rule-built spelling is not written at all - a field that exists gets drawn, and
+                # "ملعب إيل ماهالا" is a transliteration of "El Mahalla", not the stadium's Arabic name.
+                v['name_ar_absent'] = 'not_published'
+            else:
+                v['name_ar'] = _ar
+                v['name_ar_source'] = _src
+                prov['name_ar'] = pv(S_FOTMOB_MATCH, url, read)
         if fm.get('city'):
             v['city'] = fm['city']
             prov['city'] = pv(S_FOTMOB_MATCH, url, read)
@@ -1634,7 +1647,7 @@ def build_venue(rec, lu, vr, fg, pr=None):
         sources.append({'source': S_CENTRE, 'source_url': None, 'read_at_utc': None})
     if not v:
         return None
-    for k in ('name_latin', 'name_ar', 'name_ar_source', 'city', 'country', 'capacity'):
+    for k in ('name_latin', 'name_ar', 'name_ar_source', 'name_ar_absent', 'city', 'country', 'capacity'):
         v.setdefault(k, None)
     v['provenance'] = prov
     v['sources'] = sources
@@ -1709,8 +1722,8 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
         sources.append({'source': S_YS, 'read_at_utc': ys_read})
     tab = ref_ar_lookup(r.get('name_latin')) if r else None
     if tab and (not r.get('name_ar') or r.get('name_ar_source') == 'generated'):
-        if r.get('name_ar'):
-            r['name_ar_generated'] = r['name_ar']
+        # the rule-built spelling the table replaces is dropped, not carried: the table states the name, and a
+        # second spelling built by rule beside it is the same invented value in a quieter place.
         r['name_ar'] = tab['name_ar']
         r['name_ar_source'] = tab.get('name_ar_source') or 'source'
         r['name_ar_via'] = 'data/referee_names_ar.json'
@@ -1730,12 +1743,12 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
     # rule-built spelling ("ميتشايل أوليفير" for Michael Oliver) is an invented value, so it is kept
     # out of name_ar and left on the record as name_ar_generated for anyone who wants to see it.
     if r.get('name_ar') and r.get('name_ar_source') == 'generated':
-        r['name_ar_generated'] = r.pop('name_ar')
+        # a person's Arabic name comes from a source or it is not published. The rule-built spelling is dropped
+        # rather than carried beside the Latin name: a field that exists gets drawn, and a transliteration of
+        # "Michael Oliver" is not his name.
+        r.pop('name_ar')
         r['name_ar_absent'] = 'not_published'
         prov.pop('name_ar', None)
-        prov['name_ar_generated'] = pv(S_FOTMOB_MATCH, fm.get('source_url') if fm else None,
-                                       fm.get('read_at_utc') if fm else None,
-                                       note='rule-built spelling, never shown as the name')
     r['provenance'] = prov
     r['sources'] = sources
     return r
@@ -1762,8 +1775,8 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
                                               'read_at_utc': tb.get('read_at_utc')})
         if not out.get('name_ar'):
             if tb_coach.get('name_ar_source') == 'generated':
-                # same rule as the referee: a person's Arabic name is never rule-built
-                out['name_ar_generated'] = tb_coach.get('name_ar')
+                # same rule as the referee: a person's Arabic name is never rule-built, and the rule-built
+                # spelling is not carried on the record either
                 out['name_ar_absent'] = 'not_published'
             else:
                 out['name_ar'] = tb_coach.get('name_ar')
@@ -3367,8 +3380,8 @@ def player_entry(p, names, tb):
         e['name_ar'] = p['name_ar']
         e['name_ar_source'] = 'curated'
     elif p.get('name_ar'):
-        # a rule-built spelling is never shown as the name (the same rule the referee and coach blocks follow)
-        e['name_ar_generated'] = p['name_ar']
+        # a rule-built spelling is never shown as the name (the same rule the referee and coach blocks follow),
+        # and it is not carried beside the Latin name either
         e['name_ar_absent'] = 'not_published'
     for k in ('name_latin', 'shirt_number', 'position', 'photo', 'country'):
         if p.get(k) not in (None, '', []):
@@ -4575,9 +4588,9 @@ def main():
                 'source page read for this fixture) or probed_empty (a page was read and did not carry it). '
                 '`conflicts` holds both values with both sources; nothing is averaged or silently picked. '
                 '`renderings` holds the same name spelled two ways where one side was built by rule. '
-                'For a person (referee, coach) the Arabic is written only when a source states it: a '
-                'rule-built spelling is kept out of name_ar and left as name_ar_generated, with '
-                'name_ar_absent=not_published. A venue name may be rule-built and says so. The '
+                'Arabic is written only when a source states it. A rule-built spelling is not published at all '
+                'and is not carried on the record: a person, a player or a venue with no source-stated Arabic '
+                'publishes the Latin name and name_ar_absent=not_published. The '
                 'channel, commentator and satellite half belongs to the channel lane and is not here. '
                 'not_published_yet says a source that owns the field was read for a fixture still to come and '
                 'had not published it yet; a fixture nobody could read says not_probed, because "we did not '

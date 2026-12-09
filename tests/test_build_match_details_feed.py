@@ -105,7 +105,7 @@ class NamingRule(unittest.TestCase):
         r = b.build_referee({}, {}, vr, {}, {}, '', None)
         self.assertNotIn('name_ar', r)
         self.assertEqual(r['name_ar_absent'], 'not_published')
-        self.assertEqual(r['name_ar_generated'], 'ميتشايل أوليفير')
+        self.assertNotIn('name_ar_generated', r)
         self.assertEqual(r['name_latin'], 'Michael Oliver')
 
     def test_a_source_stated_referee_name_is_kept(self):
@@ -123,12 +123,13 @@ class NamingRule(unittest.TestCase):
         self.assertEqual(c['name_ar_absent'], 'not_published')
         self.assertEqual(c['name_latin'], 'Freyr Alexandersson')
 
-    def test_a_venue_keeps_its_rule_built_arabic(self):
+    def test_a_venue_does_not_publish_a_rule_built_arabic_name(self):
         vr = {'stadium': 'BMO Stadium', 'stadium_ar': 'ملعب بمو', 'stadium_ar_source': 'generated',
               'source_url': 'u', 'read_at_utc': 't'}
         v = b.build_venue({}, {}, vr, {})
-        self.assertEqual(v['name_ar'], 'ملعب بمو')
-        self.assertEqual(v['name_ar_source'], 'generated')
+        self.assertIsNone(v.get('name_ar'))
+        self.assertEqual(v['name_ar_absent'], 'not_published')
+        self.assertEqual(v['name_latin'], 'BMO Stadium')
 
 
 class GoalsAndStats(unittest.TestCase):
@@ -197,7 +198,7 @@ class RefereeArabicTable(unittest.TestCase):
         self.assertEqual(r['name_ar'], 'مايكل أوليفر')
         self.assertEqual(r['name_ar_source'], 'source')
         self.assertEqual(r['name_ar_via'], 'data/referee_names_ar.json')
-        self.assertEqual(r['name_ar_generated'], 'ميتشايل أوليفير')
+        self.assertNotIn('name_ar_generated', r)
         self.assertEqual(r['provenance']['name_ar']['source_url'], 'https://www.filgoal.com/matches/1')
         self.assertEqual(r['provenance']['name_ar']['read_at_utc'], '2026-12-07T01:00:00Z')
 
@@ -209,7 +210,7 @@ class RefereeArabicTable(unittest.TestCase):
         r = b.build_referee({}, self._fotmob(), {}, {}, {}, None, None)
         self.assertNotIn('name_ar', r)
         self.assertEqual(r['name_ar_absent'], 'not_published')
-        self.assertIn('name_ar_generated', r)
+        self.assertNotIn('name_ar_generated', r)
 
     def test_a_table_entry_never_overrides_a_page_that_stated_it(self):
         b._REF_AR = {'michael oliver': {'name_latin': 'Michael Oliver', 'name_ar': 'مايكل أوليفر',

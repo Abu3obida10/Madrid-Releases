@@ -223,6 +223,13 @@ FEEDS = [
     {'name': 'aljazeera_sport', 'name_ar': 'الجزيرة - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:aljazeera.net/sport&hl=ar&gl=EG&ceid=EG:ar',
      'list_url': 'https://www.aljazeera.net/news-sitemap.xml',
+     # Owner 2026-12-09 (parent): this desk is read through the mirror only, and its own sitemap is not read for
+     # news, for article bodies, or by the reachability probe. The reason is aljazeera.net's robots.txt, which
+     # names AI crawlers (ClaudeBot, anthropic-ai, GPTBot, ChatGPT-User, PerplexityBot, cohere-ai, Bytespider) with
+     # `Disallow: /`. We are another user agent and not blocked technically, but a sitemap read is a crawl whether it
+     # asks for a headline or a body, and the owner's rule is no source whose terms keep this use out. The list
+     # address stays on the desk so the road exists if the site's policy changes: set both flags back.
+     'list_news': False, 'body_match': False,
      'lang': 'ar', 'publish': True, 'host': 'aljazeera.net', 'strip_suffix': True,
      'filter_sport': True, 'sport_desk': True},
     # Owner 2026-12-08 (parent): the desk stays in FEEDS as stale, not deleted, and the UA below is deliberate.
@@ -865,12 +872,24 @@ ARTICLE_CONTAINERS = (
     ('youm7.com', 'id="articleBody"'),
     ('aawsat.com', 'entry-article-inner'),
     ('almountakhab.com', 'class="article-body"'),
-    # measured 2026-12-09 09:48Z on a real article page per desk: elwatan 16 paragraphs, kooora 22, aljazeera 9.
+    # measured 2026-12-09 09:48Z on a real article page per desk: elwatan 16 paragraphs, kooora 22.
     # yallakora is absent on purpose: its article page answers 403 from the lane's own sandbox even when the
     # sitemap answers 200, so a match there is not a body and is counted as one rather than pretended.
     ('elwatannews.com', 'class="content-text-wrapper"'),
     ('kooora.com', 'id="article-body"'),
-    ('aljazeera.net', 'class="wysiwyg wysiwyg--all-content"'),
+    # aljazeera.net is absent on purpose (Owner 2026-12-09, parent). Its robots.txt, read by the owner that day
+    # (http 200, 1842 bytes), states the strongest form of the same rule: the content is available for personal
+    # non-commercial use only, and every other use is forbidden, naming software development, machine learning, AI
+    # and LLM training, text and data mining, building or offering an archived dataset or equivalent carrying their
+    # content for others, and any commercial purpose; it also forbids using any device, tool or process designed to
+    # mine or scrape the content by automated means without prior written permission. The named user-agents
+    # (anthropic-ai, ClaudeBot, Claude-Web, GPTBot, ChatGPT-User, PerplexityBot, cohere-ai) are each Disallow: /,
+    # which confirms the header rather than being the reason. The owner's rule is no source whose terms keep this
+    # use out, so the desk stays out on the header and not on the crawler list. It had an entry here that no
+    # build reached, because its rows link to Google and not to the site - a path that does not run today is still a
+    # path, and a later change to how links are resolved would have started reading the site without anyone
+    # remembering it was there. To bring the desk back, set its `body_match` and `list_news` flags and add the
+    # container again: 'class="wysiwyg wysiwyg--all-content"', 9 paragraphs measured 2026-12-09.
 )
 ARTICLE_MAX_PER_BUILD = 10    # a cap so the first build after this lands cannot stall; the carry keeps what it got
 ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
@@ -964,7 +983,10 @@ def player_ar(latin, names_ar):
 # declared sitemap, read down to the second level. Four answer with real article urls on the publisher, five
 # have no list at all - and the five are recorded here so no later pass tries them again every build.
 # written once, on the desk itself: a desk that declares `list_url` is read from the publisher's list first
-PUBLISHER_LIST = {f['name']: f['list_url'] for f in FEEDS if f.get('list_url')}
+PUBLISHER_LIST = {f['name']: f['list_url'] for f in FEEDS if f.get('list_url') and f.get('body_match', True)}
+# A desk we do not read the list of, by policy and not by measurement. The row says so instead of leaving it unlabelled.
+POLICY_CLOSED = {f['name']: 'robots.txt names AI crawlers with Disallow: /; no sitemap read of this publisher'
+                 for f in FEEDS if f.get('list_url') and not f.get('body_match', True)}
 # A site that answers and still has no list worth reading. This is a fact about the file, not about the network:
 # measured 2026-12-09 09:50Z, filgoal's homepage was live the same minute all 83 of its sitemap sections ended at
 # 2025-12-30, and shorouknews answers 200 with a sitemap full of 2012 pages and no dates. Neither changes from one
@@ -980,7 +1002,6 @@ NO_USABLE_LIST = {
 PUBLISHER_PROBE = {
     'elwatannews': 'https://www.elwatannews.com/news-sitemap.xml',
     'kooora': 'https://www.kooora.com/sitemap/google-news.xml',
-    'aljazeera_sport': 'https://www.aljazeera.net/news-sitemap.xml',
     'yallakora': 'https://www.yallakora.com/feed/sitemap?type=egyptnews&count=200&page=1',
     'btolat': 'https://www.btolat.com/rss',
     'almasryalyoum': 'https://www.almasryalyoum.com/sitemap.xml',
@@ -1041,7 +1062,7 @@ def label_body_kind(items, articles=None):
     for it in items or []:
         src = it.get('source') or ''
         probe = (c.get('publisher_probe') or {}).get(src) or {}
-        if src in NO_USABLE_LIST:
+        if src in NO_USABLE_LIST or src in POLICY_CLOSED:
             it['publisher_list'] = False
             c['publisher_list'][src] = c['publisher_list'].get(src, 0) + 1
         elif src in PUBLISHER_LIST:
@@ -2752,6 +2773,24 @@ def feed_content_is_stale(rows, now):
     return age_minutes(rows[0][0], now) > DISPLAY_MINUTES
 
 
+# Owner 2026-12-09 (parent): «الليستة تتفتح لما أحدث صف فيها أحدث من أحدث صف في الميرور بأكتر من ~٢٠ دقيقة».
+LIST_AHEAD_MIN = 20
+
+
+def list_is_ahead(list_rows, mirror_rows):
+    """Whether the publisher's list carries something newer than the mirror by more than LIST_AHEAD_MIN minutes.
+
+    A relative test: the mirror's own age does not enter into it. An empty mirror is behind any list that has a row.
+    """
+    if not list_rows:
+        return False
+    if not mirror_rows:
+        return True
+    a = dt.datetime.strptime(list_rows[0][0], '%Y-%m-%dT%H:%M:%SZ')
+    b = dt.datetime.strptime(mirror_rows[0][0], '%Y-%m-%dT%H:%M:%SZ')
+    return (a - b).total_seconds() > LIST_AHEAD_MIN * 60
+
+
 def try_alternates(src, rows, now):
     """(rows, served_by, tries): read a desk's declared alternate when its own address has stopped moving.
 
@@ -3888,23 +3927,23 @@ def main(argv):
             rows = parse_feed(text, src, diag)
             served_by = 'mirror'
             list_in_window = None
-            # Owner 2026-12-09 (parent): «مسار sitemap للديسك اللي راكد أو مرفوض — مش تبديل للميرور كله». The feed
-            # itself was fresh and healthy the whole time this was measured (newest row 07:42Z, 23 of 23 channels
-            # reading), so a mirror that is working is left alone. The list is a road for a desk that has stopped:
-            # it is opened only when the mirror's own newest row is already older than the screen window, and it is
-            # kept only when it carries something newer. Measured that morning on aljazeera_sport: mirror newest
-            # 00:00:43Z, the publisher's own list 07:40Z - seven and a half hours the screen did not have.
-            if src.get('list_url') and feed_content_is_stale(rows, now):
+            # Owner 2026-12-09 (parent): the list is opened when it is AHEAD of the mirror, not when the mirror is
+            # old. «ميرور عمره ٢٠٠ دقيقة وليستته عمرها ١٠ دقايق = فجوة ١٩٠ دقيقة وإحنا ساكتين» - a mirror whose
+            # newest row is under 360 minutes old is not stale by the absolute test and still leaves the screen
+            # hours short. The list is read each build for the desks that have one (one request each) and kept
+            # only when its newest row is at least LIST_AHEAD_MIN minutes newer than the mirror's and it has rows
+            # inside the screen window. Measured 2026-12-09 11:40Z: aljazeera_sport mirror newest 07:40Z, list
+            # 11:31Z, 3h51 apart while the mirror was 237 minutes old and passed the absolute test.
+            if src.get('list_url') and src.get('list_news', True):
                 try:
                     ltext, _ = fetch_feed(dict(src, url=src['list_url']), now)
                     lrows = parse_publisher_list(ltext, src, {})
                 except Exception:  # noqa: BLE001 - a list that will not load leaves the mirror's rows in place
                     lrows = []
-                # Owner 2026-12-09 (parent): a list with 500 rows all from last week is as broken as an empty
-                # one, so it is judged on the rows inside the window, and the number written on the health row is
-                # the one that was measured rather than a name for it.
+                # a list with 500 rows all from last week is as broken as an empty one: it is judged on the rows
+                # inside the window, and the number on the health row is the one that was measured
                 list_in_window = sum(1 for r in lrows if age_minutes(r[0], now) <= DISPLAY_MINUTES)
-                if list_in_window and (not rows or lrows[0][0] > rows[0][0]):
+                if list_in_window and list_is_ahead(lrows, rows):
                     rows, served_by = lrows, 'list'
         except Exception as e:  # noqa: BLE001
             if redirect_loop(e):

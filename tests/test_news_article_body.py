@@ -105,12 +105,16 @@ class ArticleBodyTest(unittest.TestCase):
         self.assertTrue(seen[0].isascii(), seen[0])
         self.assertIn('%D9%85', seen[0])
 
-    def test_the_four_desks_we_read_are_the_ones_with_a_publisher_link(self):
+    def test_the_five_desks_we_read_are_the_ones_with_a_publisher_link(self):
         hosts = [h for h, _ in B.ARTICLE_CONTAINERS]
         # 2026-12-09: c53 (sitemap body) added the three desks whose publisher list the build reads. The set is the
         # three original containers plus those three, and nothing else.
-        self.assertEqual(sorted(hosts), ['aawsat.com', 'aljazeera.net', 'almountakhab.com', 'elwatannews.com',
+        # 2026-12-09 (Owner, parent): aljazeera.net left the set by policy, not by measurement - see the note on
+        # ARTICLE_CONTAINERS. Five hosts are read for a body, and the patch's own aljazeera test is the guard that
+        # it stays out.
+        self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'elwatannews.com',
                                          'kooora.com', 'youm7.com'])
+        self.assertNotIn('aljazeera.net', hosts)
 
 
 class ArticleInTheBuildTest(unittest.TestCase):

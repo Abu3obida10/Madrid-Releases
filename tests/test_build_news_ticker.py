@@ -2091,13 +2091,15 @@ class BodyKindTest(unittest.TestCase):
         self.assertEqual(c['publisher_list'], {'filgoal': 1})
 
     def test_every_desk_is_on_one_of_the_three_lists(self):
-        for name in ('elwatannews', 'kooora', 'aljazeera_sport', 'yallakora'):
+        for name in ('elwatannews', 'kooora', 'yallakora'):
             self.assertIn(name, B.PUBLISHER_LIST)
+        self.assertNotIn('aljazeera_sport', B.PUBLISHER_LIST)
+        self.assertIn('aljazeera_sport', B.POLICY_CLOSED)
         for name in ('filgoal', 'shorouknews'):
             self.assertIn(name, B.NO_USABLE_LIST)
             self.assertTrue(B.NO_USABLE_LIST[name])
         # every desk the mirror carries is asked once a build, whichever list it is on
-        for name in ('elwatannews', 'kooora', 'aljazeera_sport', 'yallakora', 'btolat',
+        for name in ('elwatannews', 'kooora', 'yallakora', 'btolat',
                      'almasryalyoum', 'alarabiya_sport', 'filgoal', 'shorouknews'):
             self.assertIn(name, B.PUBLISHER_PROBE)
 
@@ -2256,10 +2258,11 @@ class PublisherListTest(unittest.TestCase):
         self.assertEqual(diag.get('undated'), 1)
 
     def test_the_four_desks_that_have_a_list_declare_it(self):
-        for name in ('elwatannews', 'kooora', 'aljazeera_sport', 'yallakora'):
+        for name in ('elwatannews', 'kooora', 'yallakora'):
             self.assertIn(name, B.PUBLISHER_LIST)
+        # aljazeera_sport declares its list and is held out by policy (body_match False)
         for f in B.FEEDS:
-            if f.get('list_url'):
+            if f.get('list_url') and f.get('body_match', True):
                 self.assertEqual(B.PUBLISHER_LIST[f['name']], f['list_url'])
 
 
@@ -2307,3 +2310,46 @@ class ChannelNewest(unittest.TestCase):
     def test_zttt_is_paused_not_fetched(self):
         self.assertNotIn('ZTT9I', B.CHANNELS)
         self.assertEqual([c['name'] for c in B.CHANNELS_PAUSED], ['ZTT9I'])
+
+
+class ListAhead(unittest.TestCase):
+    def test_a_mirror_that_is_not_old_but_is_behind_loses_to_the_list(self):
+        mirror = [('2026-12-09T07:40:00Z', 'a', 'u', False)]
+        lst = [('2026-12-09T11:31:00Z', 'b', 'u2', False)]
+        self.assertTrue(B.list_is_ahead(lst, mirror))
+
+    def test_a_gap_under_the_margin_keeps_the_mirror(self):
+        mirror = [('2026-12-09T11:20:00Z', 'a', 'u', False)]
+        lst = [('2026-12-09T11:35:00Z', 'b', 'u2', False)]
+        self.assertFalse(B.list_is_ahead(lst, mirror))
+
+    def test_empty_cases(self):
+        self.assertFalse(B.list_is_ahead([], [('2026-12-09T11:20:00Z', 'a', 'u', False)]))
+        self.assertTrue(B.list_is_ahead([('2026-12-09T11:35:00Z', 'b', 'u2', False)], []))
+
+    def test_aljazeera_news_road_is_the_mirror_only(self):
+        d = next(f for f in B.FEEDS if f['name'] == 'aljazeera_sport')
+        self.assertIs(d['list_news'], False)
+        for n in ('elwatannews', 'kooora', 'yallakora'):
+            self.assertTrue(next(f for f in B.FEEDS if f['name'] == n).get('list_news', True))
+
+
+class AljazeeraNotCrawled(unittest.TestCase):
+    def test_no_sitemap_read_for_news_bodies_or_probe(self):
+        d = next(f for f in B.FEEDS if f['name'] == 'aljazeera_sport')
+        self.assertIs(d['list_news'], False)
+        self.assertIs(d['body_match'], False)
+        self.assertIn('list_url', d)
+        self.assertNotIn('aljazeera_sport', B.PUBLISHER_PROBE)
+        self.assertEqual(B.sitemap_titles('aljazeera_sport', fetch=lambda u: self.fail('fetched ' + u)), {})
+
+    def test_its_rows_are_labelled_closed_by_policy(self):
+        items = [{'url': 'https://news.google.com/rss/articles/x', 'source': 'aljazeera_sport', 'body_ar': ''}]
+        c = {}
+        B.label_body_kind(items, c)
+        self.assertIs(items[0]['publisher_list'], False)
+
+
+class AljazeeraHasNoBodyContainer(unittest.TestCase):
+    def test_no_container_for_a_publisher_we_do_not_read(self):
+        self.assertNotIn('aljazeera.net', [h for h, _ in B.ARTICLE_CONTAINERS])

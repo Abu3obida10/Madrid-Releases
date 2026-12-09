@@ -33,7 +33,7 @@ P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 INDEX = 'https://webws.365scores.com/web/competitions/?' + P
 SEARCH = 'https://webws.365scores.com/web/search/?' + P + '&query=%s'
 STATS = 'https://webws.365scores.com/web/stats/?' + P + '&competitions=%s'
-# Owner 2026-12-08 (main): 791 of the 825 scorers rows on the served file had no photo, and the reason was here - the
+# 791 of the 825 scorers rows on the served file had no photo, and the reason was here - the
 # row carried the athlete id and never carried the image. 365's own athlete image is one GET away per id:
 # /v1/Athletes/65760 answers 200 image/png. The photo is set from the entity id this fetch already reads.
 ATHLETE_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Athletes/%s'

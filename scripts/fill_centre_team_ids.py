@@ -19,7 +19,7 @@ ROOT = os.path.dirname(HERE)
 CT = os.path.join(ROOT, 'match_center.json')
 CH = os.path.join(ROOT, 'match_channels.json')
 
-# Owner 2026-12-07 07:29Z: a side whose canon carries an id that no page supports must stay null, or the fill draws
+# A side whose canon carries an id that no page supports must stay null, or the fill draws
 # a wrong crest automatically. A row marked canon_suspect is held: the canon it would take the id from is named on
 # the row with the reason, and the fill skips that side instead of trusting it.
 

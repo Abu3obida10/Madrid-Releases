@@ -137,7 +137,7 @@ def main():
         date = r.get('date') or (r.get('kickoff_utc') or '')[:10]
         if not date or not (lo <= date <= hi):
             continue
-        # Owner 2026-12-07: a row with no match_key has no key the centre can resolve, and the canon is a
+        # A row with no match_key has no key the centre can resolve, and the canon is a
         # different shape (kickoff|home|away) - using it as a key publishes a string no reader can join. The row
         # is still published; it just does not index or dedupe by a key it does not have, and the count is said
         # out loud instead of hidden behind a fallback.

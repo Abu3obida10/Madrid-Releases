@@ -30,7 +30,7 @@ class Seed(unittest.TestCase):
         self.assertEqual(n, 1)
         row = [r for r in doc['rows'] if r['match_key'].startswith('2026-12-07')][0]
         self.assertEqual(row['final_score'], [2, 1])
-        # Owner 2026-12-07: 'ys:1' in the match key is a TEAM id, not a match id. Writing it into ys_match_id is what
+        # 'ys:1' in the match key is a TEAM id, not a match id. Writing it into ys_match_id is what
         # sent 340 seeded rows to /ar/match/<team id>/x and made a live source look dead. The row keeps null.
         self.assertIsNone(row['ys_match_id'])
         self.assertEqual(row['scorers'], [])

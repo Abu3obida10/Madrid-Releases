@@ -297,7 +297,7 @@ def main(argv):
 
     # A fixture whose centre key moved keeps its index entry. The centre keeps the old key in legacy_keys, so the
     # entry follows the row instead of being stranded under a key nothing serves any more: a shard built from the
-    # new key would otherwise lose the lineup the old entry already knew about. Owner 2026-12-07 (277-row rekey).
+    # new key would otherwise lose the lineup the old entry already knew about. Measured on the 277-row rekey.
     centre_keys = {m.get('match_key') for m in feed.get('matches') or [] if m.get('match_key')}
     moved_from = {}
     for m in feed.get('matches') or []:

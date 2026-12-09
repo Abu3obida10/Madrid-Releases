@@ -174,7 +174,7 @@ def resolve(row, games, cross):
         return None, tie
     # The lane's own three rules lived here - names at the minute with the league label ignored, one side at the
     # minute in an agreeing league, both names on the day at another hour. They are the shared matcher's rules now
-    # (scripts/fixture_match.py), in the owner's order and with the competition decided by the registry, so a lane
+    # (scripts/fixture_match.py), in the order the registry lists them and with the competition decided by it, so a lane
     # that kept scoring here would answer the same question a second way. Measured on the 36 fixtures of
     # 2026-12-08 before the removal: these blocks decided none of them, and the lane and the shared matcher agreed
     # on all 27 games both resolved.

@@ -51,7 +51,7 @@ class KickoffContract(unittest.TestCase):
 
     def test_a_row_whose_centre_states_a_time_is_not_touched(self):
         # The fixture was written with the centre on 17:00 and the row on 20:00 under the key `20:00` - the exact
-        # defect the owner's re-key rule repairs, so it is no longer a "left alone" case. The centre now agrees
+        # defect the re-key rule repairs, so it is no longer a "left alone" case. The centre now agrees
         # with the row, which is what this test is about: a stated centre time withholds nothing.
         doc = {'matches': [channels_row('2026-12-08|20:00|ys:9823|ys:7787', ('9823', '7787'),
                                         utc='2026-12-08T20:00:00Z')]}

@@ -124,7 +124,7 @@ def main():
     orl = led.get('postponed|2026-12-05|orlando-pirates|stellenbosch') or {}
     check(orl.get('published_channels') == ['SABC 1'],
           'that channel lands on the postponed ledger entry instead of becoming a second fixture')
-    # Owner 2026-12-06 01:31Z: the assertion assumed every postponed row had an original slot in a source.
+    # The assertion assumed every postponed row had an original slot in a source.
     # This fixture never did (365scores has no game for Orlando Pirates on 2026-12-05 at all), so the check
     # holds only when the source actually carried a kickoff; otherwise it is skipped with this note rather
     # than failing the whole build every hour forever.

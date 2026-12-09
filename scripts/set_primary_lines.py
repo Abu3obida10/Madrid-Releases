@@ -144,7 +144,7 @@ def tune(channel):
             s.pop('frequency_tune_kind', None)
             gaps.append((channel.get('channel_id'), s.get('satellite'), s.get('frequency')))
         else:
-            # the owner's rule: a stated value is the value, a measurement is recorded as a measurement
+            # a stated value is the value, a measurement is recorded as a measurement
             kind = 'stated' if s.get('frequency_tune') is not None else 'measured'
             if (s.get('frequency_tune_mhz'), s.get('frequency_tune_kind')) != (v, kind):
                 added += 1

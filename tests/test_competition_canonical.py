@@ -35,7 +35,7 @@ class Canonical(unittest.TestCase):
 
     def test_the_recorded_variants_collapse(self):
         for a, b in (('الدوري البرتغالي الممتاز', 'الدوري البرتغالي'),
-                     # owner 2026-12-07: the competition is served under the Arabic name it is known by, and every
+                     # the competition is served under the Arabic name it is known by, and every
                      # spelling it was served under before is an alias of it, so all three collapse to one entry
                      ('CAF Confederation Cup', 'كأس الكونفدرالية الإفريقية'),
                      ('كأس الكونفدرالية', 'كأس الكونفدرالية الإفريقية'),

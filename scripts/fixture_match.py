@@ -223,7 +223,7 @@ def competitions_agree(ours, theirs, index):
         # A label that sits in a bucket names no competition, so two different spellings inside one bucket are not
         # an identity - that is how a league fixture would agree with a friendly.
         return False, (ea or eb), None
-    # Neither label is in the registry: that is the absence of evidence, not evidence against (owner 2026-12-09 -
+    # Neither label is in the registry: that is the absence of evidence, not evidence against -
     # "غياب اسم مسابقة في السجل مش سبب لرمي ماتش"). The fixture resolved on both names at its own kickoff, and the
     # decision is marked unverified so a growing count says the registry is incomplete, not that the match is wrong.
     return True, (ea or eb or 'neither label names a competition'), 'unverified'

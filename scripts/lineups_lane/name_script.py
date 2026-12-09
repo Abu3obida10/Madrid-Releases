@@ -55,7 +55,7 @@ def apply_rows(fixture):
         starters = sd.get('starters') or []
         sd.pop('rows', None)
         sd.pop('lineup_order', None)
-        # Owner 2026-12-09 06:59: a player's row is the row he STANDS in, read from the source's own y - the same
+        # a player's row is the row he STANDS in, read from the source's own y - the same
         # coordinate the card draws from. The rule this replaces cut the formation's row counts out of players
         # grouped DF/MF/FW, so when the source's counts did not fill the shape it borrowed the next group's first
         # man and stamped him with the row's code (Real Madrid's Bellingham, a midfielder, labelled a defender;

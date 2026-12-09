@@ -163,7 +163,7 @@ def rows_of(h2h, ar_names, comps=None, home_id=None, away_id=None):
         except Exception:
             dropped.append({'utc': utc, 'reason': 'score not two integers'})
             continue
-        # Owner 2026-12-08: an English name is better than an absent row. A team or competition
+        # An English name is better than an absent row. A team or competition
         # with no Arabic keeps the source's own Latin spelling and says so, instead of the row
         # disappearing from the block the screen needs.
         home_ar, away_ar = ar_names.get(str(home.get('id'))), ar_names.get(str(away.get('id')))

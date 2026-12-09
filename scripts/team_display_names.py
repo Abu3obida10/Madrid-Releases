@@ -160,7 +160,7 @@ def plan(rows, table=None, shared=None, stats=None):
                               if country else 'the club page prints this qualified name')
         elif country in NISBA and fold(NISBA[country]) and fold(base).endswith(fold(NISBA[country])):
             # The name already carries the qualifier - «النصر العماني» with Oman's adjective appended again is
-            # «النصر العماني العُماني», and the second copy is this builder's, not the source's (owner 2026-12-09).
+            # «النصر العماني العُماني», and the second copy is this builder's, not the source's.
             # Counted rather than silently skipped: a number that grows later means the names coming in already
             # carry their country, not that this function is wrong.
             qualified[tid] = (base, 'the name already carries the qualifier (%s), so nothing was appended'

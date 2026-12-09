@@ -21,7 +21,7 @@ def res():
 
 def rows_with(n_conflict, n_ok=4):
     # `state` is carried because every real row carries one and the row-state guard reads it: a fixture without it
-    # would be a row from a writer nobody described, which is a finding in its own right (owner 2026-12-09 17:47).
+    # would be a row from a writer nobody described, which is a finding in its own right.
     rows = []
     for i in range(n_ok):
         rows.append(("k%d" % i, {"state": "finished",

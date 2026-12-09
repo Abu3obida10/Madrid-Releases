@@ -44,7 +44,7 @@ class Waiting(unittest.TestCase):
                                  row('none', 'الدوري العراقي', '2026-12-09T20:00:00Z', b.NO_XI_AR)])
         self.assertIs(rows[1]['waiting'], False)
         self.assertEqual(rows[1]['waiting_why'], 'competition_has_no_xi_in_file')
-        # Owner 2026-12-09 19:35: no registry row is passed here, so this competition is "not checked" - the label
+        # no registry row is passed here, so this competition is "not checked" - the label
         # says what we measured, and we measured nothing about this competition.
         self.assertEqual(rows[1]['reason_ar'], b.NOT_MEASURED_AR)
 

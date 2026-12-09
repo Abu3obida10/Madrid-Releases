@@ -107,7 +107,7 @@ def plan(data, lineups_dir, named):
         doc = sheet_for(fixture)
         if doc is None:
             continue
-        # Owner 2026-12-09 00:10 Cairo: this document is served (lineups/ is a route the worker answers), so the
+        # this document is served (lineups/ is a route the worker answers), so the
         # eleven go out in display order and a player without a photo carries the fallback to draw. Normalised
         # before the comparison below, so "current" is judged on what would actually be written.
         lineup_order.normalise(doc)

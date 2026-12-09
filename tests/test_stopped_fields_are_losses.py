@@ -84,7 +84,7 @@ class TheStopIsWithheld(unittest.TestCase):
         self.assertEqual(doc['dropped']['fields'], ['first_read', 'status'])
 
     def test_the_365_status_is_not_written_at_all(self):
-        # owner 2026-12-09: the field was built, shipped and read by nothing; the writer is gone, so it can never
+        # the field was built, shipped and read by nothing; the writer is gone, so it can never
         # come back as a stop. The centre's `status` is still filled from the same read.
         doc = {'home_ar': 'الأهلي المصري', 'away_ar': 'الزمالك'}
         game = {'_read_at_utc': '2026-12-09T05:00:00Z',

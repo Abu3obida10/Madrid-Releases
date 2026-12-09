@@ -54,7 +54,7 @@ class TheCrosswalkIsTheIdentity(unittest.TestCase):
         games = [game(9, '2026-12-10T19:45:00+02:00', 'أولمبيك مارسيليا', 'سيلتا فيجو', 469, 158)]
         out = r.match_one(rec, '573', 'competition page', None, games, None)
         # half a pair never decides: the identity is not the crosswalk. The fixture can still be resolved, but by
-        # the shared comparison on the names at the kickoff, which is a route of its own (owner 2026-12-09).
+        # the shared comparison on the names at the kickoff, which is a route of its own.
         self.assertNotEqual(out.get('identity'), 'crosswalk')
         self.assertEqual(out.get('resolved_by'), 'exact_window')
 

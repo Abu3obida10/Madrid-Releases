@@ -165,7 +165,7 @@ class ThePayloadItself(unittest.TestCase):
         _, st, age = so.load_payload(self.write(payload(ss_row())), NOW)
         self.assertEqual((st, age), ('applied', 1800))
         _, st, age = so.load_payload(self.write(payload(ss_row(), read_at='2026-12-08T08:00:00Z')), NOW)
-        # The window is 24 hours by decision (owner 2026-12-09), so the fixture's read time moves with it: this
+        # The window is 24 hours, so the fixture's read time moves with it: this
         # asserts that a payload past the window is not used, and 28 hours is past it. The assertion is unchanged.
         self.assertEqual((st, age), ('stale', 28 * 3600))
         self.assertEqual(so.load_payload('/nonexistent/p.json', NOW)[1], 'missing')

@@ -23,7 +23,7 @@ import os
 
 PAYLOAD_PATH = 'data/sofascore_lineups.json'
 # The window is deliberately wide: there is no writer for this payload yet, so no cadence is known, and a tight
-# number hides a slow writer instead of showing it (owner 2026-12-09: 3 hours would reject a payload that is still
+# number hides a slow writer instead of showing it (3 hours would reject a payload that is still
 # correct for a 20:00 kick-off read at 12:00). Real accuracy comes per fixture, from the fixture's own state: a
 # payload that names the eleven of a match that already kicked off is wrong, not late. Do not narrow this back to
 # three hours thinking it is a correction.

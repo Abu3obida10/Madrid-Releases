@@ -471,7 +471,7 @@ def main():
                 continue
             published_channels.add(cid)
             # When a channel sits on more than one transponder the card shows one line, and the registry's
-            # primary_line flag decides which: that flag is a stated fact (owner 2026-12-07, beIN's own
+            # primary_line flag decides which: that flag is a stated fact (beIN's own
             # frequencies page names beIN 5 on 26.0E 10810 H even though its 7.3W line carries one more recorded
             # source). A stated primary outranks a count, so the flag is read first and the source-count rule
             # below is the fallback for a channel that carries no flag. The other lines stay on the row set with

@@ -226,7 +226,7 @@ for r in res:
         r['scorers'] = []
         r['assists'] = []
 res = [r for r in res if r['fotmob_league_id'] != 1000004282]
-# a table with no source of its own is another competition's rows wearing this one's name (owner 2026-12-07):
+# a table with no source of its own is another competition's rows wearing this one's name:
 # drop it on the row, then refuse the write outright if two competitions still carry the same rows at one stamp
 res, _repaired = repair_unsourced(res, nows)
 if _repaired:

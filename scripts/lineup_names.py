@@ -64,7 +64,7 @@ def fill(side, names):
         votes = {k: v for k, v in (names.get((club, latin)) or {}).items() if v >= WITNESSES}
         if len(votes) != 1:
             # nothing carries it twice, or two names stand equally: that is not a fact, so the side keeps the
-            # Latin name rather than wearing a guess (owner 2026-12-08)
+            # Latin name rather than wearing a guess
             continue
         p['name_ar'] = next(iter(votes))
         p['name_ar_source'] = SOURCE

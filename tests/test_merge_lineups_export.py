@@ -124,7 +124,7 @@ class Merge(unittest.TestCase):
 
 
     def test_a_sheet_the_tree_already_names_is_not_written_under_a_second_name(self):
-        # owner 2026-12-08: the lane names its file from its own `|HHMM|` fixture key while the document inside is
+        # the lane names its file from its own `|HHMM|` fixture key while the document inside is
         # keyed `|HH:MM|`, so one read landed twice - 2026_12_07_1500_... and 2026_12_07_15_00_..., both standard,
         # both 11+11, and only the index's `file` could tell them apart. The name already on disk wins.
         key = "2026-12-07|15:00|ys:1|ys:2"

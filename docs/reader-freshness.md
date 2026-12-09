@@ -115,3 +115,16 @@ on 2026-12-06 (`477f2052a`) and every change to the block writer froze the momen
 now rebuilds them when `team_blocks_index.json`'s `updated_at` is more than 24 hours old: 410 pages, about 75 seconds,
 one read per team, and the blocks are kept across the lane's push retries. `state.json`'s `teams` entry is written by
 the same run, after the rebuild, so it describes the index that run publishes.
+
+## `data/fotmob_match_ids.json`: a writer that exists and has not fired since it was fixed
+
+Owner 2026-12-09 (parent 12:34): recorded, not removed - deleting a published file is the owner's call. Measured on
+HEAD: `generated_at 2026-12-07T23:31:47Z`, 796 ids. Readers: `build_match_details_feed.py` (`ID_MAP_FILE`, the load at
+2761, the stamp it publishes at 3794), `build_match_h2h.py:258`, `build_match_stats.py:837`.
+
+The writer is `id_map_should_write` in `build_match_details_feed.py:2461`, live since `762f536ef` (patch 0060, pushed
+2026-12-09): before it the write asked `resolved_now and write`, so a build that filled the map from
+`data/fotmob_id_fixes.json` and resolved nothing of its own wrote nothing and the merge died with the process. So the
+file is not the `team_stats.json` shape (a file nobody writes); it is a file whose writer has not had a build to fire
+on since it was fixed. The stamp to watch is the one it publishes, `fotmob_match_ids.json` under the details feed's
+own freshness block: if it stays at 2026-12-07 while the details lane runs, the condition is wrong, not the reader.

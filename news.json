@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-09T07:13:46Z",
- "refreshed_at": "2026-12-09T07:13:46Z",
- "built_from_sha": "13bccb1a7694fb87537b86980eb801364db854ce",
+ "updated_at": "2026-12-09T07:16:16Z",
+ "refreshed_at": "2026-12-09T07:16:16Z",
+ "built_from_sha": "c4463523869c73845aad4c841255d80d3e833bbe",
  "newest_item_at": "2026-12-09T07:10:33Z",
  "max_age_minutes": 360,
  "desks_removed": [
@@ -16,18 +16,18 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-09T07:13:46Z",
+  "checked_at": "2026-12-09T07:16:16Z",
   "ok": true,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 1,
    "empty": 0,
-   "stale": 7,
-   "throttled": 0
+   "stale": 6,
+   "throttled": 1
   },
   "content": {
-   "items_in_window": 41,
-   "newest_item_age_min": 3,
+   "items_in_window": 40,
+   "newest_item_age_min": 5,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
@@ -92,13 +92,10 @@
    {
     "name": "aljazeera_sport",
     "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-09T00:00:43Z",
-    "newest_on_screen": null,
-    "items_kept": 12,
-    "items_display": 0,
-    "error": "answered with 30 rows, kept 12 in 24h, all older than the 360-minute display window; dropped 17 older than the 24h window, 1 dropped as a watch/listen listing",
-    "since": "2026-12-09T05:02:46Z"
+    "state": "throttled",
+    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests",
+    "since": "2026-12-09T07:16:16Z",
+    "throttle_streak": 1
    },
    {
     "name": "alaraby_sport",
@@ -187,17 +184,6 @@
     "since": "2026-12-09T06:13:37Z"
    },
    {
-    "name": "aljazeera_sport",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-09T00:00:43Z",
-    "newest_on_screen": null,
-    "items_kept": 12,
-    "items_display": 0,
-    "error": "answered with 30 rows, kept 12 in 24h, all older than the 360-minute display window; dropped 17 older than the 24h window, 1 dropped as a watch/listen listing",
-    "since": "2026-12-09T05:02:46Z"
-   },
-   {
     "name": "almountakhab",
     "kind": "feed",
     "state": "stale",
@@ -239,7 +225,7 @@
   "feeds": {
    "declared": 13,
    "read": 5,
-   "known": 8,
+   "known": 7,
    "not_read": 8,
    "unexplained": 0,
    "total": 16,
@@ -247,10 +233,10 @@
    "off_by_design": 3,
    "failed": 0,
    "refused_known": 1,
-   "stale": 7,
+   "stale": 6,
    "empty": 0,
-   "throttled_now": 0,
-   "throttled_streak": 0,
+   "throttled_now": 1,
+   "throttled_streak": 1,
    "throttle_red_at": 3,
    "redirected": 0
   },
@@ -311,17 +297,6 @@
     "since": "2026-12-09T06:13:37Z"
    },
    {
-    "name": "aljazeera_sport",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-09T00:00:43Z",
-    "newest_on_screen": null,
-    "items_kept": 12,
-    "items_display": 0,
-    "error": "answered with 30 rows, kept 12 in 24h, all older than the 360-minute display window; dropped 17 older than the 24h window, 1 dropped as a watch/listen listing",
-    "since": "2026-12-09T05:02:46Z"
-   },
-   {
     "name": "almountakhab",
     "kind": "feed",
     "state": "stale",
@@ -363,10 +338,12 @@
     "detail": null
    }
   ],
-  "throttled": [],
+  "throttled": [
+   "aljazeera_sport"
+  ],
   "carried": 7,
   "graphic": {
-   "attempted": 6,
+   "attempted": 5,
    "tried": [
     {
      "post": "mercato077/165087",
@@ -382,15 +359,6 @@
      "image": "https://cdn4.telesco.pe/file/vNHdjly9KnRwnq9yg6p-KxNiyiegj1ZwRk5VTc0pfYkXOGfFZ__JkdP_UjZo-DQrWCxzQzhCKZBI39ejyLvoNy3zHGa8yj2QMO0bFFmwehhcvmUhGt0nrRzPu3GwOrhIv9dRzW-lobggFXZXa7diod5A9CmfuUjBr--WGoZ79Ikz2Xap-Z6_FzqGBsevNV3u9li1xngr1ZSs8BMql5osEg9hmwJAtJ-wZv6oUBNz0qq6phcust7FXHM_ewfxelY-72AOejNod-4UdwzsWfPaLJSK1Dr17eNHaBNpaC7I539tFpgeyGKRTFWK5A_xcDhr3NjmpmtWTCIFfaaKy39ZKw.jpg",
      "words": 4,
      "players": 3,
-     "named": 0,
-     "arabic": 0,
-     "arabic_mapped": 0
-    },
-    {
-     "post": "PSG_Arabic_3/209685",
-     "image": "https://cdn4.telesco.pe/file/sshmwzHX8mcA6c00H7Ce5O4y69V6Xih4dz4L6Ddt_d2WcQ_qKvAfIhY2eajay4dyIm10o-BYRLC5gDEB4rlcRXEbGcjdjw3nAOew4aIYDgihPFCo5Y0705tXQfbt_rm6Yxvbp6uSGRWdCjExxh3O2StLk51WdUtSmKHb4FEG_ylQUqA5BmVk4f6Soit-Sq9VqVb3sf_ouizX0V9Fh2oAC_SKvcqM63baWimNayOCM9_KWCoSFu_K1AKSbBwoMHO4tBs9rMQAMfmVOYTEi8qplnO7upYwOaWChyFwv03ucccHQs0kMUfkT2J-kOo2Wt_CcUMWYEMVvRiSOnKts6md8Q.jpg",
-     "words": 0,
-     "players": 0,
      "named": 0,
      "arabic": 0,
      "arabic_mapped": 0
@@ -423,27 +391,27 @@
      "arabic_mapped": 0
     }
    ],
-   "too_few": 6
+   "too_few": 5
   },
   "articles": {
    "attempted": 10,
    "with_body": 10
   },
-  "clips_dropped": 43,
+  "clips_dropped": 42,
   "videos_dropped": 28,
   "story_dupes": 0,
   "dropped_by_reason": {
-   "outside_window": 129,
+   "outside_window": 111,
    "cut_line": 8,
    "listing": 13,
    "seen_title": 6,
-   "not_sport": 120,
+   "not_sport": 121,
    "phase": 18,
    "not_news": 4,
    "archive": 2,
    "fixture": 1,
    "dup_key": 9,
-   "watch": 9
+   "watch": 8
   }
  },
  "sources": [
@@ -753,8 +721,8 @@
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {
-    "not_sport": 5,
-    "outside_window": 14
+    "not_sport": 6,
+    "outside_window": 13
    },
    "newest": "2026-12-09T03:34:56Z",
    "newest_on_wire": "2026-12-09T03:34:56Z",
@@ -886,20 +854,17 @@
    "url": "https://news.google.com/rss/search?q=site:aljazeera.net/sport&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "stale",
-   "items": 12,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 1,
-   "dropped_by_reason": {
-    "watch": 1,
-    "outside_window": 17
-   },
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-09T00:00:43Z",
-   "error": "answered with 30 rows, kept 12 in 24h, all older than the 360-minute display window; dropped 17 older than the 24h window, 1 dropped as a watch/listen listing",
-   "since": "2026-12-09T05:02:46Z"
+   "newest_on_wire": null,
+   "error": "failed twice: throttled: HTTP Error 429: Too Many Requests",
+   "retried": true
   },
   {
    "name": "alaraby_sport",
@@ -1071,7 +1036,7 @@
    "published_at": "2026-12-09T06:09:53Z",
    "source": "elwatannews",
    "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE9TbmNjN1hxUGcwNmg0QUF1a0UxdUpmeTQ5bHhfcFFieGhoSkdhWXhnUkZaOUtXdUdQWVhfX1BiV0ViSmZGTFpRdTZNOHZCYjE0NjU5c2pjRk8xMHFx?oc=5",
-   "carried_at": "2026-12-09T07:13:46Z"
+   "carried_at": "2026-12-09T07:16:16Z"
   },
   {
    "id": "e3597be76483",
@@ -1130,7 +1095,7 @@
    "published_at": "2026-12-09T05:15:00Z",
    "source": "almasryalyoum",
    "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE43LU5KTFd5Z0o0bTlSUkUxSkwxYmdwUVhzTFMwdmJYRlZtdy1rNUJkTFpUNTBVWDlmVVBRSUpsSVQ4b3hDTlFrVFVIOEJWZVlOeXFQemRRYng5WU9FV2l3?oc=5",
-   "carried_at": "2026-12-09T07:13:46Z"
+   "carried_at": "2026-12-09T07:16:16Z"
   },
   {
    "id": "4009d5f9deb6",
@@ -1185,7 +1150,7 @@
    "published_at": "2026-12-09T03:01:00Z",
    "source": "almasryalyoum",
    "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE56VTZkLVpDbllmMENwRHF4T3ZrUHozSmcwYVRnRFdVTUZWNEJ5QTdUbUc2OURqeDhVRDR1ZkRLeGwxa2dBYnJOSUlxQVgxLXJtY1NpN1I0dXpXRUwwckdr?oc=5",
-   "carried_at": "2026-12-09T07:13:46Z"
+   "carried_at": "2026-12-09T07:16:16Z"
   },
   {
    "id": "355b2a40f710",
@@ -1236,7 +1201,7 @@
    "published_at": "2026-12-09T01:53:44Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOQzlNZmNKX0JaSTJNbWhxVmx3LUZlaHhvbVhqZlBfdUtydlR3OFVRNmFUcWNGeUxiUXE5V1kyNEMzNVJEYkVKTkZ4RHQ4T1g4LU41VUdxbHpTTHVSS2xFRWJZczdNbjgzZkE5YzEzdHJlcEZrR09nWkNtUlR3cWxHSXdpem94VFBSRW9iYmV0SWU4QlNEOU1MVVRBU1VTVUd3bmMwOGdFOA?oc=5",
-   "carried_at": "2026-12-09T07:13:46Z"
+   "carried_at": "2026-12-09T07:16:16Z"
   },
   {
    "id": "385204bb6b5a",
@@ -1258,7 +1223,7 @@
    "published_at": "2026-12-09T01:41:02Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNMnREcm5JeVlCclMyQmY1ZG4tbzZvblpEcDNUcDU2ME9nVkxqUHdtVzJsUzZTSmNVM3RPRS02NTZPTjJ6U1ZVc0Z1YzNMdmJ2NEJGdlRSZVJnd2F3RDhmWXhYSHpvMTB0S1dkbkJ4LVI0cFk0YXd6cUhRejg0RGtpX1NhN2FuY1RKcDZZRlh3Tk9TVnBTcExYdDNPTzB4MjdHUUFuN3lNZw?oc=5",
-   "carried_at": "2026-12-09T07:13:46Z"
+   "carried_at": "2026-12-09T07:16:16Z"
   },
   {
    "id": "a1a8918884bd",
@@ -1273,7 +1238,7 @@
    "published_at": "2026-12-09T01:25:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOWDE2Um0wRTFqSmYxcUs3UHA4MzRDRTdZbXdzZ1NMV3ItVnRnTDFWTklFVEF5Y3QyX05kTWg2enh3VjNnUXIybDAwdDd0NmZEUUV5eFp0RlJERTNwbWF4SlQ0emNOeFZ6VlpVRlQ3MjZZMHphMVlSYTBYX19XcFBmcHNwTkpwVTVid2dfRnhCVGtUT05fdjNXZV9rTThHWjZ4Z21KRnV5cw?oc=5",
-   "carried_at": "2026-12-09T07:13:46Z"
+   "carried_at": "2026-12-09T07:16:16Z"
   },
   {
    "id": "c14e8655d02b",
@@ -1295,7 +1260,7 @@
    "published_at": "2026-12-09T01:20:43Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNOS15M0EyNUl4WkJIeE5xMnlZRjJQYzlzbmtiWUdUUUNFNVA2UXZHYmVvREh4bll6cVJBLWVac04yR1RITVMxeWZRYThMNjVMcEVyWXMxNXQzVnhsMkYtcVhRYjI2VnZxdm9iWFR0bG1jamtTT0NsbTE5ZU5PS0tDNC10cXpTQXY1SHRXRGt1WTRPWE5NcDVkamZMLVFSN1VyUTZ1eVU2VQ?oc=5",
-   "carried_at": "2026-12-09T07:13:46Z"
+   "carried_at": "2026-12-09T07:16:16Z"
   },
   {
    "id": "1ad0b4a5eaa3",
@@ -1312,14 +1277,6 @@
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209686",
    "body_ar": "ستُجرى قرعة مرحلة خروج المغلوب في دوري الشباب هذا الجمعة. وبما أن باريس سان جيرمان تحت 19 عامًا ضمن قائمة الفرق ال22 الأوائل، فسيعرف منافسه في حدود الساعة ث انيه ظهرًا. ⏳"
-  },
-  {
-   "id": "89dee8754b04",
-   "title_ar": "لمس فيران توريس 4 كرات فقط خلال 45+4 دقيقة بعد دخوله في مباراة أستون فيلا.",
-   "published_at": "2026-12-09T01:14:04Z",
-   "source": "PSG_Arabic_3",
-   "url": "https://t.me/PSG_Arabic_3/209685",
-   "body_ar": "لمس فيران توريس 4 كرات فقط خلال 45+4 دقيقة بعد دخوله في مباراة أستون فيلا. هذا أقل عدد لمسات في دوري أبطال أوروبا خلال السنوات ال20 الماضية، متساويًا مع كالوم ويلسون (نيوكاسل) في عام 2023."
   }
  ]
 }

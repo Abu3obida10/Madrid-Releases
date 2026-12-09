@@ -12,6 +12,27 @@ Every string resolves to exactly one id or is listed as unresolved with its reas
   * a name the unification patch names as a variant resolves to its canonical competition;
   * a name with no standings entry and no recorded variant is unresolved, and says why.
 
+the 34-competition filter landed, match_center went from 1,064 rows to 695 and from 48
+competition strings to 24, and this build replaced the whole file with those 24 - it built the registry out of
+whatever the centre happened to serve that hour. That is the wrong direction for an identity file. A competition that
+has an id recorded here keeps it whether or not the centre serves a fixture for it today, because the match keys
+already published point at these ids: dropping one, or renumbering it, breaks every key that names it. So the build
+is a union, not a replacement:
+
+    the file that is already committed  ∪  the competitions the centre serves now
+
+and nothing leaves the file as a side effect of a change in a source. An entry leaves only through
+data/competition_canonical_retired.json, which names the id, the reason and the date, and the build refuses a
+retirement the centre still serves. `retired` in the output is the record of that decision, so a later reader can see
+what was removed and why instead of finding a smaller file.
+
+Which of the two put an entry here is a fact about match_center at the moment you ask, and it is deliberately not
+stored in the file. Measured on 2026-12-10 between 8d0db62 and ec677ed, two minutes apart: three competitions entered
+the centre's window (c365:23, c365:6164 and the friendly matches) and three rows flipped. A flag in a committed
+registry would be wrong within the hour and would make `test_the_committed_file_is_current` fail on a clock nobody
+controls, so the run reports the split instead - `centre_report()` below, printed by every run - and the file carries
+only what stays true: the ids, the spellings, the pinned reasons and the retirements.
+
 Usage: build_competition_canonical.py [--write]
 """
 import json
@@ -24,6 +45,15 @@ CENTER = os.path.join(ROOT, 'match_center.json')
 STANDINGS = os.path.join(ROOT, 'competition_standings.json')
 CANONICAL = os.path.join(ROOT, 'data', 'competition_canonical.json')
 PATCH = os.path.join(ROOT, 'data', 'competition_name_unification.json')
+# the only door an entry leaves by. Kept as its own file rather than a flag on the entry, because a removal is a
+# decision about the past - the entry it removes is no longer there to carry the sentence that explains it.
+RETIRED = os.path.join(ROOT, 'data', 'competition_canonical_retired.json')
+SCHEMA = 'competition-canonical/2'
+
+NAME_ONLY_WHY = ('no standings table names it, so its id is its own Arabic name and nothing external confirms the '
+                 'identity. It still keys a scope list; it is listed here so nobody mistakes it for an id the source '
+                 'verified')
+NAME_ONLY_SOURCE = 'the Arabic name only: no standings table names it'
 
 # Variants settled on 2026-12-07 ("الدوري البرتغالي and الدوري البرتغالي الممتاز are two
 # rows for one competition"). The unification patch lists البرتغالي الممتاز as missing from standings, not as a
@@ -92,9 +122,20 @@ PINNED_COMPETITIONS = [
 
 def load(path, default=None):
     try:
-        return json.load(open(path, encoding='utf-8'))
+        with open(path, encoding='utf-8') as fh:
+            return json.load(fh)
     except Exception:                      # noqa: BLE001
         return default
+
+
+def entry(name, aliases=None, c365_id=None, identity_source=None, alias_note=None):
+    """One row of the registry, in the shape the file has carried since schema 1."""
+    return {'name_ar': name,
+            'aliases': [a for a in (aliases or []) if a and a != name],
+            'c365_id': c365_id,
+            'id': 'c365:%s' % c365_id if c365_id else 'name:' + name,
+            'identity_source': identity_source or ('365scores standings id' if c365_id else NAME_ONLY_SOURCE),
+            'alias_note': alias_note}
 
 
 def known_aliases():
@@ -119,9 +160,16 @@ def known_aliases():
     return out
 
 
+def retirements():
+    """The recorded removals, each one a decision with its reason and its date."""
+    doc = load(RETIRED, {}) or {}
+    return [r for r in (doc.get('retired') or []) if isinstance(r, dict)]
+
+
 def build():
     strings = sorted({m.get('competition_ar') for m in (load(CENTER, {}) or {}).get('matches') or []
                       if m.get('competition_ar')})
+    centre = set(strings)
     standings = (load(STANDINGS, {}) or {}).get('competitions') or {}
     patch = load(PATCH, {}) or {}
     groups = list(patch.get('duplicate_groups') or []) + OWNER_VARIANTS
@@ -134,6 +182,26 @@ def build():
                 alias[k] = g['canonical']
                 why[k] = g.get('why') or 'listed as a spelling of %s' % g['canonical']
                 group_keys.setdefault(g['canonical'], []).append(k)
+    _decided = {g.get('canonical') for g in groups if g.get('canonical')}
+
+    # The committed registry is the base, not the output. A competition that carries an id here keeps it when the
+    # centre stops serving a fixture for it: the match keys already published point at that id, and an id that
+    # disappears takes those keys with it.
+    comps, spelling = {}, {}               # name_ar -> entry, spelling -> the name that answers for it
+    for e in (load(OUT, {}) or {}).get('competitions') or []:
+        name = e.get('name_ar')
+        if not name or name in comps:
+            continue
+        e2 = entry(name, e.get('aliases'), e.get('c365_id'), e.get('identity_source'), e.get('alias_note'))
+        if e.get('id') and not e.get('c365_id'):
+            e2['id'] = e['id']             # a name-only id is the name itself; keep whatever was recorded
+        if e.get('pinned'):
+            e2['pinned'] = e['pinned']
+        comps[name] = e2
+        spelling.setdefault(name, name)
+        for a in e2['aliases']:
+            spelling.setdefault(a, name)
+
     # a name is not new until the entries we already hold say so. The alias list exists
     # so a second spelling resolves to the first entry; a matcher that never consults it makes the alias decorative,
     # and a renamed competition then appears twice - once under each spelling - which nobody notices until someone
@@ -141,37 +209,30 @@ def build():
     # a name the groups above just decided is the canonical one must not be read
     # back as an alias of the old name from the committed registry - that is how a rejected spelling survived its own
     # fix. The groups are the decision; the registry only fills in what they do not name.
-    _decided = {g.get('canonical') for g in groups if g.get('canonical')}
-    for n, canon in known_aliases().items():
-        if n in _decided:
-            continue
-        alias.setdefault(n, canon)
+    for k, canon in alias.items():
+        owner = spelling.get(k)
+        if owner and owner != canon and k in (comps.get(owner) or {}).get('aliases', []):
+            comps[owner]['aliases'].remove(k)
+        spelling[k] = canon
 
-    comps, unresolved = {}, []
     for s in strings:
-        canon = alias.get(s, s)
-        if canon in comps:
-            if s != canon and s not in comps[canon]['aliases']:
-                comps[canon]['aliases'].append(s)
-            continue
-        sid = (standings.get(canon) or {}).get('competition_id')
-        entry = {'name_ar': canon, 'aliases': [s] if s != canon else [],
-                 'c365_id': sid, 'id': 'c365:%s' % sid if sid else 'name:' + canon,
-                 'identity_source': '365scores standings id' if sid else 'the Arabic name only: no standings table names it',
-                 'alias_note': why.get(s)}
-        if not sid:
-            unresolved.append({'string': s, 'id': 'name:' + canon,
-                               'why': 'no standings table names it, so its id is its own Arabic name and nothing '
-                                      'external confirms the identity. It still keys a scope list; it is listed here '
-                                      'so nobody mistakes it for an id the source verified'})
+        canon = s if s in comps else spelling.get(s, s)
+        target = comps.get(canon)
+        if target is None:
+            sid = (standings.get(canon) or {}).get('competition_id')
+            target = entry(canon, [s] if s != canon else [], sid,
+                           None if sid else NAME_ONLY_SOURCE, why.get(s))
+            comps[canon] = target
+        if s != target['name_ar'] and s not in target['aliases']:
+            target['aliases'].append(s)
+        spelling[s] = target['name_ar']
         # a spelling the registry declares is an alias of a competition stays an alias even when
         # no fixture in today's centre carries it - otherwise the English name of a renamed competition is dropped
         # from the registry the first time a build runs without it, and the next source that spells it that way
         # creates a second entry.
-        for k in group_keys.get(canon, []):
-            if k != canon and k not in entry['aliases']:
-                entry['aliases'].append(k)
-        comps[canon] = entry
+        for k in group_keys.get(target['name_ar'], []):
+            if k != target['name_ar'] and k not in target['aliases']:
+                target['aliases'].append(k)
     # a competition he follows can be absent from the centre entirely. The centre-string
     # loop above cannot create it, so a spelling the scorers lane serves would resolve to nothing. Pinned entries are
     # merged here, before the id assignment, so their ids still come from the verified file and nothing is guessed.
@@ -179,8 +240,7 @@ def build():
         canon = pin['name_ar']
         e = comps.get(canon)
         if e is None:
-            e = {'name_ar': canon, 'aliases': [], 'c365_id': None, 'id': 'name:' + canon,
-                 'identity_source': 'the Arabic name only: no standings table names it', 'alias_note': None}
+            e = entry(canon)
             comps[canon] = e
         for a in pin.get('aliases') or []:
             if a != canon and a not in e['aliases']:
@@ -239,34 +299,98 @@ def build():
         _hand = ((_prev.get(_e.get('id')) or {}).get('identity_source') or '')
         if _hand.startswith('365scores id verified by hand'):
             _e['identity_source'] = _hand
-    _resolved = {_e['name_ar'] for _e in comps.values() if _e.get('c365_id')}
-    unresolved = [u for u in unresolved
-                  if not (u['id'].startswith('name:') and u['id'][5:] in _resolved)]
-    comps = sorted(comps.values(), key=lambda e: (e['id'].startswith('name:'), e['name_ar']))
-    return {'schema': 'competition-canonical/1',
+
+    # Removal is a decision with a reason, not a side effect of a source that stopped carrying a competition.
+    retired = []
+    for r in retirements():
+        rid = str(r.get('id') or '').strip()
+        rname = str(r.get('name_ar') or '').strip()
+        reason = str(r.get('reason') or '').strip()
+        at = str(r.get('at') or '').strip()
+        if not reason or not at:
+            raise ValueError('a retirement has to say why it happened and when: %s' % (rid or rname or r))
+        victim = rid if rid in comps else (rname if rname in comps else None)
+        if victim is None:
+            retired.append({'id': rid, 'name_ar': rname, 'reason': reason, 'at': at,
+                            'state': 'not in the file: the removal already happened'})
+            continue
+        e = comps[victim]
+        served = [s for s in [e['name_ar']] + e['aliases'] if s in centre]
+        if served:
+            raise ValueError('retirement %s is refused: the centre still serves %s'
+                             % (e['id'], ', '.join(served)))
+        del comps[victim]
+        for s in [e['name_ar']] + e['aliases']:
+            spelling.pop(s, None)
+        retired.append({'id': e['id'], 'name_ar': e['name_ar'], 'aliases': e['aliases'],
+                        'reason': reason, 'at': at, 'state': 'removed'})
+
+    unresolved = [{'string': e['name_ar'], 'id': e['id'], 'why': NAME_ONLY_WHY}
+                  for e in comps.values() if not e.get('c365_id')]
+    entries = sorted(comps.values(), key=lambda e: (e['id'].startswith('name:'), e['name_ar']))
+    return {'schema': SCHEMA,
             'note': ('One id per competition. Every competition_ar in match_center resolves to exactly one entry here '
                      'or appears in `unresolved` with the reason. A scope list keys on `id`; `aliases` are the '
-                     'spellings that mean the same competition. `pinned` marks a competition the centre does not serve '
-                     'but he follows, kept with the reason and the date it was pinned; counts.pinned says how many of '
-                     'these entries the centre never named, so `counts.strings` is not read as the whole file.'),
-            'counts': {'strings': len(strings), 'competitions': len(comps), 'with_c365_id': sum(1 for e in comps if e.get('c365_id')),
-                       'name_only': len(unresolved), 'pinned': sum(1 for e in comps if e.get('pinned'))},
-            'competitions': comps, 'unresolved': unresolved}
+                     'spellings that mean the same competition. The file is the union of the registry it already held '
+                     'and the competitions the centre serves now: a competition that carries an id keeps it when the '
+                     'centre stops carrying its fixtures, so the match keys that name that id keep resolving. Which '
+                     'competitions the centre serves at this moment is not recorded here on purpose - it changes '
+                     'within minutes, and a flag for it in a committed file is a value that goes stale without anyone '
+                     'touching it. The build prints that split on every run and `centre_report()` answers it; '
+                     'counts.competitions counts the ids, counts.spellings counts every name and alias the file '
+                     'answers to, and counts.retired counts the recorded removals. `pinned` marks a competition the '
+                     'centre does not serve but he follows, kept with the reason and the date it was pinned. '
+                     '`retired` is the recorded removal of an entry: nothing else takes one out of the file, and each '
+                     'removal carries why it happened and when.'),
+            'counts': {'competitions': len(entries),
+                       'spellings': sum(1 + len(e['aliases']) for e in entries),
+                       'with_c365_id': sum(1 for e in entries if e.get('c365_id')),
+                       'name_only': len(unresolved),
+                       'pinned': sum(1 for e in entries if e.get('pinned')),
+                       'retired': len(retired)},
+            'competitions': entries, 'unresolved': unresolved, 'retired': retired}
+
+
+def centre_report(doc=None):
+    """What the centre serves right now: a report about this run, never a field in the file.
+
+    Kept apart from build() because the two have different lifetimes. The registry is a decision and stays; which
+    competitions have a fixture in the centre's window today is a measurement that changes within minutes - on
+    2026-12-10 three competitions entered the window between 8d0db62 and ec677ed.
+    """
+    doc = doc if doc is not None else build()
+    strings = sorted({m.get('competition_ar') for m in (load(CENTER, {}) or {}).get('matches') or []
+                      if m.get('competition_ar')})
+    centre = set(strings)
+    served, kept = [], []
+    for e in doc['competitions']:
+        (served if centre & set([e['name_ar']] + e['aliases']) else kept).append(e)
+    return {'strings': len(strings), 'competitions': len(doc['competitions']),
+            'served_by_centre': len(served), 'kept_without_matches': len(kept),
+            'served': [e['id'] for e in served], 'kept': [e['id'] for e in kept]}
 
 
 def main(argv):
     doc = build()
-    print('competitions: %d from %d strings, %d with a 365scores id, %d name-only'
-          % (doc['counts']['competitions'], doc['counts']['strings'], doc['counts']['with_c365_id'],
-             doc['counts']['name_only']))
+    report = centre_report(doc)
+    print('competitions: %d (%d served by the centre, %d kept from the registry), %d centre strings, '
+          '%d with a 365scores id, %d name-only, %d retired'
+          % (doc['counts']['competitions'], report['served_by_centre'], report['kept_without_matches'],
+             report['strings'], doc['counts']['with_c365_id'], doc['counts']['name_only'],
+             doc['counts']['retired']))
     for e in doc['competitions']:
         if e.get('pinned'):
             print('  PINNED    %-10s %s' % (e['id'], e['name_ar']))
     for e in doc['competitions']:
         if e['aliases']:
             print('  %-10s %s  <= %s' % (e['id'], e['name_ar'], ', '.join(e['aliases'])))
+    for e in doc['competitions']:
+        if e['id'] in report['kept']:
+            print('  KEPT      %-10s %s' % (e['id'], e['name_ar']))
     for u in doc['unresolved']:
         print('  NAME-ONLY %s' % u['string'])
+    for r in doc['retired']:
+        print('  RETIRED   %-10s %s (%s)' % (r['id'], r.get('name_ar'), r['state']))
     if '--write' in argv:
         with open(OUT, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)

@@ -68,16 +68,27 @@ class Holdout(unittest.TestCase):
                if r.get('kickoff_time_unknown') and r.get('kickoff_utc')]
         self.assertEqual(bad, [])
 
-    def test_the_postponed_orlando_row_is_published(self):
+    def test_a_postponed_row_leaves_by_the_scope_decision_and_not_by_the_time_rule(self):
+        """the row this test was written for is gone from the centre, and the question the
+        test asks is still the right one - did it leave because the hold-out rule took its key, or because his scope
+        decided it? The row was the postponed Orlando Pirates x Stellenbosch fixture, key
+        `postponed|ys:7866|ys:207873`, in دوري جنوب إفريقيا الممتاز. That competition is not among the 34 he follows,
+        so the filter removed it with every other fixture of that competition, and it is not in `held` either: the
+        time rule did not touch it. A postponed fixture in a competition he follows still has to stay published with
+        its state, which is what the rules above assert for every row in the file; this test now pins which of the
+        two reasons removed this one, so the rule cannot quietly start dropping postponed rows again.
+        """
         hit = [r for r in ROWS if 'had607ef5' in str(r.get('match_key'))
                or any('had607ef5' in str(k) for k in (r.get('legacy_keys') or []))]
-        self.assertEqual(len(hit), 1)
-        self.assertEqual(hit[0].get('status'), 'postponed')
-        self.assertTrue(hit[0].get('kickoff_time_unknown'))
-        # Owner 2026-12-07 (parent): the row keeps its place and its state, and the key it publishes is the
-        # documented postponed shape rather than the hash fallback with NA where the time goes. Found by the old
-        # key on legacy_keys, so the rule is unchanged and only the lookup follows the row.
-        self.assertEqual(hit[0].get('match_key'), 'postponed|ys:7866|ys:207873')
+        self.assertEqual(hit, [], 'the postponed Orlando row is published again: check whether its competition is '
+                                  'one of the 34 before reading this as a fix')
+        held = [h.get('match_key') for h in DOC.get('held') or []]
+        self.assertEqual(held, [], 'a row was held out for carrying no time: that is the rule this test guards')
+        followed = set(json.load(open(os.path.join(ROOT, 'data', 'competition_alias_table.json'),
+                                      encoding='utf-8')).get('followed') or [])
+        self.assertNotIn('دوري جنوب إفريقيا الممتاز', followed,
+                         'its competition is followed now, so its fixtures belong in the centre and this test has '
+                         'to go back to asserting that the row is published')
 
     def test_only_the_named_rows_use_the_finished_state(self):
         got = {r.get('match_key') for r in ROWS if unknown_time_state(r) == 'kickoff_time_unknown'}

@@ -94,13 +94,22 @@ class TheFiles(unittest.TestCase):
         #   2026-12-30T20:15:00Z|ys:9902|ys:8455  (إيبسويتش x تشيلسي)
         #   2027-01-05T20:15:00Z|ys:8472|ys:8650 (سندرلاند x ليفربول)
         #   2027-01-06T20:15:00Z|ys:8463|ys:8456 (ليدز يونايتد x مانشستر سيتي)
+        # the centre's 9 -> 0 on nine rows, all of them named here, and none of them is a
+        # row that lost its canon: the 34-competition filter removed their fixtures from the centre, and their
+        # competitions are not among the 34. The nine were 2026-12-06|15:45|ys:10217|ys:10218 and
+        # 2026-12-23|18:00|ys:8638|ys:8563 (الدوري الهولندي, الدوري اليوناني), four at 2026-12-07 17:00 under
+        # الدوري المغربي and three at 16:00 under الرابطة المحترفة الجزائرية الأولى. The channels file keeps its 14
+        # because it is not filtered; the centre now states a time on none of the fixtures it carries, so the split
+        # this test pins is 14 against 0 instead of 14 against 9. Measured at 658cac0 (1064 centre rows) and again
+        # at the filtered centre (695 rows): the same 14 rows in the channels file, the same nine gone from the
+        # centre, and every one of the nine in a competition outside the 34.
         counts = {}
         for name, key in FILES:
             doc = json.load(open(os.path.join(ROOT, name), encoding='utf-8'))
             counts[name] = sum(1 for row in doc.get(key) or []
                                if row.get('canon') and not row.get('kickoff_utc')
                                and M.canon_time((row.get('canon') or '').split('|')[0]))
-        self.assertEqual(counts, {'match_channels.json': 14, 'match_center.json': 9, 'match_live.json': 0})
+        self.assertEqual(counts, {'match_channels.json': 14, 'match_center.json': 0, 'match_live.json': 0})
 
 
 class RetimingKeepsTheIdentity(unittest.TestCase):

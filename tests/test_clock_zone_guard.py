@@ -184,12 +184,16 @@ class AFeedThatForgetsItsZoneIsBlind(unittest.TestCase):
         rows = [(m.get('match_key'), m) for m in doc.get('matches') or []]
         res = blank()
         V.check_clock_zone_coverage(res, rows, {})
-        # The debt is named, not tolerated: these four rows are the whole of it, and a fifth key appearing here
+        # The debt is named, not tolerated: these rows are the whole of it, and another key appearing here
         # fails the test instead of joining a number nobody reads.
+        # four -> two on two rows, and the two that left did not lose their zone - the
+        # 34-competition filter removed their fixtures from the centre because neither competition is among the 34:
+        # 2026-12-07|12:15|ys:1699506|ys:582823 and 2026-12-07|14:30|ys:272869|ys:6354 were both
+        # دوري الدرجة الأولى السعودي. The two that remain are دوري أبطال آسيا للنخبة and الدوري المصري, which are
+        # followed. Measured on the pre-filter centre (1064 rows) and on the filtered one (695): the same four keys
+        # were the debt before, the same two are now.
         got = sorted(k for e in res['errors'] for k in (e.get('detail') or '').split(': ', 1)[-1].split(', '))
-        self.assertEqual(got, ['2026-12-07|12:15|ys:1699506|ys:582823',
-                               '2026-12-07|14:30|ys:272869|ys:6354',
-                               '2026-12-07|18:15|ys:101614|ys:102145',
+        self.assertEqual(got, ['2026-12-07|18:15|ys:101614|ys:102145',
                                '2026-12-10|18:00|ys:101752|ys:101745'],
                          'the rows that name sources and not their zone changed')
 

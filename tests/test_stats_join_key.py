@@ -57,6 +57,18 @@ class StatsJoinKey(unittest.TestCase):
             home, away = str(r.get('home_team_id') or ''), str(r.get('away_team_id') or '')
             if home and away:
                 cls.by_ids[(str(r.get('date') or ''), home, away)] = r
+        # the 34-competition filter removed whole competitions from the centre, and this
+        # file is not filtered - it carries the fixtures of the competitions the centre no longer serves. A stats row
+        # whose competition is not in the centre at all has no centre row to find, and that is the scope decision
+        # rather than the gap this test exists for. The channels file is the unfiltered one, so it names the
+        # competition a row belongs to; the allowance below is the whole competition being outside the centre, never
+        # one row of a competition the centre still carries.
+        cls.centre_comps = {r.get('competition_ar') for r in centre}
+        cls.channels = {}
+        for r in load('match_channels.json').get('matches') or []:
+            for k in [r.get('match_key')] + list(r.get('legacy_keys') or []):
+                if k:
+                    cls.channels.setdefault(k, r)
 
     @staticmethod
     def ids_of(m):
@@ -92,11 +104,24 @@ class StatsJoinKey(unittest.TestCase):
 
         This also pins the allowance down: a row may only sit outside the app key when its centre row is
         genuinely missing a field the key needs, so a build that stops keying rows cannot hide here.
+
+        a row may have no centre row at all when the whole competition it belongs to is
+        outside the centre - the 34-competition filter removed those fixtures, and this file is not filtered. That
+        allowance is the competition, not the row: a row of a competition the centre still serves that has no centre
+        row is still a centre gap and still fails here.
         """
         stuck = []
         for m in self.rows:
             c = self.centre_of(m)
-            self.assertIsNotNone(c, 'no match_center row for %s' % m.get('match_key'))
+            if c is None:
+                src = self.channels.get(m.get('match_key')) or {}
+                comp = src.get('competition')
+                self.assertIsNotNone(comp, 'no match_channels row names the competition of %s, so nothing explains '
+                                           'why it has no centre row' % m.get('match_key'))
+                self.assertNotIn(comp, self.centre_comps,
+                                 'no match_center row for %s, and its competition %r is one the centre serves, so '
+                                 'the row was lost rather than filtered out' % (m.get('match_key'), comp))
+                continue
             if app_key(c) is None:
                 stuck.append(m.get('match_key'))
                 missing = [f for f in ('kickoff_utc', 'home_team_id', 'away_team_id')

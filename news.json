@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-09T05:06:24Z",
- "refreshed_at": "2026-12-09T05:06:24Z",
- "built_from_sha": "552932bba758b04a3aa7ba2e41812764da59e6b4",
+ "updated_at": "2026-12-09T05:07:55Z",
+ "refreshed_at": "2026-12-09T05:07:55Z",
+ "built_from_sha": "198c97087b55d84ba6071faf9899015679d9d7a2",
  "newest_item_at": "2026-12-09T05:00:00Z",
  "max_age_minutes": 360,
  "desks_removed": [
@@ -16,35 +16,33 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-09T05:06:24Z",
-  "ok": false,
+  "checked_at": "2026-12-09T05:07:55Z",
+  "ok": true,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 1,
    "empty": 0,
-   "stale": 3
+   "stale": 4
   },
   "content": {
    "items_in_window": 62,
-   "newest_item_age_min": 6,
+   "newest_item_age_min": 7,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
-  "failed": [
-   {
-    "name": "filgoal",
-    "kind": "feed",
-    "state": "throttled",
-    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests"
-   }
-  ],
+  "failed": [],
   "not_read": [
    {
-    "name": "filgoal",
+    "name": "kooora",
     "kind": "feed",
-    "state": "throttled",
-    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests"
+    "state": "stale",
+    "newest_on_wire": "2026-12-08T23:05:55Z",
+    "newest_on_screen": null,
+    "items_kept": 27,
+    "items_display": 0,
+    "error": "answered with 30 rows, kept 27 in 24h, all older than the 360-minute display window; dropped 3 dropped as a watch/listen listing",
+    "since": "2026-12-09T05:07:55Z"
    },
    {
     "name": "alarabiya_sport",
@@ -99,6 +97,17 @@
    }
   ],
   "stale": [
+   {
+    "name": "kooora",
+    "kind": "feed",
+    "state": "stale",
+    "newest_on_wire": "2026-12-08T23:05:55Z",
+    "newest_on_screen": null,
+    "items_kept": 27,
+    "items_display": 0,
+    "error": "answered with 30 rows, kept 27 in 24h, all older than the 360-minute display window; dropped 3 dropped as a watch/listen listing",
+    "since": "2026-12-09T05:07:55Z"
+   },
    {
     "name": "alarabiya_sport",
     "kind": "feed",
@@ -163,19 +172,30 @@
   "feeds": {
    "declared": 13,
    "read": 8,
-   "known": 4,
+   "known": 5,
    "not_read": 5,
-   "unexplained": 1,
+   "unexplained": 0,
    "total": 16,
    "publishing": 12,
    "off_by_design": 3,
-   "failed": 1,
+   "failed": 0,
    "refused_known": 1,
-   "stale": 3,
+   "stale": 4,
    "empty": 0,
    "redirected": 0
   },
   "known": [
+   {
+    "name": "kooora",
+    "kind": "feed",
+    "state": "stale",
+    "newest_on_wire": "2026-12-08T23:05:55Z",
+    "newest_on_screen": null,
+    "items_kept": 27,
+    "items_display": 0,
+    "error": "answered with 30 rows, kept 27 in 24h, all older than the 360-minute display window; dropped 3 dropped as a watch/listen listing",
+    "since": "2026-12-09T05:07:55Z"
+   },
    {
     "name": "alarabiya_sport",
     "kind": "feed",
@@ -240,11 +260,9 @@
     "detail": null
    }
   ],
-  "throttled": [
-   "filgoal"
-  ],
+  "throttled": [],
   "throttle_alert": false,
-  "carried": 10,
+  "carried": 9,
   "graphic": {
    "attempted": 11,
    "no_image": 1,
@@ -346,21 +364,21 @@
    "attempted": 10,
    "with_body": 10
   },
-  "clips_dropped": 41,
+  "clips_dropped": 46,
   "videos_dropped": 26,
   "story_dupes": 0,
   "dropped_by_reason": {
    "outside_window": 127,
    "cut_line": 8,
-   "listing": 9,
+   "listing": 13,
    "seen_title": 8,
-   "not_sport": 111,
+   "not_sport": 112,
    "phase": 19,
    "not_news": 4,
    "archive": 2,
    "fixture": 1,
    "dup_key": 9,
-   "watch": 10
+   "watch": 11
   }
  },
  "sources": [
@@ -721,17 +739,18 @@
    "url": "https://news.google.com/rss/search?q=site:filgoal.com&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": false,
-   "state": "failed",
-   "items": 0,
-   "items_display": 0,
+   "ok": true,
+   "state": "ok",
+   "items": 26,
+   "items_display": 1,
    "videos_dropped": 0,
-   "clips_dropped": 0,
-   "dropped_by_reason": {},
-   "newest": null,
-   "newest_on_wire": null,
-   "error": "failed twice: throttled: HTTP Error 429: Too Many Requests",
-   "retried": true
+   "clips_dropped": 4,
+   "dropped_by_reason": {
+    "listing": 4
+   },
+   "newest": "2026-12-08T23:30:00Z",
+   "newest_on_wire": "2026-12-08T23:30:00Z",
+   "error": null
   },
   {
    "name": "kooora",
@@ -740,17 +759,18 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
-   "state": "ok",
-   "items": 28,
-   "items_display": 1,
+   "state": "stale",
+   "items": 27,
+   "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 2,
+   "clips_dropped": 3,
    "dropped_by_reason": {
-    "watch": 2
+    "watch": 3
    },
-   "newest": "2026-12-08T23:05:55Z",
+   "newest": null,
    "newest_on_wire": "2026-12-08T23:05:55Z",
-   "error": null
+   "error": "answered with 30 rows, kept 27 in 24h, all older than the 360-minute display window; dropped 3 dropped as a watch/listen listing",
+   "since": "2026-12-09T05:07:55Z"
   },
   {
    "name": "btolat",
@@ -769,7 +789,8 @@
    },
    "newest": "2026-12-08T23:23:13Z",
    "newest_on_wire": "2026-12-08T23:23:13Z",
-   "error": null
+   "error": null,
+   "retried": true
   },
   {
    "name": "alarabiya_sport",
@@ -841,15 +862,15 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 12,
+   "items": 11,
    "items_display": 3,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {
-    "not_sport": 18
+    "not_sport": 19
    },
    "newest": "2026-12-09T04:38:36Z",
-   "newest_on_wire": "2026-12-09T05:01:32Z",
+   "newest_on_wire": "2026-12-09T05:07:53Z",
    "error": null
   },
   {
@@ -1069,7 +1090,7 @@
    "published_at": "2026-12-09T01:53:44Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOQzlNZmNKX0JaSTJNbWhxVmx3LUZlaHhvbVhqZlBfdUtydlR3OFVRNmFUcWNGeUxiUXE5V1kyNEMzNVJEYkVKTkZ4RHQ4T1g4LU41VUdxbHpTTHVSS2xFRWJZczdNbjgzZkE5YzEzdHJlcEZrR09nWkNtUlR3cWxHSXdpem94VFBSRW9iYmV0SWU4QlNEOU1MVVRBU1VTVUd3bmMwOGdFOA?oc=5",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "carried_at": "2026-12-09T05:07:55Z"
   },
   {
    "id": "126f1c681795",
@@ -1077,7 +1098,7 @@
    "published_at": "2026-12-09T01:41:02Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNMnREcm5JeVlCclMyQmY1ZG4tbzZvblpEcDNUcDU2ME9nVkxqUHdtVzJsUzZTSmNVM3RPRS02NTZPTjJ6U1ZVc0Z1YzNMdmJ2NEJGdlRSZVJnd2F3RDhmWXhYSHpvMTB0S1dkbkJ4LVI0cFk0YXd6cUhRejg0RGtpX1NhN2FuY1RKcDZZRlh3Tk9TVnBTcExYdDNPTzB4MjdHUUFuN3lNZw?oc=5",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "carried_at": "2026-12-09T05:07:55Z"
   },
   {
    "id": "a1a8918884bd",
@@ -1092,7 +1113,7 @@
    "published_at": "2026-12-09T01:25:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOWDE2Um0wRTFqSmYxcUs3UHA4MzRDRTdZbXdzZ1NMV3ItVnRnTDFWTklFVEF5Y3QyX05kTWg2enh3VjNnUXIybDAwdDd0NmZEUUV5eFp0RlJERTNwbWF4SlQ0emNOeFZ6VlpVRlQ3MjZZMHphMVlSYTBYX19XcFBmcHNwTkpwVTVid2dfRnhCVGtUT05fdjNXZV9rTThHWjZ4Z21KRnV5cw?oc=5",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "carried_at": "2026-12-09T05:07:55Z"
   },
   {
    "id": "c14e8655d02b",
@@ -1107,7 +1128,7 @@
    "published_at": "2026-12-09T01:20:43Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNOS15M0EyNUl4WkJIeE5xMnlZRjJQYzlzbmtiWUdUUUNFNVA2UXZHYmVvREh4bll6cVJBLWVac04yR1RITVMxeWZRYThMNjVMcEVyWXMxNXQzVnhsMkYtcVhRYjI2VnZxdm9iWFR0bG1jamtTT0NsbTE5ZU5PS0tDNC10cXpTQXY1SHRXRGt1WTRPWE5NcDVkamZMLVFSN1VyUTZ1eVU2VQ?oc=5",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "carried_at": "2026-12-09T05:07:55Z"
   },
   {
    "id": "1ad0b4a5eaa3",
@@ -1230,7 +1251,7 @@
    "published_at": "2026-12-08T23:50:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMiyANBVV95cUxPTV9wRnA4RnQxTFF2QUFpYTRfeEVCY0pmSzQ1UlhqQlpDWkoteE8xT0Vud3lBc1lNUEJXR3RlbTc4QWR1a3EyVTVqSzgtaGRtOU9icnE1Mk9BZGtrQ0FsQWJEd2hiWEJmM2txRTJxQjd3SWFsM1RmdEFvelN4RmxOY1dhZUlKcTJPVVVzNWl4NzQ4WHk0Z0JUeTZsTWRScFRJSGhnVWdtTjBLdGNadXZEX1NSdDRvR01ObjlMZzZ3R0F1X1JkaUFOYlRORFJJOXNyUmc2OS02NjRDQ3JWUUJJUFhhWDVQYi1DT3NiV18zUk9iLXRNNFYxc29Hbl9ISW1iclFuajNCY0dYNWJhNExIN1NBLVNXdVFLcXAwNkdrV25LZzVMeU5rM29jRUs3bVZRNzVXR0JnWHU4QUJCZXpfRTEyWGZjdzBHenBqdjdYTmVKU01BWVlGeGxmZnNEMlppaERKSjV6ZzY4QmVUTjFLLTYxcS1qai1feXluY3ZCWEJMTmpPYXVWMjVCVU1pMjl3Q1dyUVgyOGU1MDdiUVJ4LUhSUXJ1ck0tNUt5R2NzaEVLcTBTUGZxaDduTjV1RXc4NGlmcUNmVnXSAc4DQVVfeXFMTTc0S1d6blpnc2NDUUlOVlBUN0lDNWx0cVBLQm1aWEJTbHVOOUpjSVNMNktiYlJwWllvOE00VHVqNGhtYm1xTlNVMl8zQUhDdmloQ0ZFcl9iSG1LNlJJN0xoQW5ucFE0UzgzLTVFOG96QzBmZkFOVnhNbUo3dk1zVDNtZmplb2lVUVpic0JDZFZ2dS1rSWRuTTJjVl94UEc0blhMelJsMmRWS3pvTGVmVXU1SWo3al9WRWIxc2RielhVdGU5VXJod2dFaHNvbFc0a2N1LXV5VDBhbERQWHRQUFh3UnRWQXExclFQVXNOYXA0Zlg5TzlZS1FuRlJ4WEE5Y09xWlRqTGlnRHRac2pHa2plX1B0aXdwSURkOS1tOFpTTmk4MENSTHNLTzl0enU4cDJMc2hVcXFqMGZ2MzExWm9SRWkwcURrTmNFdG9pd01rVWx4T3NIQTUwTzZrV0FvSzkyZ0hMalpXNDVqa2V2b05mZVhfS0xCV040RWVsMjlVWHo1ZE05YmlvZGtGdjVlSTRUQldHay1sQS1OSHAxNWdvcVFGWDBTYnZZdWtjUWJZekoyeF9SMkZDQTl2b25Za3hDdjQ0U1ROOVpUaldR?oc=5",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "carried_at": "2026-12-09T05:07:55Z"
   },
   {
    "id": "deaf751af09b",
@@ -1270,7 +1291,7 @@
    "published_at": "2026-12-08T23:38:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi5AJBVV95cUxQQV8yLXdrZ1RjQW9JR0dyazJBd3J0ME1OdTI3emV5Z1RvbHo2aGRRdGNKM3dKNi1wbVVIakdRcTdsUjhIMEQ3OGx5S3FVWDhJYXppLXR2VFZJWlhIT3drZFJTaE9ORzMweUZxNUczcXQ2LUZqc1ZmbTZMczhkQTNxcTBfWkJkQzdnVkpTTUdEdDVzNFMyZDRocHVhU1E0WmEzcGpSSGhJeXhjRWROdTMyTXUwVklnc19JaFprWG82RjVSelk2d0JDeTB5cVZCa281NndkWjFRMGtnaVR6d3RQSThJQ0cyZGVPdUI3bUhIR2tLSFJFaWFEbTRoaDVlU294ck9YNmgxQ3VYZzYtbVp5NXJtZ1ZOVWhHMFM3S3NsS3hFay1TSlRSX29WcDlOSGxSX0Z0UU91SFpKS1ExdUZ2dkJ5dGN1UkVZM3VvTEtHYXZ0QzBQN3NRUU45a1pZMzZrSThWVtIB6gJBVV95cUxQcXlvcmd6aEtvLTRwMDhQX3RQaktfNllVYldsOVozRU5PaEtwX01acFNwakZWZk42emw1TWNqWFBQZ2tEQ0JiYnNGaHFKQzJ4dmhPS3gxcEpEdzNucF9rNWdFeGtmMjNsdjdpcDZyLThIY2tNSW9mekEyMnhUekc5R2tEdjNDSVFVeDh0TWFFeWpsM2FtU3AzWWI0anN6TTVrVVpYQW1tQXlIbVdvUk9YQjktQlM1SGZyVE9EVHVxVkRjQkRGbk1fRDhVaUJmM2JGdUxiZ2htNEVWSG5LbXJUV0sxM0dSOHdYQ2NUNHBJc3c2ekFTUHpQMFFjRzNaeDBkb1RKRlIxY1RmN1BKcTZCaF9lNmU3amdfRUxBOWhBSHhXR3pPN1o4ZXdTR1dGMGFZX29BRmc5TW1qOFhPMExacmJBakRPeVZkM0JiS3JCUEoxa3ljejhaTjI1RGpXNEhsWEpIZF9hMkUxZw?oc=5",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "carried_at": "2026-12-09T05:07:55Z"
   },
   {
    "id": "9b44b239912c",
@@ -1301,8 +1322,7 @@
    "title_ar": "كأس العالم للأندية للكرة الطائرة، سيدات، دور المجموعات",
    "published_at": "2026-12-08T23:30:00Z",
    "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMijgZBVV95cUxQTWc3ajBHVzhHTXJPVzFrT3lyQjBWbF9zdGNhM2RrNl93bldZRFRlYVd2dE9kRjFtcnAzWUNyaVZ2TnpzaDd4TlUwbWlLd0RIb2RKNWptWlF0RV9IT1JlM01jQVZVQTFxNDZoelhFUHNIczVsR0dPSlYyMEhPSFlXb2I2RVBFNnotZ05UZ0hvM0RMZ3g3VDh6VXVBbERYOXRHWjR3Sl9Gc0s0QV9VeEdwTXVrVWt1aFZUT1g5aU1XbU1QNS0xamdGdWJrMm1FeGtfNEU1QVlNUzd6Y0dxYjh1dUNCeDNfaEpwNjJmQWJoUWFxMkQ3MFIycjlfV3ZpaVp4em5DNlJzMUNSYUN5RlR1eWxId2ZTanhWLXZjU1VadTFDWUxIdnU2cGh4T0plNURCcXVienMwUmlHT0ljSktYN3JPR19HTnQtTWtOOEN6TTdoYUI2QzlGVlZHX0lMQ0k2VUttYUtFN3dKUThUd0pmRUxtUnZqTWpjcDl6SFdYeTVUYVJBSzk2MlYxTEN3UDNpeXJCMzZpb3FHUjh1LXZoSE9nb250Y0s3Q0pEUDlTb0trVWRKOUtyMlFrMnV0RElQcm9nNVUtdEI4VEV6QTJWWWowTzhBd3JTMkZPVHpqWTZScnBFRnFZZmlReVFqcEZNc1FCM19QNzBjdGFlUzYzajN5VXE5enk5U3BPQlZhVlVGRFdBVWRpQ0g2NlNsV2JaMVNacW5qVlZHVm1mNTNzdXd2VEdtQ01IbU5YazctTlZBaEpGM0V0WWFVRENlVm85OXZ1TkZHSmNNZUw4djRoakVCRTVrMUJhdzhULXRnbGVRMlg1OEVpUloyU24xbkwtRkVaSE9NMnhBd1Z2N2dWZ3I1anltb2N3MHZPWVVYTm51UXM4dFBCaDR5ZTlldWt4eDBvOWM4VW4wQmMyVThsODRmSWJ5cnhrbmtUYXp5Z3BvcHRSdHhQVERlc1E1UlFmN3FxZmpFcWc3Q3hrekxBLWZfLThFX1E3S29URm9FQnd4Z2I0MTd2bUhHd0VJQQ?oc=5",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "url": "https://news.google.com/rss/articles/CBMijgZBVV95cUxQTWc3ajBHVzhHTXJPVzFrT3lyQjBWbF9zdGNhM2RrNl93bldZRFRlYVd2dE9kRjFtcnAzWUNyaVZ2TnpzaDd4TlUwbWlLd0RIb2RKNWptWlF0RV9IT1JlM01jQVZVQTFxNDZoelhFUHNIczVsR0dPSlYyMEhPSFlXb2I2RVBFNnotZ05UZ0hvM0RMZ3g3VDh6VXVBbERYOXRHWjR3Sl9Gc0s0QV9VeEdwTXVrVWt1aFZUT1g5aU1XbU1QNS0xamdGdWJrMm1FeGtfNEU1QVlNUzd6Y0dxYjh1dUNCeDNfaEpwNjJmQWJoUWFxMkQ3MFIycjlfV3ZpaVp4em5DNlJzMUNSYUN5RlR1eWxId2ZTanhWLXZjU1VadTFDWUxIdnU2cGh4T0plNURCcXVienMwUmlHT0ljSktYN3JPR19HTnQtTWtOOEN6TTdoYUI2QzlGVlZHX0lMQ0k2VUttYUtFN3dKUThUd0pmRUxtUnZqTWpjcDl6SFdYeTVUYVJBSzk2MlYxTEN3UDNpeXJCMzZpb3FHUjh1LXZoSE9nb250Y0s3Q0pEUDlTb0trVWRKOUtyMlFrMnV0RElQcm9nNVUtdEI4VEV6QTJWWWowTzhBd3JTMkZPVHpqWTZScnBFRnFZZmlReVFqcEZNc1FCM19QNzBjdGFlUzYzajN5VXE5enk5U3BPQlZhVlVGRFdBVWRpQ0g2NlNsV2JaMVNacW5qVlZHVm1mNTNzdXd2VEdtQ01IbU5YazctTlZBaEpGM0V0WWFVRENlVm85OXZ1TkZHSmNNZUw4djRoakVCRTVrMUJhdzhULXRnbGVRMlg1OEVpUloyU24xbkwtRkVaSE9NMnhBd1Z2N2dWZ3I1anltb2N3MHZPWVVYTm51UXM4dFBCaDR5ZTlldWt4eDBvOWM4VW4wQmMyVThsODRmSWJ5cnhrbmtUYXp5Z3BvcHRSdHhQVERlc1E1UlFmN3FxZmpFcWc3Q3hrekxBLWZfLThFX1E3S29URm9FQnd4Z2I0MTd2bUhHd0VJQQ?oc=5"
   },
   {
    "id": "86db7d99d4ad",
@@ -1324,7 +1344,7 @@
    "published_at": "2026-12-08T23:27:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMiiAVBVV95cUxPNzIzbTBmRm5pbDhIa3BMT3pfLW9YS05UbEY2WUxlTDBpS1NmVDJMU0JKd1VQTWdKdE1DZkNZZ1RjRC1VNURGbW12ZTZfSF9wYl81VnRNUkNvbURPUFBVR1VPQWxtaHd3X1VDRnB2aG1mdmxPUGVPYnB1UFlYZmRBcVd2MXVKZGd5aG9fR1phTXFaZ3REUDhTNDJOeFdwTlpMUDhxTS1fdmZrMFNTYk84R214OE1ZVjdjZV8za3NaSmRHS3Znbkdvb09qU1k1cGlXRjd4RUIxcW1rbFZIVVhoZThLYV9zSUgyRmpDTVhkYmZpT2w2cVBLT1pzdEtadnZlQnBwVk01azJpNUliMmtaV1BGWFpyMm80bXZhbHl4X0pVMjJfZ0NjaDkyY2RVUWg3UlNPMGVDUm9RZTAzSnJ6U215V0hfelRocGtrVnlTb0wyTTZXNDZqNjh4MWVMZjgyaWlKaER2dGoxX28yOEdVTmZoaDdGUlpsQmJZdkpqNnY2VWhSSTZkaUZuakprdGVHX3p0SkZYemMxNzlUeU9mRXh4dTc4RHhDS3NpWkxORF9MakEyVTVSdjNzOE92bERzREM0Z0xzaE4tTHc3dnNOd05HNTJGU25EMUlGVS16d3lOTDdwSF9RTENaNVdFak1TZThIeFJGbnRMOGNBOUZOaENnSFZONUxCWTVPd3h3RTFJMkFDVmFKLXRVN01ZbEdjNWxZcG5ZR1ZKcnczc09fVjgwNmg0UDUzMDVlUVZyYXN6SUxteDlFbUk5bjY4aE9KSUMxODRWVjJhcWlzSHg3eDJ1LVVUQ2gxRC1VcHNheFpqTEM1RHZpdThqY1Y3VEpkMWgyM1BDZm7SAY4FQVVfeXFMTWJIY3ZuREU4X2xnaXdyYVN1M19yQ1g2QlBCdkFBZzYyOVoybl9TcmtJTERCTlhNZURJSE5vLWJGME9jQzEzS25RT1JNMk1BM2gzdzZ0cE5WU0o1TEVZZ1NLSXlhdXZKN3h3WW9HMXlOS2plbV9TYWRoQmxSV2NpNmgyZHZ3WWw1aXV6ZHNkaGNhb2lMRXFTMjI1LXJ4NkVSWVFYaWNxcTQwVUJsZjJXcGNMME52R0YyUE1fNlNRRE5SamxISFRqY2RPYUFzcnFJQUp0bm1SNFZEczJwYnJMZ3FqNkhLS2c0Z0o4dmRYN0lJRFAtN0NsbzkyQWd3TXptVG5PRUEtWVNmcTc1aE1JbmdXS2s4R3ViQXM2MmZrLXBrTjFSUndUVFF4c25rcFpNM0t6bm1jRVZTRzVaNF91VmUyNFExR2VzdmpuN2U4aGJMU2dTUlc4REt6N185NW51aUxJS1M1RmVrNE5xTGtNc1VhNUpibDVab1VMX3daaGdpUDItYUp0dDFwekJLa214MjdtVWR6bjFYelh0eEpyMVpQekNUNTB0VGh1RUFrWHk3ckdvRVJsaXo3dzFHNnpMVUVDQ1hmLWU2d0QwU29DV2hoMXI4UW1PV1JtdXE0b2tFcEZxeWZyVk5udlZuSzE4SW5IdXNaVGhYWEE4RmNGLUx1eXA4RW5teVVXaVFFY0hLY0lodFdHUWo4MzNTWXZmRmVnLWxUV0ZHSHNRZHVBZWNfdHJHa3I5Wmh5bmRmWURFZVluQXpDZHZTaHBBZnNZZmRoemRlTTl1Mm1NdHdqNGtaZUxLdVZjcGE5akpFY0JKVmVIYmx3RUk5eEd1bjdxRzlpOWpLb25jTEFPV19n?oc=5",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "carried_at": "2026-12-09T05:07:55Z"
   },
   {
    "id": "b1ed6796a375",
@@ -1332,7 +1352,7 @@
    "published_at": "2026-12-08T23:23:45Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209671",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "carried_at": "2026-12-09T05:07:55Z"
   },
   {
    "id": "e57a2381c588",
@@ -1362,7 +1382,7 @@
    "published_at": "2026-12-08T23:17:19Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209669",
-   "carried_at": "2026-12-09T05:06:24Z"
+   "carried_at": "2026-12-09T05:07:55Z"
   },
   {
    "id": "38262baf9d56",
@@ -1391,13 +1411,6 @@
    "published_at": "2026-12-08T23:08:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi0ARBVV95cUxPU0V0WVRyam0xQjQ3Q05HRDAxV3ltRWVsRnFaeUlaU0hYTjBkSVFnS3htTTAwVC1FaTNvRUhpQy1QU3luWlp1a3BuaC1MdTBFYXRaT2tLbl81V3h2UjlaVzhGMHg0ekRMR2hiWWo0MHBrUjMyLUUyTjc2SkV0eVE1dmdwZWtVRFdnd2dnZS1TTUhPeDc4c0podU9VaFFFbFoyek14Rk1DMjR6NkoteFR0ajE1S18xRXBTVE10RGVQWDg4MDFNVHppcXdvVC1mRzF0YlBqNUVmWkdVLVQtU0tRYVRBeVQwU3JZcXJuS0xZWjcwZDZLc25acHdGeUhKS19rMWZtOXBrRENscEZab0xBeHZKUkk5bXRwaUJkUWdob1NNY2tkeXMyYnF2ZHlybEt4UmctaWZ2akV6UlBFd19kU1BPTHdxZ0NrT2FCZWJlb0FUUmZuNzBwcFEzYW1vYzZVekdGeFVqMWRyMnRHd2VnUjBCQWN3bVNabmFuR0pkSVlaaDVSMU5ZVmoxTUpFUjRJR1lQb1N5eWRhUUUyNnI1UVRlM1Z0Umg4RXdVbFhURnA1MmoxN1dmQU83TVJCX20zTlpheU5XbmNVNmhqSHRkc28zYWVPalV6Y0NIdjR5blhvdGx3ZFdYN1EwV1JBeVRXNjY2bmdjZUNYRnY3YXZLbXdFOG92QThMM2Z2S3VHdjh0SkE5VURwNjNodTh3dWh0MEJLMGpBUDlwQ1A5WG1lNEh3cjYxaVdDaDNITEZlbEtNSzJtYmhfWTg4UGt4OU830gHWBEFVX3lxTFB0VlBNTGRXVU1RdG82czNrcWpkX08zX0FPVHJ2RFlzMmxTbVpJcXVTa29FNXRmallVMDBTQlNRLWtkeXNkeGwwY2ZjWlhLRk9PcWRoTEZITDdGR21ucXhhZ2V1ZndDUjlpdThLNWlOakVrTXVWcWZnd0UtLWZKZ1pLOEtST0U4SE50ZVNEUXhsUDNZaFN3WkJTMHpSYWo4N08tRWpxYW9FQlUwN3pOU2FIeEZsVHgwUkRjcERjREhqSXZEVDZqZjlmSUlrN1I5YU5MTngzR09WOGFLNkNGeV9hX1FWNEVnVlhlaEEycGlpdG5Xclo3czd6TGFia2ZrdDJqcTVsakJhaXQxczdaYVZGRzZ6OG1odU1Dbl84aHJEdklVY3hoaDkyam96WThSeWV5RTV4eHVucGJRb1FSdUdscjhGbjBFaWNUX2NvWmFnbWFZQWhiZDdRSjllLXlDdzFtZi1Yb29WWHNpR3Z6eWkwdnZkZUMwVHE1SnFTY1J2Qkc2U3B5VEVKMUJSNG5uamxfdWpYenEwdHdBN213azA1NlU5U0lENU5pQkJrUGJyRkZRQ1lzWVAzNGpvMVNEYjNMVzVYNlphc3E0YVVCdkFjbklWU2hlamxvZWN6c285S0paS3N3Q0FIVlloMGlsLVlUVEZVRUgtRHRza0NRSjBlbHNUTlo3bFk5dE5iOVhUQTlFVzRWS0x2ejVKLXdPMmJMNG5Ea0l1a0dLb1o1R3JuVXUtYjJfd0NGTjBrTUtmWXhPZDIzNTlQM29LbS1CODdEUF9nRlE?oc=5"
-  },
-  {
-   "id": "bf4ba847c1ee",
-   "title_ar": "\"فقدنا السيطرة بعد هدف هالاند\".. أولمو يكشف سر انتصار برشلونة المثير على مانشستر سيتي",
-   "published_at": "2026-12-08T23:05:55Z",
-   "source": "kooora",
-   "url": "https://news.google.com/rss/articles/CBMi7AVBVV95cUxQb0swR1A3dXhBZnRtRHhzV1FRLTdtX21Ha1REY0d1dnJZS1F6NmRjeGg3U1d1NHVQOU96dWYxYlBrMXFWakxGTGQ3V3lPaDdaV1ZiY20wY1RjbnRSZ2hiTmZxS0k4Ul85VUxHSDNXanM3RGZ3ckp2NUFibmF0emEtUHNVWE5MRTNBcWpqdlRyQk9DZmd6aEhfUmZzXzhrZU9IQU1HZVc4V3NPV3MyOTNfaUM0ZVlEcGw4X2N3NXc4SzgwcFVzbzZXVlZxSXNBTklHVmRrbGtuMzJEam5KRGdjU1JSN19QUXA3ZHRPcml3XzYySmU5Mmh5UlFfZEx4cEpxN2hGR3ZpTU4yZjNQU2RIUzkwQ0x6bngtN2pRV1YtTnlORk5UR01nR0FUX3FkVFpGN0JSTzhuUUFrM1BES3BCUW5jZVduRnNGdE0tQXJzdC1xVWRMNWdyZHlMZnp0SEZXUEtlNXJ5emlsTTB5eUlsOFI1Y0xmNFktbDY2MTZVUmNKdENXaHJESDhhT2FadklqbnhEQ042Y3c1WU1hREkyUENEVF92NnhET0c0UFdZTDFkcWlZOTZwcHJiZkY4OTg0Uk5TUFNEMkRCQ1lmLVo5NE95aWxIcy1OZWxsMmZwSl9MV1VJcW9zeHVET05CeWVLZHF5c0ZHZm1mZWtGc3lkaVVXQVZNbV9GWllMT3NmOEdTNVVEQjY4ZFVJMGhiV2ZQeUd6LWhWOXlZNXhJWVVPTF9xWnB2Q25tUzVNdGZrUXQ3OFRtUTBUMUVnaDBYMXVRVnBpZ1ZzM2VIQXY3T2k2NVJUTk56ZTUtOGNaekFpbGFXYm5nWmxld242Mlc3eXpSbkY0VjFreWNpRkVzVTBsVmI4VkhoR1NtMTVmX0FLa0hjVHpGZjE4YS0xNWlIeTlKV3NhWTRDMUtybkhzS0JKVVRxNXhPRndyZFdEYmN3X1FNOU9aaTlnVVIyQmE2RXpua2x6ZUROVWdlTGIx?oc=5"
   }
  ]
 }

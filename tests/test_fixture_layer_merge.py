@@ -120,6 +120,31 @@ class Merge(unittest.TestCase):
         self.assertEqual(len(f["matches"][0]["kickoff_sources"]), 1)
         self.assertEqual(f["matches"][0]["kickoff_sources"][0]["value_utc"], "2026-12-27T18:00:00Z")
 
+    def test_a_key_with_no_time_never_reaches_the_move_branch(self):
+        """A NA key fails validate, so the layer cannot remove a published time at all - that writer is the centre."""
+        f = {"matches": [{"match_key": "2026-12-27|18:00|ys:101754|ys:687954", "date": "2026-12-27",
+                          "kickoff_utc": "2026-12-27T18:00:00Z", "legacy_keys": []}]}
+        lay = {"schema": "fixture-layer/1", "rows": [
+            row(key="2026-12-27|NA|ys:101754|ys:687954", ko="2026-12-27T18:00:00Z")]}
+        res = M.merge(f, lay)
+        self.assertEqual(res["rekeyed"], 0)
+        self.assertTrue(any("key is not the id-pair shape" in p for p in res["problems"]))
+        self.assertEqual(f["matches"][0]["match_key"], "2026-12-27|18:00|ys:101754|ys:687954")
+
+    def test_a_row_whose_canon_disagrees_with_its_kickoff_is_not_rekeyed(self):
+        """Owner 2026-12-09: one row cannot publish two times; the app reads kickoff_utc and shows midnight."""
+        f = {"matches": [{"match_key": "2026-12-27|18:00|ys:101754|ys:687954", "date": "2026-12-27",
+                          "kickoff_utc": "2026-12-27T18:00:00Z",
+                          "canon": "2026-12-27T20:00:00Z|ys:101754|ys:687954", "legacy_keys": []}]}
+        lay = {"schema": "fixture-layer/1", "rows": [
+            row(key="2026-12-27|20:00|ys:101754|ys:687954", ko="2026-12-27T20:00:00Z")]}
+        res = M.merge(f, lay)
+        self.assertEqual(res["rekeyed"], 0)
+        self.assertEqual(res["refused"], 1)
+        self.assertIn("two times", res["refusals"][0])
+        self.assertEqual(f["matches"][0]["kickoff_utc"], "2026-12-27T18:00:00Z")
+        self.assertEqual(f["matches"][0]["match_key"], "2026-12-27|18:00|ys:101754|ys:687954")
+
     def test_a_correction_with_no_reading_is_refused_and_the_row_keeps_its_time(self):
         """Owner 2026-12-09: the time and its evidence move together or neither moves."""
         f = {"matches": [{"match_key": "2026-12-27|15:00|ys:101754|ys:687954", "date": "2026-12-27",

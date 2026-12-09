@@ -167,6 +167,16 @@ def merge(feed, layer):
             # the same fixture under a different time: a correction, not a second fixture
             retired = old.get('match_key')
             was = old.get('kickoff_utc')
+            # Owner 2026-12-09 (parent 08:09): canon and kickoff_utc are one source of truth for one fact. A row
+            # publishing 18:00Z in canon and nothing in kickoff_utc says two things at once, and the app reads
+            # kickoff_utc - so it shows midnight while the file also claims 18:00. Such a row is not re-keyed at all.
+            canon_time = str(old.get('canon') or '').split('|')[0]
+            if canon_time and canon_time != str(was or ''):
+                out['refused'] += 1
+                out.setdefault('refusals', []).append(
+                    '%s: the row says %s in kickoff_utc and %s in canon; one row cannot publish two times'
+                    % (k, was, canon_time))
+                continue
             new = to_row(r)
             want = new.get('kickoff_utc')
             # Owner 2026-12-09 (parent): a published time that none of the row's own kickoff_sources[] states is a
@@ -174,6 +184,15 @@ def merge(feed, layer):
             # so the row said two things at once. The layer may move the time only by bringing the reading with it:
             # url, read_at_utc and value_utc, in the same operation. The time and its evidence move together or
             # neither moves; a move with no reading is refused and the row keeps the time it published.
+            # Owner 2026-12-09 (parent 08:09): a move to no time at all is still a move. The gate refused a
+            # different time and let the time be removed, which is how a published 18:00 became null with the canon
+            # still saying 18:00. Removing a published time needs its own reading, and the layer does not carry one.
+            if was and not want:
+                out['refused'] += 1
+                out.setdefault('refusals', []).append(
+                    '%s: the layer would move the published time %s to no time at all; a removal is not a correction'
+                    % (k, was))
+                continue
             if want and want != was:
                 sources = [s for s in (old.get('kickoff_sources') or []) if isinstance(s, dict)]
                 backed = any(s.get('value_utc') == want for s in sources)

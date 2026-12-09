@@ -1,10 +1,10 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-09T08:01:28Z",
- "refreshed_at": "2026-12-09T08:01:28Z",
- "built_from_sha": "f005d09b7dfd4420225798bf45fb3e72ab4cd29c",
- "newest_item_at": "2026-12-09T08:00:00Z",
+ "updated_at": "2026-12-09T08:03:12Z",
+ "refreshed_at": "2026-12-09T08:03:12Z",
+ "built_from_sha": "1f4426ec7c12decc310799e1a8515910552facc0",
+ "newest_item_at": "2026-12-09T08:02:34Z",
  "max_age_minutes": 600,
  "window_minutes": 600,
  "desks_removed": [
@@ -17,31 +17,36 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-09T08:01:28Z",
-  "ok": true,
+  "checked_at": "2026-12-09T08:03:12Z",
+  "ok": false,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 1,
    "empty": 0,
    "stale": 5,
-   "throttled": 1
+   "throttled": 0
   },
   "content": {
    "items_in_window": 33,
-   "newest_item_age_min": 1,
+   "newest_item_age_min": 0,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
-  "failed": [],
+  "failed": [
+   {
+    "name": "youm7_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   }
+  ],
   "not_read": [
    {
-    "name": "yallakora",
+    "name": "youm7_sport",
     "kind": "feed",
-    "state": "throttled",
-    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests",
-    "since": "2026-12-09T08:01:28Z",
-    "throttle_streak": 1
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
    },
    {
     "name": "filgoal",
@@ -210,12 +215,12 @@
    "total": 16,
    "publishing": 12,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 1,
    "refused_known": 1,
    "stale": 5,
    "empty": 0,
-   "throttled_now": 1,
-   "throttled_streak": 1,
+   "throttled_now": 0,
+   "throttled_streak": 0,
    "throttle_red_at": 3,
    "redirected": 0
   },
@@ -306,10 +311,8 @@
     "detail": null
    }
   ],
-  "throttled": [
-   "yallakora"
-  ],
-  "carried": 31,
+  "throttled": [],
+  "carried": 37,
   "graphic": {
    "attempted": 12,
    "tried": [
@@ -400,53 +403,52 @@
   },
   "articles": {
    "attempted": 10,
-   "with_body": 10,
+   "unknown_desk": 16,
    "backfilled": 1,
    "backfill_attempted": 6,
-   "unknown_desk": 6,
    "publisher_probe": {
     "elwatannews": {
      "code": 200,
-     "checked_at": "2026-12-09T08:01:28Z"
+     "checked_at": "2026-12-09T08:03:12Z"
     },
     "kooora": {
      "code": 200,
-     "checked_at": "2026-12-09T08:01:28Z"
+     "checked_at": "2026-12-09T08:03:12Z"
     },
     "aljazeera_sport": {
      "code": 200,
-     "checked_at": "2026-12-09T08:01:28Z"
+     "checked_at": "2026-12-09T08:03:12Z"
     },
     "yallakora": {
      "code": 200,
-     "checked_at": "2026-12-09T08:01:28Z"
+     "checked_at": "2026-12-09T08:03:12Z"
     },
     "btolat": {
      "code": 403,
-     "checked_at": "2026-12-09T08:01:28Z"
+     "checked_at": "2026-12-09T08:03:12Z"
     },
     "almasryalyoum": {
      "code": 200,
-     "checked_at": "2026-12-09T08:01:28Z"
+     "checked_at": "2026-12-09T08:03:12Z"
     },
     "alarabiya_sport": {
      "code": 403,
-     "checked_at": "2026-12-09T08:01:28Z"
+     "checked_at": "2026-12-09T08:03:12Z"
     },
     "filgoal": {
      "code": 200,
-     "checked_at": "2026-12-09T08:01:28Z"
+     "checked_at": "2026-12-09T08:03:12Z"
     },
     "shorouknews": {
      "code": 200,
-     "checked_at": "2026-12-09T08:01:28Z"
+     "checked_at": "2026-12-09T08:03:12Z"
     }
    },
-   "no_body_posts": 42,
-   "no_body_articles": 193,
+   "no_body_posts": 44,
+   "no_body_articles": 185,
    "publisher_list": {
     "shorouknews": 16,
-    "filgoal": 18
+    "filgoal": 16
    },
    "publisher_list_unprobed": {
     "almasryalyoum": 22,
@@ -458,21 +460,21 @@
    "sitemap_raw_diff": 0,
    "sitemap_no_body": 1
   },
-  "clips_dropped": 47,
+  "clips_dropped": 45,
   "videos_dropped": 28,
-  "story_dupes": 11,
+  "story_dupes": 13,
   "dropped_by_reason": {
-   "outside_window": 128,
+   "outside_window": 127,
    "cut_line": 7,
-   "listing": 12,
-   "seen_title": 6,
-   "not_sport": 125,
+   "listing": 13,
+   "seen_title": 7,
+   "not_sport": 124,
    "phase": 18,
    "not_news": 4,
    "archive": 3,
    "fixture": 1,
    "dup_key": 9,
-   "watch": 13
+   "watch": 10
   }
  },
  "sources": [
@@ -615,7 +617,7 @@
    "kind": "telegram",
    "ok": true,
    "posts": 20,
-   "items": 11,
+   "items": 12,
    "newest": "2026-12-08T19:05:28Z",
    "error": null
   },
@@ -638,7 +640,7 @@
    "ok": true,
    "posts": 20,
    "items": 1,
-   "newest": "2026-12-06T18:34:54Z",
+   "newest": "2026-12-06T18:59:44Z",
    "error": null
   },
   {
@@ -737,18 +739,17 @@
    "url": "https://www.youm7.com/rss/SectionRss?SectionID=298",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "ok",
-   "items": 17,
-   "items_display": 12,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
+   "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 3,
-   "dropped_by_reason": {
-    "watch": 3
-   },
-   "newest": "2026-12-09T08:00:00Z",
-   "newest_on_wire": "2026-12-09T08:00:00Z",
-   "error": null
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": null,
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "retried": true
   },
   {
    "name": "almasryalyoum",
@@ -767,8 +768,7 @@
    },
    "newest": "2026-12-09T06:14:00Z",
    "newest_on_wire": "2026-12-09T06:14:00Z",
-   "error": null,
-   "retried": true
+   "error": null
   },
   {
    "name": "shorouknews",
@@ -816,17 +816,18 @@
    "url": "https://news.google.com/rss/search?q=site:yallakora.com&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": false,
-   "state": "failed",
-   "items": 0,
-   "items_display": 0,
+   "ok": true,
+   "state": "ok",
+   "items": 29,
+   "items_display": 1,
    "videos_dropped": 0,
-   "clips_dropped": 0,
-   "dropped_by_reason": {},
-   "newest": null,
-   "newest_on_wire": null,
-   "error": "failed twice: throttled: HTTP Error 429: Too Many Requests",
-   "retried": true
+   "clips_dropped": 1,
+   "dropped_by_reason": {
+    "listing": 1
+   },
+   "newest": "2026-12-09T07:40:00Z",
+   "newest_on_wire": "2026-12-09T07:40:00Z",
+   "error": null
   },
   {
    "name": "filgoal",
@@ -927,7 +928,8 @@
    "newest": null,
    "newest_on_wire": "2026-12-09T00:00:43Z",
    "error": "answered with 30 rows, kept 12 in 24h, all older than the 360-minute display window; dropped 17 older than the 24h window, 1 dropped as a watch/listen listing",
-   "since": "2026-12-09T05:02:46Z"
+   "since": "2026-12-09T05:02:46Z",
+   "retried": true
   },
   {
    "name": "alaraby_sport",
@@ -1040,13 +1042,12 @@
  ],
  "items": [
   {
-   "id": "85dc4d34b766",
-   "title_ar": "الزمالك يصطدم بالمصري في أمسية كروية على شاطئ الإسكندرية.. الليلة",
-   "published_at": "2026-12-09T08:00:00Z",
-   "source": "youm7_sport",
-   "url": "https://www.youm7.com/story/2026/12/9/الزمالك-يصطدم-بالمصري-في-أمسية-كروية-على-شاطئ-الإسكندرية-الليلة/7646096",
-   "body_ar": "تتجه أنظار جماهير الكرة المصرية، في تمام الثامنة مساء اليوم الأربعاء، إلى استاد برج العرب بالإسكندرية، لمتابعة اللقاء الهام والمثير بين الزمالك والمصري، ضمن منافسات الجولة العاشرة من الدوري المصري ، حيث يسعى الفريق الأبيض لمواصلة انتصاراته المحلية، بينما يأمل النادي البورسعيدي في تحقيق نتيجة إيجابية. ويحتل الزمالك المركز الثاني في جدول ترتيب الدوري المصري برصيد 22 نقطة، بعدما خاض 9 مباريات، حقق خلالها الفوز في 7 مواجهات وتعادل في مباراة وخسر أخرى، وسجل لاعبوه 13 هدفًا واستقبلت شباكهم 5 أهداف، بينما حصد المصري 12 نقطة، بعدما خاض 9 مباريات، حقق خلالها الفوز في 3 مواجهات وتعادل في 3 مباريات وخسر مثلها، وسجل لاعبوه 10 أهداف واستقبلت شباكهم 10 أهداف. ويدخل الزمالك مواجهة المصري تحت القيادة الفنية لمعتمد جمال، بمعنويات مرتفعة، بعدما حقق الفوز على الجونة بهدفين مقابل هدف في الجولة التاسعة من الدوري المصري، ليحصد ثلاث نقاط جديدة ويرفع رصيده إلى 22 نقطة في المركز الثاني، بينما استعاد المصري نغمة ",
-   "body_kind": "article"
+   "id": "e6fe98a9f114",
+   "title_ar": "إصطدمت حافلة فريق ريال مدريد بفندق في لندن، فصرخ أحد المشجعين قائلاً “مبابي، هل أنت بخير؟.",
+   "published_at": "2026-12-09T08:02:34Z",
+   "source": "RealMadridNewsHD",
+   "url": "https://t.me/RealMadridNewsHD/29445",
+   "body_kind": "post"
   },
   {
    "id": "dadbbad483d1",
@@ -1074,8 +1075,7 @@
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMinwRBVV95cUxNT3M1SXM5bklaVHhFc3Q2bVBTWnpiTHNOVGQtMHIxUEk0RVlTUjIzLVVoODdiNDQxN2trbDFhOHRjaU1kem5xUzA5a0Q1c0pVVld3d0czbDhkd1RxUWxlVFY0U240Zm5qZXQ4MW40NHF5WFU3YUc4OUFLNGFsSXJ6ell5MmxVWlRBMmJtRHJmSGdHVGFzUEN6VVRIUl90ZzR5dGVZbWJWWk1VNEduZTBMbHZ0ZDc1b2tIVzV6dzhTeWRZWVR5ZzU3SV9TX3RmYl9BLUhuakdEdkJZQ2ttb3l1V25RRXk0YlJFbmZKSHRwSE1iRWhHcWFwdXp5V1dwZXMtNHBlUzIzTlBhZGVFdlR3MkYwZTNhRUlUdlhnV3ZnX0FNbGVLVEtoS2E0MWNjUHVnSC1EeFNHUHpYckd2RENWdzFTTG5TMm5HVFRhRGw4eXo2bVlWUjBjUkZFblRvMlllQVR1MVByb2FJeXJ6ajVoX1U3eDdKUEZJSDZZRERRemR4YUxUWjQxWjFHTXlJZnlDdDlnTnBicU1aREE3MHFobnZsaG54VUYtQkRkZ2lWdTJ4VGV2QzIzOUZNaGdiYmNiem9nU2o1VXAtbHNkSjFwbVlqUHhSQTFPdVUya3dQNXZoYnVyZjl1bDdITGZpMU5WNE5SZGN3Y2RVaFMzS0hhQW8yVEJ4MHJyTDdNZ3FQMkpQcGFxaEtSQmdHUUhxWk3SAaQEQVVfeXFMTnNwZjdpa1FPb3JyekdvTXhJMmVmdDdHaWFYVDh3cjRGRHUxdlAzTlFZVW9veVF4bHVjRi1Bb1JHM3c0Ymswa01lQzZla281VzNuQjhpSGdVUVJKZDFTVkVrY0JETGJSbmJnNk0tNmpfd3Q2Tmh1NHJnVjh5SmJyUVNINXFlY2VjN0k2YmEwR01mZ2FaSnl6WThPSVo1OEpWWTRhZFAtdUl4ZVhjclNQQ0w0WDdENk1FVF8wZTJQNkszZVF4QV9TQ1Y1eklWMnR0QzNrUi00Z3AxUFQ5TURMNmZibWFHUlBkMXdIUml2X1JkRFB1bnUtNklPNi1ueTJzTXZMVzBUWnlVYnc3eExxWGJZRENMRnFyN0hLZUxsaERrYUwxekZ0TW94SGpOa29VTW1fLUZuY1g4Uy1RVk9xTXZsTkY3dHYzVkxLdUtOTEhqQ0dXUHJiMkU2UDlDMlBEeVM0bjZ6cnQ5bjh4eTc4ZGVFWXdxUUVveUM1LUFONXphVHdISW5mdFBpa3Y2LVpRVXhMb0gtVmQ3c2pMRUs1VWJrTEVTbkFhUU1ONVpkLUktMHNMeTEycVZfNU9lZVp2b0o0Z2ItNDcxOG1qRkdqdGxnWVpQRXNKaXdEdVlwOENQX1JMYmNOaEltbzR5YkkzOF9WcVN0SkwzMGo4NjYxNUhpQXFnak03T1F6Qm9rVkVYaEtYcUhDQlBScFR4Z19EVU05RFE?oc=5",
    "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "body_kind": "none"
   },
   {
    "id": "f9062f1396f9",
@@ -1084,7 +1084,7 @@
    "source": "RealMadRIdArabic18",
    "url": "https://t.me/RealMadrIdArabic18/384661",
    "body_ar": "ال AS التشكيلة المتوقعة للفريق: Courtois Valverde, Rudiger, Huijsen, Cucurella Bernardo, Tchouaméni Guler, Bellingham, Diomandé Mbappé",
-   "carried_at": "2026-12-09T08:01:28Z",
+   "carried_at": "2026-12-09T08:03:12Z",
    "graphic_retry_at": "2026-12-09T07:39:04Z",
    "body_kind": "post"
   },
@@ -1104,7 +1104,8 @@
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/الأهلي-يرفض-رحيل-أشرف-بن-شرقي-في-يناير-ويتمسك-باستمراره/7646143",
    "body_ar": "حسمت إدارة النادي الأهلي موقفها من مستقبل المغربي أشرف بن شرقي ، جناح الفريق الأول لكرة القدم، بعدما رفضت فكرة رحيله خلال فترة الانتقالات الشتوية المقبلة في يناير، رغم اهتمام عدد من الأندية الخليجية والليبية بالتعاقد معه. وتمسكت إدارة القلعة الحمراء باستمرار اللاعب ضمن صفوف الفريق، في ظل الحاجة إلى جهوده خلال المرحلة المقبلة، وصعوبة الاستغناء عن أحد العناصر المهمة في منتصف الموسم، خاصة مع ارتباط الأهلي بعدد من المنافسات المحلية والقارية. وأبلغ مسؤولو الأهلي اللاعب المغربي برغبتهم في استمراره حتى نهاية عقده الحالي بنهاية الموسم الجاري، على أن يتم حسم موقفه النهائي بعد ذلك، سواء بالرحيل أو الاستمرار، وفقًا لما ستسفر عنه مفاوضات تجديد التعاقد بين الطرفين. ويأتي قرار الأهلي في ظل تلقي بن شرقي اهتمامًا من أندية خليجية وليبية ترغب في الحصول على خدماته خلال يناير، إلا أن الإدارة الحمراء تفضل الاحتفاظ به حتى نهاية الموسم بدلًا من الموافقة على رحيله في الوقت الحالي. وتشهد مفاوضات تجديد عقد اللاعب",
-   "body_kind": "article"
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "35b4dfa414a7",
@@ -1125,6 +1126,16 @@
    "body_kind": "post"
   },
   {
+   "id": "9475a2236551",
+   "title_ar": "علي ماهر يطلب تقريرًا عن المحترفين مزدوجي الجنسية لتدعيم مستقبل المنتخب",
+   "published_at": "2026-12-09T07:00:00Z",
+   "source": "youm7_sport",
+   "url": "https://www.youm7.com/story/2026/12/9/علي-ماهر-يطلب-تقريرًا-عن-المحترفين-مزدوجي-الجنسية-لتدعيم-مستقبل/7647254",
+   "body_ar": "طلب علي ماهر، المدير الفني لمنتخب مصر ، تقريرًا عن اللاعبين المحترفين مزدوجي الجنسية، تمهيدًا للاستعانة بهم في المستقبل، ضمن خطة لتوسيع قاعدة الاختيارات المتاحة أمام الجهاز الفني، قبل معسكر الفراعنة المقبل في مارس. ويستند ماهر في ذلك إلى ترشيحات اللجنة التي شكلها اتحاد الكرة لاكتشاف المحترفين ومزدوجي الجنسية، وكان من المنتظر أن يتسلم الجهاز الفني تقريرًا منها يتضمن ترشيح عدد من اللاعبين، ليتابعهم المدير الفني ومساعدوه قبل حسم أسماء المعسكر. ويتابع الجهاز حاليًا سليم طلب لاعب هيرتا برلين الألماني، وهو لاعب وسط عمره 20 عامًا، ولد في برلين وانضم إلى هيرتا عام 2017، وظهر مع الفريق الأول للمرة الأولى في سبتمبر الماضي، ومثل مصر في المنتخبات تحت 16 و17 و20 عامًا، وشارك في كأس العالم للشباب 2025 في تشيلي. كما يتابع الجهاز يونس إبراهيم لاعب برايتون الإنجليزي، البالغ 18 عامًا، المولود في أستراليا لأسرة من أصول مصرية ومغربية، والذي يحق له تمثيل مصر والمغرب وإنجلترا وأستراليا، وظهر مع الفريق الأول ل",
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
+  },
+  {
    "id": "ecfd0ca51a72",
    "title_ar": "إحدى أسوأ المباريات التي لعبناها»",
    "published_at": "2026-12-09T06:19:47Z",
@@ -1142,6 +1153,16 @@
    "body_kind": "none"
   },
   {
+   "id": "009a82145cc3",
+   "title_ar": "5 غيابات تضرب الزمالك أمام المصري في الدوري.. تعرف على الأسباب",
+   "published_at": "2026-12-09T06:30:00Z",
+   "source": "youm7_sport",
+   "url": "https://www.youm7.com/story/2026/12/9/5-غيابات-تضرب-الزمالك-أمام-المصري-في-الدوري-تعرف-على/7646102",
+   "body_ar": "يفتقد الفريق الأول لكرة القدم بنادي الزمالك جهود 5 لاعبين خلال مواجهة المصري ، المقرر إقامتها في الثامنة مساء اليوم الأربعاء، على استاد برج العرب، ضمن منافسات الجولة العاشرة من بطولة الدوري المصري الممتاز، بسبب الإصابات أو لأسباب فنية بقرار من الجهاز الفني بقيادة معتمد جمال. وتضم قائمة غيابات الزمالك أمام المصري محمد إبراهيم ومحمد السيد وأحمد الجفالي، بسبب الإصابات التي أبعدتهم عن المشاركة مع الفريق، في الوقت الذي يواصل فيه عمرو ناصر برنامجه التأهيلي للتعافي من الإصابة، تمهيدًا للعودة إلى التدريبات الجماعية والمشاركة في المباريات خلال الفترة المقبلة. ويغيب سيف جعفر عن مواجهة المصري لأسباب فنية، بعدما قرر الجهاز الفني بقيادة معتمد جمال استبعاده من حساباته للمباراة، في إطار اختياراته للقائمة التي ستخوض اللقاء المرتقب. ويدخل الزمالك مواجهة المصري بمعنويات مرتفعة، بعدما حقق الفوز على الجونة بهدفين مقابل هدف في الجولة التاسعة من الدوري المصري، ليرفع رصيده إلى 22 نقطة، ويواصل المنافسة على صدار",
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
+  },
+  {
    "id": "468624f73bdb",
    "title_ar": "رافينها يتجاوز ليفاندوفسكي بعدد الأهداف مع برشلونة في الأبطال",
    "published_at": "2026-12-09T06:10:02Z",
@@ -1149,24 +1170,6 @@
    "url": "https://t.me/mercato077/165087",
    "body_ar": "رافينها يتجاوز ليفاندوفسكي بعدد الأهداف مع برشلونة في الأبطال على بعد هدفين ليصبح الهدّاف الثاني تاريخيا ل برشلونة في الأبطال",
    "body_kind": "post"
-  },
-  {
-   "id": "9475a2236551",
-   "title_ar": "علي ماهر يطلب تقريرًا عن المحترفين مزدوجي الجنسية لتدعيم مستقبل المنتخب",
-   "published_at": "2026-12-09T07:00:00Z",
-   "source": "youm7_sport",
-   "url": "https://www.youm7.com/story/2026/12/9/علي-ماهر-يطلب-تقريرًا-عن-المحترفين-مزدوجي-الجنسية-لتدعيم-مستقبل/7647254",
-   "body_ar": "طلب علي ماهر، المدير الفني لمنتخب مصر ، تقريرًا عن اللاعبين المحترفين مزدوجي الجنسية، تمهيدًا للاستعانة بهم في المستقبل، ضمن خطة لتوسيع قاعدة الاختيارات المتاحة أمام الجهاز الفني، قبل معسكر الفراعنة المقبل في مارس. ويستند ماهر في ذلك إلى ترشيحات اللجنة التي شكلها اتحاد الكرة لاكتشاف المحترفين ومزدوجي الجنسية، وكان من المنتظر أن يتسلم الجهاز الفني تقريرًا منها يتضمن ترشيح عدد من اللاعبين، ليتابعهم المدير الفني ومساعدوه قبل حسم أسماء المعسكر. ويتابع الجهاز حاليًا سليم طلب لاعب هيرتا برلين الألماني، وهو لاعب وسط عمره 20 عامًا، ولد في برلين وانضم إلى هيرتا عام 2017، وظهر مع الفريق الأول للمرة الأولى في سبتمبر الماضي، ومثل مصر في المنتخبات تحت 16 و17 و20 عامًا، وشارك في كأس العالم للشباب 2025 في تشيلي. كما يتابع الجهاز يونس إبراهيم لاعب برايتون الإنجليزي، البالغ 18 عامًا، المولود في أستراليا لأسرة من أصول مصرية ومغربية، والذي يحق له تمثيل مصر والمغرب وإنجلترا وأستراليا، وظهر مع الفريق الأول ل",
-   "body_kind": "article"
-  },
-  {
-   "id": "009a82145cc3",
-   "title_ar": "5 غيابات تضرب الزمالك أمام المصري في الدوري.. تعرف على الأسباب",
-   "published_at": "2026-12-09T06:30:00Z",
-   "source": "youm7_sport",
-   "url": "https://www.youm7.com/story/2026/12/9/5-غيابات-تضرب-الزمالك-أمام-المصري-في-الدوري-تعرف-على/7646102",
-   "body_ar": "يفتقد الفريق الأول لكرة القدم بنادي الزمالك جهود 5 لاعبين خلال مواجهة المصري ، المقرر إقامتها في الثامنة مساء اليوم الأربعاء، على استاد برج العرب، ضمن منافسات الجولة العاشرة من بطولة الدوري المصري الممتاز، بسبب الإصابات أو لأسباب فنية بقرار من الجهاز الفني بقيادة معتمد جمال. وتضم قائمة غيابات الزمالك أمام المصري محمد إبراهيم ومحمد السيد وأحمد الجفالي، بسبب الإصابات التي أبعدتهم عن المشاركة مع الفريق، في الوقت الذي يواصل فيه عمرو ناصر برنامجه التأهيلي للتعافي من الإصابة، تمهيدًا للعودة إلى التدريبات الجماعية والمشاركة في المباريات خلال الفترة المقبلة. ويغيب سيف جعفر عن مواجهة المصري لأسباب فنية، بعدما قرر الجهاز الفني بقيادة معتمد جمال استبعاده من حساباته للمباراة، في إطار اختياراته للقائمة التي ستخوض اللقاء المرتقب. ويدخل الزمالك مواجهة المصري بمعنويات مرتفعة، بعدما حقق الفوز على الجونة بهدفين مقابل هدف في الجولة التاسعة من الدوري المصري، ليرفع رصيده إلى 22 نقطة، ويواصل المنافسة على صدار",
-   "body_kind": "article"
   },
   {
    "id": "6fd006e72fc2",
@@ -1185,7 +1188,8 @@
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/اجتماع-الخطيب-وياسين-منصور-يحسم-ملف-المدير-الرياضي-الأجنبي-في/7646157",
    "body_ar": "تستعد إدارة النادي الأهلي لعقد اجتماع مهم خلال الأيام القليلة المقبلة، يجمع محمود الخطيب رئيس النادي، وياسين منصور نائب الرئيس، مع الدكتور عصام سراج الدين مدير التعاقدات، لمناقشة آخر تطورات ملف التعاقد مع مدير رياضي أجنبي لتولي مسؤولية قطاع كرة القدم بالقلعة الحمراء خلال المرحلة المقبلة. ويأتي الاجتماع ضمن خطة إدارة الأهلي لإعادة ترتيب منظومة الكرة، وإجراء مجموعة من التغييرات الإدارية والفنية التي تستهدف تطوير العمل داخل القطاع وتحقيق المزيد من الاستقرار على مستوى الفريق الأول. ومن المنتظر أن يستعرض عصام سراج الدين خلال الاجتماع آخر المستجدات الخاصة بالأسماء المرشحة لتولي منصب المدير الرياضي، وموقف المفاوضات الجارية، إلى جانب التصور المقترح للمهام والصلاحيات التي سيحصل عليها المسؤول الجديد. وتبحث إدارة الأهلي عن شخصية تمتلك خبرات واسعة في الإدارة الرياضية والعمل داخل الأندية الكبرى، بما يساعد على وضع استراتيجية واضحة لإدارة قطاع كرة القدم خلال السنوات المقبلة. وتتضمن التصورات المطروحة من",
-   "body_kind": "article"
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "861dc7dfec2d",
@@ -1194,7 +1198,8 @@
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/منتخب-الشباب-مواليد-2007-يواجه-بوركينا-فاسو-مرتين-وديا-فى/7647264",
    "body_ar": "يخوض منتخب مصر للشباب مواليد 2007 مباراتين وديتين أمام منتخب بوركينا فاسو تحت 20 سنة يومي 2 و5 يناير المقبل، داخل معسكره المقرر من 25 ديسمبر الجاري حتى 5 يناير، في أول احتكاك خارجي معلن للفريق في مرحلة الإعداد الأخيرة قبل بطولة كأس الأمم الأفريقية في غانا. ويمثل اختيار بوركينا فاسو خطوة مدروسة من الجهاز الفني بقيادة وائل رياض، الذي طلب منذ اجتماعه مع هاني أبو ريدة رئيس اتحاد الكرة خوض وديات أمام منتخبات قوية، بدلًا من مواجهات سهلة لا تعطي مؤشرات حقيقية عن جاهزية اللاعبين قبل مواجهات البطولة القارية. ويضيف الطرف البوركيني إلى المباراتين قيمة فنية واضحة، فمنتخب بوركينا فاسو تحت 20 سنة تأهل إلى نهائيات البطولة القارية ذاتها بعد تتويجه بلقب بطولة غرب أفريقيا في أغسطس الماضي على حساب نيجيريا بأربعة أهداف مقابل هدف في المباراة النهائية، بعد مسيرة لم يعرف خلالها الخسارة، ما يعني أن المنتخبين سيلتقيان في يناير ثم يعودان إلى البطولة نفسها في فبراير ومارس. وتتيح المباراتان للجهاز الفني اختبار الحل",
-   "body_kind": "article"
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "e3597be76483",
@@ -1220,7 +1225,7 @@
    "published_at": "2026-12-09T05:15:00Z",
    "source": "almasryalyoum",
    "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE43LU5KTFd5Z0o0bTlSUkUxSkwxYmdwUVhzTFMwdmJYRlZtdy1rNUJkTFpUNTBVWDlmVVBRSUpsSVQ4b3hDTlFrVFVIOEJWZVlOeXFQemRRYng5WU9FV2l3?oc=5",
-   "carried_at": "2026-12-09T08:01:28Z",
+   "carried_at": "2026-12-09T08:03:12Z",
    "publisher_list": null,
    "body_kind": "none"
   },
@@ -1231,7 +1236,8 @@
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/التشكيل-المتوقع-للزمالك-أمام-المصري-في-الدوري-عواد-يقود-حراسة/7646107",
    "body_ar": "استقر الجهاز الفني للفريق الأول لكرة القدم بنادي الزمالك، بقيادة معتمد جمال، على ملامح التشكيل المتوقع لمواجهة المصري ، المقرر إقامتها في الثامنة مساء اليوم الأربعاء، على استاد برج العرب، ضمن منافسات الجولة العاشرة من بطولة الدوري المصري الممتاز . ويسعى الزمالك لتحقيق الفوز وحصد النقاط الثلاث، لمواصلة انتصاراته المحلية ومطاردة صدارة جدول ترتيب الدوري، خاصة بعد الفوز على الجونة بهدفين مقابل هدف في الجولة التاسعة. ومن المتوقع أن يعتمد معتمد جمال على محمد عواد في حراسة المرمى، وأمامه في خط الدفاع محمود بنتايج ومحمود حمدي الونش ومحمد إسماعيل وعمر جابر، لتأمين الخط الخلفي والتصدي للمحاولات الهجومية للفريق البورسعيدي. وفي خط الوسط، يتواجد محمد شحاتة وأحمد ربيع وأحمد فتوح وعبد الله السعيد، حيث يعول الجهاز الفني على خبرات لاعبيه وقدراتهم في السيطرة على منطقة وسط الملعب وصناعة الفرص الهجومية. ومن المتوقع أن يقود الثنائي شيكو بانزا وأحمد شريف خط هجوم الزمالك أمام المصري، في محاولة لاستغلال الفرص ا",
-   "body_kind": "article"
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "ee06ca9cb180",
@@ -1258,7 +1264,8 @@
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/الأهلي-يختتم-اليوم-استعداداته-لمواجهة-غزل-المحلة-في-الدوري-المصري/7646159",
    "body_ar": "يختتم الفريق الأول لكرة القدم بالنادي الأهلي تدريباته اليوم الأربعاء، استعدادًا لمواجهة غزل المحلة، المقرر إقامتها غدًا الخميس، ضمن منافسات بطولة الدوري المصري الممتاز، في لقاء يسعى خلاله الفريق الأحمر لتحقيق نتيجة إيجابية ومواصلة مشواره في المسابقة. ومن المقرر أن تقام المباراة في الثامنة مساء غداً الخميس على استاد غزل المحلة، وسط ترقب جماهيري للمواجهة التي تمثل اختبارًا مهمًا للأهلي خارج ملعبه. ويعمل الجهاز الفني للأهلي خلال التدريب الأخير على وضع اللمسات النهائية لخطة المباراة، مع التركيز على تنفيذ الجوانب التكتيكية والتعليمات الفنية التي يرغب في تطبيقها أمام أصحاب الأرض. كما يحرص الجهاز الفني على تجهيز اللاعبين من الناحيتين البدنية والفنية، والاطمئنان على الحالة البدنية لجميع العناصر المتاحة قبل الاستقرار على التشكيل الأساسي الذي سيخوض المواجهة. ويدخل الأهلي المباراة بطموح تحقيق الفوز وحصد النقاط الثلاث، في ظل أهمية المواجهة ضمن مشواره ببطولة الدوري الممتاز، ورغبته في مواصلة المنافسة ",
-   "body_kind": "article"
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "49a85244d73a",
@@ -1267,7 +1274,8 @@
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/ذكرى-انتصار-هيروشيما-كيف-أصبح-الأهلي-أحد-كبار-مونديال-الأندية/7646148",
    "body_ar": "تحل اليوم الأربعاء 9 ديسمبر ذكرى انتصار تاريخي للنادي الأهلي على سانفريس هيروشيما الياباني، بهدفين مقابل هدف، في بطولة كأس العالم للأندية التي أقيمت باليابان عام 2012، بعدما نجح الفريق الأحمر في حسم المواجهة بفضل هدفي السيد حمدي ومحمد أبو تريكة. وحقق الأهلي بهذا الفوز انطلاقة قوية في البطولة، ونجح في التأهل إلى الدور نصف النهائي، ليواصل مشواره بين كبار أندية العالم، قبل أن ينهي مشاركته في المركز الرابع، ليحقق ثاني أفضل إنجاز له في تاريخ مشاركاته بمونديال الأندية آنذاك. ونجح الأهلي في التفوق على الفريق الياباني خلال المباراة الافتتاحية لمشواره في البطولة، بعدما سجل السيد حمدي ومحمد أبو تريكة هدفي الفوز، ليحجز الفريق مقعده في الدور نصف النهائي ويواصل المنافسة على تحقيق إنجاز عالمي جديد. وخسر الأهلي في الدور نصف النهائي أمام كورينثيانز البرازيلي بهدف دون مقابل، قبل أن يتعرض للهزيمة أمام مونتيري المكسيكي بهدفين نظيفين في مباراة تحديد المركزين الثالث والرابع، لينهي البطولة في المركز الرابع. و",
-   "body_kind": "article"
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "f3d621d74189",
@@ -1276,7 +1284,8 @@
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/مودرن-سبورت-يتحدى-القناة-في-الجولة-العاشرة-بالدوري-الليلة/7646013",
    "body_ar": "يستضيف استاد السلام مواجهة مودرن سبورت والقناة، في الثامنة مساء الأربعاء، ضمن منافسات الجولة العاشرة من بطولة الدوري المصري الممتاز، في لقاء يبحث خلاله مودرن سبورت عن استغلال عامل الملعب وحصد النقاط الثلاث، بينما يأمل القناة في تحقيق نتيجة إيجابية تساعده على التقدم في جدول ترتيب الدوري. يدخل مودرن سبورت المباراة محتلاً المركز السادس برصيد 14 نقطة، بعدما خاض 9 مباريات، حقق خلالها الفوز في 4 مواجهات، وتعادل في مباراتين، بينما تلقى 3 هزائم. وسجل لاعبو مودرن سبورت 12 هدفًا خلال مشوارهم بالمسابقة، فيما استقبلت شباك الفريق 10 أهداف، ويطمح لتحقيق الفوز أمام القناة من أجل تعزيز رصيده ومواصلة التقدم في جدول الترتيب. على الجانب الآخر، يحتل فريق القناة المركز السابع عشر برصيد 8 نقاط، بعدما خاض 9 مباريات، حقق خلالها الفوز في مباراتين وتعادل في مباراتين، بينما تلقى 5 هزائم. وسجل لاعبو القناة 11 هدفًا، واستقبلت شباك الفريق 14 هدفًا، ويأمل في الخروج بنتيجة إيجابية أمام مودرن سبورت، من أجل تحسين موقعه و",
-   "body_kind": "article"
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "22b72c929f40",
@@ -1293,7 +1302,9 @@
    "published_at": "2026-12-09T03:30:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/موعد-انطلاق-وغلق-القيد-الشتوي-2027-في-الدوري-المصري/7646074",
-   "body_kind": "none"
+   "body_ar": "تترقب أندية الدوري المصري الممتاز انطلاق فترة الانتقالات الشتوية لموسم 2026-2027، من أجل تدعيم صفوفها بصفقات جديدة استعدادًا لاستكمال منافسات الموسم، في ظل سعي الأجهزة الفنية لتصحيح المسار ومعالجة النواقص الفنية قبل انطلاق النصف الثاني من المسابقات المحلية والقارية، بعدما حدد الاتحاد المصري لكرة القدم المواعيد الرسمية لفتح وغلق باب القيد الشتوي. حدد الاتحاد المصري لكرة القدم يوم الجمعة الموافق 1 يناير 2027 موعدًا رسميًا لفتح باب القيد الشتوي أمام أندية جميع الأقسام والمراحل السنية، بالإضافة إلى مسابقات كرة الصالات والكرة النسائية. ومن المقرر أن تستمر فترة الانتقالات الشتوية حتى يوم الخميس الموافق 18 فبراير 2027، لتكون أمام الأندية فرصة لتدعيم صفوفها وإبرام الصفقات الجديدة وتسجيل اللاعبين خلال الفترة المحددة. حدد اتحاد الكرة يوم الخميس 18 فبراير 2027 موعدًا نهائيًا لغلق باب القيد الشتوي، على أن يكون آخر موعد لتسجيل اللاعبين في تمام الساعة الثانية عشرة منتصف الليل من اليوم الأخير. كما حدد ",
+   "body_kind": "article",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "882db28bd636",
@@ -1319,7 +1330,8 @@
    "published_at": "2026-12-09T03:00:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/5-معلومات-عن-مباراة-الزمالك-والمصري-قبل-مواجهة-الجولة-العاشرة/7646063",
-   "body_kind": "none"
+   "body_kind": "none",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "ebbe472d1277",
@@ -1344,7 +1356,8 @@
    "published_at": "2026-12-09T02:00:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/مجلس-إدارة-النادي-المصري-الجديد-يعقد-أولى-جلساته-اليوم/7646028",
-   "body_kind": "none"
+   "body_kind": "none",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "126802c82b46",
@@ -1369,7 +1382,7 @@
    "published_at": "2026-12-09T01:53:44Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOQzlNZmNKX0JaSTJNbWhxVmx3LUZlaHhvbVhqZlBfdUtydlR3OFVRNmFUcWNGeUxiUXE5V1kyNEMzNVJEYkVKTkZ4RHQ4T1g4LU41VUdxbHpTTHVSS2xFRWJZczdNbjgzZkE5YzEzdHJlcEZrR09nWkNtUlR3cWxHSXdpem94VFBSRW9iYmV0SWU4QlNEOU1MVVRBU1VTVUd3bmMwOGdFOA?oc=5",
-   "carried_at": "2026-12-09T08:01:28Z",
+   "carried_at": "2026-12-09T08:03:12Z",
    "publisher_list": false,
    "body_kind": "none"
   },
@@ -1397,7 +1410,7 @@
    "published_at": "2026-12-09T01:41:02Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNMnREcm5JeVlCclMyQmY1ZG4tbzZvblpEcDNUcDU2ME9nVkxqUHdtVzJsUzZTSmNVM3RPRS02NTZPTjJ6U1ZVc0Z1YzNMdmJ2NEJGdlRSZVJnd2F3RDhmWXhYSHpvMTB0S1dkbkJ4LVI0cFk0YXd6cUhRejg0RGtpX1NhN2FuY1RKcDZZRlh3Tk9TVnBTcExYdDNPTzB4MjdHUUFuN3lNZw?oc=5",
-   "carried_at": "2026-12-09T08:01:28Z",
+   "carried_at": "2026-12-09T08:03:12Z",
    "publisher_list": false,
    "body_kind": "none"
   },
@@ -1416,7 +1429,7 @@
    "published_at": "2026-12-09T01:25:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOWDE2Um0wRTFqSmYxcUs3UHA4MzRDRTdZbXdzZ1NMV3ItVnRnTDFWTklFVEF5Y3QyX05kTWg2enh3VjNnUXIybDAwdDd0NmZEUUV5eFp0RlJERTNwbWF4SlQ0emNOeFZ6VlpVRlQ3MjZZMHphMVlSYTBYX19XcFBmcHNwTkpwVTVid2dfRnhCVGtUT05fdjNXZV9rTThHWjZ4Z21KRnV5cw?oc=5",
-   "carried_at": "2026-12-09T08:01:28Z",
+   "carried_at": "2026-12-09T08:03:12Z",
    "publisher_list": false,
    "body_kind": "none"
   },
@@ -1512,14 +1525,6 @@
    "body_kind": "post"
   },
   {
-   "id": "c2334ef7871e",
-   "title_ar": "بترول أسيوط يختتم استعداداته اليوم لمواجهة زد في الدوري",
-   "published_at": "2026-12-09T00:30:00Z",
-   "source": "youm7_sport",
-   "url": "https://www.youm7.com/story/2026/12/9/بترول-أسيوط-يختتم-استعداداته-اليوم-لمواجهة-زد-في-الدوري/7646167",
-   "body_kind": "none"
-  },
-  {
    "id": "33202f36ba65",
    "title_ar": "«إجراءات الاستئناف خطأ.. ومفيش رفع قيد».. حسام الزناتي يصدم جماهير الزمالك",
    "published_at": "2026-12-09T00:30:00Z",
@@ -1527,7 +1532,16 @@
    "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTFB3SDNhTTVud3JSdS15RjMyR2lsZEd1cFVpeXpURlpEV3ZYX2hfcFhtazFZa1JlT1hpcVJNNjVTMXBTNEZEMXFIdVBNdHpiOXZuVWVSemdLRm94N0JrVG53?oc=5",
    "publisher_list": null,
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
+  },
+  {
+   "id": "c2334ef7871e",
+   "title_ar": "بترول أسيوط يختتم استعداداته اليوم لمواجهة زد في الدوري",
+   "published_at": "2026-12-09T00:30:00Z",
+   "source": "youm7_sport",
+   "url": "https://www.youm7.com/story/2026/12/9/بترول-أسيوط-يختتم-استعداداته-اليوم-لمواجهة-زد-في-الدوري/7646167",
+   "body_kind": "none",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "967a06b1ea54",
@@ -1552,7 +1566,8 @@
    "published_at": "2026-12-09T00:00:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/وقع-للأهلي-على-بياض-وحقق-19-بطولة-حكاية-أيمن-شوقي/7646154",
-   "body_kind": "none"
+   "body_kind": "none",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "ad62546ecc9d",
@@ -1579,8 +1594,7 @@
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMikARBVV95cUxNQkk2aHlHdVhtWFNKMURZN0lmWEltY1dlRTFicXUycTdiUEFrc0tJMU1uLTFqTWlrX0hSZk41SjdGbTlyd0lDSDI3UXdNNDZydm5pWVdLNnFNbU9hczZZMm5pbGlXVjdzSXFuUmR2SGdxcDVPRlJqTF8tZG80NjVZdEE1S0RCaEtTbjFGRF9SS0wzOXFKbW1zZUR5bXZrYTFLWFJwUW9vODdjVVJHVUoyTUtpN2Zwa3MxdFBaSlNCbnpCOWJrX3VPVkE5b2dwdGlWU0FJQm5xbmRvcEtaZFRQWUVKR2taOVZuTlljQWNaejB6NU9vdTJEdDV3RHRqUUhlT1UxeTVfOFhfMzNoSlRPUzRINDE2N0lRNUFqVWRfN3ZhUkRqSXY2WFJRem5FdjhVQUFvSnN2eVBnOTZ2R3ZqU0ltTVNQeWR1Snhfa3BQN2w1Zkt4dFlqLXFoeXFYcmt6eFZsdW1vOUdWNGdEOWp4RmxIdnlfUVpFREVLQmRKTFppX2lPdGtNLWQxQjNWR0FUbXVTZXE1MEJsWV9BR0dVX2JRWk9ra2VfZWNJTW1rQzNDN01GOVNDTVVJZmZabnplbkY3cUZtTFZ4T1JXZGlVX1k1R1l5WVpsamg2aVFjZmJ1OVJ6SmpuQTVwQVdRazZoYjFQaVpKamVUTWZzbzl2N0pwVnhiRFM1eXZ0THRzcnLSAZYEQVVfeXFMUFNNOUVQYlRLQWhhNi1hR2Y4TUJPOHBwRUMxUHV3S2tqNGNsZ2NGVFRkMm5fdGg3UUJnV1JxMWpjQmE4c2piUkxGSHlZT1JFalVvZnZBN0Z4R2otRVlFN2Ytam81Q3BGMURYQ00xTzBZbmJjMFBNQVA4eEFoQ2phTG9uQ3hZT3VzQm9qVGFNa0NDaXIwR1NRRXdoaUxhUzVnQkRZRS1FVGNHcTdWdHZOUVlnRUVFWmNuRDZzaWdXai1WZS1YYmFKUVJuYVhZOEJjcFE4SWRydWZOZHQ2aWUtbkRZNHhfYW1MQmp6bVE1SHdrUGwwMlJvYWU3SEtmcVdFLUsySVktOVIwQzljWlV2Z083SmRfVmdudnA1dWlkNlF2UmpfN21mWjJJX29sOFQ3VXBJOHNlbFlfWVB0cXdtYXYtTDRocnFCNDY3QU83VmZ4Wm00QjVnanpzVEdoWW9tMTVwdENJWXNmZWVUbjdnYlJhOXpybWFHSlRuNG5udHU5ZjZyeUk2dWNQZHNEelNnRTJUUTUzMk8xZF9XV0xRWXNabF9CQkFpTzRxanU5cDloY3ZWNjUzZS1JbnNKSjcyVEZHX2JhTVhFajdDeVd2YmxBaEtISkNaQ1NvYmU1cXE0UXJ6cmF1SGlVVkFzalk1NEhfaXA2T3IxRi1oUjBHc3VMNjhKdVVLMmN1MDFWcEJsSEgzUk9B?oc=5",
    "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "body_kind": "none"
   },
   {
    "id": "5ebe54ee8269",
@@ -1659,7 +1673,8 @@
    "published_at": "2026-12-08T23:30:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/الأهلى-أمام-بطل-تركيا-في-بطولة-العالم-لسيدات-الكرة-الطائرة/7647592",
-   "body_kind": "none"
+   "body_kind": "none",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "3c201a5c1e33",
@@ -1668,8 +1683,7 @@
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMiiAVBVV95cUxPNzIzbTBmRm5pbDhIa3BMT3pfLW9YS05UbEY2WUxlTDBpS1NmVDJMU0JKd1VQTWdKdE1DZkNZZ1RjRC1VNURGbW12ZTZfSF9wYl81VnRNUkNvbURPUFBVR1VPQWxtaHd3X1VDRnB2aG1mdmxPUGVPYnB1UFlYZmRBcVd2MXVKZGd5aG9fR1phTXFaZ3REUDhTNDJOeFdwTlpMUDhxTS1fdmZrMFNTYk84R214OE1ZVjdjZV8za3NaSmRHS3Znbkdvb09qU1k1cGlXRjd4RUIxcW1rbFZIVVhoZThLYV9zSUgyRmpDTVhkYmZpT2w2cVBLT1pzdEtadnZlQnBwVk01azJpNUliMmtaV1BGWFpyMm80bXZhbHl4X0pVMjJfZ0NjaDkyY2RVUWg3UlNPMGVDUm9RZTAzSnJ6U215V0hfelRocGtrVnlTb0wyTTZXNDZqNjh4MWVMZjgyaWlKaER2dGoxX28yOEdVTmZoaDdGUlpsQmJZdkpqNnY2VWhSSTZkaUZuakprdGVHX3p0SkZYemMxNzlUeU9mRXh4dTc4RHhDS3NpWkxORF9MakEyVTVSdjNzOE92bERzREM0Z0xzaE4tTHc3dnNOd05HNTJGU25EMUlGVS16d3lOTDdwSF9RTENaNVdFak1TZThIeFJGbnRMOGNBOUZOaENnSFZONUxCWTVPd3h3RTFJMkFDVmFKLXRVN01ZbEdjNWxZcG5ZR1ZKcnczc09fVjgwNmg0UDUzMDVlUVZyYXN6SUxteDlFbUk5bjY4aE9KSUMxODRWVjJhcWlzSHg3eDJ1LVVUQ2gxRC1VcHNheFpqTEM1RHZpdThqY1Y3VEpkMWgyM1BDZm7SAY4FQVVfeXFMTWJIY3ZuREU4X2xnaXdyYVN1M19yQ1g2QlBCdkFBZzYyOVoybl9TcmtJTERCTlhNZURJSE5vLWJGME9jQzEzS25RT1JNMk1BM2gzdzZ0cE5WU0o1TEVZZ1NLSXlhdXZKN3h3WW9HMXlOS2plbV9TYWRoQmxSV2NpNmgyZHZ3WWw1aXV6ZHNkaGNhb2lMRXFTMjI1LXJ4NkVSWVFYaWNxcTQwVUJsZjJXcGNMME52R0YyUE1fNlNRRE5SamxISFRqY2RPYUFzcnFJQUp0bm1SNFZEczJwYnJMZ3FqNkhLS2c0Z0o4dmRYN0lJRFAtN0NsbzkyQWd3TXptVG5PRUEtWVNmcTc1aE1JbmdXS2s4R3ViQXM2MmZrLXBrTjFSUndUVFF4c25rcFpNM0t6bm1jRVZTRzVaNF91VmUyNFExR2VzdmpuN2U4aGJMU2dTUlc4REt6N185NW51aUxJS1M1RmVrNE5xTGtNc1VhNUpibDVab1VMX3daaGdpUDItYUp0dDFwekJLa214MjdtVWR6bjFYelh0eEpyMVpQekNUNTB0VGh1RUFrWHk3ckdvRVJsaXo3dzFHNnpMVUVDQ1hmLWU2d0QwU29DV2hoMXI4UW1PV1JtdXE0b2tFcEZxeWZyVk5udlZuSzE4SW5IdXNaVGhYWEE4RmNGLUx1eXA4RW5teVVXaVFFY0hLY0lodFdHUWo4MzNTWXZmRmVnLWxUV0ZHSHNRZHVBZWNfdHJHa3I5Wmh5bmRmWURFZVluQXpDZHZTaHBBZnNZZmRoemRlTTl1Mm1NdHdqNGtaZUxLdVZjcGE5akpFY0JKVmVIYmx3RUk5eEd1bjdxRzlpOWpLb25jTEFPV19n?oc=5",
    "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "body_kind": "none"
   },
   {
    "id": "e57a2381c588",
@@ -1687,8 +1701,7 @@
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi8wRBVV95cUxPVE1aS0ZXNVljSWwtb0JzbG40Z2xOLTA3eE44Yy1nclpxV2djREFLMFRsYWUzTU5LbzcyVmVyVFNkTnBZU1gwTmNta1lSRW81Tjd2WjFKVmllRlpKNVJRcWNHQm41N09FUXVBdm1VbDlEVWpwa3lneno2aGRSYUVPVVRzQjFCaVh5RHBUYXNVeUhFSVBuaVNMaFcwZ2k0SFlyMWt4VC1YekFMZndWRXpUYm9DdU5XdWo0cEcyZzJUc2NLRmJ1U0wtbDhyVnIxSFN6cDUycFV6ODRveHhZUGRaa2djZHhXS1l5MTRGdzRtZTNQTXNFN3BrbWoxbW9tUm1QY0lqVFBJWDVOMkZFTTBtZ3cySEhIN3dSZlQwVWZsdGx1RlJUREhLMWdJUi1VbV95UElKNWFWbDNmV3JtSnlEeS03Qzc4T0ZqaEd1d0Vsamh6dGVKZ1Qzb01DTVhYUFVfMTFYWHZRaFVMTEs1cnFRbVFlRUxseWhkbkFCSUVJSElXSHUxN2otRXNsdUd6eS1TaExxVmphQjAtV3FRRlVzcVVNVmp4T1V1bkdxS3FpcVRUTzlTMEJDd3Z4VXhYZFJ4RkIwT1lEWjkwbk9WUVpqb1Y2TUNyX25Oem52YWRFeE9JbGZabi1kbTRDUzRJQURjbG1Td1Ztd3EwWFpWZlY2VExHWENBcjUxVjlDb29UQ2hPc0tUUTFaSU9XUXVhalhUeGd6NkVoRmNjQ0JGM09GMVBVRjdHVnJ4eHFybks0RUUxMUY1YUxMN1JvcUc4X2lRaXUyTUJDdlZiS3hodzIxa3VXMWQ0elFIVzZkRzlUOTdhQjjSAfgEQVVfeXFMTnpRUG5aNEFqaU0xV3ZhUjAwRWdLVXdMLS1JTlZyLU1nSmJZZWtXajBkamJHM19QRjFGQkpMWjRrUFBwUEExcW9XWjJPWEJ4OGNuS0I5YVNtcjFfSTNzN3F5ZW1keHI3MS1VbHBBVnFvcDkxWThtYU1vWEFicFhJNDVQTXc4ZE5Wd3F4aXdlV0dBcF9lXzd3R2pQTWo4UXVNWlpONGF0YkRhWmZHbzJHa25hSm5DUF9rNlJaa1J4TENIaUhtNEdJc1lMS0c5Y1N1WG9XanN0OTlCcWsycFlkOWlldHItd3Ztc0JPMXpxNDBTWW5JQlZHeWw0QVJEYTlhXzBLWVJaZVdDNmloZlROTTc3aTk2ZkNFT2JZU3VLNFNpX2p4cGlINlpZU1hsb0NteEpBY2J3QVFyc3M4SGZMSnF6YUt6VDVZTDU1T0QzanFwTG5rUmdvVzZ6T3RKTFJHUFM0VzVBQXBJZkkxYmtrUlRJX3Atb2xkWFZ0Y2wwTnNCMS1BdWxIeFNUZ1d5U0RJa3gzalJRXy1PZ1RBSGttUm02U1dzbHVaVG9MTkw1bHY1WFo4VkJCNjhjeE91VWowbTIxdnAxcEVWd0xiZFIwQnUtMF81Z3AwQi1lUVFOVmtTUUZDQnRaZ2lfenU0bXJTT1NhUERjMWdoLVNMZjJ3bHpyQ0ZzbUZndE1YVGp3OV9IWGQtM2RzcWprbzBFOXd4eXNpRUdYRkJMdTczT0VKeFA2Y0ozN1RSQWJfMHRSX29LRzhNRGVydFhsTW1wdUxKRDgwZUZ4VGtfa1YyNjNqbmJaQ2RrcmprVjBmQ3hHbHE5c19UOUlwelM?oc=5",
    "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "body_kind": "none"
   },
   {
    "id": "b676421dc8b6",
@@ -1741,8 +1754,7 @@
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi0ARBVV95cUxPU0V0WVRyam0xQjQ3Q05HRDAxV3ltRWVsRnFaeUlaU0hYTjBkSVFnS3htTTAwVC1FaTNvRUhpQy1QU3luWlp1a3BuaC1MdTBFYXRaT2tLbl81V3h2UjlaVzhGMHg0ekRMR2hiWWo0MHBrUjMyLUUyTjc2SkV0eVE1dmdwZWtVRFdnd2dnZS1TTUhPeDc4c0podU9VaFFFbFoyek14Rk1DMjR6NkoteFR0ajE1S18xRXBTVE10RGVQWDg4MDFNVHppcXdvVC1mRzF0YlBqNUVmWkdVLVQtU0tRYVRBeVQwU3JZcXJuS0xZWjcwZDZLc25acHdGeUhKS19rMWZtOXBrRENscEZab0xBeHZKUkk5bXRwaUJkUWdob1NNY2tkeXMyYnF2ZHlybEt4UmctaWZ2akV6UlBFd19kU1BPTHdxZ0NrT2FCZWJlb0FUUmZuNzBwcFEzYW1vYzZVekdGeFVqMWRyMnRHd2VnUjBCQWN3bVNabmFuR0pkSVlaaDVSMU5ZVmoxTUpFUjRJR1lQb1N5eWRhUUUyNnI1UVRlM1Z0Umg4RXdVbFhURnA1MmoxN1dmQU83TVJCX20zTlpheU5XbmNVNmhqSHRkc28zYWVPalV6Y0NIdjR5blhvdGx3ZFdYN1EwV1JBeVRXNjY2bmdjZUNYRnY3YXZLbXdFOG92QThMM2Z2S3VHdjh0SkE5VURwNjNodTh3dWh0MEJLMGpBUDlwQ1A5WG1lNEh3cjYxaVdDaDNITEZlbEtNSzJtYmhfWTg4UGt4OU830gHWBEFVX3lxTFB0VlBNTGRXVU1RdG82czNrcWpkX08zX0FPVHJ2RFlzMmxTbVpJcXVTa29FNXRmallVMDBTQlNRLWtkeXNkeGwwY2ZjWlhLRk9PcWRoTEZITDdGR21ucXhhZ2V1ZndDUjlpdThLNWlOakVrTXVWcWZnd0UtLWZKZ1pLOEtST0U4SE50ZVNEUXhsUDNZaFN3WkJTMHpSYWo4N08tRWpxYW9FQlUwN3pOU2FIeEZsVHgwUkRjcERjREhqSXZEVDZqZjlmSUlrN1I5YU5MTngzR09WOGFLNkNGeV9hX1FWNEVnVlhlaEEycGlpdG5Xclo3czd6TGFia2ZrdDJqcTVsakJhaXQxczdaYVZGRzZ6OG1odU1Dbl84aHJEdklVY3hoaDkyam96WThSeWV5RTV4eHVucGJRb1FSdUdscjhGbjBFaWNUX2NvWmFnbWFZQWhiZDdRSjllLXlDdzFtZi1Yb29WWHNpR3Z6eWkwdnZkZUMwVHE1SnFTY1J2Qkc2U3B5VEVKMUJSNG5uamxfdWpYenEwdHdBN213azA1NlU5U0lENU5pQkJrUGJyRkZRQ1lzWVAzNGpvMVNEYjNMVzVYNlphc3E0YVVCdkFjbklWU2hlamxvZWN6c285S0paS3N3Q0FIVlloMGlsLVlUVEZVRUgtRHRza0NRSjBlbHNUTlo3bFk5dE5iOVhUQTlFVzRWS0x2ejVKLXdPMmJMNG5Ea0l1a0dLb1o1R3JuVXUtYjJfd0NGTjBrTUtmWXhPZDIzNTlQM29LbS1CODdEUF9nRlE?oc=5",
    "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "body_kind": "none"
   },
   {
    "id": "bf4ba847c1ee",
@@ -1781,6 +1793,15 @@
    "body_kind": "none"
   },
   {
+   "id": "5481d4620adf",
+   "title_ar": "أبو ريدة يكشف حقيقة تدخل صلاح في قرار رحيل حسام حسن",
+   "published_at": "2026-12-08T22:44:00Z",
+   "source": "filgoal",
+   "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTFBCYlhvQWFRTEVHNUhJemZTY2RQV0tLbWFaODBVcnc0VUtzMjNEQ01tZHZiQmhWV2tHWTMxWXUwZzRSbnVXUk9wX0dTWkhBdEt10gGsA0FVX3lxTE1IeDVpdTdLUUNrOENab1JZSlVsTnhob3hLb2J0eHEtS25PLTVEbHY4UmpQUnZZMnNpSThzeXVSZGp3ZktDck1lcnR2dUEyNkxIUHM0QmMwNE9qSHRtdHRtN3hsQ0w0ZXJvUUQyMFM2TFpkcmk0ZzRkeWJ5b3FCaFJJelMwejg4bDFBQ3NIblhKSG02YW9yalpXRWdjTDFfT0lfTERHNGh5VmJ3WXNpR0M3dG5vWW9iRnMwU1pDVVpYTjRYWDdEcnJBbTkyOEl3UTZ2MllRaDFUelVFWUFBazZTZmpYVm53V1c1Z0hKUFVSNkJ5dzN4NVVXa3hGMjZ6cDdqQU1MX3lYWXdMY0RXR0dyMC1BTUhZM19uVjNEQUtWTnJKUUdkV3ZXT0U1c2oxWlQ2OGdDUG9fZDNZXzUyZWRnbTNUVHRob0R2amc0RFRYdWVJVVFBcVNGRTFIS01NRXc5OFk3bkQ1Q3ZVd2NWcDBSZ0VuSG9nOUhycTVxTk9OWFdtQ0NWaFBvNW1wS3VQdGE0NlNQZTFlNm1xY2xJYXpQbEswV3FjSWk3UDJf?oc=5",
+   "publisher_list": false,
+   "body_kind": "none"
+  },
+  {
    "id": "7759d267391c",
    "title_ar": "احداث مباراة الريان و التعاون فى دوري ابطال اسيا 2 الأربعاء , 9 ديسمبر 2026",
    "published_at": "2026-12-08T22:39:09Z",
@@ -1788,7 +1809,17 @@
    "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTFBpOXdTWlVLMDFCTEtmMVNvSnVQc3FTeTlreGFYU3Bic2tLOVFTMDFsZWU2R1Y2cmF4V3NqUmNWclA0bThTLUMyT0RWYjM3RjJnNmxEa1g4Zw?oc=5",
    "publisher_list": null,
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
+  },
+  {
+   "id": "7ce65faa00bf",
+   "title_ar": "احداث مباراة ايندهوفن و أتلتيكو مدريد فى دوري أبطال أوروبا الأربعاء , 9 ديسمبر 2026",
+   "published_at": "2026-12-08T22:39:08Z",
+   "source": "btolat",
+   "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE1sc2d6U1BQdG5MRVFmY1JzMGZJdFFTa29feXlfM1ZrN0hmRU5sSDk1aFFrZGdIR3hpNkR6Z3EzUkQxN1E4c2p6Z0FyQ1RlcmFTMFQyX056QQ?oc=5",
+   "publisher_list": null,
+   "body_kind": "none",
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "94ddfa7c4924",
@@ -1798,7 +1829,7 @@
    "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5GNk15SE5VelNlczFrN1VwQk5nbFhkT0xOLWgwQUJ0SVlWQ2dyUzhUbUJxblZhRVVFd2hJdlV0QWRQWmJ1ekd6ckNjOVJHM3QtdzFQcVRKTE5YeWdo?oc=5",
    "publisher_list": null,
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "b653de528ecb",
@@ -1808,7 +1839,7 @@
    "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE4wSUlyRWdWMnh6YkllVGJnZmdDV2M1eXpZLVVIUTJjNmo3Q3ZDRC1ndUpYTTBZNlFzV3VJc1ZIY1pkbEFqTlFCeXdWdTZWX3hYekduRW52Yw?oc=5",
    "publisher_list": null,
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "b00ea275f013",
@@ -1845,7 +1876,7 @@
    "url": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE8tRk8zU1ZMSThnd0ItenZDRm9zdzU3V3NBUHJyRkVEdTViYWRBMmxJQXpnMVgyVTdHQkRoYmhhMW1RSklaSGpuOHhn0gFTQVVfeXFMUEpha3NFbVJIQWQ3dHVVQW5jNnBkSEozNGUwRGkzZHdzV2d1WWVtWDhNMUVnOHhMNGIydkdzNldOSEVVR2EtZEdJa1Q2NjF0UWJheVk?oc=5",
    "publisher_list": null,
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "b0f175159bf8",
@@ -1890,6 +1921,15 @@
    "body_kind": "post"
   },
   {
+   "id": "ae670deb81b2",
+   "title_ar": "أبو ريدة يكشف.. سر اختيار علي ماهر.. والبند الخاص بأمم أفريقيا في عقده",
+   "published_at": "2026-12-08T22:55:00Z",
+   "source": "yallakora",
+   "url": "https://news.google.com/rss/articles/CBMiqgRBVV95cUxNM25pM010anJVbW9pLUhmU2xMYlgtY2hySHZLTUZvaUV6TzdmaFVLLUZSQ0xMYndZWjhEUU12cVNmTUM5eTZPRmRLaTg5Zk1LWjNkWldYcVVKNHVnQ1NRN2RfNVVmeU1GRDVyU3dMa1BRMTFja1h2V0g4S1VYTEhwc1o2eUp3X0kzamxudXdFQ1BjeTNjVzA5RXJUR0pfTFJGNlZNS2RvRzhWUTNCR1pMUVljZjlIYnh2MEY0bjNpa3RKNHpEZFFYdU80T3pOM2lKclRMdzc3Qnh0UGJ1c0Fhc2Y5R0hXQTlTckFRZ3ZWQTdPNzc2MFpwcXBfQnI4WjRiUEtCaW1UajlLd2lsOXVTM3pGUVRYa3Nrem5BdDNfRk1aUEd0eUNSSHdmbzNMVklUUmxSYnRRSFcxQmZvOElsWUtpQ0NNMVg5MmQ4QnZZMHpxQ21NWVhDNkNDVk4yZHdoS256V3ZCVS1ubU5XeElBR1lpNGk2eXlGenNXc3hzNFIyOWRTRkdKOEZWT1dYWEJEcHpaTzhVV3FTV1N3N0FkTUxMaWs2aXh3OGYxLW5iY3REcGQ4ZzA1dENTbGNGLUh4dHdfQnM2YWdQcXJjQlRCSDNnVEVmd25Ua3cxYnItRlN1Ny1xWUtfSDlHOWNZNk5JSmFsWkV6X20wYVhDcHVCeUJwTms2U01Ja1VET19RbnZZN1RiMHU0OVRrRFJsWGFzWDVxWm1Jbk44Z9IBrwRBVV95cUxPdThoWDZKdTJtV3B4bllCSlhyN3g5RU8xRTBTRVdZLXJWN1hMTFNIU0NTM1huNjhGal9uNGhmdnFXZnZWVUQ0UWlteEY5enJybFVsa0d0MTJzcW9WaGhjUy1CbVRDclVVNFlSejRZS2ctVHdzeUVDOHluc01oYW5SX202VmNMY1JLNXdrclV3N1RnWXpoWGp0QThXdWZ4YUdjU1I0NFVSX1FOOGJnY2NaUFptb0xYOGxpRVJfMkJ3R2RkRHNUWXFKNld6aGItelVzVDdTd1BlZU1ZQWIweFlkVjF3Y0NNQ3NjSjB0OGNfamdOdVg2R1Y0UUVQSklmSmV2U3lwVl9Vc2paTnNJcjJkUHY2X0FmaG1nU0I2S3VzSkE1RzNJUk1aMXRha3V4a3ZvZTBXTU0xOC16dkVIbFcyT3VqYUo5OGZMYmFwbUp2bzVQVTFjOEhJWlJiTFhyU1VPekNHWF9yRF9BY1FNSXVsYUd1VzJPbWVtRENFcHJEbFBTM2FxR21NeDRGT2JXSG9Pd2hXVVZkY2hfaE1tVlRyeEJlYU1xZE9WYkRJcjRyRDlHU1RJWHdBVlRJd0YwLVYzbG4xSkt2Mm1ydkF0bEhtT05CYktkNzFCeGt3NGtZbTRKTGFuRWFWbDQzZjlFRTJaWTJqV0RGS3dMZHF6MW5yZ0JRZXREdUJaRUVNSUFISkNDdzg0MkRSWkZRN25DR3J2d3o4TWRySGpncGRVcnVv?oc=5",
+   "publisher_list": true,
+   "body_kind": "none"
+  },
+  {
    "id": "cec10d6ee657",
    "title_ar": "الزناتي يكشف الصعوبات التي واجهها في الزمالك.. ولماذا حاول ضم مدرب كرات ثابتة أجنبي",
    "published_at": "2026-12-08T22:55:00Z",
@@ -1897,16 +1937,6 @@
    "url": "https://news.google.com/rss/articles/CBMigwVBVV95cUxNSjlRRFFDaXMxRkdNOHktdU5nSmpHTTBwcEM5UFkwdmR2cE1EbzJxSmxIQ3dlYmh3T05SOXVlaHMxbVktdWJncXpuRE1FZmMzalAzODNEaUVZWjZkVGJTUlBYVFM1RVIyVVJWcEJrQ0s3VEdVOUZ3ODZxZ1QtMWxXc2d3SWNWdzFLZVZSVzhYeUl4dGlJOXRHd3JsNzhJUGQ4WVpxMmI1by1VRTY2aDhqY3BxS2tfLTMxRnJnWFk0cHFpV2M5MjJKOFhsS1pNaldyYWwtMHY2amdZYWpKbFpFN1lLdTBHLXlyenB1RTNUMFh5ZzRsS0ZveGdNUGdEWVRYaG5YbnF2b0VMUHBCeUVWTG5nTlBKUE5WUWhjSHBPU0l2SFE2N3hFOVVfRW9VVnVnbjdGek5yVTdYaHlHV3FMLUI2V21kb2ljOUdGNTgzWmpYdDN1YWtvSmxNeVZiUURhRnplS2djWF9IbFQta3hrcm1GRTNFeXhFWC1IRjQyYTNrQ0FycDdWNFE2WUtpVkU5TWNvZURMOEViYkVjLVZoUHFYa3hKYndPREdDZ2ZBaGtvN0FaWXduWmR1U0NRUkowZm15TVJ4Xzl6SjN3b2VFUExQZE9MSEJVLVB0SXNsX0RaUUhHZ1l2Y3E0ZlBid3E5M3RLcjF5VDNKMnNLLUlWTEZfMjJSV0dQYzc1ZWo5dnpISFM0OVVYVmd5eERNZnlxdEdrUF9Hbmk4SlBWeU5WZTZJLWJTTVJpWU9vRElYd0ZhWGQyYVEyaG03Q25jelh5Ty1RWFlGSzVLVGhOSDBTZy1UM3JBSGNHRDktbmtoNm04MnFybGN3ZU52RkhwVDZqTzFB0gGIBUFVX3lxTE5vc0xCYkttUW9YUmFuZHc2Q2NUdU5FWndwR0ZNRV9CTEo0T2owSXJyb2wzbm05UFBkMmJaQVY1SHhiRFNZQ21GcnJWeFJHZUtHeHlWXzlyTW0wRHhBcmVvX3VjczZRUkNLN0lGUVVlbHB0UlBocnhWbU5Ga1JOZWx4TlY0cHpPbTdOYTI4RHk1NHhUbDZWcjdoRTFsdWJjTlBta1ZYYkxJUXg4OEREYUtNVThvc2pUb0dCLVJ6TUFGLWtFWGhYUEM2RDJ4a3l6M1NaODQyWUdxbUFhQ091TjNDemF4YkhHWVhROUFkLU1fYnRobTAtQ1U5dlNTdkUtXy0xeVExLWU2OXlCcW4xTEFrbXdKNDBEdVNzNjVpdUJqUGNVTU5MdnRMSkRVbkloZ0N1bkpJSkVKLVJqMjBiUFRNMkZfVFVqUnNwRzl5dnlCbG80TGljLWxFaEFlRWxZU1VjUUFjR3BhcTM3Z1g4UjFCRUdwNEU0SGNfNWZvR3Azd1A4eFl2TVBMczhRZDlCSHlEcVZsOXdXN2I2ZFlnREhPMFlyTXI2NGFJQ0RGZjNsZzZyMXBhNUwzSVpSOHppUDdNSjZkVzNKTHRoOHZ2RWxYVFpCZTV0MmZ0dmdrRTQ1VHJiVjlUUEhkTW8ydjdkVDc1Z2NzTmgxN1hXMzlVWEcycTR6ZzQ4b2ZrYXZoei1jS2I1cUhlTzQtTFNCWVBLb3pwRmxIclhGeUo5anAzejBpU09XRTVMVDg4QzNTdjZtYjhXdW5YY3k4dmJESW1TWHM2emNLeVJEU2JuaVlJNXdDYnNZV3k3SmpST01jUVRUcHNveE1iM1BIQTdCVmNqVUt1Mi1pdWRJNQ?oc=5",
    "publisher_list": false,
    "body_kind": "none"
-  },
-  {
-   "id": "ae670deb81b2",
-   "title_ar": "أبو ريدة يكشف.. سر اختيار علي ماهر.. والبند الخاص بأمم أفريقيا في عقده",
-   "published_at": "2026-12-08T22:55:00Z",
-   "source": "yallakora",
-   "url": "https://news.google.com/rss/articles/CBMiqgRBVV95cUxNM25pM010anJVbW9pLUhmU2xMYlgtY2hySHZLTUZvaUV6TzdmaFVLLUZSQ0xMYndZWjhEUU12cVNmTUM5eTZPRmRLaTg5Zk1LWjNkWldYcVVKNHVnQ1NRN2RfNVVmeU1GRDVyU3dMa1BRMTFja1h2V0g4S1VYTEhwc1o2eUp3X0kzamxudXdFQ1BjeTNjVzA5RXJUR0pfTFJGNlZNS2RvRzhWUTNCR1pMUVljZjlIYnh2MEY0bjNpa3RKNHpEZFFYdU80T3pOM2lKclRMdzc3Qnh0UGJ1c0Fhc2Y5R0hXQTlTckFRZ3ZWQTdPNzc2MFpwcXBfQnI4WjRiUEtCaW1UajlLd2lsOXVTM3pGUVRYa3Nrem5BdDNfRk1aUEd0eUNSSHdmbzNMVklUUmxSYnRRSFcxQmZvOElsWUtpQ0NNMVg5MmQ4QnZZMHpxQ21NWVhDNkNDVk4yZHdoS256V3ZCVS1ubU5XeElBR1lpNGk2eXlGenNXc3hzNFIyOWRTRkdKOEZWT1dYWEJEcHpaTzhVV3FTV1N3N0FkTUxMaWs2aXh3OGYxLW5iY3REcGQ4ZzA1dENTbGNGLUh4dHdfQnM2YWdQcXJjQlRCSDNnVEVmd25Ua3cxYnItRlN1Ny1xWUtfSDlHOWNZNk5JSmFsWkV6X20wYVhDcHVCeUJwTms2U01Ja1VET19RbnZZN1RiMHU0OVRrRFJsWGFzWDVxWm1Jbk44Z9IBrwRBVV95cUxPdThoWDZKdTJtV3B4bllCSlhyN3g5RU8xRTBTRVdZLXJWN1hMTFNIU0NTM1huNjhGal9uNGhmdnFXZnZWVUQ0UWlteEY5enJybFVsa0d0MTJzcW9WaGhjUy1CbVRDclVVNFlSejRZS2ctVHdzeUVDOHluc01oYW5SX202VmNMY1JLNXdrclV3N1RnWXpoWGp0QThXdWZ4YUdjU1I0NFVSX1FOOGJnY2NaUFptb0xYOGxpRVJfMkJ3R2RkRHNUWXFKNld6aGItelVzVDdTd1BlZU1ZQWIweFlkVjF3Y0NNQ3NjSjB0OGNfamdOdVg2R1Y0UUVQSklmSmV2U3lwVl9Vc2paTnNJcjJkUHY2X0FmaG1nU0I2S3VzSkE1RzNJUk1aMXRha3V4a3ZvZTBXTU0xOC16dkVIbFcyT3VqYUo5OGZMYmFwbUp2bzVQVTFjOEhJWlJiTFhyU1VPekNHWF9yRF9BY1FNSXVsYUd1VzJPbWVtRENFcHJEbFBTM2FxR21NeDRGT2JXSG9Pd2hXVVZkY2hfaE1tVlRyeEJlYU1xZE9WYkRJcjRyRDlHU1RJWHdBVlRJd0YwLVYzbG4xSkt2Mm1ydkF0bEhtT05CYktkNzFCeGt3NGtZbTRKTGFuRWFWbDQzZjlFRTJaWTJqV0RGS3dMZHF6MW5yZ0JRZXREdUJaRUVNSUFISkNDdzg0MkRSWkZRN25DR3J2d3o4TWRySGpncGRVcnVv?oc=5",
-   "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
   },
   {
    "id": "bedeab29fde2",
@@ -1986,16 +2016,7 @@
    "url": "https://t.me/mercato077/165082",
    "body_ar": "يحتفل فليك بمباراته الخمسين كمدرب في دوري أبطال أوروبا بتحقيق انتصارٍ جديد. 37 فوزاً 5 تعادلات 8 هزائم 152 هدفاً مسجلاً، و66 هدفاً في شباكه.",
    "body_kind": "post",
-   "carried_at": "2026-12-09T08:01:28Z"
-  },
-  {
-   "id": "5481d4620adf",
-   "title_ar": "أبو ريدة يكشف حقيقة تدخل صلاح في قرار رحيل حسام حسن",
-   "published_at": "2026-12-08T22:44:00Z",
-   "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTFBCYlhvQWFRTEVHNUhJemZTY2RQV0tLbWFaODBVcnc0VUtzMjNEQ01tZHZiQmhWV2tHWTMxWXUwZzRSbnVXUk9wX0dTWkhBdEt10gGsA0FVX3lxTE1IeDVpdTdLUUNrOENab1JZSlVsTnhob3hLb2J0eHEtS25PLTVEbHY4UmpQUnZZMnNpSThzeXVSZGp3ZktDck1lcnR2dUEyNkxIUHM0QmMwNE9qSHRtdHRtN3hsQ0w0ZXJvUUQyMFM2TFpkcmk0ZzRkeWJ5b3FCaFJJelMwejg4bDFBQ3NIblhKSG02YW9yalpXRWdjTDFfT0lfTERHNGh5VmJ3WXNpR0M3dG5vWW9iRnMwU1pDVVpYTjRYWDdEcnJBbTkyOEl3UTZ2MllRaDFUelVFWUFBazZTZmpYVm53V1c1Z0hKUFVSNkJ5dzN4NVVXa3hGMjZ6cDdqQU1MX3lYWXdMY0RXR0dyMC1BTUhZM19uVjNEQUtWTnJKUUdkV3ZXT0U1c2oxWlQ2OGdDUG9fZDNZXzUyZWRnbTNUVHRob0R2amc0RFRYdWVJVVFBcVNGRTFIS01NRXc5OFk3bkQ1Q3ZVd2NWcDBSZ0VuSG9nOUhycTVxTk9OWFdtQ0NWaFBvNW1wS3VQdGE0NlNQZTFlNm1xY2xJYXpQbEswV3FjSWk3UDJf?oc=5",
-   "publisher_list": false,
-   "body_kind": "none"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "a6d79b6f9636",
@@ -2059,7 +2080,7 @@
    "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTFBkQ3RLZGhGT0dPOE5hMkJzM2VoOVBhWWZMQU1qSlNYSHZIWWNLVW1mZVNva1E0VFIyaHRqTmNjaUV5eXF2eUFfSExLdGFXa25PUVd2RQ?oc=5",
    "publisher_list": null,
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "a3d02272111f",
@@ -2078,7 +2099,7 @@
    "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE5USzlxc3Z2YkxJMWhEUGRURWxyS3N5LUtIQ2t4dlQweUxiTmZOTG5PVkw4ZFQzMHB0MGMzQlRCRlMzaWxNcVZPS0QyWmlRS3M1aVIwRA?oc=5",
    "publisher_list": null,
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "3851a4e868dd",
@@ -2097,7 +2118,7 @@
    "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBkRVFKREtndmprV0pwMEFRTzJWYWRXVjZlSWI4Z0hDeGJoNk44cVRIQjhrSlRlb2lleUxUWWNVNGtGN0JnMXpGZEZaN3djZjhCTWlRVHFJZ0NpODBQ?oc=5",
    "publisher_list": null,
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "b640e00d1e52",
@@ -2109,16 +2130,6 @@
    "body_kind": "none"
   },
   {
-   "id": "7ce65faa00bf",
-   "title_ar": "احداث مباراة ايندهوفن و أتلتيكو مدريد فى دوري أبطال أوروبا الأربعاء , 9 ديسمبر 2026",
-   "published_at": "2026-12-08T22:39:08Z",
-   "source": "btolat",
-   "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE1sc2d6U1BQdG5MRVFmY1JzMGZJdFFTa29feXlfM1ZrN0hmRU5sSDk1aFFrZGdIR3hpNkR6Z3EzUkQxN1E4c2p6Z0FyQ1RlcmFTMFQyX056QQ?oc=5",
-   "publisher_list": null,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
-  },
-  {
    "id": "b9bf572e153e",
    "title_ar": "معلومات مباراة الترجي التونسي و أمل حمام سوسة فى الدوري التونسي الأربعاء , 9 ديسمبر 2026",
    "published_at": "2026-12-08T22:39:07Z",
@@ -2126,7 +2137,7 @@
    "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE80SGtIV3ZlSlhJRHF3dHFEWk9VNkJ3Z01ETE5rZTk2RE9COWYwM1lSVTRmNVNRMk9sWV9ObDZCY3NNWUt2SmRjNU5ZemVZOXNrTG9VclV5aDQ?oc=5",
    "publisher_list": null,
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "99d9d51f8ac7",
@@ -2160,7 +2171,7 @@
    "published_at": "2026-12-08T22:38:02Z",
    "source": "btolat",
    "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE54c2pxMk91QWYyYkZWM2JSYi0tMFJacGJoN1FsVHBjM1pFcjFZMDRyaHVkY0RqNGI2RjdSSXE5WDFmbVF5UXROaVduZHVfeDVWZzBOQQ?oc=5",
-   "carried_at": "2026-12-09T08:01:28Z",
+   "carried_at": "2026-12-09T08:03:12Z",
    "publisher_list": null,
    "body_kind": "none"
   },
@@ -2179,7 +2190,7 @@
    "source": "aawsat_sport",
    "url": "https://aawsat.com/node/5350655",
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "61052761d89c",
@@ -2215,8 +2226,7 @@
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi2ANBVV95cUxPRnNiSF8zVGtkMUpGNGFta2VNUEhGeDNGVnlSVW1mdkhfZVJYS09OUXFuTU9WNHlSSXhkMXpSNjZERFkxT0VkSFY4eHJpamJnRVFjNFZHZGM4ckdkYWM0czM2dkJnTS1XWFhZY0s4V1pNQ3ZVTVJqc0R4d3gwWGxQaW0wTGFFMFAwWFRDbUZvVDM3dUxqVVZPeEFyTzFXaGhhTkpYS2RfSDFadE41SVNwZ0ozT1dVZGtPenN6QzNtU055Z2xDWXJzazFicmhwbjVMVjFrSXNHbG5aZ21RRXNNcVFFQi1iVzV6dDdJaTNZU291X2daN21XdW43NXRVNDQ2QjRmOHVYMXlTSjBqWkxjakFXZEYyVkdNY3ZYTElkX1BDN3BqbEtad3oydlF5b21LLThvRmhDcGUyVjJfX3RSWUVlVDZEeEg4X014UG9kaWZCOXFzWUlYMTBZb0l1OF9GdGx1UTh6Y0ktc3RrZUREaEctcGx1N2l5a2x5dU9CUGY3U3FSbWJnY2w0ZW93ZTFoRTlCdzdVd3NpX3FUTXZBajNrbWktWjdzX3VzenR6c3UyQUhEa0x1VmE4QjlGZE1NWktUVjJDUUdCcTkyTi1KMEJoLW1KSERt0gHeA0FVX3lxTFBLUjZRQXBTWEdiWGxXenJGZUJUNkJGU3g5SHh1eDQ5X0pyWkJtTHZrMHlUcXlZOGR4SXJxX0JaeUU5ajJVLVdla0VrbkoxTHNhVndBWkJzX3A1ZUM1eHI5bi1GUFpzMFg3aVdDYXMyWEJUcG9oNU91M3U4LU9zUHl3M2VHUUJiZ1duclFKS1Rvb0ItU3hlOXpOYm1iUHBJMmFZYzNMSmhwVEkwd1FfWUUyUFFUTVVqM1JLOVMzOHJ2YnZ5VVg0cm42TWhJV0ZlOVZxa1owN3JMUFAxZU8wMDBGeGYzanRhdF9IMHZyY0xxOFBhQk9tUHc4ZldWc2gtMmNhQnpiY0pQOUxVcHR3ZFdxOTJGVDVteWpCNjhJNDNTbnBkTGFUTUtPbmNSbEt3T2pXOHo5R0kxRndyV3oyX1RtQ1k2LWkyUmtWQzFoeU1ESllfWVQzOG9WbjRfQ3dGQUtWSEk3akV5ZkdDUFFHT0RGUlBPT2Z1ZEp3cnFhSmRFSmVIamhUWXEtcmgtaVNWR0JXZkhLa1JhSzhreFNwOWlCUVdBam9uR0FuV09ObXRwYndyQktIUlVDNTJJZW1qdUJWazA1dTZfZmtIZEx4cmI5N09tVTBIbnpXNVMxbFE?oc=5",
    "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "body_kind": "none"
   },
   {
    "id": "1f64c3ca952b",
@@ -2245,14 +2255,6 @@
    "body_kind": "post"
   },
   {
-   "id": "bf254708c5b9",
-   "title_ar": "اتحاد الكرة يعلن اقتراب إقامة السوبر المصرى فى قطر نهاية يناير المقبل",
-   "published_at": "2026-12-08T22:30:00Z",
-   "source": "youm7_sport",
-   "url": "https://www.youm7.com/story/2026/12/9/اتحاد-الكرة-يعلن-اقتراب-إقامة-السوبر-المصرى-فى-قطر-نهاية/7648483",
-   "body_kind": "none"
-  },
-  {
    "id": "09fd8c3feda7",
    "title_ar": "تحطمت سلسلة البافاري.. سلافيا براج يصعق بايرن ميونيخ بخماسية في أبطال أوروبا",
    "published_at": "2026-12-08T22:30:00Z",
@@ -2271,13 +2273,22 @@
    "body_kind": "none"
   },
   {
+   "id": "bf254708c5b9",
+   "title_ar": "اتحاد الكرة يعلن اقتراب إقامة السوبر المصرى فى قطر نهاية يناير المقبل",
+   "published_at": "2026-12-08T22:30:00Z",
+   "source": "youm7_sport",
+   "url": "https://www.youm7.com/story/2026/12/9/اتحاد-الكرة-يعلن-اقتراب-إقامة-السوبر-المصرى-فى-قطر-نهاية/7648483",
+   "body_kind": "none",
+   "carried_at": "2026-12-09T08:03:12Z"
+  },
+  {
    "id": "15d37d266fbe",
    "title_ar": "خطة اتحاد الكرة لاكتشاف مواهب المحافظات.. ومصير حسين عبد اللطيف",
    "published_at": "2026-12-08T22:30:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/خطة-اتحاد-الكرة-لاكتشاف-مواهب-المحافظات-ومصير-حسين-عبد-اللطيف/7648485",
    "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "carried_at": "2026-12-09T08:03:12Z"
   },
   {
    "id": "cf8b8b287719",
@@ -2285,7 +2296,7 @@
    "published_at": "2026-12-08T22:29:00Z",
    "source": "youm7_sport",
    "url": "https://www.youm7.com/story/2026/12/9/أبو-ريدة-يعلن-تطوير-تقنية-الـVAR-ويكشف-موقف-الحكام-الأجانب/7648487",
-   "carried_at": "2026-12-09T08:01:28Z",
+   "carried_at": "2026-12-09T08:03:12Z",
    "body_kind": "none"
   },
   {
@@ -2426,7 +2437,7 @@
    "source": "mercato077",
    "url": "https://t.me/mercato077/165079",
    "body_ar": "غريبة هاللقطة.. لاعب يسجل هدف ويحتفل وزميله خلفه زعلان راكان الغامدي سجل للنصر وراح يحتفل بهدفه بشكل طبيعي لكن خلفه كان فيه لاعب ينتظر هالكرة أكثر من أي أحد ثاني كريستيانو رونالدو كان على بعد لمسة واحدة من تسجيل هدفه ال989 في مسيرته والسالفة فيها تفاصيل حلوة لو نعود للمباراة الماضية أمام القادسية وقتها كريستيانو مسك راكان من يده وخلاه يستلم جائزة رجل المباراة بداله تقدير لأدائه ويمكن كريستيانو كان ينتظر من راكان يرد له الجميل اليوم ويترك له الكرة لكن الولد ما انتبه لوجود كريستيانو خلفه وسجل الهدف بشكل طبيعي ويوم انتبه لزعل كريستيانو غطى وجهه بيديه وتأثر بالموقف ويمكن لو كان يدري كان ترك له الك",
-   "carried_at": "2026-12-09T08:01:28Z",
+   "carried_at": "2026-12-09T08:03:12Z",
    "body_kind": "post"
   },
   {
@@ -2548,8 +2559,7 @@
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi2wRBVV95cUxQOUVJc093cFJ6OHNNWVBiMzVtT1RxeG1KTHQ0STZEaDAzNEQ4VVRyRk1sY00tUHY1bXpsZHRqdWo2cDRfRjBjb1NMb2NGcnYzOVBscHA5UW1rZU4yZkVfYlk4LVF6cC1DZ3loalRsUEN2cllQMzBWZmd0ckZyLVF1ck45bnhoSkJ4cEtqX181OHpoSWNFTEZOaTdDcm5ManlPYklHVzlMM3R2cTFvSWNBdHVyRW1NWV9LMVpCY05DZENnQ1pMM1dTZTdrWDloOEZ6cDJ2TW9sV0RKbWxjem5od3RSbEM4UkJ1eXEtUkJNVG5zSE5zSjZ6OG9LWFhDX3RPdGluMmtvNmtabElhN2JIOHhxZ0dxWmhidmIwUUVFbFBvYUIteWtXV2VhWXQwSU5OOXRVMTNNWTViTWY1b3JkM2hkQm1HaHNYZU9YQVhUUHlNcmhiSjU1MWlMRy1ROEpLaklEYzQ2NVVhOElCZUkzZWVKcmkweElhZEVocFkyLUVjM2dkU0J0ZVh2TjVRZll1WlFSdU9Ba2l0UXlYdlM5MVlHcElqTG9QSExjRDgyRnFFZ1JfQU9yeE5OZlNOSDA5RE5KNFlnXzR4ZVlmMVAxYjE1ZzJ3eEtEOXpoeTl2Q21kLWZqa0FZb0FiQkEtRVMxT0VRM3JIQWczaWFVQ0ZkZjJjdDRRd2ctR0NGTGxBQXRmR1Vqa3Z1aTktSTlLOGdJLWt5WnNQN053YUwxZlRac0JCYUZ3THF1QVpYcnJOb21mUG9TTXJfay1JQXd3ZjVaVzFtT3RLTjZlTWvSAeAEQVVfeXFMUGJaUm4zUDBQU2JYNFRONnlmUEVndkp3RGtxeGNVZTk5N0czVmFCNTYxY1F4VlNXSjVXcGJVMk14ajZLc0JVZHUxR3VUWEJROHM2bUtlRGM5NGdtNlNjZEM2N3YxaFk2ejJUaklPcWZBQnltODVOVFo1RVR1QzhFSktHZExzR2phazBuNHVWUnI4RU1hT1JLSFkyejZ4RVY1a1dQMUh6dWxQREs5OTJ0NDEyN1kzU0drZ3lkeTlYUE9LcFdaZmVRblAxbXYzTGt5RmpnS0cwVU14WVJwa254MndIc0ZCV0d3US0zZXNTR3lmSjVOYkoyZC05Y20zbUJUWXd2NG02TlVSTUl1NHBmSFFHbndwR1ZnNDctWF9tZGs0cC01c2sydkxja1BIbkh4ZzBDSmNrdTBDQUh3aTQ3NUtxeVViS09iSFFMVlVSd29BWWdocElhVmt1X3BuTWxpaTdXMUx1SzNTbG9DUjVuTW5jZE5SSXVyOVBkVWo1ak5UQzdtZTBlYXN1RnBoekdySGljVXA3bVY2bzFyUUx0eENvUW4zeUJlTmpxSllCZUxRZEtmZF9GdlEwUllSVjJzeVJEcUpWNGxUb1lJMGJZcks5OHU2UEpORG5JclR2ckRDSFBsbHRVSXFjUE5iX0JVZ3ZaTms2bXE0U0N3Q2N3ZHAybkdud1NnRXJFYW9EVFd0eGZSSk5OWEx0R3pWdHRVMDJ2N09JNlFtRGNlR3NyUjhzX1BxbXhsenBRVHZkM21yOHNOQ2JLOXlXQWRjZzROWDNTanBmOVRMVGdvZzZOcEM?oc=5",
    "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "body_kind": "none"
   },
   {
    "id": "9625d0e21fbf",
@@ -2594,8 +2604,7 @@
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi0gRBVV95cUxONXVlRVA4TmdId2xCX2Izc3NmTTNyTjV4djFWZnpaLWlNcTBpd2pkYWR0emdFN3B0RDQ2ZUtfMEN5Vl9sLVRvU0wxdDE5ZVd2VEFvSXlQU3pUNlMxWTEwQmhsOFdlWG1zSS1NdlVsS1BGenR4X1VOU2JCVEF4ZDRaN1ZKZWlUSnhrZmgxUjViU21LZXREMUs2Y1VhSkdLZDdwdHBOWkgzWXJuYzVhblNEQ2pGaUx3MVdLOTZENkQ5SzdhQ2NLbHc3UWFZRXRqYldvSUEzMUxDSGhsMVJKOG5TWGxkWlAzR2t3cXhLSWNZNHQwUU5KRFNSN1NVNHJTeDY5MElQZ19pZ0x1RXpkcGdwMHBWdVVNbkFzM2RXbDJSekxqR3ZzY2dRZV9kcEFoSTV5ckhWSHRlbFRQaFB4bHBZUUsxbWNkX01IdUJhb3M0T0Fmd0wyazZqNGozRFp0NjFveldNQkhDOUoyWnRKRUJGNzBVWmlhVkluYUtDMXlMRzJIQUh3SE5kamtyVmZBOERwS3JndUlIVG9vUHNKTmJlWkV6V25McFJNWkZobTc0MGk3UE9aYXl0XzJkQXRMbGY0YnU4OTUycm9SUldmVFBrbnBYekI1WVhjQmRDX0hUWjBFMEV0TFc4YUFLWEVwZW5ObWw3cG5tdjRlZllKcFloR216ME03ZVlwTlVxXy1IV3ZHaWhDdVp6NE92NklpSUNnZWMwTHBEb3d5M3FJRzRxc0dHc095dGlSclpvd2Z4dTRxaE56UklXYkN3RWJJMGtpcUHSAdcEQVVfeXFMUDl3VUpJeHpiNml4SEthcGdpLUpWLWdER2x1cDNTdXRBNmpGVEFpU1JkY0k3X09RaUo3UFZVRU1GallJRUJ0cTF6eVpzYWx1U0xITG1ETGRLclF4aUdFb1FZS1lsRnhYbXl1bWdSQ2RyY0FvWTFPQWNQRnVBYVpNYWVtcWRFWXlTS1lrU0cxbE40dWhBWDBKcC03TGhVcEFHWWE0eElfZTVOMlNTQ01uekYtQlZHUUJKaXJzLVFiUmVHVFhhQS05Z1RNbXc4bWZ6cW9vM2t5SzJYanFIN2pSV0VHMUFRRkJ0ZExORy1QcEtWZFRKakJWRmtjc243ZzlzcXl2a3ByQ1VabGlWN3FqWFhvdzR4RExReFJPbHh4VmhmM1c5ejRGY3BZWEdaVE1LNkFfeVdpeXp1V21mNU5ONENxZjdiZ1htS2RRR0NkUWNFcVQ1ZXhrbEV3Vmt5c2o2Y3FEb08xdjk4SThZbml6NGs5OGZtVFNabVFyaHRlZkNRbTN2MHhBVjJpZFNoNnBQdmxZQnR2dnQzaldSSlNUbDFzOFNBNTlndWM2U0c5WFo5c2dzaWpLSWdCSlBWYkJKTDhqdjA2Skw4bzE5eXBTbmZpUmtxeEZuRk9neVBiaFV0VGhnOENLdVAxOHhYcHplM21zMjM0cE1EejNPZWRQN2s5VDJyRGFwMlFVY0hGQ3RuN003QWVObVpTQkREcTZpNFFySTRtejdUQ1VyZXhmZDRhVGc1RTBYazNWQ0VTcFNUSkxtd2hYdmZwQXF3OGhwRTEzZG8zc1U?oc=5",
    "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "body_kind": "none"
   },
   {
    "id": "0bced9973f3f",
@@ -2613,8 +2622,7 @@
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi2wNBVV95cUxNUDg2WUNsUmdXQ3dwX1Qxb3dkazM1cHRQVkZ0UHpVUGxMelBFbzBwemxmV3NMZFRFOXZHX0Z6NE5LN3FKQlBMVDdvY29jZkR0a1MyektoSnB3bnNMcTBtWFlJWW0yX05lYUNUMkNmWUl2c3pJNktxZTFzVElGM0NHdTlJWC1lakZnbDNBLXF0X0ZtRFFWc0NIa1JxZXI2bjNkVzB6a0k0NmpfY0JXdGRUWFFpQjJXcDhReml3ZzBzZDdZMXRSMW5Rdmp6ZXlQY0V1TjBFTElZME5LblJnbWZmMkhPQ2hFbWtHanBvNXZXQmpVWF91WFRKa3pac2xWRGloOV9uWXBWQUYwWUNTd1Y3QzRmWC1WUjcxMHFfWVJsSzJoYk10NkV4VThBTDVISW9iN3VuaWdST09yMjQ2OHNraG10T1JSMFo5eXloNTJ0X0ZVT3dCR2xLbTZUVFpqUFRodlQ5M09EalFad3p3cDZWNWNaOGp5U2l2LUdVdkhDU3FlWGhYTTRLdG1ZU0xoX1U0SHRISEh5TVB0Zjk4c0hGWG5MT1cwem9mNTdpTW5RZmdWdUNnSHZEMlg2cEJXaktKQjJYeHZyM2ZUWk9HWm1GdWNiSnV5UnpXWmRF0gHgA0FVX3lxTE90bDd1Wk1IeFBVMVVVZ094RjA3SV9XTEE5eEZtb0o3Ty11S2t1end4bmRFSmpLZEV3aGFMWEZ2ZUJqMzEzb1JZNGRFa3k5U3VwVWx4RDdoazlNLWRFNFBzN2tIakZ2eWppbk1QNDlRUFh0VlpZbm5POXVOeUVURkM1aUdmWEZVMHRkZG0tODd5cVRCdHNQOUhaaU9TVVQ4cWc5b2J6dVozUmN6am9jcjNSTUNxQnp5cERldVdIbFFkcllUMmZpaDRqc0NFd0JTd3FlLVB3eVVTOGg5TG5GX1Bnbkc0Y2FrakdzaEJqcHVPQW11V252dklWYklCN0stMFpUZ09LZDVVWWg1NTBVS2RudjBlajZVWGY2UjFTekVDSFgtYVhIbWdKa3ZQYmF0UVJVUlFNcFR1V1F3Tm1wdVpVdFJ0ZFdCbFVOU1pmaTVPcGJCMlF1VmtDSWhIMUJGbzAzcjdYZ0t0MHZkS2xmcXNJQVhUZ295cktrY1I0Rm1MWG5VcXZjWVVpdW9ZX1JqbkdUTnE1Z05yMnQ2TDRrMGQyZmI2MjBwdnBja1VnbHpCZ3Bha1ozZXBhU3JCeXAzbjh4dVVqOVFWZ05mREpUOS1tZ05ZckZwbjVCRktTRGgtOQ?oc=5",
    "publisher_list": true,
-   "body_kind": "none",
-   "carried_at": "2026-12-09T08:01:28Z"
+   "body_kind": "none"
   },
   {
    "id": "29f33d5e7511",
@@ -2665,32 +2673,6 @@
    "url": "https://t.me/Ahly_News72/174450",
    "body_ar": "في الجول: الأهلي يخوض مرانه غدًا الأربعاء في تمام الساعة الواحدة ظهرًا، ثم يتوجه إلى كفر الشيخ للمبيت في أحد الفنادق، استعدادًا لمواجهة غزل المحلة يوم الخميس.",
    "body_kind": "post"
-  },
-  {
-   "id": "79b717fb688b",
-   "title_ar": "هدية لريال مدريد وبرشلونة.. سان جيرمان ينجو من هزيمة محققة أمام أستون فيلا",
-   "published_at": "2026-12-08T22:01:10Z",
-   "source": "kooora",
-   "url": "https://news.google.com/rss/articles/CBMi3AVBVV95cUxQcTRBT2lBZ0F1cnozNmpkS3dwTmRJdGgxZXh2TUlvbXBSakZUZkxLV0RlS0dyM05MWGV4bDdxZThZWWNlTk43eWY3ZC1kd1lPVlV1S3Fpd0hXbTRkVnlNRzl0OGkwc1J5RXZMUW5hc3RDVzBKVXpGb3FQQUFCZXd5TmtNNXd3UVYxLV9Ha3RrUVZCTlF5TnJUUnJlOHA0aWpsZFJpOWkxMnNYSm1Tenl5TjhxZlIzZDBPME44SzRHOVFPSGZJWHhFSnk1bjRJWHpNZ3BVVW40Mk54WWtsR2JLRmdSSFlhbWVjZUl4dGlnRkZmWmZPVEhHcEhRdW1qWEd2c0lFUGdCT0hLTU9EbVdOVzZudGxKZktyUVpfa044VTN4VDdrRUVJV3lDUEIyUGJydWZ1aFhrZ0d4YTRRalM0akZCRThWQTdyU3BFYW9Vd2JHTHFlMXVhZ2dTWmw1MGU0ZlVLTGpMT1B6a1cySUdNV3pfYWZTbDBXTEJRODFrZndHN2MwS0dFVnBIck84NkV2RDBrQ1lXd3N4ZkNEaEtHd1d0MlFjMnZfZnpmNnRKei1zOS1FQmtRRGxMTFdqRm5PMjAwQS1BWUl4T3UwRVNzeFVWRlFfUGU1XzRXZ0FMUVo4MlhBRnpiaUVHTmxRSXFBZjlDWkxaU0tLRklBaDNCWjhYNEJaODIwSFppUFhmRFZMQWpvLXVhV0xGdlQ1N3FZazZNUnF4aDNhM0VWbDV4aFhuUGk0MFpvdGc1YTNBaW5qUFJqYWJFQUVoSGtqakdtRGxYSWVEbnFLOHVtUkJqam9zN0EyYTRBYmw1dU9PZHN6T3dSNjBiazMwUEMyVzdxdDRQOTVUVVROVTAwaEVrWHlLMk1xYTFjaGVGRTF3eGFFb2RldElJOHprR2JsRk1UUTdKQXNTMnAtZU8wenA4c3RvUzdFS0ZSbWxXZUFDRlV1bXdCci1XdzR6TWE?oc=5",
-   "publisher_list": true,
-   "body_kind": "none"
-  },
-  {
-   "id": "268cc04de80b",
-   "title_ar": "صدارة مؤقتة.. برشلونة ينجو من أول تعادل في الموسم ويفوز على مانشستر سيتي",
-   "published_at": "2026-12-08T22:01:00Z",
-   "source": "filgoal",
-   "url": "https://news.google.com/rss/articles/CBMisgRBVV95cUxQUXRTZG9BRnV5dTZ4LTZjWUF1S0NvYnJTbmdSNGZCdGtaWjU3R3dZZXMwUXZ3VjJxRFdfZjl4cmZPVmtuWVVxMEVGMFlsX0g0amh5SzIzZHR4YkFrbTZaNFJXbk5TM2hZWEkyRFNPaWFpb3NOUGk5Z1doODk0Zk1iWkpLTVMxcTN0VlI5LUl1bkVCdXNJV3I5LXRDNW03UTRRUFNCbUdMSnNWVE5Bd1NXSWd2emhjSDZTYk14b1dYRFRhZHdvOVU3ZUMzV0JuZmpLRE1YRy1YenVRVG9nTk5FWExaOHp4YjY3UnpwUFlZVWthRUJ0RGRPSk1oWkNsZ3UzQ0tpcnRka1FwaEQ5WEpBMW5XcjB3a3o4eGtXSTVYOFRtVnZlQ3N2cDBqdjdjeTZISjdwQkF2aWxhcWtTakV4S1V2SG9Na2VSc0RZUk9EaWFseEFJbzFBWjEySDdVdXowRjhRX0dLQ3dKcGVBNFRmMXU3QnFFbEowU0gyMzk0bzRzaUhsSGR4V0lIbmlPMGhjZlEzS1hJemRwbng1NHFUTDlOVHZybFpORDdtNDhlZlI0WjFIeEQtT3oySExsV1kxdDlEYkxNamVWZEIxYU1BMDcyQVBwMzBFUXRqbVUyN3hmY1ZwWV9DaFJOUnFOVzFQaEpkOXh1Nm1mbjBQSktGSU9xeldXX0JyS2hzU1lqdTcyVWhiUjVONnl5SkJtUmVvT0Q0QWNGRDZSMUFteU44WWxn0gG3BEFVX3lxTE9oOHcxV2t6cExjQWE5SThrODNTUDA1Z0J2eFh6VzNuNno4WUFOc1pjRDR5Q2dMSDRocGZZZ1JiUmc4SDg4cC1BdzJvdmd5eXhaMjdxbDZlb1NhWTZuMUFsbjAyMVg4U09lTFJlVE1GS2dCZVhSb3YyZG1aeHA0ODAwV29NMXRCa3paUFZ6NnFSQVhUNzlnLTV4U3Q1Tm80aGt0TFpCdEs2STFSWXZOWDVuLXpBeFNkWFdyOXhZOXlPamRjTE5FNEtoaVNBcFJXNjlzZjhkaTdQcHhNVUFWeU9QMm5WZHZyNmN6Wks3bjNjdXpIcGZIOWdhTGU3d09uMGdlVHFFTmxJSFRsN0FWVU9wZ0tCLU5UNDAyMlQxalBxU3hYRU5lVU4wUkJKM2hIVF9jMThEeW0xdEZjaERzZGtiQ09GT3hPYWpNZHFMRHNlZndwWi1UT2ZvcEpzVHg1WHdPM3FNSUVPM3IzUGJVR1gyZnE4c255TVc2cXhzZE1sZ2ZwWGVZQnoydjA5RGhzV0loOTJFclZSUHFnWUhVWlV4T3kyN2tCWWF1ZV9lNHFOUi1fT2RkLW9vam9abUdpcXY1ZENZNFVDTGl2c1JqeE82eXdOVHI4UFhMOVhLdFJDaEJWaWZLUmxxZkxkbV84Vzk5alEwSVRjeHlxUjY4Nl9xZzV4U1Rsa2F3V0JiQ0JGX0lBdF9ZUkFma3MzR0xLcnRza3RVcURiem1HYlVsYTRvaEhibHY5Zw?oc=5",
-   "publisher_list": false,
-   "body_kind": "none"
-  },
-  {
-   "id": "a839bc04654b",
-   "title_ar": "برشلونة يتجاوز بصعوبة السيتي بثنائية وبوعدي برز بوسط الميدان",
-   "published_at": "2026-12-08T22:00:52Z",
-   "source": "almountakhab",
-   "url": "https://www.almountakhab.com/node/16233840",
-   "body_kind": "none"
   }
  ]
 }

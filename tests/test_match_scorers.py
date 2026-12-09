@@ -145,6 +145,42 @@ class Merge(unittest.TestCase):
         self.assertIn('more goals than the score', out['rows'][0]['note'])
 
 
+
+class PageAgreesUnderAnotherSpelling(unittest.TestCase):
+    """The same goals under two spellings are one list, and a row that already adds up is not merged into a surplus.
+
+    Owner 2026-12-09 02:57 Cairo (parent): ys:8696|ys:9783 carried the FilGoal spellings جياكومو / أوباميانج while
+    the page names جاكومو / أوباميانغ. The name match failed, the page's two goals were appended to the two the row
+    already had, the gate refused 1-4 against a 1-2, the refusal emptied the row, and the next build filled it from
+    FilGoal again: 30 fixtures published and withdrew 95 goals every other build.
+    """
+
+    def test_a_page_that_adds_up_does_not_double_a_row_that_also_adds_up(self):
+        sc = [{'player_name_ar': 'سيرخيو كاناليس', 'side': 'home', 'minute': 26, 'type': 'normal'},
+              {'player_name_ar': 'جياكومو كوالياتا', 'side': 'away', 'minute': 38, 'type': 'normal'},
+              {'player_name_ar': 'بيير إميريك أوباميانج', 'side': 'away', 'minute': 47, 'type': 'normal'}]
+        page = ('<div class="match-event-item goal for-team-a"><a event_name="هدف" event_id="1" '
+                'player_a="سيرخيو كاناليس" min="26"></div>'
+                '<div class="match-event-item goal for-team-b"><a event_name="هدف" event_id="2" '
+                'player_a="جاكومو كوالياتا" min="38"></div>'
+                '<div class="match-event-item goal for-team-b"><a event_name="هدف" event_id="3" '
+                'player_a="بيير إيميريك أوباميانغ" min="47"></div>')
+        out, st = M.build({'rows': [row(sc, (1, 2))]}, fetch=lambda url: page)
+        self.assertEqual(st['refused'], [])
+        got = out['rows'][0]
+        self.assertEqual(len(got['scorers']), 3)
+        self.assertEqual(st['already_agreed'], 1)
+        self.assertEqual([e.get('minute') for e in got['scorers']], [26, 38, 47])
+
+    def test_the_gate_still_refuses_a_page_that_does_not_add_up(self):
+        sc = [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'},
+              {'player_name_ar': 'ب', 'side': 'home', 'minute': 20, 'type': 'normal'}]
+        page = ('<div class="match-event-item goal for-team-a"><a event_name="هدف" event_id="9" '
+                'player_a="ج" min="30"></div>')
+        out, st = M.build({'rows': [row(sc, (2, 0))]}, fetch=lambda url: page)
+        self.assertEqual(len(st['refused']), 1)
+        self.assertEqual(out['rows'][0]['scorers'], [])
+
 class CentreSeed(unittest.TestCase):
     """The goals the centre already carries, copied into this file's own flat shape."""
 

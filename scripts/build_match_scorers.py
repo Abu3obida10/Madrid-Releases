@@ -1308,6 +1308,7 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
     fg_index = filgoal_goals or {}
     nows = now_utc()
     stats = {'rows': len(rows), 'reached': 0, 'added': 0, 'named': 0, 'deduped': 0, 'no_page': 0,
+             'already_agreed': 0,
              'no_events': 0, 'refused': [], 'requests': 0, 'budget_stop': False, 'seconds': 0.0,
              'http_error': None, 'reasons': 0}
     gids = game_ids() if reason_ids is None else reason_ids
@@ -1417,7 +1418,34 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
         if verified_id and not ok_score:
             refuse('the page lists %d-%d against our %s' % (counted[0], counted[1], fs_want))
             continue
+        # Owner 2026-12-09 02:57 Cairo (parent): the same goals under two spellings are one list. When the page on
+        # its own adds up to the score and the row on its own adds up to the score, they already agree on the count,
+        # and a page goal that failed the name match can only be a goal the row already carries under another
+        # spelling: the page names جاكومو where the row says جياكومو. Adding it made 1-4 of a 1-2, the gate refused a
+        # list that was right, the refusal emptied the row, the next build filled it from the other source and the
+        # build after that refused it again - 30 fixtures publishing and withdrawing 95 goals every other build
+        # (measured 2026-12-09 on ys:8696|ys:9783). The merge still runs, because it is what labels a goal two
+        # sources agree on; only the entries it appended are dropped. The gate is untouched.
+        fs_row = row.get('final_score')
+        row_goals = row.get('scorers') or []
+        already_agreed = (isinstance(fs_row, list) and len(fs_row) == 2
+                          and (goal_count(gs, 'home'), goal_count(gs, 'away')) == (fs_row[0], fs_row[1])
+                          and (goal_count(row_goals, 'home'), goal_count(row_goals, 'away')) == (fs_row[0], fs_row[1]))
         new, rep = merge_row(row, gs, fg_goals=fg_index.get(row.get('match_key')))
+        if already_agreed and rep.get('added'):
+            # the appended entries are the row's own goals under another spelling: the row keeps its list, and the
+            # agreement the merge just labelled is carried onto the entries it belongs to
+            merged = new.get('scorers') or []
+            labels = {(e.get('side'), e.get('minute'), norm(e.get('player_name_ar'))): e.get('state')
+                      for e in merged if e.get('state')}
+            kept = [dict(e) for e in row_goals]
+            for e in kept:
+                st = labels.get((e.get('side'), e.get('minute'), norm(e.get('player_name_ar'))))
+                if st:
+                    e['state'] = st
+            new['scorers'] = kept
+            rep = dict(rep, after=rep['before'], added=0)
+            stats['already_agreed'] += 1
         fs = row.get('final_score')
         finished = isinstance(fs, list) and len(fs) == 2
         if finished and (rep['after']['home'] != fs[0] or rep['after']['away'] != fs[1]):

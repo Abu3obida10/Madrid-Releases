@@ -916,7 +916,8 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
 UNKNOWN_STATES = ('probed_empty', 'not_probed', 'no_source',
                   # a scored match with no goal list, or with fewer goals than the score, is a value that exists
                   # and this build could not get: the same kind of event as probed_empty, and a gap of ours
-                  'scored_match_without_goal_list', 'goals_fewer_than_score')
+                  'scored_match_without_goal_list', 'goals_fewer_than_score', 'goals_more_than_score',
+                  'goals_missing', 'source_does_not_cover')
 # What a state means, in words, for a row that carries the token and lost the sentence beside it.
 DROP_STATE_REASONS = {
     'source_wrong_match': ('read from a page filed under another fixture id, so the value was removed rather '
@@ -1947,7 +1948,28 @@ def goals_reconcile(goals, score):
                   'published and the score stands' % (got[0], got[1], want[0], want[1]))
 
 
-def goals_absence_from_score(score, goals):
+GOALS_READS_FILE = 'data/goals_page_reads.json'
+_GOALS_READS = None
+
+
+def goals_page_reads():
+    """What each page read for a fixture said about its goals, as the reading lane recorded it.
+
+    Owner 2026-12-09 (parent 19:02): `scored_match_without_goal_list` covered two different facts and the screen
+    showed the same thing for both - a fixture whose goals a page states and we never read, and a fixture whose
+    goals no source states at all. The first is our gap and is fixable by reading; the second is the source's and
+    is not. The file this reads is the record of the reads: one entry per fixture with the pages read, each page's
+    url, the time it was read and how many goal events it carried. No entry means no page was read, and then this
+    build keeps saying the old thing rather than inventing a coverage claim.
+    """
+    global _GOALS_READS
+    if _GOALS_READS is None:
+        doc = load(GOALS_READS_FILE) or {}
+        _GOALS_READS = doc.get('matches') or {}
+    return _GOALS_READS
+
+
+def goals_absence_from_score(score, goals, match_key=None):
     """Why the goal list is absent, read from the score this build publishes.
 
     A reason that describes the previous build is worse than none: a fixture that has just scored still said "the
@@ -1963,9 +1985,22 @@ def goals_absence_from_score(score, goals):
     scored = want[0] + want[1]
     have = len(goals or [])
     if have == 0:
-        return 'no_goals_in_a_0_0' if scored == 0 else 'scored_match_without_goal_list'
+        if scored == 0:
+            return 'no_goals_in_a_0_0'
+        pages = ((goals_page_reads().get(match_key) or {}).get('pages') or []) if match_key else []
+        if pages:
+            # a page that states a goal is a gap of ours: the goals exist and this build has none of them
+            if any((p.get('goal_events') or 0) > 0 for p in pages):
+                return 'goals_missing'
+            # every page read states the score and none of them lists a goal: the source does not cover it
+            return 'source_does_not_cover'
+        return 'scored_match_without_goal_list'
     if scored and have < scored:
         return 'goals_fewer_than_score'
+    if scored and have > scored:
+        # a list with more goals than the score is a list this build cannot publish, and until now it carried no
+        # reason at all: the row said nothing while the screen showed a score with no scorers under it
+        return 'goals_more_than_score'
     return None
 
 
@@ -1975,6 +2010,12 @@ GOALS_ABSENT_SENTENCES = {
                                        'list, so the block is absent and the gap is ours'),
     'goals_fewer_than_score': ('the score says %d-%d and the goal list read here names %d goal(s), so the block is '
                                'not published and the gap is ours'),
+    'goals_more_than_score': ('the score says %d-%d and the goal list read here names %d goal(s), so the block is '
+                              'not published and the gap is ours'),
+    'goals_missing': ('a page read for this fixture states %d goal(s) and this build carries no goal list, so the '
+                      'block is absent and the gap is ours'),
+    'source_does_not_cover': ('every page read for this fixture states the score and none of them lists a goal, so '
+                              'the source does not cover the goal list'),
 }
 
 
@@ -1990,7 +2031,7 @@ def apply_goals_absence(doc):
     if not isinstance(absent, dict):
         absent = {}
         doc['absent'] = absent
-    why = goals_absence_from_score(doc.get('score'), doc.get('goals'))
+    why = goals_absence_from_score(doc.get('score'), doc.get('goals'), doc.get('match_key'))
     if not why:
         if doc.get('goals'):
             absent.pop('goals', None)
@@ -2003,8 +2044,11 @@ def apply_goals_absence(doc):
     if sentence and want is not None:
         if why == 'scored_match_without_goal_list':
             sentence = sentence % (want[0], want[1])
-        elif why == 'goals_fewer_than_score':
+        elif why in ('goals_fewer_than_score', 'goals_more_than_score'):
             sentence = sentence % (want[0], want[1], len(doc.get('goals') or []))
+        elif why == 'goals_missing':
+            pages = ((goals_page_reads().get(doc.get('match_key')) or {}).get('pages') or [])
+            sentence = sentence % max((p.get('goal_events') or 0) for p in pages)
         doc.setdefault('absent_reason', {})['goals'] = sentence
     return why
 
@@ -2228,6 +2272,9 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
                           # Owner 2026-12-09 (parent 01:42): a goalless draw has no goal list because there were no
                           # goals, not because a published field was removed.
                           'no_goals_in_a_0_0',
+                          # Owner 2026-12-09 (parent 19:02): a page states the goals and we have none of them is
+                          # our gap; no page listing a goal is the source's. They are not the same absence.
+                          'goals_missing', 'source_does_not_cover', 'goals_more_than_score',
                           'cited_page_is_another_match', 'not_read_this_cycle',
                           # Owner 2026-12-08 (parent 11:53): form's three states, split out of `no_source`.
                           # Owner 2026-12-09 (parent 01:42): the token names the missing key instead of saying

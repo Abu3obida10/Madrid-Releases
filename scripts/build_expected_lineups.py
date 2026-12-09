@@ -79,8 +79,15 @@ def read_game_page(gid, kickoff, now, refresh):
     stale = (not exists) or ttl == 0 or (now.timestamp() - os.path.getmtime(path) > ttl)
     fresh = bool(refresh) or stale
     page = b365.get_json(GAME % gid, 'game_%s.json' % gid, fresh)
-    read_at = now if fresh else dt.datetime.fromtimestamp(os.path.getmtime(path), dt.timezone.utc)
+    # Owner 2026-12-09 13:41 Cairo (parent): `read_at = now` stamped every fresh page with the build clock, so 87 of 87
+    # rows carried the same microsecond as generated_at. A field that says "read" has to say when THIS page came back.
+    # The clock is taken after the GET returned, never before it, and a cached page keeps the cache file's own mtime.
+    read_at = _clock() if fresh else dt.datetime.fromtimestamp(os.path.getmtime(path), dt.timezone.utc)
     return page, read_at, ('live' if fresh else 'cache')
+
+
+def _clock():
+    return dt.datetime.now(dt.timezone.utc)
 
 
 ALIAS_PATH = os.path.join(ROOT, 'data', 'team_spellings_365.json')

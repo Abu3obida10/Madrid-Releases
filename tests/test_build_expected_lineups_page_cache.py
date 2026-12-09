@@ -48,9 +48,13 @@ class APageReadIsDatedByItsOwnRead(unittest.TestCase):
     def test_a_page_cached_hours_ago_is_read_again_near_kickoff(self):
         kickoff = NOW + dt.timedelta(minutes=40)          # inside the near-kickoff window
         self.write(7, age_minutes=300)
-        page, read_at, mode = B.read_game_page(7, kickoff, NOW, refresh=False)
+        back = NOW + dt.timedelta(seconds=5)
+        with mock.patch.object(B, '_clock', return_value=back):
+            page, read_at, mode = B.read_game_page(7, kickoff, NOW, refresh=False)
         self.assertEqual(mode, 'live')
-        self.assertEqual(read_at, NOW)
+        # 2026-12-09 13:41: a live read is stamped when the page came back, never with the build clock (`now`)
+        self.assertEqual(read_at, back)
+        self.assertNotEqual(read_at, NOW)
         self.assertTrue(self.get_json.call_args[0][2])     # refresh=True reached the reader
 
     def test_a_fresh_page_far_from_kickoff_is_used_and_its_own_time_is_returned(self):

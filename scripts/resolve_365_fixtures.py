@@ -57,6 +57,10 @@ NAME_FLOOR = 0.85        # a club name has to be this close to be the same club
 COMP_FLOOR = 0.75        # a competition name is only a hint: the fixture match below is the proof
 KICKOFF_SLACK = 60
 PAGES_EACH_WAY = 8
+# Owner 2026-12-09 (parent): an unresolved verdict used to be carried forward forever, so a fixture the
+# source could not place on one night stayed blind. A resolved id stands; anything else is re-attempted
+# once its verdict is older than this.
+VERDICT_TTL_H = 6
 
 
 def norm(s):
@@ -349,9 +353,40 @@ def cairo_day(rec):
 
 
 def needs_day_listing(prev):
-    """Still unresolved, and the club search named no club for either side."""
-    return ((prev or {}).get('state') != 'resolved'
-            and (prev or {}).get('club_route') == 'no_club_named')
+    """Still unresolved, and no earlier route produced the game.
+
+    Owner 2026-12-09 (parent): the listing was read only when the club search named no club at all, so a
+    fixture whose clubs were named but whose game sat on neither club card (4 of the 5 fixtures at
+    2026-12-09 11:00, Iraqi First Division) never reached the one route that reads the day itself. A
+    competition with no 365 id (data/competition_canonical.json keeps الدوري العراقي الدرجة الأولى as a
+    name-only entry) also stops before its page is walked, so that shape is admitted here too.
+    """
+    prev = prev or {}
+    if prev.get('state') == 'resolved':
+        return False
+    return (prev.get('club_route') in ('no_club_named', 'not_found')
+            or prev.get('state') == 'no_competition_named')
+
+
+def verdict_age_h(entry):
+    """Hours since a stored verdict was read, or None when the entry carries no readable time."""
+    stamp = (entry or {}).get('read_at_utc') or ''
+    try:
+        then = dt.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    return (dt.datetime.now(dt.timezone.utc) - then).total_seconds() / 3600.0
+
+
+def verdict_still_stands(entry):
+    """A resolved id stands for good; an unresolved verdict only stands while it is younger than the TTL."""
+    entry = entry or {}
+    if not entry:
+        return False
+    if entry.get('state') == 'resolved':
+        return True
+    age = verdict_age_h(entry)
+    return age is not None and age < VERDICT_TTL_H
 
 
 def club_games(name, refresh=False):
@@ -606,9 +641,21 @@ def targets():
         centre = json.load(f)['matches']
     with open(os.path.join(ROOT, 'match_stats.json'), encoding='utf-8') as f:
         st = json.load(f)
+    team_ids = set()
+    for m in centre:
+        for side in ('home_team_id', 'away_team_id'):
+            v = m.get(side)
+            if v not in (None, ''):
+                team_ids.add(str(v))
     with_fm = set()
     for m in st.get('matches') or []:
-        if not m.get('fotmob_match_id'):
+        fid = m.get('fotmob_match_id')
+        if not fid:
+            continue
+        # Owner 2026-12-09 (parent): match_stats.json writes a team id into fotmob_match_id for 68 of its 443
+        # rows (measured on 9f3b5e58: the 5 fixtures at 2026-12-09 11:00 among them). A match id equal to one
+        # of the two team ids is not a match id, and treating it as one hid those fixtures from every run.
+        if str(fid) in team_ids:
             continue
         for kk in (m.get('match_key'), m.get('rekeyed_from')):
             if kk:
@@ -652,7 +699,9 @@ def main():
     if '--followed-only' in sys.argv:
         rows = [r for r in rows if r.get('followed')]
     if '--skip-attempted' in sys.argv:
-        rows = [r for r in rows if r['match_key'] not in prev]
+        # Owner 2026-12-09 (parent): this used to skip every key already in the file, so yesterday's
+        # `not_found` was a permanent verdict. It now skips only a verdict that still stands.
+        rows = [r for r in rows if not verdict_still_stands(prev.get(r['match_key']))]
     if '--skip-resolved' in sys.argv:
         rows = [r for r in rows if (prev.get(r['match_key']) or {}).get('state') != 'resolved']
     if '--followed-first' in sys.argv:

@@ -11,6 +11,7 @@ import collections
 import json
 import os
 import re
+import subprocess
 import sys
 
 import guard_baseline
@@ -111,6 +112,42 @@ def team_names(ch, ct):
                   key=lambda x: (-sum(x[1].values()), x[0]))
 
 
+def previous_centre():
+    """match_center.json as the commit before the one that last changed it left it, or None.
+
+    Owner 2026-12-09 (parent, 19:28): "المركز ممكن يفضل ١٠٦٣ وصف يتبدل بصف - العدد مش بيكشف ده. عايز keys_added /
+    keys_removed في كل رن." A count cannot see a swap; the key sets can. Read-only, through git, and None when git
+    cannot answer so the guard says the comparison did not run instead of printing two zeroes.
+    """
+    try:
+        sha = subprocess.run(['git', 'log', '-1', '--skip=1', '--format=%H', '--', 'match_center.json'],
+                             capture_output=True, text=True, timeout=30).stdout.strip()
+        if not sha:
+            return None
+        blob = subprocess.run(['git', 'show', '%s:match_center.json' % sha],
+                              capture_output=True, text=True, timeout=60).stdout
+        doc = json.loads(blob)
+        return {match_identity.identity_of(m): m for m in doc.get('matches') or []
+                if match_identity.identity_of(m)}, sha
+    except Exception:
+        return None
+
+
+def key_movement(ct, prev):
+    """The fixtures whose identity key left the centre and the ones that arrived, with their names.
+
+    A row that leaves and a row that arrives keep the count still: 1063 rows before and after says nothing about
+    whether the row the channel layer is waiting for is still there. Both directions are printed by name.
+    """
+    now = {match_identity.identity_of(m): m for m in ct.get('matches') or [] if match_identity.identity_of(m)}
+    if prev is None:
+        return None
+    was = prev[0]
+    added = sorted(set(now) - set(was))
+    removed = sorted(set(was) - set(now))
+    return added, removed, now, was
+
+
 def main(argv):
     ch = json.load(open('match_channels.json'))
     ct = json.load(open('match_center.json'))
@@ -120,7 +157,9 @@ def main(argv):
           ' | kickoff disagrees with its key: %d | one team id with two names: %d | filgoal_only tags: %d'
           % (len(ch.get('matches') or []), len(ct.get('matches') or []), len(missing), len(only),
              len(name_diff), len(kick_diff), len(two_names), tagged))
-    for k in missing[:40]:
+    # Owner 2026-12-09 (parent, 19:28): "كل صف MISSING يتطبع بالاسم والضربة والمفتاح في التقرير، مش عدّاد." Every
+    # one of them, not the first forty: this number is expected to be zero, so a list of them is a list of defects.
+    for k in missing:
         m = chan[k]
         print('   missing: %s - %s (%s) key=%s' % (m.get('home_name_ar'), m.get('away_name_ar'),
                                                    _kickoff_of(m) or 'none', m.get('match_key')))
@@ -141,6 +180,21 @@ def main(argv):
               % (k[1], k[2], m.get('home_ar'), m.get('away_ar'), m.get('kickoff_utc')))
     for tid, names in two_names[:40]:
         print('   two names for ys:%s: %s' % (tid, ' | '.join('%s x%d' % (n, k) for n, k in names.most_common())))
+    moved = key_movement(ct, previous_centre())
+    if moved is None:
+        print('   keys: the previous centre was not readable through git, so added/removed were not compared')
+    else:
+        added, removed, now_by_key, was_by_key = moved
+        print('   keys: %d now, %d added, %d removed since the previous centre' % (len(now_by_key), len(added),
+                                                                                  len(removed)))
+        for k in removed:
+            m = was_by_key[k]
+            print('   key removed: %s - %s (%s) key=%s' % (m.get('home_ar'), m.get('away_ar'),
+                                                           _kickoff_of(m) or 'none', m.get('match_key')))
+        for k in added:
+            m = now_by_key[k]
+            print('   key added: %s - %s (%s) key=%s' % (m.get('home_ar'), m.get('away_ar'),
+                                                         _kickoff_of(m) or 'none', m.get('match_key')))
     for name, n in (('missing', len(missing)), ('centre-only', len(only)),
                     ('two names', len(name_diff)), ('kickoff vs key', len(kick_diff)),
                     ('one id two names', len(two_names))):
@@ -157,6 +211,14 @@ def main(argv):
                                  # that one measures the opposite direction and merging them would hide both.
                                  'key_declares_time_row_silent': len(silent)},
                                 guard_baseline.path_for(__file__))
+    # Owner 2026-12-09 (parent, 19:28): "MISSING يبقى blocking-class. ماتش موجود في القنوات ومش في المركز = صف مش
+    # هيظهر على الشاشة، ومحدش هيسأل عنه. مش تنبيه - حجب." So it is not held at a recorded number like the two name
+    # counts: a single missing fixture fails this guard whatever the baseline says, because the baseline could be
+    # raised over it and then the screen would lose a match in silence.
+    if missing:
+        print('BLOCKING centre_guard: %d fixture(s) in the channel layer have no row in the centre - they will not be '
+              'drawn and nothing else in the pipeline asks for them' % len(missing))
+        return 1
     return 0 if ok else 1
 
 

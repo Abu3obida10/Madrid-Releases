@@ -121,7 +121,16 @@ jobs:
           # with a fixture that has not kicked off yet ahead of last week's backfill; measured on the same queue
           # it takes that band from 34 rows in the first 150 to all 150. The cap is 300 here and the stage's own
           # 700 second budget is what ends it, so the order decides which fixtures those seconds are spent on.
-          python3 scripts/resolve_fotmob_ids.py --write --followed-first --limit 300 --resolve-seconds 700 --workers 2 --delay 0.4 || echo "::warning::resolve_fotmob_ids exited non-zero; the run continues and the ids it proved are still read"
+          # Owner 2026-12-09 (parent 10:13): the `|| echo "::warning::"` that used to sit on this line put the exit code
+          # in an annotation nobody opens. data/fotmob_id_fixes.json stayed at its 2026-12-06 stamp through two
+          # cycles after the step went in, and no file could say whether the resolver had failed or proved nothing.
+          # The code is kept and written down instead: the lane continues, and data/resolver_last_run.json carries
+          # exit_code, the log tail and the stamp the fixes file ended on.
+          set +e
+          python3 scripts/resolve_fotmob_ids.py --write --followed-first --limit 300 --resolve-seconds 700 --workers 2 --delay 0.4 > /tmp/resolver.log 2>&1
+          RESOLVER_RC=$?
+          set -e
+          python3 scripts/record_resolver_run.py --exit-code "$RESOLVER_RC" --log /tmp/resolver.log
           python3 scripts/build_match_details_feed.py --write
           # 2026-12-09 (parent 09:51): this comment used to say the seven day shards are "what the app asks for".
           # It was wrong, and the shards are gone with the builder that wrote them: the app reads lineups_index.json
@@ -143,7 +152,7 @@ jobs:
           # Owner 2026-12-07 (parent): lineups_index.json is deliberately NOT in KEEP. It is rebuilt below on the new
           # base, so restoring a copy built from an older base would replace the publisher's entries, its aggregate
           # fields and its checked_at values - the same clobber refresh-lineups was cured of tonight.
-          KEEP="data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json"
+          KEEP="data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json data/resolver_last_run.json"
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           # --parents (2026-12-09 01:00Z): a plain `cp -r data/x.json /tmp/keep/` flattens the file, and the
           # restore below then drops it in the repo root. A root *.json the worker does not serve is exactly
@@ -166,7 +175,7 @@ jobs:
             # Owner 2026-12-09 (parent): data/fotmob_id_fixes.json was written by the resolver every cycle and never
             # committed, so the attempt log the queue now reads was frozen at 2026-12-06 and every cycle re-read the
             # same fixtures. The file prunes itself to the fixtures the centre still carries, so it stays bounded.
-            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json
+            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json data/resolver_last_run.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"
             if git push origin HEAD:main; then

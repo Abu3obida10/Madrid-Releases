@@ -508,7 +508,7 @@ CMP_FIELDS = ('points', 'played', 'won', 'drawn', 'lost', 'goals_for', 'goals_ag
 
 
 def compare_published(name, tables, published_by_name, published_by_league, lmap, ys_to_365=None,
-                      ours_updated_at=None, ref_updated_at=None):
+                      ours_updated_at=None, ref_updated_at=None, status=None):
     """How this competition's tables compare with what match_table.json already publishes.
 
     Owner 2026-12-08 (main): the cross-check matched rows by display name, and for c365:1 that reported 10 rows as
@@ -537,6 +537,26 @@ def compare_published(name, tables, published_by_name, published_by_league, lmap
     elif shown in published_by_name:
         cand = published_by_name[shown]
     if not cand:
+        # Owner 2026-12-09 (parent): the league_id is a link to match_table.json, not a condition of truth. The rows
+        # in `tables` are the response to this competition's own GET (one GET per competition id, checked against the
+        # expected name above), so a competition the link layer could not join still has a table that was read from
+        # the source. Withholding it published an empty tab over a correct table. The table is published here, the
+        # link is recorded as unresolved with its reason, and match_table.json keeps every competition that has a
+        # league_id: the `cand` branch above is tried first, so a link that appears later wins on its own.
+        mine = [r for t in tables for r in (t.get('rows') or [])]
+        if mine and status == 'league':
+            return {'league_id': lid, 'published': True, 'published_rows': len(mine),
+                    'published_from': 'source_response', 'link': 'unresolved',
+                    'link_reason': 'no verified league_id in match_table.json',
+                    'note': 'the rows are this competition id\'s own source response; there is no match_table.json '
+                            'entry to compare against, so nothing is compared'}
+        if mine:
+            # The owner's rule names a competition with status league. A cup or a qualifier answers with one table
+            # per group and has no single table of its own, so it keeps the old note instead of publishing the
+            # first group as if it were the competition.
+            return {'league_id': lid, 'published': False,
+                    'note': 'no table for this competition in match_table.json; a %s competition publishes no '
+                            'single table of its own here' % status}
         return {'league_id': lid, 'published': False,
                 'note': 'no table for this competition in match_table.json'}
     ref_rows = cand.get('rows') or []
@@ -567,6 +587,7 @@ def compare_published(name, tables, published_by_name, published_by_league, lmap
                 diffs.append('%s: %s published %s, 365 now %s' % (r['name_ar'], k, p.get(k), r.get(k)))
     agrees = (len(pub_rows) == len(mine) and not diffs)
     out = {'league_id': cand.get('league_id'), 'published': True, 'published_rows': len(ref_rows),
+           'published_from': 'match_table.json', 'link': 'resolved',
            'compared_by': by, 'diff_n': len(diffs), 'diff': diffs[:8],
            'compared_reference_updated_at': ref_updated_at, 'compared_ours_updated_at': ours_updated_at}
     if not ref_updated_at or not ours_updated_at:
@@ -664,7 +685,7 @@ def build_standings(only):
         verify_with_ys(tables, published)
         rec['published_table'] = compare_published(name, tables, by_name, by_league, lmap, ys_to_365=ys_to_365,
                                                   ours_updated_at=doc['updated_at'],
-                                                  ref_updated_at=ref_updated_at)
+                                                  ref_updated_at=ref_updated_at, status=status)
         doc['competitions'][name] = rec
         print('  %-32s %-9s tables=%-2d rows=%-3d excluded=%-3d published_agrees=%s' % (
             name, status, len(tables), rec['row_count'], excluded,

@@ -23,6 +23,29 @@ def norm(s):
     return re.sub(r'[^\w]+', '', s.lower())
 
 
+# Owner 2026-12-09 (parent): a vote can be the only evidence and still be the wrong table. الرابطة المحترفة الجزائرية
+# الأولى voted for table 955497 on one match, and 955497 is a 66-row African clubs aggregate (الترجي, الزمالك, نهضة
+# بركان, بيراميدز), not the Algerian league. The link stays unresolved and the refusal is written on the entry, so the
+# next reader does not spend the same match on it again. Measured 2026-12-09 against the served match_table.json.
+REFUSED_EVIDENCE = {
+    'الرابطة المحترفة الجزائرية الأولى': {
+        '955497': 'a 66-row African clubs aggregate (الترجي, الزمالك, نهضة بركان, بيراميدز), not the Algerian league',
+    },
+}
+
+
+def refuse_evidence(entry, comp_name):
+    """Write a refused vote onto the entry: the evidence was there, and it pointed at the wrong table."""
+    refused = {lid: why for lid, why in REFUSED_EVIDENCE.get(comp_name, {}).items()
+               if lid in (entry.get('votes') or {})}
+    if not refused:
+        return entry
+    entry['refused'] = refused
+    entry['basis'] = '%s; refused %s: %s' % (entry.get('basis') or '', ', '.join(sorted(refused)),
+                                             '; '.join(refused.values()))
+    return entry
+
+
 def build(files, scope_date, now):
     crests, canon, mc, mt = files['team_crests'], files['team_canon'], files['match_center'], files['match_table']
     names = collections.defaultdict(lambda: collections.defaultdict(set))  # norm -> id -> {sources}
@@ -113,7 +136,7 @@ def build(files, scope_date, now):
                 entry.update(league_id=None, status='unresolved', basis='evidence is one match, a tie or points to several tables: %s' % dict(votes))
         else:
             entry.update(league_id=None, status='no_evidence', basis='no match of this competition has both team ids in an ok table (cup, no feed, or incomplete/error table)')
-        league[c] = entry
+        league[c] = refuse_evidence(entry, c)
 
     # -------- team names -> id (names seen in scope matches)
     def resolve(name, context_ids=None):

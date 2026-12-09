@@ -31,5 +31,39 @@ class T(unittest.TestCase):
         self.assertEqual(B.norm('الأهلي'), B.norm('الاهلى'))
 
 
+
+class TheRefusedVote(unittest.TestCase):
+    """Owner 2026-12-09 (parent): الرابطة المحترفة الجزائرية الأولى voted for table 955497 on one match, and 955497 is
+    a 66-row African clubs aggregate, not the Algerian league. The link stays unresolved and the refusal is written on
+    the entry, so the next reader does not spend the same match on it again."""
+
+    ALIAS = 'الرابطة المحترفة الجزائرية الأولى'
+
+    def _files(self):
+        f = files()
+        f['match_center']['matches'].append(
+            {'match_key': 'k9', 'date': 'D', 'competition_ar': self.ALIAS, 'home_ar': 'T5', 'away_ar': 'T6',
+             'home_team_id': 5, 'away_team_id': 6})
+        f['match_table']['tables'].append(
+            {'league_id': '955497', 'state': 'ok', 'league_name_latin': 'African Clubs',
+             'rows': [{'ys_team_id': str(i), 'name_ar': 'T%d' % i} for i in (5, 6)]})
+        return f
+
+    def test_the_vote_is_written_down_and_refused(self):
+        _, l, _ = B.build(self._files(), 'D', 'x')
+        e = l['competitions'][self.ALIAS]
+        self.assertEqual(e['votes'].get('955497'), 1)
+        self.assertIn('955497', e['refused'])
+        self.assertIn('refused 955497', e['basis'])
+
+    def test_a_vote_that_was_never_made_is_not_named(self):
+        e = B.refuse_evidence({'votes': {}, 'basis': 'no_evidence'}, self.ALIAS)
+        self.assertNotIn('refused', e)
+
+    def test_another_competition_is_untouched(self):
+        e = B.refuse_evidence({'votes': {'955497': 1}, 'basis': 'x'}, 'الدوري المصري')
+        self.assertNotIn('refused', e)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -82,13 +82,27 @@ def run(cycle=None, cwd=None, timeout=900):
             failed.add(name)
             continue
         t0 = time.time()
+        # Owner 2026-12-09 14:52 Cairo (parent): a step that could not start was recorded with `exit: None`, and None
+        # reads like "no answer yet", not like "this never ran". A wrong LINEUPS_REPO made every step fail that way
+        # while the record looked soft. Every failure now carries the number the shell would have given it: 127 for a
+        # command that is not there, 124 for a timeout, 126 for anything else that stopped the launch.
+        path = cmd[-1]
+        if os.path.isabs(path) and not os.path.exists(path):
+            out.append({'step': name, 'status': 'failed', 'exit': 127, 'seconds': 0.0,
+                        'tail': ['the step is not there: %s' % path]})
+            failed.add(name)
+            continue
         try:
             p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
             status = 'ok' if p.returncode == 0 else 'failed'
             lines = ((p.stderr or '') + '\n' + (p.stdout or '')).strip().splitlines()
             tail, code = lines[-3:], p.returncode
-        except Exception as exc:  # a missing file, a timeout, anything the step itself could not survive
-            status, tail, code = 'failed', [repr(exc)], None
+        except subprocess.TimeoutExpired:
+            status, tail, code = 'failed', ['no result after %ss' % timeout], 124
+        except FileNotFoundError as exc:  # the interpreter or the directory is not there
+            status, tail, code = 'failed', ['could not start: %s' % exc], 127
+        except Exception as exc:  # anything else that stopped the step before it could report for itself
+            status, tail, code = 'failed', [repr(exc)], 126
         out.append({'step': name, 'status': status, 'exit': code,
                     'seconds': round(time.time() - t0, 1), 'tail': tail})
         if status == 'failed':
@@ -97,9 +111,14 @@ def run(cycle=None, cwd=None, timeout=900):
 
 
 def summary(results):
+    # `exit_none` is the list this cycle must never fill: a step that ran has a number, and a step that could not run
+    # has the shell's own number for that. It is here so a reader can tell "checked and empty" from "never checked".
     return {'failed': [r['step'] for r in results if r['status'] == 'failed'],
             'blocked': [r['step'] for r in results if r['status'] == 'blocked'],
-            'ok': [r['step'] for r in results if r['status'] == 'ok']}
+            'ok': [r['step'] for r in results if r['status'] == 'ok'],
+            # a blocked step never ran, so it has no exit code and never will; it is already named above. What must
+            # stay empty is a step that ran, or tried to, and came back without a number.
+            'exit_none': [r['step'] for r in results if r['status'] != 'blocked' and r.get('exit') is None]}
 
 
 def main():
@@ -119,7 +138,9 @@ def main():
     print('failed: %s' % (s['failed'] or 'none'))
     if s['blocked']:
         print('blocked: %s' % s['blocked'])
-    return 1 if s['failed'] else 0
+    if s['exit_none']:
+        print('no exit code: %s' % s['exit_none'])
+    return 1 if (s['failed'] or s['exit_none']) else 0
 
 
 if __name__ == '__main__':

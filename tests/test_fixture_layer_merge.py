@@ -120,15 +120,30 @@ class Merge(unittest.TestCase):
         self.assertEqual(len(f["matches"][0]["kickoff_sources"]), 1)
         self.assertEqual(f["matches"][0]["kickoff_sources"][0]["value_utc"], "2026-12-27T18:00:00Z")
 
-    def test_a_key_with_no_time_never_reaches_the_move_branch(self):
-        """A NA key fails validate, so the layer cannot remove a published time at all - that writer is the centre."""
+    def test_an_na_key_that_carries_a_time_is_refused(self):
+        """Owner 2026-12-09 (parent): NA is the shape for a row with NO announced time. An NA key beside a
+        kickoff_utc publishes a time and hides it from the key, so the layer is refused and never becomes a row."""
         f = {"matches": [{"match_key": "2026-12-27|18:00|ys:101754|ys:687954", "date": "2026-12-27",
                           "kickoff_utc": "2026-12-27T18:00:00Z", "legacy_keys": []}]}
         lay = {"schema": "fixture-layer/1", "rows": [
             row(key="2026-12-27|NA|ys:101754|ys:687954", ko="2026-12-27T18:00:00Z")]}
         res = M.merge(f, lay)
         self.assertEqual(res["rekeyed"], 0)
-        self.assertTrue(any("key is not the id-pair shape" in p for p in res["problems"]))
+        self.assertTrue(any("publishes no time" in p for p in res["problems"]), res["problems"])
+        self.assertEqual(f["matches"][0]["match_key"], "2026-12-27|18:00|ys:101754|ys:687954")
+
+    def test_an_honest_na_row_never_removes_a_published_time(self):
+        """Owner 2026-12-09 (parent): the NA row is valid now, so the refusal has to come from the move branch - a
+        published time is not removed by a layer row that publishes none, and the key stays what it was."""
+        f = {"matches": [{"match_key": "2026-12-27|18:00|ys:101754|ys:687954", "date": "2026-12-27",
+                          "kickoff_utc": "2026-12-27T18:00:00Z", "legacy_keys": []}]}
+        r = row(key="2026-12-27|NA|ys:101754|ys:687954", ko="2026-12-27T18:00:00Z")
+        r.update({"kickoff_utc": None, "kickoff_time_unknown": True, "kickoff_state": "not_announced",
+                  "kickoff_reason_ar": "الخريطة ما فيهاش وقت مؤكد للماتش"})
+        res = M.merge(f, {"schema": "fixture-layer/1", "rows": [r]})
+        self.assertEqual(res["problems"], [], res["problems"])
+        self.assertEqual((res["rekeyed"], res["refused"]), (0, 1), res)
+        self.assertEqual(f["matches"][0]["kickoff_utc"], "2026-12-27T18:00:00Z")
         self.assertEqual(f["matches"][0]["match_key"], "2026-12-27|18:00|ys:101754|ys:687954")
 
     def test_a_row_whose_canon_disagrees_with_its_kickoff_is_not_rekeyed(self):
@@ -162,6 +177,58 @@ class Merge(unittest.TestCase):
         self.assertEqual(f["matches"][0]["match_key"], "2026-12-27|15:00|ys:101754|ys:687954")
         self.assertEqual(f["matches"][0]["kickoff_utc"], "2026-12-27T15:00:00Z")
         self.assertEqual(f["matches"][0]["legacy_keys"], [])
+
+
+class AnNAKeyNamesAFixtureWithNoAnnouncedTime(unittest.TestCase):
+    """Owner 2026-12-09 (parent): `date|NA|ys:H|ys:A` is the honest key for a fixture whose kickoff nobody announced,
+    and every pattern in this file asked for HH:MM. An NA row therefore could not be matched to the fixture it
+    belongs to, and the file grew a second row for it - the duplicate on the device this file exists to prevent.
+    """
+
+    def na_row(self, **kw):
+        r = row(key="2026-12-10|NA|ys:101752|ys:101745", ko="2026-12-10T18:00:00Z")
+        r.update({"match_key": "2026-12-10|NA|ys:101752|ys:101745", "date": "2026-12-10", "kickoff_utc": None,
+                  "kickoff_time_unknown": True, "kickoff_state": "not_announced",
+                  "kickoff_reason_ar": "الخريطة ما فيهاش وقت مؤكد للماتش"})
+        r.update(kw)
+        return r
+
+    def test_the_pair_resolves_from_an_na_key(self):
+        self.assertEqual(M.id_pair("2026-12-10|NA|ys:101752|ys:101745"), ("101752", "101745"))
+
+    def test_a_timed_key_still_gives_its_pair(self):
+        self.assertEqual(M.id_pair("2026-12-08|18:00|ys:101766|ys:101754"), ("101766", "101754"))
+
+    def test_validate_accepts_a_row_that_states_why_the_time_is_unknown(self):
+        self.assertEqual(M.validate(layer([self.na_row()]), {"matches": []}), [])
+
+    def test_validate_refuses_an_na_key_that_carries_a_time(self):
+        problems = M.validate(layer([self.na_row(kickoff_utc="2026-12-10T18:00:00Z")]), {"matches": []})
+        self.assertTrue(any("publishes no time" in p for p in problems), problems)
+
+    def test_validate_refuses_an_na_key_with_no_reason(self):
+        problems = M.validate(layer([self.na_row(kickoff_reason_ar="")]), {"matches": []})
+        self.assertTrue(any("must state why" in p for p in problems), problems)
+
+    def test_an_na_row_does_not_become_a_second_row_for_a_fixture_the_file_keys(self):
+        feed = {"matches": [{"match_key": "2026-12-10|18:00|ys:101752|ys:101745",
+                             "kickoff_utc": "2026-12-10T18:00:00Z", "date": "2026-12-10"}]}
+        res = M.merge(feed, layer([self.na_row()]))
+        self.assertEqual(len(feed["matches"]), 1, "the layer appended a second row for one fixture")
+        self.assertEqual(res["appended"], 0, res)
+        self.assertEqual(res["refused"], 1, res)
+
+    def test_an_na_row_with_no_row_in_the_file_is_appended_with_its_reason(self):
+        feed = {"matches": []}
+        res = M.merge(feed, layer([self.na_row()]))
+        self.assertEqual(res["appended"], 1, res["problems"])
+        r = feed["matches"][0]
+        self.assertEqual(r["match_key"], "2026-12-10|NA|ys:101752|ys:101745")
+        self.assertIsNone(r["kickoff_utc"])
+        self.assertIsNone(r["canon"], "a row that publishes no time states no canon")
+        self.assertTrue(r["kickoff_time_unknown"])
+        self.assertEqual(r["kickoff_state"], "not_announced")
+        self.assertTrue(str(r["kickoff_reason_ar"]).strip())
 
 
 if __name__ == "__main__":

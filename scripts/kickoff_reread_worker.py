@@ -49,6 +49,8 @@ LAYER = 'fixture_layer.json'
 GAP = 60.0
 LIMIT = 12
 KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
+# Owner 2026-12-09 (parent): the same second shape scripts/apply_match_channels_patch.py carries (its NA_KEY).
+NA_KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|NA\|ys:(\d+)\|ys:(\d+)$')
 
 
 def now_z(now=None):
@@ -61,8 +63,20 @@ def due_in(row):
 
 
 def pair_of(match_key):
-    m = KEY.match(str(match_key or ''))
-    return (m.group(3), m.group(4)) if m else (None, None)
+    """The two team ids in the key, for either honest shape: with a time, or with NA and no time.
+
+    Owner 2026-12-09 (parent): `date|NA|ys:H|ys:A` returned (None, None) here, and find_listed() reads that as "this
+    row is not in today's listing" - so a fixture whose kickoff was never announced was never matched to its listing
+    row, was never re-read, and could never learn its time. The ids are in the key whatever the time field says.
+    """
+    k = str(match_key or '')
+    m = KEY.match(k)
+    if m:
+        return (m.group(3), m.group(4))
+    n = NA_KEY.match(k)
+    if n:
+        return (n.group(2), n.group(3))
+    return (None, None)
 
 
 def key_of(kickoff_utc, home, away):

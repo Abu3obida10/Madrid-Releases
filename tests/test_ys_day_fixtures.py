@@ -320,6 +320,29 @@ class Exclusions(unittest.TestCase):
         self.assertIn("friendly", skipped[0]["reason"])
 
 
+class AnNAKeyedFixtureIsAlreadyInTheFile(unittest.TestCase):
+    """Owner 2026-12-09 (parent): known_pairs skipped `date|NA|` keys, so build() saw the pair as new and appended a
+    second row for a fixture match_channels already carries - and the zone-trap guard, which reads this map, never
+    saw it."""
+
+    def test_the_pair_is_known_and_holds_no_time(self):
+        feed = {"matches": [{"match_key": "2026-12-10|NA|ys:101752|ys:101745", "kickoff_utc": None}]}
+        pairs = Y.known_pairs(feed)
+        self.assertIn(("101752", "101745"), pairs)
+        self.assertIsNone(pairs[("101752", "101745")])
+
+    def test_a_timed_row_still_reports_its_time(self):
+        feed = {"matches": [{"match_key": "2026-12-10|18:00|ys:101752|ys:101745",
+                             "kickoff_utc": "2026-12-10T18:00:00Z"}]}
+        self.assertEqual(Y.known_pairs(feed)[("101752", "101745")], "2026-12-10T18:00:00Z")
+
+    def test_a_legacy_key_is_still_read(self):
+        feed = {"matches": [{"match_key": "2026-12-10|18:00|ys:101752|ys:101745",
+                             "kickoff_utc": "2026-12-10T18:00:00Z",
+                             "legacy_keys": ["2026-12-10|NA|ys:101752|ys:101745"]}]}
+        self.assertIn(("101752", "101745"), Y.known_pairs(feed))
+
+
 if __name__ == "__main__":
     unittest.main()
 

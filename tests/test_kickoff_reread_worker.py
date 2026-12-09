@@ -206,5 +206,19 @@ class Record(unittest.TestCase):
         self.assertEqual(row['kickoff_source_read_at'], '2026-12-09T01:16:27Z')
 
 
+class AnNAKeyStillNamesItsFixture(unittest.TestCase):
+    """Owner 2026-12-09 (parent): pair_of returned (None, None) for `date|NA|...`, find_listed read that as "not in
+    today's listing", and a fixture whose kickoff was never announced could never be re-read or learn its time."""
+
+    def test_the_pair_comes_out_of_an_na_key(self):
+        self.assertEqual(w.pair_of("2026-12-10|NA|ys:101752|ys:101745"), ("101752", "101745"))
+
+    def test_a_timed_key_still_gives_its_pair(self):
+        self.assertEqual(w.pair_of("2026-12-10|18:00|ys:101752|ys:101745"), ("101752", "101745"))
+
+    def test_a_key_that_is_neither_shape_has_no_pair(self):
+        self.assertEqual(w.pair_of("not a key"), (None, None))
+
+
 if __name__ == '__main__':
     unittest.main()

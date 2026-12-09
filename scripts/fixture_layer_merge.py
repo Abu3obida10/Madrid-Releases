@@ -41,6 +41,13 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYER = os.path.join(ROOT, 'fixture_layer.json')
 KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
+# Owner 2026-12-09 (parent): a fixture whose kickoff the organiser never announced publishes no time, so its key
+# carries NA in the time field (docs/key-space.md, the shape the gate excuses). Every pattern in this file asked for
+# HH:MM, so an NA row was invisible here: it could not be matched to the fixture it belongs to, and an existing row
+# keyed NA was invisible to a timed row that was correcting it - the two ways one fixture ends up as two rows on the
+# device. scripts/apply_match_channels_patch.py already had this second shape (NA_KEY, its line 25); this is the same
+# pattern, and the two files agree on it.
+NA_KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|NA\|ys:(\d+)\|ys:(\d+)$')
 ISO = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
 COUNTRY_BASES = ('competition declaration', 'national team')
 ADDED_BY = 'fixture_layer.json - the forward walker carried this fixture and the channel file did not'
@@ -55,20 +62,40 @@ def validate(layer, feed):
     for i, r in enumerate(layer.get('rows') or []):
         k = str(r.get('match_key') or '')
         m = KEY.match(k)
-        if not m:
+        na = None if m else NA_KEY.match(k)
+        if not m and not na:
             problems.append('row %d: key is not the id-pair shape: %r' % (i, k))
             continue
         if k in seen:
             problems.append('row %d: duplicate key in the layer: %s' % (i, k))
         seen.add(k)
-        ko = str(r.get('kickoff_utc') or '')
-        if not ISO.match(ko):
-            problems.append('row %d: kickoff_utc is not a UTC instant: %r' % (i, ko))
-            continue
-        if m.group(1) != ko[:10] or m.group(2) != ko[11:16]:
-            problems.append('row %d: key time %s|%s disagrees with kickoff_utc %s' % (i, m.group(1), m.group(2), ko))
-        if (m.group(3), m.group(4)) != (str(r.get('home_team_id')), str(r.get('away_team_id'))):
-            problems.append('row %d: key ids disagree with the row ids' % i)
+        if na:
+            # Owner 2026-12-09 (parent): the NA shape is the honest one for a fixture with no announced kickoff, and
+            # this refused it - which refused the WHOLE layer, so the forward walk could never append such a
+            # fixture. It is accepted on the same three facts the gate reads (validate_feeds.check_key_pattern): the
+            # row says the time is unknown, says it is not announced, and writes the reason. An NA key beside a
+            # kickoff_utc is not that shape: it publishes a time and hides it from the key.
+            if str(r.get('kickoff_utc') or ''):
+                problems.append('row %d: an NA key publishes no time, but the row carries kickoff_utc %r'
+                                % (i, r.get('kickoff_utc')))
+                continue
+            if not (r.get('kickoff_time_unknown') is True
+                    and str(r.get('kickoff_state') or '') == 'not_announced'
+                    and str(r.get('kickoff_reason_ar') or '').strip()):
+                problems.append('row %d: an NA key must state why the time is unknown '
+                                '(kickoff_time_unknown true, kickoff_state not_announced, kickoff_reason_ar)' % i)
+                continue
+            if (na.group(2), na.group(3)) != (str(r.get('home_team_id')), str(r.get('away_team_id'))):
+                problems.append('row %d: key ids disagree with the row ids' % i)
+        else:
+            ko = str(r.get('kickoff_utc') or '')
+            if not ISO.match(ko):
+                problems.append('row %d: kickoff_utc is not a UTC instant: %r' % (i, ko))
+                continue
+            if m.group(1) != ko[:10] or m.group(2) != ko[11:16]:
+                problems.append('row %d: key time %s|%s disagrees with kickoff_utc %s' % (i, m.group(1), m.group(2), ko))
+            if (m.group(3), m.group(4)) != (str(r.get('home_team_id')), str(r.get('away_team_id'))):
+                problems.append('row %d: key ids disagree with the row ids' % i)
         if not str(r.get('home_ar') or '').strip() or not str(r.get('away_ar') or '').strip():
             problems.append('row %d: a club name is missing' % i)
         if str(r.get('status') or '') == 'postponed':
@@ -96,10 +123,14 @@ def validate(layer, feed):
 
 def to_row(r):
     """A match_channels row in the shape the fixtures created before this one take."""
-    single = str(r.get('kickoff_state')) == 'single_source'
-    ko = str(r['kickoff_utc'])
+    ko = str(r.get('kickoff_utc') or '')
+    # A row with no announced time has no confirmation to describe. The served file already answers this: the rows
+    # keyed `date|NA|` carry status 'single-source' and its Arabic (the one reading the row has), so an appended NA
+    # row takes the same words rather than a third vocabulary the app has never seen.
+    single = str(r.get('kickoff_state')) == 'single_source' or not ko
     return {
-        'match_key': r['match_key'], 'date': r['date'], 'kickoff_utc': ko, 'kickoff_gmt': ko[11:16],
+        'match_key': r['match_key'], 'date': r['date'], 'kickoff_utc': ko or None,
+        'kickoff_gmt': ko[11:16] if ko else None,
         'competition': r.get('competition_ar'),
         'home': r['home_ar'], 'away': r['away_ar'],
         'home_name_ar': r['home_ar'], 'away_name_ar': r['away_ar'],
@@ -111,12 +142,17 @@ def to_row(r):
         'state_default': 'not_started', 'pairs': [], 'broadcasts': [], 'channel_state': 'not_yet',
         'channel_kind': None,
         # Owner 2026-12-08: the canon states the kickoff the row publishes. Stripping the Z made appended rows
-        # disagree with their own kickoff_utc and the canon-time guard refuses that; the Z stays.
-        'canon': '%s|ys:%s|ys:%s' % (ko, r['home_team_id'], r['away_team_id']),
+        # disagree with their own kickoff_utc and the canon-time guard refuses that; the Z stays. A row that
+        # publishes no time has no canon to state, so it carries none rather than a time the row does not publish.
+        'canon': ('%s|ys:%s|ys:%s' % (ko, r['home_team_id'], r['away_team_id'])) if ko else None,
         # Owner 2026-12-09: the correction branch may move a kickoff only by bringing the reading that states it,
         # so the reading has to survive to_row() or the gate refuses every move it is supposed to allow.
         'kickoff_sources': [x for x in (r.get('kickoff_sources') or []) if isinstance(x, dict)] or None,
         'kickoff_state': r.get('kickoff_state'), 'country_source': r.get('country_source'),
+        # the statement that there is no time to publish travels with the key that says so (the gate reads these
+        # three fields, validate_feeds.check_key_pattern)
+        'kickoff_time_unknown': r.get('kickoff_time_unknown'),
+        'kickoff_reason_ar': r.get('kickoff_reason_ar'),
         'fixture_layer_source': r.get('source'),
         # a layer that carries its own provenance names its own file; the forward walk's rows keep the default
         'added_by': r.get('added_by') or ADDED_BY,
@@ -124,8 +160,20 @@ def to_row(r):
 
 
 def id_pair(match_key):
-    m = KEY.match(str(match_key or ''))
-    return (m.group(3), m.group(4)) if m else (None, None)
+    """The two team ids in the key, for either honest shape: with a time, or with NA and no time.
+
+    Owner 2026-12-09 (parent): this returned (None, None) for `date|NA|ys:H|ys:A`, and merge() reads a None pair as
+    "no such fixture in the file" - so an NA row was appended beside the row it belongs to, which is the duplicate
+    on the device this file exists to prevent. The ids do not depend on the time being known.
+    """
+    k = str(match_key or '')
+    m = KEY.match(k)
+    if m:
+        return (m.group(3), m.group(4))
+    n = NA_KEY.match(k)
+    if n:
+        return (n.group(2), n.group(3))
+    return (None, None)
 
 
 # the fields a correction carries: the time it moves to, and the provenance of that time

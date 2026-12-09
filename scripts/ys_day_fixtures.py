@@ -76,6 +76,9 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 # the page's own statement of the zone it prints clocks in; see the docstring for why this is read, not assumed
 ZONE_LABEL = re.compile(r'منطقتك الزمنية</h6>\s*<div class="action">\s*<span>([^<]+)</span>')
 KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
+# Owner 2026-12-09 (parent): the second honest shape, the one scripts/apply_match_channels_patch.py already carries
+# (its NA_KEY) - a fixture whose kickoff nobody announced, keyed with NA and publishing no time.
+NA_KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|NA\|ys:(\d+)\|ys:(\d+)$')
 NOT_STARTED = '0'
 ZONE_TRAP_HOURS = (3, 11)
 
@@ -191,13 +194,25 @@ def key_of(kickoff, ids):
 
 
 def known_pairs(feed):
-    """(home id, away id) -> the kickoff_utc match_channels already holds for that pair."""
+    """(home id, away id) -> the kickoff_utc match_channels holds for that pair, or None when it holds no time.
+
+    Owner 2026-12-09 (parent): a key with NA in the time field was skipped here, so the pair looked new and build()
+    appended a second row for a fixture the file already carries - and the zone-trap guard below, which reads this
+    map, never saw the pair at all. None is a real answer: the file holds the fixture and publishes no time for it,
+    so build() skips the pair (hours_apart reports that it cannot compare, which is true) instead of appending it.
+    """
     out = {}
     for m in feed.get('matches') or []:
         for k in [m.get('match_key')] + list(m.get('legacy_keys') or []):
-            g = KEY.match(str(k or ''))
+            s = str(k or '')
+            g = KEY.match(s)
             if g:
-                out.setdefault((g.group(3), g.group(4)), m.get('kickoff_utc') or '%sT%s:00Z' % (g.group(1), g.group(2)))
+                out.setdefault((g.group(3), g.group(4)),
+                               m.get('kickoff_utc') or '%sT%s:00Z' % (g.group(1), g.group(2)))
+                continue
+            n = NA_KEY.match(s)
+            if n:
+                out.setdefault((n.group(2), n.group(3)), m.get('kickoff_utc') or None)
     return out
 
 

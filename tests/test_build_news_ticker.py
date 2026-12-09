@@ -437,6 +437,30 @@ class HealthOneVerdict(unittest.TestCase):
         rows.update(over)
         return rows
 
+    def test_a_desk_that_put_nothing_on_the_strip_is_named_in_not_read(self):
+        # Owner 2026-12-09 (parent): ok false over an empty failed list is a block that says something is wrong
+        # and names nothing. `failed` keeps meaning hard failures; this list names every declared feed that
+        # contributed nothing, with the state it is in and the reason.
+        h = self.block({'a': {'ok': True}},
+                       self.feeds(aljazeera_sport={'ok': True, 'items_kept': 11, 'items_display': 0,
+                                                   'rows': 30, 'newest': '2026-12-08T19:01:41Z'}))
+        self.assertFalse(h['ok'])
+        self.assertEqual(h['failed'], [])
+        row = next(r for r in h['not_read'] if r['name'] == 'aljazeera_sport')
+        self.assertEqual(row['state'], 'stale')
+        self.assertTrue(str(row.get('error') or '').strip())
+        # every declared feed is either read or named here, and every row says why
+        self.assertEqual(len(h['not_read']), h['feeds']['declared'] - h['feeds']['read'])
+        for r in h['not_read']:
+            self.assertTrue(r.get('name') and r.get('state'))
+            self.assertTrue(str(r.get('error') or '').strip(), r.get('name'))
+
+    def test_a_refused_desk_is_named_as_refused(self):
+        h = self.block({'a': {'ok': True}},
+                       self.feeds(alaraby_sport={'ok': True, 'items_kept': 0, 'items_display': 0, 'rows': 0}))
+        states = {r['name']: r['state'] for r in h['not_read']}
+        self.assertEqual(states.get('alaraby_sport'), 'refused')
+
     def test_one_feed_down_makes_ok_false_and_names_it(self):
         h = self.block({'a': {'ok': True}},
                        self.feeds(elwatannews={'ok': False, 'empty': True,

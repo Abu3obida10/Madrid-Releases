@@ -2494,6 +2494,19 @@ NOTE = ('Home-screen news ticker. One line per item, Arabic, newest first, no du
         'this build ran, newest_item_at is the newest headline.')
 
 
+# Owner 2026-12-09 (parent): a desk in `not_read` says why in words. These are the fallbacks, used only when the
+# row itself carries no error - a refusal, a throttle and a fetch failure arrive with their own.
+NOT_READ_REASONS = {
+    'stale': 'answered, and nothing it kept is inside the 360-minute display window',
+    'empty': 'answered with nothing inside the 24h build window',
+    'refused': 'the source refuses access and has no address that answers',
+    'throttled': 'the source throttled this run',
+    'fetch': 'the source did not answer',
+    'redirect': 'redirect loop: nothing read this cycle',
+    'unread': 'declared source was not read and carries no recorded state',
+}
+
+
 def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None):
     """The served health block: one verdict, and one list of what is wrong with it.
 
@@ -2635,9 +2648,37 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # count and cannot green this gate, and `declared` / `read` / `failed` ship together so the gap stays
     # arithmetic a reader can do - `not_read` states it outright.
     _accounted = (_read == _declared) and not failed_rows
+    # Owner 2026-12-09 (parent): `ok` false over an empty `failed` is a block that says something is wrong and
+    # names nothing, and it froze this lane for two hours: the committed file carried ok:false with failed:[],
+    # the served-file contract test asserted ok == not failed, the test step gated the build, and the file that
+    # would have rewritten itself was the one making the test fail. `failed` keeps meaning hard failures; every
+    # declared feed that contributed nothing is named here instead, with the state it is in and the reason.
+    _failed_feeds = {r['name']: r for r in failed_rows if r['kind'] == 'feed'}
+    _known_states = {r['name']: r for r in known_rows + refused_rows}
+    not_read_rows = []
+    for _name in published:
+        if _name in read_rows:
+            continue
+        if _name in _failed_feeds:
+            _r = dict(_failed_feeds[_name])
+        elif _name in _known_states:
+            _r = dict(_known_states[_name])
+            if _r.get('state') == REFUSED_KNOWN_STATE:
+                _r['state'] = 'refused'
+        else:
+            _r = {'name': _name, 'kind': 'feed', 'state': 'unread'}
+        _r['kind'] = 'feed'
+        # a desk in this list must say why it is here, never only that it is absent
+        if not str(_r.get('error') or '').strip():
+            _r['error'] = NOT_READ_REASONS.get(_r.get('state'), 'no row from this desk reached the strip')
+        not_read_rows.append(_r)
     return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
             'ok': _accounted,
             'failed': failed_rows,
+            # Owner 2026-12-09 (parent): one entry per declared feed that put nothing on the strip, each with the
+            # state it is in - stale, refused, empty, throttled, fetch, redirect - so ok:false always arrives with
+            # the desks that made it false, and a reader never has to add up counts to learn which they are.
+            'not_read': not_read_rows,
             'refused_known': refused_rows,
             'stale': stale_rows,
             'redirected': redirect_rows,

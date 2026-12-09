@@ -85,15 +85,21 @@ postponed key both end in the same two identity fields; the postponed key drops 
 
 ## Player statistics are two shapes, and the coverage ceiling is lineups, not statistics
 
-Owner 2026-12-08 (player-statistics lane).
-
 `player_stats/` holds two different jobs, and they are not interchangeable:
 
-* **`player_stats/index.json`** - every fixture in one document (8.3 MB at 243 fixtures). The audit and
-  full-refresh path, and what a server wants. It is published and it is not what the app reads.
-* **`player_stats/<slug>.json`** - one fixture per file, the index row plus its own `match_key`. This is what the
-  screen reads. The box is 1 GB of RAM with a 32-bit MediaTek: parsing 8.3 MB into objects costs several times
-  that in heap, and fetching it per match is both a stall and an OOM risk on a device where neither is affordable.
+* **`player_stats/index.json`** - every fixture in one document (8,351,063 bytes on 2026-12-09). The audit and
+  full-refresh path, and what a server wants. It is published, and no screen reads it.
+* **`player_stats/<slug>.json`** - one fixture per file, the index row plus its own `match_key`. This is the
+  per-match shape a 1 GB / 32-bit MediaTek would need if a screen asked for player numbers: parsing the index into
+  objects costs several times its size in heap, and fetching it per match is both a stall and an OOM risk.
+
+**No screen asks for either today, and this section said the opposite until it was measured.** `git grep -in
+'player.?stats'` over the app repository returns nothing on any of its 15 branches, and every feed file the
+launcher reads is booked by literal name in `FeedUrls.book(...)` - `match_stats.json`, `team_crests.json`,
+`match_center.json`, `sources.json`, `expected_lineups.json` - never a per-match path. The sentence that used to
+stand here, that `player_stats/<slug>.json` is what the screen reads, was not backed by the app source. The
+builder's schedule was stopped on 2026-12-09 for that reason and the published files stay where they are, so a
+reader that does want them later will find them at whatever state they were left in.
 
 **The slug is not a second rule.** `scripts/build_player_stats.py` imports `slug` from
 `scripts/build_match_details.py`, the function that already names every file under `lineups/`. A second

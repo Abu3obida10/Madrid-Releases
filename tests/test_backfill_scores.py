@@ -132,11 +132,30 @@ class PickGame(unittest.TestCase):
         self.assertIsNone(got)
         self.assertIn('equally well', why)
 
-    def test_a_game_in_another_competition_is_refused(self):
+    def test_same_teams_same_minute_other_competition_is_accepted(self):
+        """Owner 2026-12-09 02:23 Cairo (parent): two clubs at the same minute are the match, and a competition
+        label that disagrees is a naming difference between two sources. It is recorded on the row as
+        competition_differs instead of closing the fixture."""
         g = game('الأهلي', 'الزمالك', 2, 1, comp='دوري أبطال أوروبا')
+        got, why, ev = BF.pick_game(row(), [g], {})
+        self.assertIs(got, g, why)
+        self.assertTrue(ev['competition_differs'])
+
+    def test_different_teams_same_minute_is_refused(self):
+        """The veto that was removed is the competition one. Two other clubs at the same minute are not this
+        fixture, and that guard has not moved."""
+        g = game('بيراميدز', 'الإسماعيلي', 2, 1)
         got, why, _ = BF.pick_game(row(), [g], {})
         self.assertIsNone(got)
-        self.assertIn('plays in', why)
+
+    def test_same_teams_on_another_day_is_refused(self):
+        """Owner 2026-12-09 02:24 Cairo (parent): "نفس الفريقين في يوم مختلف → مرفوض". No two clubs play each other
+        twice in one day, so the day is identity exactly as strongly as the minute is, and this guard is written out
+        by name rather than left implicit in the widening rule it sits next to. Two sources naming different kickoff
+        times inside one Cairo day is one match; a different day is a different match."""
+        g = game('الأهلي', 'الزمالك', 2, 1, kick='2026-12-07T15:00:00+02:00')
+        got, why, _ = BF.pick_game(row(), [g], {})
+        self.assertIsNone(got)
 
     def test_a_latin_competition_name_is_not_a_contradiction(self):
         r = row(competition_ar='CAF Confederation Cup')

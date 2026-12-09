@@ -168,10 +168,45 @@ def script_of(s):
     return 'other'
 
 
+COMPETITION_ALIASES = os.path.join(ROOT, 'competition_aliases.json')
+_ALIASES = {}
+
+
+def competition_aliases(path=None):
+    """The pairs of competition labels that were read in a listing and found to be one competition.
+
+    Owner 2026-12-09 02:18 Cairo (parent): the centre names the English second tier دوري الدرجة الأولى الإنجليزي
+    and 365 calls it تشامبيونشيب. No string comparison bridges that, and comparing the two names as if one of them
+    must be wrong cost 57 fixtures their match in one cycle.
+    """
+    p = path or COMPETITION_ALIASES
+    if p in _ALIASES:
+        return _ALIASES[p]
+    try:
+        with open(p, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        doc = {}
+    pairs = set()
+    for r in doc.get('pairs') or []:
+        ours, theirs = str(r.get('ours') or '').strip(), str(r.get('theirs') or '').strip()
+        if ours and theirs:
+            pairs.add((ours, theirs))
+            pairs.add((theirs, ours))
+    _ALIASES[p] = pairs
+    return pairs
+
+
 def competition_agrees(ours, theirs):
     """(ok, note). A competition name is a second check on a name-matched game, but only when both names are
     in one script: the centre carries a few competitions in Latin ('CAF Confederation Cup') that 365 names in
-    Arabic, and that is a naming difference, not a contradiction."""
+    Arabic, and that is a naming difference, not a contradiction.
+
+    Owner 2026-12-09 02:18 Cairo (parent): a pair read in a listing is one competition under two names, and the
+    reading beats the string score. The verdict is recorded on the row either way - it is not a veto.
+    """
+    if (str(ours or '').strip(), str(theirs or '').strip()) in competition_aliases():
+        return True, 'competition alias (both labels were read in the listing)'
     if script_of(ours) != script_of(theirs) or script_of(ours) == 'other':
         return True, 'competition unverified (names in different scripts)'
     s = team_sim(ours, theirs)
@@ -654,12 +689,14 @@ def pick_game(row, games, crosswalk):
     g, decision = fixture_match.pick(row, games)
     if not g:
         return None, decision.get('reason') or decision.get('state') or 'not this fixture', None
+    # Owner 2026-12-09 02:18 Cairo (parent): two clubs and the same minute is the match. A competition label is
+    # supporting evidence, never a veto: no two clubs play each other twice in the same minute in two competitions,
+    # and a label that disagrees is a naming difference between two sources until it is proven otherwise. The
+    # verdict is recorded on the row so the disagreement stays visible instead of silently closing the fixture.
     ok_comp, comp_note = competition_agrees(row.get('competition_ar'), g.get('competitionDisplayName'))
-    if not ok_comp:
-        return None, ('the game at that kickoff plays in %r, which is not %r'
-                      % ((g.get('competitionDisplayName') or ''), row.get('competition_ar'))), None
     ev = {'how': decision.get('matched_by'), 'score': decision.get('score'),
           'orientation': decision.get('orientation'), 'competition': comp_note,
+          'competition_differs': (not ok_comp),
           'comp': decision.get('comp'), 'comp_unknown': decision.get('comp_unknown'),
           'kickoff_delta_minutes': decision.get('kickoff_delta_minutes'),
           'names': [(g.get('homeCompetitor') or {}).get('name'), (g.get('awayCompetitor') or {}).get('name')]}

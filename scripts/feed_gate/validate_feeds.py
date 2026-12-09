@@ -182,6 +182,12 @@ SPECS = {
         # السبب الجذري." Two rows were published 0-1 and 1-1 while the centre had 2-1 and 3-2, and nothing in the
         # gate compared the two files, so the wrong score passed everything. The centre carries the corrections.
         "score_vs_centre": True,
+        # Owner 2026-12-09 (parent 15:59): "ده مش تأخير، ده إعلان غلط عن علم." A row whose own confidence block says
+        # the score is disputed, published as FT with that score, is the lane shipping a number it has already told us
+        # not to trust - Aston Villa v PSG on 2026-12-09 carried 3-2 that way against a 1-1 the club's own report
+        # confirms. Same age rule as the rest: live now stops a publish, history is reported.
+        "disputed_score_path": "confidence.score",
+        "disputed_score_values": ("disputed",),
         "clock_field": "minute",
         "max_age_min": 120,     # a mirror: the repo copy runs up to an hour behind the worker
         # Exempt from stamp_ahead (parent 2026-12-07): generated_utc is deliberately the lane's own generation
@@ -609,6 +615,7 @@ REPORTING_CHECKS = frozenset({
     "finished_but_not_over",
     # Same owner decision, for the score: severity per row comes from the row's age (see check_live_score_vs_centre).
     "live_score_not_centre_score", "live_score_not_compared", "live_score_centre_unverified",
+    "disputed_score_published",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -3045,6 +3052,43 @@ def check_live_score_vs_centre(res, rows, spec, ctx=None):
                   ["%s (%s)" % (k, unverified[k]) for k in list(unverified)[:50]], blocking=False)
 
 
+def check_disputed_score_published(res, rows, spec, ctx=None):
+    """A row published as finished with a score the row itself marks disputed.
+
+    Owner 2026-12-09 (parent 15:59): "ده مش تأخير، ده إعلان غلط عن علم." The lane writes `confidence.score` about
+    the score it is publishing; a row that says `disputed` and carries the score anyway has told the reader the number
+    cannot be trusted and shipped it in the same breath. The row is named, and the age rule decides the severity: a
+    row live now stops a publish, one from days ago is reported.
+
+    Only rows in the spec's `finished_status` are named - a live row's disputed score is a different question with a
+    different owner (the live lane is still reading it), and it is counted in the metrics without being named so the
+    wider number stays visible instead of being folded into this one.
+    """
+    path = spec.get("disputed_score_path")
+    values = {str(v).lower() for v in (spec.get("disputed_score_values") or ())}
+    if not path or not values:
+        return
+    finished = str(spec.get("finished_status") or "").upper()
+    disputed = [(str(k), r) for k, r in rows if str(field_value(r, path) or "").strip().lower() in values]
+    hits = [k for k, r in disputed if str(r.get("status") or "").upper() == finished]
+    file_time = file_time_of(ctx)
+    live, history, no_age = split_by_age(hits, rows, spec, file_time)
+    res["metrics"]["disputed_score_published"] = {"count": len(hits), "live": len(live),
+                                                  "history": len(history), "no_age": len(no_age),
+                                                  "any_status": len(disputed)}
+    if live:
+        add_error(res, "disputed_score_published", len(live),
+                  "%d row(s) live now are published as %s with a score their own confidence marks disputed: %s"
+                  % (len(live), finished, ", ".join(live[:6])), live[:50], blocking=True)
+    older = history + no_age
+    if older:
+        add_error(res, "disputed_score_published", len(older),
+                  "%d row(s) are published as %s with a score their own confidence marks disputed, all older than "
+                  "%sh (reported, not blocking): %s"
+                  % (len(older), finished, spec.get("live_window_hours") or 6, ", ".join(older[:6])),
+                  older[:50], blocking=False)
+
+
 def validate_file(name, path, spec, ctx):
     res = {"file": name, "status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
            "fields": {}, "metrics": {}, "errors": [], "warnings": []}
@@ -3225,6 +3269,8 @@ def validate_file(name, path, spec, ctx):
         if spec.get("score_vs_centre"):
             ctx["centre_by_key"] = centre_by_key(path)
             check_live_score_vs_centre(res, rows, spec, ctx)
+        if spec.get("disputed_score_path"):
+            check_disputed_score_published(res, rows, spec, ctx)
         res["clock_field"] = spec.get("clock_field") or "minute"
 
     check_text_hygiene(res, rows, spec)

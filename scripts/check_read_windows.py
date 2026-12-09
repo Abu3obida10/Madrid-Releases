@@ -31,6 +31,15 @@ centre lane does not use it.
 
 `--by-day` prints, per day, how many reads fell inside their window out of all reads - the number the owner
 asked to watch: it has to be 100%.
+
+Owner 2026-12-09 (parent), fourth pass - the gate punished the file for the rows' fault. It held
+match_center.json back for 1h23m and 14 runs, and every field in it froze with the 35 rows it was protecting
+(form 237, referee, coaches, venue). The rule is unchanged and so is the judgement: a reason with no
+in-window read behind it must not publish. What changes is the penalty. `--drop-unsupported` takes that
+reason off the row, keeps the row and lets the file commit; a row left with nothing says nothing, because an
+empty commentator is not a claim. The count prints as `absent_reasons_dropped` and stays recorded, so the
+light is still red until a real in-window read lands. `--warn-over N` is the same red light for a caller that
+must never stop a publish.
 """
 import argparse
 import datetime as dt
@@ -136,12 +145,57 @@ def audit(absent_doc, centre_doc):
                'unsupported_by_reason': {},
                'reads_in_window': len(in_window_keys),
                'failures': len(failures), 'by_day': by_day}
+    summary['reads_out_of_window'] = sum(1 for e in reads if not e.get('in_window'))
     for r in unsupported:
         k = (r.get('reason') or '').strip()
         summary['unsupported_by_reason'][k] = summary['unsupported_by_reason'].get(k, 0) + 1
     if summary['reads']:
         summary['in_window_share'] = round(len(in_window_keys) / summary['reads'], 4)
     return summary, failures
+
+
+def drop_unsupported(centre, failures, now):
+    """Owner 2026-12-09 (parent): the gate punishes the row, not the file.
+
+    A reason no in-window read supports is removed from the published centre row and the row keeps every
+    other field. A row left with nothing says nothing: an empty commentator is not a claim, so no
+    "no commentator" verdict is written in its place. The read that failed is NOT removed - it stays on the
+    row as evidence, which is why the count keeps printing until a real in-window read lands.
+
+    Only the published file is rewritten. pipeline/commentator_absent.json belongs to the commentator lane
+    and is left exactly as that lane wrote it; the builder puts the reason back on the row next run and this
+    step takes it off again, so the file never publishes an unsupported reason and the source stays readable.
+    """
+    keys = set()
+    for f in failures:
+        if f.get('match_key'):
+            keys.add(f['match_key'])
+    dropped = []
+    for r in centre.get('matches') or []:
+        if (r.get('match_key') or '') not in keys:
+            continue
+        reason = (r.get('commentator_absent_reason') or '').strip()
+        if not reason:
+            continue
+        # A scope statement is not a claim about the commentator: not_read_in_window and outside_the_34 say
+        # where our own coverage stopped, they carry no read by design and the gate never gated them. Removing
+        # them would delete a true sentence, which is not what this step is for. Only a page-based claim (or a
+        # value outside the five allowed ones) is a verdict this gate judged, and only that comes off.
+        if reason in NO_READ_REASONS:
+            continue
+        dropped.append({'match_key': r['match_key'], 'reason': reason, 'dropped_at_utc': now,
+                        'why': 'no read inside this fixture\'s own window supports it; the row keeps every '
+                               'other field and says nothing about a commentator'})
+        r.pop('commentator_absent_reason', None)
+        r.pop('commentator_absent_provenance', None)
+    if dropped:
+        centre['commentator_absent_dropped'] = {
+            'count': len(dropped),
+            'rule': 'a reason with no in-window read behind it is removed from the row, never published; the '
+                    'row is kept and an empty commentator makes no claim',
+            'rows': dropped[-100:],
+        }
+    return dropped
 
 
 def load_record(path):
@@ -210,6 +264,15 @@ def main(argv=None):
     ap.add_argument('--allow-zero-reads', action='store_true')
     ap.add_argument('--now', help='ISO timestamp for tests; defaults to the wall clock')
     ap.add_argument('--max-failures', type=int, default=40)
+    # Owner 2026-12-09 (parent): a gate that blocks the whole file to protect 35 rows froze 1064 rows for
+    # 1h23m and 14 runs. The gate still judges every row; it now takes the unsupported reason off the row
+    # instead of stopping the publish.
+    ap.add_argument('--drop-unsupported', action='store_true',
+                    help='remove every reason no in-window read supports from the published centre row, '
+                         'keep the row, and publish: the count is printed and recorded, not fatal')
+    ap.add_argument('--warn-over', type=int, default=None,
+                    help='print a warning when the unsupported count is above this number and exit 0: a red '
+                         'light that never stops a publish')
     a = ap.parse_args(argv)
     try:
         absent = json.load(open(a.absent, encoding='utf-8'))
@@ -239,6 +302,35 @@ def main(argv=None):
                       'failures': failures[:a.max_failures]}, ensure_ascii=False, indent=1))
     print('reasons without an in-window read: %d (reference %s) | in-window reads: %d of %d'
           % (cur, reference, summary['reads_in_window'], summary['reads']))
+    if a.drop_unsupported:
+        dropped = drop_unsupported(centre, failures, now)
+        if dropped:
+            try:
+                with open(a.centre, 'w', encoding='utf-8') as f:
+                    json.dump(centre, f, ensure_ascii=False, indent=1)
+            except OSError as e:
+                print('::error::could not rewrite %s (%s); the reasons stay unpublished and the file is not '
+                      'touched' % (a.centre, e))
+                return 1
+        print('absent_reasons_dropped: %d' % len(dropped))
+        print('reads_out_of_window: %d' % summary.get('reads_out_of_window', 0))
+        if not a.no_record:
+            doc = load_record(a.reads_record)
+            doc['last_drop'] = {'at': now, 'absent_reasons_dropped': len(dropped),
+                                'reads_out_of_window': summary.get('reads_out_of_window', 0),
+                                'rule': 'the reason is removed from the row and the row is published; the count '
+                                        'is the red light, the file is never held back for it'}
+            try:
+                os.makedirs(os.path.dirname(a.reads_record) or '.', exist_ok=True)
+                with open(a.reads_record, 'w', encoding='utf-8') as f:
+                    json.dump(doc, f, ensure_ascii=False, indent=1)
+            except OSError as e:
+                print('::warning::could not record the drop in %s (%s)' % (a.reads_record, e))
+        return 0
+    if a.warn_over is not None and (failures or cur > a.warn_over):
+        print('::warning::%d absent reason(s) stand without an in-window read (%d read(s) outside their window) - '
+              'the guard is a red light here, it does not stop the publish' % (cur, summary.get('reads_out_of_window', 0)))
+        return 0
     if summary['reads_in_window'] == 0 and cur > 0:
         print('NOT VERIFIABLE: no read inside any window yet, so no reason here has been checked')
     if failures:

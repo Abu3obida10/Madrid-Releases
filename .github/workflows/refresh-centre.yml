@@ -115,7 +115,11 @@ jobs:
             # --allow-zero-reads: the centre has to keep publishing while no window has been read yet, and the
             # flag expires on 2026-12-10T20:30+02:00 - after that the gate exits 2 and a read inside a window is
             # required. The guards lane runs the same script with no flag, so the red light stays visible.
-            python3 scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json --by-day --allow-zero-reads
+            # Owner 2026-12-09 (parent): this line held the whole file back - 1h23m, 14 runs, and every field
+            # in match_center.json froze with the 35 rows it was judging. The judgement stands: a reason with no
+            # in-window read behind it does not publish. The penalty changed: it comes off the row, the row keeps
+            # everything else, and the file commits. The count prints as `absent_reasons_dropped` every run.
+            python3 scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json --by-day --allow-zero-reads --drop-unsupported
             # Owner 2026-12-07: the app reads channel_ar / channel_alt / channel_others and never broadcasts[],
             # so a row whose channel lives under the wrong key, or whose channel_ar is empty while the match has
             # a channel, fails here and nothing is committed.

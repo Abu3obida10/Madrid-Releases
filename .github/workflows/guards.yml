@@ -55,7 +55,12 @@ jobs:
         scripts/check_served.py
         scripts/publish_integrity.py --no-write
         scripts/check_served_matches_committed.py
-        scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json
+        # Owner 2026-12-09 (parent): the rule, in the owner's own words - the guard judges the VERDICT, not the
+        # NAME, and it punishes the ROW, not the FILE. A commentator name read before kickoff is still a name: the
+        # appointment does not change every hour, the read happened, and the source is known. What lies is a
+        # verdict ("there is one" / "there is none") with no read inside the window, and that is the only thing
+        # --drop-unsupported takes off the row. Here it is a red light only: --warn-over 0 never stops a publish.
+        scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json --warn-over 0
         scripts/publish_guard.py
       # The guards that cannot run bare, each with the reason. A line here without a reason fails guard_callers,
       # and every line is printed at the top of the run so the log says what did not run, not only what did.

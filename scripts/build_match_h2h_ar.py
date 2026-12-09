@@ -253,49 +253,75 @@ def _shares_identity(a, b):
 
 
 def apply_league_identity(fixtures, leagues, tables):
-    """Name the competition from the clubs on the row, for the rows the name map cannot settle.
+    """Name the competition from the clubs on the row, never from the Latin label.
 
     The row's Latin name only says which league is being talked about; it never names the competition -
-    "Premier League" is England and Egypt both. The name on the row is written only when both clubs sit in
-    that competition's own standings table, and a row whose published name shares no identity with that
-    competition is corrected and says what it was. A cup keeps its own name: a cup's clubs sit in their
-    league's table, so the league id under a cup match is the club's league, not the match's competition.
+    "Premier League" is England and Egypt both. Three things follow, and each is decided by where the two
+    clubs sit, not by what the name looks like:
+
+    * a row with no name is named when both clubs sit in one competition's own standings table;
+    * a row whose published name shares no identity with that competition, and whose Latin name is carried
+      by more than one league, loses the name: "الدوري الإيطالي" on a Brazilian Serie A row is a lie on the
+      screen, and no name is not a lie. The row keeps what it was and why in `league_ar_dropped`;
+    * a row whose Latin name is carried by one league only keeps its name. A friendly, a cup or a youth tie
+      between two clubs of one league is expected to sit under that league's table, so a club-table
+      disagreement there says nothing about the name.
     """
     by_latin = {}
+    ids_by_latin = {}
     for e in leagues.values():
+        latin = _fold(e.get('latin'))
+        ids_by_latin[latin] = ids_by_latin.get(latin, 0) + 1
         comp = e.get('comp')
         if comp and not _is_cup(comp):
-            by_latin.setdefault(_fold(e['latin']), set()).add(comp)
+            by_latin.setdefault(latin, set()).add(comp)
 
-    filled = corrected = kept = ambiguous = 0
+    filled = corrected = kept = ambiguous = dropped = 0
     for f in fixtures:
         for m in f.get('matches') or []:
-            comps = by_latin.get(_fold(m.get('league_latin'))) or set()
-            if not comps:
-                continue
             h, a = _fold(m.get('home_ar')), _fold(m.get('away_ar'))
             if not h or not a:
                 continue
-            hits = [c for c in comps
-                    if h in (tables.get(c) or set()) and a in (tables.get(c) or set())]
+            latin = _fold(m.get('league_latin'))
+            proven = [c for c in tables
+                      if not _is_cup(c) and h in tables[c] and a in tables[c]]
+            published = m.get('league_ar')
+            if published:
+                if len(proven) != 1 or _shares_identity(published, proven[0]):
+                    kept += 1
+                    continue
+                proof = '%s and %s sit in the %s table' % (m.get('home_ar'), m.get('away_ar'), proven[0])
+                shared = ids_by_latin.get(latin, 0)
+                if proven[0] in (by_latin.get(latin) or set()):
+                    # the Latin name is this league's name too, so the row can be named, not just unnamed
+                    m['league_ar_evidence'] = 'was %s; %s' % (published, proof)
+                    m['league_ar'] = proven[0]
+                    m['league_ar_source'] = 'clubs_in_league_corrected'
+                    corrected += 1
+                elif shared > 1:
+                    m['league_ar'] = None
+                    m['league_ar_source'] = 'dropped_shared_latin_name'
+                    m['league_ar_dropped'] = {
+                        'was': published,
+                        'reason': 'the Latin name %r is carried by %d leagues, and %s'
+                                  % (m.get('league_latin'), shared, proof),
+                        'clubs': [m.get('home_ar'), m.get('away_ar')],
+                        'competition': proven[0],
+                    }
+                    dropped += 1
+                else:
+                    kept += 1
+                continue
+            hits = [c for c in (by_latin.get(latin) or set()) if c in proven]
             if len(hits) != 1:
                 ambiguous += len(hits) > 1
                 continue
-            comp = hits[0]
-            proof = '%s and %s sit in the %s table' % (m.get('home_ar'), m.get('away_ar'), comp)
-            if not m.get('league_ar'):
-                m['league_ar'] = comp
-                m['league_ar_source'] = 'clubs_in_league'
-                m['league_ar_evidence'] = proof
-                filled += 1
-            elif not _shares_identity(m['league_ar'], comp):
-                m['league_ar_evidence'] = 'was %s; %s' % (m['league_ar'], proof)
-                m['league_ar'] = comp
-                m['league_ar_source'] = 'clubs_in_league_corrected'
-                corrected += 1
-            else:
-                kept += 1
-    return filled, corrected, kept, ambiguous
+            m['league_ar'] = hits[0]
+            m['league_ar_source'] = 'clubs_in_league'
+            m['league_ar_evidence'] = '%s and %s sit in the %s table' % (
+                m.get('home_ar'), m.get('away_ar'), hits[0])
+            filled += 1
+    return filled, corrected, kept, ambiguous, dropped
 
 
 def main():
@@ -305,13 +331,18 @@ def main():
     rows_before = sum(len(f.get('matches') or []) for f in fixtures)
     had_ar = sum(1 for f in fixtures for m in (f.get('matches') or []) if m.get('league_ar'))
 
-    filled = unmapped = kept = 0
+    filled = unmapped = kept = dropped_kept = 0
     missing = set()
     for f in fixtures:
         for m in f.get('matches') or []:
             latin = m.get('league_latin')
             if m.get('league_ar'):
                 kept += 1
+                continue
+            if m.get('league_ar_dropped'):
+                # this row lost its name to evidence, and the map is the name that lost: naming it again
+                # every cycle would be the same wrong name, dropped again, on every run
+                dropped_kept += 1
                 continue
             ar = MAP.get(latin)
             if ar:
@@ -328,9 +359,10 @@ def main():
     derived = derive_from_teams(fixtures)
 
     leagues, tables = load_league_identity()
-    from_clubs = corrected = kept_by_clubs = ambiguous = 0
+    from_clubs = corrected = kept_by_clubs = ambiguous = dropped = 0
     if leagues:
-        from_clubs, corrected, kept_by_clubs, ambiguous = apply_league_identity(fixtures, leagues, tables)
+        from_clubs, corrected, kept_by_clubs, ambiguous, dropped = apply_league_identity(
+            fixtures, leagues, tables)
     else:
         print('league identity: no match_details/ or competition_standings.json in the tree - the name map is all this pass can do')
 
@@ -338,20 +370,25 @@ def main():
     if rows_after != rows_before:
         sys.exit('refusing: %d rows became %d' % (rows_before, rows_after))
     total_ar = sum(1 for f in fixtures for m in (f.get('matches') or []) if m.get('league_ar'))
-    if total_ar < had_ar:
-        sys.exit('refusing: league_ar on %d rows over the published %d' % (total_ar, had_ar))
+    # a name may only be lost when the row says which name it lost and why: no silent loss, and no loss
+    # that the counters cannot account for
+    if had_ar - dropped + filled + derived + from_clubs != total_ar:
+        sys.exit('refusing: %d names before, %d after, %d dropped, %d new - the counters do not add up'
+                 % (had_ar, total_ar, dropped, filled + derived + from_clubs))
 
     doc['h2h_league_ar'] = {'mapped': len(MAP), 'ambiguous': len(AMBIGUOUS),
                             'rows_with_ar': total_ar, 'rows': rows_after,
                             'leagues_mapped': sum(1 for e in leagues.values() if e.get('comp')),
                             'from_clubs': from_clubs, 'corrected': corrected,
-                            'ambiguous_clubs': ambiguous}
+                            'ambiguous_clubs': ambiguous, 'dropped_shared_latin_name': dropped}
     still = {m.get('league_latin') for f in fixtures for m in (f.get('matches') or [])
              if m.get('league_latin') and not m.get('league_ar') and m.get('league_latin') not in AMBIGUOUS}
     unmapped = sum(1 for f in fixtures for m in (f.get('matches') or [])
                    if m.get('league_latin') and not m.get('league_ar'))
-    print('rows %d, league_ar %d (filled %d, kept %d, from teams %d, from clubs %d, corrected %d), unmapped %d'
-          % (rows_after, total_ar, filled, kept, derived, from_clubs, corrected, unmapped))
+    print('rows %d, league_ar %d (filled %d, kept %d, from teams %d, from clubs %d, corrected %d, '
+          'dropped %d, dropped_kept %d), unmapped %d'
+          % (rows_after, total_ar, filled, kept, derived, from_clubs, corrected, dropped, dropped_kept,
+             unmapped))
     if still:
         print('source names with no Arabic and not on the ambiguous list: %s' % ', '.join(sorted(still)))
     if not write:

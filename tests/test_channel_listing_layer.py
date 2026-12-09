@@ -257,6 +257,24 @@ class Apply(unittest.TestCase):
 
 class BuildLayer(unittest.TestCase):
 
+    def test_the_competition_gate_is_published_with_the_layer(self):
+        """The layer is one of the two lanes that pass the registry, so this is where the gate actually runs. Its
+        counts travel with the layer, and a zero here would be the fact that nothing was compared."""
+        matches = [fixture('k1', 'فينيسيا', 'ساسولو', kick=KICK)]
+        rows = cl.parse(page(), page_url='https://example/tv-guide', read_at='2026-12-07T01:05:00Z')
+        _layer, stats = cl.build_layer(rows, matches)
+        gate = stats['competition_gate']
+        self.assertEqual(sorted(gate), ['differs', 'evaluated', 'no_label', 'one_side_differs',
+                                        'one_side_evaluated', 'one_side_unverified', 'unverified'])
+        self.assertGreater(gate['evaluated'], 0)
+
+    def test_the_gate_counters_start_from_zero_on_every_build(self):
+        matches = [fixture('k1', 'فينيسيا', 'ساسولو', kick=KICK)]
+        rows = cl.parse(page(), page_url='https://example/tv-guide', read_at='2026-12-07T01:05:00Z')
+        cl.build_layer(rows, matches)
+        _layer, stats = cl.build_layer(rows, matches)
+        self.assertEqual(stats['competition_gate']['evaluated'], 1)
+
     def test_layer_rows_carry_url_and_read_time(self):
         matches = [fixture('k1', 'فينيسيا', 'ساسولو', kick=KICK)]
         rows = cl.parse(page(), page_url='https://example/tv-guide', read_at='2026-12-07T01:05:00Z')

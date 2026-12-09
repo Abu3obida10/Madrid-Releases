@@ -492,6 +492,9 @@ def coverage_block(rows, matches, layer_rows, hours=COVERAGE_HOURS):
 def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLERANCE_MIN):
     """{layer, stats}: one layer row per confidently mapped match, one dropped entry per unmapped row."""
     layer_rows, dropped = [], []
+    # The competition gate runs only when the registry is supplied, and map_row always supplies it: counting every
+    # evaluation is what says whether the gate is asleep or working (owner 2026-12-09). A published zero is a fact.
+    fixture_match.reset_gate_stats()
     football = [r for r in rows if r.get('sport') == 'football']
     for r in football:
         kick = row_kickoff(r, site_offset)
@@ -527,7 +530,8 @@ def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLER
              'rows_with_channel': sum(1 for r in football if r['channels']),
              'mapped': len(layer_rows),
              'mapped_with_channel': sum(1 for r in layer_rows if r.get('channel')),
-             'dropped': len(dropped)}
+             'dropped': len(dropped),
+             'competition_gate': fixture_match.gate_stats()}
     layer = {'schema': 1, 'source': SOURCE_NAME, 'url': SOURCE_URL,
              'site_utc_offset': site_offset, 'kick_tolerance_min': tolerance,
              'read_at': rows[0]['read_at'] if rows else None,

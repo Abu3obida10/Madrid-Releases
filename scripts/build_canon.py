@@ -22,6 +22,7 @@ import hashlib
 import difflib, json, os, re, sys, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import club_alias_365  # noqa: E402  (documented spellings: evidence confirms, similarity only proposes)
 import match_identity  # noqa: E402
 
 MC = '/downloads/match_channels.json'
@@ -65,6 +66,34 @@ def sim(a, b):
     if a in b or b in a:
         return 1.0
     return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+def alias_refusal(name, target):
+    """Why this name must not be taught as an alias of `target`, or None when it may be.
+
+    Owner 2026-12-09: a national-team name is not a club, and the table is keyed on the name plus its scope, so a
+    name whose kind or age group is not a club's is refused instead of taught. The refusal is returned with its
+    scope and the documented id, so the counter moves the day a builder proposes one.
+    """
+    entity, age_group = club_alias_365.scope_of(name)
+    documented = club_alias_365.entry(name)
+    if entity != 'club':
+        reason = ('national_team_under_%s' % age_group.split('-')[-1]) if age_group else 'not_a_club'
+    elif documented.get('team_id') and documented['team_id'] != target:
+        reason = 'documented_other_club'
+    else:
+        return None
+    return {'name': name, 'target': target, 'reason': reason,
+            'scope': {'entity': entity, 'age_group': age_group},
+            'documented_team_id': documented.get('team_id')}
+
+
+def alias_refused_doc(refused):
+    """{count, by_reason, first}: the refusal as it is published, counted by the reason the code produces."""
+    by_reason = {}
+    for r in refused:
+        by_reason[r['reason']] = by_reason.get(r['reason'], 0) + 1
+    return {'count': len(refused), 'by_reason': by_reason, 'first': refused[:10]}
 
 
 def apply_alias_additions(teams):
@@ -217,6 +246,7 @@ def main():
         mc_by_ko.setdefault(ko(m), []).append(m)
     mc_canon = {canon_of(m.get('kickoff_utc'), *mc_ids(m)) for m in mc['matches']}
     learned = 0
+    alias_refused = []
     for m in ce:
         if canon_of(m.get('kickoff_utc'), *ce_ids(m)) in mc_canon:
             continue
@@ -238,6 +268,13 @@ def main():
                 placeholder_skipped.append(ar)
                 continue
             if ar and target and alias.get(norm(ar)) != target:
+                # Owner 2026-12-09: similarity is a proposal, evidence is confirmation, and a national-team name is
+                # not a club. The row stays - this lane records, it does not close - and the refusal is written with
+                # its scope, so the count moves the day something goes wrong.
+                refusal = alias_refusal(ar, target)
+                if refusal:
+                    alias_refused.append(refusal)
+                    continue
                 alias[norm(ar)] = target
                 rec = teams.setdefault(target, {'cid': target, 'names_ar': [], 'names_latin': [],
                                                 'fotmob_ids': [], 'source': 'aligned from match_center'})
@@ -245,6 +282,12 @@ def main():
                     rec['names_ar'].append(ar)
                 learned += 1
     print('learned %d team alias(es) by aligning on kickoff + name' % learned)
+    refused_doc = alias_refused_doc(alias_refused)
+    print('alias_refused %d (%s)' % (refused_doc['count'],
+                                     ', '.join('%s=%d' % kv for kv in sorted(refused_doc['by_reason'].items()))
+                                     or 'none'))
+    for r in alias_refused[:6]:
+        print('   refused %s -> %s: %s' % (r['name'], r['target'], r['reason']))
 
     # pass 2: stamp canon
     got = 0
@@ -371,7 +414,8 @@ def main():
                            'Patched 2026-12-06 01:41Z from canon_patch v2: placeholder cids merged into the real ys '
                            'cid, and 14 shared Arabic names marked so name-only resolution refuses them. The row own '
                            'canon is the identity; the name index is only a fallback.',
-                   'teams': sorted(teams.values(), key=lambda r: r['cid'])}
+                   'teams': sorted(teams.values(), key=lambda r: r['cid']),
+                   'alias_refused': refused_doc}
         # owner 2026-12-06 04:14Z: the stamp describes the CONTENT. generated_at moves with the content,
         # and content_sha256 says what that content is, so a stale copy cannot read as a fresh one.
         _body = json.dumps({k: v for k, v in doc.items() if k not in ('generated_at', 'content_sha256')},

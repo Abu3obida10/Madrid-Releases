@@ -660,6 +660,9 @@ def main():
     if limit:
         rows = rows[:limit]
 
+    # The gate counters are published with the run: a zero here says the gate was never asked, not that it agreed
+    # (owner 2026-12-09).
+    fixture_match.reset_gate_stats()
     fresh = resolve_all(rows, refresh, workers)
     out = dict(prev)
     for mk, res in fresh.items():
@@ -672,7 +675,8 @@ def main():
         states[v.get('state')] = states.get(v.get('state'), 0) + 1
     counts = {'fixtures': len(out),
               'resolved': states.get('resolved', 0),
-              'unresolved': len(out) - states.get('resolved', 0)}
+              'unresolved': len(out) - states.get('resolved', 0),
+              'competition_gate': fixture_match.gate_stats()}
     doc = {'schema': 'fixture-365-ids/1',
            'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
            'note': ('The 365 game id for every centre fixture that has no FotMob match id, or the state that '

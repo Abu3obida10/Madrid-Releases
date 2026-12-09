@@ -22,6 +22,20 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.absp
 PATH = os.path.join(ROOT, 'data', 'club_aliases_365.json')
 
 _LOADED = None
+AGE_GROUP = re.compile(r'تحت\s*(\d+)')
+
+
+def scope_of(name):
+    """(entity, age_group) read off the name: a club unless the name says it is a national team.
+
+    The scope lives on the learning path, not on the documented table: every documented pair today is a club, and
+    the names that need a scope are the ones a builder learns («إيطاليا تحت 17»). A scope derived only from the
+    table would let those straight through.
+    """
+    m = AGE_GROUP.search(str(name or ''))
+    if m:
+        return 'national-team', 'under-%s' % m.group(1)
+    return 'club', None
 
 
 def norm(s):
@@ -55,6 +69,12 @@ def load(path=None):
         elif not [e for e in (p.get('evidence') or []) if e.get('kickoff_utc') and e.get('c365_id')]:
             why = 'no fixture in the evidence: a pair without a kickoff that shows both spellings is a guess'
         else:
+            entity, age = scope_of(ours)
+            entity2, age2 = scope_of(theirs)
+            if (entity, age) != (entity2, age2):
+                why = ('the two spellings name different kinds of entity (%s/%s vs %s/%s)'
+                       % (entity, age, entity2, age2))
+        if not why:
             for name, other, key in ((ours, theirs, 'ours'), (theirs, ours, 'c365')):
                 seen = index.get(norm(name))
                 if seen and seen['other'] != norm(other):
@@ -67,9 +87,12 @@ def load(path=None):
         if why:
             refused.append({'ours': ours, 'c365': theirs, 'reason': why})
             continue
-        kept.append(p)
-        index[norm(ours)] = {'other': norm(theirs), 'name': theirs, 'team_id': p.get('team_id'), 'side': 'ours'}
-        index[norm(theirs)] = {'other': norm(ours), 'name': ours, 'team_id': p.get('team_id'), 'side': 'c365'}
+        entity, age = scope_of(ours)
+        kept.append(dict(p, scope={'entity': entity, 'age_group': age}))
+        index[norm(ours)] = {'other': norm(theirs), 'name': theirs, 'team_id': p.get('team_id'), 'side': 'ours',
+                             'entity': entity, 'age_group': age}
+        index[norm(theirs)] = {'other': norm(ours), 'name': ours, 'team_id': p.get('team_id'), 'side': 'c365',
+                               'entity': entity, 'age_group': age}
     return {'pairs': kept, 'refused': refused, 'map': index, 'generated_at': doc.get('generated_at')}
 
 
@@ -80,14 +103,31 @@ def _table():
     return _LOADED
 
 
+def entry(name):
+    """The documented entry for a name - {other, name, team_id, entity, age_group} - or {} when there is none."""
+    return _table()['map'].get(norm(name)) or {}
+
+
+def alias_of(name):
+    """The documented counterpart of a name, or None. The table is keyed on the name AND its scope."""
+    return entry(name).get('other')
+
+
 def documented(a):
     """The counterpart spelling for a documented club name, or None."""
-    return (_table()['map'].get(norm(a)) or {}).get('other')
+    return alias_of(a)
 
 
 def same_club(a, b):
-    """True only when the table documents these two spellings as one club. Similarity is not consulted."""
+    """True only when the table documents these two spellings as one entity of the same kind and age group.
+
+    Similarity is not consulted, and a scope that does not match is not a match: «إيطاليا» never resolves to
+    «إيطاليا تحت 17» even if a table ever held both.
+    """
     na, nb = norm(a), norm(b)
     if not na or not nb or na == nb:
         return False
-    return documented(na) == nb
+    ra, rb = _table()['map'].get(na), _table()['map'].get(nb)
+    if not ra or not rb or ra['other'] != nb:
+        return False
+    return (ra.get('entity'), ra.get('age_group')) == (rb.get('entity'), rb.get('age_group'))

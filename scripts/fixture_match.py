@@ -230,7 +230,8 @@ def competitions_agree(ours, theirs, index):
 # only run when the caller supplies the registry, and this lane does not, so they are dormant here - which is exactly
 # why every evaluation is counted: a published zero says the gate is asleep, not that it is working, and the first
 # non-zero says a lane started passing the registry.
-GATE_STATS = {'evaluated': 0, 'differs': 0, 'one_side_evaluated': 0, 'one_side_differs': 0}
+GATE_STATS = {'evaluated': 0, 'differs': 0, 'unverified': 0, 'no_label': 0,
+              'one_side_evaluated': 0, 'one_side_differs': 0, 'one_side_unverified': 0}
 
 
 def reset_gate_stats():
@@ -475,6 +476,9 @@ def pick(row, games, index=None):
         if not ours:
             # No label on the row is not a disagreement: there is nothing to compare, and refusing would drop a
             # fixture the row simply never carried a competition for.
+            # A row with no label is not an evaluation and not a disagreement: nothing was compared. It is counted
+            # on its own so "no label" can never be read as "agreed" (owner 2026-12-09).
+            GATE_STATS['no_label'] += 1
             decision['competition_unverified'] = 'the row carries no competition label'
             return game, decision
         agree, reason, note = competitions_agree(ours, theirs, index)
@@ -489,6 +493,7 @@ def pick(row, games, index=None):
             decision['competition_differs'] = {'ours': ours, 'theirs': theirs, 'reason': reason}
             return game, decision
         if note == 'unverified':
+            GATE_STATS['unverified'] += 1
             decision['competition_unverified'] = reason
         if note == 'label_resolved':
             decision['competition_label_resolved'] = {'ours': ours, 'theirs': theirs}
@@ -570,6 +575,7 @@ def pick(row, games, index=None):
                                                    'theirs': best['game'].get('competitionDisplayName'),
                                                    'reason': reason}
             elif note == 'unverified':
+                GATE_STATS['one_side_unverified'] += 1
                 decision['competition_unverified'] = reason
         return best['game'], decision
     if len(one) > 1:

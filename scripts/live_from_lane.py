@@ -18,6 +18,7 @@ read the lane went green. scripts/mirror_exit.py owns what each code means for t
 import argparse, datetime as dt, io, json, os, re, sys, time, urllib.request
 
 from feed_stamp import save_feed
+import lane_guard
 from live_identity import rekey_rows, row_canon, row_ids, row_key
 import resolve_channel_ids as R
 
@@ -97,7 +98,7 @@ def stamp_served(lane, now=None, state=None):
 # The lane's own build stamp is a marker, not content: a poll that produced the same rows is not a change to the
 # file, and treating it as one is what made an idle lane commit every five minutes. The rows are the body.
 LANE_MARKER_FIELDS = ('updated', 'updated_at', 'generated_at', 'generated_utc', 'served_at_utc', 'age_s',
-                      'stale_ms', 'lane_state')
+                      'stale_ms', 'lane_state', 'guard')
 
 
 def lane_body(doc):
@@ -121,6 +122,17 @@ def publish_lane(root, lane, now=None, state=None):
             prev = json.load(f)
     except (IOError, OSError, ValueError):
         prev = None
+    # Owner 2026-12-09 (parent 05:25Z): two rules on the row, before this payload is allowed to replace the file.
+    # b876363de replaced 31 rows the lane had written - 30 of them FT -> FT where only the provenance moved, and
+    # one FT -> LIVE from a schedule-derived status that stayed on the screen for 176 minutes. scripts/lane_guard.py
+    # owns the rules; every row they hold is printed here and carried in the document as `guard`.
+    if isinstance(prev, dict) and isinstance(lane.get('matches'), dict):
+        guarded, held = lane_guard.guard_map(prev.get('matches') or {}, lane['matches'])
+        lane['matches'] = guarded
+        if held:
+            lane['guard'] = held[:50]
+            print('row guard: %d row(s) held | %s' % (
+                len(held), ', '.join('%s=%s' % (n['held'], n['key']) for n in held[:5])))
     stamp_served(lane, now, state=state)
     if isinstance(prev, dict) and lane_body(prev) == lane_body(lane):
         at = parse_utc(prev.get('served_at_utc'))
@@ -592,6 +604,20 @@ def _is_day(v):
     return bool(re.match(r'^\d{4}-\d{2}-\d{2}$', str(v or '')))
 
 
+def row_content(row):
+    """The row without the stamps that only say when it was looked at."""
+    return lane_guard.strip_reads({'rows': [row]})['rows'][0]
+
+
+def touch_read(row, now_iso):
+    """This row was read now. Only the lane's own score is re-stamped as_of: another source's read stays its own."""
+    row['read_at_utc'] = now_iso
+    s = row.get('score')
+    if isinstance(s, dict) and str(s.get('source') or '').startswith('live-lane/'):
+        s['as_of'] = now_iso
+        row['score_as_of_utc'] = now_iso
+
+
 def apply_lane(live, lane, now_iso):
     rows = live.get('rows', [])
     changed = 0
@@ -601,7 +627,7 @@ def apply_lane(live, lane, now_iso):
         t = lm.get(row.get('match_key')) or lm.get(row.get('rekeyed_from'))
         if not t:
             continue
-        before = json.dumps(row, sort_keys=True)
+        before = json.dumps(row_content(row), sort_keys=True)
         # read the shootout before the status chain and apply it after, because a decided shootout outranks
         # whatever word the lane's status still carries (it printed LIVE at 120' while the kicks were being taken)
         shot, refused = source_shootout(t)
@@ -616,8 +642,10 @@ def apply_lane(live, lane, now_iso):
             # no minute and no score from it
             row['status'], row['minute'] = st.lower(), None
             row['score_is_current'] = False
-            if json.dumps(row, sort_keys=True) != before:
+            if json.dumps(row_content(row), sort_keys=True) != before:
+                row['changed_at_utc'] = now_iso
                 changed += 1
+            touch_read(row, now_iso)
             continue
         if st == 'FT':
             row['status'], row['minute'] = 'finished', None
@@ -642,9 +670,10 @@ def apply_lane(live, lane, now_iso):
             row['status_note'] = lane_status(st)[1]
             # a fixture that has not kicked off has no score to take: the lane prints 0-0 for it and that 0-0 is not
             # a result. It stops here rather than falling through to the score block below.
-            if json.dumps(row, sort_keys=True) != before:
-                row['read_at_utc'] = now_iso
+            if json.dumps(row_content(row), sort_keys=True) != before:
+                row['changed_at_utc'] = now_iso
                 changed += 1
+            touch_read(row, now_iso)
             continue
         else:
             # a status this mirror has no mapping for still gets the shootout rule, and nothing else
@@ -652,8 +681,10 @@ def apply_lane(live, lane, now_iso):
                 row['shootout'] = shot
                 if shot['home'] != shot['away']:
                     row['status'], row['minute'] = 'finished', None
-                if json.dumps(row, sort_keys=True) != before:
+                if json.dumps(row_content(row), sort_keys=True) != before:
+                    row['changed_at_utc'] = now_iso
                     changed += 1
+            touch_read(row, now_iso)
             continue
         conf = (t.get('confidence') or {}).get('score')
         h, a = goals(t.get('home_goals')), goals(t.get('away_goals'))
@@ -707,12 +738,16 @@ def apply_lane(live, lane, now_iso):
             # the last kick decides the state: a shootout with a winner means finished, whatever the status says
             if shot['home'] != shot['away']:
                 row['status'], row['minute'] = 'finished', None
-        if json.dumps(row, sort_keys=True) != before:
-            # Owner 2026-12-07 20:05: a row the mirror has just changed is a row it has just read, so its
-            # read_at_utc is now. It was left at the lane's older value, so a row that moved at 17:51 still said
-            # 16:01Z and nothing on the screen could tell the user how old the numbers were.
-            row['read_at_utc'] = now_iso
+        # Owner 2026-12-09 (parent 05:26Z): the row's read stamp and its content stamp are two different facts.
+        # read_at_utc moves on every cycle for every row the lane carried - the row was looked at, whether or not
+        # the numbers moved - and changed_at_utc is the only one that says the content changed. The file's
+        # updated_at keeps its meaning (the content changed) because save_feed is given the body without the read
+        # stamps; last_read_utc says the cycle ran.
+        if json.dumps(row_content(row), sort_keys=True) != before:
+            row['changed_at_utc'] = now_iso
             changed += 1
+        touch_read(row, now_iso)
+    live['last_read_utc'] = now_iso
     if changed:
         live['updated_at'] = now_iso
     return changed
@@ -1042,7 +1077,7 @@ def main():
             if _added or _dropped:
                 finish_rows(_live, a.root)
                 _live['updated_at'] = _now
-                chp, stp = save_feed(_p, _live)
+                chp, stp = save_feed(_p, _live, content=lane_guard.strip_reads)
                 print('paused: match_live preseeded | changed %s | marker %s' % (chp, stp))
         except Exception as e:
             print('paused: preseed skipped:', e)
@@ -1075,7 +1110,7 @@ def main():
     # The ys ids are already on the row; publish them under the names the app uses. Never invent one - a row
     # without an id keeps null and is counted, because a guessed identity is worse than none.
     finish_rows(live, a.root)
-    ch, stamp = save_feed(p, live)
+    ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served
     # header is stamped here, at the one place both publish paths reach, so a document that came from a repo copy

@@ -70,6 +70,7 @@ jobs:
         scripts/stage_guard.py  # needs a mode (--snapshot / --check); ys-backfill.yml calls it
         scripts/check_match_satellite.py  # takes two file arguments; nothing calls it today - P1: refresh-satellite.yml
         scripts/league_scorers_guard.py  # a library, not a script: it raises inside build_league_scorers.py, and running it bare only proves it imports
+        scripts/lane_guard.py  # a library, not a script: live_from_lane.publish_lane applies it to every row before a write, and running it bare only proves it imports
         scripts/push_guard.py  # takes a snapshot or a verify argument; nothing calls it today - P1: the publish path
     steps:
       - uses: actions/checkout@v4

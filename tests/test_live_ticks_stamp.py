@@ -116,7 +116,9 @@ class RestampIsNotAContentChange(unittest.TestCase):
         self.assertEqual(on_disk['age_s'], LANE_STALE_S + 100)
 
     def test_a_row_change_still_writes(self):
-        lane = {'generated_utc': z(NOW), 'matches': {'a': {'status': 'FT'}}}
+        # Owner 2026-12-09 (parent 05:26Z): the row is reopened by a live source, which is the only kind of source
+        # allowed to reopen a finished match (scripts/lane_guard.py); an unknown or schedule-derived one is held.
+        lane = {'generated_utc': z(NOW), 'matches': {'a': {'status': 'FT', 'status_source': '365scores'}}}
         d = self._root(lane, NOW)
         lane['matches']['a']['status'] = 'LIVE'
         changed, _ = publish_lane(d, lane, NOW + dt.timedelta(seconds=60))

@@ -491,3 +491,207 @@ class PausedLaneT(unittest.TestCase):
         rc, got = self._run({'schema': 1, 'paused': True, 'matches': {}}, previous)
         self.assertEqual(rc, RC_PAUSED)
         self.assertEqual(got, previous)
+
+
+class RowGuardUnit(unittest.TestCase):
+    """scripts/lane_guard.py - the two row rules, on their own."""
+
+    def setUp(self):
+        import lane_guard
+        self.G = lane_guard
+
+    def test_identical_content_is_the_same_row_whatever_the_provenance_says(self):
+        prev = {'status': 'FT', 'score_home': 1, 'score_away': 1, 'status_source': 'live_job', 'served_from': 'repo'}
+        new = {'status': 'FT', 'score_home': 1, 'score_away': 1, 'status_source': '365scores', 'served_from': 'live'}
+        kept, note = self.G.guard_row(prev, new)
+        self.assertIs(kept, prev)
+        self.assertEqual(note['held'], 'identical_content')
+
+    def test_a_real_score_change_is_not_held(self):
+        prev = {'status': 'LIVE', 'score_home': 0, 'score_away': 0, 'status_source': 'schedule'}
+        new = {'status': 'LIVE', 'score_home': 1, 'score_away': 0, 'status_source': 'schedule'}
+        kept, note = self.G.guard_row(prev, new)
+        self.assertIsNone(note)
+        self.assertEqual(kept['score_home'], 1)
+
+    def test_a_terminal_status_is_not_reopened_by_the_schedule(self):
+        prev = {'status': 'FT', 'minute': None, 'status_source': 'live_job'}
+        new = {'status': 'LIVE', 'minute': 67, 'minute_text': "67'", 'minute_at': 'T', 'status_source': 'schedule'}
+        kept, note = self.G.guard_row(prev, new)
+        self.assertEqual(kept['status'], 'FT')
+        self.assertIsNone(kept.get('minute'))
+        self.assertNotIn('minute_text', kept)
+        self.assertIn('held FT', kept['status_guard'])
+        self.assertEqual(note['held'], 'terminal_reopened')
+
+    def test_postponed_and_cancelled_are_terminal_too(self):
+        for st in ('POSTPONED', 'CANCELLED'):
+            kept, note = self.G.guard_row({'status': st}, {'status': 'LIVE', 'status_source': 'schedule'})
+            self.assertEqual(kept['status'], st, st)
+            self.assertIsNotNone(note, st)
+
+    def test_a_live_source_may_reopen_a_finished_match(self):
+        kept, note = self.G.guard_row({'status': 'FT'}, {'status': 'LIVE', 'status_source': '365scores'})
+        self.assertIsNone(note)
+        self.assertEqual(kept['status'], 'LIVE')
+
+    def test_a_live_row_is_never_held(self):
+        kept, note = self.G.guard_row({'status': 'LIVE', 'score_home': 0}, {'status': 'LIVE', 'score_home': 1,
+                                                                            'status_source': 'schedule'})
+        self.assertIsNone(note)
+        self.assertEqual(kept['score_home'], 1)
+
+    def test_guard_map_reports_every_held_row_with_its_key(self):
+        prev = {'a': {'status': 'FT'}, 'b': {'status': 'FT'}, 'c': {'status': 'LIVE', 'score_home': 0}}
+        new = {'a': {'status': 'LIVE', 'status_source': 'schedule'},
+               'b': {'status': 'FT'},
+               'c': {'status': 'LIVE', 'score_home': 2, 'status_source': 'schedule'},
+               'd': {'status': 'NS'}}
+        rows, notes = self.G.guard_map(prev, new)
+        self.assertEqual(sorted(n['key'] for n in notes), ['a', 'b'])
+        self.assertEqual(rows['a']['status'], 'FT')
+        self.assertEqual(rows['c']['score_home'], 2)
+        self.assertEqual(rows['d']['status'], 'NS')
+
+
+class RowGuardPublish(unittest.TestCase):
+    """The rules where the damage happened: the mirror replacing the published file."""
+
+    def _publish(self, previous, lane, now=None):
+        import tempfile, json
+        import live_from_lane as L
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, 'live_ticks.json')
+        with open(p, 'w', encoding='utf8') as f:
+            json.dump(previous, f)
+        out = L.publish_lane(d, json.loads(json.dumps(lane)), now=now)
+        with open(p, encoding='utf8') as f:
+            return out, json.load(f)
+
+    def _prev(self, row):
+        return {'schema': 1, 'generated_utc': '2026-12-09T00:01:06.674Z', 'served_at_utc': '2026-12-09T00:01:06Z',
+                'served_from': 'repo', 'paused': True, 'lane_state': 'paused',
+                'matches': {'2026-12-08|20:00|ys:10260|ys:178475': row}}
+
+    def test_b876363de_cannot_happen_again(self):
+        """00:01:16Z: live_job had the row FT, the worker said LIVE from the schedule, and the file took the worker."""
+        prev = self._prev({'status': 'FT', 'minute': None, 'score_home': 1, 'score_away': 1,
+                           'status_source': 'live_job', 'served_from': 'repo'})
+        lane = {'schema': 1, 'paused': True, 'generated_utc': '2026-12-09T00:05:00Z', 'served_from': 'live',
+                'matches': {'2026-12-08|20:00|ys:10260|ys:178475': {
+                    'status': 'LIVE', 'minute': 67, 'minute_text': "67'", 'score_home': 1, 'score_away': 1,
+                    'status_source': 'schedule', 'served_from': 'live'}}}
+        _, got = self._publish(prev, lane)
+        row = got['matches']['2026-12-08|20:00|ys:10260|ys:178475']
+        self.assertEqual(row['status'], 'FT')
+        self.assertIsNone(row.get('minute'))
+        self.assertIn('held FT', row['status_guard'])
+
+    def test_a_provenance_only_change_does_not_touch_the_row(self):
+        """The 30 FT -> FT rows of b876363de: same content, different writer. The file must not move at all."""
+        import copy, datetime as dt
+        key = '2026-12-08|20:00|ys:10260|ys:178475'
+        prev = self._prev({'status': 'FT', 'score_home': 1, 'score_away': 1,
+                           'status_source': 'live_job', 'served_from': 'repo'})
+        _, first = self._publish(prev, copy.deepcopy(prev))
+        lane = copy.deepcopy(first)
+        lane['generated_utc'] = '2026-12-09T00:05:00Z'
+        lane['served_from'] = 'live'
+        lane['matches'][key]['status_source'] = '365scores'
+        lane['matches'][key]['served_from'] = 'live'
+        _, got = self._publish(first, lane, now=dt.datetime.now(dt.timezone.utc))
+        row = got['matches'][key]
+        self.assertEqual(row['status_source'], 'live_job')
+        self.assertEqual(row['served_from'], 'repo')
+        self.assertEqual(got['guard'][0]['held'], 'identical_content')
+        self.assertEqual(got['guard'][0]['key'], key)
+
+    def test_a_real_live_source_still_reopens_the_row(self):
+        prev = self._prev({'status': 'FT', 'score_home': 1, 'score_away': 1, 'status_source': 'live_job'})
+        lane = {'schema': 1, 'paused': False, 'generated_utc': '2026-12-09T00:05:00Z', 'served_from': 'live',
+                'matches': {'2026-12-08|20:00|ys:10260|ys:178475': {
+                    'status': 'LIVE', 'minute': 12, 'score_home': 2, 'score_away': 1,
+                    'status_source': '365scores', 'served_from': 'live'}}}
+        _, got = self._publish(prev, lane)
+        row = got['matches']['2026-12-08|20:00|ys:10260|ys:178475']
+        self.assertEqual(row['status'], 'LIVE')
+        self.assertEqual(row['score_home'], 2)
+        self.assertNotIn('status_guard', row)
+
+
+class UnknownSourceIsNotLive(unittest.TestCase):
+    def test_an_unknown_source_cannot_reopen_a_finished_match(self):
+        """Owner 2026-12-09 (parent 05:26Z): 'nobody said why' is not a live source."""
+        import lane_guard as G
+        kept, note = G.guard_row({'status': 'FT'}, {'status': 'LIVE'})
+        self.assertEqual(kept['status'], 'FT')
+        self.assertEqual(note['held'], 'terminal_reopened')
+        self.assertEqual(note['new_source'], None)
+
+
+class ReadStampVsContentStamp(unittest.TestCase):
+    """Owner 2026-12-09 (parent 05:26Z): build_match_center refuses a build whose newest row read is older than the
+    file it replaces (_as_of = score.as_of or read_at_utc). A row that re-stamped its read only when its value moved
+    made every rebuild look older than the published centre - 12 refused runs from 02:52Z. The read stamp now moves
+    every cycle; the content stamp and the file's updated_at move only when the content does."""
+
+    def _live(self):
+        return {'updated_at': 'T0',
+                'rows': [{'match_key': 'k1', 'status': 'live', 'minute': "60'", 'score_home': 1, 'score_away': 0,
+                          'score': {'home': 1, 'away': 0, 'source': 'live-lane/365scores', 'as_of': 'T0'},
+                          'score_as_of_utc': 'T0', 'read_at_utc': 'T0'}]}
+
+    def _lane(self):
+        return {'generated_utc': 'G1', 'matches': {'k1': {'status': 'LIVE', 'minute_text': "60'", 'home_goals': 1,
+                                                          'away_goals': 0, 'confidence': {'score': 'single'},
+                                                          'status_source': '365scores'}}}
+
+    def test_a_row_read_again_moves_its_read_stamp_only(self):
+        import live_from_lane as L
+        live, lane = self._live(), self._lane()
+        L.apply_lane(live, lane, 'T1')
+        row = live['rows'][0]
+        self.assertEqual((row['read_at_utc'], row['changed_at_utc']), ('T1', 'T1'))
+        self.assertEqual(live['last_read_utc'], 'T1')
+        self.assertEqual(L.apply_lane(live, lane, 'T2'), 0)
+        row = live['rows'][0]
+        self.assertEqual(row['read_at_utc'], 'T2')
+        self.assertEqual(row['changed_at_utc'], 'T1')
+        self.assertEqual(live['last_read_utc'], 'T2')
+        self.assertEqual(row['score']['as_of'], 'T2')
+
+    def test_updated_at_does_not_move_when_only_the_read_moved(self):
+        import live_from_lane as L
+        live, lane = self._live(), self._lane()
+        L.apply_lane(live, lane, 'T1')
+        live['updated_at'] = 'T1'
+        L.apply_lane(live, lane, 'T2')
+        self.assertEqual(live['updated_at'], 'T1')
+        self.assertEqual(live['last_read_utc'], 'T2')
+
+    def test_a_real_content_change_still_moves_updated_at(self):
+        import live_from_lane as L
+        live, lane = self._live(), self._lane()
+        L.apply_lane(live, lane, 'T1')
+        lane['matches']['k1']['home_goals'] = 2
+        live['updated_at'] = 'T1'
+        self.assertEqual(L.apply_lane(live, lane, 'T2'), 1)
+        self.assertEqual(live['updated_at'], 'T2')
+        self.assertEqual(live['rows'][0]['changed_at_utc'], 'T2')
+
+    def test_the_marker_does_not_move_for_a_read_stamp(self):
+        import json, os, tempfile
+        from feed_stamp import save_feed
+        import lane_guard as G
+        d = tempfile.mkdtemp(); p = os.path.join(d, 'm.json')
+        with open(p, 'w', encoding='utf8') as f:
+            json.dump({'updated_at': 'OLD', 'rows': [{'read_at_utc': 'T1', 'status': 'live', 'score_home': 1}]}, f)
+        changed, stamp = save_feed(p, {'updated_at': 'NEW',
+                                       'rows': [{'read_at_utc': 'T2', 'status': 'live', 'score_home': 1}]},
+                                   content=G.strip_reads)
+        self.assertFalse(changed)
+        self.assertEqual(stamp, 'OLD')
+        with open(p, encoding='utf8') as f:
+            got = json.load(f)
+        self.assertEqual(got['updated_at'], 'OLD')
+        self.assertEqual(got['rows'][0]['read_at_utc'], 'T2')

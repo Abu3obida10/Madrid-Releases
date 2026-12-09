@@ -25,7 +25,7 @@ MIRROR_FIELDS = ("generated_at",)
 # measured (served_at_utc, age_s, stale_ms, lane_state). They describe the write, not the rows, so they are
 # stripped from the body like a marker: a re-stamp is not a content change, and without this every mirror run
 # would commit a file whose rows are identical.
-SERVE_FIELDS = ("served_at_utc", "age_s", "stale_ms", "lane_state")
+SERVE_FIELDS = ("served_at_utc", "age_s", "stale_ms", "lane_state", "last_read_utc")
 
 
 def now_z():
@@ -48,14 +48,20 @@ def _load(path):
         return None
 
 
-def save_feed(path, doc, now=None):
+def save_feed(path, doc, now=None, content=None):
     """Write doc to path, moving the version marker if and only if the content changed.
+
+    `content` narrows what counts as content: a callable applied to the body of both documents before they are
+    compared. Owner 2026-12-09 (parent 05:26Z): the mirror re-stamps a row's read_at_utc every cycle, so the rows
+    it re-read carry a new read time without a new value - that is not the content changing, and the marker must
+    not move for it.
 
     Returns (changed, stamp)."""
     now = now or dt.datetime.utcnow()
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     before = _load(path)
-    changed = before is None or body(before) != body(doc)
+    narrow = content or (lambda d: d)
+    changed = before is None or narrow(body(before)) != narrow(body(doc))
     if changed:
         # owner 2026-12-07: the marker is one-second resolution, so a body written twice inside the same second
         # would carry the same stamp as the body it replaced. In that collision only, the marker names the body

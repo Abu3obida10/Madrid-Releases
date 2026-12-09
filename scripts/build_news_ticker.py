@@ -273,6 +273,7 @@ DROP_LABELS = {
     'fixture': 'dropped as a fixture row',
     'phase': 'dropped as a phase line',
     'archive': 'dropped as archive',
+    'unparseable_date': 'dropped: the date could not be read',
 }
 REFUSED_KNOWN_STATE = 'refused_known'
 # Owner 2026-12-08 (parent): a recorded state is not a permanent home. A desk that answers with nothing is
@@ -1943,7 +1944,7 @@ def post_has_video(block):
     return 'tgme_widget_message_video' in b or '<video' in b
 
 
-def parse_channel(html):
+def parse_channel(html, diag=None):
     """[(published_at ISO, text, post)] newest first, from the public t.me/s preview.
 
     The post id comes from the preview's own data-post attribute, so every item can carry the url it came
@@ -1958,6 +1959,12 @@ def parse_channel(html):
         try:
             at = dt.datetime.fromisoformat(m.group(1).replace('Z', '+00:00'))
         except ValueError:
+            # Owner 2026-12-09 (parent): this is where a post with a date we cannot read actually dies. The
+            # post never reaches the loop that filters it, so a counter there can only ever read zero - measured
+            # 2026-12-09 02:16Z, both loop counters 0 across 23 channels and 15 feeds. The count is kept per
+            # channel so a markup change names the channel instead of thinning it out.
+            if diag is not None:
+                diag['undated'] = diag.get('undated', 0) + 1
             continue
         post = re.search(r'data-post="([^"]+)"', block)
         out.append((at.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -2099,6 +2106,10 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
+                # Owner 2026-12-09 (parent): a row whose date cannot be read is a row thrown away in silence, and
+                # that is the defect family this lane spent the night clearing. It is counted like every other
+                # drop, so a desk that changes its date format shows up as a number instead of as a quiet hour.
+                _count_reason(stats, name, 'unparseable_date')
                 continue
             # Owner 2026-12-09 (parent): the feed loop counted what it dropped and this one did not, so 192
             # posts a build left the file in silence - measured 2026-12-09 01:57Z against 382 read: 89 older
@@ -2185,6 +2196,10 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
+                # Owner 2026-12-09 (parent): a row whose date cannot be read is a row thrown away in silence, and
+                # that is the defect family this lane spent the night clearing. It is counted like every other
+                # drop, so a desk that changes its date format shows up as a number instead of as a quiet hour.
+                _count_reason(stats, name, 'unparseable_date')
                 continue
             # Owner 2026-12-09 (parent): four paths dropped a feed row and recorded nothing, so the only number
             # the file carried was the survivor count - and a row whose loss came from a filter still read as
@@ -2765,7 +2780,8 @@ def main(argv):
         except Exception as e:  # noqa: BLE001
             per[name] = {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
             continue
-        parsed = parse_channel(html)
+        cdiag = {}
+        parsed = parse_channel(html, cdiag)
         posts[name] = parsed
         # the verdict is already in this page: remembering it is what keeps the next run from opening the post
         for row in parsed:
@@ -2774,6 +2790,7 @@ def main(argv):
         # Owner 2026-12-09 (parent): the page answering and the page carrying a post are two different facts.
         # `yielded` is the second one, and it is the one the health block counts.
         per[name] = {'ok': True, 'posts': len(parsed), 'yielded': bool(parsed),
+                     'undated': cdiag.get('undated', 0),
                      'name_ar': channel_title(html),
                      'newest': parsed[0][0] if parsed else None}
     feeds, feed_health = [], {}

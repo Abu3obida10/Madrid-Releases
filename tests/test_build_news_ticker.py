@@ -52,6 +52,32 @@ class TickerTests(unittest.TestCase):
         self.assertEqual(reasons.get('dup_key'), 1)
         self.assertEqual(stats['reasons_by_source']['chan'], reasons)
 
+    def test_a_post_with_an_unreadable_date_is_counted_at_the_parser(self):
+        # the post dies in parse_channel, before any loop filter sees it, so this is the only place the count
+        # can come from. Two posts: one readable, one with a date the parser cannot take.
+        page = ('<div class="tgme_widget_message_wrap"><time datetime="2026-12-09T00:30:00+00:00"></time>'
+                '<div class="tgme_widget_message_text">الأهلي يتعادل مع بيراميدز في الدوري</div>'
+                '<a data-post="ch/1"></a></div>'
+                '<div class="tgme_widget_message_wrap"><time datetime="31/12/2026 8 م"></time>'
+                '<div class="tgme_widget_message_text">الزمالك يضم صفقة جديدة</div>'
+                '<a data-post="ch/2"></a></div>')
+        diag = {}
+        rows = B.parse_channel(page, diag)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(diag.get('undated'), 1)
+
+    def test_a_row_with_an_unreadable_date_is_counted_not_silent(self):
+        # a date we cannot read used to be a `continue` with no record, so a desk that changed its format
+        # would look exactly like a quiet hour. Counted in both loops.
+        stats = {}
+        B.build({'chan': [('not-a-date', 'مباراة الأهلي وبيراميدز في الدوري المصري', 'p-bad')]},
+                NOW, stats=stats,
+                feeds=[{'name': 'youm7_sport', 'publish': True,
+                        'rows': [('31/12/2026 8 م', 'الأهلى يفتقد جهود توفيق محمد 15 يوماً', 'u-bad')]}])
+        self.assertEqual(stats['reasons'].get('unparseable_date'), 2)
+        self.assertEqual(stats['reasons_by_source']['chan'], {'unparseable_date': 1})
+        self.assertEqual(stats['reasons_by_source']['youm7_sport'], {'unparseable_date': 1})
+
     def test_duplicate_headline_is_one_item(self):
         items, _ = B.build(posts(
             ('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري'),

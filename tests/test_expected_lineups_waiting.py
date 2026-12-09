@@ -44,14 +44,16 @@ class Waiting(unittest.TestCase):
                                  row('none', 'الدوري العراقي', '2026-12-09T20:00:00Z', b.NO_XI_AR)])
         self.assertIs(rows[1]['waiting'], False)
         self.assertEqual(rows[1]['waiting_why'], 'competition_has_no_xi_in_file')
-        self.assertEqual(rows[1]['reason_ar'], b.NO_XI_AR)
+        # Owner 2026-12-09 19:35: no registry row is passed here, so this competition is "not checked" - the label
+        # says what we measured, and we measured nothing about this competition.
+        self.assertEqual(rows[1]['reason_ar'], b.NOT_MEASURED_AR)
 
     def test_a_kickoff_already_gone_is_not_a_wait_even_in_a_covered_competition(self):
         rows, _ = self.run_rows([row('both', 'ليغا', '2026-12-09T18:00:00Z'),
                                  row('none', 'ليغا', '2026-12-09T11:00:00Z', b.NO_XI_AR)])
         self.assertIs(rows[1]['waiting'], False)
         self.assertEqual(rows[1]['waiting_why'], 'kickoff_passed')
-        self.assertEqual(rows[1]['reason_ar'], b.NO_XI_AR)
+        self.assertEqual(rows[1]['reason_ar'], b.NOT_MEASURED_AR)
 
     def test_both_conditions_failing_names_the_kickoff_first_and_is_false(self):
         rows, _ = self.run_rows([row('none', 'الدوري العراقي', '2026-12-09T11:00:00Z', b.NO_XI_AR)])

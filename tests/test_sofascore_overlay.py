@@ -185,7 +185,9 @@ class ThePayloadItself(unittest.TestCase):
                                 'build_expected_lineups.py'), encoding='utf-8').read()
         self.assertIn('sofascore_overlay.apply(fixtures', src)
         self.assertLess(src.index('sofascore_overlay.apply(fixtures'), src.index("'sides_predicted': sum("))
-        self.assertLess(src.index('sofascore_overlay.apply(fixtures'), src.index('waiting_counts = mark_waiting(fixtures, now)'))
+        # the call's arguments changed on 2026-12-09 19:35 (the label registry), and an assertion pinned to the exact
+        # argument list stops testing the order and starts testing a string. The prefix is what this test is about.
+        self.assertLess(src.index('sofascore_overlay.apply(fixtures'), src.index('waiting_counts = mark_waiting(fixtures, now'))
         self.assertIn("'sofascore': ss_summary", src)
 
 

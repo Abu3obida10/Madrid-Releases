@@ -40,7 +40,14 @@ GAME = 'https://webws.365scores.com/web/game/?' + b365.C365 + '&gameId=%s'
 SCHEMA = 'expected-lineups/1'
 POSITION = {1: ('GK', 'حارس مرمى'), 2: ('DF', 'الدفاع'), 3: ('MF', 'الوسط'), 4: ('FW', 'الهجوم')}
 PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
-NO_XI_AR = 'المصدر لا يحمل تشكيلة متوقعة لهذه المباراة'
+# Owner 2026-12-09 19:35 (parent): this sentence was «المصدر لا يحمل تشكيلة متوقعة لهذه المباراة», a claim about the
+# SOURCE, written on rows whose only evidence was our own file: `competition_has_no_xi_in_file` means no other fixture
+# of the same competition in THIS file carries an XI. A label may say what was measured and nothing more, so there are
+# two now - what our file holds, and whether the competition was checked at all. A sentence about the source needs a
+# registry row that measured the source (data/lineup_competition_coverage.json), and this writer makes none.
+NO_XI_AR = 'الملف مفيهوش تشكيلة متوقعة للمباراة دي'
+NOT_MEASURED_AR = 'البطولة دي مااتفحصتش عند المصدر لسه'
+COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
 # Owner 2026-12-09 13:23 (parent): `none` was one field for two worlds, "the source has not published yet" and "the
 # source does not carry this competition". The text follows the `waiting` field, never the other way round.
 WAITING_AR = 'المصدر لسه ما نشرش التشكيلة'
@@ -676,10 +683,37 @@ def xi_row_state(h, aw, how_h, how_aw):
         return 'one_side', None
     if XI_READ_ZERO in (how_h, how_aw):
         return XI_READ_ZERO, READ_ZERO_AR
+    # the label is the file's own content: this row carries no XI here. `mark_waiting` narrows it further for a
+    # competition nobody measured, and neither string claims anything about the source.
     return 'none', NO_XI_AR
 
 
-def mark_waiting(fixtures, now):
+def measured_competitions(path=COVERAGE_PATH):
+    """The competitions whose own listing was read and counted, with the read recorded on the row.
+
+    Owner 2026-12-09 19:35 (parent): a registry row that says "measured" without saying when, and over how many
+    matches, is the same unevidenced claim the label used to make. So an entry without `read_at`, or without an
+    integer `listing_matches`, is not a measurement: it is skipped, the competition falls back to "not checked",
+    and no row ever claims the source was measured when the file does not show it.
+    """
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for e in doc.get('measured') or []:
+        if not isinstance(e, dict):
+            continue
+        comp = e.get('competition_ar')
+        n = e.get('listing_matches')
+        if not comp or not e.get('read_at') or not isinstance(n, int) or isinstance(n, bool):
+            continue
+        out[comp] = e
+    return out
+
+
+def mark_waiting(fixtures, now, measured=None):
     """Give every `none` row a `waiting` bool and the sentence that follows it.
 
     `waiting` is true only when BOTH hold: (a) kickoff is still ahead of `now`, and (b) the competition has been read
@@ -687,7 +721,12 @@ def mark_waiting(fixtures, now):
     One of the two alone is false, and `waiting_why` says which one failed, so a false is never silent. A row whose
     kickoff or competition cannot be read is false with its own `waiting_why`, never a guess. Rows that are not `none`
     are left untouched. Returns how many rows landed on each side.
+
+    Owner 2026-12-09 19:35 (parent): the sentence is chosen by what was measured, not by which branch fired. A
+    competition in `measured` gets the file's own answer; every other one gets "not checked", because a competition
+    whose listing nobody counted is not a competition we can say anything about.
     """
+    measured = measured or {}
     covered = {f.get('competition_ar') for f in fixtures
                if f.get('state') in ('both', 'one_side') and f.get('competition_ar')}
     out = {'waiting': 0, 'not_waiting': 0}
@@ -710,6 +749,10 @@ def mark_waiting(fixtures, now):
         f['waiting_why'] = why
         if why is None:
             f['reason_ar'] = WAITING_AR
+        elif comp in measured:
+            f['reason_ar'] = NO_XI_AR
+        else:
+            f['reason_ar'] = NOT_MEASURED_AR
         out['waiting' if why is None else 'not_waiting'] += 1
     return out
 
@@ -878,7 +921,7 @@ def main():
     # the row structure a screen draws, from the same `line`: after attach_lines, so the two can never disagree
     _with_rows, _without_rows = attach_rows(fixtures)
     print('rows: %d sides with rows, %d sides with an eleven and none' % (_with_rows, _without_rows))
-    waiting_counts = mark_waiting(fixtures, now)
+    waiting_counts = mark_waiting(fixtures, now, measured_competitions())
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]
     benches = [len(s.get('bench') or []) for s in sides]

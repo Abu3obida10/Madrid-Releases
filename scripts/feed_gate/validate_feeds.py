@@ -716,6 +716,9 @@ REPORTING_CHECKS = frozenset({
     "baseline_not_committed", "baseline_without_reason", "details_index_behind_centre",
     "app_channel_with_frequency", "channel_entry_no_id", "channel_entry_no_platform",
     "channel_entry_no_platform_tv", "channel_id_drift", "channel_no_sourced_transponder",
+    # Owner 2026-12-09 (parent, 19:42): the cid-name counter is a coverage number tracked against the baseline,
+    # not a stop - it reports so the two numbers (raw and deduped) stay visible while the names are unified.
+    "standings_cid_multiple_names",
     "channel_not_in_frequency_file", "coaches_missing", "competition_without_table",
     "counts_disagree", "crest_missing_for_team_id", "crest_unreachable", "crest_url", "dash",
     "dash_in_prose", "date_disagrees_with_kickoff", "detail_state_contradiction",
@@ -2345,6 +2348,35 @@ def check_standings(res, rows, ctx):
             rk = [r.get("rank") for r in trs]
             if rk and rk != list(range(1, len(rk) + 1)):
                 rank_bad.append((name, t.get("name_ar"), rk[:6]))
+    # Owner 2026-12-09 (parent, 19:42): "cid هو المفتاح في كل عدّ وفي كل بوابة ... وعدّاد: cid ليه أكتر من اسم -
+    # مستهدف صفر ... وخليك عايز الرقمين في health.json، مش واحد." A competition is one cid, not one spelling: two
+    # names for one cid are two rows on the screen for one table, and the number is counted per file so the raw
+    # file and the deduped one can be read side by side. An entry that declares itself an alias is not a second
+    # name - the screen matches by name and needs the alias - so it is excluded here and the exclusion is stated.
+    by_cid = {}
+    for name, comp in rows:
+        cid = str(comp.get("competition_id") or "").strip()
+        if not cid:
+            continue
+        if comp.get("duplicate_of") or str(comp.get("status") or "") == "alias":
+            continue
+        by_cid.setdefault(cid, set()).add(str(name).strip())
+    multi_named = sorted(cid for cid, names in by_cid.items() if len(names) > 1)
+    add_metric(res, "standings_cid_multiple_names", len(multi_named), len(by_cid),
+               "one cid carrying more than one competition name among the entries that are not declared aliases: "
+               "the same table would be drawn once per spelling", [(c, sorted(by_cid[c])) for c in multi_named])
+    # Owner 2026-12-09 (parent, 19:42): "unreachable على ١٦ بطولة ده رقم محتاج سبب، مش حالة ... لازم يبان في
+    # health.json بأسمائهم - مش يتجمّعوا في عدّاد واحد." So they are named here, one line each, with the reason the
+    # entry wrote and whether it carries a cid at all.
+    unreachable = [(name, comp.get("competition_id"), str(comp.get("reason") or comp.get("reason_ar") or "")[:120])
+                   for name, comp in rows if str(comp.get("status") or "") == "unreachable"]
+    if unreachable:
+        res.setdefault("reports", []).append(
+            {"check": "standings_unreachable_named",
+             "detail": "%d competition(s) are marked unreachable, named rather than counted: %s"
+                       % (len(unreachable),
+                          "; ".join("%s (cid %s): %s" % (n, c or "none", r or "no reason written")
+                                    for n, c, r in unreachable[:20]))})
     res["standing_rows"] = total
     add_error(res, "points_arithmetic", len(points_bad),
               "points != 3*won + drawn and no deduction field explains it", points_bad)
@@ -3077,6 +3109,10 @@ CUSTOM = {
     "expected_lineups.json": [check_lineups],
     "match_details/index.json": [check_match_details, check_dropped_fields],
     "competition_standings.json": [check_standings],
+    # Owner 2026-12-09 (parent, 19:42): "خليك عايز الرقمين في health.json، مش واحد ... والفرق بين الرقمين هو
+    # نفسه اللي بيقول إن الديدوب بيشتغل." The deduped file is checked by the same function so its cid count is
+    # read beside the raw one, on the same rule, in the same run.
+    "competition_standings_dedup.json": [check_standings],
     "competition_scorers.json": [check_scorer_lists, check_ok_but_empty],
     "satellites.json": [check_satellites],
     "match_scorers.json": [check_match_scorers, check_scorers_empty_reason],

@@ -833,10 +833,19 @@ NOT_A_LOSS_TOP = ('goals_witness', 'first_read', 'status_365')
 # screen does draw (the venue itself, the referee, the round) stop the row exactly as before.
 NOT_A_LOSS_PATHS = ('venue.capacity', 'venue.country_code', 'venue.name_latin', 'venue.source_kind')
 
+# A reason is prose about an absence, not a value a page states. `absent_reason.goals` is derived from the score
+# in the same write, so it appears on the cycle a gap opens and goes on the cycle the gap closes: a path written
+# one cycle and not the next is the absence moving, not a value lost. Reading it as a loss stopped 44 rows on the
+# 16:45 build, every one of them for a sentence the build had just rewritten, and a row frozen on its last
+# published version is the stale data the stop rule exists to prevent.
+REASON_PATHS = ('absent_reason', 'dropped_reason')
+
 
 def is_loss(path):
     """Whether a published path that went missing is a loss the row has to stop for."""
     p = str(path or '')
+    if p.split('.')[0] in REASON_PATHS:
+        return False
     # Owner 2026-12-09 (parent 14:36): a build mark is never a loss, wherever the question is asked. The two
     # callers already filter BUILD_METADATA themselves, and this keeps a third one from reintroducing the defect
     # the list exists to prevent: a flag this build writes about its own work read as a value a page stated.
@@ -865,7 +874,9 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
     gone = sorted(f for f in prev
                   if f not in now and '#' not in f
                   and f.split('.')[0] not in (allow or ()) and f.split('.')[0] not in named
-                  and f.split('.')[0] not in BUILD_METADATA)
+                  and f.split('.')[0] not in BUILD_METADATA
+                  # a reason that goes with the absence it described is not a path that went missing
+                  and f.split('.')[0] not in REASON_PATHS)
     if not gone:
         return []
     # Owner 2026-12-08 (parent): a nested value that disappears needs a state at its own path, exactly as a
@@ -3775,6 +3786,10 @@ def main():
                         'competition_ar': competition_label(rec.get('competition_ar')),
                         'competition_full_ar': competition_label(rec.get('competition_full_ar')),
                         'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar')}
+        # Before the stop rule reads the row, not after: the reason the row publishes is derived from the score
+        # this build holds, and a guard that runs first compares the previous document against a row that has not
+        # written its reason yet and calls the sentence a lost value.
+        apply_goals_absence(doc)
         _carried_labels = carry_h2h_labels(doc, published_doc(mk), dropped=h2h_names_dropped)
         stopped, allowed = note_dropped(doc, prev_row, allow=allow)
         # Owner 2026-12-07 (parent): the same rule at any depth, from the file this build replaces.
@@ -3791,7 +3806,6 @@ def main():
         not_probed_on_probed += reconcile_probed_reasons(doc, probed)
         refuse_unwitnessed_return(doc, prev_row, published_doc(mk))
         stale_absent_dropped(doc, doc.get('absent'))
-        apply_goals_absence(doc)
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
         # Owner 2026-12-08 (parent): a proven id earns the row a read, but a read that comes back with nothing at
         # all does not put an entry in the index. The index's population is the fixtures something has been read

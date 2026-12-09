@@ -90,6 +90,46 @@ def build_key(date: str, kickoff_utc: Optional[str], home_id: str, away_id: str)
     hhmm = kickoff_utc[11:16]
     return '%s|%s|ys:%s|ys:%s' % (date, hhmm, home_id, away_id)
 
+NO_TIME_REASON_AR = ('الخريطة ما فيهاش وقت مؤكد للماتش، فمفيش وقت ننشره')
+
+
+def no_time_fields(row: dict) -> dict:
+    """The fields that make an NA key honest, in the vocabulary the files and the app already use.
+
+    Owner 2026-12-09 (parent): `date|NA|ys:A|ys:B` is a shape the served files already carry - 14 rows in
+    match_center.json and 14 in match_channels.json on 2026-12-09, all status not_started - and the gate accepts
+    it only when the row says the time is unknown, names the state the app already knows (`not_announced`) and
+    writes why. A new word here would be a value on a screen built before it existed, so the vocabulary stays and
+    the reason field carries the reading: the map had no time we could publish.
+    """
+    if row.get('kickoff_utc'):
+        return row
+    row['kickoff_time_unknown'] = True
+    row['kickoff_state'] = 'not_announced'
+    row['kickoff_reason_ar'] = NO_TIME_REASON_AR
+    return row
+
+
+def already_keyed_with_a_time(existing: list[dict], row: dict) -> bool:
+    """True when the same fixture already sits in the file under a key that carries a time.
+
+    An NA row for a fixture the file already keys with a kickoff is a second key for one match, which is the
+    duplicate this lane must not create: 14 NA rows before the change, 14 after (owner 2026-12-09).
+    """
+    if row.get('kickoff_utc'):
+        return False
+    date = str(row.get('date') or '')
+    home, away = str(row.get('home_team_id') or ''), str(row.get('away_team_id') or '')
+    if not (date and home and away):
+        return False
+    for r in existing:
+        parts = str(r.get('match_key') or '').split('|')
+        if len(parts) != 4 or parts[0] != date or parts[1] == 'NA':
+            continue
+        if parts[2] == 'ys:' + home and parts[3] == 'ys:' + away:
+            return True
+    return False
+
 
 def merge_append_only(existing: list[dict], new_rows: Iterable[dict], refused: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
     """Append rows whose key is not already present. Never rewrites, never reorders, never drops.
@@ -389,20 +429,15 @@ def resolve_fixture(site: Site, cand: Candidate) -> tuple[Optional[dict], Option
                 return None, ('no match row on the site names both clubs (bound ids: home %d, away %d)'
                               % (len(home_bound), len(away_bound)))
             return None, 'two different verified pairs: %s' % [v['hid'] + '/' + v['aid'] for v in verified]
-        if not cand.kickoff_utc:
-            return None, ('the pair is pinned (%s/%s) but no kickoff time was read, and a row without a time '
-                          'cannot be keyed' % (pin['home'], pin['away']))
         # Owner 2026-12-08 (parent 13:35Z): the site could not name one pair, so the pin decides - written as a pin,
         # with zero votes, so the next verified resolution replaces it.
-        return dict(match_key=build_key(cand.date, cand.kickoff_utc, pin['home'], pin['away']),
-                    date=cand.date, kickoff_utc=cand.kickoff_utc, kickoff_state=cand.kickoff_state,
-                    competition_ar=cand.competition_ar, home_ar=cand.home_ar, away_ar=cand.away_ar,
-                    home_team_id=pin['home'], away_team_id=pin['away'], status=None, score=None,
-                    source=dict(cand.source, resolution=dict(home='pinned', away='pinned', **pin['evidence']))), None
+        return no_time_fields(dict(match_key=build_key(cand.date, cand.kickoff_utc, pin['home'], pin['away']),
+                                   date=cand.date, kickoff_utc=cand.kickoff_utc, kickoff_state=cand.kickoff_state,
+                                   competition_ar=cand.competition_ar, home_ar=cand.home_ar, away_ar=cand.away_ar,
+                                   home_team_id=pin['home'], away_team_id=pin['away'], status=None, score=None,
+                                   source=dict(cand.source, resolution=dict(home='pinned', away='pinned',
+                                                                            **pin['evidence'])))), None
     v = verified[0]
-    if not cand.kickoff_utc:
-        return None, ('the pair verified (%s/%s, match %s) but no kickoff time was read, and a row without a time '
-                      'cannot be keyed' % (v['hid'], v['aid'], v['row']['match_id']))
     _res = dict(home=v['home_bound'], away=v['away_bound'],
                                                          site_match_id=v['row']['match_id'],
                 site_competition=v['comp'].get('title_ar'), home_page_title=v['home_title'],
@@ -412,11 +447,11 @@ def resolve_fixture(site: Site, cand: Candidate) -> tuple[Optional[dict], Option
         # the site resolved it, and the site wins: the pin is recorded beside the resolution instead of applied
         _res['pinned_disagrees'] = dict(pinned=[_pin['home'], _pin['away']], resolved=[v['hid'], v['aid']],
                                         evidence=_pin['evidence'])
-    return dict(match_key=build_key(cand.date, cand.kickoff_utc, v['hid'], v['aid']),
-                date=cand.date, kickoff_utc=cand.kickoff_utc, kickoff_state=cand.kickoff_state,
-                competition_ar=cand.competition_ar, home_ar=cand.home_ar, away_ar=cand.away_ar,
-                home_team_id=v['hid'], away_team_id=v['aid'], status=None, score=None,
-                source=dict(cand.source, resolution=_res)), None
+    return no_time_fields(dict(match_key=build_key(cand.date, cand.kickoff_utc, v['hid'], v['aid']),
+                               date=cand.date, kickoff_utc=cand.kickoff_utc, kickoff_state=cand.kickoff_state,
+                               competition_ar=cand.competition_ar, home_ar=cand.home_ar, away_ar=cand.away_ar,
+                               home_team_id=v['hid'], away_team_id=v['aid'], status=None, score=None,
+                               source=dict(cand.source, resolution=_res))), None
 
 
 def walk(site: Site, candidates: Iterable[Candidate], existing: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
@@ -429,6 +464,8 @@ def walk(site: Site, candidates: Iterable[Candidate], existing: list[dict]) -> t
                                 competition=cand.competition_ar, reason=reason))
             continue
         if row['match_key'] in existing_keys:
+            continue
+        if already_keyed_with_a_time(existing, row):
             continue
         existing_keys.add(row['match_key'])
         new_rows.append(row)

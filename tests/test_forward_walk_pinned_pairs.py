@@ -88,10 +88,17 @@ class ThePinResolvesWhatTheSearchCannot(unittest.TestCase):
         self.assertIsNone(row)
         self.assertIn('no match row on the site', reason)
 
-    def test_a_pinned_pair_with_no_kickoff_is_refused_not_keyed_on_a_guess(self):
+    def test_a_pinned_pair_with_no_kickoff_is_keyed_with_the_NA_state(self):
+        # Owner 2026-12-09 (parent): a pinned pair with no time is still a fixture the served files carry. The row
+        # is written with the shape and the three fields the 14 published NA rows use, instead of being declined.
         row, reason = W.resolve_fixture(SilentSite(), cand(kickoff=None))
-        self.assertIsNone(row)
-        self.assertIn('cannot be keyed', reason)
+        self.assertIsNone(reason)
+        self.assertIsNotNone(row, reason)
+        self.assertEqual(row['match_key'], '2026-12-08|NA|ys:101897|ys:101918')
+        self.assertIsNone(row['kickoff_utc'])
+        self.assertTrue(row['kickoff_time_unknown'])
+        self.assertEqual(row['kickoff_state'], 'not_announced')
+        self.assertTrue(str(row['kickoff_reason_ar']).strip())
 
 
 class TheSiteWinsAndTheDisagreementIsRecorded(unittest.TestCase):

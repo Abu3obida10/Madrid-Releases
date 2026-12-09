@@ -71,8 +71,10 @@ def row_key(date, kickoff_utc, home_id, away_id, fallback=None):
     through legacy_keys - a lookup nobody performs. That is the shared key shape abandoned while still appearing to
     be in use, the same shape as channel_key() writing a display value into channel_id.
 
-    The shape is forward_walk.build_key's: date|HH:MM|ys:home|ys:away, HH:MM in UTC from the row's own kickoff. A
-    row with no kickoff cannot be keyed this way, so it keeps the key it had rather than inventing a time.
+    The shape is `match_identity.match_key`'s - the one formatter, which this function calls: date|HH:MM|ys:home|ys:away,
+    HH:MM in UTC from the row's own kickoff. It used to name `forward_walk.build_key` as the owner of the rule, which
+    was a second name for the same shape and the thing the shared module exists to remove (owner 2026-12-09). A row
+    with no kickoff keeps the key it had here rather than inventing a time.
     """
     ko = _KO.match(str(kickoff_utc or ''))
     day = date or (ko.group(1)[:10] if ko else None)

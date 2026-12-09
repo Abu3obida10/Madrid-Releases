@@ -175,10 +175,27 @@ class TestGate(unittest.TestCase):
         self.assertIsNone(out)
         self.assertIn('no match row', reason)
 
-    def test_no_time_is_refused_not_guessed(self):
+    def test_no_time_is_keyed_with_the_NA_state_not_refused(self):
+        # Owner 2026-12-09 (parent): the lane writes the row instead of declining it, in the vocabulary the served
+        # files and the app already use - the 14 NA rows in match_center carry exactly these three fields.
         out, reason = fw.resolve_fixture(self.site(), self.cand(kickoff_utc=None))
-        self.assertIsNone(out)
-        self.assertIn('no kickoff time', reason)
+        self.assertIsNone(reason)
+        self.assertEqual(out['match_key'], '2026-12-20|NA|ys:9826|ys:10260')
+        self.assertIsNone(out['kickoff_utc'])
+        self.assertTrue(out['kickoff_time_unknown'])
+        self.assertEqual(out['kickoff_state'], 'not_announced')
+        self.assertTrue(str(out['kickoff_reason_ar']).strip())
+
+    def test_an_NA_row_does_not_duplicate_a_fixture_the_file_already_keys(self):
+        existing = [{'match_key': '2026-12-20|20:00|ys:9826|ys:10260', 'date': '2026-12-20',
+                     'home_team_id': '9826', 'away_team_id': '10260'}]
+        na_row = {'match_key': '2026-12-20|NA|ys:9826|ys:10260', 'date': '2026-12-20', 'kickoff_utc': None,
+                  'home_team_id': '9826', 'away_team_id': '10260'}
+        self.assertTrue(fw.already_keyed_with_a_time(existing, na_row))
+        other_day = dict(na_row, date='2026-12-21', match_key='2026-12-21|NA|ys:9826|ys:10260')
+        self.assertFalse(fw.already_keyed_with_a_time(existing, other_day))
+        timed = dict(na_row, kickoff_utc='2026-12-20T20:00:00Z')
+        self.assertFalse(fw.already_keyed_with_a_time(existing, timed))
 
     def test_walk_is_append_only_across_runs(self):
         site = self.site()

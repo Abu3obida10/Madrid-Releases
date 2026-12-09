@@ -66,10 +66,22 @@ postponed key both end in the same two identity fields; the postponed key drops 
   row would break nine joins. This is settled - do not reopen it.
 
   "A real date" means a kickoff the row can name: a date **and** a time. A fixture whose date is known but whose
-  time is not has no dated key to keep, because the only dated form would be `date|NA|...` and `NA` in the time
-  field is exactly what the paragraph above says the app cannot read. That row takes this shape and keeps its
-  `date` field, which is what the day is read from (`scripts/build_lineups_day.py` places a row by its own date,
-  not by the first ten characters of its key).
+  time is not keeps a **dated** key in the shape `date|NA|ys:HOME|ys:AWAY`, and keeps its `date` field, which is
+  what the day is read from (`scripts/build_lineups_day.py` places a row by its own date, not by the first ten
+  characters of its key).
+
+  **Correction, 2026-12-09. The paragraph above was wrong, and this file said the opposite of what the served
+  files do.** It used to read that such a row "has no dated key to keep" and takes `postponed|ys:HOME|ys:AWAY`,
+  because "`NA` in the time field is what the app cannot read". Both claims are false: `match_center.json` and
+  `match_channels.json` each serve 14 rows keyed `date|NA|...` (status `not_started`, `kickoff_time_unknown`
+  true, `kickoff_state` `not_announced`), the gate accepts that shape under exactly those three fields, and
+  `forward_walk.py` now writes it instead of declining the fixture. The `postponed|` shape is for a fixture whose
+  **status** is postponed, not for one whose time nobody has announced.
+
+  An `date|NA|...` row is honest on three fields: `kickoff_time_unknown: true`, `kickoff_state: "not_announced"`,
+  and a written `kickoff_reason_ar`. `not_announced` here means there is no time to publish - neither here nor at
+  the source. It is not "we did not read one", and it is not a claim that the app should draw the fixture as
+  postponed: that label belongs to `status`, which stays `not_started` for these rows.
 
   **One formula, one owner.** `scripts/match_identity.py: postponed_key()` decides this shape; `match_center.json`
   is the file that applies it, and every other served file adopts the centre's key rather than minting its own

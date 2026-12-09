@@ -350,6 +350,25 @@ def prune_prev(prev, centre_keys):
     return {k: v for k, v in prev.items() if k in centre_keys}
 
 
+def collect(pending):
+    """{match_key: record} from the workers that have finished.
+
+    Owner 2026-12-09 (parent 10:45, from the run record): one() returns `(key, record)` - a pair, not a record - and
+    the deadline patch stored the pair itself, so every line after the pool read `.get('status')` off a tuple. The
+    run died at the `found = [...]` line with `AttributeError: 'tuple' object has no attribute 'get'` on every
+    cycle since, the fixes file stayed at 2026-12-06, and nothing said so until the exit code was written down.
+    Unpacking lives here, in one place, so a caller cannot store the pair again.
+    """
+    out = {}
+    for key, fut in pending:
+        got = fut.result()
+        if isinstance(got, tuple) and len(got) == 2:
+            out[got[0]] = got[1]
+        else:
+            out[key] = got
+    return out
+
+
 def main():
     if '--reconcile' in sys.argv:
         return reconcile()
@@ -416,8 +435,7 @@ def main():
                 deferred += 1
                 continue
             pending.append((r['match_key'], ex.submit(one, r, ctx)))
-        for k, fut in pending:
-            out[k] = fut.result()
+        out.update(collect(pending))
     print('budget %ds of this run, read %d, deferred %d, reason: %s'
           % (resolve_seconds, len(out), deferred,
              'the job deadline is too close to start another fixture' if deferred else 'the queue finished'))

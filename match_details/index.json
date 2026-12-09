@@ -1,25 +1,25 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-09T08:49:13Z",
- "centre_updated_at": "2026-12-09T07:34:46Z",
+ "updated_at": "2026-12-09T09:05:50Z",
+ "centre_updated_at": "2026-12-09T08:43:26Z",
  "source_stamps": {
-  "match_center.json": "2026-12-09T07:34:46Z",
+  "match_center.json": "2026-12-09T08:43:26Z",
   "ys_match_page.json": "2026-12-05T12:33:12Z",
   "fotmob_match_ids.json": "2026-12-07T23:31:47Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. For a person (referee, coach) the Arabic is written only when a source states it: a rule-built spelling is kept out of name_ar and left as name_ar_generated, with name_ar_absent=not_published. A venue name may be rule-built and says so. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of three states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee) or missing (nothing states why, so it is a defect). coverage_counts adds them up; only missing is a defect count.",
- "centre_age_min": 74,
+ "centre_age_min": 22,
  "coverage_counts": {
   "venue": {
-   "present": 777,
-   "checked_absent": 15,
+   "present": 778,
+   "checked_absent": 14,
    "missing": 140
   },
   "referee": {
-   "present": 434,
-   "checked_absent": 357,
-   "missing": 141
+   "present": 442,
+   "checked_absent": 350,
+   "missing": 140
   },
   "round": {
    "present": 656,
@@ -27,8 +27,8 @@
    "missing": 142
   },
   "coaches": {
-   "present": 707,
-   "checked_absent": 82,
+   "present": 708,
+   "checked_absent": 81,
    "missing": 143
   },
   "form": {
@@ -55,14 +55,13 @@
  "coverage_absent_reasons": {
   "venue": {
    "probed_empty": 4,
-   "not_read_this_cycle": 1,
    "no_source": 10
   },
   "referee": {
-   "removed_unwitnessed": 103,
-   "probed_empty": 18,
-   "not_read_this_cycle": 137,
-   "no_source": 99
+   "removed_unwitnessed": 174,
+   "probed_empty": 19,
+   "no_source": 99,
+   "not_read_this_cycle": 58
   },
   "round": {
    "probed_empty": 31,
@@ -72,7 +71,7 @@
   },
   "coaches": {
    "probed_empty": 3,
-   "no_source": 55,
+   "no_source": 54,
    "removed_unwitnessed": 24
   },
   "form": {
@@ -111,7 +110,7 @@
    "not_probed": 140
   },
   "referee": {
-   "not_probed": 141
+   "not_probed": 140
   },
   "round": {
    "not_probed": 142
@@ -156,10 +155,10 @@
   }
  },
  "counts": {
-  "venue": 777,
-  "referee": 434,
+  "venue": 778,
+  "referee": 442,
   "round": 656,
-  "coaches": 707,
+  "coaches": 708,
   "form": 620,
   "h2h": 377,
   "stats": 333,
@@ -9670,7 +9669,7 @@
    "kickoff_utc": "2026-12-17T20:00:00Z",
    "status": "not_started",
    "has": {
-    "venue": false,
+    "venue": true,
     "referee": false,
     "round": true,
     "coaches": true,
@@ -9683,19 +9682,19 @@
    },
    "has_city": false,
    "absent": {
-    "venue": "not_read_this_cycle",
-    "referee": "not_read_this_cycle",
+    "referee": "probed_empty",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "not_read_this_cycle"
+    "venue.city": "not_read_this_cycle",
+    "venue.name_ar": "the page states the ground in Latin script only; no Arabic name is invented"
    },
    "conflicts": 0,
    "probed": true,
    "key_mismatch": [],
    "file": "match_details/2026_12_17_20_00_ys_189689_ys_8633.json",
    "coverage": {
-    "venue": "checked_absent",
+    "venue": "present",
     "referee": "checked_absent",
     "round": "present",
     "coaches": "present",
@@ -23826,16 +23825,7 @@
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
-   "competition_full_ar": null,
-   "stopped": {
-    "fields": [
-     "referee.country"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
-    }
-   }
+   "competition_full_ar": null
   },
   "2026-12-07|20:00|ys:8302|ys:9864": {
    "competition_ar": "الدوري الإسباني",
@@ -23881,18 +23871,7 @@
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
-   "competition_full_ar": null,
-   "stopped": {
-    "fields": [
-     "coaches.away.name_latin",
-     "referee.country"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
-    }
-   }
+   "competition_full_ar": null
   },
   "2026-12-23|18:00|ys:8638|ys:8563": {
    "competition_ar": "الدوري اليوناني",
@@ -24203,7 +24182,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_probed",
+    "referee": "removed_unwitnessed",
     "h2h": "not_probed",
     "stats": "not_played",
     "goals": "not_played",
@@ -24216,7 +24195,7 @@
    "file": "match_details/2026_12_10_15_00_ys_103017_ys_517894.json",
    "coverage": {
     "venue": "present",
-    "referee": "missing",
+    "referee": "checked_absent",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -24227,7 +24206,19 @@
     "players": "present"
    },
    "score": {},
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-09|18:00|ys:797212|ys:316488": {
    "competition_ar": "الدوري المصري",
@@ -30444,7 +30435,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -30470,7 +30461,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-10|17:45|ys:8592|ys:9910": {
    "stopped": {
@@ -30660,7 +30664,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -30686,7 +30690,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-10|17:45|ys:1957|ys:9826": {
    "competition_ar": "الدوري الأوروبي",
@@ -31185,7 +31202,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -31211,7 +31228,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-10|20:00|ys:8632|ys:8476": {
    "competition_ar": "الدوري الأوروبي",
@@ -31339,7 +31369,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -31365,7 +31395,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-10|15:30|ys:8037|ys:480286": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -31530,7 +31573,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -31556,7 +31599,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-10|17:45|ys:8391|ys:7896": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -32295,7 +32351,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -32321,7 +32377,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-10|14:45|ys:205687|ys:550433": {
    "competition_ar": "الدوري السعودي",
@@ -32392,7 +32461,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -32418,7 +32487,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-10|12:00|ys:2344638|ys:53920209": {
    "competition_ar": "الدوري العراقي",
@@ -33012,7 +33094,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -33038,7 +33120,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-11|19:45|ys:8583|ys:9941": {
    "competition_ar": "الدوري الفرنسي",
@@ -33048,7 +33143,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -33060,12 +33155,14 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name"
+    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
+    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
+    "status_365.status_id": "the previous build published this field and this cycle read no source that states it",
+    "status_365.value": "the previous build published this field and this cycle read no source that states it"
    },
    "conflicts": 0,
    "probed": true,
@@ -33073,7 +33170,7 @@
    "file": "match_details/2026_12_11_19_45_ys_8583_ys_9941.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -33087,7 +33184,6 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
-     "referee",
      "status_365.status_id",
      "status_365.value"
     ],
@@ -34825,7 +34921,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -34851,7 +34947,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-12|17:30|ys:9864|ys:8634": {
    "competition_ar": "الدوري الإسباني",
@@ -34873,7 +34982,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -34899,7 +35008,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-12|20:00|ys:8603|ys:8696": {
    "competition_ar": "الدوري الإسباني",
@@ -35141,7 +35263,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -35167,7 +35289,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-12|14:30|ys:8722|ys:178475": {
    "competition_ar": "الدوري الألماني",
@@ -35189,7 +35324,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -35215,7 +35350,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-12|14:30|ys:8460|ys:8232": {
    "competition_ar": "الدوري الألماني",
@@ -35439,7 +35587,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -35451,13 +35599,13 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -35466,7 +35614,7 @@
    "file": "match_details/2026_12_12_19_45_ys_8121_ys_9848.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -35487,7 +35635,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -35499,12 +35647,14 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name"
+    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
+    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
+    "status_365.status_id": "the previous build published this field and this cycle read no source that states it",
+    "status_365.value": "the previous build published this field and this cycle read no source that states it"
    },
    "conflicts": 0,
    "probed": true,
@@ -35512,7 +35662,7 @@
    "file": "match_details/2026_12_12_19_45_ys_8521_ys_10242.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -35526,7 +35676,6 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
-     "referee",
      "status_365.status_id",
      "status_365.value"
     ],
@@ -35545,7 +35694,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -35557,13 +35706,13 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -35572,7 +35721,7 @@
    "file": "match_details/2026_12_12_19_45_ys_9746_ys_8682.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -35593,7 +35742,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -35605,12 +35754,14 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name"
+    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
+    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
+    "status_365.status_id": "the previous build published this field and this cycle read no source that states it",
+    "status_365.value": "the previous build published this field and this cycle read no source that states it"
    },
    "conflicts": 0,
    "probed": true,
@@ -35618,7 +35769,7 @@
    "file": "match_details/2026_12_12_19_45_ys_9831_ys_8588.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -35632,7 +35783,6 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
-     "referee",
      "status_365.status_id",
      "status_365.value"
     ],
@@ -35810,7 +35960,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -35842,6 +35992,7 @@
     "fields": [
      "first_read.why",
      "players",
+     "referee",
      "status_365.status_id",
      "status_365.value"
     ],
@@ -35849,7 +36000,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
    },
    "absent_dropped": {
     "round": "not_read_this_cycle",
@@ -35993,7 +36145,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -36019,7 +36171,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-12|12:00|ys:6224635|ys:191814": {
    "competition_ar": "الدوري العراقي",
@@ -38457,7 +38622,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -38483,7 +38648,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-13|17:00|ys:10167|ys:8535": {
    "competition_ar": "الدوري الإيطالي",
@@ -38668,7 +38846,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -38694,7 +38872,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-13|18:30|ys:8697|ys:8178": {
    "competition_ar": "الدوري الألماني",
@@ -38716,7 +38907,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -38742,7 +38933,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-13|14:00|ys:8689|ys:8639": {
    "competition_ar": "الدوري الفرنسي",
@@ -38752,7 +38956,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -38764,13 +38968,13 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -38779,7 +38983,7 @@
    "file": "match_details/2026_12_13_14_00_ys_8689_ys_8639.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -39016,7 +39220,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -39042,7 +39246,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-13|16:30|ys:101659|ys:1298364": {
    "competition_ar": "الدوري العراقي",
@@ -39292,7 +39509,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -39318,7 +39535,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-13|16:00|ys:316657|ys:316652": {
    "competition_ar": "الدوري المغربي",
@@ -39953,7 +40183,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -39965,13 +40195,13 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -39980,7 +40210,7 @@
    "file": "match_details/2026_12_13_11_15_ys_8640_ys_6414.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -40049,7 +40279,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -40061,13 +40291,13 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -40076,7 +40306,7 @@
    "file": "match_details/2026_12_13_13_30_ys_8674_ys_10235.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -40252,7 +40482,7 @@
     "venue": true,
     "referee": false,
     "round": true,
-    "coaches": false,
+    "coaches": true,
     "form": false,
     "h2h": false,
     "stats": false,
@@ -40262,8 +40492,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
-    "coaches": "no_source",
+    "referee": "removed_unwitnessed",
     "form": "no_team_page",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
@@ -40271,7 +40500,8 @@
     "players": "no_source",
     "venue.city": "the source gives a country id and code, not the city",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -40282,7 +40512,7 @@
     "venue": "present",
     "referee": "checked_absent",
     "round": "present",
-    "coaches": "checked_absent",
+    "coaches": "present",
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",
@@ -40291,7 +40521,23 @@
     "players": "checked_absent"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_dropped": {
+    "coaches": "no_source"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-13|15:00|ys:9860|ys:9927": {
    "competition_ar": "الدوري الإسكتلندي الممتاز",
@@ -41581,7 +41827,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -41607,7 +41853,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-14|17:30|ys:8524|ys:10233": {
    "competition_ar": "الدوري الإيطالي",
@@ -41743,7 +42002,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -41769,7 +42028,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-14|18:00|ys:517894|ys:687954": {
    "competition_ar": "الدوري المصري",
@@ -41791,7 +42063,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -41817,7 +42089,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-14|15:00|ys:585662|ys:103017": {
    "competition_ar": "الدوري المصري",
@@ -41888,7 +42173,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -41914,7 +42199,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-14|20:15|ys:9772|ys:10264": {
    "competition_ar": "الدوري البرتغالي الممتاز",
@@ -41936,7 +42234,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -41962,7 +42260,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-14|14:00|ys:1531341|ys:6353": {
    "competition_ar": "الرابطة المحترفة الجزائرية الأولى",
@@ -42510,7 +42821,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -42536,7 +42847,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-15|18:00|ys:316488|ys:101766": {
    "competition_ar": "الدوري المصري",
@@ -42703,7 +43027,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -42729,7 +43053,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-15|20:00|ys:8394|ys:8634": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -42751,7 +43088,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -42777,7 +43114,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-15|20:00|ys:8554|ys:8302": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -43446,7 +43796,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -43472,7 +43822,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-16|18:00|ys:7732|ys:9866": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -43494,7 +43857,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -43520,7 +43883,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-16|18:00|ys:10279|ys:8393": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -43542,7 +43918,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -43568,7 +43944,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-16|20:00|ys:474525|ys:9906": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -43590,7 +43979,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -43616,7 +44005,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-16|20:00|ys:8229|ys:10267": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -43638,7 +44040,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -43664,7 +44066,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-16|20:00|ys:4032|ys:9783": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -44903,7 +45318,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -44929,7 +45344,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-17|20:00|ys:7878|ys:8315": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -44951,7 +45379,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -44977,7 +45405,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-18|17:30|ys:9891|ys:8543": {
    "competition_ar": "الدوري الإيطالي",
@@ -45056,7 +45497,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -45082,7 +45523,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-18|19:30|ys:9823|ys:8697": {
    "competition_ar": "الدوري الألماني",
@@ -45104,7 +45558,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -45130,7 +45584,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-18|13:00|ys:550433|ys:1787233": {
    "competition_ar": "الدوري السعودي",
@@ -45250,7 +45717,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -45276,7 +45743,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-18|19:00|ys:8153|ys:101668": {
    "competition_ar": "دوري أبطال أفريقيا",
@@ -45571,7 +46051,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -45597,7 +46077,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|15:00|ys:8456|ys:8667": {
    "competition_ar": "الدوري الإنجليزي",
@@ -45619,7 +46112,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -45645,7 +46138,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|17:30|ys:8650|ys:8586": {
    "competition_ar": "الدوري الإنجليزي",
@@ -46116,7 +46622,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -46142,7 +46648,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|14:30|ys:8178|ys:9810": {
    "competition_ar": "الدوري الألماني",
@@ -46164,7 +46683,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -46190,7 +46709,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|14:30|ys:8232|ys:9790": {
    "competition_ar": "الدوري الألماني",
@@ -46212,7 +46744,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -46238,7 +46770,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|14:30|ys:9905|ys:8722": {
    "competition_ar": "الدوري الألماني",
@@ -46309,7 +46854,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -46335,7 +46880,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|17:00|ys:101919|ys:2530": {
    "competition_ar": "كأس السوبر السعودي",
@@ -46406,7 +46964,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -46432,7 +46990,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|16:00|ys:102102|ys:6353": {
    "competition_ar": "دوري أبطال أفريقيا",
@@ -46520,7 +47091,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -46552,6 +47123,7 @@
     "fields": [
      "first_read.why",
      "players",
+     "referee",
      "status_365.status_id",
      "status_365.value"
     ],
@@ -46559,7 +47131,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
    },
    "absent_dropped": {
     "coaches": "no_source",
@@ -46586,7 +47159,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -46618,6 +47191,7 @@
     "fields": [
      "first_read.why",
      "players",
+     "referee",
      "status_365.status_id",
      "status_365.value"
     ],
@@ -46625,7 +47199,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
    },
    "absent_dropped": {
     "coaches": "no_source",
@@ -46793,7 +47368,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -46825,6 +47400,7 @@
     "fields": [
      "first_read.why",
      "players",
+     "referee",
      "status_365.status_id",
      "status_365.value"
     ],
@@ -46832,7 +47408,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
    },
    "absent_dropped": {
     "round": "not_read_this_cycle",
@@ -46909,7 +47486,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -46935,7 +47512,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|12:30|ys:10004|ys:8451": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -47055,7 +47645,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -47081,7 +47671,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|15:00|ys:8191|ys:10194": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -47103,7 +47706,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -47129,7 +47732,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|15:00|ys:10170|ys:8430": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -47200,7 +47816,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -47226,7 +47842,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|15:00|ys:9850|ys:8602": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -47248,7 +47877,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -47274,7 +47903,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|15:00|ys:8466|ys:8655": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -47296,7 +47938,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -47322,7 +47964,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-19|15:00|ys:9841|ys:10172": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -47344,7 +47999,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -47370,7 +48025,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-20|14:00|ys:10204|ys:9902": {
    "competition_ar": "الدوري الإنجليزي",
@@ -47547,7 +48215,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -47573,7 +48241,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-20|15:15|ys:9910|ys:9906": {
    "competition_ar": "الدوري الإسباني",
@@ -47595,7 +48276,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -47621,7 +48302,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-20|17:30|ys:9866|ys:10268": {
    "competition_ar": "الدوري الإسباني",
@@ -48044,7 +48738,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -48070,7 +48764,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-20|16:30|ys:8149|ys:8226": {
    "competition_ar": "الدوري الألماني",
@@ -48248,7 +48955,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -48274,7 +48981,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-20|16:00|ys:1799393|ys:1111245": {
    "competition_ar": "دوري أبطال أفريقيا",
@@ -48613,7 +49333,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -48639,7 +49359,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-21|14:45|ys:582739|ys:2529": {
    "competition_ar": "الدوري السعودي",
@@ -48759,7 +49492,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -48785,7 +49518,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|12:30|ys:10252|ys:8463": {
    "competition_ar": "الدوري الإنجليزي",
@@ -48807,7 +49553,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -48833,7 +49579,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|15:00|ys:8586|ys:8678": {
    "competition_ar": "الدوري الإنجليزي",
@@ -48904,7 +49663,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -48930,7 +49689,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|15:00|ys:9879|ys:10204": {
    "competition_ar": "الدوري الإنجليزي",
@@ -48952,7 +49724,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -48978,7 +49750,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|15:00|ys:9902|ys:9937": {
    "competition_ar": "الدوري الإنجليزي",
@@ -49049,7 +49834,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -49075,7 +49860,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|20:00|ys:10261|ys:8456": {
    "competition_ar": "الدوري الإنجليزي",
@@ -49146,7 +49944,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -49172,7 +49970,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|12:30|ys:8657|ys:8549": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -49194,7 +50005,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -49220,7 +50031,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|15:00|ys:8655|ys:8658": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -49438,7 +50262,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -49464,7 +50288,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|15:00|ys:8411|ys:10170": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -49535,7 +50372,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -49561,7 +50398,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|15:00|ys:10194|ys:9841": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -49583,7 +50433,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -49609,7 +50459,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|15:00|ys:8654|ys:9850": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -49631,7 +50494,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -49657,7 +50520,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-26|15:00|ys:8602|ys:10003": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -49679,7 +50555,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -49705,7 +50581,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-27|14:00|ys:8669|ys:8455": {
    "competition_ar": "الدوري الإنجليزي",
@@ -49776,7 +50665,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
@@ -49802,7 +50691,20 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "first_read.why",
+     "referee",
+     "status_365.status_id",
+     "status_365.value"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "absent_reason": {
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   }
   },
   "2026-12-27|16:00|ys:101918|ys:102111": {
    "competition_ar": "دوري أبطال آسيا للنخبة",

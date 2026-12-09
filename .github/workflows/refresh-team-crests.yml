@@ -1,0 +1,51 @@
+name: refresh-team-crests
+# Owner 2026-12-09 (parent): team_crests.json had no workflow at all. scripts/build_crests.py was run by
+# hand, so the map stood still at generated_at 2026-12-06T19:14:53Z while the centre kept adding teams:
+# 215 of the 829 team ids the centre references were crestless. A crest set is a source that changes when
+# clubs change, so it needs a writer on a timer, not a person who remembers.
+# The builder is network-budgeted on purpose (CRESTS_BUDGET seconds per run, 5s pacing on ysscores, failures
+# cached 24h), so one run fills what it can and the next resumes. That is why this runs daily.
+# Safe to lose: a missed cycle is a stale crest map, not a broken one. A run that changed nothing but the
+# stamp is restored by scripts/stamp_only_files.py instead of committed.
+on:
+  schedule:
+    - cron: '37 2 * * *'
+  workflow_dispatch:
+concurrency:
+  group: team-crests
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rebuild the crest map and commit it only if it changed
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-live-bot"
+          git config user.email "bot@madrid.local"
+          for attempt in 1 2 3 4 5; do
+            mkdir -p /downloads
+            cp team_crests.json match_live.json match_table.json ys_lineups.json /downloads/
+            ( cd scripts && CRESTS_BUDGET=900 python3 build_crests.py )
+            cp /downloads/team_crests.json team_crests.json
+            python3 scripts/stamp_only_files.py --drop --paths team_crests.json
+            if git diff --quiet -- team_crests.json; then
+              echo "no change since the last run; nothing to commit"
+              exit 0
+            fi
+            git add team_crests.json
+            git commit -q -m "crests: daily refresh of the team crest map" || true
+            if git push; then
+              echo "pushed the refreshed crest map on attempt $attempt"
+              exit 0
+            fi
+            echo "push rejected on attempt $attempt; rebuilding on a fresh tree"
+            git fetch -q origin main && git reset -q --hard origin/main
+          done
+          echo "could not land the crest refresh after 5 attempts" >&2
+          exit 1

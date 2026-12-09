@@ -270,6 +270,16 @@ def fotmob_ids(centre_rows=None):
             return
         ids[mk] = fid
 
+    # Owner 2026-12-09 (parent 11:51): the resolver writes data/fotmob_id_fixes.json and this builder read only
+    # data/fotmob_match_ids.json, which stood at its 2026-12-07 stamp, so 217 proved ids reached match_stats and
+    # the details feed but never h2h. Same rule build_match_details_feed.merge_id_fixes applies: only a record the
+    # resolver marked found AND verified counts, an id the map already holds is never replaced, and an id equal to
+    # one of the fixture's own team ids is not a match id.
+    for mk, fix in ((load('data/fotmob_id_fixes.json') or {}).get('matches') or {}).items():
+        if not isinstance(fix, dict) or fix.get('status') != 'found' or fix.get('verified') is not True:
+            continue
+        _keep(mk, fix.get('new_id'))
+
     for m in (load('match_stats.json') or {}).get('matches') or []:
         if m.get('fotmob_match_id'):
             _keep(m.get('match_key'), m['fotmob_match_id'])

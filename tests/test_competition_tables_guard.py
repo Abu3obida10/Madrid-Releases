@@ -13,10 +13,12 @@ below are written against the functions the module actually exports.
 import importlib.util
 import json
 import os
+import sys
 import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))  # the module imports its siblings by name, as the lane runs it
 spec = importlib.util.spec_from_file_location('bct', os.path.join(ROOT, 'scripts', 'build_competition_tables.py'))
 bct = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bct)

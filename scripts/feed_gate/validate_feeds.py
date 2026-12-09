@@ -678,6 +678,9 @@ REPORTING_CHECKS = frozenset({
     # first week - the file it measures is the publisher's, and a gate that stops a publish over a record it does
     # not own would be stopping it on the wrong thing.
     "worker_payload_drift",
+    # Owner 2026-12-09 (parent, 17:04): the empty-stats counter split by why the row is empty. They report; none of
+    # them blocks, and a state the builder invents tomorrow is counted in the total only.
+    "empty_stats_not_read", "empty_stats_unplayed", "stats_waiting_fotmob",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -1630,10 +1633,33 @@ def check_match_center(res, rows, ctx):
                no_status)
 
 
+# The builder's own words for why a row has no stats. Owner 2026-12-09 (parent, 17:04): one ratio over both hid the
+# half that matters - a match that has not been played has no stats to draw and never will until it kicks off, while
+# a match the builder says it did not read is a gap with a reader to fix. The split is read off the row, not guessed:
+# every state below is a value the builder writes into `state` itself.
+STATS_NOT_READ_STATES = ("not_read", "fotmob_unreadable", "no_fotmob_id", "no_stats_on_page", "outside_read_window")
+STATS_UNPLAYED_STATES = ("not_started", "not_played")
+STATS_FOTMOB_STATES = ("fotmob_unreadable", "no_fotmob_id")
+
+
 def check_match_stats(res, rows, ctx):
     empty = [(k, r.get("state")) for k, r in rows if not r.get("stats")]
     add_metric(res, "empty_stats_section", len(empty), len(rows),
                "row carries an empty stats[] section, so the details tab draws nothing", empty)
+    # Measured on the served match_stats.json at 2026-12-09 15:10Z: 112 empty, of which 23 have not been played and
+    # 89 the builder says it did not read, 43 of those waiting on FotMob. The three numbers are separate so the 89
+    # cannot hide behind the 23.
+    not_read = [(k, st) for k, st in empty if str(st) in STATS_NOT_READ_STATES]
+    unplayed = [(k, st) for k, st in empty if str(st) in STATS_UNPLAYED_STATES]
+    fotmob = [(k, st) for k, st in empty if str(st) in STATS_FOTMOB_STATES]
+    add_metric(res, "empty_stats_not_read", len(not_read), len(rows),
+               "row has no stats[] and the builder says why it did not read it: a gap with a reader to fix",
+               not_read)
+    add_metric(res, "empty_stats_unplayed", len(unplayed), len(rows),
+               "row has no stats[] because the match has not been played: expected, not a defect", unplayed)
+    add_metric(res, "stats_waiting_fotmob", len(fotmob), len(rows),
+               "row has no stats[] and its own state names FotMob as the reason: the size of that dependency",
+               fotmob)
     # A stat key that is an int in one row and a string in another breaks the screen's parser.
     kinds = {}
     for _k, r in rows:

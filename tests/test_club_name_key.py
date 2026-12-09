@@ -100,6 +100,86 @@ class TheKeyRefusesToGuess(unittest.TestCase):
         self.assertNotEqual(K.key('شباب الأهلي دبي'), K.key('شباب الأهلي'))
 
 
+SEEN_IN_THE_FILES = [
+    # (the spelling the centre publishes, the spelling the table publishes) - every pair below was read out of the
+    # two published files, not invented. Owner 2026-12-09 (parent 09:08): the transliteration map is data, so a new
+    # entry arrives with the pair that showed it, and that pair is the entry's test.
+    ('نيوكاسل', 'نيوكاسل يونايتد'),
+    ('توتنهام', 'توتنهام هوتسبر'),
+    ('بولتون واندررز', 'بولتون وانديررز'),
+    ('وست بروميتش ألبيون', 'وست بروميتش'),
+    ('ديربي كاونتي', 'دربي كاونتي'),
+    ('تشارلتون أتليتك', 'تشارلتون اثلتيك'),
+    ('إيبسويتش', 'إبسويتش تاون'),
+    ('نوتينغهام', 'نوتنجهام فورست'),
+    ('نوريتش سيتي', 'نورويتش سيتي'),
+    ('ميلوول', 'ميلوال'),
+    ('سيلتا فيغو', 'سيلتا فيجو'),
+    ('فرايبورغ', 'فرايبورج'),
+    ('أوجسبورغ', 'اوغسبورغ'),
+    ('هامبورغ', 'هامبورج'),
+    ('ستراسبورغ', 'ستراسبورج'),
+    ('إلفيرسبيرج', 'إلفيرسبيرغ'),
+    ('هارتبرغ', 'هارثبيرغ'),
+    ('سيلتك', 'سيلتيك'),
+    ('فينيسيا', 'فينيزيا'),
+    ('نيميجين', 'نيميخين'),
+    ('هيرينفين', 'هيرنفين'),
+    ('أوترخت', 'أوتريخت'),
+    ('باناثينايكوس', 'باناثينيكوس'),
+    ('لوجانو', 'لوغانو'),
+    ('تلستار', 'تيلستار'),
+    ('غرونينغن', 'غرونينغين'),
+    ('يانغ أفريكانز', 'يانج افريكانز'),
+    ('أوليسوند', 'أوليسوندس'),
+    ('غراتزر', 'غرازير'),
+    ('كولومب سبورتيف', 'كولومبي سبورتيف'),
+    ('ريد أروز', 'ريد أروس'),
+    ('بريميرو دي أجوستو', 'بريميرو دي اوجوستو'),
+    ('بيترو أتلتيكو', 'بترو اتليتكو'),
+    ('برمنجام', 'برمنغهام'),
+    ('سبورتنج براجا', 'سبورتينج براغا'),
+]
+
+# Pairs the same read offered as near matches that are NOT the same club. They are here because an automatic map
+# would have taken them: the distance between نوتينغهام and توتنهام هوتسبر is small, and لاسك against لانس is
+# smaller still.
+DIFFERENT_CLUBS = [
+    ('نوتينغهام', 'توتنهام هوتسبر'),
+    ('لاسك', 'لانس'),
+    ('مانشستر سيتي', 'مانشستر يونايتد'),
+    ('أتلتيكو مدريد', 'مدريد'),
+    ('الأهلي', 'شباب الأهلي'),
+    ('ريال مدريد', 'ريال سوسييداد'),
+]
+
+
+class EveryEntryCameFromARow(unittest.TestCase):
+    def test_every_pair_seen_in_the_files_is_one_club(self):
+        for centre_name, table_name in SEEN_IN_THE_FILES:
+            with self.subTest(pair=(centre_name, table_name)):
+                self.assertEqual(K.compare(centre_name, table_name), K.SAME)
+
+    def test_every_transliteration_entry_is_covered_by_a_seen_pair(self):
+        covered = set()
+        for centre_name, table_name in SEEN_IN_THE_FILES:
+            covered |= set(K.folded_tokens(centre_name)) & set(K.TRANSLIT)
+            covered |= set(K.folded_tokens(table_name)) & set(K.TRANSLIT)
+        self.assertEqual(sorted(set(K.TRANSLIT) - covered), [],
+                         'entry with no pair that showed it')
+
+    def test_the_near_misses_stay_two_clubs(self):
+        for a, b in DIFFERENT_CLUBS:
+            with self.subTest(pair=(a, b)):
+                self.assertEqual(K.compare(a, b), K.DIFFERENT)
+
+    def test_the_map_is_data_and_a_letter_rule_would_have_merged_these(self):
+        # If the module ever replaces TRANSLIT with a per-letter rule, these two assertions are what fails: the
+        # letters of نوتينغهام and توتنهام are close, and the clubs are not.
+        self.assertEqual(K.compare('نوتينغهام', 'نوتنجهام فورست'), K.SAME)
+        self.assertEqual(K.compare('نوتينغهام', 'توتنهام هوتسبر'), K.DIFFERENT)
+
+
 class ItIsOneFunctionWaitingForOneCaller(unittest.TestCase):
     """The module is standalone until the centre becomes the single source of a club name.
 

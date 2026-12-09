@@ -49,16 +49,84 @@ _FOLD = str.maketrans({
 })
 
 TATWEEL = '\u0640'
+def _fold_only(word):
+    """The fold on its own, for the tables below: they are written the way a person writes a name and compared
+    the way the key compares one, so an entry typed with a hamza is not silently a different entry."""
+    text = unicodedata.normalize('NFKC', str(word))
+    text = ''.join(ch for ch in text if ch != TATWEEL and ord(ch) not in _DROP)
+    return text.translate(_FOLD)
+
 
 # Club-type words: a club that carries one of these is the same club without it. Every spelling seen in the two
 # published files is here, including the table's own وانديررز, because a key that only knows the correct spelling
 # would have kept exactly the mismatch this module exists to remove.
-NOISE = frozenset((
+def _noise_form(word):
+    """A club-type word as the token loop will see it: folded, with the article already stripped."""
+    w = _fold_only(word)
+    return w[2:] if w.startswith('ال') and len(w) > 3 else w
+
+
+NOISE = frozenset(_noise_form(w) for w in (
     'يونايتد',
     'هوتسبر', 'هوتسبرز',
     'واندررز', 'واندرر', 'واندريرز', 'وانديررز', 'واندررز',
     'كلوب',
+    # Owner 2026-12-09 (parent 09:08): ألبيون / كاونتي / أتليتك join the list, seen in the published files as
+    # وست بروميتش ألبيون against وست بروميتش, ديربي كاونتي, تشارلتون أتليتك against تشارلتون اثلتيك. «سيتي» does
+    # not join them: dropping it would key «مانشستر سيتي» and «مانشستر يونايتد» to the same club - two clubs in one
+    # city, which is the difference between simplifying a name and erasing one. تاون and فورست were seen in the
+    # same read (إيبسويتش against إبسويتش تاون, نوتينغهام against نوتنجهام فورست).
+    'ألبيون', 'كاونتي', 'أتليتك', 'اتلتيك', 'اثلتيك', 'تاون', 'فورست',
 ))
+
+# Transliteration is a table, never a rule.
+#
+# Owner 2026-12-09 (parent 09:08): Arabic writes a foreign name several ways and there is no correct general rule -
+# a letter map that "usually" works merges two real clubs the first time a pair collides. So every entry below is
+# one pair that was seen in the two published files, written by hand, with the pair it came from in the tests. A new
+# entry is added because a row showed it, never because two words look alike: the search for near matches in the
+# same read offered «نوتينغهام» next to «توتنهام هوتسبر» and «لاسك» next to «لانس», and both are different clubs.
+#
+# Keys and values are already folded (see _FOLD) and already have the article stripped, because the map is applied
+# to a folded word.
+_SEEN = {
+    'نوتينغهام': 'نوتنجهام',      # نوتينغهام (centre) / نوتنجهام فورست (table)
+    'برمنجام': 'برمنغهام',        # برمنجام سيتي / برمنغهام
+    'ابسويتش': 'ايبسويتش',        # ابسويتش / إيبسويتش تاون
+    'ديربي': 'دربي',              # ديربي كاونتي / دربي كاونتي
+    'ميلوول': 'ميلوال',           # ميلوول / ميلوال
+    'نوريتش': 'نورويتش',          # نوريتش سيتي / نورويتش سيتي
+    'فينيسيا': 'فينيزيا',
+    'سيلتك': 'سيلتيك',
+    'فيغو': 'فيجو',               # سيلتا فيغو / سيلتا فيجو
+    'فرايبورغ': 'فرايبورج',
+    'اوجسبورغ': 'اوغسبورغ',
+    'هامبورغ': 'هامبورج',
+    'ستراسبورغ': 'ستراسبورج',
+    'فيرسبيرج': 'فيرسبيرغ',        # إلفيرسبيرج / إلفيرسبيرغ (the article is stripped before the map is asked)
+    'هارثبيرغ': 'هارتبرغ',
+    'نيميجين': 'نيميخين',
+    'هيرينفين': 'هيرنفين',
+    'اوترخت': 'اوتريخت',
+    'باناثينايكوس': 'باناثينيكوس',
+    'لوجانو': 'لوغانو',
+    'تلستار': 'تيلستار',
+    'غرونينغن': 'غرونينغين',
+    'يانغ': 'يانج',
+    'اوليسوند': 'اوليسوندس',
+    'غراتزر': 'غرازير',
+    'كولومب': 'كولومبي',
+    'سبورتنج': 'سبورتينج',
+    'براجا': 'براغا',
+    'اروز': 'اروس',               # ريد أروز / ريد أروس
+    'اوجوستو': 'اجوستو',          # بريميرو دي أجوستو / بريميرو دي اوجوستو
+    'بيترو': 'بترو',              # بيترو أتلتيكو / بترو اتليتكو
+    'اتلتيكو': 'اتليتكو',          # أتلتيكو (in بيترو أتلتيكو) / اتليتكو
+}
+
+# Folded at import so an entry typed with a hamza matches the folded word it will be compared with. The article is
+# not stripped from these: a club-type word that begins with ال is not an article («الأهلي» is a name).
+TRANSLIT = {_fold_only(k): _fold_only(v) for k, v in _SEEN.items()}
 
 # «واندررز» is transliterated four ways in the two files - واندررز, واندريرز, وانديررز, وانديريرز - and the pair of
 # letters that moves is the same pair. Matched as a shape so the next spelling of it does not open the gap again.
@@ -78,8 +146,9 @@ QUALIFIERS = frozenset((
 _PUNCT = '.,،؛;:"\'`()[]{}«»-–—_/\\|'
 
 
-def tokens(name):
-    """The name as folded words, in the order it was written. Empty for a name that says nothing."""
+
+def folded_tokens(name):
+    """The name as folded words, before the transliteration map, in the order it was written."""
     if name is None:
         return []
     text = unicodedata.normalize('NFKC', str(name))
@@ -101,6 +170,11 @@ def tokens(name):
     # A club can be called by nothing but a club-type word - «يونايتد» is on the screen as a name of its own - so a
     # name that loses every word to the fold keeps them: an empty key would say the club has no name at all.
     return out or dropped
+
+
+def tokens(name):
+    """The name as the words the key compares: folded, article and club-type words gone, transliteration applied."""
+    return [TRANSLIT.get(w, w) for w in folded_tokens(name)]
 
 
 def key(name):

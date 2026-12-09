@@ -36,6 +36,8 @@ import name_corrections  # the Arabic name table and the rule that applies it, o
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two ids print the same name
 import carry_mark  # a carried value says which file it came from and how old its read is
+import channel_early_reads  # the page read taken days ahead: the channel and the read time, never a commentator
+import elgoal_weekly  # one aggregator's weekly table, as one source, never over a value a window read produced
 import datetime as dt
 import hashlib
 import json
@@ -3649,6 +3651,22 @@ def main(argv=None):
     # Every row carries `followed` and the reason, and the centre stamps the two inputs that decided it. A build
     # that cannot decide them fails here rather than publishing unflagged rows: the flag is part of the contract
     # the app reads, and a row without it would quietly put every competition back on his screen.
+    # Owner 2026-12-10 (parent, 00:12): the early channel read is its own lane - each fixture's own page, read days
+    # before kickoff, writing the channel and the read time and nothing else. It fills a row that has no channel and
+    # is silent on a row that has one: a read taken inside the fixture's own window is the verdict and this is a head
+    # start. It runs before the gap label, which must not call a row empty that this lane just filled.
+    _early = channel_early_reads.apply(doc['matches'], channel_early_reads.load(), resolve=registry_channel_name)
+    doc['channel_early_reads'] = _early
+    print(channel_early_reads.summary_line(_early))
+
+    # Owner 2026-12-10 (parent, 00:12): the weekly table is a single aggregator, so it may fill a pre-match channel
+    # or a pre-match commentator only where the row has none, with its own name on the row, and a read taken inside
+    # the fixture's own window still confirms or replaces it. Applied after the early read, which reads the
+    # fixture's own page and is the stronger of the two.
+    _weekly = elgoal_weekly.apply(doc['matches'], elgoal_weekly.load(), resolve=registry_channel_name)
+    doc['elgoal_weekly'] = _weekly
+    print(elgoal_weekly.summary_line(_weekly))
+
     _lane_failed = any('FAILED' in str(v) for k, v in sources.items() if 'channel' in k.lower())
     _gaps = label_channel_gaps(doc['matches'], _lane_failed, now_utc())
     print('rows with no channel labelled: %d (%s) %s'

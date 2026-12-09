@@ -485,6 +485,15 @@ class HealthOneVerdict(unittest.TestCase):
         # denominator - the exact shape that let 11 of 15 read as a green block.
         rows = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
                 for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
+        # a desk with rows and nothing on the screen is `stale` only when its own rhythm says so, so a fixture
+        # that means "this desk has stopped" carries a rhythm (ten minutes between posts) and a wire far past it
+        for row in over.values():
+            if row.get('items_kept') and not row.get('items_display'):
+                row.setdefault('newest', (self.NOW - B.dt.timedelta(minutes=400)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+                row.setdefault('entered', [
+                    {'id': 'e%d' % i,
+                     'published_at': (self.NOW - B.dt.timedelta(minutes=400 + i * 10)).strftime('%Y-%m-%dT%H:%M:%SZ')}
+                    for i in range(6)])
         rows.update(over)
         return rows
 
@@ -494,7 +503,9 @@ class HealthOneVerdict(unittest.TestCase):
         # contributed nothing, with the state it is in and the reason.
         h = self.block({'a': {'ok': True}},
                        self.feeds(aljazeera_sport={'ok': True, 'items_kept': 11, 'items_display': 0,
-                                                   'rows': 30, 'newest': '2026-12-08T19:01:41Z'}))
+                                                   'rows': 30,
+                                                   'newest': (self.NOW - B.dt.timedelta(minutes=400))
+                                                   .strftime('%Y-%m-%dT%H:%M:%SZ')}))
         self.assertFalse(h['ok'])
         self.assertEqual(h['failed'], [])
         row = next(r for r in h['not_read'] if r['name'] == 'aljazeera_sport')
@@ -628,7 +639,8 @@ class HealthOneVerdict(unittest.TestCase):
         # the file said ok:true with items:28 while the strip carried nothing from it.
         h = self.block({'a': {'ok': True}},
                        self.feeds(kooora={'ok': True, 'stale': True, 'items_kept': 28, 'items_display': 0,
-                                          'newest': '2026-12-08T03:02:26Z'}))
+                                          'newest': (self.NOW - B.dt.timedelta(minutes=400))
+                                          .strftime('%Y-%m-%dT%H:%M:%SZ')}))
         # Owner 2026-12-09 (parent, 03:50): stale is its own count now and it cannot green the gate - the desk
         # was not read, it answered with nothing inside the display window.
         self.assertFalse(h['ok'], 'a stale desk never makes the gate green')
@@ -1569,6 +1581,66 @@ class VideoDropsAreCounted(unittest.TestCase):
         self.assertEqual(B.DROP_LABELS['video'], 'dropped as a video post')
 
 
+class AQuietDeskIsNotAStoppedDesk(unittest.TestCase):
+    """`stale` used to mean "nothing of this desk is on the screen", which is not the same as "the desk stopped".
+
+    Measured 2026-12-09 15:02Z: aljazeera_sport kept 9 rows, its newest row on the wire was 442 minutes old, and
+    its own median gap between posts was 64 minutes - so it really had stopped, 442 against 193. A desk that
+    posts every three hours would have read `stale` after two hours under the old rule while publishing exactly
+    as usual. The rhythm is measured from the source's own rows, and "cannot measure" is its own state.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 15, 0, tzinfo=B.dt.timezone.utc)
+
+    def stamp(self, min_ago):
+        return (self.NOW - B.dt.timedelta(minutes=min_ago)).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+    def desk(self, cadence_min, newest_min_ago, rows=6):
+        return {'ok': True, 'publish': True, 'items_kept': rows, 'items_display': 0,
+                'newest': self.stamp(newest_min_ago),
+                'entered': [{'id': 'p%d' % i, 'published_at': self.stamp(newest_min_ago + i * cadence_min)}
+                            for i in range(rows)]}
+
+    def health(self, name, row):
+        feeds = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
+                 for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
+        feeds[name] = row
+        return B.source_health_block(self.NOW, {}, feeds, [], {}, {}, {}, None)
+
+    def test_the_cadence_is_the_median_gap_of_the_source_rows(self):
+        self.assertEqual(B.source_cadence_minutes(self.desk(180, 30)), 180)
+        self.assertEqual(B.source_cadence_minutes(self.desk(10, 5, rows=4)), 10)
+
+    def test_too_few_rows_is_not_a_cadence(self):
+        self.assertIsNone(B.source_cadence_minutes(self.desk(60, 10, rows=B.CADENCE_MIN_ROWS - 1)))
+        self.assertIsNone(B.source_cadence_minutes({}))
+        self.assertIsNone(B.source_cadence_minutes({'entered': [{'published_at': 'not-a-date'}] * 5}))
+
+    def test_a_desk_inside_its_own_rhythm_is_quiet_on_display_and_not_stale(self):
+        block = self.health('almountakhab', self.desk(180, 200))
+        self.assertEqual([r['name'] for r in block['stale']], [])
+        self.assertEqual([r['name'] for r in block['quiet_on_display']], ['almountakhab'])
+        row = [r for r in block['not_read'] if r['name'] == 'almountakhab'][0]
+        self.assertEqual(row['state'], 'quiet_on_display')
+        self.assertEqual(B.STATE_AR['quiet_on_display'], 'المصدر بينشر، ومفيش منّه سطر جوّه نافذة العرض')
+        self.assertTrue(block['ok'], 'a quiet desk is accounted for')
+
+    def test_a_desk_far_past_its_own_rhythm_is_stale(self):
+        # 442 minutes against a 64-minute rhythm is 6.8x: the measured shape of aljazeera_sport on 2026-12-09
+        block = self.health('aljazeera_sport', self.desk(64.5, 442.3, rows=9))
+        self.assertEqual([r['name'] for r in block['stale']], ['aljazeera_sport'])
+        self.assertEqual([r['name'] for r in block['quiet_on_display']], [])
+
+    def test_no_measurable_rhythm_is_cadence_unknown_not_stale(self):
+        block = self.health('shorouknews', self.desk(60, 400, rows=2))
+        self.assertEqual([r['name'] for r in block['stale']], [])
+        self.assertEqual([r['name'] for r in block['cadence_unknown']], ['shorouknews'])
+        row = [r for r in block['not_read'] if r['name'] == 'shorouknews'][0]
+        self.assertEqual(row['state'], 'cadence_unknown')
+        self.assertIn('cadence_unknown', B.STATE_AR)
+        self.assertTrue(block['ok'], 'not knowing the rhythm is not a fault')
+
+
 class AQuietChannelIsNotReadEveryBuild(unittest.TestCase):
     """The build runs every couple of minutes for the live score, and the channels do not.
 
@@ -1601,8 +1673,12 @@ class AQuietChannelIsNotReadEveryBuild(unittest.TestCase):
         self.assertFalse(B.serve_channel_from_cache({'fetched_at': '2026-12-09T14:58:00Z'}, self.NOW))
 
     def test_the_cache_file_round_trips(self):
-        import tempfile, os
-        path = os.path.join(tempfile.mkdtemp(), 'chan.json')
+        import shutil, tempfile, os
+        # the dir is the test's own: leaving it behind makes the run's temp-dir count creep, and the next
+        # person reads that creep as a leak they did not cause.
+        _dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, _dir, ignore_errors=True)
+        path = os.path.join(_dir, 'chan.json')
         B.save_channel_cache({'chan': self.cache(2, 300)}, path)
         self.assertEqual(B.load_channel_cache(path)['chan']['newest'], self.cache(2, 300)['newest'])
         self.assertEqual(B.load_channel_cache(path + '.missing'), {})
@@ -1739,6 +1815,16 @@ class HealthCannotLie(unittest.TestCase):
         # failures - the shape that made 11 of 15 read as green.
         rows = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
                 for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
+        # A desk with rows and nothing on the screen is only `stale` when its own rhythm says so, so a fixture
+        # that means "this desk has stopped" has to carry a rhythm and a wire far past it: ten minutes between
+        # posts, newest 400 minutes ago. Without them the honest state is `cadence_unknown`, not `stale`.
+        for row in over.values():
+            if row.get('items_kept') and not row.get('items_display'):
+                row.setdefault('newest', (self.NOW - B.dt.timedelta(minutes=400)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+                row.setdefault('entered', [
+                    {'id': 'e%d' % i,
+                     'published_at': (self.NOW - B.dt.timedelta(minutes=400 + i * 10)).strftime('%Y-%m-%dT%H:%M:%SZ')}
+                    for i in range(6)])
         rows.update(over)
         return rows
 
@@ -1989,8 +2075,20 @@ class HealthCannotLie(unittest.TestCase):
         name = self.published[2]
         block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 12, 'items_display': 0,
                                                 'stale': True}}))
-        self.assertFalse(block['ok'], 'a stale desk never makes the gate green')
+        # a desk that kept rows, has nothing on the screen and is far past its own rhythm has stopped: that is
+        # `stale`, and it is accounted for - what can still redden the gate is the strip, tested below
         self.assertIn(name, [r['name'] for r in block['stale']])
+        self.assertNotIn(name, [r['name'] for r in block['failed']])
+
+    def test_a_desk_with_no_measurable_rhythm_is_not_called_stopped(self):
+        # the same desk without a rhythm on record: we cannot say it stopped, and saying so would be a claim the
+        # wire never made
+        name = self.published[2]
+        block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 12, 'items_display': 0,
+                                                'newest': None, 'entered': []}}))
+        self.assertIn(name, [r['name'] for r in block['cadence_unknown']])
+        self.assertNotIn(name, [r['name'] for r in block['stale']])
+        self.assertTrue(block['ok'], 'not knowing the rhythm is not a fault')
 
 
 class FeedDateFormats(unittest.TestCase):

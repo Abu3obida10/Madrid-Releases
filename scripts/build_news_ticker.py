@@ -361,6 +361,11 @@ REFUSED_KNOWN_STATE = 'refused_known'
 # desk with a longer silence, said out loud, instead of an "empty" that could sit there for a week looking
 # recorded. `ok` does not change with the label; the counters do, so the desk is never buried inside "fine".
 EMPTY_TO_STALE_HOURS = 6
+# How much slower than its own rhythm a source has to be before it counts as stopped. The rhythm is measured from
+# the source's own rows (the median gap between its recent posts), never typed in here: a desk that publishes
+# every three hours is healthy at eight hours of silence, and a desk that publishes every ten minutes is not.
+CADENCE_MARGIN = 3
+CADENCE_MIN_ROWS = 3
 REFUSED_KNOWN = tuple((f['name'], f.get('reason') or '', f.get('decided') or '', f.get('url') or '')
                       for f in FEEDS if f.get('off_reason') == 'source_refuses_access')
 REFUSED_KNOWN_NAMES = tuple(r[0] for r in REFUSED_KNOWN)
@@ -2928,6 +2933,8 @@ OFF_STATE_AR = {'source_refuses_access': 'المصدر رافض الوصول'}
 # says redirect only when urllib could not follow the address - it follows 301/302/303/307/308 by itself,
 # so what is left is a loop pointing at itself - and the sentence is what the screen has to show then.
 STATE_AR = {'stale': 'الديسك ده وقف',
+            'quiet_on_display': 'المصدر بينشر، ومفيش منّه سطر جوّه نافذة العرض',
+            'cadence_unknown': 'مفيش تاريخ كفاية نحكم بيه على إيقاع المصدر',
             'preview_off': 'القناة قافلة المعاينة',
             'failed': 'المصدر مش راد',
             'empty': 'المصدر رد ومفيش عنده جديد',
@@ -3586,6 +3593,30 @@ def _days_blocked(since, now=None):
     return {'blocked_days': days, 'review_after_days': BLOCKED_REVIEW_DAYS, 'review_due': days >= BLOCKED_REVIEW_DAYS}
 
 
+def source_cadence_minutes(row):
+    """The median gap between this source's own recent posts, in minutes, or None when it cannot be measured.
+
+    The rhythm belongs to the source: one desk posts every ten minutes and another every three hours, and a single
+    threshold for both would call the second one dead every night. Measured from the rows this build read, so it
+    follows the source instead of a number in the code, and too few rows to measure is `None`, never a guess.
+    """
+    stamps = set()
+    for it in (row or {}).get('entered') or []:
+        stamp = it.get('published_at') if isinstance(it, dict) else None
+        try:
+            stamps.add(dt.datetime.strptime(str(stamp), '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc))
+        except (TypeError, ValueError):
+            continue
+    ordered = sorted(stamps)
+    if len(ordered) < CADENCE_MIN_ROWS:
+        return None
+    gaps = sorted((b - a).total_seconds() / 60.0 for a, b in zip(ordered, ordered[1:]))
+    if not gaps:
+        return None
+    mid = len(gaps) // 2
+    return gaps[mid] if len(gaps) % 2 else (gaps[mid - 1] + gaps[mid]) / 2.0
+
+
 def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None):
     """The served health block: one verdict, and one list of what is wrong with it.
 
@@ -3719,20 +3750,30 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             failed_rows.append({'name': name, 'kind': 'feed', 'state': state, 'error': row.get('error')})
             continue
         # it answered and has nothing on the strip: a quiet desk, recorded as such. Not a failure, and not a
-        # success either - which is why it is counted apart from `read`. A desk that kept rows and put none on
-        # the screen is already `stale`; one that kept nothing is `empty` until the same answer has stood for
-        # EMPTY_TO_STALE_HOURS, and then it says `stale` with the same start date.
-        # stale and empty split on the wire when the build measured it: a desk whose newest line on the wire is
-        # inside the window is publishing and simply has nothing on the screen, which is empty, and one whose
-        # newest line is older than the window has stopped, which is stale. A row with no wire age falls back to
-        # what it kept and to the grace period that was the only evidence before the wire was measured.
+        # success either - which is why it is counted apart from `read`. One that kept nothing is `empty` until
+        # the same answer has stood for EMPTY_TO_STALE_HOURS, and then it says `stale` with the same start date.
+        # The wire age decides for a desk that kept nothing; for a desk that did keep rows the source's own
+        # rhythm decides, below.
         _wire_age = row.get('wire_age_minutes')
-        if _wire_age is not None:
+        if _wire_age is None:
+            _wire_age = minutes_since(row.get('newest'), now)
+        if row.get('items_kept'):
+            # The source published and nothing of it reached the screen. Two different facts hide in that one
+            # sentence: the source has gone quiet, or the screen window is narrower than the source's rhythm.
+            # `stale` is the first; the second is an ordinary quiet desk, and saying "the desk stopped" about it
+            # is the screen claiming something the wire never said. With too little history to measure the
+            # rhythm, the honest state is that we do not know - never `stale`.
+            _cadence = source_cadence_minutes(row)
+            if _cadence is None or _wire_age is None:
+                _state = 'cadence_unknown'
+            elif _wire_age > _cadence * CADENCE_MARGIN:
+                _state = 'stale'
+            else:
+                _state = 'quiet_on_display'
+            _since_stamp = _since(name, _state)
+        elif _wire_age is not None:
             _state = 'stale' if _wire_age > display_minutes() else 'empty'
             _since_stamp = _since(name, _state)
-        elif row.get('items_kept'):
-            _state = 'stale'
-            _since_stamp = _since(name, 'stale')
         else:
             _since_stamp = _since(name, 'empty')
             _state = 'stale' if _hours_since(_since_stamp) >= EMPTY_TO_STALE_HOURS else 'empty'
@@ -3767,6 +3808,10 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     redirect_rows = [_row(n, r, 'redirect') for n, r in sorted(feed_health.items()) if r.get('redirect')]
     stale_rows = [r for r in known_rows if r['state'] == 'stale']
     empty_rows = [r for r in known_rows if r['state'] == 'empty']
+    # a desk that published and simply has nothing inside the display window, and a desk whose rhythm nobody can
+    # measure yet: named, counted, and neither of them called stopped
+    quiet_rows = [r for r in known_rows if r['state'] == 'quiet_on_display']
+    cadence_rows = [r for r in known_rows if r['state'] == 'cadence_unknown']
     publishing = sum(1 for f in FEEDS if f.get('publish', True))
     # Owner 2026-12-08 (parent): a desk that is off is off for a reason someone wrote down, and the reader
     # gets the reason, the detail and the address - not a bare 'off'.
@@ -3836,7 +3881,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     _content_ok = (_in_window >= CONTENT_FLOOR_ITEMS
                    and _newest_age_min is not None
                    and _newest_age_min <= CONTENT_FRESH_MIN)
-    _accounted = ((_read + _refused_known + _empty_feeds + _stale + _throttled + _blocked == _declared)
+    _accounted = ((_read + _refused_known + _empty_feeds + _stale + _throttled + _blocked
+                   + len(quiet_rows) + len(cadence_rows) == _declared)
                   and not failed_rows
                   and _unexplained == 0
                   and (_stale == 0 or _content_ok)
@@ -3913,6 +3959,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             'not_read': not_read_rows,
             'refused_known': refused_rows,
             'stale': stale_rows,
+            'quiet_on_display': quiet_rows,
+            'cadence_unknown': cadence_rows,
             'redirected': redirect_rows,
             # Owner 2026-12-09 (parent): `read` counted the pages that answered, so three channels with zero
             # posts sat inside a 26/26 while ok said true. The two questions are two fields now: `fetched` is the
@@ -3942,6 +3990,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                       'publishing': publishing, 'off_by_design': len(OFF_BY_DESIGN_NAMES),
                       'failed': _unexplained, 'refused_known': len(refused_rows),
                       'stale': _stale, 'empty': len(empty_rows),
+                      # two states that used to be one: a desk that published and has nothing inside the display
+                      # window, and a desk whose rhythm nobody can measure yet. Neither is a stopped desk.
+                      'quiet_on_display': len(quiet_rows), 'cadence_unknown': len(cadence_rows),
                       # Owner 2026-12-09 (parent): the two throttle numbers ship beside the other counters -
                       # how many feeds were throttled in THIS build, and the longest run of consecutive builds.
                       # The first is weather, the second is the fault, and a reader must be able to see both.

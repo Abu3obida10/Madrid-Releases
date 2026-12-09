@@ -198,9 +198,15 @@ class TheReadCountIsTheVerdict(unittest.TestCase):
         # Two desks are overridden below, so read is the declared count minus two - the refused one and the
         # stale one. Adding a feed moves declared and read together and leaves every assertion below true.
         declared = len(B.DECLARED_FEEDS)
+        # a desk is `stale` only when its own rhythm says so, so the fixture carries one: ten minutes between
+        # posts and a newest row 400 minutes old, which is far past three times that rhythm
         rows = all_declared({
             'alaraby_sport': {'ok': False, 'items_kept': 0, 'error': 'source_refuses_access'},
-            'filgoal': {'ok': True, 'items_kept': 4, 'items_display': 0},
+            'filgoal': {'ok': True, 'items_kept': 4, 'items_display': 0,
+                        'newest': (NOW - B.dt.timedelta(minutes=400)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                        'entered': [{'id': 'e%d' % i,
+                                     'published_at': (NOW - B.dt.timedelta(minutes=400 + i * 10))
+                                     .strftime('%Y-%m-%dT%H:%M:%SZ')} for i in range(6)]},
         })
         h = block(rows)
         self.assertEqual(h['feeds']['declared'], declared)

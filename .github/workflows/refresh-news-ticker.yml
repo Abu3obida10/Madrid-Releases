@@ -53,6 +53,22 @@ jobs:
           pip install pillow
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en
+      - name: Publisher reachability
+        # Owner 2026-12-09 (parent): «انت اختبرت من الصندوق اللي انت فيه». btolat, almasryalyoum and alarabiya
+        # answer 403 from the lane's own sandbox and 200 with real content from another network the same minute,
+        # which is what a datacenter WAF looks like, not a site refusing to be read. The run that actually reads
+        # the news is this one, so this step asks from here and prints the code beside each address. It changes
+        # nothing else: no retry, no behaviour, no file. The codes land on the run page and the next decision is
+        # made from them.
+        continue-on-error: true
+        run: |
+          for u in https://www.btolat.com/rss \
+                   https://www.almasryalyoum.com/sitemap.xml \
+                   https://www.alarabiya.net/sport/sitemap.xml \
+                   https://www.filgoal.com/ \
+                   https://www.shorouknews.com/ ; do
+            printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' -m 20 -A 'Mozilla/5.0' "$u")" "$u"
+          done
       - name: Build the ticker
         run: python3 scripts/build_news_ticker.py --write
       - name: English queue, held untranslated and never served

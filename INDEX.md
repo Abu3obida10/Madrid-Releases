@@ -1,0 +1,8 @@
+# screens
+
+Screenshots of the published APK on a 1920x1080 x86_64 emulator.
+**Not the owner's television.** Same dp canvas (density 160), different device.
+
+| run | screen | fatal | apk |
+|---|---|---|---|
+| [20261209T0528Z](/home/runner/work/_temp/screens/20261209T0528Z-4c7b47a/REPORT.txt) | home | 0 | arda-v0.1.73-173-5f410d85.apk |

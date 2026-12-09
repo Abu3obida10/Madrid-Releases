@@ -366,7 +366,14 @@ class ServedSourceHealth(unittest.TestCase):
             self.assertIn(field, h)
         self.assertIsInstance(h['failed'], list)
         self.assertIsInstance(h['ok'], bool)
-        self.assertEqual(h['ok'], not h['failed'])
+        # Owner 2026-12-09 (parent, 03:50): the verdict is the read count. `read` below `declared` is red
+        # whatever the buckets say, and a `stale` desk cannot green it. This line asserted the 12:09 rule
+        # (`ok == not failed`), so once the gate patch published a block with ok:false and failed:[] the
+        # test failed, the build step was skipped, the file never changed and the test could never pass
+        # again - four runs at 02:00-02:05Z. `not_read` is `declared - read`, so this is the same verdict
+        # the 03:50 rule states, read off the counts the block already ships.
+        feeds = h.get('feeds') or {}
+        self.assertEqual(h['ok'], feeds.get('read') == feeds.get('declared') and not h['failed'])
 
     def test_every_source_is_named_and_a_failure_carries_its_reason(self):
         sources = self.doc.get('sources')

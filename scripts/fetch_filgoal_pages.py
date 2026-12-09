@@ -271,6 +271,34 @@ def page_facts(fid, refresh=False):
     return facts
 
 
+def verify_page(fid, home_ar, away_ar, kickoff, refresh=False):
+    """Both team names on the page AND the page's own kickoff within 20 minutes of ours.
+
+    Returns `(facts, None)` for this fixture's page, or `(None, reason)` with the reason the page was refused:
+    `teams_absent`, `no_page_datetime`, `kickoff_differs+Nmin` or `fetch_failed`. Owner 2026-12-09 (parent 13:59):
+    the reason used to be thrown away, so a fixture that read nothing said only `no_candidate_page_verified` and
+    nobody could tell "the source has no page for this match" from "a page exists for another match of one club".
+    The time check is what stops a page for another meeting of the same clubs being attached.
+    """
+    try:
+        facts = page_facts(fid, refresh)
+        body = get('https://www.filgoal.com/matches/%s' % fid, 'm_%s.html' % fid, refresh)
+    except Exception:  # noqa: BLE001
+        return None, 'fetch_failed'
+    text = norm(re.sub(r'<[^>]+>', ' ', body))
+    if not name_in_text(home_ar, text) or not name_in_text(away_ar, text):
+        return None, 'teams_absent'
+    page_dt = aux_datetime((facts.get('aux') or {}).get('datetime'))
+    if page_dt is None:
+        return None, 'no_page_datetime'
+    ours = datetime.datetime.fromisoformat(kickoff)
+    delta = int((page_dt - ours).total_seconds() // 60)
+    if abs(delta) > 20:
+        return None, 'kickoff_differs%+dmin' % delta
+    facts['page_kickoff_cairo'] = page_dt.strftime('%Y-%m-%dT%H:%M:%S')
+    return facts, None
+
+
 def main():
     limit = None
     refresh = '--refresh' in sys.argv
@@ -407,19 +435,8 @@ def main():
         all_slugs.update(slugs)
 
     def verify(fid, home_ar, away_ar, kickoff, fresh=False):
-        """Both team names on the page AND the page's own kickoff within 20 minutes of ours. The
-        time check is what stops a page for another meeting of the same two clubs being attached."""
-        facts = page_facts(fid, refresh or fresh)
-        body = get('https://www.filgoal.com/matches/%s' % fid, 'm_%s.html' % fid, refresh or fresh)
-        text = norm(re.sub(r'<[^>]+>', ' ', body))
-        if not name_in_text(home_ar, text) or not name_in_text(away_ar, text):
-            return None
-        page_dt = aux_datetime((facts.get('aux') or {}).get('datetime'))
-        ours = datetime.datetime.fromisoformat(kickoff)
-        if not page_dt or abs((page_dt - ours).total_seconds()) > 1200:
-            return None
-        facts['page_kickoff_cairo'] = page_dt.strftime('%Y-%m-%dT%H:%M:%S')
-        return facts
+        """This fixture's page, or the reason it was refused. The rule itself lives in `verify_page`."""
+        return verify_page(fid, home_ar, away_ar, kickoff, refresh or fresh)
 
     # ids a lane already proved for a fixture are tried first; then slugs naming both teams
     known_fg = {}
@@ -466,18 +483,26 @@ def main():
 
     def one(job):
         mk, cands, home_ar, away_ar, kickoff, fresh = job
+        tried_why = []
+        slug_both = False
+        h, a = norm(home_ar), norm(away_ar)
         for fid in cands:
+            sl = norm(all_slugs.get(fid) or '')
+            if h and a and h in sl and a in sl:
+                slug_both = True
             try:
-                facts = verify(fid, home_ar, away_ar, kickoff, fresh)
+                facts, why = verify(fid, home_ar, away_ar, kickoff, fresh)
             except Exception:  # noqa: BLE001
-                continue
+                facts, why = None, 'fetch_failed'
             if facts:
                 facts['filgoal_match_id'] = fid
                 facts['matched_on'] = {'kickoff_cairo': kickoff,
                                        'slug': all_slugs.get(fid, '')}
                 facts.update(attempt_stamps())
                 return mk, facts
-        return mk, dict({'error': 'no_candidate_page_verified', 'tried': cands}, **attempt_stamps())
+            tried_why.append({'fid': fid, 'reason': why})
+        return mk, dict({'error': 'no_candidate_page_verified', 'tried': cands,
+                         'tried_why': tried_why, 'slug_both': slug_both}, **attempt_stamps())
 
     with ThreadPoolExecutor(max_workers=6) as ex:
         for mk, facts in ex.map(one, jobs):

@@ -2376,7 +2376,38 @@ def not_indexed_block(centre_rows, index_rows, held):
     return {'count': sum(len(v) for v in reasons.values()), 'reasons': reasons}
 
 
-def unread_followed_row(rec, comp):
+NO_READ_REASONS = {
+    'no_page_for_fixture':
+        'the source publishes no page for this fixture: no page on its own day list names either club',
+    'page_found_for_other_fixture':
+        'a page was found for another fixture of one of the two clubs, and no page names both, so nothing read '
+        'for this fixture is this match',
+    'page_for_the_same_two_clubs':
+        'a page names both clubs but states a different kickoff, so it is another meeting of the same two',
+    'reason_not_recorded':
+        'the read that failed for this fixture did not record why, so the reason is not known',
+}
+
+
+def unread_reason_code(fg):
+    """Why nothing was read for this fixture, from the reader's own record.
+
+    Owner 2026-12-09 (parent 13:59): 151 rows of the index said `not_probed` and nothing said why, so "the source
+    has no page for this match" and "we could not match a page that exists" read the same on the screen. The
+    reader now records, per candidate page, whether its slug named both clubs and why each page was refused;
+    this turns that into one code per fixture. An entry written before the reader recorded it says
+    `reason_not_recorded` rather than guessing a code it cannot support.
+    """
+    if not fg:
+        return 'no_page_for_fixture'
+    if not fg.get('error'):
+        return None
+    if 'slug_both' not in fg:
+        return 'reason_not_recorded'
+    return 'page_for_the_same_two_clubs' if fg.get('slug_both') else 'page_found_for_other_fixture'
+
+
+def unread_followed_row(rec, comp, fg=None):
     """The document and the index row for a followed fixture nothing has been read for.
 
     Owner 2026-12-08 (parent 07:55): a fixture the feed follows belongs in the index even when nothing has been
@@ -2401,14 +2432,18 @@ def unread_followed_row(rec, comp):
            'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
            'status': rec.get('status'), 'score': rec.get('score'),
            'absent': dict(absent), 'conflicts': [], 'renderings': [], 'probed': False, 'index_only': True}
+    code = unread_reason_code(fg) or 'no_page_for_fixture'
+    why = NO_READ_REASONS[code]
+    doc['no_read_reason_code'] = code
+    doc['no_read_reason'] = why
     row = {'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
            'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),
            'has': {f: False for f in HAS_FIELDS}, 'has_city': False,
            'absent': dict(absent), 'conflicts': 0, 'probed': False, 'index_only': True,
            'file': os.path.join(OUT_DIR, slug(mk) + '.json'),
-           'no_read_reason': 'this fixture is followed and nothing has been read for it, so every block is '
-                             'not_probed: the row is in the index so the population includes it, and it says '
-                             'nothing was read rather than leaving a gap in the population'}
+           'no_read_reason_code': code,
+           'no_read_reason': why + ' (this fixture is followed and nothing has been read for it, so every block '
+                                   'is not_probed: the row is in the index so the population includes it)'}
     return doc, row
 
 
@@ -2907,7 +2942,7 @@ def main():
                 if id_proved_but_unread(rec, g365, fotmob_map, mk, attempt):
                     id_proved_unread.append(mk)
                 if rec.get('followed'):
-                    _nd, _nr = unread_followed_row(rec, comp)
+                    _nd, _nr = unread_followed_row(rec, comp, fg)
                     docs[mk] = _nd
                     index_rows[mk] = _nr
                     unread_indexed += 1
@@ -3661,6 +3696,13 @@ def main():
     # is not probed, and "not probed" is not "probed and false": `.get(..., False)` says the first, `r['probed']`
     # assumed the second.
     counts['probed'] = sum(1 for r in index_rows.values() if r.get('probed', False))
+    # the unread rows, by the reason the reader recorded, so the number is read off the file
+    _ur = {}
+    for _r2 in index_rows.values():
+        _c = _r2.get('no_read_reason_code')
+        if _c:
+            _ur[_c] = _ur.get(_c, 0) + 1
+    counts['unread_reasons'] = _ur
     # The states are read from the row as it will be served, not from the doc that was built for it: a stopped
     # row publishes the previous file, and its absent map is the one the gate will see. Computing the states here
     # is what keeps the two from disagreeing.

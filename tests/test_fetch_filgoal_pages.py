@@ -41,6 +41,9 @@ AUX = (
 )
 PAGE = ('<html><body><div class="clubs-info"><h1><a href="/x">الدوري المصري - الأسبوع 10</a></h1></div>'
         + AUX + '</body></html>')
+# the page carries both clubs in the two team blocks, spelled the way the source spells them
+PAGE_T = PAGE.replace('</body>', '<div class="f"><h2><a>م. السـويس بتروجت</a></h2></div>'
+                                '<div class="s"><h2><a>بيراميدز</a></h2></div></body>')
 
 
 def write_page(fid, body):
@@ -99,6 +102,38 @@ class TheSpellingsWeHoldMatchTheSource(unittest.TestCase):
 
     def test_an_absent_name_is_still_absent(self):
         self.assertFalse(F.name_in_text('بيراميدز', F.norm('الأهلي - الزمالك')))
+
+
+class TheReaderSaysWhyItRefusedAPage(unittest.TestCase):
+    """Owner 2026-12-09 (parent 13:59): a refusal used to be a bare None, so a fixture that read nothing could
+    only say `no_candidate_page_verified`. The reason is what lets the row tell "no page for this match" from
+    "a page exists for another match of one club"."""
+
+    def test_the_right_page_is_returned_with_no_reason(self):
+        write_page('700004', PAGE_T)
+        facts, why = F.verify_page('700004', 'السويس بتروجيت', 'بيراميدز', '2026-12-10T17:00:00')
+        self.assertIsNotNone(facts)
+        self.assertIsNone(why)
+        self.assertEqual(facts['page_kickoff_cairo'], '2026-12-10T17:00:00')
+
+    def test_a_page_for_another_match_says_the_teams_are_absent(self):
+        write_page('700001', PAGE_T)
+        facts, why = F.verify_page('700001', 'الأهلي', 'الزمالك', '2026-12-10T17:00:00')
+        self.assertIsNone(facts)
+        self.assertEqual(why, 'teams_absent')
+
+    def test_a_page_with_no_datetime_says_so(self):
+        write_page('700002', PAGE_T.replace('fb_calendar', 'fb_other'))
+        facts, why = F.verify_page('700002', 'السويس بتروجيت', 'بيراميدز', '2026-12-10T17:00:00')
+        self.assertIsNone(facts)
+        self.assertEqual(why, 'no_page_datetime')
+
+    def test_a_page_for_another_meeting_says_how_far_the_kickoff_is(self):
+        write_page('700003', PAGE_T)
+        facts, why = F.verify_page('700003', 'السويس بتروجيت', 'بيراميدز', '2026-12-13T17:00:00')
+        self.assertIsNone(facts)
+        self.assertTrue(why.startswith('kickoff_differs'), why)
+        self.assertIn('-4320min', why)  # the page's time is three days before the one we hold
 
 
 if __name__ == '__main__':

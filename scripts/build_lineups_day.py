@@ -260,7 +260,7 @@ def build(date, photos=True, root=None, predicted_path=None):
         r["checked_at"] = r.get("read_at_utc") or (r.get("predicted") or {}).get("checked_at")
     _known = sorted(t for t in (_instant(r.get("checked_at")) for r in matches.values()) if t)
     dropped = sorted(k for k in ent if k[:10] == date and k not in feed_keys)
-    doc = {"schema": "lineups-day/1", "date": date, "updated_at": None, "generated_at": None,
+    doc = {"schema": "lineups-day/1", "schema_version": 1, "date": date, "updated_at": None, "generated_at": None,
            "index_updated_at": idx.get("updated_at"),
            "note": "state is the source value; only standard carries a lineup (`lineup`). A predicted XI rides in "
                    "`predicted`, never in `lineup`. null lineup = unknown, not empty.",

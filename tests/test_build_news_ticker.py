@@ -479,23 +479,18 @@ class ServedSourceHealth(unittest.TestCase):
                       + feeds.get('stale', 0) == feeds.get('declared')) and not h['failed']
                      and feeds.get('unexplained', 0) == 0
                      and (feeds.get('stale', 0) == 0 or content.get('ok') is True))
-        # `degraded` ships from 2026-12-09T04:54 on, and a served copy that carries it is held to the full rule:
-        # green means every declared feed accounted for, nothing failed, nothing stale, nothing unexplained, and
-        # `degraded` is exactly the refused-or-empty count. A copy built before that field existed is a legacy
-        # block the next build replaces; holding it to the new rule would fail the test, skip the build, and leave
-        # the file it was complaining about in place - the 02:00-02:05Z deadlock. So legacy copies get the weaker
-        # check: ok true never sits over a hard failure.
-        if 'degraded' in h:
-            self.assertEqual(h['ok'], accounted, 'ok must be the accounted rule')
-            self.assertEqual(h['degraded'],
-                             (feeds.get('refused_known', 0) + feeds.get('empty', 0) + feeds.get('stale', 0)) > 0)
-            # `degraded_counts` and `content` ship with the same build as `degraded`; a served copy that carries
-            # `degraded` but not them is the block from 04:54, and only the counters it does carry are checked.
-            if 'degraded_counts' in h:
-                self.assertEqual(h['degraded_counts'],
-                                 {'refused_known': feeds.get('refused_known', 0), 'empty': feeds.get('empty', 0),
-                                  'stale': feeds.get('stale', 0)})
-        elif h['ok']:
+        # Owner 2026-12-09 (parent): this block used to re-do the verdict arithmetic on the numbers inside the
+        # SERVED file, so it went red the hour the builder added a counter (`degraded_counts.throttled`) and
+        # green again after the next publish - red or green by the clock, not by the code. A test that reads the
+        # published file cannot pin a rule the builder owns. The rule is pinned on fixtures in HealthOneVerdict
+        # above; what this class keeps is the one thing only the served file can answer: the app reads news.json
+        # and nothing else, so the health of its own sources has to be in there, and a failed source has to be
+        # named with its reason.
+        for field in ('degraded', 'degraded_counts', 'feeds', 'content'):
+            self.assertIn(field, h, 'the served block must carry %s' % field)
+        self.assertIsInstance(h['feeds'], dict)
+        self.assertIsInstance(h['degraded_counts'], dict)
+        if h['ok']:
             self.assertFalse(h['failed'], 'ok true never sits over a hard failure')
 
     def test_every_source_is_named_and_a_failure_carries_its_reason(self):

@@ -169,11 +169,21 @@ class IdentityIsTheTeamsAndTheDay(unittest.TestCase):
         g, how = builder.resolve(self.row, [game(4750833, '2026-12-09T22:00:00+02:00',
                                                  'رايو فاييكانو', 'أتلتيك بلباو')], {})
         # The rule lives in the shared matcher now (`widened_day`, same Cairo day); the lane's job is to record
-        # the difference the decision was made on.
-        self.assertEqual(how, builder.BY_NAMES_AT_KICKOFF)
+        # the difference the decision was made on, and to say on the row that it was decided on a difference.
+        self.assertEqual(how, builder.BY_NAMES_SAME_DAY)
         self.assertEqual(g['id'], 4750833)
         self.assertEqual(g['_kickoff_differs'][0], '2026-12-09T19:00:00Z')
         self.assertEqual(g['_kickoff_differs'][1], '2026-12-09T20:00:00Z')
+
+    def test_a_name_under_the_strong_floor_resolves_on_a_unique_pair_on_the_day(self):
+        # The source moved these eight fixtures three hours and their names sit at 0.92-0.93, under the strong floor
+        # the day rule uses. The pair is unique on the day, so the clock is what is wrong, not the match.
+        row = {'match_key': '2026-12-10|20:45|ys:4622|ys:8638', 'kickoff_utc': '2026-12-10T20:45:00Z',
+               'home_ar': 'سيليي', 'away_ar': 'أولمبياكوس', 'competition_ar': 'الدوري الأوروبي'}
+        g, how = builder.resolve(row, [game(4828660, '2026-12-10T19:45:00+02:00', 'تسيليى', 'أولمبياكوس')], {})
+        self.assertEqual(how, builder.BY_NAMES_SAME_DAY)
+        self.assertEqual(g['id'], 4828660)
+        self.assertEqual(builder.kickoff_mismatch_minutes(g['_kickoff_differs']), -180)
 
     def test_another_day_is_not_the_same_match(self):
         g, _ = builder.resolve(self.row, [game(1, '2026-12-10T22:00:00+02:00',
@@ -197,6 +207,16 @@ class TheConflictIsRecordedOnTheRow(unittest.TestCase):
 
     now = dt.datetime(2026, 12, 8, 10, 15, 24, tzinfo=dt.timezone.utc)
     differs = ('2026-12-09T19:00:00Z', '2026-12-09T20:00:00Z', 1.0)
+
+    def test_the_difference_is_a_number_on_the_row(self):
+        # Owner 2026-12-09 05:22 Cairo (parent): the difference goes where it can be seen and is never used for
+        # display - the app keeps showing the centre's time, and the wrong number stays visible instead of being
+        # smoothed over. Positive means the source lists the game later than we do.
+        self.assertEqual(builder.kickoff_mismatch_minutes(self.differs), 60)
+        self.assertEqual(builder.kickoff_mismatch_minutes(('2026-12-09T20:45:00Z', '2026-12-09T17:45:00Z', 1.0)),
+                         -180)
+        self.assertIsNone(builder.kickoff_mismatch_minutes(('2026-12-09T20:45:00Z', None, 1.0)))
+        self.assertIsNone(builder.kickoff_mismatch_minutes(None))
 
     def test_ours_keeps_its_own_page_and_theirs_names_the_day_listing(self):
         row = {'kickoff_utc': '2026-12-09T19:00:00Z',

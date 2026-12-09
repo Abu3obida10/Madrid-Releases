@@ -30,6 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import backfill_scores as b365  # noqa: E402  (get_json, pick_game, ALLSCORES, C365, parse helpers)
+import fixture_match  # noqa: E402  the shared name reading: this lane adds one tolerance on top of it, below
 import formation_pitch  # noqa: E402
 import lineup_carry  # noqa: E402  a resolved match keeps its game id
 import listing_ttl  # noqa: E402  how long a day's listing may be reused
@@ -93,7 +94,19 @@ def resolve(row, games, cross):
             g['_kickoff_differs'] = (row.get('kickoff_utc'),
                                      gu.isoformat().replace('+00:00', 'Z') if gu else None,
                                      ev.get('score'))
-        return g, BY_NAMES_AT_KICKOFF
+        return g, (BY_NAMES_SAME_DAY if delta else BY_NAMES_AT_KICKOFF)
+    # The minute is confirmation, not identity (owner 2026-12-09 05:22 Cairo, parent). A unique pair on the day whose
+    # kickoff disagrees is that game, and the difference is written on the row; see `day_pair` for why this sits here
+    # and not in the shared matcher.
+    best, tie = day_pair(row, games)
+    if best:
+        g = dict(best['game'])
+        gu = b365.game_utc(g)
+        g['_kickoff_differs'] = (row.get('kickoff_utc'),
+                                 gu.isoformat().replace('+00:00', 'Z') if gu else None, best['score'])
+        return g, BY_NAMES_SAME_DAY
+    if tie:
+        return None, tie
     # The lane's own three rules lived here - names at the minute with the league label ignored, one side at the
     # minute in an agreeing league, both names on the day at another hour. They are the shared matcher's rules now
     # (scripts/fixture_match.py), in the owner's order and with the competition decided by the registry, so a lane
@@ -183,6 +196,45 @@ def kickoff_conflict_sources(row, differs, day, now):
     return [mine, theirs]
 
 
+def kickoff_mismatch_minutes(differs):
+    """How far the source's kickoff sits from ours, in minutes, on the row that keeps its XI.
+
+    Owner 2026-12-09 05:22 Cairo (parent): the disagreement is recorded where it can be seen and is never used for
+    display - the app shows the centre's time, and the wrong number stays visible instead of being smoothed over.
+    Positive means the source lists the game later than the centre does; `None` when one side has no time.
+    """
+    differs = differs or (None, None)
+    ours = b365.parse_iso(differs[0])
+    theirs = b365.parse_iso(differs[1])
+    if not ours or not theirs:
+        return None
+    return int(round((theirs - ours).total_seconds() / 60.0))
+
+
+def day_pair(row, games):
+    """(candidate, None) for the one game on the fixture's own Cairo day that carries both names, or (None, why).
+
+    Owner 2026-12-09 05:22 Cairo (parent): the two clubs are the identity and the minute is only confirmation. When
+    exactly one game on the day carries both names, the fixture is that game and the clock is the thing that is wrong
+    - refusing here loses a real lineup to a number, which is what happened to eight fixtures when the day listing
+    moved them three hours. The fence is uniqueness on the day: two games between the same clubs is a real ambiguity
+    and stays refused, because there the minute is the only thing that tells them apart. A pair whose names share no
+    word is not carried by this rule at all (`words=True`): the alias table may confirm a name at the kickoff, but a
+    pair that cannot be read as the same name needs the minute.
+
+    This tolerance lives in the lane and not in the shared matcher on purpose. The matcher's written rule - another
+    kickoff is not the fixture - is the identity contract of the day listing, the crosswalk and the legacy key, and
+    five of their tests pin it; the lane is the one place where a fixture is already known and only its page is
+    missing, so it is the one place where a clock disagreement can be accepted and recorded.
+    """
+    cands = fixture_match.same_day_candidates(row, games, fixture_match.NAME_MIN, words=True)
+    if len(cands) == 1:
+        return cands[0], None
+    if len(cands) > 1:
+        return None, 'two games on the day carry both names'
+    return None, None
+
+
 def load(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
@@ -195,6 +247,8 @@ def _reason_class(detail):
         return 'no_game_near_kickoff'
     if 'both names matching' in d:
         return 'names_disagree_at_kickoff'
+    if 'carry both names' in d:
+        return 'two_candidates'
     if 'plays in' in d:
         return 'competition_differs'
     if 'equally well' in d:
@@ -397,6 +451,7 @@ def main():
             # the row keeps both readings instead of dropping the match (owner 2026-12-08, parent 12:13).
             base['kickoff_conflict'] = True
             base['kickoff_sources'] = kickoff_conflict_sources(row, game['_kickoff_differs'], day, now)
+            base['kickoff_mismatch_minutes'] = kickoff_mismatch_minutes(game['_kickoff_differs'])
         base.update({'game_365_id': gid, 'match_score': None, 'resolved_by': how,
                      'competition_match': {'source_competition': game.get('competitionDisplayName'),
                                            'ours': row.get('competition_ar')},

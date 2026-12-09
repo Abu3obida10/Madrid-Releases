@@ -363,6 +363,7 @@ CLUB_PARTICLES = ('سيتي', 'يونايتد', 'كلوب', 'تاون', 'روف�
                   'rovers', 'wanderers', 'athletic', 'sporting', 'stars')
 
 STRONG_MIN = 0.95           # a name this close, with nothing else in the window, is the same club
+NAME_WORD_MIN = 4          # a word this short is not evidence of a club: «لي» and «بو» are inside half the names
 ONE_SIDE_MIN = 0.95         # and one side this close at the same minute is the same fixture (owner 2026-12-09)
 ONE_SIDE_FLOOR = 0.45       # while the other side still has to be recognisable as that club, spelled another way:
                             # «الحسين الأردني» against «الحسين إربد» is 0.78 and is the same club, while «سيلتا فيغو»
@@ -380,8 +381,41 @@ def cairo_day(dt_obj):
     return dt_obj.astimezone(tz).date()
 
 
-def same_day_candidates(row, games):
-    """Games on the fixture's own Cairo day where both names are strong. A kickoff can move; a day does not."""
+def shares_a_word(a, b):
+    """True when two names share one word long enough to be a club's name, or one contains the other.
+
+    A day-wide search cannot lean on `token_sim`, which credits any short word that sits inside the other name:
+    «لي» is inside «تريبوليس» and «بو» is inside it too, so ليفادياكوس × تريبوليس was handed the game
+    لي مان × تاي بو on a 0.92 score with nothing else on the day. A club is not identified by a two-letter particle,
+    so a shared word has to be at least `NAME_WORD_MIN` letters.
+
+    A pair the alias table documents does NOT pass here on that evidence alone: «تشيبا» and «جيف يونايتد إيتشيهارا»
+    share no letters, and a name that cannot be read as the same name cannot carry a match whose kickoff disagrees.
+    The alias still confirms the name at the kickoff (that is what the table is for), but the minute is what confirms
+    a pair whose names say nothing to each other.
+    """
+    na, nb = norm(a), norm(b)
+    if not na or not nb:
+        return False
+    if na in nb or nb in na:
+        return True
+    ta = [t for t in name_tokens(a) if len(t) >= NAME_WORD_MIN]
+    tb = [t for t in name_tokens(b) if len(t) >= NAME_WORD_MIN]
+    return any(t in x or x in t or difflib.SequenceMatcher(None, t, x).ratio() >= 0.75
+               for t in ta for x in tb)
+
+
+def same_day_candidates(row, games, floor=None, words=False):
+    """Games on the fixture's own Cairo day where both names are strong. A kickoff can move; a day does not.
+
+    `floor` is the similarity a side has to reach. The default is `STRONG_MIN`: a whole day is a much wider place to
+    look than a five-minute window, so the name has to be stronger to carry the match on its own. `pick` asks again
+    with `NAME_MIN` as its last rule, where uniqueness on the day is the fence instead of the stronger name.
+
+    `words` adds the fence a whole-day search needs: each side also has to share a word long enough to be a club's
+    name (see `shares_a_word`).
+    """
+    floor = STRONG_MIN if floor is None else floor
     t = kickoff_of(row)
     if not t:
         return []
@@ -397,8 +431,11 @@ def same_day_candidates(row, games):
         score = max(straight, crossed)
         orient = 'straight' if straight >= crossed else 'crossed'
         gh, ga = (home, away) if orient == 'straight' else (away, home)
-        ok_h, extra_h = side_ok(row.get('home_ar'), gh, STRONG_MIN)
-        ok_a, extra_a = side_ok(row.get('away_ar'), ga, STRONG_MIN)
+        ok_h, extra_h = side_ok(row.get('home_ar'), gh, floor)
+        ok_a, extra_a = side_ok(row.get('away_ar'), ga, floor)
+        if words:
+            ok_h = ok_h and shares_a_word(row.get('home_ar'), gh)
+            ok_a = ok_a and shares_a_word(row.get('away_ar'), ga)
         if not (ok_h and ok_a):
             continue
         comp, comp_known = competition_sim(row.get('competition_ar'), g.get('competitionDisplayName'))

@@ -2457,6 +2457,17 @@ def merge_id_fixes(ids, fixes_doc):
     return filled
 
 
+def id_map_should_write(resolved_now, fixes_filled, write):
+    """Whether this build writes data/fotmob_match_ids.json.
+
+    Owner 2026-12-09 (parent): the write asked `resolved_now and write`, so a build that filled the map from
+    data/fotmob_id_fixes.json and resolved nothing new of its own wrote nothing - the merge happened in memory and
+    died with the process, and the published map kept going without it. The map is written when either half put an
+    id in it; a build that changed neither still writes nothing.
+    """
+    return bool(write) and bool(resolved_now or fixes_filled)
+
+
 def in_resolve_window(rec, now=None, days=ID_RESOLVE_WINDOW_DAYS):
     """Whether a fixture is close enough to now that resolving its id is worth a request.
 
@@ -4015,15 +4026,18 @@ def main():
         print('nothing read yet: %d fixtures, %d of them followed and now indexed as not_probed, '
               '%d still outside the index because the feed does not follow them'
               % (unread, unread_indexed, unread - unread_indexed))
-    if resolved_now and write:
+    if id_map_should_write(resolved_now, _fixes_filled, write):
         fotmob_map_doc = fotmob_map_doc or {}
         fotmob_map_doc['ids'] = fotmob_map
         fotmob_map_doc['resolved_by_build'] = {
-            'count': resolved_now, 'at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-            'rule': 'written here only when scripts/resolve_fotmob_ids.one() proved the id against this fixture'}
+            'count': resolved_now, 'filled_from_fixes': _fixes_filled,
+            'at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+            'rule': 'written when scripts/resolve_fotmob_ids.one() proved the id against this fixture, or when a '
+                    'proved record in data/fotmob_id_fixes.json filled a gap'}
         with open(os.path.join(ROOT, ID_MAP_FILE), 'w', encoding='utf-8') as f:
             json.dump(fotmob_map_doc, f, ensure_ascii=False, indent=1)
-        print('id map: %d id(s) resolved and written to %s' % (resolved_now, ID_MAP_FILE))
+        print('id map: %d id(s) resolved, %d filled from %s, written to %s'
+              % (resolved_now, _fixes_filled, ID_FIXES_FILE, ID_MAP_FILE))
     if id_unresolved:
         # Owner 2026-12-08 (parent): "17 unresolved" and "101 filled" are the same sentence from two directions,
         # and only one of them says what to do next. The count is printed with the resolver's own reasons.

@@ -11,7 +11,7 @@ Usage: live_job.py [--max-pages N] [--pause SECONDS] [--now ISO] [--offline] [--
 import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 from feed_stamp import save_feed
-from live_identity import row_canon, row_ids, row_key
+from live_identity import row_canon, row_ids, row_key, match_id_of_row
 import resolve_channel_ids as R
 import name_corrections  # the Arabic name table, one owner for both lanes
 import team_names  # one name per team id, decided once
@@ -116,12 +116,7 @@ def live_match_id(value, match_key, source_url=None):
     carries none keeps an EMPTY field rather than a wrong one. Empty is visible in the health check - a team id
     reads as correct and survives every check that asks whether the field is filled.
     """
-    teams = set(p[3:] for p in str(match_key or '').split('|') if p.startswith('ys:'))
-    v = str(value or '')
-    if v and v not in teams:
-        return v
-    m = re.search(r'/match/(\d+)/', str(source_url or ''))
-    return m.group(1) if m else None
+    return match_id_of_row({'match_key': match_key, 'source_url': source_url}, value, fill_from_url=True)
 
 
 def result_block(h, cls):

@@ -37,6 +37,8 @@ import time
 import urllib.error
 import urllib.request
 
+from live_identity import match_id_of_row
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
 import lineup_index_merge  # noqa: E402  this run's row changes onto match_stats.json at the write
@@ -774,18 +776,40 @@ def live_match_id(row, mid):
     """
     if not mid:
         return mid
-    parts = str(row.get('match_key') or '').split('|')
-    teams = set()
-    for p in (parts[2:4] if len(parts) >= 4 else []):
-        teams.add(str(p).replace('ys:', ''))
-    for slot in ('home_id', 'away_id'):
-        v = str(row.get(slot) or '')
-        if v:
-            teams.add(v.replace('ys:', ''))
-    if str(mid) not in teams:
-        return mid
-    m = re.search(r'/match/(\d+)', str(row.get('source_url') or ''))
-    return m.group(1) if m else None
+    return match_id_of_row(row, mid)
+
+
+def repair_fotmob_ids(kept, live_rows):
+    """A fotmob_match_id equal to one of the fixture's own team ids is not a match id: repair it or drop it.
+
+    Owner 2026-12-09 (parent 14:54): the guard above runs on the rows a run builds, so a row the run did not touch
+    kept whatever the previous file said - 36 served rows carried a team id in fotmob_match_id under
+    fotmob_id_source ys_id_same_numbering. This pass runs on the whole file on the way out, and takes the real id
+    from the row's own page url where the row carries one.
+    """
+    urls = {}
+    for r in live_rows or []:
+        k = r.get('match_key')
+        if k and r.get('source_url'):
+            urls[k] = r['source_url']
+    fixed = refused = 0
+    for m in (kept.values() if hasattr(kept, 'values') else kept):
+        before = str(m.get('fotmob_match_id') or '')
+        if not before:
+            continue
+        row = dict(m, ys_match_id=before, source_url=m.get('source_url') or urls.get(m.get('match_key')))
+        after = match_id_of_row(row, before)
+        if str(after or '') == before:
+            continue
+        m['fotmob_match_id'] = after or None
+        if after:
+            m['fotmob_id_source'] = 'live_source_url'
+            fixed += 1
+        else:
+            m['fotmob_id_source'] = None
+            m['fotmob_id_rejected'] = before
+            refused += 1
+    return fixed, refused
 
 
 def main():
@@ -1659,6 +1683,10 @@ def rekey_to_centre_by_ids(kept, centre_rows):
         print('ID_WITHDRAWN %d fixture(s) whose page is another match: %s'
               % (len(id_unverified_rows),
                  ', '.join(sorted(m.get('match_key') or '' for m in id_unverified_rows)[:6])))
+    _fot_fixed, _fot_refused = repair_fotmob_ids(kept, live.get('rows') or [])
+    if _fot_fixed or _fot_refused:
+        print('FOTMOB_IDS repaired %d row(s) from their own page | %d refused a team id and published it empty'
+              % (_fot_fixed, _fot_refused))
     doc = {
         'schema': 1,
         'block': 'match_stats',

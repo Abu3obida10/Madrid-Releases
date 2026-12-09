@@ -19,7 +19,7 @@ import argparse, datetime as dt, io, json, os, re, sys, time, urllib.request
 
 from feed_stamp import save_feed
 import lane_guard
-from live_identity import rekey_rows, row_canon, row_ids, row_key
+from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
 import resolve_channel_ids as R
 
 DEFAULT_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
@@ -967,6 +967,37 @@ def finish_rows(live, root):
         print('kickoff: %d row(s) took the centre kickoff for the fixture they are | %d row(s) have no centre row | '
               '%d pair(s) the centre carries twice, left alone' % (fixed, unjoined, ambiguous))
     R.add_channel_ids(live.get('rows') or [])
+    _fixed, _refused = repair_ys_match_ids(live.get('rows') or [])
+    if _fixed or _refused:
+        print('ys_match_id: %d row(s) took the id from their own page | %d refused a team id and published it empty'
+              % (_fixed, _refused))
+
+
+def repair_ys_match_ids(rows):
+    """Take the id from the row's own page when the field carries one of the fixture's team ids, or empty it.
+
+    Owner 2026-12-09 (parent 14:54): this file is the writer that runs every five minutes, and it copied ys_match_id
+    from the published file untouched - the guard in live_job.py and build_match_stats.py never saw the 69 rows they
+    were written to catch. A number equal to one of the row's own team ids is not a match id; the row's url carries
+    the real one on all 69, so it is read from there. A row whose url carries none is published with the field empty
+    and the refused number kept under ys_match_id_rejected: empty is visible to the health check, a team id reads as
+    correct and survives every check that only asks whether the field is filled.
+    """
+    fixed = refused = 0
+    for r in rows or []:
+        before = str(r.get('ys_match_id') or '')
+        if not before:
+            continue
+        after = match_id_of_row(r)
+        if str(after or '') == before:
+            continue
+        r['ys_match_id'] = after or None
+        if after:
+            fixed += 1
+        else:
+            refused += 1
+            r['ys_match_id_rejected'] = before
+    return fixed, refused
 
 
 # Exit codes, in the numbers the owner fixed on 2026-12-08 12:35Z: 0 published, 2 the lane is paused or empty (a paused

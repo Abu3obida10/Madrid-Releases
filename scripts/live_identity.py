@@ -145,3 +145,36 @@ def rekey_rows(rows, channel_rows):
         taken.add(new)
         moved.append((old, new))
     return moved, ambiguous, unjoinable, collisions
+
+
+def match_id_of_row(row, value=None, fill_from_url=False):
+    """The ys match id this row can prove, or None when the number it carries is one of its own two team ids.
+
+    Owner 2026-12-09 (parent 14:54): the rule lived in two files and neither of them was the writer. live_job.py and
+    build_match_stats.py each guarded a number against the fixture's team ids, while live_from_lane.py - the writer
+    that touches match_live.json every five minutes - copied ys_match_id from the published file untouched, so 69 of
+    340 rows kept a team id and match_stats served 36 rows carrying it in fotmob_match_id. One body here, called by
+    all three, so the writer and the guards cannot drift apart again.
+
+    A number equal to one of the fixture's own team ids is not a match id by definition. The row's own page url
+    carries the real id on all 69 of them (`/match/<id>/`), so that is where it is read from. `fill_from_url` is for
+    the caller that also takes an id from the page when the field is empty (live_job); the repair callers leave it
+    off, because a row that already carries a number is the only one they may change.
+    """
+    r = row or {}
+    raw = r.get('ys_match_id') if value is None else value
+    v = '' if raw is None else str(raw)
+    teams = set()
+    for part in str(r.get('match_key') or '').split('|'):
+        if part.startswith('ys:'):
+            teams.add(part[3:])
+    for slot in ('home_id', 'away_id', 'ys_home_team_id', 'ys_away_team_id'):
+        t = str(r.get(slot) or '')
+        if t:
+            teams.add(t[3:] if t.startswith('ys:') else t)
+    if v and v not in teams:
+        return v
+    if not v and not fill_from_url:
+        return v or None
+    m = re.search(r'/match/(\d+)', str(r.get('source_url') or ''))
+    return m.group(1) if m else None

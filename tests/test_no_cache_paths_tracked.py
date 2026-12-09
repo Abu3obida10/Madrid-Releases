@@ -5,10 +5,12 @@ Owner 2026-12-09: `.resolve_cache/` was missing from `.gitignore`, and one `git 
 class of lie as a field that says "handled" over nothing being handled: git keeps tracking them and `git status`
 stays quiet about it. So the check is `git ls-files`, not the spelling of the ignore file.
 
-The first run of this test found the lie already in the tree: `.stats_cache/` is in `.gitignore` and 14 files under
-it are tracked on main anyway (8.8 MB, added by `madrid-live-bot` on 2026-12-08 in bf1d933). They are named below as
-debt, not as permission - the list may only shrink, and removing them is its own patch because it deletes tracked
-files. `.resolve_cache/` and every other cache directory must be empty of tracked files outright.
+The first run of this test found the lie already in the tree: `.stats_cache/` was in `.gitignore` and 14 files under
+it were tracked on main anyway (8.8 MB, swept in by the 3,260-file import bf1d933). Tracking them was not only weight:
+`build_match_stats.cached_fetch` compares a cache file's mtime against its TTL, and in a fresh checkout that mtime is
+the checkout time, so a page fetched a day earlier could publish as a read of that minute. They are untracked by the
+commit this patch belongs to, and the list below is empty, so every cache directory must now be empty of tracked
+files outright.
 """
 import os
 import subprocess
@@ -19,14 +21,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE_DIRS = ('.resolve_cache/', '.score_cache/', '.fg_cache/', '.club_cache/', '.match_page_cache/',
               '.stats_cache/', '.365_cache/', '.h2h_cache/')
 
-# Tracked on main when this test was written. Ignoring a directory does not untrack what is already in it, so these
-# are pinned by name: a new tracked cache file fails the test, and deleting these only shortens the list.
-KNOWN_TRACKED = (
-    '.stats_cache/fm_5749770.html', '.stats_cache/fm_5781825.html', '.stats_cache/fm_5803011.html',
-    '.stats_cache/fm_5868153.html', '.stats_cache/fm_5887694.html', '.stats_cache/fm_5887696.html',
-    '.stats_cache/fm_5904829.html', '.stats_cache/ys_5749770.html', '.stats_cache/ys_5781825.html',
-    '.stats_cache/ys_5803011.html', '.stats_cache/ys_5868153.html', '.stats_cache/ys_5887694.html',
-    '.stats_cache/ys_5887696.html', '.stats_cache/ys_5904829.html')
+# The 14 `.stats_cache/*.html` pages that came in with the 3,260-file import bf1d933 are untracked by the commit this
+# patch belongs to (`git rm -r --cached .stats_cache`), so the list is empty and the check is absolute: any tracked
+# cache file fails it, not only a new one. If one ever has to be named here, name it with a reason - the list exists to
+# shrink, and the reason the files went was not their 8.8 MB: a tracked cache page gives its mtime the authority of a
+# read, and in a fresh checkout that mtime is the checkout time.
+KNOWN_TRACKED = ()
 
 
 def git(*args):

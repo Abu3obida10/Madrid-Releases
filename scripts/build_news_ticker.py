@@ -56,6 +56,80 @@ LOG = os.path.join(ROOT, 'pipeline', 'news_ticker_log.json')
 # on the next run, when the preview no longer shows it.
 VIDEO_CACHE = os.path.join(ROOT, 'pipeline', 'news_video_cache.json')
 CHANNEL_CACHE = os.path.join(ROOT, 'pipeline', 'news_channel_cache.json')
+# A lineup picture cannot be read by the build: the CI has no eyes. The build writes the pictures it could not
+# read here, with the picture's own address and its sha, and a reader that can see fills `lineup_read.json` back.
+# The sha is what proves the read belongs to this picture, and a read that is missing or does not match leaves the
+# item `lineup_absent` exactly as it is today - the build never depends on the reader being there.
+LINEUP_CANDIDATES = os.path.join(ROOT, 'pipeline', 'lineup_candidates.json')
+LINEUP_READS = os.path.join(ROOT, 'pipeline', 'lineup_read.json')
+LINEUP_READ_MAX = 5           # a build asks for at most this many pictures to be read, and only lineup captions
+# A picture whose own words say it is a guess or a composite is never published as a lineup, whatever the read
+# says. Measured 2026-12-09: one of the two lineup_absent items was a WhoScored "COMBINED XI" of two clubs with
+# ratings beside every name - publishing that as a team sheet would be a fabricated team, not a missing one.
+LINEUP_REJECT = re.compile(r'combined\s*xi|ratings|predicted|possible\s*xi|(?:ال)?تشكيل\s*(?:ال)?متوقع|(?:ال)?تشكيلة\s*(?:ال)?متوقعة',
+                           re.IGNORECASE)
+
+
+def lineup_reads(path=None):
+    """The reads a seeing reader left behind, keyed by post path, or {} when there are none."""
+    try:
+        with open(path or LINEUP_READS, encoding='utf-8') as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def lineup_from_read(read, names_ar=None):
+    """(names, team) from one read, or (None, reason) when the read cannot be published.
+
+    Three refusals, and each of them is a defect seen in a real picture: a read that covers two teams, a read
+    that is not eleven names, and a read where one shirt number appears twice in the same team.
+    """
+    if not isinstance(read, dict):
+        return None, 'the read is not an object'
+    # A reader that looked and saw something other than a team sheet says so itself, and the build records the
+    # reader's own words on the item instead of turning a composite into a team.
+    if read.get('rejected'):
+        return None, str(read['rejected'])[:200]
+    if read.get('image_sha') and read.get('expected_sha') and read['image_sha'] != read['expected_sha']:
+        return None, 'the read was made on another picture'
+    teams = read.get('teams') or []
+    if len(teams) != 1:
+        return None, 'the read carries %d teams' % len(teams)
+    team = teams[0] if isinstance(teams[0], dict) else {}
+    players = [p for p in (team.get('players') or []) if isinstance(p, dict)]
+    names = [str(p.get('name') or '').strip() for p in players]
+    names = [n for n in names if n]
+    if len(names) != GRAPHIC_XI:
+        return None, 'the read has %d names, not %d' % (len(names), GRAPHIC_XI)
+    numbers = [str(p.get('number')).strip() for p in players if p.get('number') not in (None, '')]
+    if len(numbers) != len(set(numbers)):
+        return None, 'the same shirt number appears twice in one team'
+    return [player_ar(n, names_ar or {}) for n in names], team.get('name')
+
+
+def lineup_candidates_from(cands, limit=None):
+    """The rows a seeing reader needs: post path, the picture's own address, and its sha."""
+    rows, budget = [], LINEUP_READ_MAX if limit is None else limit
+    for cand in cands or []:
+        if len(rows) >= budget:
+            break
+        it = cand.get('item') or {}
+        if it.get('lineup_ar') or not it.get('lineup_absent'):
+            continue
+        if LINEUP_REJECT.search(cand.get('text') or ''):
+            continue
+        url = post_image_url(get('https://t.me/%s?embed=1' % cand.get('post')))
+        if not url:
+            continue
+        try:
+            blob = get_bytes(url)
+        except Exception:  # noqa: BLE001 - a picture that will not download is one fewer candidate, not a fault
+            continue
+        rows.append({'post': cand.get('post'), 'image': url, 'image_sha': hashlib.sha256(blob).hexdigest(),
+                     'title': it.get('title_ar'), 'text': (cand.get('text') or '')[:400]})
+    return rows
 # The build runs every couple of minutes because the same run feeds the live score, and most channels post a few
 # times a day: re-reading them every build buys nothing, spends a request and risks a rate limit. A channel that
 # published inside CHANNEL_ACTIVE_MINUTES is read on every build - the cache exists to stop re-reading the quiet
@@ -3498,6 +3572,60 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 label = label[:-2] + ' (ناقصة: %d من %d): ' % (len(lineup), GRAPHIC_XI)
             item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + label + '، '.join(lineup)
             item['body_ar'] = item['body_ar'][:900]
+        # The reads a seeing reader left behind are applied here, after the pass that could not read the picture.
+        # A read only lands on the item whose picture it was made from, and a read that fails a check leaves the
+        # item `lineup_absent` and says why - the reader can be wrong, and a wrong team sheet is worse than none.
+        reads = lineup_reads()
+        asked = {}
+        try:
+            with open(LINEUP_CANDIDATES, encoding='utf-8') as fh:
+                for row in (json.load(fh) or {}).get('candidates') or []:
+                    if isinstance(row, dict) and row.get('post'):
+                        asked[row['post']] = str(row.get('image_sha') or '')
+        except (OSError, ValueError, AttributeError):
+            asked = {}
+        for cand in graphic_candidates:
+            it = cand['item']
+            if it.get('lineup_ar') or not it.get('lineup_absent'):
+                continue
+            read = reads.get(cand['post']) if isinstance(reads, dict) else None
+            if not isinstance(read, dict):
+                continue
+            want = str(read.get('expected_sha') or read.get('image_sha') or '')
+            if want and asked.get(cand['post']) and want != asked[cand['post']]:
+                it['lineup_read_refused'] = 'the read was made on another picture'
+                graphic['read_refused'] = graphic.get('read_refused', 0) + 1
+                continue
+            if LINEUP_REJECT.search(cand.get('text') or '') or LINEUP_REJECT.search(it.get('title_ar') or ''):
+                it['lineup_read_refused'] = 'the picture is a guess or a composite, not a team sheet'
+                graphic['read_refused'] = graphic.get('read_refused', 0) + 1
+                continue
+            names, team = lineup_from_read(read, names_ar or {})
+            if not names:
+                it['lineup_read_refused'] = team
+                graphic['read_refused'] = graphic.get('read_refused', 0) + 1
+                continue
+            reason = it.get('lineup_absent') or ''
+            body = it.get('body_ar') or ''
+            if reason and reason in body:
+                body = body.replace(' - ' + reason, '').replace(reason, '')
+            it.pop('lineup_absent', None)
+            it['lineup_ar'] = names
+            it['lineup_team'] = team or 'unknown'
+            it['lineup_read'] = 'read'
+            it['body_ar'] = ((body + ' - ') if body else '') + 'التشكيلة من الرسم: ' + '، '.join(names)
+            it['body_ar'] = it['body_ar'][:900]
+            graphic['read_applied'] = graphic.get('read_applied', 0) + 1
+        # What is still unread becomes the next ask. Only the pictures that promised a lineup, only the ones the
+        # reject words did not already settle, and never more than LINEUP_READ_MAX in one build.
+        try:
+            rows = lineup_candidates_from(graphic_candidates)
+            with open(LINEUP_CANDIDATES, 'w', encoding='utf-8') as fh:
+                json.dump({'asked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'candidates': rows}, fh,
+                          ensure_ascii=False, indent=1)
+            graphic['asked'] = len(rows)
+        except OSError:
+            pass
     # Owner 2026-12-09 (parent): a line that says «التشكيلة المتوقعة» over no lineup is the same defect as
     # a wrong one. Only the item the parent named is rewritten, and only while it has nothing to show.
     for it in items:

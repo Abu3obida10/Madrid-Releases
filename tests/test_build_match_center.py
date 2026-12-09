@@ -59,6 +59,7 @@ def live_row(**kw):
         'kickoff_utc': '2026-12-06T15:15:00Z',
         'home_ar': 'أتلتيك بلباو',
         'away_ar': 'ريال مدريد',
+        'competition_ar': 'الدوري الإسباني',
         'status': 'live',
         'score_home': 1,
         'score_away': 0,

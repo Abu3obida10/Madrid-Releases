@@ -1585,7 +1585,64 @@ def no_team_id_rows(rows):
     return listed
 
 
-def guard_rows(out, prev_rows, merged=(), held=()):
+SCOPE_TABLE = os.path.join(ROOT, 'data', 'competition_alias_table.json')
+FAVORITES_FILE = os.path.join(ROOT, 'favorites_fixtures.json')
+SCOPE_DROPPED_FILE = os.path.join(ROOT, 'data', 'scope_dropped.json')
+
+
+def load_scope(table_path=None, favorites_path=None):
+    """(shown, favourite ids): the competition strings his list shows, and the three clubs that show anywhere.
+
+    Owner 2026-12-10 (user via parent): the 34 competitions are the ceiling. A match of Al Ahly, Real Madrid or
+    Manchester United is the one exception and is shown in any competition. The scope is read from the alias table
+    that already carries his list, never guessed: an unreadable table drops nothing, because a broken read is not an
+    instruction to delete rows.
+    """
+    shown = None
+    try:
+        with open(table_path or SCOPE_TABLE, encoding='utf-8') as f:
+            entries = (json.load(f) or {}).get('entries') or []
+        shown = {(e.get('centre_string') or '').strip() for e in entries if e.get('render') == 'show'}
+    except Exception as e:                 # noqa: BLE001 - an unreadable scope table drops no row
+        print('scope: alias table unreadable (%s) - no row is dropped for being out of scope' % e)
+    fav_ids = set()
+    try:
+        with open(favorites_path or FAVORITES_FILE, encoding='utf-8') as f:
+            for v in ((json.load(f) or {}).get('team_ids') or {}).values():
+                if v:
+                    fav_ids.add(str(v))
+    except Exception:                      # noqa: BLE001 - no favourites file, no exception to apply
+        pass
+    return shown, fav_ids
+
+
+def is_favourite(rec, fav_ids):
+    """His three clubs, matched by the team ids in the match key - never by a name.
+
+    الأهلي is both an Egyptian and a Saudi club, so a name match would keep the wrong one. The key carries the
+    ysscores team ids, and favorites_fixtures.json carries the three clubs as those same ids.
+    """
+    if not fav_ids:
+        return False
+    return bool(fav_ids & set(str(rec.get('match_key') or '').split('|')))
+
+
+def drop_out_of_scope(rows, shown, fav_ids):
+    """Remove the rows outside his 34, except his three clubs. Returns (kept, dropped records)."""
+    if shown is None:
+        return rows, []
+    kept, dropped = [], []
+    for rec in rows:
+        comp = (rec.get('competition_ar') or rec.get('competition') or '').strip()
+        if comp in shown or is_favourite(rec, fav_ids):
+            kept.append(rec)
+            continue
+        dropped.append({'match_key': rec.get('match_key'), 'competition_ar': comp,
+                        'reason': 'out_of_scope_34', 'at_utc': now_utc()})
+    return kept, dropped
+
+
+def guard_rows(out, prev_rows, merged=(), held=(), out_of_scope=()):
     """The file never publishes fewer rows than the one already published - two exceptions, proved row by row.
 
     Owner 2026-12-07: the canon layer registers one team under both the ys: and the fm: id, so the same match was
@@ -1598,6 +1655,13 @@ def guard_rows(out, prev_rows, merged=(), held=()):
     """
     lost = len(prev_rows) - len(out)
     if lost <= 0:
+        return
+    # a row outside his 34 competitions is deleted from the outputs, not hidden
+    # on a screen. That is a deliberate loss, so it is allowed only when EVERY missing row is declared by key with
+    # the reason out_of_scope_34: one missing row without that declaration and the guard stops as it always did.
+    out_keys = {r.get('match_key') for r in out}
+    lost_keys = {r.get('match_key') for r in prev_rows} - out_keys
+    if lost_keys and lost_keys <= set(out_of_scope):
         return
     kept_keys = {k for r in out
                  for k in list(r.get('legacy_keys') or [])
@@ -2946,6 +3010,18 @@ def attach_candidate_urls(rows, path=None):
 
 
 def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False):
+    # the live lane is where the fixtures outside his 34 came from, so the scope
+    # is applied here, before a row is built out of them. The drop after the rows are assembled still runs: this is
+    # the fence that stops the source, that one is the record of what was deleted.
+    _shown, _fav = load_scope()
+    if _shown is not None:
+        _before = len(live_rows)
+        live_rows = [lv for lv in live_rows
+                     if (lv.get('competition_ar') or lv.get('competition') or '').strip() in _shown
+                     or is_favourite(lv, _fav)]
+        if _before != len(live_rows):
+            print('scope: %d live row(s) never entered the build (outside his 34, not one of his three clubs)'
+                  % (_before - len(live_rows)))
     carry_counts = {}
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
@@ -3243,8 +3319,26 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     held_keys = [h['match_key'] for h in held if not any(r.get('match_key') == h['match_key'] for r in usable)]
     out = usable
 
-    guard_rows(out, prev_rows, merged_keys, held_keys)
-    guard_fields(out, prev_rows, merged_rows, family_keys(), held)
+    shown, fav_ids = load_scope()
+    out, scope_dropped = drop_out_of_scope(out, shown, fav_ids)
+    # the floor every guard compares against is the published rows that are still in scope: a row deleted for being
+    # outside his 34 cannot be a field that "went backwards", or the drop could never publish
+    dropped_keys = {d['match_key'] for d in scope_dropped}
+    prev_in_scope = [r for r in prev_rows if r.get('match_key') not in dropped_keys]
+    guard_rows(out, prev_in_scope, merged_keys, held_keys, [d['match_key'] for d in scope_dropped])
+    guard_fields(out, prev_in_scope, merged_rows, family_keys(), held)
+    if scope_dropped:
+        print('out of scope: %d row(s) deleted from the outputs (outside his 34, not one of his three clubs)'
+              % len(scope_dropped))
+        try:
+            with open(SCOPE_DROPPED_FILE, 'w', encoding='utf-8') as f:
+                json.dump({'schema': 1, 'generated_at': now_utc(),
+                           'note': ('rows deleted from match_center.json for being outside his 34 competitions. '
+                                    'A match of Al Ahly, Real Madrid or Manchester United is never in this list: '
+                                    'that exception is applied before the drop, by team id.'),
+                           'rows': scope_dropped}, f, ensure_ascii=False, indent=1)
+        except OSError as e:
+            print('scope: could not record the dropped rows (%s)' % e)
 
     if channels_array:
         sat_by_ident = load_sat_layer()

@@ -784,6 +784,28 @@ def centre_scorer_rows(m, h, a):
     return {'rows': out, 'state': 'parsed', 'note': 'the goals are the ones the centre already carried'}
 
 
+def CENTRE_SCOPE(table_path=None, favorites_path=None):
+    """(shown, favourite ids) - the same ceiling the centre applies, read from the same two files.
+
+    Owner 2026-12-10 (user via parent): the 34 competitions are the ceiling and his three clubs are the exception.
+    An unreadable table returns (None, set()) and nothing is skipped, because a broken read is not an instruction.
+    """
+    shown = None
+    try:
+        with open(table_path or os.path.join(ROOT, 'data', 'competition_alias_table.json'), encoding='utf-8') as f:
+            entries = (json.load(f) or {}).get('entries') or []
+        shown = {(e.get('centre_string') or '').strip() for e in entries if e.get('render') == 'show'}
+    except Exception as e:                 # noqa: BLE001
+        print('scope: alias table unreadable (%s) - no fixture is skipped for being out of scope' % e)
+    fav = set()
+    try:
+        with open(favorites_path or os.path.join(ROOT, 'favorites_fixtures.json'), encoding='utf-8') as f:
+            fav = {str(v) for v in ((json.load(f) or {}).get('team_ids') or {}).values() if v}
+    except Exception:                      # noqa: BLE001
+        pass
+    return shown, fav
+
+
 def seed_from_centre(doc, nows=None, centre=None):
     """Give the job a row for every finished fixture the centre carries and the file does not have.
 
@@ -800,10 +822,18 @@ def seed_from_centre(doc, nows=None, centre=None):
     nows = nows or now_utc()
     rows = doc.setdefault('rows', [])
     have = {r.get('match_key') for r in rows}
+    # Owner 2026-12-10 (user via parent): a fixture outside his 34 competitions is not seeded, so the goal lane is
+    # never pointed at it. His three clubs are the exception and are seeded in any competition.
+    shown, fav_ids = CENTRE_SCOPE()
+    skipped = 0
     added = 0
     for m in centre.get('matches') or []:
         key = m.get('match_key')
         if not key or key in have or (m.get('status') or '').lower() != 'finished':
+            continue
+        if shown is not None and (m.get('competition_ar') or '').strip() not in shown \
+                and not (fav_ids & set(str(key).split('|'))):
+            skipped += 1
             continue
         sc = m.get('score') or {}
         h, a = sc.get('home'), sc.get('away')
@@ -834,6 +864,8 @@ def seed_from_centre(doc, nows=None, centre=None):
         rows.append(row)
         have.add(key)
         added += 1
+    if skipped:
+        print('scope: %d finished fixture(s) not seeded (outside his 34, not one of his three clubs)' % skipped)
     return doc, added
 
 

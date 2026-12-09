@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T05:28:18Z",
+ "updated_at": "2026-12-09T05:43:35Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -63404,7 +63404,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T19:45:00Z|ys:8592|ys:9910",
+   "canon": "2026-12-10T17:45:00Z|ys:8592|ys:9910",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -63453,7 +63453,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -63479,8 +63479,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T19:45:00Z",
-   "match_key": "2026-12-10|19:45|ys:8592|ys:9910",
+   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "match_key": "2026-12-10|17:45|ys:8592|ys:9910",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -63498,7 +63498,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|17:45|ys:8592|ys:9910",
+   "rekeyed_from": "2026-12-10|19:45|ys:8592|ys:9910",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -63544,9 +63544,14 @@
     {
      "key": "2026-12-10|17:45|ys:8592|ys:9910",
      "why": "kickoff 2026-12-10 17:45 is not the row's 2026-12-10 19:45"
+    },
+    {
+     "key": "2026-12-10|19:45|ys:8592|ys:9910",
+     "why": "retired by a kickoff correction to 2026-12-10T17:45:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "17:45"
   },
   {
    "absent": null,
@@ -63560,7 +63565,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T19:45:00Z|ys:9851|ys:10156",
+   "canon": "2026-12-10T17:45:00Z|ys:9851|ys:10156",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -63609,7 +63614,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -63635,8 +63640,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T19:45:00Z",
-   "match_key": "2026-12-10|19:45|ys:9851|ys:10156",
+   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "match_key": "2026-12-10|17:45|ys:9851|ys:10156",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -63654,7 +63659,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|17:45|ys:9851|ys:10156",
+   "rekeyed_from": "2026-12-10|19:45|ys:9851|ys:10156",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -63698,9 +63703,14 @@
     {
      "key": "2026-12-10|17:45|ys:9851|ys:10156",
      "why": "kickoff 2026-12-10 17:45 is not the row's 2026-12-10 19:45"
+    },
+    {
+     "key": "2026-12-10|19:45|ys:9851|ys:10156",
+     "why": "retired by a kickoff correction to 2026-12-10T17:45:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "17:45"
   },
   {
    "absent": null,
@@ -63714,7 +63724,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T19:45:00Z|ys:8635|ys:8226",
+   "canon": "2026-12-10T17:45:00Z|ys:8635|ys:8226",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -63763,7 +63773,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -63789,8 +63799,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T19:45:00Z",
-   "match_key": "2026-12-10|19:45|ys:8635|ys:8226",
+   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "match_key": "2026-12-10|17:45|ys:8635|ys:8226",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -63808,7 +63818,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|17:45|ys:8635|ys:8226",
+   "rekeyed_from": "2026-12-10|19:45|ys:8635|ys:8226",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -63852,9 +63862,14 @@
     {
      "key": "2026-12-10|17:45|ys:8635|ys:8226",
      "why": "kickoff 2026-12-10 17:45 is not the row's 2026-12-10 19:45"
+    },
+    {
+     "key": "2026-12-10|19:45|ys:8635|ys:8226",
+     "why": "retired by a kickoff correction to 2026-12-10T17:45:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "17:45"
   },
   {
    "absent": null,
@@ -64330,7 +64345,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T19:45:00Z|ys:9754|ys:9885",
+   "canon": "2026-12-10T17:45:00Z|ys:9754|ys:9885",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -64379,7 +64394,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -64405,8 +64420,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T19:45:00Z",
-   "match_key": "2026-12-10|19:45|ys:9754|ys:9885",
+   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "match_key": "2026-12-10|17:45|ys:9754|ys:9885",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -64424,7 +64439,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|17:45|ys:9754|ys:9885",
+   "rekeyed_from": "2026-12-10|19:45|ys:9754|ys:9885",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -64468,9 +64483,14 @@
     {
      "key": "2026-12-10|17:45|ys:9754|ys:9885",
      "why": "kickoff 2026-12-10 17:45 is not the row's 2026-12-10 19:45"
+    },
+    {
+     "key": "2026-12-10|19:45|ys:9754|ys:9885",
+     "why": "retired by a kickoff correction to 2026-12-10T17:45:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "17:45"
   },
   {
    "absent": null,
@@ -64484,7 +64504,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T19:45:00Z|ys:866109|ys:8464",
+   "canon": "2026-12-10T17:45:00Z|ys:866109|ys:8464",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -64533,7 +64553,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -64559,8 +64579,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T19:45:00Z",
-   "match_key": "2026-12-10|19:45|ys:866109|ys:8464",
+   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "match_key": "2026-12-10|17:45|ys:866109|ys:8464",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -64578,7 +64598,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|17:45|ys:866109|ys:8464",
+   "rekeyed_from": "2026-12-10|19:45|ys:866109|ys:8464",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -64620,9 +64640,14 @@
     {
      "key": "2026-12-10|17:45|ys:866109|ys:8464",
      "why": "kickoff 2026-12-10 17:45 is not the row's 2026-12-10 19:45"
+    },
+    {
+     "key": "2026-12-10|19:45|ys:866109|ys:8464",
+     "why": "retired by a kickoff correction to 2026-12-10T17:45:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "17:45"
   },
   {
    "absent": null,
@@ -65088,7 +65113,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T22:00:00Z|ys:10013|ys:10247",
+   "canon": "2026-12-10T20:00:00Z|ys:10013|ys:10247",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -65137,7 +65162,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -65163,8 +65188,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T22:00:00Z",
-   "match_key": "2026-12-10|22:00|ys:10013|ys:10247",
+   "kickoff_utc": "2026-12-10T20:00:00Z",
+   "match_key": "2026-12-10|20:00|ys:10013|ys:10247",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -65182,7 +65207,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|20:00|ys:10013|ys:10247",
+   "rekeyed_from": "2026-12-10|22:00|ys:10013|ys:10247",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -65224,9 +65249,14 @@
     {
      "key": "2026-12-10|20:00|ys:10013|ys:10247",
      "why": "kickoff 2026-12-10 20:00 is not the row's 2026-12-10 22:00"
+    },
+    {
+     "key": "2026-12-10|22:00|ys:10013|ys:10247",
+     "why": "retired by a kickoff correction to 2026-12-10T20:00:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "20:00"
   },
   {
    "absent": null,
@@ -67206,7 +67236,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T19:45:00Z|ys:8468|ys:10264",
+   "canon": "2026-12-10T17:45:00Z|ys:8468|ys:10264",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -67255,7 +67285,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -67281,8 +67311,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T19:45:00Z",
-   "match_key": "2026-12-10|19:45|ys:8468|ys:10264",
+   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "match_key": "2026-12-10|17:45|ys:8468|ys:10264",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -67300,7 +67330,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|17:45|ys:8468|ys:10264",
+   "rekeyed_from": "2026-12-10|19:45|ys:8468|ys:10264",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -67342,9 +67372,14 @@
     {
      "key": "2026-12-10|17:45|ys:8468|ys:10264",
      "why": "kickoff 2026-12-10 17:45 is not the row's 2026-12-10 19:45"
+    },
+    {
+     "key": "2026-12-10|19:45|ys:8468|ys:10264",
+     "why": "retired by a kickoff correction to 2026-12-10T17:45:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "17:45"
   },
   {
    "absent": null,
@@ -67358,7 +67393,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T19:45:00Z|ys:9752|ys:7758",
+   "canon": "2026-12-10T17:45:00Z|ys:9752|ys:7758",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -67407,7 +67442,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -67433,8 +67468,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T19:45:00Z",
-   "match_key": "2026-12-10|19:45|ys:9752|ys:7758",
+   "kickoff_utc": "2026-12-10T17:45:00Z",
+   "match_key": "2026-12-10|17:45|ys:9752|ys:7758",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -67452,7 +67487,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|17:45|ys:9752|ys:7758",
+   "rekeyed_from": "2026-12-10|19:45|ys:9752|ys:7758",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -67496,9 +67531,14 @@
     {
      "key": "2026-12-10|17:45|ys:9752|ys:7758",
      "why": "kickoff 2026-12-10 17:45 is not the row's 2026-12-10 19:45"
+    },
+    {
+     "key": "2026-12-10|19:45|ys:9752|ys:7758",
+     "why": "retired by a kickoff correction to 2026-12-10T17:45:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "17:45"
   },
   {
    "absent": null,
@@ -67512,7 +67552,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T22:00:00Z|ys:10154|ys:10202",
+   "canon": "2026-12-10T20:00:00Z|ys:10154|ys:10202",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -67561,7 +67601,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -67587,8 +67627,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T22:00:00Z",
-   "match_key": "2026-12-10|22:00|ys:10154|ys:10202",
+   "kickoff_utc": "2026-12-10T20:00:00Z",
+   "match_key": "2026-12-10|20:00|ys:10154|ys:10202",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -67606,7 +67646,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|20:00|ys:10154|ys:10202",
+   "rekeyed_from": "2026-12-10|22:00|ys:10154|ys:10202",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -67648,9 +67688,14 @@
     {
      "key": "2026-12-10|20:00|ys:10154|ys:10202",
      "why": "kickoff 2026-12-10 20:00 is not the row's 2026-12-10 22:00"
+    },
+    {
+     "key": "2026-12-10|22:00|ys:10154|ys:10202",
+     "why": "retired by a kickoff correction to 2026-12-10T20:00:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "20:00"
   },
   {
    "absent": null,
@@ -68108,7 +68153,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T22:00:00Z|ys:10039|ys:439132",
+   "canon": "2026-12-10T20:00:00Z|ys:10039|ys:439132",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -68157,7 +68202,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -68183,8 +68228,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T22:00:00Z",
-   "match_key": "2026-12-10|22:00|ys:10039|ys:439132",
+   "kickoff_utc": "2026-12-10T20:00:00Z",
+   "match_key": "2026-12-10|20:00|ys:10039|ys:439132",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -68202,7 +68247,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|20:00|ys:10039|ys:439132",
+   "rekeyed_from": "2026-12-10|22:00|ys:10039|ys:439132",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -68244,9 +68289,14 @@
     {
      "key": "2026-12-10|20:00|ys:10039|ys:439132",
      "why": "kickoff 2026-12-10 20:00 is not the row's 2026-12-10 22:00"
+    },
+    {
+     "key": "2026-12-10|22:00|ys:10039|ys:439132",
+     "why": "retired by a kickoff correction to 2026-12-10T20:00:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "20:00"
   },
   {
    "absent": null,
@@ -69331,7 +69381,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-10T21:00:00Z|ys:6353|ys:45655",
+   "canon": "2026-12-10T19:00:00Z|ys:6353|ys:45655",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -69379,7 +69429,7 @@
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
    "kickoff_evidence": null,
-   "kickoff_policy": null,
+   "kickoff_policy": "restored_from_source",
    "kickoff_reason_ar": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -69405,8 +69455,8 @@
    ],
    "kickoff_state": null,
    "kickoff_time_unknown": null,
-   "kickoff_utc": "2026-12-10T21:00:00Z",
-   "match_key": "2026-12-10|21:00|ys:6353|ys:45655",
+   "kickoff_utc": "2026-12-10T19:00:00Z",
+   "match_key": "2026-12-10|19:00|ys:6353|ys:45655",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -69424,7 +69474,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-10|19:00|ys:6353|ys:45655",
+   "rekeyed_from": "2026-12-10|21:00|ys:6353|ys:45655",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -69465,9 +69515,14 @@
     {
      "key": "2026-12-10|19:00|ys:6353|ys:45655",
      "why": "kickoff 2026-12-10 19:00 is not the row's 2026-12-10 21:00"
+    },
+    {
+     "key": "2026-12-10|21:00|ys:6353|ys:45655",
+     "why": "retired by a kickoff correction to 2026-12-10T19:00:00Z; the old key names the old time"
     }
    ],
-   "legacy_keys": null
+   "legacy_keys": null,
+   "kickoff_gmt": "19:00"
   },
   {
    "absent": null,
@@ -101611,7 +101666,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-14T16:35:00Z|ys:101718|ys:101710",
+   "canon": "2026-12-13T16:35:00Z|ys:101718|ys:101710",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -101638,7 +101693,7 @@
    "competition_ar_renamed_from": null,
    "competition_full_ar": null,
    "competition_note": null,
-   "date": "2026-12-14",
+   "date": "2026-12-13",
    "fix": null,
    "follow_evidence": {
     "competition_ar": "الدوري الكويتي",
@@ -101692,8 +101747,8 @@
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-14T16:35:00Z",
-   "match_key": "2026-12-14|16:35|ys:101718|ys:101710",
+   "kickoff_utc": "2026-12-13T16:35:00Z",
+   "match_key": "2026-12-13|16:35|ys:101718|ys:101710",
    "match_key_previous": "2026-12-13|16:35|ys:101718|ys:101710",
    "merged_keys": null,
    "minute": null,
@@ -101719,7 +101774,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-14|16:35|ys:101718|ys:101710",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -101758,8 +101813,14 @@
     {
      "key": "2026-12-13|16:35|ys:101718|ys:101710",
      "why": "kickoff 2026-12-13 16:35 is not the row's 2026-12-14 16:35"
+    },
+    {
+     "key": "2026-12-14|16:35|ys:101718|ys:101710",
+     "why": "retired by a kickoff correction to 2026-12-13T16:35:00Z; the old key names the old time"
     }
-   ]
+   ],
+   "kickoff_gmt": "16:35",
+   "kickoff_policy": "restored_from_source"
   },
   {
    "absent": null,
@@ -107321,7 +107382,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-14T15:00:00Z|ys:585662|ys:103017",
+   "canon": "2026-12-14T18:00:00Z|ys:585662|ys:103017",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -107402,8 +107463,8 @@
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-14T15:00:00Z",
-   "match_key": "2026-12-14|15:00|ys:585662|ys:103017",
+   "kickoff_utc": "2026-12-14T18:00:00Z",
+   "match_key": "2026-12-14|18:00|ys:585662|ys:103017",
    "match_key_previous": "2026-12-14|18:00|ys:585662|ys:103017",
    "merged_keys": null,
    "minute": null,
@@ -107421,7 +107482,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-14|15:00|ys:585662|ys:103017",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -107460,12 +107521,18 @@
     {
      "key": "2026-12-14|18:00|ys:585662|ys:103017",
      "why": "kickoff 2026-12-14 18:00 is not the row's 2026-12-14 15:00"
+    },
+    {
+     "key": "2026-12-14|15:00|ys:585662|ys:103017",
+     "why": "retired by a kickoff correction to 2026-12-14T18:00:00Z; the old key names the old time"
     }
    ],
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "kickoff_gmt": "18:00",
+   "kickoff_policy": "restored_from_source"
   },
   {
    "absent": null,
@@ -148067,7 +148134,7 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T05:28:18Z",
+ "updated": "2026-12-09T05:43:35Z",
  "follow_filter": {
   "schema": "follow-filter/1",
   "decided_at": "2026-12-09T05:28:18Z",
@@ -148165,5 +148232,5 @@
    }
   ]
  },
- "built_from_sha": "69fd84727e17c33435ed9ddf06b18ce965c77f88"
+ "built_from_sha": "9773ba44ef93965f2a46a202f59dec132f412d99"
 }

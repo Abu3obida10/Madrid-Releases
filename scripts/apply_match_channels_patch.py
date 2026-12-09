@@ -205,6 +205,13 @@ def apply_centre(centre, patch):
         if new_key in by_key:
             continue
         r = by_key.pop(old_key)
+        # Owner 2026-12-09 (parent): the centre copies the time and stopped there, so a correction landed on the
+        # row with no `kickoff_policy` and with `kickoff_sources` still stating the old value - the row contradicted
+        # itself. The same fields apply_patch copies on the channel row are copied here, so the three files carry one
+        # story: the time, the reason it moved, and the reading it came from.
+        for f in CORRECTED:
+            if row.get(f) is not None:
+                r[f] = row[f]
         r['match_key'] = new_key
         r['date'] = row.get('date') or str(row.get('kickoff_utc') or '')[:10]
         r['kickoff_utc'] = row.get('kickoff_utc')
@@ -237,6 +244,10 @@ def apply_stats(stats, patch):
         if new_key in by_key:
             continue
         r = by_key.pop(old_key)
+        # Owner 2026-12-09 (parent): the stats row carries the same story as the centre row it is keyed to.
+        for f in CORRECTED:
+            if row.get(f) is not None:
+                r[f] = row[f]
         r['match_key'] = new_key
         if row.get('kickoff_utc'):
             r['kickoff_utc'] = row['kickoff_utc']

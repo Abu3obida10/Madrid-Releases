@@ -292,6 +292,41 @@ class ApplierAcceptsTheOp(unittest.TestCase):
         self.assertTrue(res['problems'])
 
 
+class ACorrectionWithNoTimeIsRefusedNotWritten(unittest.TestCase):
+    """Owner 2026-12-09 (parent 10:30): a missing time must never become the word `None` inside a key.
+
+    `date|None|ys:A|ys:B` is not a key any reader can use, and it outlives the bug that wrote it: a raise is a red
+    run, a polluted key publishes. NA stays allowed - it is the documented stand-in for a time nobody announced.
+    """
+
+    def _rec(self):
+        return {'match_key': '2026-12-10|20:00|ys:101752|ys:101745', 'kickoff_utc': '2026-12-10T20:00:00Z'}
+
+    def test_no_time_is_refused_and_the_key_is_left_alone(self):
+        rec = self._rec()
+        self.assertFalse(KP._rekey(rec, '2026-12-10', None))
+        self.assertEqual(rec['match_key'], '2026-12-10|20:00|ys:101752|ys:101745')
+        self.assertNotIn('None', rec['match_key'])
+        refused = rec.get('kickoff_rekey_refused') or {}
+        self.assertEqual(refused.get('new_time'), None)
+        self.assertIn('no kickoff time', refused.get('why') or '')
+
+    def test_the_word_none_is_refused_like_a_missing_value(self):
+        rec = self._rec()
+        self.assertFalse(KP._rekey(rec, '2026-12-10', 'None'))
+        self.assertEqual(rec['match_key'], '2026-12-10|20:00|ys:101752|ys:101745')
+
+    def test_NA_is_the_documented_stand_in_and_still_lands(self):
+        rec = self._rec()
+        self.assertTrue(KP._rekey(rec, '2026-12-10', 'NA'))
+        self.assertEqual(rec['match_key'], '2026-12-10|NA|ys:101752|ys:101745')
+
+    def test_a_real_time_still_rekeys(self):
+        rec = self._rec()
+        self.assertTrue(KP._rekey(rec, '2026-12-10', '18:00'))
+        self.assertEqual(rec['match_key'], '2026-12-10|18:00|ys:101752|ys:101745')
+
+
 if __name__ == '__main__':
     unittest.main()
 

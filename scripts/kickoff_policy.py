@@ -166,10 +166,25 @@ def _pin_matches(rec, pin):
 
 
 def _rekey(rec, new_date, new_time):
-    """A kickoff correction re-keys the row: the key names the time, so leaving it would name the old one."""
+    """A kickoff correction re-keys the row: the key names the time, so leaving it would name the old one.
+
+    Owner 2026-12-09 (parent 10:30): a missing time used to be joined straight into the key, so a correction with
+    no time wrote the word `None` into the identity - `2026-12-10|None|ys:...`. That is the dangerous shape: a
+    raise shows up as a red run, while a polluted key publishes and outlives the bug that wrote it. `NA` is the
+    documented stand-in for a time nobody announced, so it is allowed; anything that is not `NA` or `HH:MM` is
+    refused, the row keeps its own key, and the refusal is written on the row with its reason.
+    """
     old = str(rec.get('match_key') or '')
     parts = old.split('|')
     if len(parts) != 4:
+        return False
+    time_ok = str(new_time) == 'NA' or bool(re.match(r'^\d\d:\d\d$', str(new_time or '')))
+    if not new_date or not time_ok:
+        rec['kickoff_rekey_refused'] = {
+            'key': old, 'new_date': new_date, 'new_time': new_time,
+            'why': 'no kickoff time to key the correction with: a key with anything but NA or HH:MM in its time '
+                   'slot is not a key any reader can use, so the correction is refused and the row keeps its own',
+        }
         return False
     new = '|'.join([new_date, new_time, parts[2], parts[3]])
     if new == old:

@@ -41,6 +41,17 @@ SCHEMA = 'expected-lineups/1'
 POSITION = {1: ('GK', 'حارس مرمى'), 2: ('DF', 'الدفاع'), 3: ('MF', 'الوسط'), 4: ('FW', 'الهجوم')}
 PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 NO_XI_AR = 'المصدر لا يحمل تشكيلة متوقعة لهذه المباراة'
+
+# Owner 2026-12-09 07:55 Cairo (parent): `side()` returned None for two different worlds - a source that has not
+# published an XI, and a page this builder read that yielded zero players. The published file called both `none`,
+# so a parse defect read as "nothing yet". On the 05:33Z file all 34 `none` fixtures carried zero members on their
+# game page, so the label was true that day; the condition is live, not hypothetical. The three states are named,
+# and an empty parse gets its own row state so it can never be counted as `none`.
+XI_NOT_PUBLISHED = 'not_published'
+XI_READ_ZERO = 'read_zero'
+XI_PARSED = 'parsed'
+READ_ZERO_AR = ('قُرئت صفحة المصدر وفيها لاعبون معلَنون كأساسيين ولم يُستخرج منهم ولا لاعب: '
+                'ده خلل في القراءة عندنا، مش غياب تشكيلة')
 def page_cache(gid):
     """The cached game page for one game id."""
     return os.path.join(b365.CACHE, 'game_%s.json' % gid)
@@ -381,22 +392,32 @@ def player(m, photo_by_id):
 
 
 def side(competitor, members, prev, ever_prev=None):
-    """One side's XI from the game page, or None when the source carries no XI for it."""
+    """One side's XI from the game page: (lineup, how), and how says which of three worlds this is.
+
+    `parsed` - men the page calls starting became player rows. `not_published` - the page carries no row it calls
+    starting, so there is no XI to draw yet. `read_zero` - the page DOES call rows starting and not one of them
+    became a player (a position id this builder cannot place, a member with no athlete): that is this builder's
+    defect, and it must never publish as "no XI yet".
+    """
     lu = (competitor or {}).get('lineups') or {}
     rows = lu.get('members') or []
     photo_by_id = {m.get('id'): m for m in members or []}
     starters, bench = [], []
+    called_starting = 0
     for m in rows:
+        label = str(m.get('statusText') or '').lower()
+        if label == 'starting':
+            called_starting += 1
         p = player(m, photo_by_id)
         if not p:
             continue
-        label = str(m.get('statusText') or '').lower()
         if label == 'starting':
             starters.append(p)
         elif label == 'substitute':
             bench.append(p)
     if not starters:
-        return None
+        # The page said these men are starting and none of them parsed: our defect, not an absent XI.
+        return None, (XI_READ_ZERO if called_starting else XI_NOT_PUBLISHED)
     # 365 writes "مؤكد" for a confirmed XI and "ليس مؤكد" for an expected one. The second string CONTAINS the
     # first, so a substring test calls every expected XI confirmed - which is how a predicted side would be served
     # as a team sheet. Only the exact word is confirmed.
@@ -430,7 +451,22 @@ def side(competitor, members, prev, ever_prev=None):
     # Owner 2026-12-08 (parent): a source that publishes a formation and no positions still gets a pitch, because
     # the card draws from x/y alone and an unplaced starter is served as a column.
     formation_pitch.place(out)
-    return out
+    return out, XI_PARSED
+
+
+def xi_row_state(h, aw, how_h, how_aw):
+    """(state, reason_ar) for one fixture, from its two sides and how each of them was read.
+
+    A page that calls men starting and yields no player is `read_zero`, never `none`: the row has to say that this
+    builder failed to read an XI the source published, because "no XI yet" is a wait and this is a defect.
+    """
+    if h and aw:
+        return 'both', None
+    if h or aw:
+        return 'one_side', None
+    if XI_READ_ZERO in (how_h, how_aw):
+        return XI_READ_ZERO, READ_ZERO_AR
+    return 'none', NO_XI_AR
 
 
 def main():
@@ -555,8 +591,8 @@ def main():
         members = g.get('members') or []
         p = prev.get(key) or {}
         ever_prev = p.get('first_seen_ever') or {}
-        h = side(g.get('homeCompetitor'), members, p.get('home'), ever_prev.get('home'))
-        aw = side(g.get('awayCompetitor'), members, p.get('away'), ever_prev.get('away'))
+        h, how_h = side(g.get('homeCompetitor'), members, p.get('home'), ever_prev.get('home'))
+        aw, how_aw = side(g.get('awayCompetitor'), members, p.get('away'), ever_prev.get('away'))
         # the row remembers the oldest sighting of each side even for a side missing from this build, so a sheet that
         # comes back after being withdrawn does not lose it
         base['first_seen_ever'] = {s: ((h if s == 'home' else aw) or {}).get('first_seen_ever_utc') or ever_prev.get(s)
@@ -564,10 +600,11 @@ def main():
         for s in (h, aw):
             if s:
                 s['source_url'] = GAME % gid
-        state = 'both' if (h and aw) else ('one_side' if (h or aw) else 'none')
+        state, reason_ar = xi_row_state(h, aw, how_h, how_aw)
         base.update({'state': state, 'checked_at': read_at.isoformat(), 'read_mode': read_mode,
                      'source_has_lineups': bool(g.get('hasLineups')),
-                     'reason_ar': None if state != 'none' else NO_XI_AR,
+                     'xi_state': {'home': how_h, 'away': how_aw},
+                     'reason_ar': reason_ar,
                      'home': h, 'away': aw})
         fixtures.append(base)
 
@@ -589,6 +626,10 @@ def main():
             'both_sides': sum(1 for f in fixtures if f.get('state') == 'both'),
             'one_side': sum(1 for f in fixtures if f.get('state') == 'one_side'),
             'none': sum(1 for f in fixtures if f.get('state') == 'none'),
+            'read_zero': sum(1 for f in fixtures if f.get('state') == 'read_zero'),
+            # How many SIDES landed in each of the three states, so an empty parse cannot hide inside `none`.
+            'by_xi_state': dict(sorted(_bucket(
+                [{'state': v} for f in fixtures for v in (f.get('xi_state') or {}).values()], 'state').items())),
             'unmapped': len(unmapped),
             'competition_gate': b365.fixture_match.gate_stats(),
             'unmapped_by_reason': dict(sorted(_bucket(unmapped).items())),

@@ -36,34 +36,36 @@ def competitor(name="فريق", cid=10, status="مؤكد", formation="4-2-3-1", 
 class Status(unittest.TestCase):
     def test_an_expected_xi_is_not_confirmed(self):
         rows = [member(i, 2, "Starting") for i in range(1, 12)]
-        s = builder.side(competitor(status="ليس مؤكد", rows=rows), members(*range(1, 12)), None)
+        s, how = builder.side(competitor(status="ليس مؤكد", rows=rows), members(*range(1, 12)), None)
         self.assertEqual(s["status"], "predicted")
         self.assertEqual(s["status_label_ar"], "متوقعة")
         self.assertEqual(s["status_source_ar"], "ليس مؤكد")
 
     def test_a_confirmed_xi_is_confirmed(self):
         rows = [member(i, 2, "Starting") for i in range(1, 12)]
-        s = builder.side(competitor(status="مؤكد", rows=rows), members(*range(1, 12)), None)
+        s, how = builder.side(competitor(status="مؤكد", rows=rows), members(*range(1, 12)), None)
         self.assertEqual(s["status"], "confirmed")
         self.assertEqual(s["status_label_ar"], "مؤكدة")
 
     def test_no_starters_is_none_and_never_an_empty_list(self):
         rows = [member(20, 2, "Substitute")]
-        self.assertIsNone(builder.side(competitor(rows=rows), members(20), None))
+        s, how = builder.side(competitor(rows=rows), members(20), None)
+        self.assertIsNone(s)
+        self.assertEqual(how, builder.XI_NOT_PUBLISHED)
 
 
 class Players(unittest.TestCase):
     def test_starters_and_bench_are_split_and_management_is_dropped(self):
         rows = ([member(i, 2, "Starting") for i in range(1, 12)]
                 + [member(20, 3, "Substitute"), member(21, 0, "Management")])
-        s = builder.side(competitor(rows=rows), members(*range(1, 12), 20, 21), None)
+        s, how = builder.side(competitor(rows=rows), members(*range(1, 12), 20, 21), None)
         self.assertEqual(len(s["starters"]), 11)
         self.assertEqual(len(s["bench"]), 1)
         self.assertNotIn(21, [p["player_id"] for p in s["starters"] + s["bench"]])
 
     def test_each_player_carries_the_arabic_name_and_a_photo(self):
         rows = [member(i, 2, "Starting") for i in range(1, 12)]
-        s = builder.side(competitor(rows=rows), members(*range(1, 12)), None)
+        s, how = builder.side(competitor(rows=rows), members(*range(1, 12)), None)
         p = s["starters"][0]
         self.assertEqual(p["name_ar"], "لاعب 1")
         self.assertEqual(p["name_ar_source"], "365scores")
@@ -72,13 +74,13 @@ class Players(unittest.TestCase):
 
     def test_first_seen_is_carried_not_refreshed(self):
         rows = [member(i, 2, "Starting") for i in range(1, 12)]
-        s = builder.side(competitor(rows=rows), members(*range(1, 12)),
+        s, how = builder.side(competitor(rows=rows), members(*range(1, 12)),
                          {"first_seen_utc": "2026-12-01T00:00:00+00:00"})
         self.assertEqual(s["first_seen_utc"], "2026-12-01T00:00:00+00:00")
 
     def test_the_side_names_its_source_page(self):
         rows = [member(i, 2, "Starting") for i in range(1, 12)]
-        s = builder.side(competitor(rows=rows), members(*range(1, 12)), None)
+        s, how = builder.side(competitor(rows=rows), members(*range(1, 12)), None)
         self.assertEqual(s["source"], "365scores")
         self.assertTrue(s["single_source"])
 
@@ -127,7 +129,7 @@ class Folding(unittest.TestCase):
 
     def test_the_published_side_keeps_the_spelling_the_source_printed(self):
         rows = [member(i, 2, "Starting") for i in range(1, 12)]
-        s = builder.side(competitor(name="تراکتورسازي", rows=rows), members(*range(1, 12)), None)
+        s, how = builder.side(competitor(name="تراکتورسازي", rows=rows), members(*range(1, 12)), None)
         self.assertEqual(s["team_name_ar"], "تراکتورسازي")
 
 

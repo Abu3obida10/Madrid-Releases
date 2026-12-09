@@ -30,22 +30,22 @@ class TheSheetKeepsItsOwnFirstSighting(unittest.TestCase):
 
     def test_a_side_that_was_already_there_keeps_its_stamp(self):
         prev = {'first_seen_utc': OLD}
-        got = B.side(competitor(), [], prev)
+        got, how = B.side(competitor(), [], prev)
         self.assertEqual(got['first_seen_utc'], OLD)
         self.assertEqual(got['first_seen_ever_utc'], OLD)
 
     def test_a_sheet_that_comes_back_after_a_withdrawal_starts_a_new_sighting(self):
         # no `prev`: the side was absent from the last build. The oldest sighting comes from the row.
-        got = B.side(competitor(), [], None, OLD)
+        got, how = B.side(competitor(), [], None, OLD)
         self.assertNotEqual(got['first_seen_utc'], OLD)
         self.assertEqual(got['first_seen_ever_utc'], OLD)
 
     def test_a_side_seen_for_the_first_time_has_one_stamp_for_both(self):
-        got = B.side(competitor(), [], None)
+        got, how = B.side(competitor(), [], None)
         self.assertEqual(got['first_seen_utc'], got['first_seen_ever_utc'])
 
     def test_the_oldest_sighting_wins_over_the_previous_sheet_stamp(self):
-        got = B.side(competitor(), [], {'first_seen_utc': NEW}, OLD)
+        got, how = B.side(competitor(), [], {'first_seen_utc': NEW}, OLD)
         self.assertEqual(got['first_seen_utc'], NEW)
         self.assertEqual(got['first_seen_ever_utc'], OLD)
 

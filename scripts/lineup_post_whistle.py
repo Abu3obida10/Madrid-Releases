@@ -152,10 +152,18 @@ def look(key, entry, centre_row, cross, cp):
         return {'outcome': 'failed', 'note': 'the read failed (HTTP %s)' % getattr(e, 'code', '?'), 'game_365_id': gid}
     game = j.get('game') or {}
     members = game.get('members') or []
-    home = bel.side(game.get('homeCompetitor'), members, None)
-    away = bel.side(game.get('awayCompetitor'), members, None)
+    home, how_h = bel.side(game.get('homeCompetitor'), members, None)
+    away, how_aw = bel.side(game.get('awayCompetitor'), members, None)
     if not (home or away):
-        return {'outcome': 'none', 'note': 'the source carries this match and no XI for it', 'game_365_id': gid}
+        # Owner 2026-12-09 07:55 (parent): "the source carries this match and no XI" is not the same answer as
+        # "the page called men starting and I read none of them". The second is our defect and gets its own
+        # outcome, so a look that failed to parse can never be filed as a match with no team sheet yet.
+        state, note = bel.xi_row_state(home, away, how_h, how_aw)
+        if state == 'none':
+            note = 'the source carries this match and no XI for it'
+        elif state == bel.XI_READ_ZERO:
+            note = 'the page calls men starting and no player was read from them: the parse, not the source'
+        return {'outcome': state, 'note': note, 'game_365_id': gid}
     both = bool(home and away)
     full = both and len(home.get('starters') or []) >= 11 and len(away.get('starters') or []) >= 11
     announced = full and home.get('status') == 'confirmed' and away.get('status') == 'confirmed'

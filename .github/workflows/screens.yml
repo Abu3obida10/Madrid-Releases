@@ -40,7 +40,7 @@ concurrency:
 jobs:
   screens:
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       PACKAGE: com.uobidah.madridlauncher
       MAIN_ACTIVITY: com.uobidah.madridlauncher.MainActivity
@@ -113,13 +113,12 @@ jobs:
             adb logcat -c
             adb shell am start -W -n "$PACKAGE/$MAIN_ACTIVITY"
             # The home screen paints from the live feed, so give it time to arrive
-            # before the shutter.
+            # before the first shot. Every screen after it is opened by the script.
             sleep 20
-            adb exec-out screencap -p > out/home-emulator.png
-            python3 -c "import struct,os; d=open('out/home-emulator.png','rb').read(33); w,h=struct.unpack('>II',d[16:24]); n='out/home-emulator-%dx%d.png'%(w,h); os.rename('out/home-emulator.png',n); print('screenshot canvas: %dx%d'%(w,h))"
             adb shell dumpsys window displays | sed -n 's/.*cur=\([0-9]*x[0-9]*\).*/cur=\1/p' | head -1 > out/display.txt || true
-            adb logcat -d > out/logcat.txt || true
-            ls -l out
+            # One line, deliberately: this runner gives every line of the script its
+            # own shell, so a variable set on one line is gone on the next.
+            python3 scripts/screens_matrix.py
 
       - name: Publish the screenshot and the crash log
         if: always()
@@ -142,32 +141,26 @@ jobs:
           short=$(git rev-parse --short=7 HEAD)
           dest="$repo/${stamp}-${short}"
           mkdir -p "$dest"
-          shot=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -name 'home-emulator-*.png' -print -quit)
-          for f in logcat.txt display.txt; do
-            found=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -name "$f" -print -quit)
-            if [ -n "$found" ]; then cp "$found" "$dest"/; fi
-          done
-          if [ -n "$shot" ]; then cp "$shot" "$dest"/; else echo "::warning::the emulator produced no screenshot"; fi
-
-          crash=$(grep -c 'FATAL EXCEPTION' "$dest/logcat.txt" 2>/dev/null || true)
-          crash=${crash:-0}
-          detail=$(grep -A6 'FATAL EXCEPTION' "$dest/logcat.txt" 2>/dev/null | head -12 || true)
+          out=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -type d -name out -print -quit)
+          if [ -n "$out" ]; then
+            cp "$out"/*.png "$dest"/ 2>/dev/null || true
+            cp "$out"/*.logcat.txt "$dest"/ 2>/dev/null || true
+            cp "$out"/display.txt "$out"/matrix.json "$out"/MATRIX.md "$dest"/ 2>/dev/null || true
+          fi
+          pngs=$(ls "$dest"/*.png 2>/dev/null | wc -l)
+          crash=$(python3 -c "import json;d=json.load(open('$dest/matrix.json'));print(sum(1 for r in d if r['fatal']))" 2>/dev/null || echo unknown)
           {
-            echo "screen: HOME (one screen, first run)"
+            echo "run: ${GITHUB_RUN_ID}"
             echo "source: THE EMULATOR, NOT THE OWNER'S TELEVISION"
-            echo "emulator: API 30 google_apis x86_64, profile tv_1080p, wm density 160"
-            echo "canvas: $(basename "$shot" 2>/dev/null | sed 's/^home-emulator-//; s/\.png$//' || echo unknown) px, read from the screenshot itself"
             echo "apk published: ${source_apk:-unknown}"
             echo "apk bytes: ${source_size:-unknown}"
             echo "apk sha256: ${source_sha256:-unknown}"
             echo "apk installed: same dex/resources/assets, lib/ dropped, re-signed with a throwaway key"
             echo "package: ${PACKAGE}  activity: ${MAIN_ACTIVITY}"
-            echo "fatal exceptions in logcat: ${crash}"
-            echo "run: ${GITHUB_RUN_ID}"
-            if [ -n "$detail" ]; then
-              echo "---"
-              echo "$detail"
-            fi
+            echo "screens captured: ${pngs}"
+            echo "screens that crashed: ${crash}"
+            echo
+            cat "$dest/MATRIX.md" 2>/dev/null || echo "no matrix was produced"
           } > "$dest/REPORT.txt"
           cat "$dest/REPORT.txt"
 
@@ -179,7 +172,7 @@ jobs:
             echo
             echo "| run | screen | fatal | apk |"
             echo "|---|---|---|---|"
-            echo "| [$stamp]($stamp-$short/REPORT.txt) | home | $crash | ${source_apk:-unknown} |"
+            echo "| [$stamp]($stamp-$short/REPORT.txt) | ${pngs} screens | ${crash} crashed | ${source_apk:-unknown} |"
             if [ -f "$repo/INDEX.md" ]; then
               grep '^| \[' "$repo/INDEX.md" | grep -v "$stamp" | head -9 || true
             fi
@@ -191,15 +184,14 @@ jobs:
           git commit -qm "screens ${stamp}: home on emulator 1920x1080 (${short})" || { echo "nothing to commit"; exit 0; }
           git push -q origin screens
 
-      - name: Name the screen that crashed
+      - name: Name any screen that crashed
         if: always()
         run: |
           set -euo pipefail
-          log=$(find "$GITHUB_WORKSPACE" -name logcat.txt -print -quit)
-          [ -n "$log" ] || { echo "no logcat captured"; exit 0; }
-          if grep -q 'FATAL EXCEPTION' "$log"; then
-            echo "::error::The HOME screen crashed on the emulator. This is an emulator-only failure (the stripped arm-only native library), not a defect on the owner's TV. Screen: home. First lines:"
-            grep -A8 'FATAL EXCEPTION' "$log" | head -14
+          matrix=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -name MATRIX.md -print -quit)
+          [ -n "$matrix" ] || { echo "no matrix was produced"; exit 0; }
+          if grep -q '^## Crashes' "$matrix"; then
+            echo "::error::a screen crashed on the emulator; the Crashes section above names it and carries its log"
             exit 1
           fi
-          echo "no fatal exception: the home screen rendered"
+          echo "no screen threw: every captured screen is in the table above"

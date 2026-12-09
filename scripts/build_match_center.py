@@ -927,6 +927,10 @@ def apply_live(rec, lv, tick):
             rec['status_note'] = SHOOTOUT_DECIDED_AR % (rec['shootout']['home'], rec['shootout']['away'])
     elif lv.get('shootout_refused'):
         # a refusal rides along, so a reader can see the kicks were seen and not carried, rather than absent
+        # Owner 2026-12-09 (parent): the two fields clear each other. The accept branch pops the refusal and this
+        # branch used to leave the accepted shootout in place, so a row could carry a shootout from an older cycle
+        # next to a fresh refusal - two opposite statements in one row, and the card reads whichever it finds first.
+        rec.pop('shootout', None)
         rec['shootout_refused'] = lv['shootout_refused']
 
 

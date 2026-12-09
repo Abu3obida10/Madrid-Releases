@@ -293,6 +293,20 @@ def _reason_class(detail):
     return 'unresolved'
 
 
+def unmapped_reason(detail, coverage):
+    """The published reason for an unmapped fixture, with the coverage verdict taking precedence.
+
+    Owner 2026-12-09 07:33 Cairo (parent): five fixtures the source does not carry at all were published as
+    `names_disagree_at_kickoff`, which reads as a fault in our names. No name was ever compared: the day listing
+    holds no game from that competition. The two labels mean different things - a name disagreement is our defect,
+    a competition the source does not carry is not - and a reader downstream builds on whichever one is published.
+    """
+    reason = _reason_class(detail)
+    if (coverage or {}).get('coverage') == 'source_does_not_cover' and reason == 'names_disagree_at_kickoff':
+        return 'source_does_not_cover'
+    return reason
+
+
 def _bucket(rows, field='reason'):
     """Rows counted by one field, so a run publishes its own coverage instead of leaving it to be discovered."""
     counts = {}
@@ -471,9 +485,9 @@ def main():
             # different owners - an alias the matcher can learn, a kickoff we disagree about, and a competition the
             # source does not carry at all. The classification is made against the same day listing that was
             # refused, and it carries the source's own names and kickoff so the row can be checked without the day.
+            cov = unmapped_coverage.classify(row, days.get(day) or [], aliases)
             unmapped.append(dict(base, home_ar=row.get('home_ar'), away_ar=row.get('away_ar'),
-                                 reason=_reason_class(how), detail=how,
-                                 **unmapped_coverage.classify(row, days.get(day) or [], aliases)))
+                                 reason=unmapped_reason(how, cov), detail=how, **cov))
             # The fixture still gets a row. Owner 2026-12-07 (parent): a fixture with no sheet has to say there is no
             # sheet yet; it must never read as "there are no lineups today". A reader that only sees it missing from
             # this file cannot tell the two apart.

@@ -74,13 +74,17 @@ class TheFiles(unittest.TestCase):
         # from 14 to 22 when that lane republished it - the pin follows the file rather than the file being bent to
         # the pin. The centre stays at 9: it is the same nine postponed fixtures, whose canon keeps the time they
         # were scheduled for while kickoff_utc is empty because they are not being played then.
+        # Owner 2026-12-09 07:33 Cairo (parent): the number moved 22 -> 23 on one row, named: the channels file
+        # now states `2026-12-10T18:00:00Z|ys:101752|ys:101745` (غزل المحلة x الأهلي المصري) with kickoff_utc
+        # empty while the centre spells the same hole `NA`. That is the fixture whose kickoff moved 20:00 -> 18:00
+        # on 2026-12-09, so this is the pin following the file again, not the rule changing.
         counts = {}
         for name, key in FILES:
             doc = json.load(open(os.path.join(ROOT, name), encoding='utf-8'))
             counts[name] = sum(1 for row in doc.get(key) or []
                                if row.get('canon') and not row.get('kickoff_utc')
                                and M.canon_time((row.get('canon') or '').split('|')[0]))
-        self.assertEqual(counts, {'match_channels.json': 22, 'match_center.json': 9, 'match_live.json': 0})
+        self.assertEqual(counts, {'match_channels.json': 23, 'match_center.json': 9, 'match_live.json': 0})
 
 
 class RetimingKeepsTheIdentity(unittest.TestCase):

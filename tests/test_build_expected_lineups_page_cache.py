@@ -72,3 +72,28 @@ class APageReadIsDatedByItsOwnRead(unittest.TestCase):
         page, read_at, mode = B.read_game_page(13, NOW + dt.timedelta(days=3), NOW, refresh=False)
         self.assertEqual(mode, 'live')
         self.assertTrue(self.get_json.call_args[0][2])
+
+
+class AReasonSaysWhichOwnerIsAtFault(unittest.TestCase):
+    """Owner 2026-12-09 07:33 Cairo (parent): five Iraqi fixtures the source does not carry were published as
+    `names_disagree_at_kickoff`. A name disagreement is our defect; a competition the source does not cover is not.
+    """
+
+    def test_a_competition_the_source_does_not_carry_is_not_a_name_disagreement(self):
+        reason = B.unmapped_reason('no game at that kickoff with both names matching',
+                                   {'coverage': 'source_does_not_cover'})
+        self.assertEqual(reason, 'source_does_not_cover')
+
+    def test_a_real_name_mismatch_keeps_its_own_label(self):
+        reason = B.unmapped_reason('no game at that kickoff with both names matching',
+                                   {'coverage': 'unclassified'})
+        self.assertEqual(reason, 'names_disagree_at_kickoff')
+
+    def test_a_kickoff_we_disagree_about_keeps_its_label(self):
+        reason = B.unmapped_reason('no game at that kickoff with both names matching',
+                                   {'coverage': 'kickoff_disagrees'})
+        self.assertEqual(reason, 'names_disagree_at_kickoff')
+
+    def test_no_coverage_verdict_leaves_the_matcher_words_alone(self):
+        self.assertEqual(B.unmapped_reason('no game within 3h of that kickoff in the listing', {}),
+                         'no_game_near_kickoff')

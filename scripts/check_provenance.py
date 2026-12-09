@@ -10,8 +10,18 @@ match the hash that record states.
 
 provenance.json, written by whatever publishes the APK:
 
-    {"versionCode": 175, "sha256": "<64 hex>", "sourceCommit": "<40 or 7 hex>",
-     "sourceRef": "build-tree", "builtAt": "2026-12-09T06:40:00Z"}
+    {"version_code": 177, "build_commit": "<40 or 7 hex>", "code_commit": "<40 or 7 hex>",
+     "signed": {"sha256": "<64 hex>", "byte_size": 3663547},
+     "unsigned": {"sha256": "<64 hex>", "byte_size": 3639496},
+     "signer_sha256": "<64 hex>", "built_at_utc": "2026-12-09T08:54:00Z", ...}
+
+The older flat spelling (versionCode / sha256 / sourceCommit / sourceRef / builtAt)
+is read too, so a record written by an older publisher still checks.
+
+The name token after the versionCode is the first 8 hex of the published sha256,
+not a commit: arda-v0.1.77-177-4b07e6ed.apk is the file whose sha256 starts
+4b07e6ed. The commit is only ever taken from provenance.json, and when the name
+token is a commit prefix (the older convention) the two are cross-checked.
 
 ALLOW_UNVERIFIED=1 (a repository variable) turns the stop into a loud warning,
 and the report then leads with it. Nothing else does.
@@ -116,15 +126,44 @@ def main():
     except Exception as exc:
         return fail("provenance.json will not parse: %r" % (exc,))
 
-    if int(prov.get("versionCode", -1)) != version:
-        return fail("provenance says versionCode %r, the file says %d" % (prov.get("versionCode"), version))
-    if (prov.get("sha256") or "").lower() != sha:
-        return fail("provenance sha256 %r does not match the published bytes %s" % (prov.get("sha256"), sha))
-    commit = (prov.get("sourceCommit") or "").lower()
-    if len(commit) < 7:
-        return fail("provenance names no source commit")
-    if not commit.startswith(short) and not short.startswith(commit):
-        return fail("provenance sourceCommit %s is not the %s in the file name" % (commit, short))
+    def pick(*names):
+        for n in names:
+            if prov.get(n) is not None:
+                return prov.get(n)
+        return None
+
+    prov_version = pick("version_code", "versionCode")
+    try:
+        prov_version = int(prov_version)
+    except (TypeError, ValueError):
+        return fail("provenance names no version code: %r" % (prov_version,))
+    if prov_version != version:
+        return fail("provenance says versionCode %d, the file says %d" % (prov_version, version))
+
+    signed = prov.get("signed") if isinstance(prov.get("signed"), dict) else {}
+    prov_sha = (pick("sha256") or signed.get("sha256") or "").lower()
+    if prov_sha != sha:
+        return fail("provenance sha256 %r does not match the published bytes %s" % (prov_sha or None, sha))
+
+    unsigned = prov.get("unsigned") if isinstance(prov.get("unsigned"), dict) else {}
+    uns_sha = (unsigned.get("sha256") or "").lower()
+    if uns_sha and not re.fullmatch(r"[0-9a-f]{64}", uns_sha):
+        return fail("provenance unsigned sha256 is not 64 hex: %r" % (uns_sha,))
+
+    commit = (pick("build_commit", "code_commit", "source_commit", "sourceCommit") or "").lower()
+    if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
+        return fail("provenance names no build commit: %r" % (commit or None,))
+    # The name token is either a commit prefix (older files) or a sha256 prefix
+    # (the current convention). It has to be one of the two, or the name and the
+    # record disagree about what was published.
+    if not (commit.startswith(short) or short.startswith(commit) or sha.startswith(short)):
+        return fail("the name token %s is neither the build commit %s nor the sha256 of the bytes" % (short, commit[:7]))
+    rev = (prov.get("git_revision") or "").strip().lower()
+    if rev and rev != "unknown" and not commit.startswith(rev):
+        return fail("provenance git_revision %s is not the build commit %s" % (rev, commit[:7]))
+    if rev == "unknown":
+        print("::warning::this apk reports its own revision as \"unknown\": it was built without a git checkout, so build_commit rests on this record alone")
+
     if EXPECT_TIP and not (commit.startswith(EXPECT_TIP) or EXPECT_TIP.startswith(commit)):
         return fail("built from %s, but the expected tip is %s" % (commit, EXPECT_TIP))
 

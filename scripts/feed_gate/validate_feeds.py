@@ -180,7 +180,12 @@ SPECS = {
         "required": ["id", "title_ar", "published_at"],
         "key": "id",
         "key_fields": ["title_ar", "published_at"],
-        "free_text": ["title_ar"],      # a headline is prose; a dash in it is punctuation
+        # A headline is prose; so is the body, and the body is not ours. build_news_ticker.py:1136 and :1169
+        # carry it off the publisher's own page (article_body(it['url'], ...)), so a dash inside it is their
+        # punctuation, not a value somebody failed to fill. Measured on the served file at 11:25Z: one em dash
+        # in one body (291fc85d2b3a) was the only thing failing news.json. Owner 2026-12-09 (parent): a rule that
+        # forbids a publisher's punctuation in a publisher's text is editing somebody else's sentence.
+        "free_text": ["title_ar", "body_ar"],
         # body_kind is the vocabulary the news lane writes about the item's own body, three words:
         #   article - the source gave a body for this item
         #   post    - the item is a short post, not an article

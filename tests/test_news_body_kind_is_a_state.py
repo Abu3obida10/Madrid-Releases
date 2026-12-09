@@ -58,6 +58,22 @@ class TheNoBodyStateIsAState(unittest.TestCase):
     def test_a_url_endpoint_template_is_not_a_leak(self):
         self.assertEqual({}, self._hygiene(item(url='https://www.ysscores.com/ar/match/{id}/')))
 
+    def test_an_em_dash_inside_a_carried_body_is_a_warning_not_an_error(self):
+        # Owner 2026-12-09 (parent): the body is the publisher's own text, carried off their page. A dash in it is
+        # their punctuation; calling it a missing value made one em dash the only thing failing news.json.
+        res = empty_res()
+        V.check_text_hygiene(res, [('n1', item(body_ar='الدوحة – افتتح مركز الجزيرة للدراسات'))],
+                             V.SPECS['news.json'])
+        self.assertEqual(checks_of(res).get('dash', 0), 0)
+        self.assertEqual({w['check']: w['count'] for w in res['warnings']}.get('dash_in_prose'), 1)
+
+    def test_a_body_that_is_only_a_dash_is_still_an_error(self):
+        self.assertEqual({'dash': 1}, self._hygiene(item(body_ar='—')))
+
+    def test_a_dash_in_a_value_we_write_is_still_an_error(self):
+        # the exemption is the publisher's prose, not the file: a field this lane fills keeps the strict rule
+        self.assertEqual({'dash': 1}, self._hygiene(item(url='https://example.com/a–b')))
+
 
 if __name__ == '__main__':
     unittest.main()

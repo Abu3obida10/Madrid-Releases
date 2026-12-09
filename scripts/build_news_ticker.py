@@ -3109,6 +3109,11 @@ OFF_STATE_AR = {'source_refuses_access': 'المصدر رافض الوصول'}
 # did not answer tells us nothing at all, and a desk that answered with nothing new is not broken. A row
 # says redirect only when urllib could not follow the address - it follows 301/302/303/307/308 by itself,
 # so what is left is a loop pointing at itself - and the sentence is what the screen has to show then.
+# A desk can keep lines on the screen after its feed turns into a Google mirror feed: those lines were read off
+# the desk before the switch and they leave the strip on their own as they age out. The state word stays the same
+# - the feed publishes nothing - and this sentence says which of the two a reader is looking at, so the row never
+# says "excluded from publishing" beside nine lines it is publishing.
+MIRROR_ONLY_WITH_CARRIED_AR = 'الفيد بقى مرايا جوجل — اللي على الشاشة سطور قديمة بتخرج لوحدها'
 STATE_AR = {'stale': 'الديسك ده وقف',
             'quiet_on_display': 'المصدر بينشر، ومفيش منّه سطر جوّه نافذة العرض',
             'cadence_unknown': 'مفيش تاريخ كفاية نحكم بيه على إيقاع المصدر',
@@ -3195,6 +3200,10 @@ def feed_source_row(src, h, stats=None, known_row=None):
         row['since'] = known_row.get('since')
         if known_row.get('stale_after_hours'):
             row['stale_after_hours'] = known_row['stale_after_hours']
+        # the size of the exclusion travels with the verdict, so a reader counting what a desk lost does not have
+        # to open source_health to find the number the word was built from
+        if known_row.get('mirror_rows') is not None:
+            row['mirror_rows'] = known_row['mirror_rows']
     label = OFF_STATE_AR.get(src.get('off_reason') or '')
     if label:
         row['state_ar'] = label
@@ -3202,10 +3211,28 @@ def feed_source_row(src, h, stats=None, known_row=None):
     # after every way `state` can be set, including the known row's, so the sentence always matches the word
     if 'state_ar' not in row and row.get('state') in STATE_AR:
         row['state_ar'] = STATE_AR[row['state']]
+    if row.get('state') == 'mirror_only' and row.get('items_display'):
+        row['state_ar'] = MIRROR_ONLY_WITH_CARRIED_AR
     # set only when the desk needed the retry, so a normal row keeps its shape
     if h.get('retried'):
         row['retried'] = True
     return row
+
+
+
+def feed_sources_rows(health_block, feed_health, stats=None):
+    """One served row per feed, carrying the same verdict source_health carries for that desk.
+
+    The mirror_only verdict was computed in source_health and read only there, so a desk whose every row was a
+    Google News mirror served `ok` in feed_sources. The two lists then said different things about the same desk:
+    nine desks read as publishing normally on the sources screen while nothing of theirs could be published at
+    all. One map feeds both lists now, so a state that exists in one cannot be missing from the other.
+    """
+    known_by_name = {r['name']: r for r in ((health_block.get('known') or [])
+                                            + (health_block.get('refused_known') or [])
+                                            + (health_block.get('mirror_only') or []))}
+    return [feed_source_row(src, (feed_health or {}).get(src['name']), stats, known_by_name.get(src['name']))
+            for src in FEEDS]
 
 
 def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
@@ -4602,9 +4629,7 @@ def main(argv):
                for n, v in sorted(per.items())]
     sources += []  # feeds ride in their own list: the served 'sources' array stays one row per channel
     health_block = source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health)
-    known_by_name = {r['name']: r for r in (health_block.get('known') or []) + (health_block.get('refused_known') or [])}
-    feed_sources = [feed_source_row(s, feed_health.get(s['name']), stats, known_by_name.get(s['name']))
-                    for s in FEEDS]
+    feed_sources = feed_sources_rows(health_block, feed_health, stats)
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            # Owner 2026-12-09 (parent): which revision's code produced these bytes. The lane builds on the tip it

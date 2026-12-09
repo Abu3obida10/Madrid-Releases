@@ -2864,3 +2864,52 @@ class AljazeeraNotCrawled(unittest.TestCase):
 class AljazeeraHasNoBodyContainer(unittest.TestCase):
     def test_no_container_for_a_publisher_we_do_not_read(self):
         self.assertNotIn('aljazeera.net', [h for h, _ in B.ARTICLE_CONTAINERS])
+
+
+class AFeedRowCarriesTheSameVerdictAsSourceHealth(unittest.TestCase):
+    """A desk's state exists in one place or it does not exist at all.
+
+    Measured 2026-12-09 22:03Z on the served file: source_health.mirror_only named nine desks with 30 mirror rows
+    each, and all nine still read ok or stale in feed_sources. The two lists described the same desk differently,
+    and the screen that reads feed_sources showed nine desks publishing normally while none of their rows could
+    be published.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 22, 3, tzinfo=B.dt.timezone.utc)
+
+    def rows(self, name, row):
+        feeds = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
+                 for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
+        feeds[name] = row
+        block = B.source_health_block(self.NOW, {}, feeds, [], {}, {}, {}, None)
+        return block, {r['name']: r for r in B.feed_sources_rows(block, feeds)}
+
+    def test_a_mirror_only_desk_says_mirror_only_in_feed_sources_too(self):
+        block, rows = self.rows('filgoal', {'ok': True, 'items_kept': 0, 'items_display': 0, 'mirror_only': 30})
+        self.assertEqual([r['name'] for r in block['mirror_only']], ['filgoal'])
+        self.assertEqual(rows['filgoal']['state'], 'mirror_only')
+        self.assertEqual(rows['filgoal']['mirror_rows'], 30)
+        self.assertEqual(rows['filgoal']['state_ar'], B.STATE_AR['mirror_only'])
+        self.assertEqual(rows['filgoal']['since'], block['mirror_only'][0]['since'])
+
+    def test_a_desk_that_published_a_row_is_not_relabelled(self):
+        block, rows = self.rows('filgoal', {'ok': True, 'items_kept': 3, 'items_display': 1, 'mirror_only': 2})
+        self.assertEqual(block['mirror_only'], [])
+        self.assertNotEqual(rows['filgoal']['state'], 'mirror_only')
+        self.assertNotIn('mirror_rows', rows['filgoal'])
+
+    def test_every_desk_source_health_excludes_is_excluded_in_feed_sources(self):
+        block, rows = self.rows('filgoal', {'ok': True, 'items_kept': 0, 'items_display': 0, 'mirror_only': 30})
+        for r in block['mirror_only'] + block['refused_known']:
+            self.assertEqual(rows[r['name']]['state'], r['state'])
+
+    def test_a_mirror_feed_with_old_lines_on_screen_says_so(self):
+        # measured 2026-12-09 22:03Z: yallakora's feed had become a Google search, kept nothing, and nine of its
+        # older publisher rows were still on the strip. "excluded from publishing" beside nine visible lines is
+        # the row contradicting itself; the sentence has to name which of the two it is.
+        block, rows = self.rows('yallakora', {'ok': True, 'items_kept': 0, 'items_display': 9,
+                                            'mirror_only': 30, 'newest_display': '2026-12-09T21:04:59Z'})
+        self.assertEqual([r['name'] for r in block['mirror_only']], ['yallakora'])
+        self.assertEqual(rows['yallakora']['state'], 'mirror_only')
+        self.assertEqual(rows['yallakora']['state_ar'], B.MIRROR_ONLY_WITH_CARRIED_AR)
+        self.assertEqual(rows['yallakora']['items_display'], 9)

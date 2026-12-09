@@ -33,28 +33,27 @@ PLAYER_FIELDS = ('player_id', 'player_id_source', 'name_ar', 'name_ar_source', '
                  'line', 'line_source')
 
 
-def rows_from_coordinates(starters):
-    """Give each player the row he stands in, read from the source's own y - the coordinate the card draws from.
+def rows_from_line(starters):
+    """Give each player the row he stands in, taken from `line` and from nothing else.
 
-    Owner 2026-12-09 06:59 Cairo (parent): the rule this replaces cut the formation's row counts out of players
-    grouped GK/DF/MF/FW, so when the source's own counts did not fill the shape it took the next group's first man
-    and stamped him with the row's code. Measured on the published export: 116 of 792 players in 54 of 72 sides
-    (Real Madrid's Bellingham, a midfielder, labelled a defender; Arsenal's Gyokeres, a forward, labelled a
-    midfielder). Both fields spoke the source's own vocabulary, so a reader could not tell the source's
-    classification from the row a player was forced into.
+    Owner 2026-12-09 14:35 Cairo (parent): `line` is the row field now. It is written where the eleven is read and
+    guarded there - a side whose bands do not match its formation gets no line at all - so this function must not
+    keep a second opinion. It used to compute its own row from `y`, which made the export name one fact twice: on a
+    side whose bands did not match, `line` was null while `row_index` was still computed, and two fields in the same
+    file disagreed about the same eleven. `row_index` is `line + 1`, `row_label_ar` comes from `row_index`, and both
+    are null whenever `line` is null.
 
-    A row is geometry, not a classification: it is named a row, a player with no coordinate gets no row at all, and
-    nothing here claims a band the source never gave the player. The source's own `position` stays beside it,
-    untouched.
+    Do not read `y` here again. A second computation in this function is a second source for one number, and the two
+    drift the moment either rule changes - which is what happened before this. If a row is needed for a side that has
+    no line, the fix belongs where the line is written, not here.
     """
-    ys = sorted({p.get('y') for p in starters if isinstance(p.get('y'), (int, float))})
     for p in starters:
-        y = p.get('y')
-        if not isinstance(y, (int, float)) or not ys:
+        line = p.get('line')
+        if not isinstance(line, int) or isinstance(line, bool):
             p['row_index'] = None
             p['row_label_ar'] = None
             continue
-        i = ys.index(y) + 1
+        i = line + 1
         p['row_index'] = i
         p['row_label_ar'] = 'الصف ' + (ROW_ORD_AR[i - 1] if i <= len(ROW_ORD_AR) else str(i))
     return starters
@@ -84,7 +83,7 @@ def side_block(sd):
         'sheet_hash': sd.get('sheet_hash'),
         'rows': sd.get('rows'),
         'rows_source': sd.get('rows_source'),
-        'starters': rows_from_coordinates([{k: p.get(k) for k in PLAYER_FIELDS}
+        'starters': rows_from_line([{k: p.get(k) for k in PLAYER_FIELDS}
                                           for p in (sd.get('starters') or [])]),
         'bench': [{k: p.get(k) for k in PLAYER_FIELDS} for p in (sd.get('bench') or [])],
     }

@@ -31,6 +31,22 @@ class TheExportNamesTheLine(unittest.TestCase):
         self.assertEqual(out['starters'][0]['line'], 2)
         self.assertEqual(out['starters'][0]['line_source'], 'computed_y')
 
+    def test_a_side_whose_bands_do_not_match_its_formation_gets_no_row_either(self):
+        # the case the owner named: line is null because the bands do not match the formation, so row_index must be
+        # null with it. The coordinate is present and good, and it is deliberately not used.
+        out = E.side_block({'team_name_ar': 'فريق',
+                            'starters': [player(line=None, line_source=None), player(player_id=2, y=75)]})
+        self.assertIsNone(out['starters'][0]['row_index'])
+        self.assertIsNone(out['starters'][0]['row_label_ar'])
+        self.assertIsNone(out['starters'][1]['row_index'])
+
+    def test_row_index_is_the_line_plus_one_and_nothing_else(self):
+        out = E.side_block({'team_name_ar': 'فريق',
+                            'starters': [player(line=0, line_source='computed_y'),
+                                         player(line=4, line_source='computed_y')]})
+        self.assertEqual([p['row_index'] for p in out['starters']], [1, 5])
+        self.assertEqual([p['row_label_ar'] for p in out['starters']], ['الصف الأول', 'الصف الخامس'])
+
     def test_a_side_without_a_line_carries_null_and_not_a_missing_key(self):
         out = E.side_block({'team_name_ar': 'فريق', 'starters': [player(line=None, line_source=None)]})
         self.assertIn('line', out['starters'][0])

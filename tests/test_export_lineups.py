@@ -81,8 +81,6 @@ class TheStateItLeaves(unittest.TestCase):
         self.assertEqual(s['names']['%s|home' % KEY], 'سيليي')
 
 
-if __name__ == '__main__':
-    unittest.main()
 
 
 class ARowIsTheRowHeStandsIn(unittest.TestCase):
@@ -90,16 +88,24 @@ class ARowIsTheRowHeStandsIn(unittest.TestCase):
     gave them, because the rows were cut from the formation's counts out of players grouped GK/DF/MF/FW and the
     next group's first man was pulled in to fill the shape. A row is geometry: it comes from the source's own y,
     it is named a row, and a player with no coordinate gets no row at all.
+
+    Rewritten 2026-12-09 14:35 Cairo (parent), owner decision: the row is no longer derived here from `y`. It comes
+    from `line`, which the dataset writes and guards, and `row_index` is `line + 1`. These tests used to pin the old
+    derivation - they fed a `y` and expected a computed row - so they now feed the line they expect and assert that
+    the export follows it. The rule they were written to protect has not changed: a row is still geometry, it is
+    still named a row, and a player with no row still gets none. What changed is who decides.
     """
 
     def side(self, rows):
-        return {'starters': [{'player_id': i, 'position': pos, 'y': y} for i, (pos, y) in enumerate(rows)]}
+        return {'starters': [{'player_id': i, 'position': pos, 'y': y, 'line': line}
+                             for i, (pos, y, line) in enumerate(rows)]}
 
     def test_a_midfielder_standing_in_the_back_row_is_not_labelled_a_defender(self):
         # Real Madrid's published sheet: 3 DF, 5 MF, 2 FW in a 4-2-3-1. The old rule cut 4 for the back row and
         # took the first midfielder with it.
-        s = E.side_block(self.side([('GK', 0), ('DF', 25), ('DF', 25), ('DF', 25), ('MF', 25),
-                                    ('MF', 50), ('MF', 50), ('MF', 75), ('MF', 75), ('FW', 75), ('FW', 100)]))
+        s = E.side_block(self.side([('GK', 0, 0), ('DF', 25, 1), ('DF', 25, 1), ('DF', 25, 1), ('MF', 25, 1),
+                                    ('MF', 50, 2), ('MF', 50, 2), ('MF', 75, 3), ('MF', 75, 3), ('FW', 75, 3),
+                                    ('FW', 100, 4)]))
         for p in s['starters']:
             self.assertNotIn('row_position', p)
             self.assertNotIn('band_label_ar', p)
@@ -109,8 +115,9 @@ class ARowIsTheRowHeStandsIn(unittest.TestCase):
         self.assertEqual(back_row_mid['position'], 'MF')  # the source's own classification is still there
 
     def test_two_players_on_the_same_line_share_one_row(self):
-        s = E.side_block(self.side([('GK', 0), ('DF', 25), ('DF', 25), ('MF', 50), ('MF', 50), ('MF', 50),
-                                    ('MF', 50), ('FW', 75), ('FW', 75), ('FW', 75), ('FW', 75)]))
+        s = E.side_block(self.side([('GK', 0, 0), ('DF', 25, 1), ('DF', 25, 1), ('MF', 50, 2), ('MF', 50, 2),
+                                    ('MF', 50, 2), ('MF', 50, 2), ('FW', 75, 3), ('FW', 75, 3), ('FW', 75, 3),
+                                    ('FW', 75, 3)]))
         by_y = {}
         for p in s['starters']:
             by_y.setdefault(p['y'], set()).add(p['row_index'])
@@ -118,18 +125,21 @@ class ARowIsTheRowHeStandsIn(unittest.TestCase):
             self.assertEqual(len(idxs), 1, y)
         self.assertEqual([p['row_index'] for p in s['starters'] if p['y'] == 50], [3, 3, 3, 3])
 
-    def test_a_player_with_no_coordinate_gets_no_row_at_all(self):
-        s = E.side_block(self.side([('GK', 0), ('DF', 25), ('DF', 25), ('MF', None), ('MF', 50), ('MF', 50),
-                                    ('MF', 50), ('FW', 75), ('FW', 75), ('FW', 75), ('FW', 75)]))
-        blind = [p for p in s['starters'] if p['y'] is None][0]
+    def test_a_player_with_no_line_gets_no_row_at_all(self):
+        # the coordinate is still there and still unused: y alone no longer produces a row, which is the point
+        s = E.side_block(self.side([('GK', 0, 0), ('DF', 25, 1), ('DF', 25, 1), ('MF', 50, None), ('MF', 50, 2),
+                                    ('MF', 50, 2), ('MF', 50, 2), ('FW', 75, 3), ('FW', 75, 3), ('FW', 75, 3),
+                                    ('FW', 75, 3)]))
+        blind = [p for p in s['starters'] if p['line'] is None][0]
+        self.assertEqual(blind['y'], 50)
         self.assertIsNone(blind['row_index'])
         self.assertIsNone(blind['row_label_ar'])
-        self.assertEqual([p['row_index'] for p in s['starters'] if p['y'] == 25], [2, 2])
+        self.assertEqual([p['row_index'] for p in s['starters'] if p['line'] == 1], [2, 2])
 
     def test_the_whole_eleven_never_claims_a_band(self):
         # 4 DF, 4 MF, 2 FW against a 4-2-3-1: the old rule pulled the first forward into midfield.
-        s = E.side_block(self.side([('GK', 0)] + [('DF', 25)] * 4 + [('MF', 50)] * 2
-                                   + [('MF', 75)] * 2 + [('FW', 75), ('FW', 100)]))
+        s = E.side_block(self.side([('GK', 0, 0)] + [('DF', 25, 1)] * 4 + [('MF', 50, 2)] * 2
+                                   + [('MF', 75, 3)] * 2 + [('FW', 75, 3), ('FW', 100, 4)]))
         self.assertTrue(all('row_position' not in p and 'band_label_ar' not in p for p in s['starters']))
         self.assertEqual(sorted({p['row_index'] for p in s['starters']}), [1, 2, 3, 4, 5])
         self.assertEqual({p['row_label_ar'] for p in s['starters']},
@@ -177,3 +187,10 @@ class ARowSaysWhichSourcesItRead(unittest.TestCase):
         self.assertNotIn('sofascore', read)
         self.assertEqual(E.sheets_retired(f),
                          [{'why': 'carried_expired', 'age_s': 19620, 'source': 'sofascore'}])
+
+
+if __name__ == '__main__':
+    # 2026-12-09 14:35 Cairo: this guard used to sit above ARowIsTheRowHeStandsIn and
+    # ARowSaysWhichSourcesItRead, so every test below it was dead - eight of this file's sixteen never ran, and
+    # the four row tests could not see the change that moved the row onto `line`. It belongs at the end.
+    unittest.main()

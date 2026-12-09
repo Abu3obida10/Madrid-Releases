@@ -224,7 +224,7 @@ def channel_brand(name):
         desc = m.group('desc').strip()
         # Only an English descriptor is a platform note rather than part of the name. «الوطنية (بث أرضي)» is a
         # terrestrial feed of its own in the registry, with الوطنية 1 and الوطنية 2 as separate channels, so its
-        # parenthetical is what tells it apart and stays. Owner 2026-12-07.
+ # parenthetical is what tells it apart and stays.
         if desc and ARABIC_RE.search(desc) is None and LATIN_RE.search(desc):
             return m.group('brand').strip(), desc
     return s, None
@@ -487,7 +487,7 @@ def apply_channels(rec, ch):
         # so the row takes the registry's Arabic name for the channel it already resolves to, and keeps the label it
         # replaced.
         #
-        # Owner 2026-12-07 (parent), same day: an Arabic name the registry lists as another spelling of a channel it
+ #, same day: an Arabic name the registry lists as another spelling of a channel it
         # has a canonical name for is the same defect in Arabic. The row printed «دبي الرياضية» where the registry's
         # channel is «دبي الرياضية 1», and both spellings are the one channel, so the card printed a name the app's
         # own registry does not use. The rule here is narrow on purpose: the row's own name is resolved through the

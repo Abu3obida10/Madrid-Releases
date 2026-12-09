@@ -30,12 +30,12 @@ PATCH = os.path.join(ROOT, 'data', 'competition_name_unification.json')
 # duplicate, so the merge is recorded here with its reason rather than inferred from the strings.
 OWNER_VARIANTS = [
     {'keys': ['الدوري البرتغالي', 'الدوري البرتغالي الممتاز'], 'canonical': 'الدوري البرتغالي',
-     'why': 'owner 2026-12-07: one competition under two spellings; البرتغالي الممتاز has no standings table of its own'},
+     'why': 'one competition under two spellings; البرتغالي الممتاز has no standings table of its own'},
     {'keys': ['الدوري الأمريكي لكرة القدم', 'الدوري الأمريكي'], 'canonical': 'الدوري الأمريكي لكرة القدم',
      'why': 'MLS; the short form has no standings table of its own'},
     {'keys': ['تشامبيونز شيب', 'دوري الدرجة الأولى الإنجليزي', 'الدوري الإنجليزي | الدرجة الأولى'],
      'canonical': 'دوري الدرجة الأولى الإنجليزي',
-     'why': ('owner 2026-12-08 (parent 14:16Z): the published key must be the name a screen can show, and the feed and '
+     'why': ('the published key must be the name a screen can show, and the feed and '
              'the centre both print دوري الدرجة الأولى الإنجليزي - so that is the survivor and the transliteration is '
              'an alias. owner 2026-12-07: data/competition_alias_table.json rule 5 says تشامبيون شيب owns both centre strings '
              '(دوري الدرجة الأولى الإنجليزي and الدوري الإنجليزي | الدرجة الأولى) and neither is preferred. 12 live '
@@ -45,24 +45,24 @@ OWNER_VARIANTS = [
     # published under another name. They are aliases, not new keys - the id column of that table names one competition
     # for each pair, and a second key would split one competition's table in two.
     {'keys': ['البطولة المغربية الاحترافية إنوي', 'الدوري المغربي'], 'canonical': 'البطولة المغربية الاحترافية إنوي',
-     'why': ('owner 2026-12-08: الدوري المغربي is the same competition as البطولة المغربية الاحترافية إنوي - 365 '
+     'why': ('الدوري المغربي is the same competition as البطولة المغربية الاحترافية إنوي - 365 '
              'answers id 557 with that name and 16 rows - so it is an alias, not a new key')},
     {'keys': ['الدوري التركي', 'الدوري التركي الممتاز'], 'canonical': 'الدوري التركي',
-     'why': ('owner 2026-12-08: one competition under two spellings, 365 id 78, 18 rows; الممتاز is not a second key')},
+     'why': ('one competition under two spellings, 365 id 78, 18 rows; الممتاز is not a second key')},
     {'keys': ['الرابطة الجزائرية المحترفة لكرة القدم', 'الرابطة المحترفة الجزائرية الأولى'],
      'canonical': 'الرابطة الجزائرية المحترفة لكرة القدم',
-     'why': ('owner 2026-12-08: one competition under two spellings, 365 id 560, 16 rows')},
+     'why': ('one competition under two spellings, 365 id 560, 16 rows')},
     {'keys': ['دوري أبطال الخليج', 'دوري أبطال الخليج للأندية'], 'canonical': 'دوري أبطال الخليج',
-     'why': ('owner 2026-12-08: one competition under two spellings, 365 id 8400, 12 rows in 3 groups; the shorter '
+     'why': ('one competition under two spellings, 365 id 8400, 12 rows in 3 groups; the shorter '
              'spelling is the one his list uses')},
     # The four competitions the same table gave an id to are spelled differently by 365 and by his list. Recording the
     # source's own spelling as an alias is what lets a lane that reads a 365 name resolve it back to this one entry.
     {'keys': ['الدوري السوداني الممتاز', 'الدوري السوداني'], 'canonical': 'الدوري السوداني الممتاز',
-     'why': 'owner 2026-12-08: 365 answers id 5481 as الدوري السوداني; his list writes الممتاز'},
+     'why': '365 answers id 5481 as الدوري السوداني; his list writes الممتاز'},
     {'keys': ['الدوري الكرواتي الممتاز', 'الدوري الكرواتي - الدرجة الأولى'], 'canonical': 'الدوري الكرواتي الممتاز',
-     'why': 'owner 2026-12-08: 365 answers id 158 as الدوري الكرواتي - الدرجة الأولى; his list writes الممتاز'},
+     'why': '365 answers id 158 as الدوري الكرواتي - الدرجة الأولى; his list writes الممتاز'},
     {'keys': ['دوري السوبر الدنماركي', 'الدوري الدنماركي الممتاز'], 'canonical': 'دوري السوبر الدنماركي',
-     'why': 'owner 2026-12-08: 365 answers id 119 as الدوري الدنماركي الممتاز; his list writes دوري السوبر الدنماركي'},
+     'why': '365 answers id 119 as الدوري الدنماركي الممتاز; his list writes دوري السوبر الدنماركي'},
 ]
 
 
@@ -75,14 +75,14 @@ PINNED_COMPETITIONS = [
     {'name_ar': 'دوري الأمم الأوروبية',
      'aliases': ['دوري الأمم الأوروبية - المستوى A', 'دوري الأمم الأوروبية - المستوى B',
                  'دوري الأمم الأوروبية - المستوى C', 'دوري الأمم الأوروبية - المستوى D'],
-     'reason': ('owner 2026-12-07 (parent): the competition is in his followed list and the scorers file serves its four '
+     'reason': ('the competition is in his followed list and the scorers file serves its four '
                 'levels under these spellings, but match_center never carries them, so the centre loop cannot create the '
                 'entry and the four level tables stay no_source. Id 7016 was checked against 365 own competition record '
                 'and its standings (54 rows in one stage, 14 groups).'),
      'at': '2026-12-07'},
     {'name_ar': 'تصفيات كأس أمم أفريقيا',
      'aliases': ['تصفيات كأس الأمم الأفريقية'],
-     'reason': ('owner 2026-12-07 (parent): one competition under two spellings (365 writes إفريقيا, his list writes '
+     'reason': ('one competition under two spellings (365 writes إفريقيا, his list writes '
                 'الأفريقية), in his followed list, and match_center never carries either spelling. The canonical name is '
                 'the one the source writes and the one competition_standings.json and competition_ids_verified.json both '
                 'hold. Id 588 was checked against 365 own competition record (54 rows, 12 groups).'),

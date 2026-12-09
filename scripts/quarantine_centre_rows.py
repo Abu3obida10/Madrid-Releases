@@ -220,7 +220,11 @@ def main():
         print('::error::centre quarantine over budget: %d row(s) held (max %d), rows past %d hours: %s'
               % (state['held_back'], MAX_ROWS, MAX_HOURS, state['rows_over_hours'] or 'none'))
         return 1
-    if state['held_back']:
+    # A field-only repair (a Latin channel name cleared, a platform label dropped) leaves `held_back` at 0, so
+    # this used to compute the repaired document and throw it away: the run then died at the channel-shape test on
+    # the very row the quarantine had just fixed, and the centre stopped publishing at 17:33Z on 2026-12-09 for
+    # that reason. Anything the quarantine changed has to be saved, held rows or cleared fields.
+    if state['held_back'] or state.get('cleared'):
         import feed_stamp
         feed_stamp.save_feed(CENTER, new_doc)
     return 0

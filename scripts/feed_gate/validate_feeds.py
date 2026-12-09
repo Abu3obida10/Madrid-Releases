@@ -3306,6 +3306,18 @@ def superseded_of(old, new_files):
     return out
 
 
+def centre_quarantine_block(directory):
+    """data/quarantine.json, as written by scripts/quarantine_centre_rows.py. A file that is missing or unreadable
+    is said to be, never read as zero rows held: absence is not a pass."""
+    path = os.path.join(directory, "data", "quarantine.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {"status": "unreadable"}
+    return doc if isinstance(doc, dict) else {"status": "unreadable"}
+
+
 def superseded_note(sup, new_files, limit=4):
     """One sentence for the note: when the replaced baseline was taken, and the numbers that moved."""
     if not sup:
@@ -4908,6 +4920,9 @@ def main(argv=None):
         # A lane that fired and failed has to be readable here, not in an annotation nobody opens. A signal, not
         # a verdict: it does not move `ok`.
         "resolver": resolver_block(getattr(a, "dir", ".") or "."),
+        # Owner 2026-12-09 (parent 10:22): the centre's quarantine writes its own record and this carries it as it is.
+        # No logic here: the count, the budget and the rows are data/quarantine.json's business.
+        "centre_quarantine": centre_quarantine_block(getattr(a, "dir", ".") or "."),
         # The key sets are the baseline's business. health.json is written and committed on every run, and
         # carrying every record key would turn a 35 KB file into a quarter of a megabyte per run.
         "files": {n: {k: v for k, v in r.items() if k != "sets"} for n, r in results.items()},

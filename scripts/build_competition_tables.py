@@ -1947,7 +1947,7 @@ def record_refusal(path, doc, before, after):
     # afterwards, and the next reader repeats the whole investigation from the sizes (2026-12-09, parent).
     try:
         os.makedirs('data', exist_ok=True)
-        kept = os.path.join('data', os.path.basename(path).replace('.json', '') + '.refused.json')
+        kept = (path[:-5] if path.endswith('.json') else path) + '.refused.json'
         with open(kept + '.tmp', 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=False)
         os.replace(kept + '.tmp', kept)

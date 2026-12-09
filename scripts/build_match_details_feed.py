@@ -2547,6 +2547,25 @@ def coverage_counts(index_rows):
     return out
 
 
+def unread_reason_counts(index_rows):
+    """The unread rows by the reason the reader recorded, and the rows that carry no measurement.
+
+    `reason_not_recorded` is not a reason the reader gave: it is the token a row carries when the record the code
+    would be read from was written before the reader recorded that field. Counting it beside the reasons made the
+    split read as if the reader had looked and said "no reason", and 55 of 134 rows went unmeasured while the
+    total looked complete. It is returned on its own, to be published beside the reasons rather than inside them.
+    """
+    reasons, unmeasured = {}, 0
+    for row in (index_rows or {}).values():
+        code = row.get('no_read_reason_code')
+        if code == 'reason_not_recorded':
+            unmeasured += 1
+            continue
+        if code:
+            reasons[code] = reasons.get(code, 0) + 1
+    return reasons, unmeasured
+
+
 def coverage_reason_maps(index_rows, cov_counts):
     """Why every field that reports a coverage state is in the state it is in, for every field.
 
@@ -4002,13 +4021,11 @@ def main():
     # is not probed, and "not probed" is not "probed and false": `.get(..., False)` says the first, `r['probed']`
     # assumed the second.
     counts['probed'] = sum(1 for r in index_rows.values() if r.get('probed', False))
-    # the unread rows, by the reason the reader recorded, so the number is read off the file
-    _ur = {}
-    for _r2 in index_rows.values():
-        _c = _r2.get('no_read_reason_code')
-        if _c:
-            _ur[_c] = _ur.get(_c, 0) + 1
+    # the unread rows, by the reason the reader recorded, so the number is read off the file; the rows with no
+    # measurement are published beside the reasons instead of inside them
+    _ur, _unmeasured = unread_reason_counts(index_rows)
     counts['unread_reasons'] = _ur
+    counts['unread_reason_unmeasured'] = _unmeasured
     # The states are read from the row as it will be served, not from the doc that was built for it: a stopped
     # row publishes the previous file, and its absent map is the one the gate will see. Computing the states here
     # is what keeps the two from disagreeing.

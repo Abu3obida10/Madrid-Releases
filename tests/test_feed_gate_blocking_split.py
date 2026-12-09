@@ -113,9 +113,16 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # not stop the feed publish.
         # Owner 2026-12-09: goals_missing_broken is the block the reversal above points at - missing goal lists
         # above the larger of 20 rows and 10% of the finished rows is the goal lane being out, and it stops the run.
+        # Owner 2026-12-09 (parent): "يفشل، مش يحذّر ... ومفيش auto-heal." Every kickoff in the feed is turned from a
+        # raw clock plus the clock_zone the source page thought the reader was in, and that zone comes from the
+        # runner's address. All 607 rows read America/Los_Angeles because the runner sits in Los Angeles: move it and
+        # the whole feed shifts by the same plausible amount and nothing inside the data looks wrong. The zone the
+        # feed is built in is one constant (V.EXPECTED_CLOCK_ZONE); a row read elsewhere stops the run and stays
+        # stopped until a person moves that line in a commit. It reads 0 today, so there is no debt to hold open.
         self.assertEqual(set(V.FAILING_CHECKS), {'verified_without_page',
                                                 'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
-                                                'goals_state_absent', 'ok_but_empty', 'goals_missing_broken'})
+                                                'goals_state_absent', 'ok_but_empty', 'goals_missing_broken',
+                                                'clock_zone_changed', 'clock_zone_coverage_fell'})
         for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
                       'stats_conflict_ceiling_stale', 'scorers_empty_no_reason'):
             self.assertIn(check, V.REPORTING_CHECKS)

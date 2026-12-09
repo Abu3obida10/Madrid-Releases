@@ -521,6 +521,21 @@ BLOCKING_CHECKS = frozenset({
 # sources disagree is published with the FotMob value and both values kept in sources[], which is a decision, so the
 # row is right - but one more of them is a decision nobody made, and a check that only warns prints an OK that gets
 # quoted. These stop the run (ok false, exit 1) without claiming the file cannot be read.
+# Owner 2026-12-09 (parent): "الأوقات كلها بتتحوّل من ساعة خام + clock_zone، والـclock_zone ده بيجي من الصفحة حسب
+# جلسة الطالب (IP). كل الـ٦٠٧ صف America/Los_Angeles لأن الـrunner في LA. لو الـrunner اتنقل، كل الفيد بيتزحزح بنفس
+# الشكل المعقول — مفيش حاجة هتبان غلط." This one line says which zone the feed was built in. Changing it is a
+# deliberate commit that someone has to stand behind, not a threshold that widens itself: a moved runner turns the
+# gate red and it stays red until a person edits this line.
+EXPECTED_CLOCK_ZONE = "America/Los_Angeles"
+
+# Owner 2026-12-09 (parent): "الحارس بيحرس ٦٠٧ من ١٠٦٤ صف. الـ٤٥٧ الباقيين مش عندهم clock_zone أصلاً - يعني مش داخلين
+# الحساب، ولو حد شال الحقل من صفوف، الحارس بيرجع أخضر وهو أعمى." So the zone check carries a second number: how many
+# rows say which zone they were read in. Measured on match_center.json at 2026-12-09T06:50Z: 607 rows of 1064 carry
+# one. It may go up and that is fine; it must not go down, because a row that loses the field leaves the zone check
+# unable to see it. Moving this number is a commit with a fresh measurement behind it, not a threshold.
+CLOCK_ZONE_COVERAGE = 607
+CLOCK_ZONE_COVERAGE_MEASURED = "2026-12-09T06:50Z"
+
 FAILING_CHECKS = frozenset({
     # Owner 2026-12-09: the block for a real outage, and the only one on this pair. A source half an hour late is
     # not a defect and the two halves below report; missing goal lists above max(20 rows, 10% of the finished rows)
@@ -538,6 +553,14 @@ FAILING_CHECKS = frozenset({
     "score_read_before_end_up",       # a finished row whose score was read before the final whistle: a new one
     "score_read_before_end_ceiling_stale",  # fewer than the recorded number: the ceiling has to come down
     "goals_state_absent",             # a finished row that does not say which kind of absence it carries
+    # Owner 2026-12-09 (parent): "يفشل، مش يحذّر ... ومفيش auto-heal." A kickoff read in another zone is not a row
+    # with an odd field, it is the whole feed sitting on a clock nobody chose. There is no baseline to hold it open:
+    # it reads 0 today and any number above 0 is a runner or a source that moved.
+    "clock_zone_changed",
+    # Owner 2026-12-09 (parent): the zone check can only judge a row that says which zone it was read in. A feed
+    # where the field quietly disappears reads green and is blind, so the count of rows that carry it is a failure
+    # when it falls below the recorded 607.
+    "clock_zone_coverage_fell",
 })
 
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
@@ -2543,9 +2566,54 @@ def check_score_provenance(res, rows, ctx):
               "read behind it is not a verification", no_page)
 
 
+def check_clock_zone(res, rows, ctx):
+    """Every kickoff in the feed was read in one zone, and EXPECTED_CLOCK_ZONE is that zone.
+
+    A kickoff is turned from a raw clock plus the zone the source page thought the reader was in, and that zone comes
+    from the reader's address, not from the fixture. Every row in the served centre says America/Los_Angeles because
+    the runner sits in Los Angeles. Move the runner and the whole feed shifts by the same plausible amount: 607 rows,
+    every one wrong the same way, and nothing inside the data looks wrong. A row read in another zone was built by a
+    different session, and the feed cannot claim one clock until a person says which one it was meant to be.
+    """
+    wrong = []
+    for key, m in rows:
+        for src in (m.get("kickoff_sources") or []):
+            zone = (src or {}).get("clock_zone")
+            if zone and zone != EXPECTED_CLOCK_ZONE:
+                wrong.append((key, zone))
+    if not wrong:
+        return
+    keys = {k for k, _z in wrong}
+    add_error(res, "clock_zone_changed", len(keys),
+              "%d rows read in %s instead of %s" % (len(keys), ", ".join(sorted({z for _k, z in wrong})),
+                                                    EXPECTED_CLOCK_ZONE),
+              ["%s read in %s" % (k, z) for k, z in wrong[:5]])
+
+
+def check_clock_zone_coverage(res, rows, ctx):
+    """Enough rows say which zone they were read in for the zone check to mean anything.
+
+    The zone check above judges a row by the clock_zone on its sources. A row with no zone is not judged at all: it
+    passes, and it passes silently. 457 of the centre's 1064 rows carry no zone today, so the guard is looking at
+    part of the feed; what it must never do is look at less of it than it did when the number was measured.
+    """
+    if len(rows) < CLOCK_ZONE_COVERAGE:
+        # Not the feed this number was measured on: a fixture, or a file that has already lost most of its rows - and
+        # a file that small is counted by the row checks. Judging coverage here would read a three-row fixture as a
+        # blind feed and stop a publish over a test.
+        return
+    carrying = sum(1 for _k, m in rows
+                   if any((src or {}).get("clock_zone") for src in (m.get("kickoff_sources") or [])))
+    if carrying < CLOCK_ZONE_COVERAGE:
+        add_error(res, "clock_zone_coverage_fell", 1,
+                  "%d rows carry a clock_zone instead of the %d recorded on %s: the zone check cannot see the rest"
+                  % (carrying, CLOCK_ZONE_COVERAGE, CLOCK_ZONE_COVERAGE_MEASURED),
+                  ["%d of %d rows carry a zone" % (carrying, len(rows))])
+
+
 CUSTOM = {
     "match_center.json": [check_match_center, check_score_read, check_crest_coverage, check_legacy_keys,
-                          check_score_provenance],
+                          check_score_provenance, check_clock_zone, check_clock_zone_coverage],
     "match_stats.json": [check_match_stats],
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],

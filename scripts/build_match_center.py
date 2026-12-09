@@ -2607,6 +2607,32 @@ def label_provenance(rec, lv, ch):
                 rec['commentator_provenance'] = {'source': 'match_channels', 'source_label': 'match_channels.json'}
             else:
                 rec['commentator_provenance'] = {'source': 'carried_forward', 'source_label': None}
+    # Owner 2026-12-09 08:03 (parent): a state with no read behind it is not a state. The served centre carried 108
+    # rows with a `commentator_state` and no `commentator_provenance`: 86 named no source at all (`pairs: []`, the
+    # default `fill_channels_from_centre` wrote unconditionally) and 22 did name sources. A row that names its
+    # sources keeps the state and gets the provenance back from them; a row that names none loses the state, because
+    # "nobody read this" must never render as "the source said not yet".
+    back_commentator_state(rec, ch)
+
+
+def back_commentator_state(rec, ch):
+    """Give a state its provenance back, or take the state away when there is no read behind it.
+
+    Owner 2026-12-09 08:03 (parent): 108 rows carried a `commentator_state` and no `commentator_provenance`. The
+    sources a row names are its own evidence: `pairs[].sources` lists the pages and tables the row was reconciled
+    from. With sources, the state stands and the provenance is written from them. With none, the state was a
+    default, and a default is not something a page said - the field is cleared, so the row reads "no state" rather
+    than a claim nobody made.
+    """
+    if not (rec or {}).get('commentator_state') or (rec or {}).get('commentator_provenance'):
+        return rec
+    srcs = sorted({str(s) for p in ((ch or {}).get('pairs') or []) for s in (p.get('sources') or []) if s})
+    if srcs:
+        rec['commentator_provenance'] = {'source': 'match_channels_pairs',
+                                         'source_label': ', '.join(srcs)[:200]}
+    else:
+        rec['commentator_state'] = None
+    return rec
 
 
 def _read_stamp(raw):

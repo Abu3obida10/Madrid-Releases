@@ -80,7 +80,11 @@ def from_centre(r):
         'legacy_keys': [],
         'home_crest': None,
         'away_crest': None,
-        'commentator_state': 'not_announced_yet',
+        # Owner 2026-12-09 08:03 (parent): this row is built from the centre and names no source, so it cannot say
+        # anything about the commentator. It used to write `not_announced_yet` unconditionally - a state with no
+        # read behind it - and 86 of the 108 unbacked states on the 05:49Z centre came from exactly this line.
+        # A state is written only by a lane that read a page; this one reads none, so it writes none.
+        'commentator_state': None,
         'commentator_note': None,
         'origin': 'centre_fill',
         'origin_source': 'match_center',

@@ -176,9 +176,15 @@ FEEDS = [
     # bbc_arabic_sport. The Google News mirror of the /sport section was measured instead: 100 rows, every one
     # of them sport, with «شاهد» and «(فيديو)» items in it, which is what the desk should have been reading.
     # Re-check this address in a week: a soft-404 is how the last one died.
+    # Owner 2026-12-09 (parent): this address is the section itself (site:aljazeera.net/sport), so every row is
+    # sport by construction and the strict test only removes real football from it. sport_desk says that, and the
+    # build skips filter_sport for it. Measured 2026-12-09 01:57Z: 12 in-window rows, 6 dropped as "not sport",
+    # all six football (Salah, Atletico and Barcelona, Inter, Tottenham, an academy in Damascus, a Felix
+    # interview). The other filtered desks mirror whole sites and keep the test.
     {'name': 'aljazeera_sport', 'name_ar': 'الجزيرة - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:aljazeera.net/sport&hl=ar&gl=EG&ceid=EG:ar',
-     'lang': 'ar', 'publish': True, 'host': 'aljazeera.net', 'strip_suffix': True, 'filter_sport': True},
+     'lang': 'ar', 'publish': True, 'host': 'aljazeera.net', 'strip_suffix': True,
+     'filter_sport': True, 'sport_desk': True},
     # Owner 2026-12-08 (parent): the desk stays in FEEDS as stale, not deleted, and the UA below is deliberate.
     # Measured 2026-12-08 06:28Z from one address, one second, 8 UA values on the same URL:
     #   no UA / Python-urllib/3.11 / curl/8.5.0  -> 200, 157,842 bytes, 27 dated rows
@@ -237,6 +243,37 @@ DECLARED_FEEDS = tuple(f['name'] for f in FEEDS if f['name'] not in OFF_BY_DESIG
 # it stays declared, its reason and the day it was first seen are recorded, it comes out of `failed`, and the
 # gate is green because every declared source is accounted for, not because the denominator got shorter. If the
 # refusal changes or the desk starts answering, it leaves this list and shows up as a read desk or a failure.
+def empty_row_reason(name, row, stats):
+    """Why a desk that answered put nothing on the strip.
+
+    Owner 2026-12-09 (parent): the row said "none inside the 360-minute display window" about every empty desk,
+    so a desk a filter had emptied read as a desk the clock had emptied. The two are now told apart: kept items
+    that are all older than the display window say so, and a desk the filters emptied names them, with counts.
+    """
+    reasons = ((stats or {}).get('reasons_by_source') or {}).get(name) or {}
+    top = sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+    why = ', '.join('%d %s' % (n, DROP_LABELS.get(r, r)) for r, n in top)
+    kept = row.get('items_kept') or 0
+    if kept:
+        return ('answered with %d rows, kept %d in %dh, all older than the %d-minute display window%s'
+                % (row.get('rows') or 0, kept, WINDOW_H, DISPLAY_MINUTES, ('; dropped %s' % why) if why else ''))
+    return ('answered with %d rows and kept none in %dh: %s'
+            % (row.get('rows') or 0, WINDOW_H,
+               ('the filters took them all - %s' % why) if why else 'no row inside the window'))
+
+
+# Owner 2026-12-09 (parent): the served row names a drop reason in words, not in the counter's key.
+DROP_LABELS = {
+    'not_sport': 'dropped as not sport',
+    'not_news': 'dropped as not news',
+    'outside_window': 'older than the 24h window',
+    'short_title': 'dropped as too short',
+    'watch': 'dropped as a watch/listen listing',
+    'listing': 'dropped as a listing',
+    'fixture': 'dropped as a fixture row',
+    'phase': 'dropped as a phase line',
+    'archive': 'dropped as archive',
+}
 REFUSED_KNOWN_STATE = 'refused_known'
 # Owner 2026-12-08 (parent): a recorded state is not a permanent home. A desk that answers with nothing is
 # `empty` while that is new information, and after this many hours of the same answer it is `stale` - the same
@@ -1518,15 +1555,26 @@ SCORELINE_GUARD = ('الإصدار', 'إصدار', 'النسخة', 'نسخة', '
 # that are a club and nothing else in a headline. The ambiguous ones (الاتحاد، الهلال، النصر، الرجاء، المصري)
 # are deliberately absent: those lines almost always carry a word from SPORT as well, and a word that is also a
 # bank, a union or a crescent is not worth the false positives.
+# Owner 2026-12-09 (parent): the list held sixteen Egyptian clubs, so the strict test could not see a European
+# club at all and filed real football as "not sport" - a Barcelona academy story had no club, no competition, no
+# score and no action word, so football failed a football launcher's gate. Every name below was read in a headline
+# from these desks on 2026-12-09 (24h window); nothing here came from memory. Left out on purpose, measured the
+# same hour: 'الاتحاد' alone appears in general rows as "الاتحاد الدولي للنقل الجوي" and "الاتحاد الأوروبي",
+# 'النصر' is the ordinary word for victory in politics rows, and 'الرجاء' is the ordinary word for please. A bare
+# common word in this list publishes politics onto a football launcher.
 CLUBS = ('الأهلي', 'الزمالك', 'بيراميدز', 'الإسماعيلي', 'سموحة', 'إنبي', 'فاركو', 'الجونة', 'المقاولون',
          'طلائع الجيش', 'حرس الحدود', 'المصري البورسعيدي', 'الاتحاد السكندري', 'غزل المحلة',
-         'بلدية المحلة', 'مودرن سبورت')
+         'بلدية المحلة', 'مودرن سبورت',
+         'ريال مدريد', 'برشلونة', 'أتلتيكو مدريد', 'أتلتيكو', 'إنتر ميلان', 'إنتر', 'ميلان',
+         'توتنهام', 'مانشستر سيتي', 'مانشستر يونايتد', 'أرسنال', 'بايرن', 'دورتموند', 'نابولي',
+         'باريس سان جيرمان', 'الهلال', 'كييفو', 'نيوكاسل', 'أستون فيلا', 'لايبزيغ', 'بيتيس',
+         'فياريال', 'سبورتنج')
 # "البنك الأهلي" is a bank before it is a club, and it sits on the same front page as the football. "شارع
 # الزمالك" is a street in Cairo before it is a club, and it turned up on the live shorouknews feed inside
 # a story about Ismail Yassin's granddaughter - the one false positive the club list produced when it
 # was measured across all fifteen desks.
 CLUB_GUARD = ('بنك الأهلي', 'الأهلي المصري', 'شارع الزمالك', 'حي الزمالك', 'منطقة الزمالك',
-              'جزيرة الزمالك')
+              'جزيرة الزمالك', 'الهلال الأحمر')
 
 
 def _scoreline(t):
@@ -2127,9 +2175,15 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
                 continue
+            # Owner 2026-12-09 (parent): four paths dropped a feed row and recorded nothing, so the only number
+            # the file carried was the survivor count - and a row whose loss came from a filter still read as
+            # "none inside the 360-minute display window". Each of the four now says what it took, in the same
+            # counters the clips already use, so `dropped_by_reason` adds up to the rows the desk sent.
             if when < cutoff or when > now + dt.timedelta(hours=1):
+                _count_reason(stats, name, 'outside_window')
                 continue
             if is_not_news(text):
+                _count_reason(stats, name, 'not_news')
                 continue
             # a feed item with a video enclosure is the same fact as a Telegram post with a video: the row's
             # own markup says it is a clip, so it does not enter on the strength of its title
@@ -2137,7 +2191,16 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 if videos is not None:
                     videos[name] = videos.get(name, 0) + 1
                 continue
-            if src.get('filter_sport') and not is_sport(text, strict=True):
+            # Owner 2026-12-09 (parent): a desk whose address is a sport section does not have to prove it
+            # again, and the strict test was rejecting real football from one. Measured 2026-12-09 01:57Z on
+            # aljazeera_sport (site:aljazeera.net/sport): 12 rows inside the window, 6 of them dropped as "not
+            # sport", and all six were football (Salah, Atletico and Barcelona, Inter, Tottenham, an academy in
+            # Damascus, a Felix interview). The flag is per source and only on an address that cannot return
+            # anything else. A Google News mirror of a whole site does not qualify: elwatannews is one and 18 of
+            # its 19 drops that hour were politics, economy and accidents. aawsat_sport does not qualify either:
+            # its address is the whole paper's feed and 12 of its 18 drops were world news.
+            if src.get('filter_sport') and not src.get('sport_desk') and not is_sport(text, strict=True):
+                _count_reason(stats, name, 'not_sport')
                 continue
             title = headline(text)
             if is_fixture_row(title):
@@ -2156,6 +2219,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 continue
             key = norm(title)
             if len(key) < 12:
+                _count_reason(stats, name, 'short_title')
                 continue
             iid = item_id(title)
             item = {'id': iid, 'title_ar': title, 'published_at': at, 'source': name, 'url': url}
@@ -2188,7 +2252,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     # Owner 2026-12-07 (parent): the carry skips the fetch and the dedupe, never the checks. A line that fails
     # is_sport or clip_reason today leaves the file today, even if it was accepted yesterday: a check costs no
     # network request, and a filter that only ever runs once in a headline's life cannot be repaired later.
-    strict_sources = {src['name'] for src in (feeds or []) if src.get('filter_sport')}
+    # Owner 2026-12-09 (parent): the carry runs the same checks the feed loop runs, so the exemption for a desk
+    # whose address is a sport section has to reach both. Without this a carried line from aljazeera_sport was
+    # still tested and still died as "not sport" - measured: 2 drops in the first build after the flag went in.
+    strict_sources = {src['name'] for src in (feeds or [])
+                      if src.get('filter_sport') and not src.get('sport_desk')}
     have = {it['id'] for it in items}
     seen_keys = {norm(it.get('title_ar') or '') for it in items}
     for old in (prev_items or []):
@@ -2460,7 +2528,10 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         return {'name': name, 'kind': 'feed', 'state': state,
                 'newest_on_wire': row.get('newest'), 'newest_on_screen': row.get('newest_display'),
                 'items_kept': row.get('items_kept'), 'items_display': row.get('items_display'),
-                'error': row.get('error')}
+                # Owner 2026-12-09 (parent): an empty row says what emptied it, in the block itself, so the
+                # served row and the sources screen cannot say two different things about the same desk.
+                'error': row.get('error') or (None if row.get('items_display')
+                                              else empty_row_reason(name, row, stats))}
 
     # Owner 2026-12-08 (parent): every declared source says what it is, in one of three buckets that add up to
     # the declared list - READ (it answered and put a line on the strip), KNOWN (a recorded state: a refusal
@@ -2693,8 +2764,11 @@ def main(argv):
             if diag.get('shapes'):
                 feed_health[src['name']]['date_shapes'] = diag['shapes'][:3]
             continue
-        feeds.append({'name': src['name'], 'publish': src.get('publish', True),
-                      'filter_sport': bool(src.get('filter_sport')), 'rows': rows})
+        # Owner 2026-12-09 (parent): the row handed to build() is the declared source with its rows, not a
+        # hand-picked subset. The subset silently dropped sport_desk, so the exemption never reached the build
+        # and a carried line from a sport section was still tested and still died as "not sport" - measured: 2
+        # drops in the first build after the flag went in. A copy carries every flag a later rule may need.
+        feeds.append(dict(src, rows=rows))
         if src.get('host'):
             time.sleep(0.6)
         feed_health[src['name']] = {'ok': True, 'rows': len(rows), 'newest': rows[0][0] if rows else None,
@@ -2752,8 +2826,7 @@ def main(argv):
             # gate red every quiet night - a gate that cries wolf daily stops being read.
             h['stale'] = True
             if not h.get('redirect'):
-                h['error'] = ('answered with %d rows, kept %d in %dh, none inside the %d-minute display window'
-                              % (h.get('rows') or 0, h.get('items_kept') or 0, WINDOW_H, DISPLAY_MINUTES))
+                h['error'] = empty_row_reason(name, h, stats)
     # Owner 2026-12-07: two different questions, two different fields. refreshed_at is when this build ran and it is
     # what the app reads to decide the strip is stale; newest_item_at is the newest headline and only feeds the item
     # display window. A file refreshed two minutes ago whose newest headline is three hours old is a healthy feed in a

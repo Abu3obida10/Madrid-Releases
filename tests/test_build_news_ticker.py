@@ -625,6 +625,25 @@ class HealthOneVerdict(unittest.TestCase):
             self.assertTrue(row['name'] and row['decided'] and row['reason'])
             self.assertNotIn(row['name'], B.CHANNELS)
 
+    def test_an_empty_desk_names_the_filter_that_emptied_it(self):
+        # Owner 2026-12-09 (parent): "none inside the 360-minute display window" was said about desks a filter
+        # had emptied, so the reader blamed the clock for our own rule.
+        h = self.block({'a': {'ok': True}},
+                       self.feeds(elwatannews={'ok': True, 'items_kept': 0, 'items_display': 0, 'rows': 30}),
+                       stats={'reasons_by_source': {'elwatannews': {'not_sport': 19, 'outside_window': 6}}})
+        row = next(r for r in h['known'] if r['name'] == 'elwatannews')
+        self.assertIn('the filters took them all', row['error'])
+        self.assertIn('19 dropped as not sport', row['error'])
+        self.assertNotIn('none inside', row['error'])
+
+    def test_an_empty_desk_that_kept_items_says_the_window(self):
+        h = self.block({'a': {'ok': True}},
+                       self.feeds(elwatannews={'ok': True, 'items_kept': 5, 'items_display': 0, 'rows': 30}),
+                       stats={'reasons_by_source': {'elwatannews': {'not_sport': 6}}})
+        row = next(r for r in h['known'] if r['name'] == 'elwatannews')
+        self.assertIn('all older than the 360-minute display window', row['error'])
+        self.assertIn('6 dropped as not sport', row['error'])
+
     def test_the_note_does_not_claim_the_file_holds_a_day(self):
         self.assertIn('max_age_minutes', B.NOTE)
         self.assertNotIn('built from the last 24 hours', B.NOTE)
@@ -733,6 +752,52 @@ class FeedLayerTests(unittest.TestCase):
         items, _ = B.build({}, NOW, feeds=[{'name': 'bbc_arabic_sport', 'publish': True,
                                             'filter_sport': True, 'rows': rows}])
         self.assertEqual([i['title_ar'] for i in items], ['منتخب مصر يفوز على كولومبيا في كأس العالم'])
+
+    def test_a_dropped_feed_row_reports_the_reason_it_was_dropped(self):
+        # Owner 2026-12-09 (parent): four paths in the feed loop dropped a row and recorded nothing, so a desk
+        # whose loss came from the sport filter could only read "none inside the 360-minute display window".
+        stats = {}
+        B.build({}, NOW, stats=stats, feeds=[{
+            'name': 'aljazeera_sport', 'publish': True, 'filter_sport': True,
+            'rows': [('2026-12-01T20:00:00Z', 'منتخب مصر يفوز على كولومبيا في كأس العالم', 'u-old'),
+                     ('2026-12-06T20:00:00Z', 'ارتفاع أسعار الذهب في مصر اليوم بعد قرار البنك', 'u-gold'),
+                     ('2026-12-06T20:00:00Z', 'https://example.com/x', 'u-link'),
+                     ('2026-12-06T20:00:00Z', 'الأهلي يلعب', 'u-short')]}])
+        self.assertEqual(stats['reasons'],
+                         {'outside_window': 1, 'not_sport': 1, 'not_news': 1, 'short_title': 1})
+        self.assertEqual(stats['reasons_by_source'],
+                         {'aljazeera_sport': {'outside_window': 1, 'not_sport': 1,
+                                              'not_news': 1, 'short_title': 1}})
+
+    def test_a_declared_sport_desk_does_not_have_to_prove_it_is_sport(self):
+        # Owner 2026-12-09 (parent): site:aljazeera.net/sport cannot return anything but sport, and the strict
+        # test was dropping 6 of its 12 in-window rows - every one of them football.
+        rows = [('2026-12-06T20:00:00Z', 'غولدن غلوب 2027: الأوديسة يتصدر الترشيحات', 'u1')]
+        items, _ = B.build({}, NOW, feeds=[{'name': 'aljazeera_sport', 'publish': True, 'filter_sport': True,
+                                           'sport_desk': True, 'rows': rows}])
+        self.assertEqual([i['source'] for i in items], ['aljazeera_sport'])
+
+    def test_a_general_desk_still_proves_it_is_sport(self):
+        rows = [('2026-12-06T20:00:00Z', 'غولدن غلوب 2027: الأوديسة يتصدر الترشيحات', 'u1')]
+        stats = {}
+        items, _ = B.build({}, NOW, stats=stats, feeds=[{'name': 'elwatannews', 'publish': True,
+                                                         'filter_sport': True, 'rows': rows}])
+        self.assertEqual(items, [])
+        self.assertEqual(stats['reasons'], {'not_sport': 1})
+
+    def test_a_european_club_is_a_sport_signal(self):
+        # Owner 2026-12-09 (parent): the club list held sixteen Egyptian clubs, so a Barcelona academy story read
+        # as "not sport". The names come from headlines these desks actually served.
+        for text in ('برشلونة يفتتح أكاديميته في دمشق',
+                     'توتنهام يستعد للديربي بغيابات جديدة',
+                     'ريال مدريد يجهز بديل المصابين'):
+            self.assertTrue(B.is_sport(text, strict=True), text)
+
+    def test_a_common_word_is_not_a_club(self):
+        # the other half of the same rule: the words left out because they are ordinary Arabic in politics rows
+        for text in ('الاتحاد الدولي للنقل الجوي يتوقع تراجع أرباح شركات الطيران',
+                     'الرئيس: النصر قادم والاتحاد الأوروبي يتراجع'):
+            self.assertFalse(B.is_sport(text, strict=True), text)
 
     def test_a_failed_source_keeps_its_headlines_on_screen(self):
         prev = [{'id': 'abc123', 'title_ar': 'خبر قديم من اليوم السابع', 'published_at': '2026-12-06T22:00:00Z',

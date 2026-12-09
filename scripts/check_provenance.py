@@ -53,7 +53,7 @@ def fail(message):
 def main():
     apk = os.environ.get("source_apk", "")
     sha = (os.environ.get("source_sha256") or "").lower()
-    m = re.match(r"arda-v([0-9.]+)-(\d+)-([0-9a-f]{7})\.apk$", apk)
+    m = re.match(r"arda-v([0-9.]+)-(\d+)-([0-9a-f]{7,40})\.apk$", apk)
     if not m:
         return fail("the published file name carries no version and commit: %r" % apk)
     version, short = int(m.group(2)), m.group(3)
@@ -73,9 +73,9 @@ def main():
     commit = (prov.get("sourceCommit") or "").lower()
     if len(commit) < 7:
         return fail("provenance names no source commit")
-    if not commit.startswith(short) and not short.startswith(commit[:7]):
+    if not commit.startswith(short) and not short.startswith(commit):
         return fail("provenance sourceCommit %s is not the %s in the file name" % (commit, short))
-    if EXPECT_TIP and not (commit.startswith(EXPECT_TIP) or EXPECT_TIP.startswith(commit[:7])):
+    if EXPECT_TIP and not (commit.startswith(EXPECT_TIP) or EXPECT_TIP.startswith(commit)):
         return fail("built from %s, but the expected tip is %s" % (commit, EXPECT_TIP))
 
     print("PROVENANCE: ok - %s is versionCode %d built from %s" % (apk, version, commit))

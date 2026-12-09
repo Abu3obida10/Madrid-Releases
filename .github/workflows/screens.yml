@@ -184,6 +184,15 @@ jobs:
             echo
             cat "$dest/MATRIX.md" 2>/dev/null || echo "no matrix was produced"
           } > "$dest/REPORT.txt"
+          if [ -f "$GITHUB_WORKSPACE/APK-PROVENANCE.md" ]; then
+            {
+              echo
+              echo "## Every published APK, and whether its source is in the repository"
+              echo
+              cat "$GITHUB_WORKSPACE/APK-PROVENANCE.md"
+            } >> "$dest/MATRIX.md"
+            { echo; cat "$GITHUB_WORKSPACE/APK-PROVENANCE.md"; } >> "$dest/REPORT.txt"
+          fi
           cat "$dest/REPORT.txt"
 
           {

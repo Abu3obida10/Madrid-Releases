@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T09:07:12Z",
+ "updated_at": "2026-12-09T09:13:30Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21951,7 +21951,10 @@
      "note": "generated from the country the club page states (مصر); more than one team id prints this name"
     }
    ],
-   "scorers_state": "parsed"
+   "scorers_state": "parsed",
+   "candidate_url": "https://www.ysscores.com/ar/match/5996785/Al-Ahly-FC-vs-Petrol-Asyut",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "match_key": "2026-12-17|20:00|ys:189689|ys:8633",
@@ -58087,7 +58090,7 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "commentator_state": null,
+   "commentator_state": "announced",
    "followed": true,
    "follow_reason": "competition",
    "follow_evidence": {
@@ -58115,7 +58118,11 @@
    "candidate_url": "https://www.ysscores.com/ar/match/5996779/Petrol-Asyut-vs-Zed-FC",
    "candidate_from": "pipeline/commentator_urls.json",
    "candidate_at_utc": "2026-12-09T00:51:58Z",
-   "commentator_read_at_utc": "2026-12-09T09:11:34Z"
+   "commentator_read_at_utc": "2026-12-09T09:11:34Z",
+   "commentator_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   }
   },
   {
    "alias_patch": null,
@@ -69683,8 +69690,11 @@
    "commentator_absent_reason": null,
    "commentator_ar": "غير مدرج",
    "commentator_ar_previous": null,
-   "commentator_provenance": null,
-   "commentator_state": null,
+   "commentator_provenance": {
+    "source": "carried_forward",
+    "source_label": null
+   },
+   "commentator_state": "announced",
    "commentators": [
     {
      "channel_ar": "قنوات الكأس",
@@ -105815,7 +105825,10 @@
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
-   "team_id_sources": null
+   "team_id_sources": null,
+   "candidate_url": "https://www.ysscores.com/ar/match/6853388/Deportivo-Guadalajara-vs-CD-Cruz-Azul",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -106832,7 +106845,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5795560/Hull-City-vs-Tottenham-Hotspur",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -106981,7 +106997,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5868165/RCD-Espanyol-Barcelona-vs-Celta-de-Vigo",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -107130,7 +107149,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:39Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5749780/Atalanta-BC-vs-Genoa-CFC",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -107279,7 +107301,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5749784/Juventus-FC-vs-AC-Monza",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -107428,7 +107453,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5996782/Smouha-SC-vs-Zamalek-SC",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -107577,7 +107605,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5996783/Pyramids-FC-vs-Bank-El-Ahly",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -107736,7 +107767,10 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_gmt": "15:00"
+   "kickoff_gmt": "15:00",
+   "candidate_url": "https://www.ysscores.com/ar/match/5996784/Zed-FC-vs-Suez-Petrojet-FC",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -107884,7 +107918,10 @@
    "team_id_note": null,
    "team_id_sources": null,
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:47:07Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:47:07Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5904830/Gaziantep-FK-vs-Beşiktaş-JK",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -108032,7 +108069,10 @@
    "team_id_note": null,
    "team_id_sources": null,
    "home_fotmob_id_source": "map",
-   "home_fotmob_id_read_at_utc": "2026-12-08T23:46:16Z"
+   "home_fotmob_id_read_at_utc": "2026-12-08T23:46:16Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5887706/SL-Benfica-vs-SC-Braga",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -110531,7 +110571,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/6532338/Manchester-City-vs-Bradford-City",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -110688,7 +110731,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:03Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5970227/Al-Hazem-SC-vs-Al-Qadsiah-FC",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -110852,7 +110898,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5970224/Al-Ahli-SFC-vs-Al-Ettifaq-FC",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -111001,7 +111050,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5996786/El-Gouna-FC-vs-Abo-Qir-Fertilizers",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -111150,7 +111202,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5996787/Qanah-FC-vs-Ittihad-Alexandria-SC",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -111299,7 +111354,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/5996788/Wadi-Degla-FC-vs-Cleopatra-FC",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -111448,7 +111506,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/6844013/CE-Europa-vs-Málaga-CF",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -111597,7 +111658,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/6844014/Zamora-CF-vs-Real-Betis-Balompié",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -111746,7 +111810,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/6844007/Real-Zaragoza-vs-FC-Barcelona",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -111895,7 +111962,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/6844011/FC-Cartagena-vs-Sevilla-FC",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -112044,7 +112114,10 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/6844012/Antequera-CF-vs-Villarreal-CF",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -112191,7 +112264,10 @@
    "team_id_note": null,
    "team_id_sources": null,
    "home_fotmob_id_source": "map",
-   "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
+   "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
+   "candidate_url": "https://www.ysscores.com/ar/match/6003676/Bologna-FC-1909-vs-Palermo-FC",
+   "candidate_from": "pipeline/commentator_urls.json",
+   "candidate_at_utc": "2026-12-09T08:56:26Z"
   },
   {
    "absent": null,
@@ -148334,10 +148410,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T09:07:12Z",
+ "updated": "2026-12-09T09:13:30Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T09:07:12Z",
+  "decided_at": "2026-12-09T09:13:30Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -148432,7 +148508,7 @@
    }
   ]
  },
- "built_from_sha": "7c3f5aeea4ebbcb1fd7789db97c258c3a553617e",
+ "built_from_sha": "28671a2b72eeec7cc520912f57683196a9c50969",
  "carried_no_read": {
   "carried": 1,
   "no_read": 0,

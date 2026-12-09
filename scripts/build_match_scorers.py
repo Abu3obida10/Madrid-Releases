@@ -1109,6 +1109,60 @@ def attach_repo_ids(doc, root=None, pages=None):
     return doc, counts
 
 
+def reopen_false_id_conflicts(doc, root=None, pages=None):
+    """Re-examine the rows held because two ids disagreed, now that a fixture's own team id is not a candidate.
+
+    Owner 2026-12-10 (parent): a row held on that conflict is re-checked after the team-id filter - one real id left
+    and the row takes it, two real ids left and it stays held. The row records why it was reopened, what was kept
+    and what was dropped, and nothing is reopened for any other reason: a held list that does not add up to its own
+    score is a different finding and this pass never touches it.
+    """
+    counts = {'reopened': 0, 'still_conflicting': 0, 'no_id_left': 0}
+    held = []
+    for row in doc.get('rows') or []:
+        if row.get('scorers_state') != 'needs_review' or not row.get('match_key'):
+            continue
+        if 'two different match ids' not in str(row.get('note') or ''):
+            continue
+        held.append(row['match_key'])
+    if not held:
+        return doc, counts
+    ids, conflicts = repo_match_ids(held, root=root)
+    if pages is None:
+        pages = filgoal_page_ids()
+    by_key = {r.get('match_key'): r for r in doc.get('rows') or []}
+    for key in held:
+        row = by_key.get(key)
+        if row is None:
+            continue
+        if key in conflicts:
+            counts['still_conflicting'] += 1
+            continue
+        got = ids.get(key)
+        if not got:
+            counts['no_id_left'] += 1
+            continue
+        mid, src = got
+        team_ids = sorted(p[3:] for p in str(key).split('|') if p.startswith('ys:'))
+        row['ys_match_id'] = mid
+        row['ys_match_id_source'] = src
+        row['scorers_state'] = 'not_parsed'
+        row['id_conflict_resolved'] = {
+            'at_utc': now_utc(),
+            'kept': mid,
+            'kept_from': src,
+            'dropped': team_ids,
+            'reason': ('the only other candidate was one of this fixture\'s own team ids (%s), which is not a match '
+                       'id: with it dropped, one match id is left and the row is not in conflict with anything'
+                       % ', '.join(team_ids) or 'none'),
+        }
+        row['note'] = ('held for review at %s and reopened at %s: the two candidates were a team id and the match '
+                       'id, not two match ids, so the row is not in conflict (see id_conflict_resolved)'
+                       % (row.get('note_at') or 'an earlier run', now_utc()))
+        counts['reopened'] += 1
+    return doc, counts
+
+
 def normalize_scorers_lists(doc):
     """scorers is a list on every row; the unresolved state lives in scorers_state, never in the field's type.
 
@@ -2091,6 +2145,11 @@ def main():
               '%d given a FilGoal page id from the page index, '
               '%d held for review (two ids disagree), %d left without any id for the resolver'
               % (idrep['filled'], idrep['filgoal_filled'], idrep['needs_review'], idrep['unresolved']))
+    doc, heal = reopen_false_id_conflicts(doc)
+    if any(heal.values()):
+        print('id conflicts re-examined: %d reopened (the other candidate was the fixture\'s own team id), '
+              '%d still held (two real ids), %d left with no id at all'
+              % (heal['reopened'], heal['still_conflicting'], heal['no_id_left']))
     # 2026-12-08 (parent 09:12): the correction runs twice on purpose. Here, before the merge, so the rows being
     # merged and the list that survives are judged against the corrected score; and again at the end, because build()
     # rewrites final_score and would put the superseded value back. Neither pass overwrites

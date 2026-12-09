@@ -38,6 +38,22 @@ check could not measure, and the two are printed in different words.
 
 Byte counts are printed as context, never as the verdict. Exit 1 only on a failure, so the run turns red for a
 served file that lost content, and stays quiet about a file that is merely newer.
+
+Owner 2026-12-09 (parent 13:41Z): EXPECT THE FIRST RUN TO FAIL, and read the failure before you read the code.
+The `payload drift` check below compares what the worker sends at serve time with worker/madrid-live.deployed, and
+on 2026-12-09 11:33Z the two disagreed: the served response carried `cache-control: max-age=8` and
+`x-live-data: live, max 8s old at edge`, and the committed payload sets both on one line as `max-age=1` and
+`max 1s`. That is one deploy's worth of difference in the edge cache, and enough to say the record is not the
+build that answers. A row field `status_stale` is the second, weaker sign: no builder in this repo writes it and
+the payload does not carry it. The fix is to take the payload from the Cloudflare API again (worker/README.md,
+deploy rule step 4), not to soften this check. A red here is the honest state of the record until that happens.
+
+Do NOT compare the served document's FIELD NAMES with the payload. The first draft of this check did, and it
+reported `ticks_keys` and `served_at_utc` as drift when both are written by this repo's own builders
+(scripts/live_job.py:386,421 and :411; scripts/live_from_lane.py:79) into the very file the worker serves. A
+published document's fields come from whichever lane builds it, so a name the payload never mentions is not
+evidence about the worker - it is evidence that the two artifacts are different kinds of thing. Only the literals
+the worker itself sets are evidence.
 """
 import argparse
 import datetime
@@ -56,7 +72,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.environ.get('MADRID_WORKER', 'https://madrid-live.mostafahassan1582000.workers.dev').rstrip('/')
 UA = {'User-Agent': 'madrid-served-check'}
 STAMPS = ('updated_at', 'generated_at', 'generated_utc', 'refreshed_at', 'updated')
-FAILING = ('content lost', 'unparseable', 'not served', 'snapshot stale')
+FAILING = ('content lost', 'unparseable', 'not served', 'snapshot stale', 'payload drift')
 
 # Owner 2026-12-09 (parent): a live file changes every few minutes by definition, so comparing its content says
 # nothing and says it every run - and a warning that fires forever teaches the reader to ignore the one that
@@ -76,6 +92,14 @@ LIVE_SNAPSHOTS = {'live_ticks.json': 10, 'match_live.json': 60, 'cycle_stamp.jso
 DERIVED_BY_ROUTE = ('ys_lineups.json', 'match_alerts.json')
 REPO_COPY_STALE_HOURS = 24
 UNMEASURED = 'not measured'
+
+# Owner 2026-12-09 (parent 13:35Z): this whole guard reads its route table and its verdicts out of
+# worker/madrid-live.deployed, so a payload older than the worker makes it compare the worker with itself and
+# print a pass. What the payload can be held to is what the worker itself writes at serve time: the cache headers
+# and the build marker. Measured 2026-12-09 11:33Z: served `cache-control: max-age=8` and `x-live-data: live,
+# max 8s old at edge` against a payload whose own line says `max-age=1` and `max 1s`, with `build: 'v109'` on both
+# sides - the version marker cannot see this, the literals can. One request a run, on the route the app reads.
+DRIFT_PROBE = 'live_ticks.json'
 
 
 def get(url, timeout=60):
@@ -137,6 +161,61 @@ def route_table():
     dirs = m.group(1).split('|') if m else []
     names = set(re.findall(r'"([A-Za-z0-9_.-]+\.json)"', raw))
     return names, dirs
+
+
+def payload_text():
+    """The worker payload committed in the repo, as text, for the drift comparison."""
+    return open(os.path.join(ROOT, 'worker', 'madrid-live.deployed'), 'rb').read().decode('utf-8', 'replace')
+
+
+def payload_drift(body, headers, payload):
+    """(path, verdict, detail) when the worker answering is not the payload committed here, else None.
+
+    Owner 2026-12-09 (parent 13:35Z): "قارن قيم الحقن اللي بتوصف سلوك - max-age و stale_ms و build". Those are the
+    literals the worker sets itself, so they are the only things here that say anything about the worker.
+
+    This is the one question in this file that the route table cannot answer: every other verdict is derived from
+    worker/madrid-live.deployed, so a stale payload makes the guard agree with itself and print a pass. Measured
+    2026-12-09 11:33Z: the served response sent `cache-control: max-age=8` and `x-live-data: live, max 8s old at
+    edge` beside a payload that sets `max-age=1` and `max 1s`, while `build: 'v109'` matched on both sides. The
+    version marker cannot see this; the literals can.
+
+    Field names are deliberately NOT compared. An earlier draft did, and called `ticks_keys` and `served_at_utc`
+    drift when this repo's own builders write both (scripts/live_job.py:386,421 and :411). A published document's
+    fields belong to the lane that builds it, not to the worker that serves it.
+    """
+    hdrs = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
+    literals = []
+    m = re.search(r'max-age=(\d+)', hdrs.get('cache-control') or '')
+    if m and ('max-age=%s' % m.group(1)) not in payload:
+        literals.append('cache-control max-age=%s' % m.group(1))
+    live_data = (hdrs.get('x-live-data') or '').strip()
+    if live_data and live_data not in payload:
+        literals.append('x-live-data "%s"' % live_data)
+    build = str(body.get('build') or '') if isinstance(body, dict) else ''
+    if build and ("build:'%s'" % build) not in payload:
+        literals.append('build %s' % build)
+    if not literals:
+        return None
+    return (DRIFT_PROBE, 'payload drift',
+            'the worker answering is not the payload in worker/madrid-live.deployed: %d behaviour literal(s) it '
+            'sends that the payload never sets: %s - the payload has to be taken from the API again '
+            '(worker/README.md, deploy rule step 4)' % (len(literals), ', '.join(literals[:4])))
+
+
+def drift_probe():
+    """One request on the route the app reads, then the payload comparison: a row or None."""
+    req = urllib.request.Request('%s/%s' % (WORKER, DRIFT_PROBE), headers=UA)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw, headers = r.read(), dict(r.headers)
+    except Exception as e:  # noqa: BLE001 - a probe that cannot read has no opinion about the payload
+        return (DRIFT_PROBE, UNMEASURED, 'served: %s; the payload was not compared' % (str(e)[:100]))
+    try:
+        body = json.loads(raw)
+    except Exception as e:  # noqa: BLE001
+        return (DRIFT_PROBE, 'unparseable', 'the served body is not JSON (%s); the payload was not compared' % e)
+    return payload_drift(body, headers, payload_text())
 
 
 # Owner 2026-12-09 (parent): manifest.json is written by the publisher from `ls -1 *.json` in the tree it is about
@@ -480,6 +559,12 @@ def main(argv=None):
                 rows.append(row)
     print('manifest: %d file(s) known, %d of %d compared without a fetch, %d request(s) this run'
           % (len(known), len(targets) - fetched, len(targets), 1 + fetched), flush=True)
+    # Owner 2026-12-09 (parent 13:35Z): the payload check runs on the route the app reads, after the file
+    # comparison and outside it. A stale payload does not make a single file wrong - it makes every verdict in
+    # this run worth less, which is why it is a row and a failure of its own.
+    drift = drift_probe()
+    if drift is not None:
+        rows.append(drift)
     if not rows:
         print('every served path compared matches the committed file (%d compared)' % len(targets))
         return 0

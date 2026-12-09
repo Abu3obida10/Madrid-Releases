@@ -1,12 +1,13 @@
 name: refresh-live
-# Hourly: match_live.json and stadium/referee in ys_cards.json for matches from 3 h ago to 24 h ahead.
+# Manual only since 2026-12-09: the Refresh step below runs with --skip-match-live, so this job writes neither
+# match_live.json nor live_ticks.json. The one file it still publishes is ys_cards.json, and no reader fetches that
+# file: 0 mentions in the launcher-from-zero tree, and the 3 in the module tree are docstrings describing shapes.
+# So a scheduled run was up to 40 ysscores GETs and a commit for a file nobody requests.
 # ysscores etiquette (data owners' rule): honest UA, one GET per page, 62 s apart, static HTML, stop on 403/429.
 on:
-  schedule:
-    # Owner 2026-12-07 19:36: the real clock is the worker's dispatcher (live-lane-mirror, every 10 minutes);
-    # this cron is a second line and nothing is built on it. It was hourly, which meant the second line could
-    # not even cover a missed dispatch. Five minutes is the shortest interval a GitHub cron expresses.
-    - cron: '*/5 * * * *'
+  # Owner 2026-12-09 (parent 13:41Z): the schedule is off. The cron was every five minutes as a second line behind
+  # the worker's dispatcher (live-lane-mirror, every 10 minutes); a second line that publishes nothing is not a
+  # second line, it is 40 GETs of someone else's pages with no output. Manual runs still work.
   workflow_dispatch:
     inputs:
       max_pages:

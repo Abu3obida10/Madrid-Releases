@@ -66,6 +66,73 @@ def shot(path):
 def png_size(data):
     return struct.unpack(">II", data[16:24])
 
+GRID_W, GRID_H = 32, 18
+# A screen that came up is a screen that changed. Anything under this much of the
+# frame means the tap landed on nothing and the previous screen was photographed.
+MIN_DISTINCT_HOME = 3.0
+HOME_SIG = [None]
+TAKEN = []
+
+
+def raw_sig():
+    """A coarse luminance grid of the current frame, from a raw screencap.
+
+    Comparing two of these answers the only question the report needs: did the
+    glass actually change? A tap that lands on nothing leaves the previous
+    screen in place, and a PNG of it is a perfectly good-looking screenshot of
+    the wrong screen. That is exactly what the first full run shipped.
+    """
+    data = adb("exec-out", "screencap", binary=True)
+    if len(data) < 16:
+        return None
+    w, h = struct.unpack("<II", data[0:8])
+    if w <= 0 or h <= 0:
+        return None
+    head = len(data) - w * h * 4
+    if head < 12 or head > 32:
+        return None
+    grid = []
+    for gy in range(GRID_H):
+        for gx in range(GRID_W):
+            x = min(w - 1, int((gx + 0.5) * w / GRID_W))
+            y = min(h - 1, int((gy + 0.5) * h / GRID_H))
+            o = head + (y * w + x) * 4
+            grid.append((data[o] + 2 * data[o + 1] + data[o + 2]) // 4)
+    return grid
+
+
+def sig_diff(a, b):
+    if not a or not b or len(a) != len(b):
+        return 100.0
+    bad = sum(1 for x, y in zip(a, b) if abs(x - y) > 8)
+    return 100.0 * bad / len(a)
+
+
+def distinct(sig):
+    """How far this frame is from home, and from the closest screen already shot."""
+    d_home = sig_diff(sig, HOME_SIG[0]) if HOME_SIG[0] else 100.0
+    d_prev = min([sig_diff(sig, t) for t in TAKEN] or [100.0])
+    return d_home, d_prev
+
+
+def focused_label(nodes):
+    for n in nodes:
+        if n.get("focused"):
+            return n["text"] or n["desc"]
+    return ""
+
+
+def dpad_walk(label, plan=(("20", 10), ("19", 6), ("22", 6))):
+    """Walk the remote's arrows until the wanted row holds focus, then press OK."""
+    for key, presses in plan:
+        for _ in range(presses):
+            adb("shell", "input", "keyevent", key)
+            time.sleep(0.4)
+            if focused_label(ui_nodes()) == label:
+                adb("shell", "input", "keyevent", "23")
+                return True
+    return False
+
 
 def tap(x, y):
     adb("shell", "input", "tap", str(int(x)), str(int(y)))
@@ -104,7 +171,8 @@ def ui_nodes(tag=None, tries=3):
                 desc = (n.get("content-desc") or "").strip()
                 nums = [int(v) for v in re.findall(r"-?\d+", n.get("bounds") or "")]
                 if (text or desc) and len(nums) == 4:
-                    nodes.append({"text": text, "desc": desc, "bounds": tuple(nums)})
+                    nodes.append({"text": text, "desc": desc, "bounds": tuple(nums),
+                                  "focused": n.get("focused") == "true"})
         if nodes:
             return nodes
         time.sleep(1.5 + attempt)
@@ -206,16 +274,25 @@ def keep_signals(slug, log):
     return lines
 
 
+def drawer_open():
+    nodes = ui_nodes()
+    return any(n["text"] in DRAWER_LABELS or n["desc"] in DRAWER_LABELS for n in nodes), nodes
+
+
 def open_drawer():
-    """Open the drawer and read it, retrying because the panel animates in."""
-    nodes = []
+    """Open the drawer and read it.
+
+    Tapping the menu button when the panel is already open closes it, so the
+    state is read first instead of assumed.
+    """
     for attempt in range(3):
+        opened, nodes = drawer_open()
+        if opened:
+            return nodes, True
         tap(*MENU_XY)
         time.sleep(2.0 + attempt * 1.5)
-        nodes = ui_nodes("drawer" if attempt == 0 else None)
-        if any(n["text"] in DRAWER_LABELS or n["desc"] in DRAWER_LABELS for n in nodes):
-            return nodes, True
-    return nodes, False
+    opened, nodes = drawer_open()
+    return nodes, opened
 
 
 def first_channel(nodes):
@@ -233,60 +310,112 @@ def run_screen(screen):
     slug = screen["slug"]
     title = screen["title"]
     record = {"slug": slug, "title": title, "how": describe(screen), "ok": False,
-              "found": False, "dims": None, "settled": None, "seconds": None,
-              "fatal": 0, "detail": [], "resumed": "", "note": ""}
+              "found": False, "verified": False, "via_used": "", "dims": None,
+              "settled": None, "seconds": None, "fatal": 0, "detail": [],
+              "resumed": "", "note": "", "distinct_home": None, "distinct_prev": None}
     if not go_home():
         record["note"] = "home screen was not reachable before this screen"
         return record
     adb("logcat", "-c")
     time.sleep(0.5)
 
-    via = screen["via"]
-    if via == "drawer":
+    label = screen.get("label", "")
+    tried = []
+
+    def landed(method):
+        time.sleep(6)
+        sig = raw_sig()
+        d_home, d_prev = distinct(sig)
+        if d_home >= MIN_DISTINCT_HOME:
+            record["verified"] = True
+            record["via_used"] = method
+            record["distinct_home"] = round(d_home, 1)
+            record["distinct_prev"] = round(d_prev, 1)
+            return True
+        tried.append("%s left the frame %.1f%% different from home (needs %.0f%%)"
+                     % (method, d_home, MIN_DISTINCT_HOME))
+        return False
+
+    def by_tap():
+        if screen["via"] == "card":
+            nodes = ui_nodes()
+            node = find(nodes, "ريال مدريد") or find(nodes, "أرسنال")
+            if node is None:
+                tap(*CARD_XY)
+                tried.append("no team label on the card; tapped the card area")
+            else:
+                tap(*center(node["bounds"]))
+            return landed("a tap on the match card")
+        nodes = ui_nodes()
+        node = find(nodes, label)
+        if node is None:
+            tried.append("no node labelled %s on this screen: %s" % (label, texts(nodes, 10)))
+            return False
+        tap(*center(node["bounds"]))
+        return landed("a tap on %s" % label)
+
+    def by_drawer():
         nodes, opened = open_drawer()
         if not opened:
-            record["note"] = "the drawer did not open (tapped %s); the screen read: %s" % (
-                MENU_XY, texts(nodes, 12))
-            return record
-        node = find(nodes, screen["label"])
+            tried.append("the drawer did not open (tapped %s): %s" % (MENU_XY, texts(nodes, 8)))
+            return False
+        node = find(nodes, label)
         if node is None:
-            record["note"] = "drawer row not found: %s; the drawer showed: %s" % (
-                screen["label"], texts(nodes, 16))
-            back()
-            return record
+            tried.append("drawer row missing: %s; drawer showed %s" % (label, texts(nodes, 12)))
+            return False
         tap(*center(node["bounds"]))
-        record["found"] = True
-        time.sleep(9)
-        for _ in range(screen.get("scroll", 0)):
-            swipe_up()
-            time.sleep(2.5)
-        if screen.get("channel"):
-            chan = first_channel(ui_nodes("iptv-before-player"))
-            if chan is None:
-                record["note"] = "no channel row found in the IPTV screen"
-                return record
-            record["note"] = "tapped channel: " + (chan["text"] or chan["desc"])
-            tap(*center(chan["bounds"]))
-    elif via == "text":
-        nodes = ui_nodes()
-        node = find(nodes, screen["label"])
-        if node is None:
-            record["note"] = "tile not found: %s; the home read: %s" % (screen["label"], texts(nodes, 20))
-            return record
-        tap(*center(node["bounds"]))
-        record["found"] = True
-    elif via == "card":
-        nodes = ui_nodes()
-        node = find(nodes, "ريال مدريد") or find(nodes, "أرسنال")
-        if node is not None:
-            tap(*center(node["bounds"]))
-            record["found"] = True
-        else:
-            tap(*CARD_XY)
-            record["note"] = "no team label in the card; tapped the card area"
+        return landed("a tap on the drawer row %s" % label)
+
+    def by_keys():
+        if screen["via"] == "drawer":
+            opened = open_drawer()[1]
+            if not opened:
+                tried.append("the drawer would not open for the key walk")
+                return False
+        if not dpad_walk(label):
+            tried.append("arrow keys never put focus on %s (focus sat on %r)"
+                         % (label, focused_label(ui_nodes())))
+            return False
+        return landed("arrow keys to %s then OK" % label)
+
+    if screen["via"] == "drawer":
+        plan = [by_drawer, by_keys]
     else:
-        record["note"] = "unknown recipe"
+        plan = [by_tap, by_keys]
+    for step in plan:
+        if step():
+            break
+
+    if not record["verified"]:
+        # Keep the picture, but never file it under a screen it does not show.
+        data, settled, seconds = settled_shot(os.path.join(OUT, slug + "-NOT-THIS-SCREEN.png"))
+        record["note"] = "did not reach %s: %s" % (title, " | ".join(tried))
+        record["settled"] = settled
+        record["seconds"] = round(seconds, 1)
+        if data is not None:
+            w, h = png_size(data)
+            record["dims"] = "%dx%d" % (w, h)
+        log = adb("logcat", "-d")
+        keep_signals(slug, log)
+        record["fatal"] = len(fatal_lines(log)[0])
+        record["resumed"] = resumed()
+        back()
+        time.sleep(1.5)
         return record
+
+    for _ in range(screen.get("scroll", 0)):
+        swipe_up()
+        time.sleep(2.5)
+    if screen.get("channel"):
+        chan = first_channel(ui_nodes("iptv-before-player"))
+        if chan is None:
+            record["note"] = "reached the IPTV screen but found no channel row"
+            record["ok"] = False
+            record["found"] = True
+            return record
+        record["note"] = "tapped channel: " + (chan["text"] or chan["desc"])
+        tap(*center(chan["bounds"]))
+        time.sleep(5)
 
     data, settled, seconds = settled_shot(os.path.join(OUT, slug + ".png"))
     record["settled"] = settled
@@ -296,6 +425,7 @@ def run_screen(screen):
     else:
         w, h = png_size(data)
         record["dims"] = "%dx%d" % (w, h)
+        TAKEN.append(raw_sig())
     log = adb("logcat", "-d")
     with open(os.path.join(OUT, slug + ".logcat.txt"), "w") as f:
         f.write(log)
@@ -304,6 +434,7 @@ def run_screen(screen):
     record["fatal"] = len(lines)
     record["detail"] = detail
     record["resumed"] = resumed()
+    record["found"] = True
     record["ok"] = data is not None and record["fatal"] == 0
     back()
     time.sleep(1.5)
@@ -346,6 +477,7 @@ def home_shot():
         f.write(log)
     keep_signals("01-home", log)
     lines, detail = fatal_lines(log)
+    HOME_SIG[0] = raw_sig()
     w, h = png_size(data) if data else (0, 0)
     return {"slug": "01-home", "title": "الهوم", "how": "opened by the launcher itself",
             "ok": data is not None and not lines, "found": True,

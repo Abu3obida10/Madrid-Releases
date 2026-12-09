@@ -89,8 +89,13 @@ class TheDenominatorDoesNotShrink(unittest.TestCase):
         h = block(rows)
         self.assertEqual([(r['name'], r['state']) for r in h['failed']], [('alarabiya_sport', 'fetch')])
         self.assertLess(h['feeds']['read'], h['feeds']['declared'])
-        self.assertEqual(h['feeds']['unexplained'], 1)
-        self.assertFalse(h['ok'], 'an unexplained declared feed is red')
+        # Owner 2026-12-09 (parent): `unexplained` and `failed` were the same number under two names, so a
+        # reader counted one problem twice. `failed` keeps meaning a hard failure - this desk is one, and it is
+        # named above. `unexplained` now means only a declared feed that reached no bucket at all, which this is
+        # not: it reached `failed`. It reads zero here, and the gate is red on `failed` alone.
+        self.assertEqual(h['feeds']['unexplained'], 0)
+        self.assertEqual(h['feeds']['failed'], 1)
+        self.assertFalse(h['ok'], 'a declared feed that did not answer is red')
 
     def test_every_declared_feed_reading_is_green(self):
         h = block(all_declared())

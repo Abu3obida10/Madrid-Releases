@@ -541,9 +541,9 @@ class HealthOneVerdict(unittest.TestCase):
 
     NOW = B.dt.datetime(2026, 12, 8, 2, 36, tzinfo=B.dt.timezone.utc)
 
-    def block(self, per, feed_health, items=(), clips=None, videos=None, stats=None):
+    def block(self, per, feed_health, items=(), clips=None, videos=None, stats=None, prev_health=None):
         return B.source_health_block(self.NOW, per, feed_health, list(items), clips or {}, videos or {},
-                                     stats or {})
+                                     stats or {}, prev_health=prev_health)
 
     def feeds(self, **over):
         """Every published desk reading normally, with the named ones overridden.
@@ -613,8 +613,35 @@ class HealthOneVerdict(unittest.TestCase):
                          [('a', 'channel', 'fetch'), ('yallakora', 'feed', 'fetch')])
 
     def test_a_throttled_feed_is_named_a_throttle(self):
+        # Owner 2026-12-09 (parent): a 429 is a rate limit, not a dead desk. Measured this morning: shorouknews
+        # throttled in one build at 06:56Z and read again three minutes later, alarabiya_sport at 06:11 and
+        # elwatannews at 06:02 - three different desks, each back in the next build. So a throttle is its own
+        # list, it is named in `not_read` with its reason, it is counted apart from `failed`, and one build of
+        # it does not colour the gate. It reddens only on a run of THROTTLE_STREAK_RED builds: that is a block.
         h = self.block({}, self.feeds(kooora={'ok': False, 'throttled': True, 'error': 'throttled: 429'}))
-        self.assertEqual([r['state'] for r in h['failed']], ['throttled'])
+        self.assertEqual([r['state'] for r in h['failed']], [])
+        self.assertEqual(h['throttled'], ['kooora'])
+        self.assertEqual([(r['name'], r['state'], r['throttle_streak']) for r in h['not_read']],
+                         [('kooora', 'throttled', 1)])
+        self.assertEqual((h['feeds']['throttled_now'], h['feeds']['throttled_streak'],
+                          h['feeds']['throttle_red_at'], h['feeds']['failed']), (1, 1, 3, 0))
+        self.assertTrue(h['ok'], 'one build of a 429 is weather, not a fault')
+
+    def test_the_same_feed_throttled_three_builds_running_is_red(self):
+        # the other half of the same ruling: a throttle that repeats is a block, and a gate that cannot tell the
+        # two apart is either noisy or blind. The streak is carried in the published block and read back here.
+        prev = {'not_read': [{'name': 'kooora', 'kind': 'feed', 'state': 'throttled', 'throttle_streak': 2}]}
+        h = self.block({}, self.feeds(kooora={'ok': False, 'throttled': True, 'error': 'throttled: 429'}),
+                       prev_health=prev)
+        self.assertEqual(h['feeds']['throttled_streak'], 3)
+        self.assertFalse(h['ok'], 'a desk throttled in three builds running is blocked, not jittery')
+
+    def test_a_streak_that_breaks_starts_again_at_one(self):
+        prev = {'not_read': [{'name': 'kooora', 'kind': 'feed', 'state': 'stale'}]}
+        h = self.block({}, self.feeds(kooora={'ok': False, 'throttled': True, 'error': 'throttled: 429'}),
+                       prev_health=prev)
+        self.assertEqual(h['feeds']['throttled_streak'], 1)
+        self.assertTrue(h['ok'])
 
     def test_a_desk_that_kept_nothing_on_screen_is_stale_not_failed(self):
         # the measured shape: 28 rows kept in the 24h build window, zero lines inside the 6h display window, and
@@ -675,7 +702,10 @@ class HealthOneVerdict(unittest.TestCase):
         # one says the gate is red, the other says why - and the quiet desk is a recorded state in `known`.
         self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 2)
         self.assertEqual(h['feeds']['known'], 1)
-        self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
+        # Owner 2026-12-09 (parent): `unexplained` no longer stands in for the failed count - it means a feed in
+        # no bucket at all, which this redirect is not. The arithmetic that has to close is read + known + failed.
+        self.assertEqual(h['feeds']['unexplained'], 0)
+        self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['failed'],
                          len(B.DECLARED_FEEDS))
 
     def test_feed_state_says_one_of_three_words(self):

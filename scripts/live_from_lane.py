@@ -102,6 +102,115 @@ LANE_MARKER_FIELDS = ('updated', 'updated_at', 'generated_at', 'generated_utc', 
                       'stale_ms', 'lane_state', 'guard')
 
 
+# Owner 2026-12-09 (parent 00:16Z): the served row carried `stale: false` while the worker's own rule says true for
+# the same row. `stale` is the one field on a live_ticks row that says "this number may be wrong", and it is read by
+# the app and by this mirror (match_live's score_is_current = not stale), so a false there is a screen telling the
+# reader a disputed score is settled. The rule below is the worker's own (worker/madrid-live.deployed: staleFlag),
+# restated here and applied to every row this writer publishes, because the repo can recompute the field but cannot
+# deploy the worker that writes it. A rule copied from the writer is still the writer's rule; nothing here decides
+# what counts as stale.
+STALE_STOP_WORDS = frozenset(['suspended', 'postponed', 'abandoned', 'cancelled', 'canceled', 'interrupted',
+                              'متوقف', 'توقف', 'مؤجل', 'ملغي'])
+IN_PLAY_STATUSES = ('LIVE', 'HT', '1H', '2H')
+
+
+def stale_of_row(row, quiet_s=None):
+    """(stale, reason) for one published live_ticks row, read from the row's own fields.
+
+    Same branches, same order, same reasons and same words as the worker's staleFlag(). A finished row is exposed
+    when its own confidence marks the score disputed or when the source's word says the match stopped short; a row
+    in play is exposed when its source went quiet for more than three minutes; a row built as coverage 'score_only'
+    carries a claim and no evidence, so it is exposed by construction. Everything else is settled and says so.
+    """
+    st = str(row.get('status') or '').upper()
+    tx = str(row.get('status_text') or '').strip().lower()
+    conf = str(((row.get('confidence') or {}).get('score')) or 'none').strip().lower()
+    if st in IN_PLAY_STATUSES:
+        q = isinstance(quiet_s, int) and not isinstance(quiet_s, bool) and quiet_s > 180
+        return q, ('live_source_quiet' if q else 'live_fresh')
+    if st == 'FT':
+        if conf == 'disputed':
+            return True, 'ft_sources_disagree'
+        if tx in STALE_STOP_WORDS:
+            return True, 'ft_stopped_short'
+        return False, 'ft_agreed'
+    if str(row.get('coverage') or '') == 'score_only':
+        return True, 'score_only_no_read'
+    return False, 'not_played'
+
+
+def mark_disputed_score(row):
+    """Name a disputed score's disagreement and every source's number. Never chooses between two numbers.
+
+    Owner 2026-12-09 (parent 00:16Z): "لو المصدرين متعارضين، النتيجة تطلع موسومة بالخلاف مع مصدر كل رقم — مش رقم
+    واحد وخلاص." The number the row already carries is left exactly as it is; what changes is that the row stops
+    being a bare number with a flag beside it and starts saying which source gave the number, what the raw field
+    said, and which sources have no number at all. A row that says `disputed` and shows nothing else has told the
+    reader not to trust the number and shipped it in the same breath.
+    """
+    conf = str(((row.get('confidence') or {}).get('score')) or '').strip().lower()
+    if conf != 'disputed':
+        return 0
+    ev = [{'source': str(row.get('score_source') or 'unstated'),
+           'home': row.get('home_goals'), 'away': row.get('away_goals'),
+           'state': 'published',
+           'note': 'the number this row publishes, from the source named here and nowhere else'}]
+    folded = row.get('score_365_folded')
+    if isinstance(folded, dict):
+        ev.append({'source': '365scores', 'field': 'score_365_folded',
+                   'home': folded.get('home'), 'away': folded.get('away'), 'state': 'raw_field',
+                   'note': 'the source\'s own score field; it folds shootout kicks in, so it is not the match score'})
+    covered = row.get('covered_by')
+    if isinstance(covered, dict):
+        for src, state in sorted(covered.items()):
+            entry = {'source': src, 'state': str(state)}
+            if str(state) == 'seen':
+                entry['home'] = row.get('home_goals')
+                entry['away'] = row.get('away_goals')
+                entry['note'] = ('the number this row publishes is attributed to %s'
+                                 % (row.get('score_source') or 'unstated'))
+            else:
+                entry['home'] = None
+                entry['away'] = None
+                entry['note'] = 'this source has no number on the row'
+            ev.append(entry)
+    row['score_state'] = 'disputed'
+    row['score_evidence'] = ev
+    return 1
+
+
+def normalise_lane_rows(lane):
+    """Make every row this writer publishes agree with its own fields. Returns (stale_rows, disputed_rows).
+
+    Applied to the document before it is written, to all of its rows and not only the ones a gate named: a rule
+    enforced on the row that failed is a rule that passes the same defect everywhere else.
+    """
+    if not isinstance(lane, dict):
+        return 0, 0
+    rows = lane.get('matches')
+    if not isinstance(rows, dict):
+        return 0, 0
+    stale_rows = disputed = 0
+    for row in rows.values():
+        if not isinstance(row, dict):
+            continue
+        was = row.get('stale')
+        stale, reason = stale_of_row(row, row.get('source_quiet_s'))
+        # Owner 2026-12-09 (parent 00:16Z): the recomputation may add an exposure and may never remove one. A
+        # finished row that already said stale:true keeps saying it - the file's own warning is not this pass's to
+        # withdraw, and a row that has stopped being re-read is exactly the case the flag exists for. A row in play
+        # is the exception: its source can come back, and there the recomputed answer governs, as it does in the
+        # worker that writes it.
+        if was is True and not stale and str(row.get('status') or '').upper() not in IN_PLAY_STATUSES:
+            stale, reason = True, (row.get('stale_reason') or 'carried_exposure')
+        row['stale'] = stale
+        row['stale_reason'] = reason
+        if stale:
+            stale_rows += 1
+        disputed += mark_disputed_score(row)
+    return stale_rows, disputed
+
+
 def lane_body(doc):
     if not isinstance(doc, dict):
         return doc
@@ -134,6 +243,13 @@ def publish_lane(root, lane, now=None, state=None):
             lane['guard'] = held[:50]
             print('row guard: %d row(s) held | %s' % (
                 len(held), ', '.join('%s=%s' % (n['held'], n['key']) for n in held[:5])))
+    # Owner 2026-12-09 (parent 00:16Z): the row's own fields decide its stale flag and its disagreement block,
+    # before the document replaces the file. The worker's literal says stale:false on a row whose confidence says
+    # disputed; this pass is what stops that literal reaching a screen.
+    stale_rows, disputed = normalise_lane_rows(lane)
+    if stale_rows or disputed:
+        print('row honesty: %d stale row(s), %d disputed score(s) named'
+              % (stale_rows, disputed))
     stamp_served(lane, now, state=state)
     if isinstance(prev, dict) and lane_body(prev) == lane_body(lane):
         at = parse_utc(prev.get('served_at_utc'))

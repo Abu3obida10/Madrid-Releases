@@ -3354,6 +3354,34 @@ def check_live_score_vs_centre(res, rows, spec, ctx=None):
                   ["%s (%s)" % (k, unverified[k]) for k in list(unverified)[:50]], blocking=False)
 
 
+def _disagreement_named(row):
+    """True when a row whose score is disputed also shows the disagreement, source by source.
+
+    The marked form is `score_state: 'disputed'` plus `score_evidence`: one entry per source, each carrying either
+    its own numbers or the state that explains why it has none. The row must name every source its own `covered_by`
+    lists, so the evidence cannot be a label with nothing behind it.
+    """
+    if str(row.get("score_state") or "").strip().lower() != "disputed":
+        return False
+    ev = row.get("score_evidence")
+    if not isinstance(ev, list) or not ev:
+        return False
+    named = set()
+    for item in ev:
+        if not isinstance(item, dict):
+            return False
+        src = str(item.get("source") or "").strip().lower()
+        if not src:
+            return False
+        named.add(src)
+    covered = row.get("covered_by")
+    if isinstance(covered, dict):
+        for src in covered:
+            if str(src).strip().lower() not in named:
+                return False
+    return True
+
+
 def check_disputed_score_published(res, rows, spec, ctx=None):
     """A row published as finished with a score the row itself marks disputed.
 
@@ -3373,11 +3401,18 @@ def check_disputed_score_published(res, rows, spec, ctx=None):
     finished = str(spec.get("finished_status") or "").upper()
     disputed = [(str(k), r) for k, r in rows if str(field_value(r, path) or "").strip().lower() in values]
     hits = [k for k, r in disputed if str(r.get("status") or "").upper() == finished]
+    # Owner 2026-12-09 (parent 00:16Z): "لو المصدرين متعارضين، النتيجة تطلع موسومة بالخلاف مع مصدر كل رقم — مش رقم
+    # واحد وخلاص." A row that shows the disagreement it is talking about is no longer the defect this check names;
+    # a row that says `disputed` and shows nothing still is. The marked form has to name every source the row itself
+    # says it covered, so a writer cannot pass by labelling the number and leaving the evidence out.
+    named = {k for k, r in disputed if _disagreement_named(r)}
+    hits = [k for k in hits if k not in named]
     file_time = file_time_of(ctx)
     live, history, no_age = split_by_age(hits, rows, spec, file_time)
     res["metrics"]["disputed_score_published"] = {"count": len(hits), "live": len(live),
                                                   "history": len(history), "no_age": len(no_age),
-                                                  "any_status": len(disputed)}
+                                                  "any_status": len(disputed),
+                                                  "named_disagreement": len(named)}
     if live:
         add_error(res, "disputed_score_published", len(live),
                   "%d row(s) live now are published as %s with a score their own confidence marks disputed: %s"

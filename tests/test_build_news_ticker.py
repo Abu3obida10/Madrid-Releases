@@ -1659,6 +1659,39 @@ class AQuietDeskIsNotAStoppedDesk(unittest.TestCase):
         self.assertTrue(block['ok'], 'not knowing the rhythm is not a fault')
 
 
+class AMirrorLinkIsNotPublished(unittest.TestCase):
+    """A Google News mirror row is not published at all, not even as `none`.
+
+    Measured 2026-12-09: 14 of 14 sampled mirror links answered with a Google page carrying no paragraph, so the
+    story is one browser away and not one request away. A headline nobody can open is not news on this screen,
+    and the loss is reported in the build log so its size stays visible.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 15, 0, tzinfo=B.dt.timezone.utc)
+
+    def test_the_predicate_knows_a_mirror_from_a_publisher(self):
+        self.assertTrue(B.is_mirror_link('https://news.google.com/rss/articles/CBMiSkFVX3lxTE5L'))
+        self.assertFalse(B.is_mirror_link('https://www.youm7.com/story/2026/12/9/x'))
+        self.assertFalse(B.is_mirror_link(None))
+
+    def test_a_mirror_row_never_reaches_the_file_and_is_counted(self):
+        stats = {}
+        items, _ = B.build({}, self.NOW, stats=stats, feeds=[{
+            'name': 'filgoal', 'publish': True,
+            'rows': [('2026-12-09T14:00:00Z', 'الأهلي يفوز على الزمالك في قمة الدوري المصري',
+                      'https://news.google.com/rss/articles/CBMi4wRBVV95cUxNMH')]}])
+        self.assertEqual(items, [])
+        self.assertEqual((stats.get('reasons') or {}).get('mirror_link'), 1)
+        self.assertEqual(((stats.get('reasons_by_source') or {}).get('filgoal') or {}).get('mirror_link'), 1)
+
+    def test_a_direct_link_from_the_same_desk_still_publishes(self):
+        items, _ = B.build({}, self.NOW, feeds=[{
+            'name': 'filgoal', 'publish': True,
+            'rows': [('2026-12-09T14:00:00Z', 'الأهلي يفوز على الزمالك في قمة الدوري المصري',
+                      'https://www.filgoal.com/articles/1')]}])
+        self.assertEqual(len(items), 1)
+
+
 class AFeedLeadIsNotTheArticle(unittest.TestCase):
     """The feed carries a lead paragraph beside the headline, and it is not the article.
 

@@ -2586,6 +2586,16 @@ def parse_publisher_list(xml, src=None, diag=None):
 # It is a lead the outlet chose for the feed, not the article: it ships as `summary` and the row says so.
 SUMMARY_MIN = 25
 SUMMARY_MAX = 600
+# A Google News mirror row is a link we can neither read nor resolve: measured 2026-12-09, 14 of 14 sampled
+# mirror links answered with a Google page carrying no paragraph, so the publisher's story is one browser away
+# and not one request away. Shipping the row would put a headline on the screen that nobody can open, so the
+# row is not published at all - it is counted in the build report and left out of every file.
+MIRROR_LINK = 'news.google.com/rss/articles'
+
+
+def is_mirror_link(url):
+    """Whether this row points at a Google News mirror instead of the publisher's own page."""
+    return bool(url) and MIRROR_LINK in url
 
 
 def _html_unescape(text):
@@ -3191,6 +3201,10 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             url = row[2] if len(row) > 2 else None
             video = bool(row[3]) if len(row) > 3 else False
             summary = row[4] if len(row) > 4 else None
+            if is_mirror_link(url):
+                # counted, never shipped: the loss is real and it belongs in the report, not on the screen
+                _count_reason(stats, name, 'mirror_link')
+                continue
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:

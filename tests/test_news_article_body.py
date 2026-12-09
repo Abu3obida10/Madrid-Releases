@@ -143,12 +143,16 @@ class ArticleInTheBuildTest(unittest.TestCase):
         self.assertEqual(articles.get('attempted'), 1)
         self.assertEqual(articles.get('with_body'), 1)
 
-    def test_a_google_link_is_counted_and_stored_without_one(self):
+    def test_a_google_link_is_not_published_at_all(self):
+        # 2026-12-09 (parent): a mirror row is not news on this screen - the story is one browser away and not
+        # one request away, so the row is dropped and counted in the build report instead of shipped as a
+        # headline nobody can open. This replaces the earlier expectation that it published with no body.
         articles = {}
-        items, _ = B.build({}, self.NOW, feeds=self._feeds(GOOGLE), articles=articles)
-        self.assertEqual(len(items), 1)
-        self.assertNotIn('body_ar', items[0])
-        self.assertEqual(articles.get('unknown_desk'), 1)
+        stats = {}
+        items, _ = B.build({}, self.NOW, stats=stats, feeds=self._feeds(GOOGLE), articles=articles)
+        self.assertEqual(items, [])
+        self.assertEqual((stats.get('reasons') or {}).get('mirror_link'), 1)
+        self.assertEqual(articles.get('unknown_desk', 0), 0)
 
     def test_no_caller_no_fetch(self):
         items, _ = B.build({}, self.NOW, feeds=self._feeds('https://www.youm7.com/story/2026/12/8/x/7647507'))

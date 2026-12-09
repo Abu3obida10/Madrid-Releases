@@ -82,6 +82,11 @@ jobs:
           fi
       - name: Validate the served feeds
         id: gate
+        # Owner 2026-12-09 (parent): the stamp audit and the served-feed validation answer two different questions,
+        # and they were wired in series for no reason. A stamp lie in another lane's file stopped THIS tree's feeds
+        # from being validated at all: 4 of the last 39 gate runs never ran this step. The audit keeps its full
+        # strictness and still fails the run; it just stops being a gate on somebody else's tree.
+        if: always()
         env:
           REBASELINE: ${{ inputs.rebaseline }}
         run: |
@@ -99,7 +104,15 @@ jobs:
           python3 - <<'PY'
           import json, os
           h = json.load(open('health/health.json'))
-          lines = ["## feed gate: %s" % ("OK" if h["ok"] else "NOT OK"),
+          # Owner 2026-12-09 (parent): a health file that looks fresh while its validation was skipped is the same
+          # lie as `ok: true` over a silent feed. The file names the commit it validated; when that is not this
+          # run's commit, the run page says so before it shows a single number.
+          if h.get("commit") != os.environ.get("GITHUB_SHA"):
+              lines = ["**the served-feed validation did not run on this tree: the numbers below are `health/health.json` "
+                       "as committed, from commit `%s` at `%s`**" % (h.get("commit"), h.get("generated_at")), ""]
+          else:
+              lines = []
+          lines += ["## feed gate: %s" % ("OK" if h["ok"] else "NOT OK"),
                    "", "commit `%s`  ·  %s  ·  %d files, %d errors, %d warnings, %d regressions"
                    % (h["commit"], h["generated_at"], h["summary"]["files"], h["summary"]["errors"],
                       h["summary"]["warnings"], h["summary"]["regressions"]), "",
@@ -126,6 +139,17 @@ jobs:
           RC: ${{ steps.gate.outputs.rc }}
         run: |
           set -euo pipefail
+          # Owner 2026-12-09 (parent): health.json is written by the validation step for the commit it checked out,
+          # and its `commit` field is that commit. If the field is not this run's GITHUB_SHA, the validation did not
+          # run on this tree and the file belongs to an older run: republishing it would stamp a validation that
+          # never happened. The check is the file's own field, not a step outcome.
+          if [ -f health/health.json ]; then
+            HCOMMIT=$(python3 -c "import json;print(json.load(open('health/health.json')).get('commit') or '')")
+            if [ "$HCOMMIT" != "${GITHUB_SHA}" ]; then
+              echo "not publishing health.json: it describes commit ${HCOMMIT:-none}, not ${GITHUB_SHA} - the served-feed validation did not run on this tree"
+              exit 0
+            fi
+          fi
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # health.json is written by the gate for the commit that was just pushed; it is committed

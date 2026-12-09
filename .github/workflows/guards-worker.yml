@@ -11,6 +11,12 @@ name: guards-worker
 #
 # The two numbers this lane is built around: a push run costs zero worker requests (repo-only guards), and this lane
 # costs ~125 requests a run, 48 runs a day, ~6,000 a day - about 6% of the plan instead of 23% in one morning.
+#
+# 2026-12-09 (parent): identity_guard.py is in this list for the opposite reason to the rest. It reads the repo
+# checkout and spends zero worker requests. It is here because its only other home, guards.yml, ignores every path a
+# bot lane writes (`paths-ignore: **/*.json`, held by tests/test_worker_request_budget.py), so a key that changes in
+# match_center.json left it blind for up to the six-hour schedule. Measured today: the centre took a new kickoff at
+# 07:37:29Z and match_channels kept the old key until this guard was run by hand and named the row.
 on:
   schedule:
     - cron: '*/30 * * * *'
@@ -35,6 +41,9 @@ jobs:
         scripts/check_served.py
         scripts/publish_integrity.py --no-write
         scripts/check_served_matches_committed.py
+        # Reads the repo checkout only: no worker request, so it needs no budget line above. See the note at the top
+        # of this file for why it sits in this lane and not in the push lane.
+        scripts/identity_guard.py
       SKIP: |
         scripts/push_verify.py  # needs --files; four workflows call it right after a push
     steps:

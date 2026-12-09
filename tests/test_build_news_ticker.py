@@ -28,6 +28,30 @@ class TickerTests(unittest.TestCase):
         self.assertEqual(len(items), 1)
         self.assertIn('الدوري', items[0]['title_ar'])
 
+    def test_every_dropped_telegram_post_reports_its_reason(self):
+        # Owner 2026-12-09 (parent): the feed loop counted what it dropped and this one did not - measured
+        # 2026-12-09 01:57Z, 192 posts a build left the file in silence against 382 read.
+        stats = {}
+        B.build({'chan': [
+            ('2026-12-01T20:00:00Z', 'مباراة ريال مدريد وبرشلونة في الليغا', 'p-old'),
+            ('2026-12-06T20:00:00Z', 'افتتاح معرض الكتاب في القاهرة اليوم', 'p-nonsport'),
+            ('2026-12-06T20:00:00Z', 'د90+6 | هدف سادس في المباراة', 'p-alert'),
+            ('2026-12-06T20:00:00Z', 'مباراة الأهلي والزمالك في الدوري…', 'p-cut'),
+            ('2026-12-06T20:00:00Z', 'الأهلي يلعب', 'p-short'),
+            ('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري', 'p-1'),
+            ('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري', 'p-2'),
+            ('2026-12-06T19:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري بنتيجة كبيرة', 'p-dup'),
+        ]}, NOW, stats=stats)
+        reasons = stats['reasons']
+        self.assertEqual(reasons.get('outside_window'), 1)
+        self.assertEqual(reasons.get('not_sport'), 1)
+        self.assertEqual(reasons.get('goal_alert'), 1)
+        self.assertEqual(reasons.get('cut_line'), 1)
+        self.assertEqual(reasons.get('short_title'), 1)
+        self.assertEqual(reasons.get('seen_title'), 1)
+        self.assertEqual(reasons.get('dup_key'), 1)
+        self.assertEqual(stats['reasons_by_source']['chan'], reasons)
+
     def test_duplicate_headline_is_one_item(self):
         items, _ = B.build(posts(
             ('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري'),

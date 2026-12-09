@@ -2100,9 +2100,15 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
                 continue
+            # Owner 2026-12-09 (parent): the feed loop counted what it dropped and this one did not, so 192
+            # posts a build left the file in silence - measured 2026-12-09 01:57Z against 382 read: 89 older
+            # than the window, 79 not sport, 9 near-duplicates, 7 cut lines, 4 short or already seen, 4 not
+            # news. Same defect as the feed loop, bigger, so it gets the same counters and the same reason keys.
             if when < cutoff or when > now + dt.timedelta(hours=1):
+                _count_reason(stats, name, 'outside_window')
                 continue
             if is_not_news(text):
+                _count_reason(stats, name, 'not_news')
                 continue
             # Owner 2026-12-07 (parent): a post that carries a video is not a headline, whatever its words
             # say. This is the owner's own test and it runs before the title patterns, because the markup is
@@ -2112,14 +2118,17 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                     videos[name] = videos.get(name, 0) + 1
                 continue
             if not is_sport(text):
+                _count_reason(stats, name, 'not_sport')
                 continue
             # the preview cuts a long post after its first lines: that is fine for a headline, but a post
             # whose FIRST line is itself cut has no headline to show
             first_line = next((l for l in text.split('\n') if l.strip()), '')
             if first_line.rstrip().endswith('\u2026'):
+                _count_reason(stats, name, 'cut_line')
                 continue
             # minute-by-minute goal alerts are not headlines: "د90+6' | هدف سادس..." and the cheer posts
             if re.match(r'^د\s*\d', text.strip()) or re.search(r'([\u0600-\u06ff])\1{5,}', text):
+                _count_reason(stats, name, 'goal_alert')
                 continue
             title = headline(text)
             raw_reason = _raw_pointer_reason(text)
@@ -2137,9 +2146,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 continue
             key = norm(title)
             if len(key) < 12 or key in seen:
+                _count_reason(stats, name, 'short_title' if len(key) < 12 else 'seen_title')
                 continue
             # the same story posted twice with a different tail is one item
             if any(key[:45] in k2 or k2[:45] in key for k2 in seen):
+                _count_reason(stats, name, 'dup_key')
                 continue
             seen.add(key)
             iid = item_id(title)

@@ -13,8 +13,14 @@ name: refresh-channels-live
 # and its input landing in different commits.
 
 on:
-  schedule:
-    - cron: '13 * * * *'
+  # Owner 2026-12-09 (parent): the hourly schedule is gone. This lane shares group match-channels with
+  # refresh-channels-30.yml, which enters it with cancel-in-progress: true - so every :00 and :30 entry killed
+  # this run about 8 minutes in (run 48219655948 started 03:23:22 and was cancelled at 03:31:10 by the 03:30:55
+  # entry). 13 runs, 13 cancelled, nothing published since it was split out on 12-07, and the pile of cancelled
+  # runs hid any real failure behind them. Its unique readers - ys_channel_layer --apply, kickoff_reread_queue
+  # --write and check_layer_freshness - now run in refresh-channels-30.yml, where a run finishes. What is left
+  # here rebuilds match_channels.json, which that lane already rebuilds every 30 minutes, so a schedule would be
+  # a second writer that can never complete. It stays runnable by hand.
   workflow_dispatch:
 
 permissions:

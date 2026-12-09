@@ -22,9 +22,38 @@ STATE = '/tmp/export_state.json'
 SCHEMA = 'expected-lineups-export/1'
 SCHEMA_VERSION = 1
 
+ROW_ORD_AR = ('الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن')
+
 PLAYER_FIELDS = ('player_id', 'player_id_source', 'name_ar', 'name_ar_source', 'name_latin',
-                 'shirt_number', 'position', 'position_ar', 'row_position', 'row_label_ar', 'band_label_ar',
-                 'photo', 'photo_thumb', 'photo_missing', 'photo_fallback', 'name_ar_full', 'name_ar_shortened', 'x', 'y')
+                 'shirt_number', 'position', 'position_ar', 'photo', 'photo_thumb', 'photo_missing',
+                 'photo_fallback', 'name_ar_full', 'name_ar_shortened', 'x', 'y')
+
+
+def rows_from_coordinates(starters):
+    """Give each player the row he stands in, read from the source's own y - the coordinate the card draws from.
+
+    Owner 2026-12-09 06:59 Cairo (parent): the rule this replaces cut the formation's row counts out of players
+    grouped GK/DF/MF/FW, so when the source's own counts did not fill the shape it took the next group's first man
+    and stamped him with the row's code. Measured on the published export: 116 of 792 players in 54 of 72 sides
+    (Real Madrid's Bellingham, a midfielder, labelled a defender; Arsenal's Gyokeres, a forward, labelled a
+    midfielder). Both fields spoke the source's own vocabulary, so a reader could not tell the source's
+    classification from the row a player was forced into.
+
+    A row is geometry, not a classification: it is named a row, a player with no coordinate gets no row at all, and
+    nothing here claims a band the source never gave the player. The source's own `position` stays beside it,
+    untouched.
+    """
+    ys = sorted({p.get('y') for p in starters if isinstance(p.get('y'), (int, float))})
+    for p in starters:
+        y = p.get('y')
+        if not isinstance(y, (int, float)) or not ys:
+            p['row_index'] = None
+            p['row_label_ar'] = None
+            continue
+        i = ys.index(y) + 1
+        p['row_index'] = i
+        p['row_label_ar'] = 'الصف ' + (ROW_ORD_AR[i - 1] if i <= len(ROW_ORD_AR) else str(i))
+    return starters
 
 
 def side_block(sd):
@@ -48,7 +77,8 @@ def side_block(sd):
         'sheet_hash': sd.get('sheet_hash'),
         'rows': sd.get('rows'),
         'rows_source': sd.get('rows_source'),
-        'starters': [{k: p.get(k) for k in PLAYER_FIELDS} for p in (sd.get('starters') or [])],
+        'starters': rows_from_coordinates([{k: p.get(k) for k in PLAYER_FIELDS}
+                                          for p in (sd.get('starters') or [])]),
         'bench': [{k: p.get(k) for k in PLAYER_FIELDS} for p in (sd.get('bench') or [])],
     }
 

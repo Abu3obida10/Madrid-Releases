@@ -83,3 +83,54 @@ class TheStateItLeaves(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ARowIsTheRowHeStandsIn(unittest.TestCase):
+    """Owner 2026-12-09 06:59 Cairo (parent): 116 of 792 players in 54 of 72 sides carried a band the source never
+    gave them, because the rows were cut from the formation's counts out of players grouped GK/DF/MF/FW and the
+    next group's first man was pulled in to fill the shape. A row is geometry: it comes from the source's own y,
+    it is named a row, and a player with no coordinate gets no row at all.
+    """
+
+    def side(self, rows):
+        return {'starters': [{'player_id': i, 'position': pos, 'y': y} for i, (pos, y) in enumerate(rows)]}
+
+    def test_a_midfielder_standing_in_the_back_row_is_not_labelled_a_defender(self):
+        # Real Madrid's published sheet: 3 DF, 5 MF, 2 FW in a 4-2-3-1. The old rule cut 4 for the back row and
+        # took the first midfielder with it.
+        s = E.side_block(self.side([('GK', 0), ('DF', 25), ('DF', 25), ('DF', 25), ('MF', 25),
+                                    ('MF', 50), ('MF', 50), ('MF', 75), ('MF', 75), ('FW', 75), ('FW', 100)]))
+        for p in s['starters']:
+            self.assertNotIn('row_position', p)
+            self.assertNotIn('band_label_ar', p)
+        back_row_mid = [p for p in s['starters'] if p['position'] == 'MF' and p['y'] == 25][0]
+        self.assertEqual(back_row_mid['row_index'], 2)
+        self.assertEqual(back_row_mid['row_label_ar'], 'الصف الثاني')
+        self.assertEqual(back_row_mid['position'], 'MF')  # the source's own classification is still there
+
+    def test_two_players_on_the_same_line_share_one_row(self):
+        s = E.side_block(self.side([('GK', 0), ('DF', 25), ('DF', 25), ('MF', 50), ('MF', 50), ('MF', 50),
+                                    ('MF', 50), ('FW', 75), ('FW', 75), ('FW', 75), ('FW', 75)]))
+        by_y = {}
+        for p in s['starters']:
+            by_y.setdefault(p['y'], set()).add(p['row_index'])
+        for y, idxs in by_y.items():
+            self.assertEqual(len(idxs), 1, y)
+        self.assertEqual([p['row_index'] for p in s['starters'] if p['y'] == 50], [3, 3, 3, 3])
+
+    def test_a_player_with_no_coordinate_gets_no_row_at_all(self):
+        s = E.side_block(self.side([('GK', 0), ('DF', 25), ('DF', 25), ('MF', None), ('MF', 50), ('MF', 50),
+                                    ('MF', 50), ('FW', 75), ('FW', 75), ('FW', 75), ('FW', 75)]))
+        blind = [p for p in s['starters'] if p['y'] is None][0]
+        self.assertIsNone(blind['row_index'])
+        self.assertIsNone(blind['row_label_ar'])
+        self.assertEqual([p['row_index'] for p in s['starters'] if p['y'] == 25], [2, 2])
+
+    def test_the_whole_eleven_never_claims_a_band(self):
+        # 4 DF, 4 MF, 2 FW against a 4-2-3-1: the old rule pulled the first forward into midfield.
+        s = E.side_block(self.side([('GK', 0)] + [('DF', 25)] * 4 + [('MF', 50)] * 2
+                                   + [('MF', 75)] * 2 + [('FW', 75), ('FW', 100)]))
+        self.assertTrue(all('row_position' not in p and 'band_label_ar' not in p for p in s['starters']))
+        self.assertEqual(sorted({p['row_index'] for p in s['starters']}), [1, 2, 3, 4, 5])
+        self.assertEqual({p['row_label_ar'] for p in s['starters']},
+                         {'الصف الأول', 'الصف الثاني', 'الصف الثالث', 'الصف الرابع', 'الصف الخامس'})

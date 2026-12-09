@@ -44,6 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
 from competition_display import display_ar  # noqa: E402
 import carry_mark  # noqa: E402  a carried value says which file it came from and how old its read is
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = 'match_details'
@@ -152,7 +153,7 @@ def game_365(game_id, refresh=False):
             pass
     url = GAME_365_URL % game_id
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': UA})
+        req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
         with urllib.request.urlopen(req, timeout=30) as r:
             doc = json.loads(r.read().decode('utf-8'))
     except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:
@@ -353,7 +354,7 @@ def match_page(fotmob_id, refresh=False):
             pass
     url = MATCH_PAGE_URL % fotmob_id
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
+        req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
         with urllib.request.urlopen(req, timeout=30) as r:
             html = r.read().decode('utf-8', 'replace')
     except (urllib.error.HTTPError, urllib.error.URLError, OSError, ValueError) as e:

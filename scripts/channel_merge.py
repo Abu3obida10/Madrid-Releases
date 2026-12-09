@@ -21,6 +21,7 @@ import feed_stamp
 import os
 import sys
 import time
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MC = os.path.join(ROOT, 'match_channels.json')
@@ -325,7 +326,7 @@ TG_UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
 
 def _get(url):
     import urllib.request
-    r = urllib.request.Request(url, headers={'User-Agent': TG_UA})
+    r = urllib.request.Request(quote_url(url), headers={'User-Agent': TG_UA})
     return urllib.request.urlopen(r, timeout=25).read().decode('utf-8', 'replace')
 
 
@@ -442,7 +443,7 @@ def read_app_feed(rows):
     center, origin = None, None
     try:
         import urllib.request
-        req = urllib.request.Request(LIVE_CENTER, headers={'User-Agent': 'madrid-live-bot'})
+        req = urllib.request.Request(quote_url(LIVE_CENTER), headers={'User-Agent': 'madrid-live-bot'})
         center = json.loads(urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace'))['matches']
         origin = 'live worker'
     except Exception:  # noqa: BLE001

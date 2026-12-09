@@ -22,6 +22,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'telegram_ocr.json')
@@ -58,7 +59,7 @@ def norm(s):
 
 
 def get(url, binary=False):
-    r = urllib.request.Request(url, headers=UA)
+    r = urllib.request.Request(quote_url(url), headers=UA)
     data = urllib.request.urlopen(r, timeout=30).read()
     return data if binary else data.decode('utf-8', 'replace')
 

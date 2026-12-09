@@ -28,6 +28,7 @@ import re
 import sys
 import urllib.request
 from freq_sources import measured_sources
+from net_url import quote_url  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'kingofsat_channels.json')
@@ -134,7 +135,7 @@ def parse(html):
 
 
 def fetch(pos):
-    req = urllib.request.Request(URL % pos, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(URL % pos), headers={'User-Agent': UA})
     with urllib.request.urlopen(req, timeout=45) as r:
         return r.read().decode('utf-8', 'replace')
 

@@ -19,6 +19,7 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, '.coach_cache')
@@ -45,7 +46,7 @@ def get(url, cache_key=None, refresh=False, binary=False):
         if os.path.exists(p) and not refresh:
             with open(p, 'rb') as f:
                 return f.read()
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     with OPENER.open(req, timeout=30) as r:
         body = r.read()
     if cache_key:
@@ -85,7 +86,7 @@ def coach_of(team_id, refresh=False):
 
 def photo_answers(url):
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': UA}, method='GET')
+        req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA}, method='GET')
         with OPENER.open(req, timeout=20) as r:
             return r.status == 200 and (r.headers.get('content-type') or '').startswith('image/')
     except Exception:  # noqa: BLE001

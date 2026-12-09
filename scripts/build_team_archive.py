@@ -16,6 +16,7 @@ The archive is cumulative - a run adds teams and matches, never drops either.
 Usage: build_team_archive.py --center /tmp/c11.json [--budget 100] [--hours 72]
 """
 import argparse, collections, datetime as dt, difflib, json, os, re, time, unicodedata, urllib.error, urllib.parse, urllib.request
+from net_url import quote_url  # noqa: E402
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
 SEARCH = 'https://webws.365scores.com/web/search/?query=%s&sportTypeId=1&langId=27&appTypeId=5'
@@ -54,7 +55,7 @@ def comp_sim(a, b):
 
 
 def get(url):
-    req = urllib.request.Request(urllib.parse.quote(url, safe=':/?&=%'), headers=UA)
+    req = urllib.request.Request(quote_url(url), headers=UA)
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode('utf8'))
 

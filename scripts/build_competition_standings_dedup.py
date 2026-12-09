@@ -18,9 +18,10 @@ Usage: build_competition_standings_dedup.py [--write]
 """
 import json,re,os,sys,urllib.request,datetime
 import build_competition_tables as B  # the followed list and its spellings have one owner
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 UA={'User-Agent':'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'}
 def get(u):
-    return json.loads(urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=25).read().decode('utf-8'))
+    return json.loads(urllib.request.urlopen(urllib.request.Request(quote_url(u),headers=UA),timeout=25).read().decode('utf-8'))
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC=os.path.join(ROOT,'competition_standings.json')
 OUT=os.path.join(ROOT,'competition_standings_dedup.json')

@@ -26,6 +26,7 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
@@ -80,14 +81,14 @@ def page(url, tries=2):
         if DELAY:
             time.sleep(DELAY)
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': UA})
+            req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
             try:
                 html = urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
             except urllib.error.HTTPError as e:
                 if e.code in (301, 302, 307, 308):
                     loc = e.headers.get('location') or ''
                     loc = 'https://www.fotmob.com' + loc if loc.startswith('/') else loc
-                    html = urllib.request.urlopen(urllib.request.Request(loc, headers={'User-Agent': UA}),
+                    html = urllib.request.urlopen(urllib.request.Request(quote_url(loc), headers={'User-Agent': UA}),
                                                   timeout=25).read().decode('utf-8', 'replace')
                 else:
                     raise

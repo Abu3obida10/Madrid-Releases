@@ -19,6 +19,7 @@ Exit code is always 0 unless the file itself cannot be written.
 """
 import argparse, datetime as dt, email.utils, html, json, os, re, sys, urllib.request
 import xml.etree.ElementTree as ET
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = {'User-Agent': 'MadridTV-personal-app (personal, polite)', 'Accept-Language': 'ar,en;q=0.8'}
 TIMEOUT = 12
@@ -66,7 +67,7 @@ def iso(value):
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers=UA)
+    req = urllib.request.Request(quote_url(url), headers=UA)
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         return r.read()
 

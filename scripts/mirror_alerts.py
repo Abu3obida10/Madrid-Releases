@@ -24,6 +24,7 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'match_alerts.json')
@@ -41,7 +42,7 @@ def read_worker(url):
     last = ''
     for attempt in range(ATTEMPTS):
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'arda-alerts-mirror/1'})
+            req = urllib.request.Request(quote_url(url), headers={'User-Agent': 'arda-alerts-mirror/1'})
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 return json.loads(r.read().decode('utf-8')), ''
         except Exception as e:                                  # noqa: BLE001 - network, HTTP, JSON

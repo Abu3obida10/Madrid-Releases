@@ -26,6 +26,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import build_match_stats as bms  # noqa: E402  (page_identity is the parser the stats lane already proves)
+from net_url import quote_url  # noqa: E402
 
 OUT = 'data/fotmob_team_ids.json'
 CACHE = os.path.join(ROOT, '.fm_team_cache')
@@ -53,7 +54,7 @@ def page(fmid, refresh=False):
     if os.path.exists(path) and not refresh:
         with open(path, encoding='utf-8', errors='replace') as f:
             return f.read(), 'cache'
-    req = urllib.request.Request('https://www.fotmob.com/match/%s' % fmid,
+    req = urllib.request.Request(quote_url('https://www.fotmob.com/match/%s' % fmid),
                                  headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     with urllib.request.urlopen(req, timeout=25) as r:
         html = r.read().decode('utf-8', 'replace')

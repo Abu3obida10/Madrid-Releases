@@ -20,6 +20,7 @@ import sys
 
 import guard_verdict as V
 import urllib.request
+from net_url import quote_url  # noqa: E402
 
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 NAME = re.compile(r'^[A-Za-z0-9_./-]+\.json$')
@@ -34,7 +35,7 @@ PROVENANCE_FIELDS = frozenset({'corrected_by', 'candidate_from'})
 
 
 def served_names(base):
-    req = urllib.request.Request(base + '/v1/files', headers={'User-Agent': 'MadridTV-personal-app'})
+    req = urllib.request.Request(quote_url(base + '/v1/files'), headers={'User-Agent': 'MadridTV-personal-app'})
     with urllib.request.urlopen(req, timeout=30) as r:
         doc = json.loads(r.read())
     names = {f['file'] for f in doc.get('files') or []}

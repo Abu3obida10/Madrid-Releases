@@ -16,6 +16,7 @@ import collections
 import json
 import os
 import sys
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
@@ -144,7 +145,7 @@ def name_365(team_id):
     """The English name 365 prints for a club. langId=1 is the English edition; 27 is Arabic."""
     import urllib.request
     url = BASE365 % team_id
-    req = urllib.request.Request(url, headers={'User-Agent': UA365})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA365})
     with urllib.request.urlopen(req, timeout=20) as r:
         d = json.loads(r.read().decode('utf-8', 'replace'))
     for c in d.get('competitors') or []:

@@ -37,6 +37,7 @@ import os
 import sys
 import time
 import urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 ROW_KEYS = ('matches', 'rows', 'items', 'files', 'events', 'data', 'competitions', 'teams', 'fixtures')
@@ -90,7 +91,7 @@ def key_time_problems(doc):
 def fetch(url, timeout=45):
     # The worker serves some files with cache-control max-age=60 through a passthrough that has been seen twenty
     # minutes stale, so ask the edge not to reuse a copy and add a cache buster of our own.
-    req = urllib.request.Request(url, headers={
+    req = urllib.request.Request(quote_url(url), headers={
         'User-Agent': 'MadridTV-personal-app',
         'Cache-Control': 'no-cache',
         'Pragma': 'no-cache',

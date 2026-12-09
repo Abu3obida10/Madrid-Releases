@@ -46,6 +46,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 import score_corrections  # noqa: E402  (local module: one corrections file for every score builder)
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 SCORE_CORRECTIONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                  'data', 'score_corrections.json')
 
@@ -692,7 +693,7 @@ def get(url, pace, budget, last=[0.0], stats=None):
             stats['budget_stop'] = True
             return None
         stats['requests'] += 1
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.read().decode('utf-8', 'replace')

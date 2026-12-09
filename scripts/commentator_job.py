@@ -11,6 +11,7 @@ import argparse, datetime as dt, json, os, re, sys, time, html, urllib.parse, ur
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import publish_guard as guard  # a published file is never written back older than the copy on disk
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 EVIDENCE = 'pipeline/channel_evidence.json'
 APPLIED = os.environ.get('COMMENTATOR_APPLIED', '/tmp/commentator_applied.json')
@@ -30,7 +31,7 @@ class Stop(Exception):
 def get(u):
     u = urllib.parse.quote(u, safe=":/?#[]@!$&'()*+,;=%")
     try:
-        return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': UA}), timeout=20).read().decode('utf8')
+        return urllib.request.urlopen(urllib.request.Request(quote_url(u), headers={'User-Agent': UA}), timeout=20).read().decode('utf8')
     except urllib.error.HTTPError as e:
         if e.code in (403, 429):
             raise Stop('%s %s' % (e.code, u))

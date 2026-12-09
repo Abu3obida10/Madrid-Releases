@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # reader means this file and competition_scorers.json cannot disagree about what /web/stats/ answered.
 from build_competition_tables import (ASSISTS_TABLE, ATHLETE_365, GOALS_TABLE,  # noqa: E402
                                       STATS as STATS_URL, stats_365)
+from net_url import quote_url  # noqa: E402
 
 # The same query string as the stats read, only the path differs: one source, one set of parameters.
 COMPETITIONS = STATS_URL.replace('/web/stats/?', '/web/competitions/?')
@@ -88,7 +89,7 @@ def ar_name(name, nmap):
 
 def fetch(url):
     _pace()
-    r = urllib.request.Request(url, headers={'User-Agent': UA})
+    r = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     try:
         return json.loads(urllib.request.urlopen(r, timeout=20).read().decode('utf-8'))
     except Exception:                     # noqa: BLE001 - a bracket that does not answer is a failure, recorded
@@ -172,7 +173,7 @@ def record_of(c, cache):
         _pace()
         url = COMPETITIONS % cid
         try:
-            r = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
+            r = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
             d = json.loads(urllib.request.urlopen(r, timeout=20).read().decode('utf-8', 'replace'))
             rec = (d.get('competitions') or [None])[0]
             cache[key] = ({'name': rec.get('name'), 'has_stats': rec.get('hasStats'),

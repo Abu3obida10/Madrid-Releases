@@ -45,6 +45,7 @@ import urllib.error
 import urllib.request
 
 import fixture_match
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
@@ -249,7 +250,7 @@ def get(url, key, refresh=False):
         if os.path.exists(err):
             with open(err, encoding='utf-8') as f:
                 raise FetchFailed(int((f.read() or '0').strip() or 0), url)
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             body = r.read().decode('utf-8', 'ignore')

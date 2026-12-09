@@ -47,6 +47,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 from feed_stamp import code_sha  # noqa: E402  (one definition of which code wrote a file)
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 OUT = os.path.join(ROOT, 'news.json')
 REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
 LOG = os.path.join(ROOT, 'pipeline', 'news_ticker_log.json')
@@ -607,7 +608,7 @@ def now_utc():
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     return urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
 
 
@@ -994,7 +995,7 @@ PUBLISHER_PROBE_TIMEOUT = 10
 
 def probe_code(url, timeout=None):
     """The status a publisher answers with, or None when the request never landed."""
-    req = urllib.request.Request(url, headers={'User-Agent': PROBE_UA, 'Accept': '*/*'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': PROBE_UA, 'Accept': '*/*'})
     try:
         with urllib.request.urlopen(req, timeout=timeout or PUBLISHER_PROBE_TIMEOUT) as r:
             return getattr(r, 'status', None) or r.getcode()
@@ -1177,7 +1178,7 @@ def backfill_bodies(items, articles, fetch=None, limit=None):
 
 
 def get_bytes(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     return urllib.request.urlopen(req, timeout=25).read()
 
 
@@ -2718,7 +2719,7 @@ def fetch_feed(src, now=None):
     if src.get('cache_bust'):
         url += ('&' if '?' in url else '?') + '_=%d' % int((now or now_utc()).timestamp())
     try:
-        body = urllib.request.urlopen(urllib.request.Request(url, headers=FEED_HEADERS), timeout=25).read()
+        body = urllib.request.urlopen(urllib.request.Request(quote_url(url), headers=FEED_HEADERS), timeout=25).read()
         return body.decode('utf-8', 'replace'), False
     except urllib.error.HTTPError as err:
         # Owner 2026-12-08 (parent): a redirect that points at itself is not worth a second request. Retrying it
@@ -2728,7 +2729,7 @@ def fetch_feed(src, now=None):
             raise
     time.sleep(FEED_RETRY_SECONDS)
     try:
-        body = urllib.request.urlopen(urllib.request.Request(url, headers=FEED_HEADERS), timeout=25).read()
+        body = urllib.request.urlopen(urllib.request.Request(quote_url(url), headers=FEED_HEADERS), timeout=25).read()
         return body.decode('utf-8', 'replace'), True
     except urllib.error.HTTPError as err:
         err.retried = True

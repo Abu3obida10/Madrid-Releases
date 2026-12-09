@@ -38,6 +38,7 @@ import guard_verdict as V
 import urllib.request
 
 import apk_version_code
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 REPO = 'Abu3obida10/Madrid-Releases'
 BRANCH = 'apk'
@@ -49,7 +50,7 @@ VERSIONED = re.compile(r'^arda-v(\d+)\.(\d+)\.(\d+)[-.][0-9a-f]+(-minified)?\.ap
 
 
 def fetch(url, timeout=90):
-    req = urllib.request.Request(url, headers={'User-Agent': 'MadridTV-personal-app', 'Cache-Control': 'no-cache'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': 'MadridTV-personal-app', 'Cache-Control': 'no-cache'})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 

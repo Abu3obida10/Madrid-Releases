@@ -35,6 +35,7 @@ import urllib.parse
 import urllib.request
 
 import commentator_lane  # noqa: E402  (one owner for a commentator, and the lane that named it)
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # MR_ROOT lets the publisher lane run this from /downloads against the checked-out tree in /tmp/mr,
@@ -112,7 +113,7 @@ def get(url):
     also not something to hammer: two 429s in one round set _REFUSED and the round stops asking, so the run ends
     with the reason instead of retrying every page on a server that is refusing it.
     """
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     started, last, made = time.time(), None, 0
     for wait in (0,) + BACKOFF:
         if wait:

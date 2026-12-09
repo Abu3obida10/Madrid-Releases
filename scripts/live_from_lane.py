@@ -21,6 +21,7 @@ from feed_stamp import save_feed
 import lane_guard
 from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
 import resolve_channel_ids as R
+from net_url import quote_url  # noqa: E402
 
 DEFAULT_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json'
 
@@ -358,7 +359,7 @@ def sanitise_lane(lane):
 
 
 def fetch_game(gid):
-    req = urllib.request.Request(GAME_URL + str(gid), headers=UA)
+    req = urllib.request.Request(quote_url(GAME_URL + str(gid)), headers=UA)
     return json.loads(urllib.request.urlopen(req, timeout=15).read()).get('game') or {}
 
 
@@ -1106,7 +1107,7 @@ def main():
         if a.input:
             raw = open(a.input, 'rb').read()
         else:
-            req = urllib.request.Request(a.url, headers={'User-Agent': 'MadridTV-personal-app'})
+            req = urllib.request.Request(quote_url(a.url), headers={'User-Agent': 'MadridTV-personal-app'})
             raw = urllib.request.urlopen(req, timeout=30).read()
         lane = json.loads(raw)
     except Exception as e:

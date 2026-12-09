@@ -41,6 +41,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_match_table import norm  # same normaliser the table lane uses
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
@@ -232,7 +233,7 @@ def get(url, tries=3):
     last = None
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar',
+            req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar',
                                                        'Accept': 'application/json'})
             with urllib.request.urlopen(req, timeout=30) as r:
                 return json.loads(r.read().decode('utf-8', 'replace'))
@@ -741,7 +742,7 @@ def stats_365(cid):
     others. Reading only the list shape is what made ids 15 and 23 look empty on 2026-12-07 when both carry a list.
     """
     url = 'https://webws.365scores.com/web/stats/?%s&competitions=%s' % (STATS_Q, cid)
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
     with urllib.request.urlopen(req, timeout=30) as r:
         d = json.loads(r.read().decode('utf-8', 'replace'))
     a = (d.get('stats') or {}).get('athletesStats')

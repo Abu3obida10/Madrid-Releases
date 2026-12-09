@@ -51,6 +51,7 @@ import urllib.request
 
 import commentator_lane  # noqa: E402  (one owner for a commentator, and the lane that named it)
 import fixture_match  # noqa: E402  (one owner for a match's identity, and the lane that named it)
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
@@ -94,7 +95,7 @@ def stamp(d=None):
 
 
 def get(url, timeout=35):
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode('utf-8', 'replace')
 

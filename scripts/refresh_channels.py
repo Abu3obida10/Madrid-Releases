@@ -11,6 +11,7 @@ import feed_stamp
 import name_corrections  # the Arabic name table, one owner for every lane that prints a name
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two team ids print one name
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
@@ -170,7 +171,7 @@ def get(url):
     if not _JITTERED['done']:
         _JITTERED['done'] = True
         time.sleep(random.uniform(0, 3))
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     started, last, made = time.time(), None, 0
     for wait in (0,) + BACKOFF:
         if wait:

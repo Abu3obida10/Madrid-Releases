@@ -24,6 +24,7 @@ status previous_season (rows kept for reference, the app should hide it).
 Usage: build_league_scorers_eg.py [--write] [--pace 62] [--budget 2700]
 """
 import argparse, datetime as dt, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'league_scorers_eg.json')
@@ -50,7 +51,7 @@ def get(u, last=[0.0], pace=62.0):
     last[0] = time.time()
     u = urllib.parse.quote(u, safe=":/?#[]@!$&'()*+,;=%")
     try:
-        return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': UA}), timeout=25).read().decode('utf8')
+        return urllib.request.urlopen(urllib.request.Request(quote_url(u), headers={'User-Agent': UA}), timeout=25).read().decode('utf8')
     except urllib.error.HTTPError as e:
         if e.code in (403, 429):
             raise Stop('%s %s' % (e.code, u))

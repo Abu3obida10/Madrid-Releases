@@ -39,6 +39,7 @@ import urllib.request
 
 import name_corrections  # the Arabic name table, one owner for every lane that prints a name
 import team_names  # one name per team id, decided once
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = 'match_team_numbers.json'
@@ -187,7 +188,7 @@ def h2h_rows(entry, team_names):
 def fetch_season(comp_id):
     url = ('https://webws.365scores.com/web/standings/?appTypeId=5&langId=27'
            '&timezoneName=Egypt&userCountryId=63&competitions=%s' % comp_id)
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     with urllib.request.urlopen(req, timeout=25) as r:
         doc = json.loads(r.read())
     for st in doc.get('standings') or []:

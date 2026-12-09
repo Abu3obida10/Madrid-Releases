@@ -61,6 +61,7 @@ import urllib.parse
 import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'ys_day_layer.json')
@@ -107,7 +108,7 @@ def fetch(url, data=None, opener=None, attempts=4, backoff=1.5, sleep=None):
     sleeper = sleep or time.sleep
     last = None
     for n in range(attempts):
-        req = urllib.request.Request(url, headers={'User-Agent': UA})
+        req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
         if data is not None:
             req.data = urllib.parse.urlencode(data).encode()
             req.add_header('X-Requested-With', 'XMLHttpRequest')

@@ -30,6 +30,7 @@ import urllib.request
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ys_channel_layer as yl  # noqa: E402
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 PUB = os.path.join(ROOT, 'match_channels.json')
 LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
@@ -71,7 +72,7 @@ def pace():
 
 
 def fetch(url, gap=GAP):
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     with urllib.request.urlopen(req, timeout=35) as r:
         return r.read().decode('utf-8', 'replace')
 

@@ -14,6 +14,7 @@ import datetime
 import json
 import os
 import urllib.request
+from net_url import quote_url  # noqa: E402
 
 DS = '/tmp/expected_lineups.json'
 IDX = '/tmp/repo/lineups_index.json'
@@ -187,7 +188,7 @@ def served_sheets(url=None):
     only leaves this export's no-XI set if the publisher has nothing better than our read.
     """
     try:
-        req = urllib.request.Request(url or SERVED, headers={'User-Agent': 'lineup-lane export'})
+        req = urllib.request.Request(quote_url(url or SERVED), headers={'User-Agent': 'lineup-lane export'})
         with urllib.request.urlopen(req, timeout=30) as r:
             served = json.loads(r.read().decode('utf-8'))
     except Exception as e:

@@ -61,6 +61,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
@@ -150,7 +151,7 @@ def http_get(url, headers, redirects=4):
     """GET following every redirect code urllib ignores, 308 included - FotMob answers
     /players/<id>/player with a 308 to the canonical slug URL."""
     for _ in range(redirects + 1):
-        req = urllib.request.Request(url, headers=headers)
+        req = urllib.request.Request(quote_url(url), headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=25) as r:
                 body = r.read()

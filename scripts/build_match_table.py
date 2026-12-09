@@ -25,6 +25,7 @@ import time
 import unicodedata
 import urllib.parse
 import urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, 'match_table.json')
@@ -40,7 +41,7 @@ SEARCH = 'https://webws.365scores.com/web/search/?' + P + '&sports=1&query=%s'
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar', 'Accept': 'application/json'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar', 'Accept': 'application/json'})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode('utf-8', 'replace'))
 

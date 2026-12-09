@@ -65,6 +65,7 @@ SCORE_BACKFILL = os.path.join(ROOT, 'data', 'score_backfill.json')
 SCORE_CORRECTIONS = os.path.join(ROOT, 'data', 'score_corrections.json')
 sys.path.insert(0, os.path.join(HERE))
 import score_corrections  # noqa: E402  (local module, same directory)
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 # Owner 2026-12-08 (parent 08:43): two finished rows published a score read while the match was still being played -
 # 0-1 at minute 75 (the result was 2-1) and 1-1 at minute 84 (the result was 3-2). The row was moved to finished
 # after the final whistle without the score being read again, so the mid-match value stayed published. A finished
@@ -3472,7 +3473,7 @@ def load(path):
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         return json.loads(r.read().decode('utf-8'))
 

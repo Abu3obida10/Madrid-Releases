@@ -18,6 +18,7 @@ Usage: build_match_events.py [--hours-back 48] [--hours-ahead 0] [--limit N] [--
 """
 import argparse, datetime as dt, difflib, json, os, re, sys, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/120.0 Safari/537.36')
@@ -41,7 +42,7 @@ def http_json(url, tries=2):
     last = None
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
+            req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept': 'application/json'})
             with urllib.request.urlopen(req, timeout=25) as r:
                 return json.loads(r.read().decode('utf8'))
         except (urllib.error.URLError, OSError, ValueError) as e:

@@ -39,6 +39,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 BASE = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/'
 
@@ -86,7 +87,7 @@ def fetch(url):
         if attempt:
             time.sleep(3)
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'arda-serve-check/1'})
+            req = urllib.request.Request(quote_url(url), headers={'User-Agent': 'arda-serve-check/1'})
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 return r.status, r.headers.get('content-type') or '', r.read()
         except urllib.error.HTTPError as e:

@@ -5,12 +5,13 @@ Every channel of a match is kept (all countries, the page's country label stored
 Merges into the existing file: a match is replaced by key (kickoff, home_en, away_en); matches older than 3 days are dropped.
 Usage: sat_feeds.py [--html FILE] [--now ISO]"""
 import html, json, re, sys, datetime as dt, urllib.request, os
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 URL = "https://live-feed.net/tv-guide"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def fetch():
-    req = urllib.request.Request(URL, headers={"User-Agent": "MadridTV-data/1.0 (+https://github.com/Abu3obida10/Madrid-Releases)"})
+    req = urllib.request.Request(quote_url(URL), headers={"User-Agent": "MadridTV-data/1.0 (+https://github.com/Abu3obida10/Madrid-Releases)"})
     return urllib.request.urlopen(req, timeout=30).read().decode("utf8")
 
 def tp(s):

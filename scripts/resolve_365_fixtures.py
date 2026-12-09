@@ -39,6 +39,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import fixture_match  # noqa: E402 - the one comparison every lane uses
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, '.resolve_cache')
@@ -147,7 +148,7 @@ def get(url, refresh=False):
     if os.path.exists(p) and not refresh:
         with open(p, encoding='utf-8') as f:
             return json.load(f)
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     with urllib.request.urlopen(req, timeout=40) as r:
         body = json.loads(r.read().decode('utf-8', 'replace'))
     with open(p, 'w', encoding='utf-8') as f:

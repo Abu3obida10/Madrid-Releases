@@ -46,6 +46,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_match_h2h_ar import MAP as LEAGUE_AR  # noqa: E402
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = 'match_h2h.json'
@@ -99,7 +100,7 @@ def fetch_page(mid, refresh=False):
             loc = e.headers.get('location') or ''
             if loc.startswith('/'):
                 loc = 'https://www.fotmob.com' + loc
-            req2 = urllib.request.Request(loc, headers={'User-Agent': UA})
+            req2 = urllib.request.Request(quote_url(loc), headers={'User-Agent': UA})
             with urllib.request.urlopen(req2, timeout=25) as r:
                 html = r.read().decode('utf-8', 'replace')
         else:

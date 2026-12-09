@@ -22,6 +22,7 @@ for the run and only decides how many requests a run makes, never how fast they 
 Usage: prep_commentator_urls.py --center match_center.json [--hours 48] [--budget 900]
 """
 import argparse, datetime as dt, difflib, json, os, re, time, unicodedata, urllib.error, urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,7 +56,7 @@ def _pace(pause=None, clock=None, sleep=None):
 
 def get(url, pause=None):
     _pace(pause)
-    req = urllib.request.Request(url, headers=UA)
+    req = urllib.request.Request(quote_url(url), headers=UA)
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read().decode('utf8', 'replace')
 

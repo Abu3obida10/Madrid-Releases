@@ -16,6 +16,7 @@ import resolve_channel_ids as R
 import name_corrections  # the Arabic name table, one owner for both lanes
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two ids print the same name
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST_URL = 'https://www.ysscores.com/ar/fixtures'
@@ -85,7 +86,7 @@ def get(u):
     # بعض الروابط تحمل أسماء فرق/بطولات بحروف غير ASCII (مثل é) — ترميزها قبل الطلب
     u = urllib.parse.quote(u, safe=":/?#[]@!$&'()*+,;=%")
     try:
-        return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': UA}), timeout=20).read().decode('utf8')
+        return urllib.request.urlopen(urllib.request.Request(quote_url(u), headers={'User-Agent': UA}), timeout=20).read().decode('utf8')
     except urllib.error.HTTPError as e:
         if e.code in (403, 429):
             raise Stop('%s %s' % (e.code, u))

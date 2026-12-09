@@ -22,6 +22,7 @@ import re
 import sys
 import time
 import urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, '.fg_cache')
@@ -44,7 +45,7 @@ def get(url, cache_key, refresh=False):
     if os.path.exists(p) and not refresh:
         with open(p, encoding='utf-8') as f:
             return f.read()
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     with urllib.request.urlopen(req, timeout=30) as r:
         body = r.read().decode('utf-8', 'ignore')
     with open(p, 'w', encoding='utf-8') as f:

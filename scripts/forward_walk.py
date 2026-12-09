@@ -35,6 +35,7 @@ import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 USER_AGENT = 'MadridTV-personal-app/1.0 (fixture walk; one request per page; contact via the app owner)'
 YSS = 'https://www.ysscores.com/ar'
@@ -206,7 +207,7 @@ class Site:
         if url in self.cache:
             return self.cache[url]
         self._wait()
-        req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Accept-Language': 'ar'})
+        req = urllib.request.Request(quote_url(url), headers={'User-Agent': USER_AGENT, 'Accept-Language': 'ar'})
         try:
             body = open_with_retry(req, timeout=30).decode('utf8', 'ignore')
         except Exception:
@@ -219,7 +220,7 @@ class Site:
     def search(self, name: str) -> list[dict]:
         body = urllib.parse.urlencode({'keyword': name}).encode()
         self._wait()
-        req = urllib.request.Request(SEARCH_URL, data=body, headers={
+        req = urllib.request.Request(quote_url(SEARCH_URL), data=body, headers={
             'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded',
             'X-Requested-With': 'XMLHttpRequest', 'Accept-Language': 'ar'})
         try:

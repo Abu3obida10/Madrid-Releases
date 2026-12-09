@@ -42,6 +42,7 @@ from live_identity import match_id_of_row
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
 import lineup_index_merge  # noqa: E402  this run's row changes onto match_stats.json at the write
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
@@ -371,7 +372,7 @@ def apply_identity(kept, ident):
 
 # ------------------------------------------------------------------ fetching
 def fetch(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
             return r.read().decode('utf-8', 'replace'), None

@@ -33,6 +33,7 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, '.club_cache')
@@ -64,7 +65,7 @@ def fetch(url, cache_key, refresh=False):
     if os.path.exists(p) and not refresh:
         with open(p, encoding='utf-8') as f:
             return json.load(f)
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     with OPENER.open(req, timeout=40) as r:
         body = r.read()
     return body.decode('utf-8', 'ignore')

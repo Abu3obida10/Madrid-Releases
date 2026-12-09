@@ -25,6 +25,7 @@ import os
 import sys
 import time
 import urllib.request
+from net_url import quote_url  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'match_scorers.json')
@@ -44,7 +45,7 @@ def read_game(game_id, fetch=None):
     """The 365scores game document, or None when the source does not answer."""
     if fetch is not None:
         return fetch(game_id)
-    req = urllib.request.Request(URL % game_id, headers=UA)
+    req = urllib.request.Request(quote_url(URL % game_id), headers=UA)
     with urllib.request.urlopen(req, timeout=30) as fh:
         return (json.loads(fh.read().decode('utf8')) or {}).get('game')
 

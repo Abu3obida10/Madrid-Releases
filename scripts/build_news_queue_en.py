@@ -24,6 +24,7 @@ import re
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'news_queue_en.json')
@@ -64,7 +65,7 @@ def now_utc():
 
 
 def get(url, timeout=20):
-    req = urllib.request.Request(url, headers={
+    req = urllib.request.Request(quote_url(url), headers={
         'User-Agent': UA,
         'Accept': 'application/rss+xml,application/xml,text/xml,*/*',
     })

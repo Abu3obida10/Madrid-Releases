@@ -23,6 +23,7 @@ import sys
 import time
 import unicodedata
 import urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'ys_365_crosswalk.json')
@@ -67,7 +68,7 @@ def norm(s):
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 

@@ -30,6 +30,7 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 DEFAULT_REPO = 'Abu3obida10/Madrid-Releases'
@@ -49,7 +50,7 @@ def get(url):
     tok = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
     if tok:
         headers['Authorization'] = 'Bearer ' + tok
-    req = urllib.request.Request(url, headers=headers)
+    req = urllib.request.Request(quote_url(url), headers=headers)
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 

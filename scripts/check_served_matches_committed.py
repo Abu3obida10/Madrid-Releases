@@ -67,6 +67,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import guard_verdict as V
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.environ.get('MADRID_WORKER', 'https://madrid-live.mostafahassan1582000.workers.dev').rstrip('/')
@@ -103,7 +104,7 @@ DRIFT_PROBE = 'live_ticks.json'
 
 
 def get(url, timeout=60):
-    req = urllib.request.Request(url, headers=UA)
+    req = urllib.request.Request(quote_url(url), headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 

@@ -11,6 +11,7 @@ printed in the MISSING list for the report, never a generic badge.
 import json, re, os, time
 from datetime import datetime, timezone
 import urllib.request, urllib.parse
+from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 OUT = '/downloads/team_crests.json'
@@ -24,7 +25,7 @@ def fetch(url):
         OVER = True
         return None
     url = urllib.parse.quote(url, safe=":/?#[]@!$&'()*+,;=%")
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
             return r.read().decode('utf-8', 'replace')

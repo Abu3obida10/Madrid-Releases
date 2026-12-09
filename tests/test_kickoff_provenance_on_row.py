@@ -76,12 +76,13 @@ class TheVerdictLandsOnTheRow(unittest.TestCase):
 
 class TheTableFiltersAndNeverSupplies(unittest.TestCase):
     def test_a_refused_time_stays_and_nothing_is_taken_from_the_table(self):
-        # Owner 2026-12-09 (parent 08:43): a refused reading does not erase the time the row already published. The
-        # row keeps that time, records the refusal beside it, and still takes nothing from the table.
+        # A time the table does not list is the source's time, published, with the slot flagged. The row takes
+        # nothing from the table: the table is not a source of times, and the flag is the only thing it adds.
         rec = run(row(kickoff_utc='2026-12-20T15:00:00Z'))
-        self.assertEqual(rec['kickoff_slot_state'], K.SLOT_IMPOSSIBLE)
+        self.assertEqual(rec['kickoff_slot_state'], K.SLOT_UNUSUAL)
         self.assertEqual(rec['kickoff_utc'], '2026-12-20T15:00:00Z')   # the published time stays
-        self.assertEqual(rec['kickoff_state'], 'conflicted')
+        self.assertIs(rec['kickoff_slot_unusual'], True)
+        self.assertNotIn('kickoff_state', rec)          # no disagreement to report: nothing conflicted
         self.assertEqual(rec['kickoff_source_time'], '2026-12-20T15:00:00Z')  # the claim, not a read time
         self.assertEqual(rec['kickoff_conflict']['why'], 'impossible_slot')
         self.assertNotIn('17:30', str(rec['kickoff_utc']))        # and nothing taken from the table

@@ -32,7 +32,8 @@ import match_identity
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ID = re.compile(r'ys:(\d+)')
 CARRY = ('kickoff_state', 'kickoff_time_unknown', 'kickoff_date_unknown', 'kickoff_date_window',
-         'kickoff_reason_ar', 'kickoff_evidence', 'kickoff_source_time', 'kickoff_policy')
+         'kickoff_reason_ar', 'kickoff_evidence', 'kickoff_source_time', 'kickoff_policy',
+         'kickoff_slot_unusual')
 
 
 def ids_of(row):

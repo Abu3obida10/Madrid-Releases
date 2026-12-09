@@ -3599,8 +3599,10 @@ def main(argv=None):
         kickoff_policy.load_pins(os.path.join(ROOT, 'data', 'kickoff_pins.json')),
         now_utc())
     print('kickoff policy: corrected %d, not announced %d (impossible slot %d), slot-checked %d, '
+          'unusual slot %d, '
           'unchecked %d (no table %d), pins that matched no row %d, source unrecorded %d'
           % (_kp['corrected'], _kp['pinned_not_announced'], _kp['impossible_slot'], _kp['kept'],
+             _kp.get('unusual_slot', 0),
              _kp['unchecked'], _kp.get('no_table', 0), _kp['unmatched_pins'], _kp.get('unrecorded', 0)))
 
     # 2026-12-08 (parent 10:45): the source field and the kind that describes it are checked together on every row,

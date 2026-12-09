@@ -42,16 +42,22 @@ SLOTS = {
 
 
 class SlotTable(unittest.TestCase):
-    def test_a_slot_the_competition_never_plays_keeps_the_time_the_row_published(self):
-        # Owner 2026-12-09 (parent 08:43): a reading we refuse does not erase a time the row already published.
-        # The refusal is recorded beside the time, and the row keeps its key: a time nobody confirmed is worse
-        # than a time one source confirmed and the table does not know about.
+    def test_a_slot_the_competition_never_plays_is_published_and_flagged_not_refused(self):
+        # A table of the slots we have seen a competition play is a record, not a rule: it is rewritten every season
+        # and broadcasters add slots to it. Judging a source-stated time by "is it in the table" refused real times
+        # the table had not caught up with - six Premier League rows at 20:15 UTC, a slot the league plays - and sent
+        # them out with no clock at all. The time is the source's; the table's only job here is to flag that it does
+        # not know the slot.
         row = _row()                                   # Sunday, 14:00Z = 15:00 CET
         counts = KP.apply([row], SLOTS, {})
-        self.assertEqual(counts['impossible_slot'], 1)
+        self.assertEqual(counts['unusual_slot'], 1)
+        self.assertEqual(counts['impossible_slot'], 0)
         self.assertEqual(row['kickoff_utc'], '2027-01-03T14:00:00Z')
         self.assertIs(row['kickoff_time_unknown'], False)
-        self.assertEqual(row['kickoff_state'], 'conflicted')
+        self.assertIs(row['kickoff_slot_unusual'], True)
+        self.assertEqual(row['kickoff_slot_state'], KP.SLOT_UNUSUAL)
+        self.assertEqual(row['kickoff_policy'], KP.SLOT_UNUSUAL)
+        self.assertNotIn('kickoff_state', row)          # nothing disagreed with anything: sources did not conflict
         self.assertTrue(row['kickoff_reason_ar'])
         self.assertEqual(row['match_key'], '2027-01-03|14:00|ys:8633|ys:8305')
         self.assertEqual(row['canon'], '2027-01-03T14:00:00|ys:8633|ys:8305')
@@ -59,6 +65,40 @@ class SlotTable(unittest.TestCase):
         self.assertEqual(row['kickoff_conflict']['kept_time_utc'], '2027-01-03T14:00:00Z')
         self.assertEqual(row['kickoff_conflict']['why'], 'impossible_slot')
         self.assertTrue(row['kickoff_conflict']['reason_ar'])
+
+    def test_a_row_the_old_rule_left_without_a_time_gets_it_back_from_its_own_record(self):
+        # The row that lost its time is settled as not_announced, and a settled row never reaches the table again, so
+        # correcting the table alone would have left it blank for good. The time it lost is on the row in
+        # kickoff_source_time, and that is the only place this reads it from.
+        row = _row(match_key='2027-01-03|NA|ys:8633|ys:8305', kickoff_utc=None,
+                   kickoff_state='not_announced', kickoff_policy='impossible_slot',
+                   kickoff_slot_state='time_rejected_by_schedule', kickoff_time_unknown=True,
+                   kickoff_source_time='2027-01-03T14:00:00Z')
+        counts = KP.apply([row], SLOTS, {})
+        self.assertEqual(counts['unusual_slot'], 1)
+        self.assertEqual(row['kickoff_utc'], '2027-01-03T14:00:00Z')
+        self.assertEqual(row['match_key'], '2027-01-03|14:00|ys:8633|ys:8305')
+        self.assertEqual(row['legacy_keys'], ['2027-01-03|NA|ys:8633|ys:8305'])
+        self.assertIs(row['kickoff_slot_unusual'], True)
+        self.assertEqual(row['kickoff_slot_state'], KP.SLOT_UNUSUAL)
+
+    def test_a_row_with_no_record_of_a_refused_time_is_not_given_one(self):
+        # Nothing to restore means nothing is published: the flag is not a licence to invent a time.
+        row = _row(match_key='2027-01-03|NA|ys:8633|ys:8305', kickoff_utc=None,
+                   kickoff_state='not_announced', kickoff_policy='impossible_slot', kickoff_time_unknown=True)
+        counts = KP.apply([row], SLOTS, {})
+        self.assertEqual(counts['unusual_slot'], 0)
+        self.assertIsNone(row['kickoff_utc'])
+        self.assertNotIn('kickoff_slot_unusual', row)
+
+    def test_a_listed_slot_is_kept_and_never_flagged(self):
+        row = _row(match_key='2027-01-03|13:00|ys:8633|ys:8305', kickoff_utc='2027-01-03T13:00:00Z',
+                   canon='2027-01-03T13:00:00|ys:8633|ys:8305')
+        counts = KP.apply([row], SLOTS, {})
+        self.assertEqual(counts['kept'], 1)
+        self.assertEqual(counts['unusual_slot'], 0)
+        self.assertNotIn('kickoff_slot_unusual', row)
+        self.assertEqual(row['kickoff_slot_state'], KP.SLOT_KEPT)
 
     def test_a_pinned_withdrawal_with_no_time_publishes_none(self):
         # The other direction: a time the organiser took back is gone, not refused. No prior time, so nothing to keep.
@@ -426,18 +466,22 @@ class SlotTableTests(unittest.TestCase):
         self.assertNotIn('19:00', weekend['utc'])          # the weekend table must not claim the midweek slot
         self.assertIn('19:00', [r for r in rules if r['days'] == 'midweek'][0]['utc'])
 
-    def test_a_midweek_laliga_row_is_kept_and_a_weekend_one_is_not(self):
+    def test_a_midweek_laliga_row_is_kept_and_a_weekend_one_is_flagged(self):
         slots = KP.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json'))
         midweek = _row(match_key='2026-12-09|19:00|ys:8370|ys:8315', date='2026-12-09',
                        kickoff_utc='2026-12-09T19:00:00Z')          # Wednesday, 20:00 CET
         weekend = _row(match_key='2027-01-09|14:00|ys:8633|ys:8305', date='2027-01-09',
-                       kickoff_utc='2027-01-09T14:00:00Z')          # Saturday, the invented 15:00 CET slot
+                       kickoff_utc='2027-01-09T14:00:00Z')          # Saturday, a slot the weekend table does not list
         counts = KP.apply([midweek, weekend], slots=slots, pins={})
         self.assertEqual(counts['kept'], 1)
-        self.assertEqual(counts['impossible_slot'], 1)
+        self.assertEqual(counts['unusual_slot'], 1)
         self.assertEqual(midweek['kickoff_utc'], '2026-12-09T19:00:00Z')
+        self.assertNotIn('kickoff_slot_unusual', midweek)
+        # The weekend row keeps its time too, and says the table does not know the slot. It used to lose nothing and
+        # say `conflicted`, which named a disagreement between sources that never happened.
         self.assertEqual(weekend['kickoff_utc'], '2027-01-09T14:00:00Z')
-        self.assertEqual(weekend['kickoff_state'], 'conflicted')
+        self.assertIs(weekend['kickoff_slot_unusual'], True)
+        self.assertNotIn('kickoff_state', weekend)
 
     def test_a_competition_with_no_table_is_left_unchecked(self):
         slots = KP.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json'))
@@ -486,13 +530,14 @@ class AcceptedCandidateWins(unittest.TestCase):
         KP.apply([row], self.EGY, {})
         self.assertEqual(row['kickoff_utc'], '2026-12-10T18:00:00Z')
 
-    def test_with_no_accepted_candidate_the_published_time_stays_and_the_refusal_is_recorded(self):
+    def test_with_no_accepted_candidate_the_published_time_stays_and_the_slot_is_flagged(self):
         row = self._egy(rejected_legacy_keys=[])
         counts = KP.apply([row], self.EGY, {})
         self.assertEqual(row['kickoff_utc'], '2026-12-10T20:00:00Z')
-        self.assertEqual(row['kickoff_state'], 'conflicted')
-        self.assertEqual(counts['impossible_slot'], 1)
-        self.assertEqual(row['kickoff_slot_state'], 'time_rejected_by_schedule')
+        self.assertNotIn('kickoff_state', row)
+        self.assertEqual(counts['unusual_slot'], 1)
+        self.assertEqual(counts['impossible_slot'], 0)
+        self.assertEqual(row['kickoff_slot_state'], 'unusual_slot')
 
     def test_the_table_never_supplies_a_time_of_its_own(self):
         row = self._egy(kickoff_utc=None, date='2026-12-10',

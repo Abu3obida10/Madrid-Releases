@@ -31,7 +31,7 @@ CORRECTED = ('date', 'kickoff_utc', 'kickoff_gmt', 'match_key', 'canon', 'key_ba
              'kickoff_state', 'kickoff_source_agreement', 'kickoff_conflict', 'kickoff_conflict_source',
              # a not-announced row publishes no time, so the statement of that has to move with the key
              'kickoff_time_unknown', 'kickoff_reason_ar', 'kickoff_evidence', 'kickoff_source_time',
-             'kickoff_policy')
+             'kickoff_policy', 'kickoff_slot_unusual')
 
 
 def _pair(key):

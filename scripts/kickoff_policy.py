@@ -47,6 +47,14 @@ SLOT_IMPOSSIBLE_OLD = ('impossible_slot', 'time_rejected_by_schedule')  # what a
 SLOT_NOT_CHECKED_PLAYED = 'not_checked_played'   # already played: the table never rewrites the past
 SLOT_NOT_CHECKED_DECIDED = 'not_checked_decided'  # a pin or a correction settled this row before the table ran
 SLOT_NO_TIME = 'no_time'                         # nothing to judge
+# The table is a record of the slots we have seen a competition play, and a record is not a rule: it is rewritten
+# every season and broadcasters add slots to it. Judging a source-stated time by "is it in the table" therefore
+# refuses real times the table has not caught up with, and the row goes out with no clock at all. So a time the
+# table does not list is published and flagged here instead of refused: a reader can act on an unusual time, and
+# nobody can act on an empty one.
+SLOT_UNUSUAL = 'unusual_slot'                    # not a slot the table lists: published, and flagged on the row
+SLOT_UNUSUAL_REASON_AR = ('الوقت المعلن من المصدر (%s UTC) مش من أوقات البطولة المسجّلة عندنا؛ '
+                          'بننشره ومعلّم كوقت غير معتاد')
 
 # Owner 2026-12-09 (parent): the only value in this list that describes going BACK. Every other slot value judges a
 # fresh read; this one names a correction that restores the time already recorded on the row's own kickoff_sources[]
@@ -236,6 +244,22 @@ def _canon_time(rec):
     return _utc(head)
 
 
+def _thaw_refused_slot(rec):
+    """The time this row lost to the old refusal rule, from the row's own record of it, or None.
+
+    A row refused under the old rule published no time at all, and the loop below never asks the table about a row
+    already settled as not_announced - so correcting the table could never restore it. The time that was refused is
+    still on the row in kickoff_source_time. Only that value is ever restored here: nothing is inferred, and a row
+    with no such record stays as it is.
+    """
+    if rec.get('kickoff_utc'):
+        return None
+    if str(rec.get('kickoff_policy') or '') not in SLOT_IMPOSSIBLE_OLD \
+            and str(rec.get('kickoff_slot_state') or '') not in SLOT_IMPOSSIBLE_OLD:
+        return None
+    return _utc(rec.get('kickoff_source_time'))
+
+
 def _not_announced(rec, reason_ar, evidence=None, why='', date_window=None):
     """Publish no kickoff at all, and say why. Returns True when the row changed.
 
@@ -278,9 +302,13 @@ def _not_announced(rec, reason_ar, evidence=None, why='', date_window=None):
         rec['kickoff_conflict'] = {'rejected_reading': evidence, 'why': why,
                                    'reason_ar': reason_ar, 'kept_time_utc': old_time}
         rec['kickoff_time_unknown'] = False
-        rec['kickoff_state'] = 'conflicted'
+        # `conflicted` said the sources disagreed, and here nothing disagreed: one page stated a time the table does
+        # not know about. The row carries that fact on `kickoff_slot_unusual` and the refusal stays in
+        # kickoff_conflict as the evidence it is.
+        rec.pop('kickoff_state', None)
         rec['kickoff_reason_ar'] = reason_ar
-        rec['kickoff_policy'] = why
+        rec['kickoff_slot_unusual'] = True
+        rec['kickoff_policy'] = SLOT_UNUSUAL
         return True
     if canon_time:
         # Owner 2026-12-09 (parent 09:37), decision (ب) plus recovery from canon: a refused reading never erases an
@@ -659,7 +687,7 @@ def apply(rows, slots=None, pins=None, now=None):
     pins = pins or {}
     now = now or dt.datetime.now(dt.timezone.utc)
     counts = {'rows': 0, 'corrected': 0, 'corrected_from_rejected_key': 0, 'pinned_not_announced': 0,
-              'impossible_slot': 0,
+              'impossible_slot': 0, 'unusual_slot': 0,
               'kept': 0, 'unchecked': 0, 'unmatched_pins': 0, 'date_moved_without_window': 0}
 
     matched = set()
@@ -719,6 +747,16 @@ def apply(rows, slots=None, pins=None, now=None):
     for rec in rows:
         counts['rows'] += 1
         rec['kickoff_slot_state'] = SLOT_NO_TIME if not rec.get('kickoff_utc') else SLOT_UNCHECKED
+        if rec.get('kickoff_state') == 'not_announced' and not rec.get('kickoff_utc'):
+            _lost = _thaw_refused_slot(rec)
+            if _lost is not None:
+                rec['kickoff_utc'] = _lost.strftime('%Y-%m-%dT%H:%M:%SZ')
+                _not_announced(rec, SLOT_UNUSUAL_REASON_AR % _lost.strftime('%H:%M'), None, SLOT_IMPOSSIBLE_WHY)
+                _rekey(rec, str(rec.get('date') or '')[:10] or _lost.strftime('%Y-%m-%d'),
+                       _lost.strftime('%H:%M'))
+                rec['kickoff_slot_state'] = SLOT_UNUSUAL
+                counts['unusual_slot'] += 1
+                continue
         if rec.get('kickoff_source_agreement') == 'corrected' or rec.get('kickoff_state') == 'not_announced':
             # A row the table refused says so on every pass: kickoff_policy keeps the reason across builds, so the
             # verdict must survive a rebuild instead of decaying into "already decided" the second time round.
@@ -776,14 +814,11 @@ def apply(rows, slots=None, pins=None, now=None):
             continue
         _not_announced(
             rec,
-            'الوقت المعلن من المصدر (%s) مش من أوقات البطولة، فمفيش وقت معلن ننشره'
-            % ko.strftime('%H:%M UTC'),
+            SLOT_UNUSUAL_REASON_AR % ko.strftime('%H:%M'),
             live[0].get('evidence'),
-            'impossible_slot')
-        rec['kickoff_slot_state'] = (SLOT_RESTORED
-                                      if rec.get('kickoff_source_kind') == KIND_CANON_FALLBACK
-                                      else SLOT_IMPOSSIBLE)
-        counts['impossible_slot'] += 1
+            SLOT_IMPOSSIBLE_WHY)
+        rec['kickoff_slot_state'] = SLOT_UNUSUAL
+        counts['unusual_slot'] += 1
     for rec in rows:
         if record_source(rec) == KIND_UNRECORDED:
             counts['unrecorded'] = counts.get('unrecorded', 0) + 1
@@ -805,7 +840,7 @@ def patch_ops(before_rows, after_rows):
               'kickoff_source_agreement',
               'kickoff_conflict', 'kickoff_conflict_source', 'kickoff_time_unknown', 'kickoff_reason_ar',
               'kickoff_evidence', 'kickoff_source_time', 'kickoff_policy', 'kickoff_date_unknown',
-              'kickoff_date_window')
+              'kickoff_date_window', 'kickoff_slot_unusual')
     ops = []
     for old, new in zip(before_rows, after_rows):
         if old.get('match_key') == new.get('match_key') and old.get('kickoff_utc') == new.get('kickoff_utc'):

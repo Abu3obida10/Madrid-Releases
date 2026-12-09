@@ -67,7 +67,11 @@ class CanonFallback(unittest.TestCase):
         P._not_announced(rec, 'سبب', None, P.SLOT_IMPOSSIBLE_WHY)
         self.assertEqual(rec['kickoff_utc'], CANON_TIME)
         self.assertEqual(rec['match_key'], TIMED_KEY)
-        self.assertEqual(rec['kickoff_state'], 'conflicted')
+        # The row's own published time wins over canon, and the slot the table did not know is flagged on the row.
+        # `conflicted` used to stand here and said the sources disagreed; nothing disagreed.
+        self.assertIs(rec['kickoff_slot_unusual'], True)
+        self.assertNotIn('kickoff_state', rec)
+        self.assertEqual(rec['kickoff_policy'], P.SLOT_UNUSUAL)
 
     def test_a_withdrawn_time_is_not_resurrected_from_canon(self):
         rec = row(kickoff_state=None, kickoff_time_unknown=False, kickoff_utc=None)

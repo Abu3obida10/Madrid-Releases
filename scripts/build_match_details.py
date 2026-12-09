@@ -641,6 +641,28 @@ def photo(pid):
     return 'https://images.fotmob.com/image_resources/playerimages/%s.png' % pid if pid else None
 
 
+def count_foreign(countries, home, code_to_name):
+    """How many squad members play for a country other than the team's own, or None when that cannot be said.
+
+    Owner 2026-12-09 (parent 12:07): the team's `country` is FotMob's three letter code (ESP, GER, USA) and each
+    member's `country` is the full name (Spain, Poland), so the old `c != home` was true for every member of every team
+    that is not the United States: 401 of 405 blocks printed "26 foreign of 26". Both sides now come from the page: a
+    member is domestic when his country equals the team's, by name, or by the name the same page pairs with that
+    code (a member row that carries both `cname` and `ccode`). When the page never pairs the team's code with a name,
+    and no member's country equals it, the answer is None - not a count of everybody.
+    """
+    if not home or not countries:
+        return None
+    h = str(home).strip().lower()
+    names = {h}
+    paired = {str(k).strip().lower(): str(v).strip().lower() for k, v in (code_to_name or {}).items()}
+    if h in paired:
+        names.add(paired[h])
+    if not any(str(c).strip().lower() in names for c in countries):
+        return None
+    return sum(1 for c in countries if str(c).strip().lower() not in names)
+
+
 def team_page(tid):
     pp = get_json('https://www.fotmob.com/teams/%s/overview' % tid)
     fb = (pp or {}).get('fallback') or {}
@@ -656,6 +678,7 @@ def team_page(tid):
     home_country = det.get('country')
     known_home = (home_country or '').strip().lower() in COUNTRY_PROFILE
     squad, coach, pos = [], None, {}
+    code_to_name = {}   # (ccode -> cname) read off the squad itself, never from a table of ours
     for g in groups:
         for m in g.get('members') or []:
             role = ((m.get('role') or {}).get('key') or '')
@@ -666,6 +689,8 @@ def team_page(tid):
             if m.get('id'):
                 pos[str(m['id'])] = desc
             src_country = m.get('cname') or m.get('ccode')
+            if m.get('cname') and m.get('ccode'):
+                code_to_name[str(m['ccode']).strip().lower()] = str(m['cname']).strip().lower()
             prof_country = src_country if (src_country or '').strip().lower() in COUNTRY_PROFILE else (
                 home_country if known_home else None)
             nb = name_block(m.get('name'), url, prof_country)
@@ -768,7 +793,7 @@ def team_page(tid):
     vals = [p['market_value'] for p in squad if isinstance(p.get('market_value'), (int, float))]
     countries = [p.get('country') for p in squad if p.get('country')]
     home = det.get('country')
-    foreign = sum(1 for c in countries if home and c and c != home)
+    foreign = count_foreign(countries, home, code_to_name)
 
     return {
         'schema': 'team-block/1', 'team_id': int(tid) if str(tid).isdigit() else tid,

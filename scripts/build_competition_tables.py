@@ -2028,6 +2028,78 @@ def identical_fold_leaves(doc, on_disk):
     return saved
 
 
+# Owner 2026-12-09 (parent): a full sentence that stands on its own on a screen, not a label. `unreachable` makes no
+# promise: 17 competitions sit there and nothing in this build can confirm their id, so the sentence is final rather
+# than "not yet".
+EMPTY_STATE_AR = {
+    'no_table_in_source': 'المصدر مالوش جدول ترتيب للمسابقة دي.',
+    'no_source': 'مفيش مسابقة بالاسم ده عند المصدر.',
+    'unreachable': 'المسابقة مش متاحة عند المصدر.',
+}
+STATUS_RENAMES = {'no_table': 'no_table_in_source', 'no_competition': 'no_source'}
+
+
+def apply_empty_state_ar(doc):
+    """Every competition with no table says so in a state name and in Arabic.
+
+    Owner 2026-12-09 (parent): the empty competitions carried a machine `status` and an English `reason` written for a
+    developer, and no Arabic at all - so a screen that has to explain an empty tab had no words to show and left the
+    place blank. Three states stay three states: no_table_in_source is a source that has no table for this competition
+    (a knockout), no_source is a competition the source does not carry, unreachable is a competition whose id was never
+    confirmed. Renamed here rather than at the six places that write the status, so no writer can add an empty
+    competition without the words.
+    """
+    changed = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        st = rec.get('status')
+        if st in STATUS_RENAMES:
+            rec['status'] = STATUS_RENAMES[st]
+            st = rec['status']
+        if st in EMPTY_STATE_AR and rec.get('reason_ar') != EMPTY_STATE_AR[st]:
+            rec['reason_ar'] = EMPTY_STATE_AR[st]
+            changed += 1
+    return changed
+
+
+def stamp_row_reads(doc):
+    """Every published row carries the time its source was read.
+
+    Owner 2026-12-09 (parent, 11:55): "وقت قراءة لكل صف — مش لكل مسابقة". The read happens once per source, so every
+    row of that source carries the same instant; the point is that the field sits on the row, so a screen can show it
+    next to the number instead of a single build stamp at the top of the file that says when the file was written.
+    """
+    changed = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        comp_at = rec.get('fetched_at')
+        primary = rec.get('primary_source')
+        src_at = None
+        for src in (rec.get('sources') or []):
+            if isinstance(src, dict) and src.get('fetched_at'):
+                if primary and src.get('name') == primary:
+                    src_at = src['fetched_at']
+                    break
+                if src_at is None:
+                    src_at = src['fetched_at']
+        lists = []
+        for t in (rec.get('tables') or []):
+            if isinstance(t, dict):
+                lists.append((t.get('rows') or [], t.get('fetched_at') or comp_at))
+        lists.append((rec.get('scorers') or [], src_at or comp_at))
+        lists.append((rec.get('assists') or [], src_at or comp_at))
+        for rows, at in lists:
+            if not at:
+                continue
+            for row in rows:
+                if isinstance(row, dict) and row.get('read_at') != at:
+                    row['read_at'] = at
+                    changed += 1
+    return changed
+
+
 def write(path, doc, guard=True):
     on_disk = None
     if guard and os.path.exists(path):
@@ -2036,6 +2108,14 @@ def write(path, doc, guard=True):
         if renamed:
             print('%s: %d key(s) renamed, and the entry that carries their rows says so'
                   % (os.path.basename(path), renamed))
+    _stamped = stamp_row_reads(doc)
+    if _stamped:
+        print('%s: %d row(s) carry the time their source was read'
+              % (os.path.basename(path), _stamped))
+    _stated = apply_empty_state_ar(doc)
+    if _stated:
+        print('%s: %d empty competition(s) carry a state and an Arabic reason'
+              % (os.path.basename(path), _stated))
     after = nonnull(doc)
     write_attempt(doc, after, False)
     if on_disk is not None:

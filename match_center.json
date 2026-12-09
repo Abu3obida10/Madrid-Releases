@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T10:55:48Z",
+ "updated_at": "2026-12-09T10:58:25Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21654,7 +21654,7 @@
    "score_read_before_end": null,
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source_kind": "pinned",
+   "kickoff_source_kind": "canon_fallback",
    "commentator_absent_reason": "not_read_in_window",
    "away_ar_qualified_from": "الأهلي",
    "away_ar_qualified_reason": "generated from the country the club page states (مصر)",
@@ -35692,7 +35692,7 @@
    ],
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "scorers_state": "parsed"
   },
   {
@@ -50183,7 +50183,7 @@
    ],
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "commentator_absent_reason": "not_read_in_window",
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
@@ -51913,7 +51913,7 @@
    "score_read_before_end": null,
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "commentator_absent_reason": "outside_the_34",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:04Z"
@@ -56125,7 +56125,7 @@
    "score_read_before_end": null,
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:04Z"
   },
@@ -56209,7 +56209,7 @@
    "score_read_before_end": null,
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
   },
@@ -56293,7 +56293,7 @@
    "score_read_before_end": null,
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:10Z"
   },
@@ -56377,7 +56377,7 @@
    "score_read_before_end": null,
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:06Z"
   },
@@ -56461,7 +56461,7 @@
    "score_read_before_end": null,
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
   },
@@ -56545,7 +56545,7 @@
    "score_read_before_end": null,
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z"
   },
@@ -56629,7 +56629,7 @@
    "score_read_before_end": null,
    "score_source_state": null,
    "kickoff_slot_state": "not_checked_played",
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:57Z"
   },
@@ -99336,7 +99336,7 @@
    "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-13T14:00:00Z",
@@ -132851,7 +132851,7 @@
    "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-29T20:15:00Z",
@@ -133005,7 +133005,7 @@
    "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-29T18:00:00Z",
@@ -134649,7 +134649,7 @@
    "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-29T20:15:00Z",
@@ -135399,7 +135399,7 @@
    "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-30T20:15:00Z",
@@ -135553,7 +135553,7 @@
    "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2026-12-30T20:15:00Z",
@@ -145469,7 +145469,7 @@
    "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2027-01-05T20:15:00Z",
@@ -146815,7 +146815,7 @@
    "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
-   "kickoff_source_kind": null,
+   "kickoff_source_kind": "no_time",
    "kickoff_source_note": null,
    "kickoff_source_read_at": null,
    "kickoff_source_time": "2027-01-06T20:15:00Z",
@@ -148456,10 +148456,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T10:55:48Z",
+ "updated": "2026-12-09T10:58:25Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T10:55:48Z",
+  "decided_at": "2026-12-09T10:58:25Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -148554,7 +148554,7 @@
    }
   ]
  },
- "built_from_sha": "f2e21ec2e744e96ceb762aae7284fd4530bd8271",
+ "built_from_sha": "b7ca953410235f2a61a58157bdf8b307be9c0a5e",
  "carried_no_read": {
   "carried": 1,
   "no_read": 0,
@@ -148566,5 +148566,27 @@
   "older_than_hours": 1,
   "fields": "the score, the status and the kickoff: the fields that change. A name, a venue or a referee is not judged by age",
   "reason": "1 carried value(s) here rest on a read older than 6 hours. This is an age, not a defect: it is reported for the fields that change"
+ },
+ "kickoff_origins": {
+  "rows": 1064,
+  "read": 969,
+  "from_previous_record": 1,
+  "from_competition_schedule": 0,
+  "unknown": 71,
+  "no_time": 23,
+  "two_reads_disagree": 0,
+  "by_kind": {
+   "own_read": 363,
+   "listing_read": 596,
+   "pinned": 15,
+   "conflicted": 0,
+   "unrecorded": 71,
+   "canon_fallback": 1,
+   "carried_from_key": 0,
+   "no_time": 18
+  },
+  "unrecognised": 0,
+  "key_time_no_row_time": 9,
+  "rule": "every row lands in exactly one of read / from_previous_record / from_competition_schedule / unknown, or in no_time when it publishes no kickoff. from_competition_schedule is 0 by rule: the slot table filters a time and never supplies one. no_time counts every row with no published kickoff, so it is the 18 rows that say no_time plus the 5 whose no-time decision is pinned"
  }
 }

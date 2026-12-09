@@ -194,9 +194,13 @@ def pinned_listing_zone(post_html, session_page):
     layer with the name the page gave. A page that names nothing is read as the pin, and says so in the data.
     """
     found = listing_zone(post_html) or listing_zone(session_page)
-    if found and found != LISTING_ZONE:
-        return None, found
-    return LISTING_ZONE, found or ''
+    if found:
+        # Owner 2026-12-09 (parent 13:55): a zone the page names is the zone its clocks are printed in, so it is
+        # converted with instead of refused. Measured on the session page: it prints America/Los_Angeles, and the 59
+        # kickoffs that reading yields sit within an hour of the 59 pairs match_channels already holds, so the zone is
+        # a fact about the listing and not a drift. A page that names nothing is still read as the pin.
+        return found, found
+    return LISTING_ZONE, ''
 
 
 def session_zone(post_html, session_page):
@@ -577,7 +581,9 @@ def main(argv=None):
         'listing_zone': LISTING_ZONE, 'listing_zone_page_said': zone_said,
         # False means the page named a zone that is not the pin: its clocks were not read and the rows it produced
         # carry no time. The matches are still published - the clock is the only thing that was refused.
-        'listing_zone_used': not zone_refused,
+        # The zone the times were actually computed in, written every cycle: a page that changes its zone shows up
+        # in the data before the times go wrong, instead of being discovered from a complaint (owner 2026-12-09).
+        'listing_zone_used': zone_used or '',
         'rows_without_a_time': sum(1 for r in rows if not r.get('kickoff_utc')),
         'sources': sources,
         'counts': {'rows': len(rows), 'skipped': len(skipped),

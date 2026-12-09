@@ -3656,6 +3656,66 @@ def merge_findings(log, findings, at):
     return log
 
 
+def findings_gap_lines(log, runs):
+    """One line per closed finding: when it was last seen, when it was closed, and by which writer.
+
+    Owner 2026-12-09 (parent 15:26): `resolved_at` later than `last_seen` is two different stories in one number. A
+    finding that stayed broken and was fixed late, and a finding nobody checked for an hour because no run happened,
+    produce the same gap, and the second one is the failure that made a log unreadable today: an entry that says
+    "still broken" when it means "never looked at again". The writer on each side separates them. The close is always
+    stamped by the FIRST run that no longer reports the finding, so a gap longer than the run interval cannot be a
+    finding that lived that long - it is a stretch with no run in it. `logged_by` and `closed_by` are additive and
+    nullable: an entry written before they existed carries neither, and null means "written before the field", never
+    "unknown writer" and never a zero.
+    """
+    def _t(ts):
+        try:
+            return dt.datetime.strptime(str(ts), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        except Exception:                  # noqa: BLE001 - an unreadable clock is said out loud on the line
+            return None
+
+    steps = []
+    prev = None
+    for r in runs:
+        t = _t((r or {}).get("at"))
+        if t is None:
+            continue
+        if prev is not None:
+            steps.append((t - prev).total_seconds())
+        prev = t
+    steps.sort()
+    typical = steps[len(steps) // 2] if steps else None
+    out = []
+    for e in log:
+        if not isinstance(e, dict) or not e.get("resolved_at"):
+            continue
+        seen, closed = _t(e.get("last_seen")), _t(e.get("resolved_at"))
+        gap = int((closed - seen).total_seconds()) if seen and closed else None
+        logged_by = e.get("logged_by") or "writer not recorded (entry predates the field)"
+        closed_by = e.get("closed_by") or "writer not recorded (entry predates the field)"
+        if gap is None:
+            verdict = "gap unknown: a timestamp on the entry does not parse"
+        elif typical and gap > 1.5 * typical:
+            verdict = ("no run in the gap: not checked for %d min, so the close says when it was noticed, not when it "
+                       "stopped" % (gap // 60))
+        else:
+            verdict = "checked up to the close (%ds after the last sighting)" % gap
+        out.append("%s: %s - last seen %s, closed %s by %s; first logged %s by %s; %s"
+                   % (e.get("file"), e.get("check"), e.get("last_seen"), e.get("resolved_at"), closed_by,
+                      e.get("first_seen"), logged_by, verdict))
+    return out
+
+
+def findings_gap_lines_from(path):
+    """The same lines, read from the history file the run just wrote. A missing or damaged file prints nothing."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except Exception:                      # noqa: BLE001 - a gate that cannot read its own log still reports the run
+        return []
+    return findings_gap_lines(doc.get("findings_log") or [], doc.get("runs") or [])
+
+
 def trim_findings(log, now, days=FINDINGS_KEEP_DAYS, limit=FINDINGS_MAX):
     """Drop what has not been seen inside the window, then keep the newest `limit` entries."""
     try:
@@ -5641,6 +5701,7 @@ def main(argv=None):
         fh.write("\n")
     hist = a.history or os.path.join(out_dir or ".", "history.json")
     health["history_kept"] = write_history(hist, health, int(limits.get("history_runs", 50)))
+    gap_lines = findings_gap_lines_from(hist)
     with open(a.health, "w", encoding="utf-8") as fh:
         json.dump(health, fh, ensure_ascii=False, indent=1)
         fh.write("\n")
@@ -5712,6 +5773,8 @@ def main(argv=None):
             print("  ! %s" % line)
         for r in reports:
             print("  ~ %s: %s - %s" % (r["file"], r["check"], r["detail"]))
+        for line in gap_lines:
+            print("  x %s" % line)
     # The exit code is the split's verdict: only a blocking reason fails the run. A reporting reason - a metric
     # that moved, a field that left a row, a live-fixture drop - publishes and says so in health.json and in the
     # commit message, and does not cost a live window. (Before the split this returned 2 for a warnings-only run;

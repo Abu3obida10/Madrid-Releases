@@ -3083,6 +3083,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
 
     doc = dict(prev_doc)
     doc['matches'] = out
+    _carried = carry_published_read(out, prev_rows)
+    if _carried:
+        print('reads carried from the published file: %d row(s)' % len(_carried))
+        for _key, _new, _old in _carried:
+            print('  carried %s: this build had %s, the published file had %s' % (_key, _new, _old))
     if held:
         doc['held'] = held
     else:
@@ -3153,6 +3158,46 @@ def newest_read(rows):
         elif got is None and best[0] is None and raw > best[1]:
             best = (got, raw)
     return best[1] if best else None
+
+
+READ_CARRY_FIELDS = ('score', 'score_home', 'score_away', 'score_as_of_utc', 'read_at_utc',
+                     'score_is_current', 'score_source_state')
+
+
+def carry_published_read(rows, prev_rows):
+    """Keep a read the published file already carries when this build has nothing newer for that row.
+
+    Owner 2026-12-09 (parent 05:27): the live lane published a 2026-12-09T02:52:26.271Z read for one row
+    (2026-12-08|20:00|ys:10260|ys:178475) and a later rebuild of match_live.json from a frozen input dropped it, so
+    the centre's own input could no longer reach that read. refuses_older_read then compared the whole rebuild
+    against that one row and refused 1064 rows for thirty minutes, eleven runs in a row.
+
+    A read that happened and was published is a fact, and a build that has nothing newer keeps it rather than
+    losing it. The guard is not weakened: it still refuses a build that would publish an older read, and after this
+    carry the build no longer would. Returns the rows it carried, so the run says how many depend on it.
+    """
+    was = {}
+    for rec in prev_rows or []:
+        key = rec.get('match_key')
+        if key:
+            was[key] = rec
+    carried = []
+    for rec in rows or []:
+        old = was.get(rec.get('match_key'))
+        if old is None:
+            continue
+        new_read, old_read = _as_of(rec), _as_of(old)
+        if not new_read or not old_read:
+            continue
+        new_ts, old_ts = _ts(new_read), _ts(old_read)
+        if new_ts is None or old_ts is None or new_ts >= old_ts:
+            continue
+        for field in READ_CARRY_FIELDS:
+            if field in old:
+                rec[field] = old[field]
+        rec['read_carried_from_published'] = old_read
+        carried.append((rec.get('match_key'), new_read, old_read))
+    return carried
 
 
 def rows_older_than_published(new_rows, published_rows):

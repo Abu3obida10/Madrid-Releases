@@ -49,3 +49,41 @@ class OlderReads(unittest.TestCase):
         built = [{'match_key': 'k1', 'read_at_utc': '2026-12-08T21:00:00Z'}]
         refused, _ = bmc.refuses_older_read(built, published)
         self.assertTrue(refused)
+
+
+class APublishedReadIsNotErased(unittest.TestCase):
+    """Owner 2026-12-09 (parent 05:27): a rebuild with nothing newer keeps the read the file already carries.
+
+    The live lane published a read and a later rebuild from a frozen input dropped it, so the centre's input could
+    no longer reach it and refuses_older_read refused the whole file for thirty minutes. Carrying the published read
+    satisfies the guard instead of bypassing it: the build no longer would publish an older read.
+    """
+
+    def test_an_older_read_does_not_erase_a_newer_published_one(self):
+        # the exact row that refused 1064 rows, eleven runs in a row, on 2026-12-09
+        published = [{'match_key': '2026-12-08|20:00|ys:10260|ys:178475',
+                      'status': 'finished',
+                      'score': {'home': 1, 'away': 1, 'as_of': '2026-12-09T02:52:26.271Z',
+                                'source': 'live-lane/unstated'},
+                      'read_at_utc': '2026-12-09T02:52:26.271Z'}]
+        built = [{'match_key': '2026-12-08|20:00|ys:10260|ys:178475',
+                  'status': 'finished', 'score': None,
+                  'read_at_utc': '2026-12-08T23:44:28Z'}]
+        carried = bmc.carry_published_read(built, published)
+        self.assertEqual(len(carried), 1)
+        self.assertEqual(built[0]['read_at_utc'], '2026-12-09T02:52:26.271Z')
+        self.assertEqual(built[0]['score']['as_of'], '2026-12-09T02:52:26.271Z')
+        self.assertEqual(bmc.newest_read(built), '2026-12-09T02:52:26.271Z')
+        refused, _ = bmc.refuses_older_read(built, published)
+        self.assertFalse(refused, 'the carry makes the guard pass; it does not bypass it')
+
+    def test_a_newer_read_is_written_and_nothing_is_carried(self):
+        published = [row('k1', '2026-12-08T10:00:00Z')]
+        built = [row('k1', '2026-12-08T11:00:00Z')]
+        self.assertEqual(bmc.carry_published_read(built, published), [])
+        self.assertEqual(bmc.newest_read(built), '2026-12-08T11:00:00Z')
+
+    def test_a_row_the_published_file_does_not_have_is_left_alone(self):
+        built = [row('k2', '2026-12-08T09:00:00Z')]
+        self.assertEqual(bmc.carry_published_read(built, [row('k1', '2026-12-08T10:00:00Z')]), [])
+        self.assertEqual(built[0]['score']['as_of'], '2026-12-08T09:00:00Z')

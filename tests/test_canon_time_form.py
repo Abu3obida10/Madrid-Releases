@@ -78,13 +78,17 @@ class TheFiles(unittest.TestCase):
         # now states `2026-12-10T18:00:00Z|ys:101752|ys:101745` (غزل المحلة x الأهلي المصري) with kickoff_utc
         # empty while the centre spells the same hole `NA`. That is the fixture whose kickoff moved 20:00 -> 18:00
         # on 2026-12-09, so this is the pin following the file again, not the rule changing.
+        # Owner 2026-12-09 11:42 Cairo (parent): 23 -> 22 on one row, named by key: `2026-12-10|NA|ys:101752|ys:101745`
+        # (غزل المحلة x الأهلي المصري) left the set when channels 7c3f5aeea published it as
+        # `2026-12-10|18:00|...` with kickoff_utc 2026-12-10T18:00:00Z. Compared at 1a7304468, 3319b5e96^, 3319b5e96
+        # (23 each) and 7c3f5aeea (22): that key is the only row that left and no row entered.
         counts = {}
         for name, key in FILES:
             doc = json.load(open(os.path.join(ROOT, name), encoding='utf-8'))
             counts[name] = sum(1 for row in doc.get(key) or []
                                if row.get('canon') and not row.get('kickoff_utc')
                                and M.canon_time((row.get('canon') or '').split('|')[0]))
-        self.assertEqual(counts, {'match_channels.json': 23, 'match_center.json': 9, 'match_live.json': 0})
+        self.assertEqual(counts, {'match_channels.json': 22, 'match_center.json': 9, 'match_live.json': 0})
 
 
 class RetimingKeepsTheIdentity(unittest.TestCase):

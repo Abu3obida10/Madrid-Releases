@@ -69,7 +69,10 @@ KIND_OWN_READ = 'own_read'
 KIND_LISTING_READ = 'listing_read'
 KIND_CONFLICTED = 'conflicted'
 KIND_UNRECORDED = 'unrecorded'
-KINDS = (KIND_OWN_READ, KIND_LISTING_READ, KIND_PINNED, KIND_CONFLICTED, KIND_UNRECORDED)
+# Owner 2026-12-09 (parent 09:37): the time came back from canon, not from a live read. Named separately so a
+# reader can tell a time we recovered from the record beside the row from a time a page just stated.
+KIND_CANON_FALLBACK = 'canon_fallback'
+KINDS = (KIND_OWN_READ, KIND_LISTING_READ, KIND_PINNED, KIND_CONFLICTED, KIND_UNRECORDED, KIND_CANON_FALLBACK)
 
 
 def _utc(s):
@@ -181,6 +184,19 @@ def _rekey(rec, new_date, new_time):
     return True
 
 
+def _canon_time(rec):
+    """The time canon holds for this row, or None. canon is `2026-12-10T18:00:00Z|ys:home|ys:away`.
+
+    Owner 2026-12-09 (parent 09:37): canon is the record the channels lane keeps beside the row, and it is the only
+    place a refused reading can be recovered from without inventing a time. It is read, never assumed: a canon with
+    `NA` in the time slot has no time and this returns None.
+    """
+    head = str(rec.get('canon') or '').split('|')[0].strip()
+    if not head or head.upper() == 'NA':
+        return None
+    return _utc(head)
+
+
 def _not_announced(rec, reason_ar, evidence=None, why='', date_window=None):
     """Publish no kickoff at all, and say why. Returns True when the row changed.
 
@@ -191,7 +207,10 @@ def _not_announced(rec, reason_ar, evidence=None, why='', date_window=None):
     home, away = _side_ids(rec)
     date = str(rec.get('date') or '')[:10] or str(rec.get('match_key') or '')[:10]
     old_time = rec.get('kickoff_utc')
-    if rec.get('kickoff_state') == 'not_announced' and not old_time:
+    # Owner 2026-12-09 (parent 09:37): a row already marked not_announced is not necessarily a row with nothing to
+    # publish. If canon holds a time for it, the policy has to look before it calls the row settled.
+    canon_time = _canon_time(rec) if (not old_time and why == SLOT_IMPOSSIBLE_WHY) else None
+    if rec.get('kickoff_state') == 'not_announced' and not old_time and not canon_time:
         return False
     if old_time and why == SLOT_IMPOSSIBLE_WHY:
         # Owner 2026-12-09 (parent 08:43): a refused reading does not erase a time the row already published. The
@@ -205,6 +224,36 @@ def _not_announced(rec, reason_ar, evidence=None, why='', date_window=None):
         rec['kickoff_state'] = 'conflicted'
         rec['kickoff_reason_ar'] = reason_ar
         rec['kickoff_policy'] = why
+        return True
+    if canon_time:
+        # Owner 2026-12-09 (parent 09:37), decision (ب) plus recovery from canon: a refused reading never erases an
+        # accepted time, and when the row has none left the policy asks canon - the record the channels lane keeps
+        # beside this row - and publishes the time it holds, marked as the fallback it is. The last live reading
+        # disagreed with it, so the row says `conflicted` rather than looking freshly confirmed. A live accepted
+        # reading always wins: this branch only runs when the row carries no time at all, and only for a refused
+        # reading. A withdrawn, postponed or cancelled time is a different fact - `why` is not the slot reason
+        # there - and still clears the time below. No canon time, no time: nothing is invented to make a number green.
+        rec['kickoff_utc'] = canon_time
+        if 'kickoff_gmt' in rec:
+            rec['kickoff_gmt'] = canon_time.strftime('%H:%M')
+        rec['kickoff_source_time'] = canon_time
+        rec['kickoff_source_kind'] = KIND_CANON_FALLBACK
+        rec['kickoff_conflict'] = {'rejected_reading': evidence, 'why': why, 'reason_ar': reason_ar,
+                                   'kept_time_utc': canon_time, 'recovered_from': 'canon'}
+        rec['kickoff_time_unknown'] = False
+        rec['kickoff_state'] = 'conflicted'
+        rec['kickoff_reason_ar'] = reason_ar
+        rec['kickoff_policy'] = why
+        parts = str(rec.get('match_key') or '').split('|')
+        if len(parts) == 4:
+            new_key = '%s|%s|%s|%s' % (parts[0], canon_time.strftime('%H:%M'), parts[2], parts[3])
+            if new_key != rec['match_key']:
+                legacy = list(rec.get('legacy_keys') or [])
+                if rec['match_key'] not in legacy:
+                    legacy.append(rec['match_key'])
+                rec['legacy_keys'] = legacy
+                rec['match_key_previous'] = rec['match_key']
+                rec['match_key'] = new_key
         return True
     if old_time:
         rec['kickoff_source_time'] = old_time
@@ -267,6 +316,8 @@ def record_source(rec):
     match_channels.json with the same kickoff_utc, so the two agree everywhere and neither file can say which one
     wrote the time. Calling it `page_read` would have been that one inference too far.
     """
+    if rec.get('kickoff_source_kind') == KIND_CANON_FALLBACK:
+        return KIND_CANON_FALLBACK
     if rec.get('kickoff_policy') == 'pinned' or rec.get('kickoff_source_agreement') == 'corrected':
         rec['kickoff_source_kind'] = KIND_PINNED
         return KIND_PINNED
@@ -553,7 +604,9 @@ def apply(rows, slots=None, pins=None, now=None):
             % ko.strftime('%H:%M UTC'),
             live[0].get('evidence'),
             'impossible_slot')
-        rec['kickoff_slot_state'] = SLOT_IMPOSSIBLE
+        rec['kickoff_slot_state'] = (SLOT_RESTORED
+                                      if rec.get('kickoff_source_kind') == KIND_CANON_FALLBACK
+                                      else SLOT_IMPOSSIBLE)
         counts['impossible_slot'] += 1
     for rec in rows:
         if record_source(rec) == KIND_UNRECORDED:
